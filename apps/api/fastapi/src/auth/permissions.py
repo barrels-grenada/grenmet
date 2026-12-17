@@ -225,6 +225,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.staff.offboard",
             "hr.staff.approve_registration",
             "hr.staff.read",
+            "hr.employment.grade",
             "hr.catalogue.apply",
             "hr.document.create",
             "hr.document.read.department",
@@ -286,6 +287,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.publish",
             "cap.alert.cancel",
             "cap.alert.expire",
+            "cap.dissemination.record",
+            "cap.postevent.record",
             "cap.alert.read",
         ),
     ),
@@ -301,6 +304,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.cancel",
             "cap.alert.expire",
             "cap.alert.publish_emergency",
+            "cap.dissemination.record",
+            "cap.postevent.record",
             "cap.alert.read",
         ),
     ),
@@ -317,6 +322,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.publish",
             "cap.alert.cancel",
             "cap.alert.expire",
+            "cap.dissemination.record",
+            "cap.postevent.record",
             "cap.alert.read",
             "cap.integrations.manage",
             "cap.integrations.read",
@@ -420,7 +427,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         ("app.docs.access",),
     ),
     "gmsdash-member": (
-        "GMS Dashboard member: granted on first sign-in",
+        "GMS Pro member: granted on first sign-in",
         ("app.gmsdash.access",),
     ),
     # Printix app access. Not self-service (no sign-up): a Barrels admin grants it.
@@ -453,7 +460,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         ("app.account.access",),
     ),
     "gmsdash-operator": (
-        "GMS Dashboard operator: reads model guidance and decides organisation access requests",
+        "GMS Pro operator: reads model guidance and decides organisation access requests",
         ("gmsdash.guidance.view", "gmsdash.access.review"),
     ),
     "transport-officer": (
@@ -576,6 +583,11 @@ LATE_BUNDLE_KEYS: tuple[tuple[str, str], ...] = (
     # Data exports (#2906): GMS leads only; everyone else needs a grant.
     ("gms-lead", "wxproducts.products.export"),
     ("gms-lead", "eregister.observations.export"),
+    # QMS metrics: GMS leads only; everyone else needs a grant.
+    ("gms-lead", "eregister.qms.read"),
+    # Automatic value-check limits (#1310): GMS leads only; everyone else needs a grant.
+    ("gms-lead", "eregister.qc_limits.read"),
+    ("gms-lead", "eregister.qc_limits.set"),
 )
 
 

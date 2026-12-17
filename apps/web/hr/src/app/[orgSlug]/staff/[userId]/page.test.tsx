@@ -1,7 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
-import { loadStaffRecord } from "@/lib/hr-staff";
+import { loadSetupDepartments } from "@/lib/hr-setup";
+import { loadOrganisationGrades, loadStaffRecord } from "@/lib/hr-staff";
 import StaffRecordPage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -16,8 +17,16 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/hr-organisations", () => ({
   loadMyOrganisations: vi.fn(),
 }));
+vi.mock("@/lib/hr-setup", () => ({
+  loadSetupDepartments: vi.fn(),
+}));
 vi.mock("@/lib/hr-staff", () => ({
+  loadOrganisationGrades: vi.fn(),
   loadStaffRecord: vi.fn(),
+}));
+vi.mock("@/app/[orgSlug]/staff/[userId]/actions", () => ({
+  changeStatusAction: vi.fn(),
+  moveStaffAction: vi.fn(),
 }));
 
 const GAA = {
@@ -80,8 +89,29 @@ function givenOrganisations(
 }
 
 beforeEach(() => {
+  vi.mocked(loadSetupDepartments)
+    .mockReset()
+    .mockResolvedValue({
+      ok: true,
+      departments: [
+        { id: "dep-1", code: "ats", name: "Air Traffic Services" },
+      ] as never,
+    });
   vi.mocked(loadMyOrganisations).mockReset();
   vi.mocked(loadStaffRecord).mockReset();
+  vi.mocked(loadOrganisationGrades)
+    .mockReset()
+    .mockResolvedValue({
+      ok: true,
+      grades: [
+        {
+          id: "grade-1",
+          department_id: "dep-1",
+          label: "Officer II",
+          is_active: true,
+        },
+      ] as never,
+    });
 });
 
 describe("staff record (/<orgSlug>/staff/<userId>)", () => {
@@ -134,7 +164,10 @@ describe("staff record (/<orgSlug>/staff/<userId>)", () => {
     render(await StaffRecordPage(params("gaa", ADA_ID)));
 
     expect(screen.getByText("30 November 2026")).toBeInTheDocument();
-    expect(screen.getByText("Ended")).toBeInTheDocument();
+    expect(screen.getAllByText("Ended").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Employment status")).toHaveValue(
+      "TERMINATED"
+    );
   });
 
   it("says a supervisor who is not on this staff list is set, without showing a raw id", async () => {
@@ -222,5 +255,54 @@ describe("staff record (/<orgSlug>/staff/<userId>)", () => {
       "We could not load this organisation just now."
     );
     expect(loadStaffRecord).not.toHaveBeenCalled();
+  });
+
+  it("offers the edit forms with the person's current values, and leaves the move form out when grades cannot load", async () => {
+    givenOrganisations();
+    vi.mocked(loadStaffRecord).mockResolvedValue({ ok: true, record: ADA });
+    render(await StaffRecordPage(params("gaa", ADA_ID)));
+    expect(screen.getByLabelText("Employment status")).toHaveValue("ACTIVE");
+    expect(screen.getByLabelText("Department and grade")).toHaveValue(
+      "grade-1"
+    );
+    expect(
+      screen.queryByText("This record is read-only.", { exact: false })
+    ).toBeNull();
+  });
+
+  it("names each grade's department in the picker, never its id", async () => {
+    givenOrganisations();
+    vi.mocked(loadStaffRecord).mockResolvedValue({ ok: true, record: ADA });
+    render(await StaffRecordPage(params("gaa", ADA_ID)));
+    expect(
+      screen.getByRole("option", { name: "Air Traffic Services — Officer II" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText("dep-1", { exact: false })).toBeNull();
+  });
+
+  it("shows the grade label alone when the departments cannot be read", async () => {
+    givenOrganisations();
+    vi.mocked(loadStaffRecord).mockResolvedValue({ ok: true, record: ADA });
+    vi.mocked(loadSetupDepartments).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    render(await StaffRecordPage(params("gaa", ADA_ID)));
+    expect(
+      screen.getByRole("option", { name: "Officer II" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText("dep-1", { exact: false })).toBeNull();
+  });
+
+  it("leaves the move form out when the grades cannot be read", async () => {
+    givenOrganisations();
+    vi.mocked(loadStaffRecord).mockResolvedValue({ ok: true, record: ADA });
+    vi.mocked(loadOrganisationGrades).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    render(await StaffRecordPage(params("gaa", ADA_ID)));
+    expect(screen.getByLabelText("Employment status")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Department and grade")).toBeNull();
   });
 });

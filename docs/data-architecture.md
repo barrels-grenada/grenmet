@@ -18,7 +18,7 @@ Barrels Grenada currently uses a modular-monolith data model: several applicatio
 | `transport` | FastAPI | `apps/api/fastapi/src/transport/` | Dedicated Alembic configuration | Staff timetable and route catalogue |
 | `gms_cms` (when provisioned) | Payload CMS | `apps/web/cms` | Payload migrations (`apps/web/cms/src/migrations`) | Editorial content; the only TypeScript backend |
 
-> FastAPI owns weather, eRegister, janitorial, and transport databases. GAA Admin consumes generated API contracts; it does not connect directly to those databases. The databases and their backups remain separate.
+> FastAPI owns weather, eRegister, janitorial, and transport databases. GMS Admin consumes generated API contracts; it does not connect directly to those databases. The databases and their backups remain separate.
 
 The databases are provisioned by `infra/postgres/init-databases.sh` on first PostgreSQL volume initialization.
 

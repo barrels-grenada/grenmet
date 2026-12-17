@@ -22,10 +22,15 @@ const RE_OPENAPI = /openapi/u;
 const RE_EXPORT_FAILED = /"openapi export" failed/u;
 const RE_TWO_HEADS = /two heads/u;
 const RE_IDS = /rev_dev and rev_task|rev_task and rev_dev/u;
+const RE_REPOINTED = /re-pointed .*b_task\.py|re-pointed .*task\.py/u;
+const RE_PARENT_DEV = /down_revision = "rev_dev"/u;
+const RE_REVISES_DEV = /Revises: rev_dev/u;
+const RE_UNDONE = /re-point failed .*undone/u;
+const RE_NOT_AUTO = /Not auto-edited/u;
 const RE_PARENT_KEPT = /down_revision = "rev_a"/u;
 const RE_HAND = /hand-written conflicts in: src\/app\.txt/u;
 const RE_MARKERS = /conflict marker|--check/u;
-const RE_REPARENT = /Re-parent .*b_task\.py/u;
+const RE_REPARENT = /Re-parent .*c_task\.py/u;
 const HAND = "src/app.txt";
 const VERSIONS = "apps/api/fastapi/alembic/versions";
 
@@ -174,22 +179,126 @@ test("a failing generator leaves the merge in progress", (t) => {
   assert.ok(existsSync(join(work, ".git", "MERGE_HEAD")));
 });
 
-test("two Alembic heads are reported, not edited", (t) => {
+function quiet(fn) {
+  const errors = [];
+  const original = console.error;
+  console.error = (m) => errors.push(m);
+  try {
+    return { errors, r: fn() };
+  } finally {
+    console.error = original;
+  }
+}
+
+function docMigration(rev, down) {
+  return `"""Task.\n\nRevision ID: ${rev}\nRevises: ${down}\n"""\n${migration(rev, down)}`;
+}
+
+test("one branch head file is re-pointed onto dev's head and dated today", (t) => {
+  const { other, work } = fixture(t);
+  write(other, `${VERSIONS}/2026-12-10_dev.py`, migration("rev_dev", "rev_a"));
+  commitAll(other, "dev migration");
+  pushDev(other);
+  write(
+    work,
+    `${VERSIONS}/2026-12-01_task.py`,
+    docMigration("rev_task", "rev_a")
+  );
+  commitAll(work, "task migration");
+  const { r } = quiet(() =>
+    mergeDev({ cwd: work, now: new Date(2026, 11, 16), runner: () => 0 })
+  );
+  assert.equal(r.code, 0, r.message);
+  assert.match(r.message, RE_REPOINTED);
+  assert.equal(findHeads(work).length, 0);
+  assert.ok(!existsSync(join(work, VERSIONS, "2026-12-01_task.py")));
+  const text = readFileSync(join(work, VERSIONS, "2026-12-16_task.py"), "utf8");
+  assert.match(text, RE_PARENT_DEV);
+  assert.match(text, RE_REVISES_DEV);
+  assert.equal(git(work, "status", "--porcelain"), "");
+});
+
+test("a head file already dated today or later keeps its name", (t) => {
+  const { other, work } = fixture(t);
+  write(other, `${VERSIONS}/b_dev.py`, migration("rev_dev", "rev_a"));
+  commitAll(other, "dev migration");
+  pushDev(other);
+  write(
+    work,
+    `${VERSIONS}/2026-12-20_task.py`,
+    docMigration("rev_task", "rev_a")
+  );
+  commitAll(work, "task migration");
+  const { r } = quiet(() =>
+    mergeDev({ cwd: work, now: new Date(2026, 11, 16), runner: () => 0 })
+  );
+  assert.equal(r.code, 0, r.message);
+  assert.ok(existsSync(join(work, VERSIONS, "2026-12-20_task.py")));
+});
+
+test("re-pointing also works while generated files conflict", (t) => {
+  const { other, work } = fixture(t);
+  write(other, `${VERSIONS}/b_dev.py`, migration("rev_dev", "rev_a"));
+  write(other, ROUTES, "routes dev\n");
+  commitAll(other, "dev migration");
+  pushDev(other);
+  write(work, `${VERSIONS}/b_task.py`, migration("rev_task", "rev_a"));
+  write(work, ROUTES, "routes task\n");
+  commitAll(work, "task migration");
+  const { r } = quiet(() =>
+    mergeDev({ cwd: work, now: new Date(2026, 11, 16), runner: stubRunner([]) })
+  );
+  assert.equal(r.code, 0, r.message);
+  assert.equal(findHeads(work).length, 0);
+  assert.equal(git(work, "status", "--porcelain"), "");
+});
+
+test("a failed re-point is undone and reported as attempted", (t) => {
+  const { other, work } = fixture(t);
+  // dev already has a file at the name the re-dated branch file would take
+  write(other, `${VERSIONS}/2026-12-16_task.py`, migration("rev_dev", "rev_a"));
+  commitAll(other, "dev migration");
+  pushDev(other);
+  const original = docMigration("rev_task", "rev_a");
+  write(work, `${VERSIONS}/2026-12-01_task.py`, original);
+  commitAll(work, "task migration");
+  const { errors, r } = quiet(() =>
+    mergeDev({ cwd: work, now: new Date(2026, 11, 16), runner: () => 0 })
+  );
+  assert.equal(r.code, 1);
+  assert.match(r.message, RE_TWO_HEADS);
+  assert.match(errors[0], RE_UNDONE);
+  assert.doesNotMatch(errors[0], RE_NOT_AUTO);
+  assert.equal(
+    readFileSync(join(work, VERSIONS, "2026-12-01_task.py"), "utf8"),
+    original
+  );
+  assert.equal(git(work, "status", "--porcelain"), "");
+});
+
+test("revision ids with replacement patterns stay literal", (t) => {
+  const { other, work } = fixture(t);
+  write(other, `${VERSIONS}/b_dev.py`, migration("rev$&dev$1", "rev_a"));
+  commitAll(other, "dev migration");
+  pushDev(other);
+  write(work, `${VERSIONS}/b_task.py`, docMigration("rev_task", "rev_a"));
+  commitAll(work, "task migration");
+  const { r } = quiet(() => mergeDev({ cwd: work, runner: () => 0 }));
+  assert.equal(r.code, 0, r.message);
+  const text = readFileSync(join(work, VERSIONS, "b_task.py"), "utf8");
+  assert.ok(text.includes(`down_revision = "rev$&dev$1"`));
+  assert.ok(text.includes("Revises: rev$&dev$1"));
+});
+
+test("two Alembic heads are reported when the branch added two files", (t) => {
   const { other, work } = fixture(t);
   write(other, `${VERSIONS}/b_dev.py`, migration("rev_dev", "rev_a"));
   commitAll(other, "dev migration");
   pushDev(other);
   write(work, `${VERSIONS}/b_task.py`, migration("rev_task", "rev_a"));
-  commitAll(work, "task migration");
-  const errors = [];
-  const original = console.error;
-  console.error = (m) => errors.push(m);
-  let r;
-  try {
-    r = mergeDev({ cwd: work, runner: () => 0 });
-  } finally {
-    console.error = original;
-  }
+  write(work, `${VERSIONS}/c_task.py`, migration("rev_task2", "rev_task"));
+  commitAll(work, "task migrations");
+  const { errors, r } = quiet(() => mergeDev({ cwd: work, runner: () => 0 }));
   assert.equal(r.code, 1);
   assert.match(r.message, RE_TWO_HEADS);
   assert.match(errors[0], RE_IDS);
@@ -244,14 +353,10 @@ test("running from a subdirectory still scans every Alembic head", (t) => {
   pushDev(other);
   write(work, `${VERSIONS}/b_task.py`, migration("rev_task", "rev_a"));
   commitAll(work, "task migration");
-  const original = console.error;
-  console.error = () => undefined;
-  let r;
-  try {
-    r = mergeDev({ cwd: join(work, "docs"), runner: () => 0 });
-  } finally {
-    console.error = original;
-  }
-  assert.equal(r.code, 1);
-  assert.match(r.message, RE_TWO_HEADS);
+  const { r } = quiet(() =>
+    mergeDev({ cwd: join(work, "docs"), runner: () => 0 })
+  );
+  assert.equal(r.code, 0, r.message);
+  assert.match(r.message, RE_REPOINTED);
+  assert.equal(findHeads(work).length, 0);
 });

@@ -510,7 +510,7 @@
  "tests/worker/test_retention.py": 2.0,
  "tests/wxproducts/test_authoring.py": 9.7,
  "tests/wxproducts/test_aviation.py": 2.0,
- "tests/wxproducts/test_aviation_rules.py": 0.5,
+ "tests/aviation_reports/test_aviation_rules.py": 0.5,
  "tests/wxproducts/test_browser_auth.py": 3.0,
  "tests/wxproducts/test_climate_bulletin.py": 22.3,
  "tests/wxproducts/test_forecast.py": 0.8,

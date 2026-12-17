@@ -73,7 +73,7 @@ export function hrListEmployeeBasicPayQueryOptions(
 
 /**
  * `GET /api/v1/hr/payroll/basic-pay`
- * @description Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.
+ * @description Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).
  * @summary List dated basic pay
  */
 export function useHrListEmployeeBasicPay<

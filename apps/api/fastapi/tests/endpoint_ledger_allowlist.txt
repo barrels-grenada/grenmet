@@ -44,7 +44,6 @@ POST /api/v1/hr/leave-requests/{leave_request_id}/submit
 GET /api/v1/hr/leave/working-days
 GET /api/v1/hr/organisation
 GET /api/v1/hr/payroll/department-settings
-GET /api/v1/hr/payroll/employee-deductions
 GET /api/v1/hr/payroll/export-settings
 GET /api/v1/hr/payroll/periods
 POST /api/v1/hr/payroll/periods/{period_id}/closure

@@ -17,7 +17,7 @@ The image build publishes these under `ghcr.io/barrels-grenada/` (`GHCR_OWNER` i
 | Target | Image name |
 | --- | --- |
 | Auth | `barrelsgd-web-auth` |
-| GAA Admin | `barrelsgd-web-gaa-admin` |
+| GMS Admin | `barrelsgd-web-gaa-admin` |
 | Barrels admin | `barrelsgd-web-admin` |
 | CMS (Payload) | `barrelsgd-web-cms` |
 | CMS migrations | `barrelsgd-web-cms-migrate` |
@@ -27,7 +27,7 @@ The image build publishes these under `ghcr.io/barrels-grenada/` (`GHCR_OWNER` i
 | MBIA | `barrelsgd-web-mbia` |
 | Events | `barrelsgd-web-events` |
 | CAP alert hub | `barrelsgd-web-cap` |
-| GMS Dashboard | `barrelsgd-web-gmsdash` |
+| GMS Pro | `barrelsgd-web-gmsdash` |
 | Bookings | `barrelsgd-web-bookings` |
 | Account | `barrelsgd-web-account` |
 
@@ -44,7 +44,7 @@ The static sites (Barrels homepage, Babydoll, Elections, Commit) and the phone a
 in `apps/pwa` are not images: they deploy to Cloudflare Pages.
 
 The consolidated CAP/HR/wxwatch/wxproducts/salesbus modules ship inside the
-GAA Admin image as path-prefixed routes, not separate images. Image names must
+GMS Admin image as path-prefixed routes, not separate images. Image names must
 be lowercase.
 
 ## Environment variables at deploy time

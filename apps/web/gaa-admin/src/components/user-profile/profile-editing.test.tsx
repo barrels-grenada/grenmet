@@ -15,7 +15,6 @@ const profile: UserProfilePublic = {
   employment: {},
   roster_preferences: {},
   leave: {},
-  approval_authority: {},
   audit: {},
 };
 describe("inline profile editing", () => {

@@ -56,7 +56,7 @@ Not shown, on purpose:
 
 - **Data freshness, backup, worker, CMS and staff portal checks.** They are
   internal: a customer cannot act on them, a public page should not advertise
-  a staff-only service (the GMS and GAA staff portal), and the data-freshness
+  a staff-only service (the GMS and GMS Admin), and the data-freshness
   monitor carries a secret header. They keep alerting the owner as before.
 - **Probe runner heartbeat.** It goes on "Sign-in" (or the `api-contract-*`
   incidents are shown) once the live signed-in checks are switched on

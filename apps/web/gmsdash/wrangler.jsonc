@@ -1,5 +1,5 @@
 {
-  // GMS Dashboard on Cloudflare Workers (ADR-0073 phase 3, #2653). Additive and
+  // GMS Pro on Cloudflare Workers (ADR-0073 phase 3, #2653). Additive and
   // off until the owner deploys it and attaches a domain. Docker stays live.
   // Runbook: docs/operations/gmsdash-on-workers.md
   "$schema": "node_modules/wrangler/config-schema.json",

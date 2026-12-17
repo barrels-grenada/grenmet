@@ -6,15 +6,18 @@ encoder must produce, then validated against the vendored WMO/ICAO XSD bundle.
 """
 
 import re
+import threading
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from defusedxml import ElementTree as safe_et
 
-from src.eregister import aerodromes, derive, iwxxm
+from src.eregister import aerodromes, derive, iwxxm, iwxxm_schematron
 from tests.iwxxm_support import require_schemas
 
 # Every test here validates against the WMO XSD, so they all need the fetched schemas.
@@ -118,7 +121,7 @@ def href_of(root: ET.Element, path: str) -> str | None:
 def assert_valid(stored: dict[str, Any]) -> None:
     assert stored["valid"] is True, stored["errors"]
     assert stored["errors"] == []
-    assert stored["schematron"] == "not_run"
+    assert stored["schematron"] == "passed"
     assert iwxxm.schema_errors(stored["xml"]) == []
 
 
@@ -273,8 +276,8 @@ def test_cavok_sets_cloud_and_visibility_ok_and_leaves_out_cloud() -> None:
     assert observation.get("cloudAndVisibilityOK") == "true"
     assert find(root, ".//iwxxm:cloud") is None
     assert find(root, ".//iwxxm:presentWeather") is None
-    assert text_of(root, ".//iwxxm:prevailingVisibility") == "10000"
-    assert text_of(root, ".//iwxxm:prevailingVisibilityOperator") == "ABOVE"
+    # CAVOK leaves visibility out (WMO Schematron METAR_SPECI.MeteorologicalAerodromeObservation-1).
+    assert find(root, ".//iwxxm:visibility") is None
 
 
 def test_nil_report_has_no_observation_content() -> None:
@@ -405,3 +408,114 @@ def test_every_mapped_present_weather_token_is_in_the_wmo_codelist() -> None:
         if f"http://codes.wmo.int/306/4678/{token}" not in members
     )
     assert missing == [], missing
+
+
+# --- WMO Schematron ------------------------------------------------------------
+
+
+def test_schematron_passes_the_encoders_known_good_document() -> None:
+    stored = record()
+    assert stored["schematron"] == "passed"
+    assert iwxxm_schematron.schematron_errors(stored["xml"]) == []
+
+
+def test_schematron_rejects_a_known_bad_document_and_blocks_validity() -> None:
+    """An XSD-valid METAR with reportStatus AMENDMENT breaks WMO rule METAR_SPECI...Report-1."""
+    good = record()["xml"]
+    bad = good.replace('reportStatus="NORMAL"', 'reportStatus="AMENDMENT"')
+    assert bad != good
+    assert iwxxm.schema_errors(bad) == []
+    stored = iwxxm.stored_record(iwxxm.Encoded(xml=bad.split("?>\n")[-1], gaps=()))
+    assert stored["schematron"] == "failed"
+    assert stored["valid"] is False
+    assert any("AMENDMENT" in error for error in stored["errors"])
+
+
+def test_schematron_checks_codelist_membership() -> None:
+    """The rules look codes up in the bundle's RDF files, so a made-up code fails."""
+    good = record({"present_wx": "51", "visibility": "40"})["xml"]
+    bad = re.sub(
+        r'(<iwxxm:presentWeather xlink:href="http://codes.wmo.int/306/4678/)[^"]+',
+        r"\1ZZ",
+        good,
+    )
+    assert bad != good
+    assert iwxxm.schema_errors(bad) == []
+    errors = iwxxm_schematron.schematron_errors(bad)
+    assert errors, "a present-weather code outside the WMO code list must fail"
+
+
+def test_an_xsd_failure_leaves_schematron_not_run() -> None:
+    stored = iwxxm.stored_record(
+        iwxxm.Encoded(
+            xml=f'<iwxxm:METAR xmlns:iwxxm="{iwxxm.IWXXM_NAMESPACE}"/>', gaps=()
+        )
+    )
+    assert stored["valid"] is False
+    assert stored["schematron"] == "not_run"
+
+
+def test_an_engine_failure_is_an_error_not_a_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def boom(_xml: str) -> list[str]:
+        raise RuntimeError("engine down")
+
+    monkeypatch.setattr(iwxxm_schematron, "schematron_errors", boom)
+    stored = record()
+    assert stored["valid"] is False
+    assert stored["schematron"] == "not_run"
+    assert any("Schematron could not be run" in error for error in stored["errors"])
+
+
+def test_missing_rules_file_with_xsd_present_is_failed_not_valid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(iwxxm_schematron, "RULES", iwxxm_schematron.HERE / "no.sch")
+    stored = record()
+    assert stored["schematron"] == "failed"
+    assert stored["valid"] is False
+    assert any("iwxxm.sch" in error for error in stored["errors"])
+
+
+def test_a_compile_failure_is_remembered_then_retried_after_the_ttl(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[int] = []
+
+    def broken(_processor: object) -> object:
+        calls.append(1)
+        raise RuntimeError("bad stylesheet")
+
+    clock = [1000.0]
+    monkeypatch.setattr(iwxxm_schematron, "_compile", broken)
+    monkeypatch.setattr(iwxxm_schematron, "_validator", None)
+    monkeypatch.setattr(iwxxm_schematron, "_compile_failure", None)
+    monkeypatch.setattr(
+        iwxxm_schematron, "time", SimpleNamespace(monotonic=lambda: clock[0])
+    )
+    for _ in range(3):
+        with pytest.raises(RuntimeError):
+            iwxxm_schematron.schematron_errors("<a/>")
+    assert len(calls) == 1, "the failure must be remembered, not recompiled"
+    clock[0] += iwxxm_schematron.COMPILE_FAILURE_TTL_SECONDS + 1
+    with pytest.raises(RuntimeError):
+        iwxxm_schematron.schematron_errors("<a/>")
+    assert len(calls) == 2
+
+
+def test_all_saxon_work_runs_on_one_thread() -> None:
+    names: set[str] = set()
+    original = iwxxm_schematron._run
+
+    def spy(xml_text: str) -> str | None:
+        names.add(threading.current_thread().name)
+        return original(xml_text)
+
+    xml = record()["xml"]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(iwxxm_schematron, "_run", spy)
+        with ThreadPoolExecutor(max_workers=4) as callers:
+            results = list(callers.map(iwxxm_schematron.schematron_errors, [xml] * 6))
+    assert results == [[]] * 6
+    assert len(names) == 1

@@ -38,11 +38,11 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   show (other info blocks, parameters, resources, references are never sent).
   The area picker restores parishes, one circle or one polygon only when it
   would rebuild the same area; anything else is kept as saved. Admin screens
-  (settings, areas, feeds, import, audit) are under `/desk`; GAA Admin's
+  (settings, areas, feeds, import, audit) are under `/desk`; GMS Admin's
   desk keeps working during the parallel run
   (`docs/operations/cap-desk-acceptance.md`).
 - **Webhooks (`/desk/integrations`).** Staff add, rename, retarget, disable and enable CAP webhooks (`cap.webhooks.manage`; the page itself needs `cap.integrations.read`) through server actions in `app/desk/integrations/actions.ts`. The create result shows the signing secret once in `components/desk/webhook-manager.tsx`; no read path returns it.
-- **Hazard profiles (`/desk/profiles`).** Parity with GAA Admin's editor for
+- **Hazard profiles (`/desk/profiles`).** Parity with GMS Admin's editor for
   one slice: save a new draft version (`POST /cap/hazard-profiles/{key}/versions`,
   gated by `cap.library.manage`, `versionDraftCheck` in `lib/desk/profiles.ts`),
   approve a draft (`cap.library.manage` + `cap.alert.approve`, a different

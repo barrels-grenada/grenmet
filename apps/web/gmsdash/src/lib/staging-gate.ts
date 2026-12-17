@@ -1,5 +1,5 @@
 /**
- * The staging password gate for the GMS Dashboard Worker (#3638).
+ * The staging password gate for GMS Pro Worker (#3638).
  *
  * Every other staging web host sits behind Traefik's basic auth with the realm
  * "GrenMet staging" (STAGING_BASIC_AUTH_USERS, docker-compose.deploy.yml). The

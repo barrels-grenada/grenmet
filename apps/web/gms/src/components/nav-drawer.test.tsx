@@ -4,14 +4,19 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NavDrawer } from "@/components/nav-drawer";
-import { isComing, NAV_SECTIONS, sectionLinks } from "@/lib/nav-sections";
+import {
+  isComing,
+  NAV_SECTIONS,
+  PUBLIC_NAV_SECTIONS,
+  sectionLinks,
+} from "@/lib/nav-sections";
 
 // The theme toggle needs the preferences provider; it has its own test.
 vi.mock("@/components/theme-toggle", () => ({ ThemeToggle: () => null }));
 
-const [FIRST_SECTION, SECOND_SECTION] = NAV_SECTIONS;
+const [FIRST_SECTION, SECOND_SECTION] = PUBLIC_NAV_SECTIONS;
 if (!(FIRST_SECTION && SECOND_SECTION)) {
-  throw new Error("NAV_SECTIONS needs at least two sections");
+  throw new Error("PUBLIC_NAV_SECTIONS needs at least two sections");
 }
 const ALERTS_WITH_STATUS = /^Alerts\s*No active alerts/u;
 const SIGN_IN = /^Sign in/u;
@@ -32,26 +37,30 @@ describe("NavDrawer", () => {
 
   it("lists every top-level section", () => {
     render(<NavDrawer onClose={() => undefined} open />);
-    for (const section of NAV_SECTIONS) {
+    for (const section of PUBLIC_NAV_SECTIONS) {
       expect(screen.getByText(section.label)).toBeInTheDocument();
     }
   });
 
-  it("announces a Coming link as coming soon to screen readers", async () => {
+  it("hides Coming and planned links from the menu", async () => {
     const user = userEvent.setup();
     render(<NavDrawer onClose={() => undefined} open />);
     const section = NAV_SECTIONS.find((candidate) =>
       sectionLinks(candidate).some(isComing)
     );
     const link = section ? sectionLinks(section).find(isComing) : undefined;
-    if (!(section && link)) throw new Error("no Coming link in the menu");
+    if (!(section && link)) throw new Error("no Coming link in the data");
 
-    await user.click(screen.getByText(section.label));
+    const visible = PUBLIC_NAV_SECTIONS.find(
+      (candidate) => candidate.label === section.label
+    );
+    if (visible) await user.click(screen.getByText(visible.label));
 
-    const anchor = screen
-      .getAllByRole("link", { name: `${link.name}, coming soon` })
-      .find((element) => element.getAttribute("href") === link.href);
-    expect(anchor).toBeDefined();
+    expect(
+      screen
+        .queryAllByRole("link")
+        .some((element) => element.getAttribute("href") === link.href)
+    ).toBe(false);
   });
 
   it("lists a section's links under their group headings, without descriptions", async () => {

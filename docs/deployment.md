@@ -147,11 +147,11 @@ Go into each environment and add the following secrets. Staging and production u
 | `WXPRODUCTS_DB_PASSWORD`   | wxproducts DB user password           | Generate with the command above                                |
 | `JANITORIAL_DB_PASSWORD` | Janitorial database password | Generate a separate random value |
 | `TRANSPORT_DB_PASSWORD` | Transport database password | Generate a separate random value |
-| `GAA_ADMIN_SSO_CLIENT_SECRET` | GAA Admin single sign-on secret    | `openssl rand -base64 32` (different per environment and per app)   |
+| `GAA_ADMIN_SSO_CLIENT_SECRET` | GMS Admin single sign-on secret    | `openssl rand -base64 32` (different per environment and per app)   |
 | `CAP_SSO_CLIENT_SECRET` | CAP warning desk single sign-on secret (`cap.${BASE_DOMAIN}/desk`; empty keeps its sign-in off, public alert pages unaffected) | `openssl rand -base64 32` (different per environment and per app) |
 | `BARRELS_ADMIN_SSO_CLIENT_SECRET` | Barrels staff console single sign-on secret (empty keeps its sign-in off; superusers only) | `openssl rand -base64 32` (different per environment and per app) |
 | `CMS_SSO_CLIENT_SECRET`    | CMS single sign-on secret             | `openssl rand -base64 32` (different per environment and per app)   |
-| `GMSDASH_SSO_CLIENT_SECRET` | GMS Dashboard single sign-on secret (optional; empty keeps sign-in off) | `openssl rand -base64 32` (different per environment and per app) |
+| `GMSDASH_SSO_CLIENT_SECRET` | GMS Pro single sign-on secret (optional; empty keeps sign-in off) | `openssl rand -base64 32` (different per environment and per app) |
 | `BOOKINGS_SSO_CLIENT_SECRET` | Bookings single sign-on secret (optional; empty keeps sign-in off; the API must register `bookings` first) | `openssl rand -base64 32` (different per environment and per app) |
 | `ACCOUNT_SSO_CLIENT_SECRET` | Account single sign-on secret (optional; empty keeps sign-in off; the API must register `account` first). Compose passes it to `api` and `web-account`; `render-env.py` and `deploy.yml` carry it (PR #1360). Account sign-in was reported live on production in a 2 Dec 2026 audit (not re-verified); that the secret is set on each host is unconfirmed, since agents cannot read it. The API and `web-account` must get the same value. | `openssl rand -base64 32` (different per environment and per app) |
 | `EVENTS_SSO_CLIENT_SECRET` | Events single sign-on secret (required for anyone to sign in) | `openssl rand -base64 32` (different per environment)        |
@@ -911,38 +911,19 @@ Rollback: roll the project back to an earlier deployment in the Pages dashboard.
 host down, remove its custom domain from the Pages project and the host from the redirect
 allowlist; the name then redirects to the homepage again.
 
-## CAP desk cutover
+## CAP desk cutover (done)
 
-The CAP warning desk runs at `cap.<domain>/desk` (ADR-0054). The GMS/GAA staff
-portal (`gms.<domain>`) still serves its own `/cap/*` pages until the cutover
-switch is on. With it on, those pages answer HTTP 307 to the desk, and the
-portal's CAP links go straight to the desk.
+The CAP warning desk runs at `cap.<domain>/desk` (ADR-0054) and is the only
+place warnings are issued. The cutover was confirmed on 16 Dec 2026 and the
+GMS/GAA portal's own `/cap` pages are gone (#2277). Every `https://gms.<domain>/cap`
+URL, with its query string, answers HTTP 307 to the matching page on
+`cap.<domain>/desk` (`apps/web/gaa-admin/src/lib/cap-desk-paths.ts`), so old
+bookmarks still work. The destination is `CAP_DESK_URL`, set by Compose.
 
-The switch is the `CAP_DESK_CUTOVER` variable (`true` or `false`). Set it under
-**Settings → Environments → \<environment\> → Environment variables**, not as a
-secret. Unset means `false`. The gaa-admin container reads it at deploy time, so
-a change takes effect on the next deploy of that environment; it is not a live
-toggle.
-
-Turn it on in this order:
-
-1. **Staging.** Set `CAP_DESK_CUTOVER` to `true` on the `staging` environment,
-   then deploy staging. Check that `/cap` on `gms.staging.<domain>` answers 307 to
-   `cap.staging.<domain>/desk`. The staging gate needs its basic-auth credentials,
-   so pass them to `curl -u`. Then check that a staff user reaches the desk board,
-   opens an alert, an area and the settings, and that the sidebar CAP links open
-   the desk with no redirect.
-2. **Production.** After the staging check passes, set `CAP_DESK_CUTOVER` to
-   `true` on the `production` environment and deploy with the release (Part 4).
-   Check that `https://gms.<domain>/cap` answers 307 to `https://cap.<domain>/desk`.
-
-To roll back, set `CAP_DESK_CUTOVER` to `false` on the affected environment
-and deploy that environment again. Do not delete the variable: the daily
-environment settings check expects it in both environments. The portal's own CAP pages return.
-Nothing is lost, because the switch only changes routing.
-
-Removing the portal's CAP pages is a separate follow-up. It waits until the
-cutover has run in production.
+The `CAP_DESK_CUTOVER` environment variable no longer does anything: the
+redirect is always on and there is no rollback switch. It stays in Compose,
+`render-env` and the deploy workflow only because those are owner-merge files
+and the daily environment settings check still expects it; a follow-up removes it.
 
 ## Manual deploy (fallback — no CI)
 
@@ -1039,10 +1020,10 @@ the end of this section after a host change.
 | Elections Grenada (`apps/web/elections`) | 3007 | https://elections.barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages | Live: 200 |
 | Commit, the engineering blog (`apps/web/commit`) | 3019 | https://commit.barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages | Live: 200 |
 | Printix ticket scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`) | Live: 200; staging 200 from Pages |
-| GMS/GAA staff portal (`apps/web/gaa-admin`) | 3001 | https://gms.barrels.gd | https://gms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 307 to `/signin`; staging 401 |
+| GMS Admin (`apps/web/gaa-admin`) | 3001 | https://gms.barrels.gd | https://gms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 307 to `/signin`; staging 401 |
 | Public weather site (`apps/web/gms`) | 3003 | https://weather.barrels.gd | https://weather.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Public CAP alert hub (`apps/web/cap`) | 3010 | https://cap.barrels.gd | https://cap.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
-| GMS Dashboard (`apps/web/gmsdash`) | 3013 | https://gmsdash.barrels.gd | https://gmsdash.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
+| GMS Pro (`apps/web/gmsdash`) | 3013 | https://gmsdash.barrels.gd | https://gmsdash.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Payload CMS for GMS editorial content (`apps/web/cms`) | 3006 | https://cms.barrels.gd | https://cms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Docs (`apps/web/docs`, Barrels documentation only; GMS documents are at `gms.barrels.gd/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | Barrels Grenada | DigitalOcean | Live: 200; staging 401 |
 | MBIA airport site (`apps/web/mbia`) | 3005 | https://mbia.barrels.gd | https://mbia.staging.barrels.gd | GAA (client) | DigitalOcean | Live: 200; staging 401 |
@@ -1209,7 +1190,7 @@ MBIA's flight board shows labelled sample rows until the API reports live ones
 
 Done (owner decision 2026-10-21). `admin.*` is the Barrels staff and superuser
 console (`apps/web/admin`, ADR-0039, compose service `web-admin`, Traefik labels
-`web-barrels-admin`) and `gms.*` is the GMS/GAA staff portal (`apps/web/gaa-admin`,
+`web-barrels-admin`) and `gms.*` is GMS Admin (`apps/web/gaa-admin`,
 compose service `web-gmsadmin`, labels `web-gms-portal`); `apps/web/gms` is still the
 public weather site at `weather.*`. `gmsadmin.*` is no longer served. The portal is
 listed before the console in `scripts/ci/release-scope.mjs`, `check-release-scope.mjs

@@ -524,7 +524,7 @@ async def exchange_session_for_access_token(
             session=session, user=user, app_key=scoped_app
         )
     elif is_registered(db_session.app_name):
-        # Staff-app session (GAA Admin): keep the staff gate.
+        # Staff-app session (GMS Admin): keep the staff gate.
         staff_app = get_app(db_session.app_name or "")
         eligible = (
             user is not None

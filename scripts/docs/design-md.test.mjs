@@ -27,6 +27,10 @@ const sources = {
   "gms.md": ["packages/gms/src/styles/foundation.css"],
   "janitor.md": ["apps/pwa/janitor/src/styles/app.css"],
   "mbia.md": ["apps/web/mbia/src/app/globals.css"],
+  "ops.md": [
+    "packages/gms/src/styles/foundation.css",
+    "apps/web/ops/src/app/globals.css",
+  ],
   "printix.md": ["apps/pwa/printix/src/styles/app.css"],
   "salesbus.md": ["apps/pwa/salesbus/src/styles/app.css"],
   "shopkeeper.md": ["apps/pwa/shopkeeper/src/styles/app.css"],

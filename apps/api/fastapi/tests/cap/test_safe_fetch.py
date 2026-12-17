@@ -194,7 +194,7 @@ async def test_feed_and_import_clients_ignore_proxy_environment(
             "https://feeds.example.com/cap.xml", http_client=None
         )
 
-    assert seen == [{"trust_env": False}]
+    assert seen == [{"trust_env": False, "timeout": cap_service.IMPORT_CLIENT_TIMEOUT}]
 
 
 class TrickleTransport(httpx.AsyncBaseTransport):

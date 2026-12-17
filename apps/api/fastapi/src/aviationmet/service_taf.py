@@ -1,0 +1,321 @@
+"""TAF lifecycle logic (#4101). Routers commit; these functions flush.
+
+Draft, second-person check, issue, then AMD (an amendment draft that supersedes
+the issued TAF once it is issued) or CNL (withdraws an issued TAF). Every status
+write is in ``transitions.py``; the row lock taken here settles concurrent moves.
+"""
+
+from collections.abc import Sequence
+from datetime import datetime
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.models import User
+from src.exceptions import AppValidationError
+from src.pagination import PaginationParams
+from src.utils.datetime import utc_now
+
+from . import rendering_taf, transitions
+from .config import aviationmet_settings
+from .exceptions import SecondPersonError, TafNotFoundError, WarningConflictError
+from .models import Taf, TafMessageType, TafStatus
+from .schemas import MAX_LEAD, PAST_TOLERANCE
+from .schemas_taf import MIN_VALIDITY, TafCreate, TafForecast, TafUpdate
+from .service import naive_utc
+
+
+def _require_window(taf: Taf) -> None:
+    now = utc_now()
+    if taf.valid_to <= now:
+        raise AppValidationError("The validity period has already ended")
+    if taf.valid_from < now - PAST_TOLERANCE:
+        raise AppValidationError(
+            "Validity cannot have started more than 10 minutes ago"
+        )
+    if taf.valid_from > now + MAX_LEAD:
+        raise AppValidationError("Validity cannot start more than 24 hours ahead")
+
+
+def _require_not_ended(taf: Taf) -> None:
+    if taf.valid_to <= utc_now():
+        raise WarningConflictError("The validity period has ended")
+
+
+def _apply(taf: Taf, payload: TafCreate | TafUpdate) -> None:
+    taf.aerodrome = payload.aerodrome
+    taf.valid_from = naive_utc(payload.valid_from)
+    taf.valid_to = naive_utc(payload.valid_to)
+    taf.forecast = payload.forecast.model_dump(mode="json")
+
+
+def delta_against(old: Taf, new: Taf) -> dict[str, list[str]]:
+    """What an AMD changes against the TAF it amends."""
+    changed: list[str] = []
+    if new.valid_from != old.valid_from:
+        changed.append("valid_from")
+    if new.valid_to != old.valid_to:
+        changed.append("valid_to")
+    for part in ("base", "changes"):
+        if new.forecast.get(part) != old.forecast.get(part):
+            changed.append(part)
+    return {"changed": changed}
+
+
+def text_of(taf: Taf) -> str:
+    return taf.issued_text or rendering_taf.render_taf(taf, now=utc_now())
+
+
+async def get_taf(
+    session: AsyncSession, *, organisation_id: str, taf_id: str, lock: bool = False
+) -> Taf:
+    query = select(Taf).where(Taf.id == taf_id, Taf.organisation_id == organisation_id)
+    if lock:
+        query = query.with_for_update()
+    taf = await session.scalar(query)
+    if taf is None:
+        raise TafNotFoundError()
+    return taf
+
+
+async def list_tafs(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    status: TafStatus | None,
+    message_type: TafMessageType | None,
+    aerodrome: str | None,
+    pagination: PaginationParams,
+) -> tuple[Sequence[Taf], int]:
+    query = select(Taf).where(Taf.organisation_id == organisation_id)
+    if status is not None:
+        query = query.where(Taf.status == status.value)
+    if message_type is not None:
+        query = query.where(Taf.message_type == message_type.value)
+    if aerodrome:
+        query = query.where(Taf.aerodrome == aerodrome.upper())
+    count = await session.scalar(select(func.count()).select_from(query.subquery()))
+    rows = await session.scalars(
+        query.order_by(Taf.created_at.desc(), Taf.id.desc())
+        .offset(pagination.skip)
+        .limit(pagination.limit)
+    )
+    return rows.all(), int(count or 0)
+
+
+async def create_taf(
+    session: AsyncSession, *, organisation_id: str, author: User, payload: TafCreate
+) -> Taf:
+    taf = Taf(
+        organisation_id=organisation_id,
+        message_type=TafMessageType.ORIGINAL.value,
+        status=TafStatus.DRAFT.value,
+        drafted_by=author.id,
+    )
+    _apply(taf, payload)
+    _require_window(taf)
+    session.add(taf)
+    await session.flush()
+    return taf
+
+
+async def update_taf(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    taf_id: str,
+    actor: User,
+    payload: TafUpdate,
+) -> Taf:
+    taf = await get_taf(
+        session, organisation_id=organisation_id, taf_id=taf_id, lock=True
+    )
+    if taf.status != TafStatus.DRAFT.value:
+        raise WarningConflictError("Only a draft TAF can be edited")
+    if actor.id != taf.drafted_by:
+        # The check must be independent of whoever wrote the content.
+        raise SecondPersonError("Only the person who drafted a TAF can edit it")
+    if taf.supersedes_id and payload.aerodrome != taf.aerodrome:
+        raise AppValidationError(
+            "An amendment keeps the aerodrome of the TAF it amends"
+        )
+    if taf.supersedes_id:
+        original = await get_taf(
+            session, organisation_id=organisation_id, taf_id=taf.supersedes_id
+        )
+        if naive_utc(payload.valid_to) > original.valid_to:
+            raise AppValidationError(
+                "An amendment cannot extend past the end of the TAF it amends"
+            )
+    _apply(taf, payload)
+    if (
+        taf.message_type == TafMessageType.ORIGINAL.value
+        and taf.valid_to - taf.valid_from < MIN_VALIDITY
+    ):
+        raise AppValidationError("A TAF is valid for 6 to 30 hours")
+    _require_window(taf)
+    taf.revision += 1
+    await session.flush()
+    return taf
+
+
+async def discard_taf(
+    session: AsyncSession, *, organisation_id: str, taf_id: str, actor: User
+) -> Taf:
+    taf = await get_taf(
+        session, organisation_id=organisation_id, taf_id=taf_id, lock=True
+    )
+    transitions.discard_taf(taf, actor_id=actor.id)
+    await session.flush()
+    return taf
+
+
+async def check_taf(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    taf_id: str,
+    actor: User,
+    revision: int,
+) -> Taf:
+    taf = await get_taf(
+        session, organisation_id=organisation_id, taf_id=taf_id, lock=True
+    )
+    if taf.status == TafStatus.DRAFT.value:
+        _require_not_ended(taf)
+        if revision != taf.revision:
+            raise WarningConflictError("The draft changed since you read it")
+    transitions.check_taf(taf, actor_id=actor.id)
+    await session.flush()
+    return taf
+
+
+async def issue_taf(
+    session: AsyncSession, *, organisation_id: str, taf_id: str, actor: User
+) -> Taf:
+    taf = await get_taf(
+        session, organisation_id=organisation_id, taf_id=taf_id, lock=True
+    )
+    superseded: Taf | None = None
+    if taf.status == TafStatus.CHECKED.value:
+        _require_not_ended(taf)
+        if taf.supersedes_id:
+            # Lock order: the amendment first (above), then the TAF it replaces.
+            superseded = await get_taf(
+                session,
+                organisation_id=organisation_id,
+                taf_id=taf.supersedes_id,
+                lock=True,
+            )
+            if superseded.status != TafStatus.ISSUED.value:
+                raise WarningConflictError("The TAF this amends is no longer issued")
+            _require_not_ended(superseded)
+    transitions.issue_taf(taf, actor_id=actor.id)
+    if superseded is not None:
+        transitions.supersede_taf(superseded)
+        taf.delta = delta_against(superseded, taf)
+    taf.issued_text = rendering_taf.render_taf(taf, now=utc_now())
+    await session.flush()
+    return taf
+
+
+async def amend_taf(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    taf_id: str,
+    actor: User,
+    reason: str,
+) -> Taf:
+    """Draft an AMD of an issued TAF: a copy that supersedes it once issued. The
+    copy goes through the check and issue like any draft (two-person rule)."""
+    old = await get_taf(
+        session, organisation_id=organisation_id, taf_id=taf_id, lock=True
+    )
+    if old.status != TafStatus.ISSUED.value:
+        raise WarningConflictError("Only an issued TAF can be amended")
+    if old.message_type == TafMessageType.CANCELLATION.value:
+        raise WarningConflictError("A cancellation cannot be amended")
+    _require_not_ended(old)
+    open_one = await session.scalar(
+        select(Taf.id).where(
+            Taf.supersedes_id == old.id,
+            Taf.message_type == TafMessageType.AMENDMENT.value,
+            Taf.status.in_((TafStatus.DRAFT.value, TafStatus.CHECKED.value)),
+        )
+    )
+    if open_one is not None:
+        raise WarningConflictError("This TAF already has an amendment in progress")
+    start: datetime = max(old.valid_from, utc_now())
+    taf = Taf(
+        organisation_id=organisation_id,
+        message_type=TafMessageType.AMENDMENT.value,
+        status=TafStatus.DRAFT.value,
+        drafted_by=actor.id,
+        supersedes_id=old.id,
+        reason=reason,
+        aerodrome=old.aerodrome,
+        valid_from=start,
+        valid_to=old.valid_to,
+        forecast=old.forecast,
+    )
+    _require_window(taf)
+    session.add(taf)
+    await session.flush()
+    return taf
+
+
+async def cancel_taf(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    taf_id: str,
+    actor: User,
+    reason: str,
+) -> Taf:
+    """Withdraw an issued TAF. Returns the CNL message (issued, archived)."""
+    old = await get_taf(
+        session, organisation_id=organisation_id, taf_id=taf_id, lock=True
+    )
+    if old.message_type == TafMessageType.CANCELLATION.value:
+        raise WarningConflictError("A cancellation cannot be cancelled")
+    if old.status == TafStatus.ISSUED.value:
+        _require_not_ended(old)
+    cnl = transitions.cancel_taf(old, actor_id=actor.id, reason=reason)
+    session.add(cnl)
+    await session.flush()
+    cnl.issued_text = rendering_taf.render_taf(cnl, now=utc_now())
+    await session.flush()
+    return cnl
+
+
+def forecast_of(taf: Taf) -> TafForecast | None:
+    return TafForecast.model_validate(taf.forecast) if taf.forecast else None
+
+
+async def latest_issued_for_gmspro(session: AsyncSession) -> Sequence[Taf]:
+    """The current issued TAF or AMD per aerodrome of the issuing organisation.
+
+    Only status ``issued`` (never draft, checked, cancelled, superseded or
+    discarded). A TAF or AMD whose validity has ended is not current. Per
+    aerodrome the newest issued message wins; when that is a CNL the aerodrome
+    has nothing. Only the organisation named by
+    ``AVIATIONMET_ISSUER_ORGANISATION_ID``: another tenant's TAFs are never
+    shown as GMS's, and with the setting empty nothing is returned."""
+    issuer = aviationmet_settings.AVIATIONMET_ISSUER_ORGANISATION_ID.strip()
+    if not issuer:
+        return []
+    cnl = TafMessageType.CANCELLATION.value
+    query = (
+        select(Taf)
+        .where(
+            Taf.organisation_id == issuer,
+            Taf.status == TafStatus.ISSUED.value,
+            Taf.issued_at.is_not(None),
+            or_(Taf.message_type == cnl, Taf.valid_to > utc_now()),
+        )
+        .distinct(Taf.aerodrome)
+        .order_by(Taf.aerodrome, Taf.issued_at.desc(), Taf.id)
+    )
+    rows = (await session.scalars(query)).all()
+    return [taf for taf in rows if taf.message_type != cnl]

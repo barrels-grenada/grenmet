@@ -1,0 +1,126 @@
+import "server-only";
+
+import { NextResponse } from "next/server";
+import type { z } from "zod";
+import type { ActionResult } from "@/lib/actions";
+import { env } from "@/lib/env";
+import { BodyTooLargeError, readBody, wantsJson } from "@/lib/inputs";
+import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
+import { isSameOrigin } from "@/lib/request-guards";
+import { getSession } from "@/lib/session";
+
+const NO_STORE = { "Cache-Control": "no-store" };
+
+const STATUS: Record<ActionResult["kind"], number> = {
+  ok: 201,
+  partial: 207,
+  "signed-out": 401,
+  "not-found": 404,
+  forbidden: 403,
+  "no-log": 409,
+  failed: 502,
+};
+
+function messageOf(result: ActionResult): string {
+  if ("message" in result) return result.message;
+  if (result.kind === "not-found") return "Organisation not found.";
+  return "Your session ended. Sign in again.";
+}
+
+/**
+ * The shared shape of the two write routes: same-origin only, a signed-in
+ * person, a size-capped validated body. A script answers JSON; a plain form
+ * post (scripts off) gets a redirect back to the Now view and a short-lived
+ * flash cookie with the outcome, so a link alone can never show a notice.
+ */
+export async function handleAction<S extends z.ZodType>(
+  request: Request,
+  params: Promise<{ org: string }>,
+  schema: S,
+  form: "entry" | "incident",
+  run: (
+    accessToken: string,
+    org: string,
+    input: z.output<S>
+  ) => Promise<ActionResult>
+) {
+  if (!isSameOrigin(request.headers)) {
+    return NextResponse.json(
+      { error: "forbidden" },
+      { headers: NO_STORE, status: 403 }
+    );
+  }
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json(
+      { error: "signed-out" },
+      { headers: NO_STORE, status: 401 }
+    );
+  }
+  const { org } = await params;
+  const json = wantsJson(request);
+  let raw: unknown;
+  try {
+    raw = await readBody(request);
+  } catch (error) {
+    if (!(error instanceof BodyTooLargeError)) throw error;
+    return tooLarge(request, org, form, json);
+  }
+  const parsed = schema.safeParse(raw);
+  const result: ActionResult = parsed.success
+    ? await run(session.accessToken, org, parsed.data)
+    : {
+        kind: "failed",
+        message: parsed.error.issues[0]?.message ?? "Check the form.",
+      };
+  const invalid = !parsed.success;
+  if (json) {
+    return NextResponse.json(
+      { kind: result.kind, message: messageOf(result) },
+      { headers: NO_STORE, status: invalid ? 422 : STATUS[result.kind] }
+    );
+  }
+  return redirectBack(request, org, form, invalid ? "invalid" : result.kind);
+}
+
+function tooLarge(
+  request: Request,
+  org: string,
+  form: "entry" | "incident",
+  json: boolean
+) {
+  if (json) {
+    return NextResponse.json(
+      { kind: "failed", message: "That was too long to send." },
+      { headers: NO_STORE, status: 413 }
+    );
+  }
+  return redirectBack(request, org, form, "too-large");
+}
+
+/** Secure unless the proxy says the request came in over plain http (dev); default true in production. */
+function isSecure(request: Request): boolean {
+  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (proto) return proto === "https";
+  return env.NODE_ENV === "production";
+}
+
+/** 303 back to the Now view; the outcome rides in a flash cookie, not the address. */
+function redirectBack(
+  request: Request,
+  org: string,
+  form: "entry" | "incident",
+  code: string
+) {
+  const target = new URL(`/${encodeURIComponent(org)}`, request.url);
+  const response = NextResponse.redirect(target, 303);
+  response.cookies.set(FLASH_COOKIE, flashValue(code, form), {
+    httpOnly: true,
+    maxAge: FLASH_MAX_AGE,
+    path: target.pathname,
+    sameSite: "lax",
+    secure: isSecure(request),
+  });
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}

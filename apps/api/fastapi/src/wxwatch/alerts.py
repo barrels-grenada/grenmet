@@ -28,6 +28,10 @@ LOOKBACK = timedelta(minutes=15)
 SUPPRESS = timedelta(hours=1)
 
 FEED_STALE = "wxwatch.feed_stale"
+RECEIVER_STALLED = "wxwatch.receiver_stalled"
+# The receiver's own check runs every 15 minutes and posts each time it fails;
+# one message every six hours per receiver keeps a long outage from flooding.
+RECEIVER_SUPPRESS = timedelta(hours=6)
 # Holders of the default roles, and GMS staff (who may be given the alert's roles).
 ALERT_RECEIVERS = Audience(
     roles=("cap-admin", "management"), departments=GMS_DEPARTMENT_IDS
@@ -69,6 +73,47 @@ def register() -> None:
             default_roles=("cap-admin", "management"),
         )
     )
+    events.register(
+        EventDef(
+            key=RECEIVER_STALLED,
+            label="Satellite receiver stalled",
+            description="The GeoNetCast receiver has stopped delivering satellite files.",
+            audience="cap-admin and management by default; change the roles in notification settings",
+            title="Satellite receiver {{ source }} has stalled",
+            body="{{ detail }} Check the dish, the receiver lock and the FAZZT service.",
+            variables=("source", "detail"),
+            receivers=ALERT_RECEIVERS,
+            default_roles=("cap-admin", "management"),
+            urgent=True,
+        )
+    )
+
+
+async def notify_receiver_stalled(
+    session: AsyncSession, *, source: str, detail: str
+) -> int:
+    """Tell the configured roles that a receiver stopped delivering files.
+
+    Called by the receiver's own check through the worker API (#4105): the
+    collector cannot see a stall, because it only runs when files arrive.
+    """
+    logger.error(
+        "Satellite receiver has stalled",
+        extra={"area": f"wxwatch.receiver.{source}"},
+    )
+    notified = await notification_service.notify(
+        session,
+        event_key=RECEIVER_STALLED,
+        organisation_id=wxwatch_settings.ALERT_ORGANISATION_ID,
+        recipients=(),
+        context={"source": source, "detail": detail},
+        link_path="/wxwatch",
+        entity_type="receiver_source",
+        entity_id=source,
+        suppress_within=RECEIVER_SUPPRESS,
+    )
+    await session.commit()
+    return notified
 
 
 async def notify_failed_jobs(*, session: AsyncSession, archive: AsyncSession) -> int:

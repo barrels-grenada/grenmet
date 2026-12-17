@@ -352,7 +352,9 @@ async def _remember_key(
     """Store the key against a punch this call answered with, so a later retry of
     the same key replays it instead of creating a new punch. A punch keeps every
     key that received its result (#3351). A key already stored for this user (a
-    concurrent retry) is left as it is."""
+    concurrent retry) is left as it is: the existence check and the unique
+    constraint together make a clash a duplicate, never a 500. ``ClockPunchKey`` is
+    not an audited model, so there is no actor to set here (#3321)."""
     if idempotency_key is None:
         return
     punch_id, user_id = punch.id, punch.user_id
@@ -422,6 +424,13 @@ async def clock_checked(
 
     last = await _latest_live_punch(session, user_id, now)
     if last is not None and now - last.punched_at < DOUBLE_SCAN:
+        if idempotency_key is not None and last.clock_site_id != site_id:
+            # The punch belongs to another clock point: storing this key on it
+            # would make a later retry here look like a key reused elsewhere.
+            raise AppException(
+                "You clocked at another clock point a moment ago; try again shortly",
+                409,
+            )
         repeat = "DEPARTED" if last.kind == ClockPunchKind.DEPART.value else "ARRIVED"
         await _remember_key(session, last, idempotency_key)
         return (repeat, last, site, 0, 0, 0, None), False  # repeat scan, no change

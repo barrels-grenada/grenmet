@@ -14,6 +14,7 @@ DOMAIN = Domain(
         Mount("wxwatch.wxwatch", "src.wxwatch.router:router"),
         Mount("wxwatch.public", "src.wxwatch.public_router:router"),
         Mount("wxwatch.ingestion", "src.wxwatch.ingestion:router"),
+        Mount("wxwatch.receiver_alerts", "src.wxwatch.ingestion:receiver_router"),
         Mount("wxwatch.weather_images", "src.wxwatch.image_router:router"),
     ),
     jobs=(

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Sign in",
-  description: "Sign in to the GMS Dashboard with your Barrels account.",
+  description: "Sign in to GMS Pro with your Barrels account.",
 };
 
 export const dynamic = "force-dynamic";

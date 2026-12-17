@@ -3,7 +3,7 @@
 @import "@barrelsgd/ui/styles/app-feel";
 @import "@barrelsgd/ui/styles/globals";
 
-/* GMS Dashboard is a Grenada Meteorological Service client service: GMS
+/* GMS Pro is a Grenada Meteorological Service client service: GMS
    palette, then the brand layer that rebrands the shared primitives. Order
    matters; the brand layer must come after both. */
 @import "@barrelsgd/gms/styles/foundation";

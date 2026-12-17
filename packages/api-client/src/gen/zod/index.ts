@@ -149,8 +149,6 @@ export { appPhoneCodeStartPropertiesChannelEnumSchema } from "./appPhoneCodeStar
 export { appPhoneCodeStartSchema } from "./appPhoneCodeStartSchema.js";
 export { appPhoneCodeVerifySchema } from "./appPhoneCodeVerifySchema.js";
 export { appPublicSchema } from "./appPublicSchema.js";
-export { approvalAuthorityPublicSchema } from "./approvalAuthorityPublicSchema.js";
-export { approvalAuthorityUpdateSchema } from "./approvalAuthorityUpdateSchema.js";
 export { approvalLineSchema } from "./approvalLineSchema.js";
 export { appSubscriptionChannelSchema } from "./appSubscriptionChannelSchema.js";
 export { appSubscriptionCheckoutCreateSchema } from "./appSubscriptionCheckoutCreateSchema.js";
@@ -1694,6 +1692,22 @@ export { aviationHistorySchema } from "./aviationHistorySchema.js";
 export { aviationIssuePropertiesSeverityEnumSchema } from "./aviationIssuePropertiesSeverityEnumSchema.js";
 export { aviationIssueSchema } from "./aviationIssueSchema.js";
 export {
+  aviationmetAmendTafBodySchema,
+  aviationmetAmendTafErrorSchema,
+  aviationmetAmendTafHeadersSchema,
+  aviationmetAmendTafHeaderXBarrelsOrganisationSchema,
+  aviationmetAmendTafPathSchema,
+  aviationmetAmendTafPathTafIdSchema,
+  aviationmetAmendTafResponseSchema,
+  aviationmetAmendTafStatus201Schema,
+  aviationmetAmendTafStatus400Schema,
+  aviationmetAmendTafStatus401Schema,
+  aviationmetAmendTafStatus403Schema,
+  aviationmetAmendTafStatus404Schema,
+  aviationmetAmendTafStatus409Schema,
+  aviationmetAmendTafStatus422Schema,
+} from "./aviationmetAmendTafSchema.js";
+export {
   aviationmetAmendWarningErrorSchema,
   aviationmetAmendWarningHeadersSchema,
   aviationmetAmendWarningHeaderXBarrelsOrganisationSchema,
@@ -1708,6 +1722,22 @@ export {
   aviationmetAmendWarningStatus409Schema,
   aviationmetAmendWarningStatus422Schema,
 } from "./aviationmetAmendWarningSchema.js";
+export {
+  aviationmetCancelTafBodySchema,
+  aviationmetCancelTafErrorSchema,
+  aviationmetCancelTafHeadersSchema,
+  aviationmetCancelTafHeaderXBarrelsOrganisationSchema,
+  aviationmetCancelTafPathSchema,
+  aviationmetCancelTafPathTafIdSchema,
+  aviationmetCancelTafResponseSchema,
+  aviationmetCancelTafStatus201Schema,
+  aviationmetCancelTafStatus400Schema,
+  aviationmetCancelTafStatus401Schema,
+  aviationmetCancelTafStatus403Schema,
+  aviationmetCancelTafStatus404Schema,
+  aviationmetCancelTafStatus409Schema,
+  aviationmetCancelTafStatus422Schema,
+} from "./aviationmetCancelTafSchema.js";
 export {
   aviationmetCancelWarningBodySchema,
   aviationmetCancelWarningErrorSchema,
@@ -1725,6 +1755,22 @@ export {
   aviationmetCancelWarningStatus422Schema,
 } from "./aviationmetCancelWarningSchema.js";
 export {
+  aviationmetCheckTafBodySchema,
+  aviationmetCheckTafErrorSchema,
+  aviationmetCheckTafHeadersSchema,
+  aviationmetCheckTafHeaderXBarrelsOrganisationSchema,
+  aviationmetCheckTafPathSchema,
+  aviationmetCheckTafPathTafIdSchema,
+  aviationmetCheckTafResponseSchema,
+  aviationmetCheckTafStatus200Schema,
+  aviationmetCheckTafStatus400Schema,
+  aviationmetCheckTafStatus401Schema,
+  aviationmetCheckTafStatus403Schema,
+  aviationmetCheckTafStatus404Schema,
+  aviationmetCheckTafStatus409Schema,
+  aviationmetCheckTafStatus422Schema,
+} from "./aviationmetCheckTafSchema.js";
+export {
   aviationmetCheckWarningBodySchema,
   aviationmetCheckWarningErrorSchema,
   aviationmetCheckWarningHeadersSchema,
@@ -1741,6 +1787,45 @@ export {
   aviationmetCheckWarningStatus422Schema,
 } from "./aviationmetCheckWarningSchema.js";
 export {
+  aviationmetCreateBriefingBodySchema,
+  aviationmetCreateBriefingErrorSchema,
+  aviationmetCreateBriefingHeadersSchema,
+  aviationmetCreateBriefingHeaderXBarrelsOrganisationSchema,
+  aviationmetCreateBriefingResponseSchema,
+  aviationmetCreateBriefingStatus201Schema,
+  aviationmetCreateBriefingStatus400Schema,
+  aviationmetCreateBriefingStatus401Schema,
+  aviationmetCreateBriefingStatus403Schema,
+  aviationmetCreateBriefingStatus404Schema,
+  aviationmetCreateBriefingStatus422Schema,
+} from "./aviationmetCreateBriefingSchema.js";
+export {
+  aviationmetCreateSigmetCoordinationBodySchema,
+  aviationmetCreateSigmetCoordinationErrorSchema,
+  aviationmetCreateSigmetCoordinationHeadersSchema,
+  aviationmetCreateSigmetCoordinationHeaderXBarrelsOrganisationSchema,
+  aviationmetCreateSigmetCoordinationResponseSchema,
+  aviationmetCreateSigmetCoordinationStatus201Schema,
+  aviationmetCreateSigmetCoordinationStatus400Schema,
+  aviationmetCreateSigmetCoordinationStatus401Schema,
+  aviationmetCreateSigmetCoordinationStatus403Schema,
+  aviationmetCreateSigmetCoordinationStatus404Schema,
+  aviationmetCreateSigmetCoordinationStatus422Schema,
+} from "./aviationmetCreateSigmetCoordinationSchema.js";
+export {
+  aviationmetCreateTafBodySchema,
+  aviationmetCreateTafErrorSchema,
+  aviationmetCreateTafHeadersSchema,
+  aviationmetCreateTafHeaderXBarrelsOrganisationSchema,
+  aviationmetCreateTafResponseSchema,
+  aviationmetCreateTafStatus201Schema,
+  aviationmetCreateTafStatus400Schema,
+  aviationmetCreateTafStatus401Schema,
+  aviationmetCreateTafStatus403Schema,
+  aviationmetCreateTafStatus404Schema,
+  aviationmetCreateTafStatus422Schema,
+} from "./aviationmetCreateTafSchema.js";
+export {
   aviationmetCreateWarningBodySchema,
   aviationmetCreateWarningErrorSchema,
   aviationmetCreateWarningHeadersSchema,
@@ -1753,6 +1838,21 @@ export {
   aviationmetCreateWarningStatus404Schema,
   aviationmetCreateWarningStatus422Schema,
 } from "./aviationmetCreateWarningSchema.js";
+export {
+  aviationmetDiscardTafErrorSchema,
+  aviationmetDiscardTafHeadersSchema,
+  aviationmetDiscardTafHeaderXBarrelsOrganisationSchema,
+  aviationmetDiscardTafPathSchema,
+  aviationmetDiscardTafPathTafIdSchema,
+  aviationmetDiscardTafResponseSchema,
+  aviationmetDiscardTafStatus200Schema,
+  aviationmetDiscardTafStatus400Schema,
+  aviationmetDiscardTafStatus401Schema,
+  aviationmetDiscardTafStatus403Schema,
+  aviationmetDiscardTafStatus404Schema,
+  aviationmetDiscardTafStatus409Schema,
+  aviationmetDiscardTafStatus422Schema,
+} from "./aviationmetDiscardTafSchema.js";
 export {
   aviationmetDiscardWarningErrorSchema,
   aviationmetDiscardWarningHeadersSchema,
@@ -1769,6 +1869,20 @@ export {
   aviationmetDiscardWarningStatus422Schema,
 } from "./aviationmetDiscardWarningSchema.js";
 export {
+  aviationmetGetBriefingErrorSchema,
+  aviationmetGetBriefingHeadersSchema,
+  aviationmetGetBriefingHeaderXBarrelsOrganisationSchema,
+  aviationmetGetBriefingPathBriefingIdSchema,
+  aviationmetGetBriefingPathSchema,
+  aviationmetGetBriefingResponseSchema,
+  aviationmetGetBriefingStatus200Schema,
+  aviationmetGetBriefingStatus400Schema,
+  aviationmetGetBriefingStatus401Schema,
+  aviationmetGetBriefingStatus403Schema,
+  aviationmetGetBriefingStatus404Schema,
+  aviationmetGetBriefingStatus422Schema,
+} from "./aviationmetGetBriefingSchema.js";
+export {
   aviationmetGetMyAccessErrorSchema,
   aviationmetGetMyAccessHeadersSchema,
   aviationmetGetMyAccessHeaderXBarrelsOrganisationSchema,
@@ -1780,6 +1894,34 @@ export {
   aviationmetGetMyAccessStatus404Schema,
   aviationmetGetMyAccessStatus422Schema,
 } from "./aviationmetGetMyAccessSchema.js";
+export {
+  aviationmetGetSigmetCoordinationErrorSchema,
+  aviationmetGetSigmetCoordinationHeadersSchema,
+  aviationmetGetSigmetCoordinationHeaderXBarrelsOrganisationSchema,
+  aviationmetGetSigmetCoordinationPathCoordinationIdSchema,
+  aviationmetGetSigmetCoordinationPathSchema,
+  aviationmetGetSigmetCoordinationResponseSchema,
+  aviationmetGetSigmetCoordinationStatus200Schema,
+  aviationmetGetSigmetCoordinationStatus400Schema,
+  aviationmetGetSigmetCoordinationStatus401Schema,
+  aviationmetGetSigmetCoordinationStatus403Schema,
+  aviationmetGetSigmetCoordinationStatus404Schema,
+  aviationmetGetSigmetCoordinationStatus422Schema,
+} from "./aviationmetGetSigmetCoordinationSchema.js";
+export {
+  aviationmetGetTafErrorSchema,
+  aviationmetGetTafHeadersSchema,
+  aviationmetGetTafHeaderXBarrelsOrganisationSchema,
+  aviationmetGetTafPathSchema,
+  aviationmetGetTafPathTafIdSchema,
+  aviationmetGetTafResponseSchema,
+  aviationmetGetTafStatus200Schema,
+  aviationmetGetTafStatus400Schema,
+  aviationmetGetTafStatus401Schema,
+  aviationmetGetTafStatus403Schema,
+  aviationmetGetTafStatus404Schema,
+  aviationmetGetTafStatus422Schema,
+} from "./aviationmetGetTafSchema.js";
 export {
   aviationmetGetWarningErrorSchema,
   aviationmetGetWarningHeadersSchema,
@@ -1795,6 +1937,33 @@ export {
   aviationmetGetWarningStatus422Schema,
 } from "./aviationmetGetWarningSchema.js";
 export {
+  aviationmetGmsProLatestTafsErrorSchema,
+  aviationmetGmsProLatestTafsHeadersSchema,
+  aviationmetGmsProLatestTafsHeaderXBarrelsOrganisationSchema,
+  aviationmetGmsProLatestTafsResponseSchema,
+  aviationmetGmsProLatestTafsStatus200Schema,
+  aviationmetGmsProLatestTafsStatus400Schema,
+  aviationmetGmsProLatestTafsStatus401Schema,
+  aviationmetGmsProLatestTafsStatus403Schema,
+  aviationmetGmsProLatestTafsStatus404Schema,
+  aviationmetGmsProLatestTafsStatus422Schema,
+} from "./aviationmetGmsProLatestTafsSchema.js";
+export {
+  aviationmetIssueTafErrorSchema,
+  aviationmetIssueTafHeadersSchema,
+  aviationmetIssueTafHeaderXBarrelsOrganisationSchema,
+  aviationmetIssueTafPathSchema,
+  aviationmetIssueTafPathTafIdSchema,
+  aviationmetIssueTafResponseSchema,
+  aviationmetIssueTafStatus200Schema,
+  aviationmetIssueTafStatus400Schema,
+  aviationmetIssueTafStatus401Schema,
+  aviationmetIssueTafStatus403Schema,
+  aviationmetIssueTafStatus404Schema,
+  aviationmetIssueTafStatus409Schema,
+  aviationmetIssueTafStatus422Schema,
+} from "./aviationmetIssueTafSchema.js";
+export {
   aviationmetIssueWarningErrorSchema,
   aviationmetIssueWarningHeadersSchema,
   aviationmetIssueWarningHeaderXBarrelsOrganisationSchema,
@@ -1809,6 +1978,59 @@ export {
   aviationmetIssueWarningStatus409Schema,
   aviationmetIssueWarningStatus422Schema,
 } from "./aviationmetIssueWarningSchema.js";
+export {
+  aviationmetListBriefingsErrorSchema,
+  aviationmetListBriefingsHeadersSchema,
+  aviationmetListBriefingsHeaderXBarrelsOrganisationSchema,
+  aviationmetListBriefingsQueryAerodromeSchema,
+  aviationmetListBriefingsQueryPageSchema,
+  aviationmetListBriefingsQuerySchema,
+  aviationmetListBriefingsQuerySinceSchema,
+  aviationmetListBriefingsQuerySizeSchema,
+  aviationmetListBriefingsQueryUntilSchema,
+  aviationmetListBriefingsResponseSchema,
+  aviationmetListBriefingsStatus200Schema,
+  aviationmetListBriefingsStatus400Schema,
+  aviationmetListBriefingsStatus401Schema,
+  aviationmetListBriefingsStatus403Schema,
+  aviationmetListBriefingsStatus404Schema,
+  aviationmetListBriefingsStatus422Schema,
+} from "./aviationmetListBriefingsSchema.js";
+export {
+  aviationmetListSigmetCoordinationErrorSchema,
+  aviationmetListSigmetCoordinationHeadersSchema,
+  aviationmetListSigmetCoordinationHeaderXBarrelsOrganisationSchema,
+  aviationmetListSigmetCoordinationQueryFirSchema,
+  aviationmetListSigmetCoordinationQueryPageSchema,
+  aviationmetListSigmetCoordinationQuerySchema,
+  aviationmetListSigmetCoordinationQuerySigmetRefSchema,
+  aviationmetListSigmetCoordinationQuerySizeSchema,
+  aviationmetListSigmetCoordinationResponseSchema,
+  aviationmetListSigmetCoordinationStatus200Schema,
+  aviationmetListSigmetCoordinationStatus400Schema,
+  aviationmetListSigmetCoordinationStatus401Schema,
+  aviationmetListSigmetCoordinationStatus403Schema,
+  aviationmetListSigmetCoordinationStatus404Schema,
+  aviationmetListSigmetCoordinationStatus422Schema,
+} from "./aviationmetListSigmetCoordinationSchema.js";
+export {
+  aviationmetListTafsErrorSchema,
+  aviationmetListTafsHeadersSchema,
+  aviationmetListTafsHeaderXBarrelsOrganisationSchema,
+  aviationmetListTafsQueryAerodromeSchema,
+  aviationmetListTafsQueryMessageTypeSchema,
+  aviationmetListTafsQueryPageSchema,
+  aviationmetListTafsQuerySchema,
+  aviationmetListTafsQuerySizeSchema,
+  aviationmetListTafsQueryStatusSchema,
+  aviationmetListTafsResponseSchema,
+  aviationmetListTafsStatus200Schema,
+  aviationmetListTafsStatus400Schema,
+  aviationmetListTafsStatus401Schema,
+  aviationmetListTafsStatus403Schema,
+  aviationmetListTafsStatus404Schema,
+  aviationmetListTafsStatus422Schema,
+} from "./aviationmetListTafsSchema.js";
 export {
   aviationmetListWarningsErrorSchema,
   aviationmetListWarningsHeadersSchema,
@@ -1828,6 +2050,22 @@ export {
   aviationmetListWarningsStatus404Schema,
   aviationmetListWarningsStatus422Schema,
 } from "./aviationmetListWarningsSchema.js";
+export {
+  aviationmetUpdateTafBodySchema,
+  aviationmetUpdateTafErrorSchema,
+  aviationmetUpdateTafHeadersSchema,
+  aviationmetUpdateTafHeaderXBarrelsOrganisationSchema,
+  aviationmetUpdateTafPathSchema,
+  aviationmetUpdateTafPathTafIdSchema,
+  aviationmetUpdateTafResponseSchema,
+  aviationmetUpdateTafStatus200Schema,
+  aviationmetUpdateTafStatus400Schema,
+  aviationmetUpdateTafStatus401Schema,
+  aviationmetUpdateTafStatus403Schema,
+  aviationmetUpdateTafStatus404Schema,
+  aviationmetUpdateTafStatus409Schema,
+  aviationmetUpdateTafStatus422Schema,
+} from "./aviationmetUpdateTafSchema.js";
 export {
   aviationmetUpdateWarningBodySchema,
   aviationmetUpdateWarningErrorSchema,
@@ -3382,6 +3620,11 @@ export { bookingWaitlistWindowSchema } from "./bookingWaitlistWindowSchema.js";
 export { bookingWorkingHoursUpdateSchema } from "./bookingWorkingHoursUpdateSchema.js";
 export { bookingWorkingPeriodInSchema } from "./bookingWorkingPeriodInSchema.js";
 export { bookingWorkingPeriodPublicSchema } from "./bookingWorkingPeriodPublicSchema.js";
+export { briefingChannelSchema } from "./briefingChannelSchema.js";
+export { briefingCreateSchema } from "./briefingCreateSchema.js";
+export { briefingPageSchema } from "./briefingPageSchema.js";
+export { briefingPublicSchema } from "./briefingPublicSchema.js";
+export { briefingRecipientSchema } from "./briefingRecipientSchema.js";
 export { browserSessionSchema } from "./browserSessionSchema.js";
 export { bufrOverrideRequestSchema } from "./bufrOverrideRequestSchema.js";
 export { buildingCreatePropertiesKindEnumSchema } from "./buildingCreatePropertiesKindEnumSchema.js";
@@ -3522,6 +3765,10 @@ export {
   capDeletePredefinedAreaStatus409Schema,
   capDeletePredefinedAreaStatus422Schema,
 } from "./capDeletePredefinedAreaSchema.js";
+export { capDisseminationCreatePropertiesChannelEnumSchema } from "./capDisseminationCreatePropertiesChannelEnumSchema.js";
+export { capDisseminationCreateSchema } from "./capDisseminationCreateSchema.js";
+export { capDisseminationEntryPublicSchema } from "./capDisseminationEntryPublicSchema.js";
+export { capDisseminationLogPublicSchema } from "./capDisseminationLogPublicSchema.js";
 export { capDownloadPublicAttachmentParametersSchemaEnumSchema } from "./capDownloadPublicAttachmentParametersSchemaEnumSchema.js";
 export {
   capDownloadPublicAttachmentErrorSchema,
@@ -3574,6 +3821,11 @@ export { capEscalationCreateSchema } from "./capEscalationCreateSchema.js";
 export { capEscalationLookupSchema } from "./capEscalationLookupSchema.js";
 export { capEscalationPublicSchema } from "./capEscalationPublicSchema.js";
 export { capEscalationSourceSchema } from "./capEscalationSourceSchema.js";
+export { capEventIconItemSchema } from "./capEventIconItemSchema.js";
+export { capEventIconSchema } from "./capEventIconSchema.js";
+export { capEventIconShapePropertiesTagEnumSchema } from "./capEventIconShapePropertiesTagEnumSchema.js";
+export { capEventIconShapeSchema } from "./capEventIconShapeSchema.js";
+export { capEventIconsPublicSchema } from "./capEventIconsPublicSchema.js";
 export {
   capExpireAlertBodySchema,
   capExpireAlertErrorSchema,
@@ -3618,6 +3870,17 @@ export {
   capGetAlertByIdentifierStatus404Schema,
   capGetAlertByIdentifierStatus422Schema,
 } from "./capGetAlertByIdentifierSchema.js";
+export {
+  capGetAlertDisseminationErrorSchema,
+  capGetAlertDisseminationPathAlertIdSchema,
+  capGetAlertDisseminationPathSchema,
+  capGetAlertDisseminationResponseSchema,
+  capGetAlertDisseminationStatus200Schema,
+  capGetAlertDisseminationStatus401Schema,
+  capGetAlertDisseminationStatus403Schema,
+  capGetAlertDisseminationStatus404Schema,
+  capGetAlertDisseminationStatus422Schema,
+} from "./capGetAlertDisseminationSchema.js";
 export {
   capGetAlertErrorSchema,
   capGetAlertPathAlertIdSchema,
@@ -3694,6 +3957,12 @@ export {
   capGetEscalationStatus403Schema,
   capGetEscalationStatus422Schema,
 } from "./capGetEscalationSchema.js";
+export {
+  capGetEventIconsErrorSchema,
+  capGetEventIconsResponseSchema,
+  capGetEventIconsStatus200Schema,
+  capGetEventIconsStatus422Schema,
+} from "./capGetEventIconsSchema.js";
 export {
   capGetFeedsErrorSchema,
   capGetFeedsResponseSchema,
@@ -3825,6 +4094,8 @@ export { capLifecycleStateSchema } from "./capLifecycleStateSchema.js";
 export { capMessageTypeSchema } from "./capMessageTypeSchema.js";
 export { capNameValueSchema } from "./capNameValueSchema.js";
 export { capParishPublicSchema } from "./capParishPublicSchema.js";
+export { capPostEventReviewCreateSchema } from "./capPostEventReviewCreateSchema.js";
+export { capPostEventReviewPublicSchema } from "./capPostEventReviewPublicSchema.js";
 export { capPredefinedAreaCreateSchema } from "./capPredefinedAreaCreateSchema.js";
 export { capPredefinedAreaPublicSchema } from "./capPredefinedAreaPublicSchema.js";
 export { capPredefinedAreaUpdateSchema } from "./capPredefinedAreaUpdateSchema.js";
@@ -3861,6 +4132,32 @@ export {
 } from "./capPublishAlertSchema.js";
 export { capPublishPublicSchema } from "./capPublishPublicSchema.js";
 export {
+  capRecordAlertDisseminationBodySchema,
+  capRecordAlertDisseminationErrorSchema,
+  capRecordAlertDisseminationPathAlertIdSchema,
+  capRecordAlertDisseminationPathSchema,
+  capRecordAlertDisseminationResponseSchema,
+  capRecordAlertDisseminationStatus201Schema,
+  capRecordAlertDisseminationStatus401Schema,
+  capRecordAlertDisseminationStatus403Schema,
+  capRecordAlertDisseminationStatus404Schema,
+  capRecordAlertDisseminationStatus409Schema,
+  capRecordAlertDisseminationStatus422Schema,
+} from "./capRecordAlertDisseminationSchema.js";
+export {
+  capRecordAlertPostEventReviewBodySchema,
+  capRecordAlertPostEventReviewErrorSchema,
+  capRecordAlertPostEventReviewPathAlertIdSchema,
+  capRecordAlertPostEventReviewPathSchema,
+  capRecordAlertPostEventReviewResponseSchema,
+  capRecordAlertPostEventReviewStatus201Schema,
+  capRecordAlertPostEventReviewStatus401Schema,
+  capRecordAlertPostEventReviewStatus403Schema,
+  capRecordAlertPostEventReviewStatus404Schema,
+  capRecordAlertPostEventReviewStatus409Schema,
+  capRecordAlertPostEventReviewStatus422Schema,
+} from "./capRecordAlertPostEventReviewSchema.js";
+export {
   capRecordAlertReviewBodySchema,
   capRecordAlertReviewErrorSchema,
   capRecordAlertReviewPathAlertIdSchema,
@@ -3879,6 +4176,18 @@ export { capResourceCreateSchema } from "./capResourceCreateSchema.js";
 export { capResourcePublicSchema } from "./capResourcePublicSchema.js";
 export { capReviewRecordPropertiesOutcomeEnumSchema } from "./capReviewRecordPropertiesOutcomeEnumSchema.js";
 export { capReviewRecordSchema } from "./capReviewRecordSchema.js";
+export {
+  capRotateWebhookSecretBodySchema,
+  capRotateWebhookSecretErrorSchema,
+  capRotateWebhookSecretPathSchema,
+  capRotateWebhookSecretPathWebhookIdSchema,
+  capRotateWebhookSecretResponseSchema,
+  capRotateWebhookSecretStatus200Schema,
+  capRotateWebhookSecretStatus401Schema,
+  capRotateWebhookSecretStatus403Schema,
+  capRotateWebhookSecretStatus404Schema,
+  capRotateWebhookSecretStatus422Schema,
+} from "./capRotateWebhookSecretSchema.js";
 export {
   capSaveHazardProfileBodySchema,
   capSaveHazardProfileErrorSchema,
@@ -3998,6 +4307,8 @@ export { capValidationResultSchema } from "./capValidationResultSchema.js";
 export { capWebhookCreatedSchema } from "./capWebhookCreatedSchema.js";
 export { capWebhookCreateSchema } from "./capWebhookCreateSchema.js";
 export { capWebhookPublicSchema } from "./capWebhookPublicSchema.js";
+export { capWebhookRotatedSchema } from "./capWebhookRotatedSchema.js";
+export { capWebhookRotateSchema } from "./capWebhookRotateSchema.js";
 export { capWebhookUpdateSchema } from "./capWebhookUpdateSchema.js";
 export { caseActionCreateSchema } from "./caseActionCreateSchema.js";
 export { caseActionPublicSchema } from "./caseActionPublicSchema.js";
@@ -4373,6 +4684,7 @@ export { catalogueApplySchema } from "./catalogueApplySchema.js";
 export { cataloguePreviewSchema } from "./cataloguePreviewSchema.js";
 export { challengeMetricSchema } from "./challengeMetricSchema.js";
 export { challengeStatusSchema } from "./challengeStatusSchema.js";
+export { changeIndicatorSchema } from "./changeIndicatorSchema.js";
 export { checkInCreateSchema } from "./checkInCreateSchema.js";
 export { checkInPublicSchema } from "./checkInPublicSchema.js";
 export { checkoutSessionPublicSchema } from "./checkoutSessionPublicSchema.js";
@@ -4385,6 +4697,8 @@ export { cleanerShiftSchema } from "./cleanerShiftSchema.js";
 export { cleanerVisitSchema } from "./cleanerVisitSchema.js";
 export { clientErrorAppSchema } from "./clientErrorAppSchema.js";
 export { clientErrorReportSchema } from "./clientErrorReportSchema.js";
+export { climateDailyResponseSchema } from "./climateDailyResponseSchema.js";
+export { climateDaySchema } from "./climateDaySchema.js";
 export { clockInRequestSchema } from "./clockInRequestSchema.js";
 export { clockPunchApproveBodySchema } from "./clockPunchApproveBodySchema.js";
 export { clockPunchApproveSchema } from "./clockPunchApproveSchema.js";
@@ -4402,6 +4716,9 @@ export { clockSiteCreateSchema } from "./clockSiteCreateSchema.js";
 export { clockSiteIssuedSchema } from "./clockSiteIssuedSchema.js";
 export { clockSitePublicSchema } from "./clockSitePublicSchema.js";
 export { clockSitesPublicSchema } from "./clockSitesPublicSchema.js";
+export { cloudAmountSchema } from "./cloudAmountSchema.js";
+export { cloudLayerSchema } from "./cloudLayerSchema.js";
+export { cloudTypeSchema } from "./cloudTypeSchema.js";
 export {
   commerceListMyOrganisationsErrorSchema,
   commerceListMyOrganisationsResponseSchema,
@@ -5020,6 +5337,10 @@ export { contractorUpdateSchema } from "./contractorUpdateSchema.js";
 export { contributingFactorCreateSchema } from "./contributingFactorCreateSchema.js";
 export { contributingFactorPublicSchema } from "./contributingFactorPublicSchema.js";
 export { contributingFactorUpdateSchema } from "./contributingFactorUpdateSchema.js";
+export { coordinationCreateSchema } from "./coordinationCreateSchema.js";
+export { coordinationDirectionSchema } from "./coordinationDirectionSchema.js";
+export { coordinationPageSchema } from "./coordinationPageSchema.js";
+export { coordinationPublicSchema } from "./coordinationPublicSchema.js";
 export { currencySchema } from "./currencySchema.js";
 export { currentOrganisationPublicSchema } from "./currentOrganisationPublicSchema.js";
 export { customerCreateSchema } from "./customerCreateSchema.js";
@@ -5102,6 +5423,15 @@ export {
   environmentGetAirStatus200Schema,
   environmentGetAirStatus422Schema,
 } from "./environmentGetAirSchema.js";
+export {
+  environmentGetClimateDailyErrorSchema,
+  environmentGetClimateDailyQueryDaysSchema,
+  environmentGetClimateDailyQueryPointSchema,
+  environmentGetClimateDailyQuerySchema,
+  environmentGetClimateDailyResponseSchema,
+  environmentGetClimateDailyStatus200Schema,
+  environmentGetClimateDailyStatus422Schema,
+} from "./environmentGetClimateDailySchema.js";
 export { environmentGetMarineParametersSchemaEnumSchema } from "./environmentGetMarineParametersSchemaEnumSchema.js";
 export {
   environmentGetMarineErrorSchema,
@@ -5204,6 +5534,17 @@ export {
   eregisterExportRegisterObservationsStatus429Schema,
 } from "./eregisterExportRegisterObservationsSchema.js";
 export {
+  eregisterGetQmsMetricsErrorSchema,
+  eregisterGetQmsMetricsQueryEndSchema,
+  eregisterGetQmsMetricsQuerySchema,
+  eregisterGetQmsMetricsQueryStartSchema,
+  eregisterGetQmsMetricsResponseSchema,
+  eregisterGetQmsMetricsStatus200Schema,
+  eregisterGetQmsMetricsStatus401Schema,
+  eregisterGetQmsMetricsStatus403Schema,
+  eregisterGetQmsMetricsStatus422Schema,
+} from "./eregisterGetQmsMetricsSchema.js";
+export {
   eregisterGetRegistryStationErrorSchema,
   eregisterGetRegistryStationPathSchema,
   eregisterGetRegistryStationPathStationIdSchema,
@@ -5225,6 +5566,17 @@ export {
   eregisterGetStationSettingsStatus404Schema,
   eregisterGetStationSettingsStatus422Schema,
 } from "./eregisterGetStationSettingsSchema.js";
+export {
+  eregisterGetWmoDeliveriesErrorSchema,
+  eregisterGetWmoDeliveriesQueryDaysSchema,
+  eregisterGetWmoDeliveriesQuerySchema,
+  eregisterGetWmoDeliveriesQueryStationIdSchema,
+  eregisterGetWmoDeliveriesResponseSchema,
+  eregisterGetWmoDeliveriesStatus200Schema,
+  eregisterGetWmoDeliveriesStatus401Schema,
+  eregisterGetWmoDeliveriesStatus403Schema,
+  eregisterGetWmoDeliveriesStatus422Schema,
+} from "./eregisterGetWmoDeliveriesSchema.js";
 export {
   eregisterListAwcCrosscheckErrorSchema,
   eregisterListAwcCrosscheckQueryLimitSchema,
@@ -5249,6 +5601,28 @@ export {
   eregisterListObservationSendsStatus403Schema,
   eregisterListObservationSendsStatus422Schema,
 } from "./eregisterListObservationSendsSchema.js";
+export {
+  eregisterListQcFlagsErrorSchema,
+  eregisterListQcFlagsQueryElementSchema,
+  eregisterListQcFlagsQueryLimitSchema,
+  eregisterListQcFlagsQuerySchema,
+  eregisterListQcFlagsQueryStationIdSchema,
+  eregisterListQcFlagsResponseSchema,
+  eregisterListQcFlagsStatus200Schema,
+  eregisterListQcFlagsStatus401Schema,
+  eregisterListQcFlagsStatus403Schema,
+  eregisterListQcFlagsStatus422Schema,
+} from "./eregisterListQcFlagsSchema.js";
+export {
+  eregisterListQcLimitsErrorSchema,
+  eregisterListQcLimitsQuerySchema,
+  eregisterListQcLimitsQueryStationIdSchema,
+  eregisterListQcLimitsResponseSchema,
+  eregisterListQcLimitsStatus200Schema,
+  eregisterListQcLimitsStatus401Schema,
+  eregisterListQcLimitsStatus403Schema,
+  eregisterListQcLimitsStatus422Schema,
+} from "./eregisterListQcLimitsSchema.js";
 export {
   eregisterListRegisterObservationsErrorSchema,
   eregisterListRegisterObservationsQueryKindSchema,
@@ -5320,6 +5694,18 @@ export {
   eregisterPublishRegisterObservationStatus409Schema,
   eregisterPublishRegisterObservationStatus422Schema,
 } from "./eregisterPublishRegisterObservationSchema.js";
+export {
+  eregisterPutQcLimitsBodySchema,
+  eregisterPutQcLimitsErrorSchema,
+  eregisterPutQcLimitsPathElementSchema,
+  eregisterPutQcLimitsPathSchema,
+  eregisterPutQcLimitsResponseSchema,
+  eregisterPutQcLimitsStatus200Schema,
+  eregisterPutQcLimitsStatus401Schema,
+  eregisterPutQcLimitsStatus403Schema,
+  eregisterPutQcLimitsStatus404Schema,
+  eregisterPutQcLimitsStatus422Schema,
+} from "./eregisterPutQcLimitsSchema.js";
 export {
   eregisterPutStationSettingsBodySchema,
   eregisterPutStationSettingsErrorSchema,
@@ -6637,11 +7023,27 @@ export { forecastObservationSchema } from "./forecastObservationSchema.js";
 export { forecastPeriodSchema } from "./forecastPeriodSchema.js";
 export { forecastSourcePropertiesKindEnumSchema } from "./forecastSourcePropertiesKindEnumSchema.js";
 export { forecastSourceSchema } from "./forecastSourceSchema.js";
+export {
+  forecastVerificationOrgMbiaErrorSchema,
+  forecastVerificationOrgMbiaHeadersSchema,
+  forecastVerificationOrgMbiaHeaderXBarrelsOrganisationSchema,
+  forecastVerificationOrgMbiaQueryDaysSchema,
+  forecastVerificationOrgMbiaQuerySchema,
+  forecastVerificationOrgMbiaResponseSchema,
+  forecastVerificationOrgMbiaStatus200Schema,
+  forecastVerificationOrgMbiaStatus400Schema,
+  forecastVerificationOrgMbiaStatus401Schema,
+  forecastVerificationOrgMbiaStatus403Schema,
+  forecastVerificationOrgMbiaStatus422Schema,
+} from "./forecastVerificationOrgMbiaSchema.js";
+export { forecastVerificationSchema } from "./forecastVerificationSchema.js";
 export { frequencySchema } from "./frequencySchema.js";
 export { freshnessReportSchema } from "./freshnessReportSchema.js";
 export { genderSchema } from "./genderSchema.js";
 export { gmsCataloguePublicSchema } from "./gmsCataloguePublicSchema.js";
 export { gmsColourSchema } from "./gmsColourSchema.js";
+export { gmsProTafListSchema } from "./gmsProTafListSchema.js";
+export { gmsProTafSchema } from "./gmsProTafSchema.js";
 export { googleChallengePublicSchema } from "./googleChallengePublicSchema.js";
 export { googleCompleteSchema } from "./googleCompleteSchema.js";
 export { googleFinishSchema } from "./googleFinishSchema.js";
@@ -7828,6 +8230,8 @@ export {
 } from "./hrGetStaffCardSchema.js";
 export {
   hrGetStaffSetupErrorSchema,
+  hrGetStaffSetupQueryLimitSchema,
+  hrGetStaffSetupQueryOffsetSchema,
   hrGetStaffSetupQueryOrganisationIdSchema,
   hrGetStaffSetupQuerySchema,
   hrGetStaffSetupQueryUnassignedSchema,
@@ -8198,6 +8602,8 @@ export {
 } from "./hrListMyShiftSwapsSchema.js";
 export {
   hrListOrgStaffErrorSchema,
+  hrListOrgStaffQueryLimitSchema,
+  hrListOrgStaffQueryOffsetSchema,
   hrListOrgStaffQueryOrganisationIdSchema,
   hrListOrgStaffQuerySchema,
   hrListOrgStaffResponseSchema,
@@ -11908,10 +12314,22 @@ export {
 } from "./pushVapidPublicKeySchema.js";
 export { qcDecisionBodySchema } from "./qcDecisionBodySchema.js";
 export { qcDecisionRequestSchema } from "./qcDecisionRequestSchema.js";
+export { qcFlaggedListSchema } from "./qcFlaggedListSchema.js";
+export { qcFlaggedObservationSchema } from "./qcFlaggedObservationSchema.js";
+export { qcLimitsListSchema } from "./qcLimitsListSchema.js";
+export { qcLimitsReadSchema } from "./qcLimitsReadSchema.js";
+export { qcLimitsUpdateSchema } from "./qcLimitsUpdateSchema.js";
+export { qmsMetricPropertiesStatusEnumSchema } from "./qmsMetricPropertiesStatusEnumSchema.js";
+export { qmsMetricPropertiesUnitEnumSchema } from "./qmsMetricPropertiesUnitEnumSchema.js";
+export { qmsMetricSchema } from "./qmsMetricSchema.js";
+export { qmsMetricsSchema } from "./qmsMetricsSchema.js";
+export { rainOutcomeSchema } from "./rainOutcomeSchema.js";
 export { rateKindSchema } from "./rateKindSchema.js";
 export { readinessUnavailableSchema } from "./readinessUnavailableSchema.js";
 export { receivableRowPublicSchema } from "./receivableRowPublicSchema.js";
 export { receivablesPublicSchema } from "./receivablesPublicSchema.js";
+export { receiverAlertResultSchema } from "./receiverAlertResultSchema.js";
+export { receiverAlertSchema } from "./receiverAlertSchema.js";
 export { recoveryCodesPublicSchema } from "./recoveryCodesPublicSchema.js";
 export { redemptionConfirmedSchema } from "./redemptionConfirmedSchema.js";
 export { redemptionConfirmSchema } from "./redemptionConfirmSchema.js";
@@ -13217,6 +13635,18 @@ export { synopWorkbookSchema } from "./synopWorkbookSchema.js";
 export { tableStatePublicSchema } from "./tableStatePublicSchema.js";
 export { tableStateSchema } from "./tableStateSchema.js";
 export { tableStateUpdateSchema } from "./tableStateUpdateSchema.js";
+export { tafAmendSchema } from "./tafAmendSchema.js";
+export { tafCancelSchema } from "./tafCancelSchema.js";
+export { tafChangeSchema } from "./tafChangeSchema.js";
+export { tafCheckSchema } from "./tafCheckSchema.js";
+export { tafCreateSchema } from "./tafCreateSchema.js";
+export { tafForecastSchema } from "./tafForecastSchema.js";
+export { tafGroupSchema } from "./tafGroupSchema.js";
+export { tafMessageTypeSchema } from "./tafMessageTypeSchema.js";
+export { tafPageSchema } from "./tafPageSchema.js";
+export { tafPublicSchema } from "./tafPublicSchema.js";
+export { tafStatusSchema } from "./tafStatusSchema.js";
+export { tafUpdateSchema } from "./tafUpdateSchema.js";
 export { taskCreateSchema } from "./taskCreateSchema.js";
 export { taskUpdateSchema } from "./taskUpdateSchema.js";
 export { taskViewSchema } from "./taskViewSchema.js";
@@ -14115,10 +14545,12 @@ export { verificationCaseListSchema } from "./verificationCaseListSchema.js";
 export { verificationCaseOwnerPropertiesRoleEnumSchema } from "./verificationCaseOwnerPropertiesRoleEnumSchema.js";
 export { verificationCaseOwnerSchema } from "./verificationCaseOwnerSchema.js";
 export { verificationCaseSchema } from "./verificationCaseSchema.js";
+export { verificationDaySchema } from "./verificationDaySchema.js";
 export { verificationDecisionSchema } from "./verificationDecisionSchema.js";
 export { verificationRejectionSchema } from "./verificationRejectionSchema.js";
 export { verificationResendSchema } from "./verificationResendSchema.js";
 export { verificationStatusSchema } from "./verificationStatusSchema.js";
+export { verificationSummarySchema } from "./verificationSummarySchema.js";
 export { visitOutcomeSchema } from "./visitOutcomeSchema.js";
 export { visitStartSchema } from "./visitStartSchema.js";
 export { volunteerInviteCreatedSchema } from "./volunteerInviteCreatedSchema.js";
@@ -14295,6 +14727,8 @@ export {
 export { webhookTestResultSchema } from "./webhookTestResultSchema.js";
 export { whyStepSchema } from "./whyStepSchema.js";
 export { wiPayRefundRecordSchema } from "./wiPayRefundRecordSchema.js";
+export { wmoDeliveriesSchema } from "./wmoDeliveriesSchema.js";
+export { wmoDeliveryDaySchema } from "./wmoDeliveryDaySchema.js";
 export { workerTypeSchema } from "./workerTypeSchema.js";
 export { workflowActionRequestSchema } from "./workflowActionRequestSchema.js";
 export { workflowActionSchema } from "./workflowActionSchema.js";
@@ -14768,6 +15202,16 @@ export {
   wxwatchReadyStatus204Schema,
   wxwatchReadyStatus422Schema,
 } from "./wxwatchReadySchema.js";
+export {
+  wxwatchReceiverAlertBodySchema,
+  wxwatchReceiverAlertErrorSchema,
+  wxwatchReceiverAlertHeaderAuthorizationSchema,
+  wxwatchReceiverAlertHeadersSchema,
+  wxwatchReceiverAlertResponseSchema,
+  wxwatchReceiverAlertStatus200Schema,
+  wxwatchReceiverAlertStatus401Schema,
+  wxwatchReceiverAlertStatus422Schema,
+} from "./wxwatchReceiverAlertSchema.js";
 export {
   wxwatchRegisterDerivationBodySchema,
   wxwatchRegisterDerivationErrorSchema,

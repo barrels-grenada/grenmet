@@ -6,6 +6,7 @@ import {
   PayrollEmpty,
   PayrollMfaRequired,
   PayrollNoAccess,
+  PayrollStepUpRequired,
 } from "../payroll-states";
 import { PayslipDownload } from "./payslip-download";
 
@@ -48,6 +49,9 @@ export function PeriodPayslipList({
   payslips: PayrollLoad<PayslipsPublic>;
   securityUrl: string;
 }) {
+  if (payslips.state === "step_up") {
+    return <PayrollStepUpRequired what="Payslips" />;
+  }
   if (payslips.state === "mfa") {
     return <PayrollMfaRequired securityUrl={securityUrl} what="Payslips" />;
   }

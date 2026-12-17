@@ -52,7 +52,13 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "opslog.entries.write",
-            "Operations log: write entries, edit your own under the log's rule and add comments",
+            "Operations log: write entries and add comments",
+            binding="organisation",
+            entitlement="opslog",
+        ),
+        PermissionDef(
+            "opslog.entries.edit",
+            "Operations log: edit your own entries under the log's rule (split from write, #3424)",
             binding="organisation",
             entitlement="opslog",
         ),

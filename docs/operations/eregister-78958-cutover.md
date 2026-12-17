@@ -15,7 +15,8 @@ recorded in another system today. The owner has decided (14, 15 and 16 Dec 2026)
 - eRegister is already the source of truth that publishes 78958 to WIS2 (#619, #2221);
   the old system does not publish under this identifier.
 
-This page is the plan. Code facts are in `apps/api/fastapi/src/eregister/AGENTS.md`;
+This page is the plan; the day-by-day checks, pass and fail criteria, the sending switch,
+rollback and communications are in `eregister-78958-parallel-run-runbook.md`. Code facts are in `apps/api/fastapi/src/eregister/AGENTS.md`;
 the WMO rules are in `docs/operations/eregister-wmo-conformance.md`. It names no
 person and no contact: roles only, because this repository is public.
 

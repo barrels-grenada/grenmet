@@ -37,6 +37,9 @@ from src.eregister import (
     sends,
     store,
 )
+from src.eregister import (
+    database as register_database,
+)
 from src.eregister.config import Wis2boxConfig
 from src.eregister.dependencies import get_session
 from src.eregister.models import ERegisterSend
@@ -229,7 +232,9 @@ def test_workbook_from_body_accepts_flat_and_nested_bodies() -> None:
 
 @pytest.fixture
 async def send_client(
-    fresh_weather_engine: Engine, db_async: AsyncSession
+    fresh_weather_engine: Engine,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> AsyncGenerator[tuple[httpx.AsyncClient, User]]:
     config = Config(str(ROOT / "src/eregister/alembic.ini"))
     config.attributes["expected_database"] = fresh_weather_engine.url.database
@@ -248,6 +253,12 @@ async def send_client(
         async with AsyncSession(engine, expire_on_commit=False) as value:
             yield value
 
+    # The publisher opens its own register session; it fails closed without one.
+    monkeypatch.setattr(
+        register_database,
+        "create_session",
+        lambda: AsyncSession(engine, expire_on_commit=False),
+    )
     user = await make_user(db_async, superuser=True)
     app.dependency_overrides[get_session] = register_session
     app.dependency_overrides[get_browser_or_token_user] = lambda: user

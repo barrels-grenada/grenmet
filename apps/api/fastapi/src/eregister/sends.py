@@ -622,6 +622,10 @@ async def retire_for_switch_off(
     retired = 0
     for row in rows:
         if row.target == TARGET_EMAIL:
+            # Mail that already left is sent, not refused: settle first.
+            await _settle_email(session, row)
+            if row.status != STATUS_QUEUED:
+                continue
             await _skip_undelivered_mail(session, row)
         retire_row(session, row, actor_id)
         retired += 1

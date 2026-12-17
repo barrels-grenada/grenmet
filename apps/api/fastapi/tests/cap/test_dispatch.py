@@ -23,6 +23,7 @@ from src.cap.models import (
     CapJobEvent,
     CapJobStatus,
     CapLifecycleState,
+    CapMessageType,
     CapScope,
     CapSeverity,
     CapStatus,
@@ -30,7 +31,7 @@ from src.cap.models import (
     CapWebhook,
 )
 from src.cap.publish import publishers
-from src.cap.publish.dispatch import exhausted_jobs, process_due_jobs
+from src.cap.publish.dispatch import KIND_HANDLERS, exhausted_jobs, process_due_jobs
 from src.cap.tasks import enqueue_publish_side_effects
 from src.config import settings
 from src.storage.service import storage_service
@@ -837,21 +838,47 @@ async def test_queued_and_failed_jobs_of_retired_channels_are_marked_skipped(
 async def _skip_case(
     db_async: AsyncSession,
     *,
-    state: CapLifecycleState,
-    expires_in: timedelta | None,
+    state: CapLifecycleState = CapLifecycleState.PUBLISHED,
+    expires: list[timedelta | None] | None = None,
+    msg_type: CapMessageType = CapMessageType.ALERT,
+    kind: str = "publish.webhooks",
+    previous: dict | None = None,
+    no_info: bool = False,
 ) -> tuple[CapJobEvent, list[httpx.Request]]:
-    alert = await _add_published_alert(db_async)
+    """Run one job for an alert; ``expires`` has one offset per info block."""
+    alert = await _add_published_alert(db_async, with_info=not no_info)
     alert.lifecycle_state = state
-    info = (
-        await db_async.scalars(select(CapInfo).where(CapInfo.alert_id == alert.id))
-    ).one()
-    info.expires = None if expires_in is None else utc_now() + expires_in
+    alert.msg_type = msg_type
+    if not no_info:
+        info = (
+            await db_async.scalars(select(CapInfo).where(CapInfo.alert_id == alert.id))
+        ).one()
+        offsets = expires if expires is not None else [None]
+        info.expires = None if offsets[0] is None else utc_now() + offsets[0]
+        for offset in offsets[1:]:
+            db_async.add(
+                CapInfo(
+                    alert_id=alert.id,
+                    language="fr",
+                    headline="Avis de fortes pluies",
+                    description="Fortes pluies attendues.",
+                    event="Heavy rain",
+                    urgency=CapUrgency.EXPECTED,
+                    severity=CapSeverity.MODERATE,
+                    certainty=CapCertainty.LIKELY,
+                    expires=None if offset is None else utc_now() + offset,
+                )
+            )
     await _add_webhook(db_async, "https://example.test/hook")
     job = CapJobEvent(
         alert_id=alert.id,
-        kind="publish.webhooks",
+        kind=kind,
         payload={"alert_id": str(alert.id), "event": "published"},
     )
+    if previous is not None:
+        job.status = CapJobStatus.FAILED
+        job.attempts = 1
+        job.result = previous
     db_async.add(job)
     await db_async.commit()
     received: list[httpx.Request] = []
@@ -866,21 +893,26 @@ async def _skip_case(
     return job, received
 
 
+_PAST = timedelta(minutes=-1)
+_FUTURE = timedelta(hours=1)
+
+
 @pytest.mark.parametrize(
-    ("state", "expires_in", "reason"),
+    ("state", "expires", "reason"),
     [
         (CapLifecycleState.CANCELLED, None, "cancelled"),
         (CapLifecycleState.EXPIRED, None, "expired"),
-        (CapLifecycleState.PUBLISHED, timedelta(minutes=-1), "expired"),
+        (CapLifecycleState.PUBLISHED, [_PAST], "expired"),
+        (CapLifecycleState.PUBLISHED, [_PAST, _PAST], "expired"),
     ],
 )
 async def test_job_of_a_cancelled_or_expired_alert_is_skipped_not_sent(
     db_async: AsyncSession,
     state: CapLifecycleState,
-    expires_in: timedelta | None,
+    expires: list[timedelta | None] | None,
     reason: str,
 ) -> None:
-    job, received = await _skip_case(db_async, state=state, expires_in=expires_in)
+    job, received = await _skip_case(db_async, state=state, expires=expires)
     assert received == []
     assert job.status == CapJobStatus.SKIPPED
     assert job.result is not None
@@ -888,9 +920,78 @@ async def test_job_of_a_cancelled_or_expired_alert_is_skipped_not_sent(
     assert reason in job.result["reason"]
 
 
-async def test_job_of_an_alert_still_in_force_is_sent(db_async: AsyncSession) -> None:
+@pytest.mark.parametrize(
+    "expires",
+    [[_FUTURE], [None], [_PAST, _FUTURE], [_PAST, None]],
+    ids=["future", "null", "mixed-future", "mixed-null"],
+)
+async def test_job_of_an_alert_with_an_open_info_block_is_sent(
+    db_async: AsyncSession, expires: list[timedelta | None]
+) -> None:
+    job, received = await _skip_case(db_async, expires=expires)
+    assert len(received) == 1
+    assert job.status == CapJobStatus.SUCCEEDED
+
+
+async def test_job_of_an_alert_without_info_block_is_not_skipped(
+    db_async: AsyncSession,
+) -> None:
+    job, _ = await _skip_case(db_async, no_info=True)
+    assert job.status != CapJobStatus.SKIPPED or "expired" not in str(job.result)
+
+
+@pytest.mark.parametrize(
+    "state", [CapLifecycleState.PUBLISHED, CapLifecycleState.EXPIRED]
+)
+async def test_cancel_message_is_always_sent(
+    db_async: AsyncSession, state: CapLifecycleState
+) -> None:
     job, received = await _skip_case(
-        db_async, state=CapLifecycleState.PUBLISHED, expires_in=timedelta(hours=1)
+        db_async, state=state, expires=[_PAST], msg_type=CapMessageType.CANCEL
     )
     assert len(received) == 1
     assert job.status == CapJobStatus.SUCCEEDED
+
+
+async def test_update_with_a_past_expires_is_sent(db_async: AsyncSession) -> None:
+    job, received = await _skip_case(
+        db_async, expires=[_PAST], msg_type=CapMessageType.UPDATE
+    )
+    assert len(received) == 1
+    assert job.status == CapJobStatus.SUCCEEDED
+
+
+async def test_last_known_good_job_is_not_skipped_for_a_cancelled_alert(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake(**_kwargs: object) -> dict[str, object]:
+        return {"rebuilt": True}
+
+    monkeypatch.setitem(KIND_HANDLERS, "publish.last_known_good", fake)
+    job, _ = await _skip_case(
+        db_async,
+        state=CapLifecycleState.CANCELLED,
+        kind="publish.last_known_good",
+    )
+    assert job.status == CapJobStatus.SUCCEEDED
+    assert job.result == {"rebuilt": True}
+
+
+async def test_skipped_job_keeps_its_delivery_record(db_async: AsyncSession) -> None:
+    job, received = await _skip_case(
+        db_async,
+        state=CapLifecycleState.CANCELLED,
+        previous={
+            "delivered": ["hook-a"],
+            "next_hook": "hook-b",
+            "failure_reported_at": "2026-12-17T10:00:00+00:00",
+            "error": "boom",
+        },
+    )
+    assert received == []
+    assert job.status == CapJobStatus.SKIPPED
+    assert job.result is not None
+    assert job.result["delivered"] == ["hook-a"]
+    assert job.result["next_hook"] == "hook-b"
+    assert job.result["failure_reported_at"] == "2026-12-17T10:00:00+00:00"
+    assert "cancelled" in job.result["reason"]

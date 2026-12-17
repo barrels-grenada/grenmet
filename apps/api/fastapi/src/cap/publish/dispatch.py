@@ -105,22 +105,31 @@ def _webhooks_moved_on(job: CapJobEvent, previous_result: object) -> bool:
     return stopped_at is not None and stopped_at != _prior_next_hook(previous_result)
 
 
-async def _no_longer_in_force(*, session: AsyncSession, alert: CapAlert) -> str | None:
-    """Why this alert must not be sent any more, or None while it is in force (#4250).
+#: Kinds that are never skipped for a finished alert: the last-known-good copy
+#: rebuilds the whole active set, so it must run after a cancel or expiry too.
+ALWAYS_RUN_KINDS = frozenset({"publish.last_known_good"})
+
+
+async def _no_longer_in_force(
+    *, session: AsyncSession, job: CapJobEvent, alert: CapAlert
+) -> str | None:
+    """Why this job must not send any more, or None while it should run (#4250).
 
     A cancelled or expired alert is never resent by a pending job or a retry. An
-    Alert or Update whose every info block has ended is treated as expired too, since
-    ``expiry.py`` only moves it to EXPIRED on its next run. A Cancel message is exempt
-    from the time check: its own info block must still go out.
+    Alert whose every info block has ended is treated as expired too, since
+    ``expiry.py`` only moves it to EXPIRED on its next run. Cancel messages always go
+    out (a false warning must be withdrawable), and an Update always goes out (its
+    publish already expires the alert it replaces).
     """
+    if job.kind in ALWAYS_RUN_KINDS or alert.msg_type == CapMessageType.CANCEL:
+        return None
     if alert.lifecycle_state in (
         CapLifecycleState.CANCELLED,
         CapLifecycleState.EXPIRED,
     ):
         return f"alert is {alert.lifecycle_state.value.lower()}"
-    if alert.msg_type not in (CapMessageType.ALERT, CapMessageType.UPDATE):
+    if alert.msg_type != CapMessageType.ALERT:
         return None
-    now = utc_now()
     has_info = await session.scalar(
         select(CapInfo.id).where(CapInfo.alert_id == alert.id).limit(1)
     )
@@ -130,11 +139,26 @@ async def _no_longer_in_force(*, session: AsyncSession, alert: CapAlert) -> str 
         select(CapInfo.id)
         .where(
             CapInfo.alert_id == alert.id,
-            or_(CapInfo.expires.is_(None), CapInfo.expires > now),
+            or_(CapInfo.expires.is_(None), CapInfo.expires > utc_now()),
         )
         .limit(1)
     )
     return "alert has expired" if still_open is None else None
+
+
+def _skip_result(reason: str, previous: object) -> dict[str, Any]:
+    """Skip record that keeps who already received it and the report markers."""
+    result: dict[str, Any] = {
+        "skipped": True,
+        "reason": reason,
+        **_keep_delivered(previous),
+    }
+    next_hook = _prior_next_hook(previous)
+    if next_hook is not None:
+        result["next_hook"] = next_hook
+    if isinstance(previous, dict) and FAILURE_REPORTED_KEY in previous:
+        result[FAILURE_REPORTED_KEY] = previous[FAILURE_REPORTED_KEY]
+    return result
 
 
 KIND_HANDLERS: dict[str, Handler] = {
@@ -177,9 +201,12 @@ async def dispatch_job(
         ):
             result = {"skipped": True, "reason": "CAP message is not Public Actual"}
         elif alert is not None and (
-            stale := await _no_longer_in_force(session=session, alert=alert)
+            stale := await _no_longer_in_force(session=session, job=job, alert=alert)
         ):
-            result = {"skipped": True, "reason": stale}
+            result = _skip_result(stale, previous_result)
+            logger.info(
+                "CAP job skipped", extra={"job_id": str(job.id), "reason": stale}
+            )
         else:
             # Only webhooks deliver hook by hook and need the batch's deadline.
             extra = (

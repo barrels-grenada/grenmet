@@ -31,6 +31,7 @@ from src.eregister import (
     encode,
     entries,
     gate,
+    ingest,
     publisher,
     qc,
     rules,
@@ -3018,3 +3019,165 @@ async def test_a_second_correction_is_marked_ccb(
     assert {s["correction_indicator"] for s in sent} == {"CCB"}
     mails = (await db_async.scalars(select(OutboundEmail))).all()
     assert any(m.html and "CCB" in m.html for m in mails)
+
+
+STORED = (
+    "SELECT element, value, unit, source, qc_flags FROM observations.observations"
+    " WHERE station_id = '78958' ORDER BY element"
+)
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_acceptance_stores_the_values_with_their_flags(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    await register_exec(
+        "INSERT INTO observations.qc_limits (station_id, element, range_min, range_max)"
+        " VALUES (NULL, 'air_temperature', -5, 20)"
+    )
+    observation = await save(client)
+    assert await register_rows(STORED) == []
+    accepted = await client.post(qc_url(observation, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    stored = {r["element"]: r for r in await register_rows(STORED)}
+    temperature = stored["air_temperature"]
+    assert temperature["value"] == pytest.approx(28.0)
+    assert (temperature["unit"], temperature["source"]) == ("degC", "manual")
+    assert temperature["qc_flags"] == ["out_of_range"]
+    assert stored["mean_sea_level_pressure"]["unit"] == "hPa"
+    assert stored["dew_point"]["qc_flags"] == []
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_a_store_failure_never_undoes_the_acceptance(
+    send_client: tuple[httpx.AsyncClient, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = send_client
+
+    async def boom(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("store down")
+
+    monkeypatch.setattr(ingest.store, "upsert_observation", boom)
+    observation = await save(client)
+    accepted = await client.post(qc_url(observation, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["state"] == "accepted"
+    assert await register_rows(STORED) == []
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_a_nil_report_stores_no_values(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    nil = {
+        k: FULL_ROW[k]
+        for k in ("report_type", "day", "time_utc", "wind_indicator", "station_id")
+    }
+    observation = await save(client, nil)
+    accepted = await client.post(qc_url(observation, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    assert await register_rows(STORED) == []
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_a_correction_that_drops_an_element_removes_its_stored_value(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    original = await save(client)
+    assert (await client.post(qc_url(original, "accept"))).status_code == 200
+    assert "wind_gust" in {r["element"] for r in await register_rows(STORED)}
+    body = {k: v for k, v in FULL_ROW.items() if k != "wind_gust"}
+    fixed = await client.post(
+        qc_url(original, "correct"),
+        json={"body": {**body, "source": "eregister-workbook"}, "reason": "no gust"},
+    )
+    assert fixed.status_code == 201, fixed.text
+    accepted = await client.post(qc_url(fixed.json()["id"], "accept"))
+    assert accepted.status_code == 200, accepted.text
+    elements = {r["element"] for r in await register_rows(STORED)}
+    assert "wind_gust" not in elements
+    assert "air_temperature" in elements
+
+
+async def test_rejecting_a_correction_stores_the_restored_originals_values(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    original = await save(client)
+    assert (await client.post(qc_url(original, "accept"))).status_code == 200
+    body = {**FULL_ROW, "air_temp": "0290", "source": "eregister-workbook"}
+    body.pop("wind_gust")
+    fixed = await client.post(
+        qc_url(original, "correct"), json={"body": body, "reason": "typo"}
+    )
+    assert fixed.status_code == 201, fixed.text
+    correction = fixed.json()["id"]
+    assert (await client.post(qc_url(correction, "accept"))).status_code == 200
+    stored = {r["element"]: r for r in await register_rows(STORED)}
+    assert stored["air_temperature"]["value"] != pytest.approx(28.0)
+    assert "wind_gust" not in stored
+    reopened = await client.post(
+        qc_url(correction, "reopen"), json={"reason": "recheck"}
+    )
+    assert reopened.status_code == 200, reopened.text
+    rejected = await client.post(
+        qc_url(correction, "reject"), json={"reason": "the first was right"}
+    )
+    assert rejected.status_code == 200, rejected.text
+    stored = {r["element"]: r for r in await register_rows(STORED)}
+    assert stored["air_temperature"]["value"] == pytest.approx(28.0)
+    assert "wind_gust" in stored
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_a_failing_rollback_never_raises(
+    send_client: tuple[httpx.AsyncClient, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = send_client
+
+    async def boom(*_a: Any, **_k: Any) -> None:
+        raise RuntimeError("store down")
+
+    async def bad_rollback(*_a: Any, **_k: Any) -> None:
+        raise RuntimeError("rollback down")
+
+    monkeypatch.setattr(ingest.store, "upsert_observation", boom)
+    observation = await save(client)
+    monkeypatch.setattr(AsyncSession, "rollback", bad_rollback)
+    accepted = await client.post(qc_url(observation, "accept"))
+    monkeypatch.undo()
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["state"] == "accepted"
+
+
+async def test_a_failed_restore_keeps_the_values_in_the_store(
+    send_client: tuple[httpx.AsyncClient, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = send_client
+    original = await save(client)
+    assert (await client.post(qc_url(original, "accept"))).status_code == 200
+    body = {**FULL_ROW, "air_temp": "0290", "source": "eregister-workbook"}
+    fixed = await client.post(
+        qc_url(original, "correct"), json={"body": body, "reason": "typo"}
+    )
+    correction = fixed.json()["id"]
+    assert (await client.post(qc_url(correction, "accept"))).status_code == 200
+    before = await register_rows(STORED)
+    assert before
+    reopened = await client.post(
+        qc_url(correction, "reopen"), json={"reason": "recheck"}
+    )
+    assert reopened.status_code == 200, reopened.text
+
+    async def boom(*_a: Any, **_k: Any) -> None:
+        raise RuntimeError("store down")
+
+    monkeypatch.setattr(ingest.store, "upsert_observation", boom)
+    rejected = await client.post(
+        qc_url(correction, "reject"), json={"reason": "the first was right"}
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert await register_rows(STORED) == before

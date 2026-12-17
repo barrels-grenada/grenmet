@@ -42955,6 +42955,16 @@
               }
             }
           },
+          "409": {
+            "description": "An urgent event cannot be turned off or left with no recipient role (code urgent_event_not_snoozable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnoozeRefusalBody"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -43051,7 +43061,7 @@
           "notifications"
         ],
         "summary": "Snooze a notification",
-        "description": "Silence a notification, or one entity of it, until a set time, e.g. during planned work. Requires notifications.manage.",
+        "description": "Silence a notification, or one entity of it, until a set time (at most 7 days; a later time is shortened to 7 days), e.g. during planned work. Urgent events cannot be snoozed. Requires notifications.manage.",
         "operationId": "notificationsCreateNotificationSnooze",
         "security": [
           {
@@ -43133,6 +43143,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An urgent event cannot be snoozed (code urgent_event_not_snoozable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnoozeRefusalBody"
                 }
               }
             }
@@ -57427,6 +57447,64 @@
         }
       }
     },
+    "/api/v1/environment/public/space-weather": {
+      "get": {
+        "tags": [
+          "environment"
+        ],
+        "summary": "Current NOAA space-weather scales and alerts",
+        "description": "Public. The current NOAA scales for geomagnetic storms (G), solar radiation storms (S) and radio blackouts (R), each 0 to 5, and recent SWPC alerts, newest first. They matter for HF radio and GNSS. Credit NOAA SWPC (see `attribution`); never a GMS product and never a replacement for official warnings. `available` is false when the fetch is switched off or no fetch has succeeded yet; clients must show an unavailable state, never sample data.",
+        "operationId": "environmentGetSpaceWeather",
+        "parameters": [
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 168,
+              "minimum": 1,
+              "default": 24,
+              "title": "Hours"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceWeatherResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
     "/api/v1/almanac/public/astronomy": {
       "get": {
         "tags": [
@@ -62019,6 +62097,96 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/eregister/org/missing-hours/recover": {
+      "post": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Check and recover one missing hour",
+        "description": "Looks in the register for a SYNOP of one station-hour and, when an accepted one exists and no WIS2 file of the hour is queued or sent, queues it for WIS2 through the normal publish path. `outcome` is `queued`, `already_sent` (nothing repeated), `not_accepted`, `nothing_found` or `too_old` (over 7 days back). One check per station at a time: 409 while another is running. Every attempt is audited, refused and busy ones too (entity `eregister_missing_hour`). Needs `eregister.missing_hours.recover`.",
+        "operationId": "eregisterRecoverMissingHour",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoverHourRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoverHourResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Hour not a valid observer hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.missing_hours.recover`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown station",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A check for this station is running, or WIS2 refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/eregister/org/qc-limits": {
@@ -93742,7 +93910,7 @@
           "opslog"
         ],
         "summary": "Edit your log entry",
-        "description": "Only in an `open` log, only by the author, and only inside the log's edit window. Automatic entries cannot be edited. Every change is kept in the organisation's history with the earlier text.",
+        "description": "Needs `opslog.entries.edit`. Only in an `open` log, only by the author, and only inside the log's edit window. Automatic entries cannot be edited. Every change is kept in the organisation's history with the earlier text.",
         "operationId": "opslogUpdateEntry",
         "security": [
           {
@@ -104818,7 +104986,7 @@
           "aviationmet"
         ],
         "summary": "Draft a TAF",
-        "description": "Creates a draft from a structured forecast (base group and change groups). Valid for 6 to 30 hours, starting at most 24 hours ahead.",
+        "description": "Creates a draft from a structured forecast (base group and change groups), starting at most 24 hours ahead. A routine TAF is valid for 24 hours from 00, 06, 12 or 18Z; the check refuses any other period.",
         "operationId": "aviationmetCreateTaf",
         "security": [
           {
@@ -104862,6 +105030,103 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TafPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aviationmet/org/tafs/next-window": {
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Next routine TAF window",
+        "description": "The next routine TAF to issue: valid 24 hours from 00, 06, 12 or 18Z, issued two hours before it starts (22, 04, 10, 16Z).",
+        "operationId": "aviationmetNextTafWindow",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TafNextWindow"
                 }
               }
             }
@@ -143413,6 +143678,10 @@
           "customised": {
             "type": "boolean",
             "title": "Customised"
+          },
+          "snoozable": {
+            "type": "boolean",
+            "title": "Snoozable"
           }
         },
         "type": "object",
@@ -143431,7 +143700,8 @@
           "default_title_template",
           "default_body_template",
           "params",
-          "customised"
+          "customised",
+          "snoozable"
         ],
         "title": "NotificationSettingPublic"
       },
@@ -155930,6 +156200,90 @@
         ],
         "title": "ReceiverAlertResult"
       },
+      "RecoverHourRequest": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "title": "Station Id"
+          },
+          "hour": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Hour",
+            "description": "Start of the missing UTC hour; whole hour, one of the station's observer hours, not in the future."
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "hour"
+        ],
+        "title": "RecoverHourRequest"
+      },
+      "RecoverHourResult": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "hour": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Hour"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/RecoverHourResultPropertiesOutcomeEnum"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "observation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Id"
+          },
+          "observation_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation State"
+          },
+          "send_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "hour",
+          "outcome",
+          "message"
+        ],
+        "title": "RecoverHourResult"
+      },
       "RecoveryCodesPublic": {
         "properties": {
           "codes": {
@@ -156174,6 +156528,50 @@
             ],
             "title": "Reference Max Mae C"
           },
+          "published_max_bias_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Max Bias C"
+          },
+          "reference_max_bias_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Max Bias C"
+          },
+          "published_max_rmse_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Max Rmse C"
+          },
+          "reference_max_rmse_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Max Rmse C"
+          },
           "min_compared_days": {
             "type": "integer",
             "title": "Min Compared Days"
@@ -156199,6 +156597,50 @@
               }
             ],
             "title": "Reference Min Mae C"
+          },
+          "published_min_bias_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Min Bias C"
+          },
+          "reference_min_bias_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Min Bias C"
+          },
+          "published_min_rmse_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Min Rmse C"
+          },
+          "reference_min_rmse_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Min Rmse C"
           }
         },
         "type": "object",
@@ -164889,6 +165331,27 @@
         "title": "SiteSubscribeRequest",
         "description": "Subscribe to the list of the public site named in the path."
       },
+      "SnoozeRefusalBody": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "code": {
+            "type": "string",
+            "const": "urgent_event_not_snoozable",
+            "title": "Code",
+            "description": "Stable reason. Match on this, never on detail."
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "code"
+        ],
+        "title": "SnoozeRefusalBody",
+        "description": "The 409 body of an urgent-event refusal: the readable ``detail`` plus a code."
+      },
       "SocialInsuranceSchemeCreate": {
         "properties": {
           "organisation_id": {
@@ -165183,6 +165646,178 @@
           "id"
         ],
         "title": "SocialInsuranceSchemePublic"
+      },
+      "SpaceWeatherAlert": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "product_id": {
+            "type": "string",
+            "title": "Product Id",
+            "description": "SWPC product code, e.g. ALTK06"
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issued At"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "product_id",
+          "issued_at",
+          "message"
+        ],
+        "title": "SpaceWeatherAlert"
+      },
+      "SpaceWeatherResponse": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url",
+            "description": "SWPC site, for the credit link"
+          },
+          "is_gms_product": {
+            "type": "boolean",
+            "const": false,
+            "title": "Is Gms Product",
+            "default": false
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "geomagnetic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpaceWeatherScaleLevel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "G scale: geomagnetic storms (GNSS, HF at high lat)"
+          },
+          "solar_radiation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpaceWeatherScaleLevel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "S scale: solar radiation storms"
+          },
+          "radio_blackout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpaceWeatherScaleLevel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "R scale: HF radio blackouts"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceWeatherAlert"
+            },
+            "type": "array",
+            "title": "Alerts",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "attribution",
+          "source_url"
+        ],
+        "title": "SpaceWeatherResponse",
+        "description": "Current NOAA space-weather scales and recent alerts. Never an official warning."
+      },
+      "SpaceWeatherScaleLevel": {
+        "properties": {
+          "scale": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale",
+            "description": "NOAA scale level, 0 (none) to 5"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "NOAA word for the level"
+          }
+        },
+        "type": "object",
+        "title": "SpaceWeatherScaleLevel"
       },
       "StaffAddInput": {
         "properties": {
@@ -170317,6 +170952,33 @@
           "CNL"
         ],
         "title": "TafMessageType"
+      },
+      "TafNextWindow": {
+        "properties": {
+          "issue_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issue At"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "issue_at",
+          "valid_from",
+          "valid_to"
+        ],
+        "title": "TafNextWindow",
+        "description": "The next routine TAF: issue it by ``issue_at`` for this validity."
       },
       "TafPage": {
         "properties": {
@@ -178432,6 +179094,16 @@
                 "type": "null"
               }
             ]
+          },
+          "ecmwf_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -178599,6 +179271,16 @@
             "title": "Csi"
           },
           "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ecmwf_reference": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ReferenceSummary"
@@ -182510,6 +183192,17 @@
           "checks"
         ],
         "description": "What numerator and denominator count: hours or uptime checks."
+      },
+      "RecoverHourResultPropertiesOutcomeEnum": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "already_sent",
+          "not_accepted",
+          "nothing_found",
+          "too_old"
+        ],
+        "description": "`queued`: an accepted SYNOP was handed to the WIS2 queue. `already_sent`: a WIS2 file of the hour is already queued or sent (nothing repeated). `not_accepted`: a SYNOP exists but is not accepted. `nothing_found`: the register has no SYNOP for the hour. `too_old`: the hour is more than 7 days back and is not recovered here."
       },
       "RefundCreatePropertiesMethodEnum": {
         "type": "string",

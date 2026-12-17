@@ -71,7 +71,7 @@ Option 2, run in parallel with GAA Admin's desk until GMS signs off:
   acceptance script checks them on staging.
 - Cutover and retirement are separate steps. The desk now has every GAA Admin
   CAP screen (settings, areas, feeds, profiles, import, audit, integrations), plus
-  escalations, matrix and statistics, so no porting is left. The cutover is the
-  `CAP_DESK_CUTOVER` switch on GAA Admin (307 redirects from `/cap/*` to the desk;
-  see docs/deployment.md, "CAP desk cutover"). Removing GAA Admin's CAP pages waits
+  escalations, matrix and statistics, so no porting is left. The cutover is a 307
+  redirect from GAA Admin's `/cap/*` to the desk, now always on (the
+  `CAP_DESK_CUTOVER` switch was removed, #4182; see docs/deployment.md, "CAP desk cutover"). Removing GAA Admin's CAP pages waits
   until the cutover has run in production (issue #1656, #1721 item 2).

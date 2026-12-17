@@ -53,7 +53,8 @@ function toUpdate(
   patch: Partial<NotificationSettingUpdate> = {}
 ): NotificationSettingUpdate {
   return {
-    enabled: setting.enabled,
+    // An urgent notification is always on; never send it as off (#4207).
+    enabled: setting.enabled || !setting.snoozable,
     email_enabled: setting.email_enabled,
     recipient_roles: setting.recipient_roles,
     title_template: setting.title_template,
@@ -340,11 +341,16 @@ export function NotificationSettings({
                   <Switch
                     aria-label={`${setting.label} on`}
                     checked={setting.enabled}
-                    disabled={update.isPending}
+                    disabled={update.isPending || !setting.snoozable}
                     onCheckedChange={(checked) =>
                       toggle(setting, { enabled: checked })
                     }
                   />
+                  {setting.snoozable ? null : (
+                    <p className="text-muted-foreground mt-1 max-w-32 text-xs whitespace-normal">
+                      Urgent: always on.
+                    </p>
+                  )}
                 </TableCell>
                 <TableCell>
                   <Switch

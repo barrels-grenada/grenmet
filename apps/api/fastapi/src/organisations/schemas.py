@@ -280,6 +280,34 @@ class PublicSiteListPublic(BaseModel):
     count: int
 
 
+# ── People report (ADR-0088 step 1, #3806) ──────────────────────────────────
+
+
+class OrganisationPeoplePublic(BaseModel):
+    """Counts and account ids for one organisation; no name, email or contact id."""
+
+    organisation_id: str
+    active_memberships: int
+    inactive_memberships: int
+    employment_records: int
+    live_employment_records: int
+    employment_without_membership: int
+    employment_without_membership_user_ids: list[uuid.UUID]
+    leavers_with_active_membership: int
+    leavers_with_active_membership_user_ids: list[uuid.UUID]
+    contacts_linked: int
+    contacts_unlinked: int
+    assignments: int
+    assignments_without_membership: int
+    assignments_without_employment: int
+    assignments_without_employment_user_ids: list[uuid.UUID]
+
+
+class PeopleReportPublic(BaseModel):
+    data: list[OrganisationPeoplePublic]
+    count: int
+
+
 # ── API keys (PF5, ADR-0029) ─────────────────────────────────────────────────
 
 ApiKeyName = Annotated[

@@ -39,7 +39,8 @@ _PNG_END = b"\x00\x00\x00\x00IEND\xaeB`\x82"
 #: name, extra field and comment of up to 1024 bytes. A directory larger than
 #: this cannot be honest, whatever entry count it declares (the count is a
 #: claim an attacker can forge low).
-MAX_CENTRAL_DIRECTORY_BYTES = MAX_ZIP_ENTRIES * (46 + 1024)
+_MAX_ENTRY_BYTES = 46 + 1024
+MAX_CENTRAL_DIRECTORY_BYTES = MAX_ZIP_ENTRIES * _MAX_ENTRY_BYTES
 _ZIP64_LOCATOR = b"PK\x06\x07"
 
 
@@ -55,7 +56,13 @@ def _zip_within_budget(data: bytes) -> bool:
     directory_size = int.from_bytes(data[at + 12 : at + 16], "little")
     if entries == 0xFFFF or directory_size == 0xFFFFFFFF:
         return False
-    return entries <= MAX_ZIP_ENTRIES and directory_size <= MAX_CENTRAL_DIRECTORY_BYTES
+    # The budget scales with the declared count, so a forged low count cannot
+    # hide a large directory that zipfile would then parse in full.
+    return (
+        entries <= MAX_ZIP_ENTRIES
+        and directory_size <= MAX_CENTRAL_DIRECTORY_BYTES
+        and directory_size <= entries * _MAX_ENTRY_BYTES
+    )
 
 
 def _zip_members(data: bytes) -> frozenset[str]:

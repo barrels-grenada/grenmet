@@ -31,6 +31,7 @@ from src.eregister import (
     encode,
     entries,
     gate,
+    ingest,
     publisher,
     qc,
     rules,
@@ -3018,3 +3019,63 @@ async def test_a_second_correction_is_marked_ccb(
     assert {s["correction_indicator"] for s in sent} == {"CCB"}
     mails = (await db_async.scalars(select(OutboundEmail))).all()
     assert any(m.html and "CCB" in m.html for m in mails)
+
+
+STORED = (
+    "SELECT element, value, unit, source, qc_flags FROM observations.observations"
+    " WHERE station_id = '78958' ORDER BY element"
+)
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_acceptance_stores_the_values_with_their_flags(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    await register_exec(
+        "INSERT INTO observations.qc_limits (station_id, element, range_min, range_max)"
+        " VALUES (NULL, 'air_temperature', -5, 20)"
+    )
+    observation = await save(client)
+    assert await register_rows(STORED) == []
+    accepted = await client.post(qc_url(observation, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    stored = {r["element"]: r for r in await register_rows(STORED)}
+    temperature = stored["air_temperature"]
+    assert temperature["value"] == pytest.approx(28.0)
+    assert (temperature["unit"], temperature["source"]) == ("degC", "manual")
+    assert temperature["qc_flags"] == ["out_of_range"]
+    assert stored["mean_sea_level_pressure"]["unit"] == "hPa"
+    assert stored["dew_point"]["qc_flags"] == []
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_a_store_failure_never_undoes_the_acceptance(
+    send_client: tuple[httpx.AsyncClient, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = send_client
+
+    async def boom(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("store down")
+
+    monkeypatch.setattr(ingest.store, "upsert_observation", boom)
+    observation = await save(client)
+    accepted = await client.post(qc_url(observation, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["state"] == "accepted"
+    assert await register_rows(STORED) == []
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_a_nil_report_stores_no_values(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    nil = {
+        k: FULL_ROW[k]
+        for k in ("report_type", "day", "time_utc", "wind_indicator", "station_id")
+    }
+    observation = await save(client, nil)
+    accepted = await client.post(qc_url(observation, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    assert await register_rows(STORED) == []

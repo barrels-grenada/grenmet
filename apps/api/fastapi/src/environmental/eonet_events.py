@@ -61,7 +61,10 @@ def bbox(radius_km: float) -> str:
 def _number(raw: Any) -> float | None:
     if isinstance(raw, bool) or not isinstance(raw, int | float):
         return None
-    value = float(raw)
+    try:
+        value = float(raw)
+    except OverflowError:
+        return None
     return value if math.isfinite(value) else None
 
 
@@ -82,10 +85,10 @@ def _when(raw: Any) -> datetime | None:
         return None
     try:
         parsed = datetime.fromisoformat(raw)
-    except ValueError:
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone(UTC).replace(tzinfo=None)
+    except ValueError, OverflowError:
         return None
-    if parsed.tzinfo is not None:
-        parsed = parsed.astimezone(UTC).replace(tzinfo=None)
     return parsed
 
 
@@ -170,8 +173,13 @@ def parse_events(payload: Any, config: EnvironmentalConfig) -> list[dict[str, An
     skipped = len(payload["events"]) - len(rows)
     if skipped:
         logger.info("EONET: skipped %d unusable or out-of-range events", skipped)
-    rows.sort(key=lambda r: r["event_date"], reverse=True)
-    return rows
+    # One event id twice in a payload would make the upsert fail: keep the newest.
+    newest: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        kept = newest.get(row["event_id"])
+        if kept is None or row["event_date"] > kept["event_date"]:
+            newest[row["event_id"]] = row
+    return sorted(newest.values(), key=lambda r: r["event_date"], reverse=True)
 
 
 async def fetch_events(
@@ -199,6 +207,6 @@ async def fetch_events(
         raise ProviderError(f"EONET request failed: {type(exc).__name__}") from exc
     try:
         payload = json.loads(bytes(body))
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise ProviderError("EONET answered invalid JSON") from exc
     return parse_events(payload, config)

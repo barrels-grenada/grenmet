@@ -411,3 +411,50 @@ async def test_stored_foreign_url_is_not_returned(db_async: AsyncSession) -> Non
         for e in result.events
     )
     assert any(e.id == "EONET_1" and e.url is None for e in result.events)
+
+
+@pytest.mark.parametrize(
+    "date", ["0001-01-01T00:00:00+01:00", "9999-12-31T23:00:00-05:00"]
+)
+def test_out_of_range_dates_skip_only_that_event(date: str) -> None:
+    rows = eonet_events.parse_events(
+        _payload(_event("E1", date=date), _event("E2")), _config()
+    )
+    assert [r["event_id"] for r in rows] == ["E2"]
+    assert eonet_events._when(date) is None
+    assert (
+        eonet_events.parse_events(_payload(_event("E3", closed=date)), _config())[0][
+            "closed_at"
+        ]
+        is None
+    )
+
+
+def test_huge_numbers_are_invalid_not_fatal() -> None:
+    assert eonet_events._number(10**400) is None
+    rows = eonet_events.parse_events(
+        _payload(_event("E1", lat=10**400), _event("E2", magnitude=10**400)),
+        _config(),
+    )
+    assert [r["event_id"] for r in rows] == ["E2"]
+    assert rows[0]["magnitude_value"] is None
+
+
+async def test_deeply_nested_json_is_a_provider_error() -> None:
+    body = "[" * 200_000
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, text=body))
+    ) as client:
+        with pytest.raises(eonet_events.ProviderError):
+            await eonet_events.fetch_events(client, _config())
+
+
+async def test_duplicate_event_ids_are_stored_once(db_async: AsyncSession) -> None:
+    older = _event("EONET_D", date="2026-12-10T00:00:00Z")
+    newer = _event("EONET_D", date="2026-12-12T00:00:00Z")
+    rows = eonet_events.parse_events(_payload(older, newer), _config())
+    assert len(rows) == 1
+    assert rows[0]["event_date"] == _naive(2026, 12, 12)
+    await _refresh(db_async, _payload(older, newer))
+    row = await db_async.get(NaturalEvent, "EONET_D")
+    assert row is not None

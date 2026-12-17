@@ -379,3 +379,37 @@ async def test_stored_foreign_url_is_not_returned(db_async: AsyncSession) -> Non
         for e in result.events
     )
     assert any(e.id == "us7000aaaa" and e.url is None for e in result.events)
+
+
+def test_huge_numbers_are_invalid_not_fatal() -> None:
+    assert usgs_quakes._number(10**400) is None
+    rows = usgs_quakes.parse_events(
+        _payload(_feature("us1", mag=10**400), _feature("us2", depth=10**400)),
+        _config(),
+    )
+    assert [r["event_id"] for r in rows] == ["us2"]
+    assert rows[0]["depth_km"] is None
+
+
+def test_out_of_range_time_skips_only_that_event() -> None:
+    rows = usgs_quakes.parse_events(
+        _payload(_feature("us1", time=10**20), _feature("us2")), _config()
+    )
+    assert [r["event_id"] for r in rows] == ["us2"]
+
+
+async def test_deeply_nested_json_is_a_provider_error() -> None:
+    body = "[" * 200_000
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, text=body))
+    ) as client:
+        with pytest.raises(usgs_quakes.ProviderError):
+            await usgs_quakes.fetch_events(client, _config(), start=NOW)
+
+
+async def test_duplicate_event_ids_are_stored_once(db_async: AsyncSession) -> None:
+    payload = _payload(_feature("us7000dup", time=T1), _feature("us7000dup", time=T2))
+    rows = usgs_quakes.parse_events(payload, _config())
+    assert len(rows) == 1
+    await _refresh(db_async, payload, NOW)
+    assert await db_async.get(Earthquake, "us7000dup") is not None

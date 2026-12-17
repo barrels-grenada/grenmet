@@ -61,7 +61,10 @@ def distance_km(lat: float, lon: float) -> float:
 def _number(raw: Any) -> float | None:
     if isinstance(raw, bool) or not isinstance(raw, int | float):
         return None
-    value = float(raw)
+    try:
+        value = float(raw)
+    except OverflowError:
+        return None
     return value if math.isfinite(value) else None
 
 
@@ -139,8 +142,13 @@ def parse_events(payload: Any, config: EnvironmentalConfig) -> list[dict[str, An
         logger.info(
             "USGS quakes: skipped %d unusable or out-of-range features", skipped
         )
-    rows.sort(key=lambda r: r["occurred_at"], reverse=True)
-    return rows
+    # One event id twice in a payload would make the upsert fail: keep the newest.
+    newest: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        kept = newest.get(row["event_id"])
+        if kept is None or row["occurred_at"] > kept["occurred_at"]:
+            newest[row["event_id"]] = row
+    return sorted(newest.values(), key=lambda r: r["occurred_at"], reverse=True)
 
 
 async def fetch_events(
@@ -172,6 +180,6 @@ async def fetch_events(
         raise ProviderError(f"USGS request failed: {type(exc).__name__}") from exc
     try:
         payload = json.loads(bytes(body))
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise ProviderError("USGS answered invalid JSON") from exc
     return parse_events(payload, config)

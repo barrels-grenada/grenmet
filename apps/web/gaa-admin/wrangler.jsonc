@@ -1,5 +1,5 @@
 {
-  // GAA Admin (the GMS/GAA staff portal) on Cloudflare Workers (ADR-0073 phase 3, #2653). Additive and
+  // GMS Admin (GMS Admin) on Cloudflare Workers (ADR-0073 phase 3, #2653). Additive and
   // off until the owner deploys it and attaches a domain. Docker stays live.
   // Runbook: docs/operations/gaa-admin-on-workers.md
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -32,6 +32,8 @@
     "AUTH_API_URL": "https://api.barrels.gd",
     "AUTH_API_V1_STR": "/api/v1",
     "AUTH_APP_URL": "https://auth.barrels.gd",
+    // The retired /cap pages redirect to the CAP desk (#2277).
+    "CAP_DESK_URL": "https://cap.barrels.gd/desk",
     // Cloudflare is the only proxy in front of a Worker and appends the visitor.
     "BARRELS_RUNTIME": "workers",
     "VISITOR_IP_PROXY_HOPS": "1"
@@ -62,6 +64,7 @@
         "AUTH_API_URL": "https://api.staging.barrels.gd",
         "AUTH_API_V1_STR": "/api/v1",
         "AUTH_APP_URL": "https://auth.staging.barrels.gd",
+        "CAP_DESK_URL": "https://cap.staging.barrels.gd/desk",
         "BARRELS_RUNTIME": "workers",
         "VISITOR_IP_PROXY_HOPS": "1"
       }

@@ -13,6 +13,8 @@ import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
+const STAFF_PAGE_SIZE = 2000;
+
 export type StaffLoad =
   | { ok: true; staff: StaffSetup[] }
   /** FastAPI refused: the person is not an HR administrator for this organisation. Expected, not reported. */
@@ -33,15 +35,27 @@ export async function loadOrganisationStaff(
   organisationId: string
 ): Promise<StaffLoad> {
   try {
-    const staff = await authApiFetch(
-      getAuthConfig(),
-      `/hr/org/staff?${new URLSearchParams({ organisation_id: organisationId })}`,
-      {
-        parse: (payload: unknown) =>
-          hrListOrgStaffStatus200Schema.parse(payload),
-      },
-      { accessToken }
-    );
+    // The API pages (max 2000 per call); read every page so callers keep the full list.
+    const staff: StaffSetup[] = [];
+    for (let offset = 0; ; offset += STAFF_PAGE_SIZE) {
+      const page = await authApiFetch(
+        getAuthConfig(),
+        `/hr/org/staff?${new URLSearchParams({
+          organisation_id: organisationId,
+          limit: String(STAFF_PAGE_SIZE),
+          offset: String(offset),
+        })}`,
+        {
+          parse: (payload: unknown) =>
+            hrListOrgStaffStatus200Schema.parse(payload),
+        },
+        { accessToken }
+      );
+      staff.push(...page);
+      if (page.length < STAFF_PAGE_SIZE) {
+        break;
+      }
+    }
     return { ok: true, staff };
   } catch (error) {
     if (isAuthApiError(error)) {

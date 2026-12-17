@@ -12,8 +12,8 @@ import {
   getAuthConfig,
   getSessionCookieName,
 } from "@/lib/auth-config";
-import { capDeskDestination } from "@/lib/cap-desk-paths";
-import { env, getCapDeskCutoverUrl } from "@/lib/env";
+import { capDeskDestination, isCapPortalPath } from "@/lib/cap-desk-paths";
+import { env, getCapDeskUrl } from "@/lib/env";
 
 /** Request header the proxy sets so server layouts know where to return to. */
 export const RETURN_TO_HEADER = "x-return-to";
@@ -102,7 +102,7 @@ function isClientFetch(request: NextRequest): boolean {
 
 /**
  * A client fetch of an address that ends in a redirect to another origin
- * (auth.barrels.gd, or the CAP desk after the cutover) gets a plain, non-RSC
+ * (auth.barrels.gd, or the CAP desk for the retired /cap pages) gets a plain, non-RSC
  * answer. Next's router then loads the address as a full page, so the
  * cross-origin hop is a navigation and connect-src never sees it. Same fix as
  * bookings (#2611); GRENMET-PRODUCTION-1S, #2348.
@@ -112,7 +112,7 @@ function fullPageOnly(request: NextRequest, path: string): NextResponse | null {
     (path === "/signin" &&
       request.nextUrl.searchParams.get("sign_in") !== "expired") ||
     path === "/auth/start" ||
-    capDeskDestination(path, getCapDeskCutoverUrl()) !== null;
+    capDeskDestination(path, getCapDeskUrl()) !== null;
   if (!(crossOrigin && isClientFetch(request))) {
     return null;
   }
@@ -132,10 +132,21 @@ function route(request: NextRequest, requestHeaders: Headers): NextResponse {
   if (fullPage) {
     return fullPage;
   }
-  const desk = capDeskDestination(path, getCapDeskCutoverUrl());
+  const desk = capDeskDestination(path, getCapDeskUrl());
   if (desk) {
     desk.search = search;
     return NextResponse.redirect(desk, 307);
+  }
+  // No usable desk address (unset in production): the pages are gone, so say so
+  // rather than redirect to localhost or ask for sign-in.
+  if (isCapPortalPath(path)) {
+    return new NextResponse("Not found", {
+      status: 404,
+      headers: {
+        "Cache-Control": "no-store",
+        "Content-Type": "text/plain; charset=utf-8",
+      },
+    });
   }
 
   // Runtime routing only: FastAPI validates cookies and CSRF. This avoids

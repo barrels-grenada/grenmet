@@ -25,7 +25,7 @@ type HrListOrgStaffResponses = {
 
 /**
  * `GET /api/v1/hr/org/staff`
- * @description List the staff of the named organisation for HR staff. Needs hr.staff.read held organisation-wide in that organisation; another organisation is a 404, the same as an unknown one. Superusers may read any organisation.
+ * @description List the staff of the named organisation for HR staff. Needs hr.staff.read held organisation-wide in that organisation; another organisation is a 404, the same as an unknown one. Superusers may read any organisation. Paged with limit (default 1000, max 2000) and offset, ordered by user id.
  * @summary List the staff of an organisation
  */
 export function hrListOrgStaff<ThrowOnError extends boolean = true>(
@@ -35,6 +35,8 @@ export function hrListOrgStaff<ThrowOnError extends boolean = true>(
       path?: never;
       query: {
         organisation_id: string;
+        limit?: number;
+        offset?: number;
       };
       headers?: never;
     },

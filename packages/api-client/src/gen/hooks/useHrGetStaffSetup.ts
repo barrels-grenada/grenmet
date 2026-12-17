@@ -23,6 +23,8 @@ type HrGetStaffSetupOptions = {
   query?: {
     organisation_id?: string | null;
     unassigned?: boolean;
+    limit?: number;
+    offset?: number;
   };
   headers?: never;
 };

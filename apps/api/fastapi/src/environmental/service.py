@@ -2,30 +2,47 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import provider_health
+from src.db_io import end_transaction
 from src.utils.datetime import utc_now
 
-from . import parsing, providers
+from . import nasa_power, parsing, providers, usgs_quakes
 from .config import EnvironmentalConfig, environmental_settings
-from .models import EnvironmentSeries
+from .models import ClimateDaily, Earthquake, EnvironmentSeries, QuakeFetch
 from .points import (
     ATTRIBUTION_AIR,
+    ATTRIBUTION_CLIMATE,
     ATTRIBUTION_MARINE,
+    ATTRIBUTION_QUAKES,
     POINTS,
     Point,
 )
-from .schemas import AirResponse, AirRow, MarineResponse, MarineRow, Provenance
+from .schemas import (
+    AirResponse,
+    AirRow,
+    ClimateDailyResponse,
+    ClimateDay,
+    EarthquakeEvent,
+    EarthquakesResponse,
+    MarineResponse,
+    MarineRow,
+    Provenance,
+)
 
 logger = logging.getLogger(__name__)
 
 MARINE_SOURCE = "Copernicus Marine Service (Global Ocean analysis and forecast)"
+QUAKES_FEED = "usgs_quakes"
+QUAKES_SOURCE = "USGS Earthquake Hazards Program (FDSN event service, GeoJSON)"
+CLIMATE_SOURCE = "NASA POWER (daily point data, community RE)"
 AIR_SOURCE = "Copernicus Atmosphere Monitoring Service (CAMS global forecast)"
 # Marine series start a few hours back so the current sea state is included.
 MARINE_LOOKBACK = timedelta(hours=6)
@@ -231,3 +248,216 @@ async def refresh_air(
         products=config.CAMS_DATASET_ID,
     )
     return sum(1 for series in rows.values() if series)
+
+
+async def get_climate_daily(
+    session: AsyncSession,
+    point: Point,
+    *,
+    days: int,
+    config: EnvironmentalConfig = environmental_settings,
+    now: datetime | None = None,
+) -> ClimateDailyResponse:
+    """The newest ``days`` stored NASA POWER days for a point, oldest first."""
+    now = now or datetime.now(UTC)
+    base: dict[str, Any] = {
+        "point": point.id,
+        "point_name": point.name,
+        "lat": point.lat,
+        "lon": point.lon,
+        "attribution": ATTRIBUTION_CLIMATE,
+    }
+    if not config.NASA_POWER_ENABLED:
+        return ClimateDailyResponse(available=False, **base)
+    result = await session.execute(
+        select(ClimateDaily)
+        .where(ClimateDaily.point_id == point.id)
+        .order_by(ClimateDaily.day.desc())
+        .limit(days)
+    )
+    rows = list(result.scalars())
+    if not rows:
+        return ClimateDailyResponse(available=False, **base)
+    fetched = max(_aware(r.fetched_at) for r in rows)
+    stale = now - fetched > timedelta(hours=config.NASA_POWER_STALE_AFTER_HOURS)
+    return ClimateDailyResponse(
+        available=True,
+        provenance=Provenance(source=CLIMATE_SOURCE, fetched_at=fetched),
+        stale=stale,
+        series=[
+            ClimateDay(
+                date=r.day,
+                precipitation_mm=r.precipitation_mm,
+                solar_kwh_m2=r.solar_kwh_m2,
+            )
+            for r in reversed(rows)
+        ],
+        **base,
+    )
+
+
+async def refresh_climate(
+    session: AsyncSession,
+    *,
+    config: EnvironmentalConfig = environmental_settings,
+    client: httpx.AsyncClient | None = None,
+    today: date | None = None,
+) -> int:
+    """Fetch NASA POWER daily rows for every point and upsert them by (point, day).
+
+    Returns rows stored; 0 when disabled. Any point failing raises ProviderError
+    before anything is written, so the stored rows stay as they were. Re-running
+    over the same days overwrites them (idempotent)."""
+    if not config.NASA_POWER_ENABLED:
+        return 0
+    end = today or datetime.now(UTC).date()
+    start = end - timedelta(days=config.NASA_POWER_LOOKBACK_DAYS)
+    # No external call inside an open transaction (#2596).
+    await end_transaction(session)
+    owned = client is None
+    http = client or nasa_power.make_client(config)
+    fetched_rows: list[dict[str, Any]] = []
+    try:
+        with provider_health.watch(
+            "nasa_power", "daily", errors=(nasa_power.ProviderError,)
+        ):
+            for point in POINTS:
+                rows = await nasa_power.fetch_daily(
+                    http, config, point, start=start, end=end
+                )
+                fetched_rows.extend({"point_id": point.id, **row} for row in rows)
+    finally:
+        if owned:
+            await http.aclose()
+    if not fetched_rows:
+        return 0
+    statement = insert(ClimateDaily).values(
+        [{**row, "fetched_at": utc_now()} for row in fetched_rows]
+    )
+    await session.execute(
+        statement.on_conflict_do_update(
+            index_elements=["point_id", "day"],
+            set_={
+                "precipitation_mm": statement.excluded.precipitation_mm,
+                "solar_kwh_m2": statement.excluded.solar_kwh_m2,
+                "fetched_at": statement.excluded.fetched_at,
+            },
+        )
+    )
+    await session.commit()
+    return len(fetched_rows)
+
+
+async def get_earthquakes(
+    session: AsyncSession,
+    *,
+    days: int,
+    min_magnitude: float,
+    limit: int,
+    config: EnvironmentalConfig = environmental_settings,
+    now: datetime | None = None,
+) -> EarthquakesResponse:
+    """Stored events of the last ``days`` days at or above a magnitude, newest first."""
+    now = now or datetime.now(UTC)
+    base: dict[str, Any] = {
+        "radius_km": config.USGS_QUAKES_RADIUS_KM,
+        "min_magnitude": max(min_magnitude, config.USGS_QUAKES_MIN_MAGNITUDE),
+        "attribution": ATTRIBUTION_QUAKES,
+    }
+    if not config.USGS_QUAKES_ENABLED:
+        return EarthquakesResponse(available=False, **base)
+    state = await session.get(QuakeFetch, QUAKES_FEED)
+    if state is None:
+        return EarthquakesResponse(available=False, **base)
+    fetched = _aware(state.fetched_at)
+    stale = now - fetched > timedelta(hours=config.USGS_QUAKES_STALE_AFTER_HOURS)
+    since = (now - timedelta(days=days)).replace(tzinfo=None)
+    result = await session.execute(
+        select(Earthquake)
+        .where(
+            Earthquake.occurred_at >= since,
+            Earthquake.magnitude >= base["min_magnitude"],
+        )
+        .order_by(Earthquake.occurred_at.desc(), Earthquake.event_id)
+        .limit(limit)
+    )
+    rows = list(result.scalars())
+    return EarthquakesResponse(
+        available=True,
+        provenance=Provenance(source=QUAKES_SOURCE, fetched_at=fetched),
+        stale=stale,
+        events=[
+            EarthquakeEvent(
+                id=r.event_id,
+                time=_aware(r.occurred_at),
+                magnitude=r.magnitude,
+                magnitude_type=r.magnitude_type,
+                place=r.place,
+                lat=r.latitude,
+                lon=r.longitude,
+                depth_km=r.depth_km,
+                distance_km=r.distance_km,
+                url=usgs_quakes.safe_url(r.url),
+                tsunami=r.tsunami,
+            )
+            for r in rows
+        ],
+        **base,
+    )
+
+
+async def refresh_earthquakes(
+    session: AsyncSession,
+    *,
+    config: EnvironmentalConfig = environmental_settings,
+    client: httpx.AsyncClient | None = None,
+    now: datetime | None = None,
+) -> int:
+    """Fetch recent USGS events near Grenada and upsert them by event id.
+
+    Returns rows stored; 0 when disabled or when USGS reports no events. A failed
+    request raises ProviderError before anything is written, so the stored rows
+    stay as they were. Re-running over the same window overwrites revisions."""
+    if not config.USGS_QUAKES_ENABLED:
+        return 0
+    start = (now or datetime.now(UTC)) - timedelta(
+        days=config.USGS_QUAKES_LOOKBACK_DAYS
+    )
+    # No external call inside an open transaction (#2596).
+    await end_transaction(session)
+    owned = client is None
+    http = client or usgs_quakes.make_client(config)
+    try:
+        with provider_health.watch(
+            "usgs", "events", errors=(usgs_quakes.ProviderError,)
+        ):
+            events = await usgs_quakes.fetch_events(http, config, start=start)
+    finally:
+        if owned:
+            await http.aclose()
+    fetched_at = utc_now()
+    # Record the success first so a quiet window still reads as fresh.
+    marker = insert(QuakeFetch).values(feed=QUAKES_FEED, fetched_at=fetched_at)
+    await session.execute(
+        marker.on_conflict_do_update(
+            index_elements=["feed"], set_={"fetched_at": marker.excluded.fetched_at}
+        )
+    )
+    if not events:
+        await session.commit()
+        return 0
+    statement = insert(Earthquake).values(
+        [{**event, "fetched_at": fetched_at} for event in events]
+    )
+    await session.execute(
+        statement.on_conflict_do_update(
+            index_elements=["event_id"],
+            set_={
+                column: getattr(statement.excluded, column)
+                for column in (*events[0], "fetched_at")
+                if column != "event_id"
+            },
+        )
+    )
+    await session.commit()
+    return len(events)

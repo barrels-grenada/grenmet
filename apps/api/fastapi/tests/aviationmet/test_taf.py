@@ -124,6 +124,7 @@ async def test_full_lifecycle_records_authorship_and_lead_time(
     assert body["issued_at"] is not None
     # Drafted for the next routine start, at most six hours away.
     assert 0 <= body["lead_time_minutes"] <= 360
+
     assert (
         body["text"]
         == (

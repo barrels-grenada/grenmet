@@ -74,7 +74,7 @@ export function hrGetPayPeriodSummaryQueryOptions(
 
 /**
  * `GET /api/v1/hr/payroll/periods/{period_id}/pay-summary`
- * @description Per employee. Needs organisation-wide hr.payroll.read.amounts. Marked 'Provisional figures' while an income tax or social insurance table used is provisional.
+ * @description Per employee. Needs organisation-wide hr.payroll.read.amounts and a fresh step-up (403 code step_up_required). Marked 'Provisional figures' while an income tax or social insurance table used is provisional.
  * @summary Preview gross, deductions and net pay
  */
 export function useHrGetPayPeriodSummary<

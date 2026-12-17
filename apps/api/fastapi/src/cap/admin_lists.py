@@ -2,6 +2,7 @@
 
 import secrets
 import uuid
+from datetime import timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -58,11 +59,14 @@ from src.cap.schemas import (
     CapWebhookCreate,
     CapWebhookCreated,
     CapWebhookPublic,
+    CapWebhookRotate,
+    CapWebhookRotated,
     CapWebhookUpdate,
     GmsCataloguePublic,
 )
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS
 from src.cap.validation import validate_webhook_url
+from src.utils import secret_box
 from src.utils.datetime import utc_now
 
 
@@ -444,6 +448,59 @@ async def update_webhook(
     await session.commit()
     await session.refresh(row)
     return _webhook_public(row)
+
+
+async def rotate_webhook_secret(
+    *,
+    session: AsyncSession,
+    current_user: User,
+    webhook_id: uuid.UUID,
+    payload: CapWebhookRotate,
+) -> CapWebhookRotated:
+    """Issue a new signing secret; the current one stays valid for ``overlap_hours``.
+
+    The new secret is returned once. A second rotation inside an overlap replaces the
+    previous secret (only two secrets are ever active). ``overlap_hours=0`` drops the
+    old secret at once.
+    """
+    require_permission(current_user=current_user, permission_key="cap.webhooks.manage")
+    row = await session.get(CapWebhook, webhook_id, with_for_update=True)
+    if row is None:
+        raise CapWebhookNotFoundError()
+    secret = secrets.token_urlsafe(32)
+    sealed = webhook_secrets.seal_signing_secret(secret)
+    now = utc_now()
+    if row.secret_ref and payload.overlap_hours > 0:
+        previous = str(row.secret_ref)
+        # A legacy plain secret is sealed before it is parked as the previous one.
+        row.previous_secret_ref = (
+            previous
+            if secret_box.is_encrypted(previous)
+            else webhook_secrets.seal_signing_secret(previous)
+        )
+        row.previous_secret_expires_at = now + timedelta(hours=payload.overlap_hours)
+    else:
+        row.previous_secret_ref = None
+        row.previous_secret_expires_at = None
+    row.secret_ref = sealed
+    row.updated_at = now
+    session.add(row)
+    _record_audit(
+        session=session,
+        alert_id=None,
+        actor=current_user,
+        action="webhook.rotate_secret",
+        previous_state=None,
+        next_state=None,
+        payload={
+            "webhook_id": str(row.id),
+            "overlap_hours": payload.overlap_hours,
+            "host": _url_host(row.url),
+        },
+    )
+    await session.commit()
+    await session.refresh(row)
+    return CapWebhookRotated(**_webhook_public(row).model_dump(), signing_secret=secret)
 
 
 async def list_integrations(

@@ -7,6 +7,7 @@ import type {
 import type { Metadata } from "next";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
+import { PayStepUpForm } from "@/components/pay-step-up-form";
 import {
   PayrollList,
   PayrollNav,
@@ -19,6 +20,7 @@ import {
 import { env } from "@/env";
 import { portalHref } from "@/lib/advanced-links";
 import { loadPayTables } from "@/lib/hr-payroll-config";
+import { stepUpNotice } from "@/lib/hr-step-up";
 import {
   codeLabel,
   formatMinorAmount,
@@ -33,6 +35,7 @@ export const dynamic = "force-dynamic";
 
 interface TablesProps {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 const TRAILING_ZEROS = /\.?0+$/u;
@@ -90,8 +93,12 @@ function typeText(type: DeductionTypePublic): string {
  * insurance, deduction types and who is enrolled. FastAPI decides who may read
  * them. Creating and confirming tables stay in the staff portal.
  */
-export default async function PayTablesPage({ params }: TablesProps) {
+export default async function PayTablesPage({
+  params,
+  searchParams,
+}: TablesProps) {
   const { orgSlug } = await params;
+  const notice = stepUpNotice((await searchParams).step_up);
   const gate = await openMyScreen(orgSlug, "payroll/tables");
   if (!gate.ready) {
     return gate.page;
@@ -123,6 +130,15 @@ export default async function PayTablesPage({ params }: TablesProps) {
           each one before its figures can be issued.
         </p>
       </MyScreenHeader>
+      {[tables, enrolments].some(
+        (read) => !read.ok && read.reason === "step-up"
+      ) ? (
+        <PayStepUpForm
+          notice={notice}
+          orgSlug={organisation.slug}
+          section="tables"
+        />
+      ) : null}
       {tables.ok ? (
         <>
           <Group

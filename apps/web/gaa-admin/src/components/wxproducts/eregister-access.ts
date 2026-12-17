@@ -13,7 +13,8 @@ export type EregisterActionKey =
   | "eregister.observations.review"
   | "eregister.observations.correct"
   | "eregister.observations.email"
-  | "eregister.observations.publish";
+  | "eregister.observations.publish"
+  | "eregister.qc_limits.set";
 
 interface EffectiveAccess {
   is_superuser: boolean;

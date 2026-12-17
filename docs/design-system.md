@@ -455,8 +455,8 @@ Accepted pilot exceptions: fixed media dimensions (`h-[83px]`, `h-[254px]`, `h-[
 
 ### App Roles
 
-The staff screens for CAP, HR, WxWatch, WxProducts and Stores (route `/salesbus`) are
-modules of `gaa-admin`. Separate apps now exist beside them: `apps/web/cap` (the public
+The staff screens for HR, WxWatch, WxProducts and Stores (route `/salesbus`) are
+modules of `gaa-admin` (the CAP screens moved to the CAP desk, #2277). Separate apps now exist beside them: `apps/web/cap` (the public
 CAP alert hub and the CAP desk, ADR-0054), `apps/web/hr` (Barrels HR, scaffolded, not
 deployed) and the phone apps in `apps/pwa` (`docs/design/<app>.md`). The table below
 covers the web apps.
@@ -474,7 +474,7 @@ covers the web apps.
 | `bookings` | Barrels lane; imports `@barrelsgd/ui/styles/globals` directly with shared semantic tokens only (no GMS palette) | Lane spec in `docs/design/bookings.md`; business name leads public pages. |
 | `elections` | Imports `@barrelsgd/ui/styles/globals` directly with app-local `--el-*` tokens (party, referendum and map colours) | Colour is reserved for data; lane spec in `docs/design/elections.md`. |
 | `cap` | GMS-branded public CAP alert hub; imports `@barrelsgd/ui/styles/globals` directly plus `@barrelsgd/gms/styles/brand` | Noto Sans via `next/font`; monogram header. |
-| `gmsdash` | GMS Dashboard (a GMS client service); same pattern as `cap` | Noto Sans via `next/font`; monogram header; GMS brand layer since 2026-10-19. |
+| `gmsdash` | GMS Pro (a GMS client service); same pattern as `cap` | Noto Sans via `next/font`; monogram header; GMS brand layer since 2026-10-19. |
 | `admin` | Barrels control plane; brand-neutral `@barrelsgd/ui` defaults only (`docs/design/admin.md`) | Noto Sans via `next/font`. |
 | `cms` | Payload CMS admin; out of design-system scope | Payload's own admin UI is not migrated; do not extend `--gm-*`/foundation coverage here without a separate decision. |
 

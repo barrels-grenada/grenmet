@@ -58,6 +58,7 @@ is allocated by category.
 | account | `@barrelsgd/web-account` | 3018 |
 | commit | `@barrelsgd/web-commit` | 3019 |
 | hr | `@barrelsgd/web-hr` | 3016 |
+| ops | `@barrelsgd/web-ops` | 3044 |
 
 ### Reserved and planned
 
@@ -96,7 +97,7 @@ Never reuse. They stay here as the record.
 
 | Port | What it was | Status |
 | --- | --- | --- |
-| `3011` | Never used (the transition plan once pencilled in a GAA staff portal here) | Never assign |
+| `3011` | Never used (the transition plan once pencilled in a GMS Admin here) | Never assign |
 | `4000–4099` | The retired Hono API and weather-data proxy | Retired |
 
 In production only Traefik's entry points are published to the host (80 and 443
@@ -132,7 +133,7 @@ entry there or its image build fails.
 | --- | --- | --- | --- | --- | --- |
 | auth (Barrels ID) | `localhost:3000` | 3000 | `auth.staging.barrels.gd` | `auth.barrels.gd` | `/` |
 | admin (Barrels staff / superuser console) | `localhost:3012` | 3012 | `admin.staging.barrels.gd` | `admin.barrels.gd` | `/api/health` |
-| gaa-admin (GMS/GAA staff portal, Met office) | `localhost:3001` | 3001 | `gms.staging.barrels.gd` | `gms.barrels.gd` | `/` (redirects to sign-in) |
+| gaa-admin (GMS Admin, Met office) | `localhost:3001` | 3001 | `gms.staging.barrels.gd` | `gms.barrels.gd` | `/` (redirects to sign-in) |
 | docs | `localhost:3002` | 3002 | `docs.staging.barrels.gd` | `docs.barrels.gd` | `/` |
 | gms (public weather site) | `localhost:3003` | 3003 | `weather.staging.barrels.gd` | `weather.barrels.gd` | `/` |
 | signal | `localhost:3004` | 3004 | `signal.staging.barrels.gd` | `signal.barrels.gd` | `/` |
@@ -140,7 +141,7 @@ entry there or its image build fails.
 | cms (Payload) | `localhost:3006` | 3006 | `cms.staging.barrels.gd` | `cms.barrels.gd` | `/admin` |
 | events | `localhost:3009` | 3009 | `events.staging.barrels.gd` | `events.barrels.gd` | `/` |
 | cap (public CAP alert hub) | `localhost:3010` | 3010 | `cap.staging.barrels.gd` | `cap.barrels.gd` | `/api/health` |
-| gmsdash (GMS Dashboard) | `localhost:3013` | 3013 | `gmsdash.staging.barrels.gd` | `gmsdash.barrels.gd` | `/api/health` |
+| gmsdash (GMS Pro) | `localhost:3013` | 3013 | `gmsdash.staging.barrels.gd` | `gmsdash.barrels.gd` | `/api/health` |
 | bookings (Barrels Bookings) | `localhost:3015` | 3015 | `bookings.staging.barrels.gd` | `bookings.barrels.gd` | `/api/health` |
 | account (Barrels account) | `localhost:3018` | 3018 | `account.staging.barrels.gd` | `account.barrels.gd` | `/api/health` |
 | FastAPI | `localhost:8000` | 8000 | `api.staging.barrels.gd` | `api.barrels.gd` | `/api/v1/utils/health-check/` |
@@ -155,7 +156,7 @@ internal network).
 
 Admin host move (owner decision 2026-10-21): `admin.<domain>` is the Barrels
 staff / superuser console (`apps/web/admin`, port 3012) and `gms.<domain>` is the
-GMS/GAA staff portal (`apps/web/gaa-admin`, port 3001). `gms.*` is the portal's
+GMS Admin (`apps/web/gaa-admin`, port 3001). `gms.*` is the portal's
 hostname only: `apps/web/gms` stays the public weather site at `weather.*`, and
 old links to the former public `gms.*` site now land on the portal sign-in. The host move is done on staging and production
 (`docs/deployment.md`, "Admin host move"). Compose service names follow the
@@ -199,7 +200,7 @@ the Status says so.
 | Hostname | For | Port | Status |
 | --- | --- | --- | --- |
 | `admin.barrels.gd` | Barrels staff and superuser console (`apps/web/admin`) | 3012 | Live: the Barrels console (`apps/web/admin`) |
-| `gms.barrels.gd` | Met office staff portal (today's gaa-admin) | 3001 | Live: the GMS/GAA staff portal (`apps/web/gaa-admin`). Old `gms.*` links meant the retired public weather site (now `weather.*`) |
+| `gms.barrels.gd` | Met office staff portal (today's gaa-admin) | 3001 | Live: GMS Admin (`apps/web/gaa-admin`). Old `gms.*` links meant the retired public weather site (now `weather.*`) |
 | `hr.barrels.gd` | Barrels HR: separate multi-organisation app, organisation in the path (`hr.barrels.gd/<orgSlug>/...`) | 3016 | In development (`apps/web/hr`: staff list and record, Add staff, my leave and leave request, Advanced page), not deployed; planned for Cloudflare Workers (ADR-0073). HR screens stay in gaa-admin until they move. Redirects to the homepage at the Cloudflare edge (302) until it launches; `hr` and `hr.staging` join the redirect rule's allowlist then (`docs/deployment.md`, "hr.barrels.gd 403 (resolved)") |
 | `shop.barrels.gd` | Shopkeeping: the merchant-facing shop and stores app | 3008 | Reserved; redirects to the homepage until built (#1657) |
 | `shopkeeper.barrels.gd` | Shop Keeper: the till app for shops (ADR-0063), browser-only, `apps/pwa/shopkeeper` | 3043 | Live on Cloudflare Pages (`barrels-shopkeeper`); staging is `shopkeeper.staging.barrels.gd` (`barrels-shopkeeper-staging`). Both answer 200, 9 Dec 2026 (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)"; #2697) |

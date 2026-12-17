@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * The GAA Admin (portal) redirects its /cap/* pages here during the cutover
+ * The GMS Admin (portal) redirects its /cap/* pages here during the cutover
  * (apps/web/gaa-admin/src/lib/cap-desk-paths.ts). Each target must be a real desk
  * page, or a portal user lands on a 404. The list mirrors that file's targets.
  */

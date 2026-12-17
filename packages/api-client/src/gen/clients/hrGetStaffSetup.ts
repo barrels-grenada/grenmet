@@ -37,6 +37,8 @@ export function hrGetStaffSetup<ThrowOnError extends boolean = true>(
       query?: {
         organisation_id?: string | null;
         unassigned?: boolean;
+        limit?: number;
+        offset?: number;
       };
       headers?: never;
     },

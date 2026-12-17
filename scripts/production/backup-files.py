@@ -36,8 +36,8 @@ def versions_at(listing, cutoff):
         for entry in entries:
             timestamp = datetime.datetime.fromisoformat(entry["LastModified"].replace("Z", "+00:00"))
             if timestamp <= cutoff and (entry["Key"] not in selected or timestamp > selected[entry["Key"]][0]):
-                selected[entry["Key"]] = (timestamp, entry["VersionId"], deleted)
-    return {key: {"version": value[1], "deleted": value[2]} for key, value in sorted(selected.items())}
+                selected[entry["Key"]] = (timestamp, entry["VersionId"], deleted, None if deleted else entry.get("Size"))
+    return {key: {"version": value[1], "deleted": value[2], "size": value[3]} for key, value in sorted(selected.items())}
 
 
 def sqlite_copy(source, destination):
@@ -124,7 +124,11 @@ def backup(config):
                     continue
                 destination = root / "object"
                 run(["aws", "s3api", "get-object", "--bucket", source_bucket, "--key", key, "--version-id", version["version"], "--endpoint-url", source_endpoint, str(destination)], env=credentials, stdout=subprocess.DEVNULL)
-                artifact = upload_encrypted(destination, prefix + f"objects/{index}", allow_empty=True)
+                # A truncated download must not pass as an empty object: it is empty
+                # only when the source listing says Size 0, and it must match that size.
+                if version["size"] is None or destination.stat().st_size != version["size"]:
+                    raise ValueError("Downloaded object size differs from the source listing")
+                artifact = upload_encrypted(destination, prefix + f"objects/{index}", allow_empty=version["size"] == 0)
                 artifact["original_key"] = key
                 manifest["artifacts"].append(artifact)
             if selected != versions_at(source_api("list-object-versions"), cutoff):

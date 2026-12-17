@@ -112,6 +112,10 @@ class SynopValidationRequest(BaseModel):
         default=None,
         description="When given, the keyed day and hour must match this UTC time.",
     )
+    is_correction: bool = Field(
+        default=False,
+        description="True when the entry corrects an earlier one: `expected_metar` then carries the `COR` modifier.",
+    )
 
 
 class SynopValidationIssue(BaseModel):
@@ -602,6 +606,13 @@ class ObservationSend(BaseModel):
     queued_at: UtcDateTime
     sent_at: UtcDateTime | None = None
     is_correction: bool = False
+    correction_indicator: str | None = Field(
+        default=None,
+        description=(
+            "BBB indicator of a corrected send: `CCA` for the first correction of "
+            "a report, `CCB` for the next (WMO-No. 386). Null for an original."
+        ),
+    )
 
 
 class ObservationSendList(BaseModel):
@@ -623,6 +634,39 @@ class WmoDeliveries(BaseModel):
     on_time_minutes: int
     days: list[WmoDeliveryDay] = Field(description="Oldest first, ending today (UTC).")
     source_note: str
+
+
+QmsMetricStatus = Literal["met", "not_met", "unmeasured"]
+QmsMetricUnit = Literal["hours", "checks"]
+
+
+class QmsMetric(BaseModel):
+    """One GMS quality target and what the system could measure against it."""
+
+    key: str
+    label: str
+    target_percent: float = Field(description="The target; the measure must reach it.")
+    value_percent: float | None = Field(
+        description="Measured percent, rounded down to two places; null when unmeasured."
+    )
+    status: QmsMetricStatus
+    numerator: int | None = Field(description="Units that met the measure.")
+    denominator: int | None = Field(description="Units counted.")
+    unit: QmsMetricUnit = Field(
+        description="What numerator and denominator count: hours or uptime checks."
+    )
+    scope: str = Field(description="Exactly what is counted, and what is not.")
+    unmeasured_reason: str | None = Field(
+        description="Why value_percent is null; null when measured."
+    )
+
+
+class QmsMetrics(BaseModel):
+    station_id: str
+    start: CalendarDate = Field(description="First UTC day, inclusive.")
+    end: CalendarDate = Field(description="Last UTC day, inclusive.")
+    generated_at: UtcDateTime
+    metrics: list[QmsMetric]
 
 
 class SendObservationBody(RootModel[SendObservationRequest | None]):
@@ -684,3 +728,107 @@ class AwcCrosscheckList(BaseModel):
     last_failure: AwcFailureRead | None = Field(
         default=None, description="The latest AWC fetch that produced no payload."
     )
+
+
+# Automatic value checks (#1310): sane bounds, so a typo cannot switch a check into
+# nonsense (a step window of years, a stuck run of thousands).
+QC_ELEMENT_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+QC_VALUE_BOUND = 1_000_000.0
+QC_MAX_WINDOW_MINUTES = 1440
+QC_MAX_STUCK_COUNT = 48
+QC_MAX_SPIKE_WINDOW = 200
+QC_MAX_SIGMA = 20.0
+
+
+class QcLimitsUpdate(BaseModel):
+    """Every limit is required: send an explicit null to switch one check off."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    station_id: Annotated[str, StringConstraints(pattern=STATION_ID_PATTERN)] | None = (
+        Field(
+            default=None,
+            description="Set the override for this station; null sets the default for every station.",
+        )
+    )
+    range_min: float | None = Field(
+        ge=-QC_VALUE_BOUND, le=QC_VALUE_BOUND, allow_inf_nan=False
+    )
+    range_max: float | None = Field(
+        ge=-QC_VALUE_BOUND, le=QC_VALUE_BOUND, allow_inf_nan=False
+    )
+    max_step: float | None = Field(
+        gt=0,
+        le=QC_VALUE_BOUND,
+        allow_inf_nan=False,
+        description="Largest accepted change between two values; pairs with `step_window_minutes`.",
+    )
+    step_window_minutes: int | None = Field(
+        gt=0,
+        le=QC_MAX_WINDOW_MINUTES,
+        description="Step check applies within this gap.",
+    )
+    stuck_count: int | None = Field(
+        ge=2,
+        le=QC_MAX_STUCK_COUNT,
+        description="Equal values in a row that flag a stuck sensor.",
+    )
+    spike_window: int | None = Field(
+        ge=3,
+        le=QC_MAX_SPIKE_WINDOW,
+        description="Earlier values the spike check reads; pairs with `spike_sigma`.",
+    )
+    spike_sigma: float | None = Field(gt=0, le=QC_MAX_SIGMA, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if (
+            self.range_min is not None
+            and self.range_max is not None
+            and self.range_min > self.range_max
+        ):
+            raise ValueError("range_min must not be above range_max")
+        if (self.max_step is None) != (self.step_window_minutes is None):
+            raise ValueError(
+                "max_step and step_window_minutes are set together or both null"
+            )
+        if (self.spike_window is None) != (self.spike_sigma is None):
+            raise ValueError(
+                "spike_window and spike_sigma are set together or both null"
+            )
+        return self
+
+
+class QcLimitsRead(BaseModel):
+    """The thresholds of one element for one station (null station: the default)."""
+
+    station_id: str | None = None
+    element: str
+    range_min: float | None = None
+    range_max: float | None = None
+    max_step: float | None = None
+    step_window_minutes: int | None = None
+    stuck_count: int | None = None
+    spike_window: int | None = None
+    spike_sigma: float | None = None
+    updated_at: UtcDateTime
+
+
+class QcLimitsList(BaseModel):
+    limits: list[QcLimitsRead]
+
+
+class QcFlaggedObservation(BaseModel):
+    """A stored station value that failed an automatic check (warn only)."""
+
+    station_id: str
+    element: str
+    valid_time_utc: UtcDateTime
+    source: str
+    value: float | None = None
+    unit: str | None = None
+    qc_flags: list[str]
+
+
+class QcFlaggedList(BaseModel):
+    observations: list[QcFlaggedObservation]

@@ -5,7 +5,7 @@
 **Last updated:** 2026-12-16
 
 > **Built since this plan (checked in the code on 2026-12-16, origin/dev).** The "Current status" lines below are from August 2026 unless marked. Since then: METAR, SPECI and TAF drafts with
-> advisory coding checks in wxproducts (`src/wxproducts/aviation_rules.py`, shown in the
+> advisory coding checks in wxproducts (`src/aviation_reports/aviation_rules.py`, shown in the
 > composer); METAR and SPECI keyed and validated in eRegister, with an IWXXM 2025-2 encoder
 > that stores the XML at acceptance ([eRegister WMO conformance](eregister-wmo-conformance.md));
 > a first IWXXM TAF encoder (`src/eregister/iwxxm_taf.py`, #1492) that no route calls yet;

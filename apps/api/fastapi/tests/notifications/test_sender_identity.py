@@ -312,6 +312,9 @@ def _record_timeouts(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     seen: list[float] = []
 
     class FakeClient:
+        def __init__(self, **_kwargs: Any) -> None:
+            pass
+
         async def __aenter__(self) -> FakeClient:
             return self
 
@@ -319,7 +322,7 @@ def _record_timeouts(monkeypatch: pytest.MonkeyPatch) -> list[float]:
             return None
 
         async def post(self, _url: str, **kwargs: Any) -> _Response:
-            seen.append(kwargs["timeout"])
+            seen.append(kwargs["timeout"].read)
             return _Response()
 
     monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", "http://render.test")

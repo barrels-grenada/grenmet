@@ -46,7 +46,6 @@ from src.hr.dailystatus.models import StatusReport, StatusReportEntry
 from src.hr.exchange.models import ShiftSwapRequest
 from src.hr.leave.models import LeaveBalanceEvent, LeaveRequest
 from src.hr.models import (
-    ApprovalAuthority,
     Department,
     EmploymentRecord,
     LeaveBalance,

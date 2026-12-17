@@ -26,7 +26,7 @@ type HrGetPayPeriodAmountsResponses = {
 
 /**
  * `GET /api/v1/hr/payroll/periods/{period_id}/amounts`
- * @description Amounts in minor units per line and per employee. Needs organisation-wide hr.payroll.read.amounts; department readers never receive amounts, and no quantity route carries money.
+ * @description Amounts in minor units per line and per employee. Needs organisation-wide hr.payroll.read.amounts; department readers never receive amounts, and no quantity route carries money. Also needs a fresh step-up (403 code step_up_required).
  * @summary Read a pay period's gross amounts
  */
 export function hrGetPayPeriodAmounts<ThrowOnError extends boolean = true>(

@@ -15,6 +15,10 @@ export type StaffAddInput = {
    * @description Optional check: must match the department's organisation.
    */
   organisation_id?: string | null;
+  /**
+   * @description Optional bind to a known person (a pending registration): the account found by email must have this id, else the request is refused with a 409 before anything is written.
+   */
+  expected_user_id?: string | null;
   department_id: string;
   grade_id: string;
   role_ids?: string[];

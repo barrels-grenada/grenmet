@@ -36,7 +36,7 @@ export default async function FormsPage({ params }: Props) {
       >
         <p className="text-muted-foreground text-sm">
           Fill in a form, submit it and print the signed copy. These forms open
-          in the GMS staff portal, which checks your access again.
+          in GMS Admin, which checks your access again.
         </p>
       </MyScreenHeader>
       <HubLinks

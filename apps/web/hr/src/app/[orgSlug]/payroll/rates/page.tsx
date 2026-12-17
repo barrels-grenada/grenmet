@@ -6,6 +6,7 @@ import type {
 import type { Metadata } from "next";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
+import { PayStepUpForm } from "@/components/pay-step-up-form";
 import {
   PayrollList,
   PayrollNav,
@@ -18,6 +19,7 @@ import {
 import { env } from "@/env";
 import { portalHref } from "@/lib/advanced-links";
 import { loadPayRates } from "@/lib/hr-payroll-config";
+import { stepUpNotice } from "@/lib/hr-step-up";
 import { formatMinorAmount, formatRecordDate } from "@/lib/my-record-format";
 
 export const metadata: Metadata = {
@@ -28,6 +30,7 @@ export const dynamic = "force-dynamic";
 
 interface RatesProps {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 function dates(from: string, to: string | null): string {
@@ -54,8 +57,12 @@ function rateText(rate: PayItemRatePublic): string {
  * rates. FastAPI decides who may read amounts; a refusal is explained and no
  * amount is logged. Changing a rate stays in the staff portal.
  */
-export default async function PayRatesPage({ params }: RatesProps) {
+export default async function PayRatesPage({
+  params,
+  searchParams,
+}: RatesProps) {
   const { orgSlug } = await params;
+  const notice = stepUpNotice((await searchParams).step_up);
   const gate = await openMyScreen(orgSlug, "payroll/rates");
   if (!gate.ready) {
     return gate.page;
@@ -78,6 +85,15 @@ export default async function PayRatesPage({ params }: RatesProps) {
       >
         <PayrollNav orgSlug={organisation.slug} />
       </MyScreenHeader>
+      {[basicPay, rates].some(
+        (read) => !read.ok && read.reason === "step-up"
+      ) ? (
+        <PayStepUpForm
+          notice={notice}
+          orgSlug={organisation.slug}
+          section="rates"
+        />
+      ) : null}
       <PayrollSection id="basic-pay-heading" title="Basic pay">
         {basicPay.ok ? (
           <BasicPay rows={basicPay.data.data} />

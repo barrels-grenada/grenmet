@@ -204,8 +204,8 @@
         "tags": [
           "login"
         ],
-        "summary": "Step up this admin session",
-        "description": "Verify a current authenticator code on a barrels-admin session that already passed two-step sign-in. Recovery codes are refused. On success the session may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). A wrong code counts on the sign-in factor lockout (429 when locked). Every success and failure is audited.",
+        "summary": "Step up this admin or HR session",
+        "description": "Verify a current authenticator code on a barrels-admin, hr or gaa-admin session that already passed two-step sign-in (an hr session reads the whole organisation's pay with it, #3934). Recovery codes are refused. On success the session may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). A wrong code counts on the sign-in factor lockout (429 when locked). Every success and failure is audited.",
         "operationId": "authStepUpSession",
         "requestBody": {
           "content": {
@@ -32846,7 +32846,7 @@
           "hr-payroll"
         ],
         "summary": "Read a pay period's gross amounts",
-        "description": "Amounts in minor units per line and per employee. Needs organisation-wide hr.payroll.read.amounts; department readers never receive amounts, and no quantity route carries money.",
+        "description": "Amounts in minor units per line and per employee. Needs organisation-wide hr.payroll.read.amounts; department readers never receive amounts, and no quantity route carries money. Also needs a fresh step-up (403 code step_up_required).",
         "operationId": "hrGetPayPeriodAmounts",
         "security": [
           {
@@ -32945,7 +32945,7 @@
           "hr-payroll"
         ],
         "summary": "List pay item rates",
-        "description": "Dated multipliers and fixed amounts. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.",
+        "description": "Dated multipliers and fixed amounts. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).",
         "operationId": "hrListPayItemRates",
         "security": [
           {
@@ -33139,7 +33139,7 @@
           "hr-payroll"
         ],
         "summary": "List dated basic pay",
-        "description": "Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.",
+        "description": "Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).",
         "operationId": "hrListEmployeeBasicPay",
         "security": [
           {
@@ -33350,7 +33350,7 @@
           "hr-payroll"
         ],
         "summary": "Preview gross, deductions and net pay",
-        "description": "Per employee. Needs organisation-wide hr.payroll.read.amounts. Marked 'Provisional figures' while an income tax or social insurance table used is provisional.",
+        "description": "Per employee. Needs organisation-wide hr.payroll.read.amounts and a fresh step-up (403 code step_up_required). Marked 'Provisional figures' while an income tax or social insurance table used is provisional.",
         "operationId": "hrGetPayPeriodSummary",
         "security": [
           {
@@ -33647,7 +33647,7 @@
           "hr-payroll"
         ],
         "summary": "List tax, social insurance and deduction tables",
-        "description": "Dated tables with their rule state and source. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.",
+        "description": "Dated tables with their rule state and source. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).",
         "operationId": "hrListStatutoryTables",
         "security": [
           {
@@ -34156,7 +34156,7 @@
           "hr-payroll"
         ],
         "summary": "List employee deduction enrolments",
-        "description": "Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.",
+        "description": "Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).",
         "operationId": "hrListEmployeeDeductions",
         "security": [
           {
@@ -34640,7 +34640,7 @@
           "hr-payroll"
         ],
         "summary": "List a period's payslips",
-        "description": "Needs organisation-wide hr.payroll.read.amounts and a session verified with two-step verification.",
+        "description": "Needs organisation-wide hr.payroll.read.amounts, a session verified with two-step verification and a fresh step-up (403 code step_up_required).",
         "operationId": "hrListPeriodPayslips",
         "security": [
           {
@@ -34739,7 +34739,7 @@
           "hr-payroll"
         ],
         "summary": "Download a payslip PDF",
-        "description": "Rendered by WeasyPrint from the frozen snapshot after its SHA-256 is checked. Own payslip with hr.payroll.read.self, or organisation-wide hr.payroll.read.amounts; both need two-step verification. Rate limited per user. Sent private and never cached or sniffed.",
+        "description": "Rendered by WeasyPrint from the frozen snapshot after its SHA-256 is checked. Own payslip with hr.payroll.read.self, or organisation-wide hr.payroll.read.amounts; both need two-step verification, and someone else's payslip also needs a fresh step-up. Rate limited per user. Sent private and never cached or sniffed.",
         "operationId": "hrGetPayslipPdf",
         "security": [
           {
@@ -51873,6 +51873,97 @@
         }
       }
     },
+    "/api/v1/cap/webhooks/{webhook_id}/rotate-secret": {
+      "post": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Rotate a CAP webhook signing secret",
+        "description": "Issues a new signing secret, returned once. The previous secret keeps working for `overlap_hours` (default 72, 0 to 720; 0 cuts it off at once): `X-Cap-Signature-V2` then carries a signature for each secret and `X-Cap-Signature` stays signed with the previous one. Needs `cap.webhooks.manage`.",
+        "operationId": "capRotateWebhookSecret",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "webhook_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Webhook Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapWebhookRotate",
+                "default": {
+                  "overlap_hours": 72
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapWebhookRotated"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cap/areas/predefined/{area_id}": {
       "patch": {
         "tags": [
@@ -52755,6 +52846,38 @@
           },
           "503": {
             "description": "Warning feed unavailable"
+          }
+        }
+      }
+    },
+    "/api/cap/event-icons": {
+      "get": {
+        "tags": [
+          "cap-public"
+        ],
+        "summary": "List the OCHA icon of each CAP event",
+        "description": "Returns each warning event's OASIS event term and OCHA icon, with the credit line to show in the footer. Empty (enabled false) while the cap-oasis-event-terms flag is off.",
+        "operationId": "capGetEventIcons",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapEventIconsPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -57101,6 +57224,130 @@
         }
       }
     },
+    "/api/v1/environment/public/climate-daily": {
+      "get": {
+        "tags": [
+          "environment"
+        ],
+        "summary": "NASA POWER daily rainfall and solar series for a Grenada point",
+        "description": "Public. Daily corrected precipitation (mm) and all-sky surface solar irradiance (kWh/m2) from NASA POWER, a satellite and model estimate for a grid cell, not a station record. Credit NASA POWER (see `attribution`); never a GMS product. The newest `days` stored days, oldest first. `available` is false when the fetch is switched off or nothing has been stored; clients must show an unavailable state, never sample data.",
+        "operationId": "environmentGetClimateDaily",
+        "parameters": [
+          {
+            "name": "point",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EnvironmentGetMarineParametersSchemaEnum"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 366,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClimateDailyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
+    "/api/v1/environment/public/earthquakes": {
+      "get": {
+        "tags": [
+          "environment"
+        ],
+        "summary": "Recent earthquakes within 500 km of Grenada",
+        "description": "Public. Earthquakes of magnitude 4 and above within 500 km of Grenada (12.1N, 61.7W) from the USGS Earthquake Hazards Program, newest first. Credit USGS (see `attribution`); never a GMS product and never a replacement for official warnings. `available` is false when the fetch is switched off or no fetch has succeeded yet; clients must show an unavailable state, never sample data.",
+        "operationId": "environmentGetEarthquakes",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "min_magnitude",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 10,
+              "minimum": 0,
+              "default": 4.0,
+              "title": "Min Magnitude"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EarthquakesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
     "/api/v1/almanac/public/astronomy": {
       "get": {
         "tags": [
@@ -57244,7 +57491,7 @@
           "models-guidance"
         ],
         "summary": "Forecast points and models with their latest stored run",
-        "description": "Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to the GMS Dashboard (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
+        "description": "Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to GMS Pro (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
         "operationId": "modelsGetCatalogue",
         "security": [
           {
@@ -57265,10 +57512,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff.",
+              "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
+            "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff."
           }
         ],
         "responses": {
@@ -57331,7 +57578,7 @@
           "models-guidance"
         ],
         "summary": "Point meteogram from the latest stored model run",
-        "description": "Time series for one point from one model's newest stored run, with the run time and the provider attribution. Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to the GMS Dashboard (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
+        "description": "Time series for one point from one model's newest stored run, with the run time and the provider attribution. Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to GMS Pro (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
         "operationId": "modelsGetMeteogram",
         "security": [
           {
@@ -57374,10 +57621,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff.",
+              "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
+            "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff."
           }
         ],
         "responses": {
@@ -57449,8 +57696,8 @@
         "tags": [
           "models-guidance"
         ],
-        "summary": "The caller's organisations and their GMS Dashboard standing",
-        "description": "Active memberships of the signed-in account (GMS Dashboard or account session) with entitlement and the latest access-request status.",
+        "summary": "The caller's organisations and their GMS Pro standing",
+        "description": "Active memberships of the signed-in account (GMS Pro or account session) with entitlement and the latest access-request status.",
         "operationId": "modelsListOrganisations",
         "responses": {
           "200": {
@@ -57510,7 +57757,7 @@
         "tags": [
           "models-guidance"
         ],
-        "summary": "Whether the organisation has GMS Dashboard access, and its latest request",
+        "summary": "Whether the organisation has GMS Pro access, and its latest request",
         "description": "Any active member of the organisation named in `X-Barrels-Organisation`.",
         "operationId": "modelsGetAccessStatus",
         "security": [
@@ -57607,7 +57854,7 @@
         "tags": [
           "models-guidance"
         ],
-        "summary": "Ask GMS to enable the GMS Dashboard for the organisation",
+        "summary": "Ask GMS to enable GMS Pro for the organisation",
         "description": "Admins and owners of the organisation named in `X-Barrels-Organisation`. Staff with `gmsdash.access.review` decide the request.",
         "operationId": "modelsCreateAccessRequest",
         "security": [
@@ -60314,7 +60561,7 @@
           "eregister"
         ],
         "summary": "Validate a SYNOP observation",
-        "description": "Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies; a METAR typed in `metar_text` is compared with it (warnings on that field).",
+        "description": "Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies (with the `COR` modifier when `is_correction` is true); a METAR typed in `metar_text` is compared with it (warnings on that field).",
         "operationId": "eregisterValidateSynopObservation",
         "requestBody": {
           "content": {
@@ -61478,6 +61725,392 @@
           },
           "403": {
             "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/org/qms-metrics": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "GMS quality targets measured from the register",
+        "description": "For a range of UTC days (`start` to `end`, inclusive, at most 366, default the last 30), the GMS quality targets with their value: SYNOP of station 78958 sent on time, and archive completeness of its hourly SYNOP, and website and CAP feed availability as the share of passing uptime probes. A target with no record or no probe in the range has a null value and its reason, never 100%. Read-only; needs `eregister.qms.read`.",
+        "operationId": "eregisterGetQmsMetrics",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First UTC day",
+              "title": "Start"
+            },
+            "description": "First UTC day"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last UTC day, inclusive",
+              "title": "End"
+            },
+            "description": "Last UTC day, inclusive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QmsMetrics"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.qms.read`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/org/qc-limits": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Automatic value-check limits",
+        "description": "The thresholds the range, step, stuck and spike checks use, one row per element and station (`station_id` null is the default for every station; a station row overrides it). With `station_id`, only the defaults and that station's rows. A null threshold means that check is off; no row means no check. Needs `eregister.qc_limits.read`.",
+        "operationId": "eregisterListQcLimits",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this station",
+              "title": "Station Id"
+            },
+            "description": "Only this station"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QcLimitsList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.qc_limits.read`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/org/qc-limits/{element}": {
+      "put": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Set the value-check limits of an element",
+        "description": "Replaces all seven thresholds of one element, for one station (`station_id`) or, when null, as the default for every station; each key is required and an explicit null switches a check off. Refused with 422 when `range_min` is above `range_max`, a step or window is not positive or out of bounds, or `max_step`/`step_window_minutes` or `spike_window`/`spike_sigma` are not set together. Checks only warn: they never block saving or sending. Recorded in the change history (entity `eregister_qc_limits`) with the values before and after. Needs `eregister.qc_limits.set`.",
+        "operationId": "eregisterPutQcLimits",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "element",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+              "title": "Element"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QcLimitsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QcLimitsRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.qc_limits.set`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown station",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/org/qc-flags": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Station values flagged by the automatic checks",
+        "description": "The newest stored station values (`observations.observations`) that carry `qc_flags` (`out_of_range`, `step`, `stuck`, `spike`), newest first, optionally for one `station_id` or `element`. Flags only warn. Needs `eregister.qc_limits.read`.",
+        "operationId": "eregisterListQcFlags",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this station",
+              "title": "Station Id"
+            },
+            "description": "Only this station"
+          },
+          {
+            "name": "element",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this element",
+              "title": "Element"
+            },
+            "description": "Only this element"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QcFlaggedList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.qc_limits.read`",
             "content": {
               "application/json": {
                 "schema": {
@@ -64063,6 +64696,76 @@
               }
             },
             "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
+    "/api/v1/wxwatch/receiver-alerts": {
+      "post": {
+        "tags": [
+          "wxwatch"
+        ],
+        "summary": "Report a stalled satellite receiver",
+        "description": "Authenticated receiver check: tells the configured roles that the receiver stopped delivering files. Repeats inside six hours are not sent again.",
+        "operationId": "wxwatchReceiverAlert",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiverAlert"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiverAlertResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -85063,6 +85766,29 @@
               "default": false,
               "title": "Unassigned"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2000,
+              "minimum": 1,
+              "default": 1000,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
           }
         ],
         "responses": {
@@ -86380,7 +87106,7 @@
           "staff-setup"
         ],
         "summary": "List the staff of an organisation",
-        "description": "List the staff of the named organisation for HR staff. Needs hr.staff.read held organisation-wide in that organisation; another organisation is a 404, the same as an unknown one. Superusers may read any organisation.",
+        "description": "List the staff of the named organisation for HR staff. Needs hr.staff.read held organisation-wide in that organisation; another organisation is a 404, the same as an unknown one. Superusers may read any organisation. Paged with limit (default 1000, max 2000) and offset, ordered by user id.",
         "operationId": "hrListOrgStaff",
         "security": [
           {
@@ -86397,6 +87123,29 @@
               "minLength": 1,
               "maxLength": 100,
               "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2000,
+              "minimum": 1,
+              "default": 1000,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
             }
           }
         ],
@@ -87204,7 +87953,7 @@
           "governance"
         ],
         "summary": "Record access review",
-        "description": "Retain or revoke one assignment with a reason and immutable snapshot. Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6, but never for a console role); retaining does not.",
+        "description": "Retain or revoke one assignment with a reason and immutable snapshot. Needs the auth.access_reviews.decide key (a superuser holds it). Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6, but never for a console role); retaining does not.",
         "operationId": "authRecordAccessReview",
         "security": [
           {
@@ -104922,6 +105671,103 @@
         }
       }
     },
+    "/api/v1/aviationmet/gmspro/tafs/latest": {
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Latest issued TAF per aerodrome (GMS Pro)",
+        "description": "The most recently issued TAF or AMD of each aerodrome, issued messages only. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
+        "operationId": "aviationmetGmsProLatestTafs",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GmsProTafList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/forecast-verification/org/mbia": {
       "get": {
         "tags": [
@@ -109487,91 +110333,6 @@
           "unpaid"
         ],
         "title": "AppSubscriptionStatus"
-      },
-      "ApprovalAuthorityPublic": {
-        "properties": {
-          "can_approve_leave": {
-            "type": "boolean",
-            "title": "Can Approve Leave",
-            "default": false,
-            "deprecated": true
-          },
-          "can_approve_shift_swap": {
-            "type": "boolean",
-            "title": "Can Approve Shift Swap",
-            "default": false,
-            "deprecated": true
-          },
-          "can_approve_timesheets": {
-            "type": "boolean",
-            "title": "Can Approve Timesheets",
-            "default": false,
-            "deprecated": true
-          },
-          "can_approve_absentee_reports": {
-            "type": "boolean",
-            "title": "Can Approve Absentee Reports",
-            "default": false,
-            "deprecated": true
-          }
-        },
-        "type": "object",
-        "title": "ApprovalAuthorityPublic"
-      },
-      "ApprovalAuthorityUpdate": {
-        "properties": {
-          "can_approve_leave": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Can Approve Leave",
-            "deprecated": true
-          },
-          "can_approve_shift_swap": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Can Approve Shift Swap",
-            "deprecated": true
-          },
-          "can_approve_timesheets": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Can Approve Timesheets",
-            "deprecated": true
-          },
-          "can_approve_absentee_reports": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Can Approve Absentee Reports",
-            "deprecated": true
-          }
-        },
-        "type": "object",
-        "title": "ApprovalAuthorityUpdate",
-        "description": "Accepted and ignored (#3244): the flags are no longer written."
       },
       "ApprovalLine": {
         "properties": {
@@ -121076,6 +121837,129 @@
         ],
         "title": "CapEscalationSource"
       },
+      "CapEventIcon": {
+        "properties": {
+          "view_box": {
+            "type": "string",
+            "title": "View Box"
+          },
+          "shapes": {
+            "items": {
+              "$ref": "#/components/schemas/CapEventIconShape"
+            },
+            "type": "array",
+            "title": "Shapes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "view_box",
+          "shapes"
+        ],
+        "title": "CapEventIcon",
+        "description": "An OCHA Humanitarian Icon as data. Draw it with ``fill=\"currentColor\"``."
+      },
+      "CapEventIconItem": {
+        "properties": {
+          "event": {
+            "type": "string",
+            "title": "Event",
+            "description": "Event name in lower case, as in the GMS catalogue"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "OET code, e.g. OET-042"
+          },
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapEventIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no OCHA icon exists for the term"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event",
+          "code",
+          "term"
+        ],
+        "title": "CapEventIconItem",
+        "description": "The OASIS event term of one warning event and its icon, when it has one."
+      },
+      "CapEventIconShape": {
+        "properties": {
+          "tag": {
+            "$ref": "#/components/schemas/CapEventIconShapePropertiesTagEnum"
+          },
+          "attributes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Attributes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tag",
+          "attributes"
+        ],
+        "title": "CapEventIconShape",
+        "description": "One drawing element of an OCHA event icon; every attribute is a plain string."
+      },
+      "CapEventIconsPublic": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "credit": {
+            "type": "string",
+            "title": "Credit"
+          },
+          "credit_url": {
+            "type": "string",
+            "title": "Credit Url"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CapEventIconItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "fallback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapEventIconItem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Used for an event that is not in the catalogue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "credit",
+          "credit_url",
+          "items"
+        ],
+        "title": "CapEventIconsPublic",
+        "description": "Event icons for the desk and public pages; empty while the flag is off."
+      },
       "CapFeedImportCreate": {
         "properties": {
           "name": {
@@ -123363,6 +124247,18 @@
             "format": "date-time",
             "title": "Updated At"
           },
+          "previous_secret_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Secret Expires At"
+          },
           "signing_secret": {
             "type": "string",
             "title": "Signing Secret"
@@ -123408,6 +124304,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "previous_secret_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Secret Expires At"
           }
         },
         "type": "object",
@@ -123421,6 +124329,78 @@
         ],
         "title": "CapWebhookPublic",
         "description": "A webhook as staff see it. The signing secret is not part of this shape."
+      },
+      "CapWebhookRotate": {
+        "properties": {
+          "overlap_hours": {
+            "type": "integer",
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Overlap Hours",
+            "default": 72
+          }
+        },
+        "type": "object",
+        "title": "CapWebhookRotate",
+        "description": "How long the previous secret keeps working after a rotation."
+      },
+      "CapWebhookRotated": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CapIntegrationStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "previous_secret_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Secret Expires At"
+          },
+          "signing_secret": {
+            "type": "string",
+            "title": "Signing Secret"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "url",
+          "status",
+          "created_at",
+          "updated_at",
+          "signing_secret"
+        ],
+        "title": "CapWebhookRotated",
+        "description": "Returned once by rotate. ``signing_secret`` is the new secret, shown then and never again."
       },
       "CapWebhookUpdate": {
         "properties": {
@@ -125056,6 +126036,112 @@
           "completedAt"
         ],
         "title": "CleanerVisit"
+      },
+      "ClimateDailyResponse": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "point": {
+            "type": "string",
+            "title": "Point"
+          },
+          "point_name": {
+            "type": "string",
+            "title": "Point Name"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution"
+          },
+          "is_gms_product": {
+            "type": "boolean",
+            "const": false,
+            "title": "Is Gms Product",
+            "default": false
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/ClimateDay"
+            },
+            "type": "array",
+            "title": "Series",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "point",
+          "point_name",
+          "lat",
+          "lon",
+          "attribution"
+        ],
+        "title": "ClimateDailyResponse",
+        "description": "NASA POWER daily series for one point, oldest day first."
+      },
+      "ClimateDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "precipitation_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precipitation Mm",
+            "description": "Corrected precipitation, mm per day"
+          },
+          "solar_kwh_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solar Kwh M2",
+            "description": "All-sky surface shortwave downward irradiance, kWh/m2 per day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date"
+        ],
+        "title": "ClimateDay"
       },
       "ClockInRequest": {
         "properties": {
@@ -128339,6 +129425,157 @@
         ],
         "title": "DocumentSensitivity"
       },
+      "EarthquakeEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "USGS event id"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Time"
+          },
+          "magnitude": {
+            "type": "number",
+            "title": "Magnitude"
+          },
+          "magnitude_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magnitude Type"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place",
+            "description": "USGS place description"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "depth_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth Km"
+          },
+          "distance_km": {
+            "type": "number",
+            "title": "Distance Km",
+            "description": "Distance from Grenada (12.1N 61.7W), km"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "USGS event page"
+          },
+          "tsunami": {
+            "type": "boolean",
+            "title": "Tsunami",
+            "description": "USGS tsunami flag; not a tsunami warning",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "time",
+          "magnitude",
+          "lat",
+          "lon",
+          "distance_km"
+        ],
+        "title": "EarthquakeEvent"
+      },
+      "EarthquakesResponse": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "radius_km": {
+            "type": "number",
+            "title": "Radius Km"
+          },
+          "min_magnitude": {
+            "type": "number",
+            "title": "Min Magnitude"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution"
+          },
+          "is_gms_product": {
+            "type": "boolean",
+            "const": false,
+            "title": "Is Gms Product",
+            "default": false
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EarthquakeEvent"
+            },
+            "type": "array",
+            "title": "Events",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "radius_km",
+          "min_magnitude",
+          "attribution"
+        ],
+        "title": "EarthquakesResponse",
+        "description": "Recent earthquakes near Grenada, newest first. Never an official warning."
+      },
       "EditionAsset": {
         "properties": {
           "asset_id": {
@@ -129545,18 +130782,6 @@
                 "type": "null"
               }
             ]
-          },
-          "approval_authority": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ApprovalAuthorityUpdate"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Deprecated (#3244): no approval reads this flag; permission keys and role assignments decide. Kept for one release, then removed. Accepted and ignored.",
-            "deprecated": true
           }
         },
         "type": "object",
@@ -131586,6 +132811,62 @@
         ],
         "title": "GmsColour"
       },
+      "GmsProTaf": {
+        "properties": {
+          "aerodrome": {
+            "type": "string",
+            "title": "Aerodrome"
+          },
+          "message_type": {
+            "$ref": "#/components/schemas/TafMessageType"
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issued At"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid To"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aerodrome",
+          "message_type",
+          "issued_at",
+          "valid_from",
+          "valid_to",
+          "text"
+        ],
+        "title": "GmsProTaf"
+      },
+      "GmsProTafList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/GmsProTaf"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "GmsProTafList"
+      },
       "GoogleChallengePublic": {
         "properties": {
           "challenge": {
@@ -132625,7 +133906,7 @@
           "request_status"
         ],
         "title": "GuidanceOrganisationPublic",
-        "description": "An organisation the caller belongs to, with its GMS Dashboard standing."
+        "description": "An organisation the caller belongs to, with its GMS Pro standing."
       },
       "GuidancePointPublic": {
         "properties": {
@@ -142241,6 +143522,18 @@
             "type": "boolean",
             "title": "Is Correction",
             "default": false
+          },
+          "correction_indicator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correction Indicator",
+            "description": "BBB indicator of a corrected send: `CCA` for the first correction of a report, `CCB` for the next (WMO-No. 386). Null for an original."
           }
         },
         "type": "object",
@@ -153675,6 +154968,463 @@
         "type": "object",
         "title": "QcDecisionRequest"
       },
+      "QcFlaggedList": {
+        "properties": {
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/QcFlaggedObservation"
+            },
+            "type": "array",
+            "title": "Observations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "observations"
+        ],
+        "title": "QcFlaggedList"
+      },
+      "QcFlaggedObservation": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "element": {
+            "type": "string",
+            "title": "Element"
+          },
+          "valid_time_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid Time Utc"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "qc_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Qc Flags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "element",
+          "valid_time_utc",
+          "source",
+          "qc_flags"
+        ],
+        "title": "QcFlaggedObservation",
+        "description": "A stored station value that failed an automatic check (warn only)."
+      },
+      "QcLimitsList": {
+        "properties": {
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/QcLimitsRead"
+            },
+            "type": "array",
+            "title": "Limits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "limits"
+        ],
+        "title": "QcLimitsList"
+      },
+      "QcLimitsRead": {
+        "properties": {
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id"
+          },
+          "element": {
+            "type": "string",
+            "title": "Element"
+          },
+          "range_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Min"
+          },
+          "range_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Max"
+          },
+          "max_step": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Step"
+          },
+          "step_window_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Window Minutes"
+          },
+          "stuck_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stuck Count"
+          },
+          "spike_window": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spike Window"
+          },
+          "spike_sigma": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spike Sigma"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element",
+          "updated_at"
+        ],
+        "title": "QcLimitsRead",
+        "description": "The thresholds of one element for one station (null station: the default)."
+      },
+      "QcLimitsUpdate": {
+        "properties": {
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id",
+            "description": "Set the override for this station; null sets the default for every station."
+          },
+          "range_min": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "minimum": -1000000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Min"
+          },
+          "range_max": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "minimum": -1000000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Max"
+          },
+          "max_step": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Step",
+            "description": "Largest accepted change between two values; pairs with `step_window_minutes`."
+          },
+          "step_window_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1440.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Window Minutes",
+            "description": "Step check applies within this gap."
+          },
+          "stuck_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 48.0,
+                "minimum": 2.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stuck Count",
+            "description": "Equal values in a row that flag a stuck sensor."
+          },
+          "spike_window": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 3.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spike Window",
+            "description": "Earlier values the spike check reads; pairs with `spike_sigma`."
+          },
+          "spike_sigma": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 20.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spike Sigma"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "range_min",
+          "range_max",
+          "max_step",
+          "step_window_minutes",
+          "stuck_count",
+          "spike_window",
+          "spike_sigma"
+        ],
+        "title": "QcLimitsUpdate",
+        "description": "Every limit is required: send an explicit null to switch one check off."
+      },
+      "QmsMetric": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "target_percent": {
+            "type": "number",
+            "title": "Target Percent",
+            "description": "The target; the measure must reach it."
+          },
+          "value_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Percent",
+            "description": "Measured percent, rounded down to two places; null when unmeasured."
+          },
+          "status": {
+            "$ref": "#/components/schemas/QmsMetricPropertiesStatusEnum"
+          },
+          "numerator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numerator",
+            "description": "Units that met the measure."
+          },
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denominator",
+            "description": "Units counted."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/QmsMetricPropertiesUnitEnum"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope",
+            "description": "Exactly what is counted, and what is not."
+          },
+          "unmeasured_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unmeasured Reason",
+            "description": "Why value_percent is null; null when measured."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "target_percent",
+          "value_percent",
+          "status",
+          "numerator",
+          "denominator",
+          "unit",
+          "scope",
+          "unmeasured_reason"
+        ],
+        "title": "QmsMetric",
+        "description": "One GMS quality target and what the system could measure against it."
+      },
+      "QmsMetrics": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start",
+            "description": "First UTC day, inclusive."
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End",
+            "description": "Last UTC day, inclusive."
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/QmsMetric"
+            },
+            "type": "array",
+            "title": "Metrics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "start",
+          "end",
+          "generated_at",
+          "metrics"
+        ],
+        "title": "QmsMetrics"
+      },
       "RainOutcome": {
         "type": "string",
         "enum": [
@@ -153811,6 +155561,40 @@
           "size"
         ],
         "title": "ReceivablesPublic"
+      },
+      "ReceiverAlert": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "const": "gnca",
+            "title": "Source"
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "detail"
+        ],
+        "title": "ReceiverAlert"
+      },
+      "ReceiverAlertResult": {
+        "properties": {
+          "notified": {
+            "type": "integer",
+            "title": "Notified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "notified"
+        ],
+        "title": "ReceiverAlertResult"
       },
       "RecoveryCodesPublic": {
         "properties": {
@@ -162933,6 +164717,19 @@
             "title": "Organisation Id",
             "description": "Optional check: must match the department's organisation."
           },
+          "expected_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected User Id",
+            "description": "Optional bind to a known person (a pending registration): the account found by email must have this id, else the request is refused with a 409 before anything is written."
+          },
           "department_id": {
             "type": "string",
             "title": "Department Id"
@@ -166685,6 +168482,12 @@
             ],
             "title": "Observed At",
             "description": "When given, the keyed day and hour must match this UTC time."
+          },
+          "is_correction": {
+            "type": "boolean",
+            "title": "Is Correction",
+            "description": "True when the entry corrects an earlier one: `expected_metar` then carries the `COR` modifier.",
+            "default": false
           }
         },
         "type": "object",
@@ -174931,11 +176734,6 @@
           "leave": {
             "$ref": "#/components/schemas/LeavePublic"
           },
-          "approval_authority": {
-            "$ref": "#/components/schemas/ApprovalAuthorityPublic",
-            "description": "Deprecated (#3244): no approval reads this flag; permission keys and role assignments decide. Kept for one release, then removed.",
-            "deprecated": true
-          },
           "audit": {
             "$ref": "#/components/schemas/ProfileAuditPublic"
           }
@@ -174950,7 +176748,6 @@
           "employment",
           "roster_preferences",
           "leave",
-          "approval_authority",
           "audit"
         ],
         "title": "UserProfilePublic"
@@ -179516,6 +181313,14 @@
           "red"
         ]
       },
+      "CapEventIconShapePropertiesTagEnum": {
+        "type": "string",
+        "enum": [
+          "path",
+          "circle",
+          "rect"
+        ]
+      },
       "CapProfileCellTextPropertiesLikelihoodEnum": {
         "type": "string",
         "enum": [
@@ -180166,6 +181971,22 @@
           "red"
         ]
       },
+      "QmsMetricPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "met",
+          "not_met",
+          "unmeasured"
+        ]
+      },
+      "QmsMetricPropertiesUnitEnum": {
+        "type": "string",
+        "enum": [
+          "hours",
+          "checks"
+        ],
+        "description": "What numerator and denominator count: hours or uptime checks."
+      },
       "RefundCreatePropertiesMethodEnum": {
         "type": "string",
         "enum": [
@@ -180712,7 +182533,7 @@
     },
     {
       "name": "models-guidance",
-      "description": "Raw ECMWF and NOAA model point guidance for the GMS Dashboard (not an official GMS forecast)."
+      "description": "Raw ECMWF and NOAA model point guidance for GMS Pro (not an official GMS forecast)."
     },
     {
       "name": "flights",

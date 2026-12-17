@@ -26,7 +26,7 @@ type HrListPayItemRatesResponses = {
 
 /**
  * `GET /api/v1/hr/payroll/rates`
- * @description Dated multipliers and fixed amounts. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.
+ * @description Dated multipliers and fixed amounts. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).
  * @summary List pay item rates
  */
 export function hrListPayItemRates<ThrowOnError extends boolean = true>(

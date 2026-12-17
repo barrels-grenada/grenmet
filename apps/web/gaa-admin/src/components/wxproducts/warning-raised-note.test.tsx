@@ -27,7 +27,7 @@ it("links to the CAP alert raised from this alert", async () => {
   expect(screen.getByRole("status")).toHaveTextContent("Warning raised");
 });
 
-it("links to the standalone desk when cutover is on", async () => {
+it("links straight to the CAP desk", async () => {
   const alertId = "11111111-2222-4333-8444-555555555555";
   lookup.impl = () =>
     Promise.resolve({ alert_id: alertId, lifecycle_state: "DRAFT" });

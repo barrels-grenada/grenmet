@@ -191,7 +191,7 @@ describe("/apps", () => {
     listAccountApps.mockResolvedValue([
       {
         key: "gaa-admin",
-        label: "GAA Admin",
+        label: "GMS Admin",
         joined: false,
         can_join: true,
         pending: true,
@@ -201,18 +201,18 @@ describe("/apps", () => {
     await show();
     const tile = within(shelfList("More apps") as HTMLElement).getByRole(
       "link",
-      { name: "GAA Admin, waiting for approval, shows details" }
+      { name: "GMS Admin, waiting for approval, shows details" }
     );
     // The state is in words on the tile too, not only in its colour.
     expect(tile.textContent).toContain("Waiting");
-    const inside = within(sheet("GAA Admin"));
+    const inside = within(sheet("GMS Admin"));
     expect(inside.getByText("Waiting for approval")).toBeTruthy();
     expect(
       inside.getByText(
         "Your request is waiting for an administrator to approve it."
       )
     ).toBeTruthy();
-    expect(sheetButtons("GAA Admin")).toEqual(["Close"]);
+    expect(sheetButtons("GMS Admin")).toEqual(["Close"]);
   });
 
   it("offers no Join or Leave for apps granted by an administrator", async () => {
@@ -227,7 +227,7 @@ describe("/apps", () => {
       },
       {
         key: "gaa-admin",
-        label: "GAA Admin",
+        label: "GMS Admin",
         joined: true,
         can_join: true,
         pending: false,
@@ -243,10 +243,10 @@ describe("/apps", () => {
     // Joined, but its address is not known here: the tile opens the sheet.
     expect(
       within(shelfList("Your apps") as HTMLElement).getByRole("link", {
-        name: "GAA Admin, joined, shows details",
+        name: "GMS Admin, joined, shows details",
       })
     ).toBeTruthy();
-    for (const name of ["GMS content", "GAA Admin"]) {
+    for (const name of ["GMS content", "GMS Admin"]) {
       expect(within(sheet(name)).getByText(ADMIN_NOTE)).toBeTruthy();
       expect(sheetButtons(name)).toEqual(["Close"]);
     }

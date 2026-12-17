@@ -20,6 +20,7 @@ import {
   PayrollEmpty,
   PayrollMfaRequired,
   PayrollNoAccess,
+  PayrollStepUpRequired,
   RuleStateBadge,
 } from "../payroll-states";
 import { BasicPayForm, type EmployeeOption } from "./basic-pay-form";
@@ -207,6 +208,9 @@ function BasicPaySection({
   data: PayRatesData;
   securityUrl: string;
 }) {
+  if (data.basicPay.state === "step_up") {
+    return <PayrollStepUpRequired what="Basic pay" />;
+  }
   if (data.basicPay.state === "mfa") {
     return <PayrollMfaRequired securityUrl={securityUrl} what="Basic pay" />;
   }
@@ -228,6 +232,9 @@ function RatesSection({
   itemNames: PayItemPublic[];
   securityUrl: string;
 }) {
+  if (data.rates.state === "step_up") {
+    return <PayrollStepUpRequired what="Item rates" />;
+  }
   if (data.rates.state === "mfa") {
     return <PayrollMfaRequired securityUrl={securityUrl} what="Item rates" />;
   }

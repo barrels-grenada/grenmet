@@ -10,7 +10,7 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 /**
  * X-Barrels-Organisation
- * Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff.
+ * Organisation entitled to GMS Pro. Omit only when reading as GMS staff.
  */
 export const modelsGetCatalogueHeaderXBarrelsOrganisationSchema = z
   .union([z.string(), z.null().nullable()])

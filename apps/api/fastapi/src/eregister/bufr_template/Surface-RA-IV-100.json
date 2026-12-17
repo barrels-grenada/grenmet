@@ -19,7 +19,7 @@
   "header": [
     { "eccodes_key": "edition", "value": "const:4" },
     { "eccodes_key": "masterTableNumber", "value": "const:0" },
-    { "eccodes_key": "updateSequenceNumber", "value": "const:0" },
+    { "eccodes_key": "updateSequenceNumber", "value": "data:update_sequence_number" },
     { "eccodes_key": "dataCategory", "value": "const:0" },
     { "eccodes_key": "internationalDataSubCategory", "value": "const:2" },
     { "eccodes_key": "masterTablesVersionNumber", "value": "const:30" },

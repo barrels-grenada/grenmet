@@ -37,6 +37,22 @@ ATTRIBUTION_AIR = (
 )
 
 
+ATTRIBUTION_CLIMATE = (
+    "These data were obtained from the NASA Langley Research Center (LaRC) POWER "
+    "Project funded through the NASA Earth Science/Applied Science Program. "
+    "Satellite and model estimates for a 0.5 degree grid cell, not a station "
+    "measurement. Not a GMS product."
+)
+
+# Centre of the earthquake search (Grenada, 12.1N 61.7W) and the USGS credit.
+GRENADA_LAT, GRENADA_LON = 12.1, -61.7
+ATTRIBUTION_QUAKES = (
+    "Earthquake data from the U.S. Geological Survey (USGS) Earthquake Hazards "
+    "Program, public domain. Automatic and reviewed solutions; magnitudes can be "
+    "revised. Not a GMS product and never a replacement for official warnings."
+)
+
+
 PointId = Literal["st-georges", "grenada-east", "grenada-south", "carriacou"]
 
 

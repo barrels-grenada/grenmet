@@ -1,4 +1,4 @@
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_PROBE_TOKEN_LENGTH = 32
@@ -17,6 +17,15 @@ class MonitoringConfig(BaseSettings):
     # Phone-app error reports forwarded to Sentry per hour, across all addresses
     # (src/monitoring/forward_budget.py). Above it, reports are counted and kept back.
     CLIENT_ERROR_FORWARD_PER_HOUR: int = 600
+
+    # Uptime history (src/monitoring/uptime.py). Public URLs the worker checks every
+    # five minutes. Unset website: not checked. Unset CAP feed: the public
+    # latest-active feed of API_BASE_URL outside local; locally nothing is checked.
+    UPTIME_WEBSITE_URL: str | None = None
+    UPTIME_CAP_FEED_URL: str | None = None
+    UPTIME_TIMEOUT_SECONDS: float = 10.0
+    # At least 30, so a 0 or negative value cannot purge the table.
+    UPTIME_RETENTION_DAYS: int = Field(default=400, ge=30)
 
     def probe_secret(self) -> str | None:
         if self.PROBE_TOKEN is None:

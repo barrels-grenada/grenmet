@@ -1,4 +1,4 @@
-# GAA admin and GMS interaction acceptance
+# GMS Admin and GMS interaction acceptance
 
 **Status:** Active reference  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  

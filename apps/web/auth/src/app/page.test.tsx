@@ -41,7 +41,7 @@ vi.mock("@/components/EmailCodeForm", () => ({
   ),
 }));
 const directoryName = vi.hoisted(() =>
-  vi.fn(() => "GAA Admin" as string | null)
+  vi.fn(() => "GMS Admin" as string | null)
 );
 const fetchAppLabel = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/handoff", () => ({
@@ -95,7 +95,7 @@ it("shows a fresh sign-in despite an existing session when MFA reauthentication 
   expect(session).not.toHaveBeenCalled();
   expect(screen.getByTestId("fresh-sign-in")).toHaveTextContent(returnTo);
   expect(
-    screen.getByRole("heading", { name: "Sign in to GAA Admin" })
+    screen.getByRole("heading", { name: "Sign in to GMS Admin" })
   ).toBeInTheDocument();
 });
 
@@ -111,7 +111,7 @@ it("is one screen for a new and a returning person: email, Google, more ways", a
   expect(screen.queryByTestId("fresh-sign-in")).toBeNull();
   expect(
     screen.getByRole("heading", {
-      name: "Sign in or create an account for GAA Admin",
+      name: "Sign in or create an account for GMS Admin",
     })
   ).toBeInTheDocument();
   expect(screen.getByTestId("code-first-sign-in")).toHaveTextContent(
@@ -333,7 +333,7 @@ it.each([
       "gaa-admin"
     );
     expect(
-      screen.getByRole("heading", { name: "Sign in to GAA Admin" })
+      screen.getByRole("heading", { name: "Sign in to GMS Admin" })
     ).toBeInTheDocument();
     // These screens use the sign-in page's own names only, never the registry.
     expect(fetchAppLabel).not.toHaveBeenCalled();
@@ -347,7 +347,7 @@ describe("sign-in page title", () => {
       generateMetadata({
         searchParams: Promise.resolve({ app: "gaa-admin" }),
       })
-    ).resolves.toEqual({ title: "Sign in to GAA Admin" });
+    ).resolves.toEqual({ title: "Sign in to GMS Admin" });
   });
 
   it("is 'Your account' when a session cookie is present, but sign-in on reauthentication", async () => {
@@ -358,7 +358,7 @@ describe("sign-in page title", () => {
     session.mockResolvedValueOnce("password-session");
     await expect(
       generateMetadata({ searchParams: Promise.resolve({ reauth: "1" }) })
-    ).resolves.toEqual({ title: "Sign in to GAA Admin" });
+    ).resolves.toEqual({ title: "Sign in to GMS Admin" });
   });
 });
 

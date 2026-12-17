@@ -328,6 +328,8 @@ FEEDS = frozenset(
         "opensky_flights",
         "copernicus_marine",
         "copernicus_cams",
+        "nasa_power",
+        "usgs_quakes",
         "model_guidance",
         "wis2box_publications",
     }

@@ -169,6 +169,7 @@ services:
     environment:
       WXWATCH_LOCAL_ASSET_ROOTS: '{"nhc-local":"/app/nhc-archive"}'
       WXWATCH_INGEST_TOKEN: ${WXWATCH_INGEST_TOKEN:-}
+      WXWATCH_RECEIVER_TOKEN: ${WXWATCH_RECEIVER_TOKEN:-}
       # Better Stack freshness probe (#1718); unset or short, the probe answers 404.
       MONITORING_PROBE_TOKEN: ${MONITORING_PROBE_TOKEN:-}
       # Runtime login without ownership (#3420); prestart above keeps the owner URL for migrations.
@@ -238,6 +239,7 @@ services:
       EVENTS_SSO_CLIENT_SECRET: ${EVENTS_SSO_CLIENT_SECRET:-}
       GMSDASH_APP_URL: https://gmsdash.${BASE_DOMAIN}
       GMSDASH_SSO_CLIENT_SECRET: ${GMSDASH_SSO_CLIENT_SECRET:-}
+      OPS_SSO_CLIENT_SECRET: ${OPS_SSO_CLIENT_SECRET:-}
       BOOKINGS_APP_URL: https://bookings.${BASE_DOMAIN}
       BOOKINGS_SSO_CLIENT_SECRET: ${BOOKINGS_SSO_CLIENT_SECRET:-}
       # Businesses sign themselves up (ADR-0066). Off unless the GitHub environment
@@ -308,6 +310,8 @@ services:
       WIS2BOX_S3_BUCKET: ${WIS2BOX_S3_BUCKET:-}
       WIS2BOX_TOPIC_HIERARCHY: ${WIS2BOX_TOPIC_HIERARCHY:-}
       FLIGHTS_OPENSKY_ENABLED: ${FLIGHTS_OPENSKY_ENABLED:-}
+      # Staging demo flag (worker fetch); the API reports it in the guidance status.
+      MODELS_GUIDANCE_ENABLED: ${MODELS_GUIDANCE_ENABLED:-false}
       WIS2BOX_S3_ACCESS_KEY_ID: ${WIS2BOX_S3_ACCESS_KEY_ID:-}
       WIS2BOX_S3_SECRET_ACCESS_KEY: ${WIS2BOX_S3_SECRET_ACCESS_KEY:-}
       OPENSKY_CLIENT_ID: ${OPENSKY_CLIENT_ID:-}
@@ -506,6 +510,9 @@ services:
       WIS2BOX_S3_BUCKET: ${WIS2BOX_S3_BUCKET:-}
       WIS2BOX_TOPIC_HIERARCHY: ${WIS2BOX_TOPIC_HIERARCHY:-}
       FLIGHTS_OPENSKY_ENABLED: ${FLIGHTS_OPENSKY_ENABLED:-}
+      # Staging-only worker fetches; off (false) everywhere else.
+      MODELS_GUIDANCE_ENABLED: ${MODELS_GUIDANCE_ENABLED:-false}
+      NASA_POWER_ENABLED: ${NASA_POWER_ENABLED:-false}
       WIS2BOX_S3_ACCESS_KEY_ID: ${WIS2BOX_S3_ACCESS_KEY_ID:-}
       WIS2BOX_S3_SECRET_ACCESS_KEY: ${WIS2BOX_S3_SECRET_ACCESS_KEY:-}
       OPENSKY_CLIENT_ID: ${OPENSKY_CLIENT_ID:-}

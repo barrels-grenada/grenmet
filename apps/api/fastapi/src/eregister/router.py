@@ -1,9 +1,9 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -28,9 +28,12 @@ from . import (
     derive,
     entries,
     export,
+    gate,
     metar,
     public,
     qc,
+    qc_limits,
+    qms,
     registry,
     rules,
     sends,
@@ -38,6 +41,8 @@ from . import (
 )
 from .dependencies import PublicRegisterSession, RegisterSession
 from .schemas import (
+    QC_ELEMENT_PATTERN,
+    STATION_ID_PATTERN,
     AwcCrosscheckList,
     AwcCrosscheckRead,
     AwcFailureRead,
@@ -49,6 +54,11 @@ from .schemas import (
     PublicMonthSummaryResponse,
     QcDecisionBody,
     QcDecisionRequest,
+    QcFlaggedList,
+    QcLimitsList,
+    QcLimitsRead,
+    QcLimitsUpdate,
+    QmsMetrics,
     RegisterObservationCorrection,
     RegisterObservationCreate,
     RegisterObservationList,
@@ -229,7 +239,7 @@ async def list_register_observations(
     "/observations/validate-synop",
     response_model=SynopValidationResponse,
     summary="Validate a SYNOP observation",
-    description="Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies; a METAR typed in `metar_text` is compared with it (warnings on that field).",
+    description="Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies (with the `COR` modifier when `is_correction` is true); a METAR typed in `metar_text` is compared with it (warnings on that field).",
     responses={**REGISTER_RESPONSES},
 )
 async def validate_synop_observation(
@@ -268,6 +278,7 @@ async def validate_synop_observation(
                     register, body.workbook.station_id
                 ),
                 want=want,
+                correction=body.is_correction,
             )
         ),
     )
@@ -371,6 +382,14 @@ async def correct_register_observation(
         station_id=str(saved["station_id"]),
         observed_at=saved["observed_at"],
         superseded_id=observation_id,
+    )
+    await qc.audit_correction(
+        app_session,
+        user=user,
+        original_id=observation_id,
+        correction=saved,
+        reason=body.reason,
+        sequence=len(await gate.ancestors(session, UUID(str(saved["id"])))),
     )
     return _read(saved)
 
@@ -783,6 +802,182 @@ async def get_wmo_deliveries(
             for item in figures
         ],
         source_note=SOURCE_NOTE,
+    )
+
+
+@router.get(
+    "/org/qms-metrics",
+    response_model=QmsMetrics,
+    summary="GMS quality targets measured from the register",
+    description=(
+        "For a range of UTC days (`start` to `end`, inclusive, at most 366, default "
+        "the last 30), the GMS quality targets with their value: SYNOP of station "
+        "78958 sent on time, and archive completeness of its hourly SYNOP, and website and CAP feed "
+        "availability as the share of passing uptime probes. A target with no record "
+        "or no probe in the range has a null value and its reason, never 100%. Read-only; "
+        "needs `eregister.qms.read`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {"model": ApiError, "description": "Missing `eregister.qms.read`"},
+        422: {"model": ApiError, "description": "Invalid range"},
+    },
+)
+async def get_qms_metrics(
+    user: BrowserUser,
+    session: SessionDep,
+    register: RegisterSession,
+    response: Response,
+    start: Annotated[
+        date | None, Query(ge=qms.EARLIEST_DAY, description="First UTC day")
+    ] = None,
+    end: Annotated[
+        date | None,
+        Query(ge=qms.EARLIEST_DAY, description="Last UTC day, inclusive"),
+    ] = None,
+) -> QmsMetrics:
+    """GMS quality targets for a UTC day range.
+
+    Under ``/org`` for the audience (ADR-0025) but not organisation-scoped: the key
+    is global and there is one GMS register, so there is no ``OrgContext``, like
+    every other eRegister route.
+    """
+    require_permission(current_user=user, permission_key="eregister.qms.read")
+    response.headers["Cache-Control"] = "private, no-store"
+    now = datetime.now(UTC)
+    last = end or now.date()
+    first = start or last - timedelta(days=deliveries.DEFAULT_DAYS - 1)
+    if first > last or (last - first).days + 1 > qms.MAX_DAYS:
+        raise AppException(
+            f"Choose a range of 1 to {qms.MAX_DAYS} days, start before end", 422
+        )
+    if first > now.date():
+        raise AppException("The range starts in the future", 422)
+    last = min(last, now.date())
+    rows = await deliveries.sent_rows(
+        session, station_id=qms.STATION_ID, first=first, last=last
+    )
+    archived = await qms.archived_hours(
+        register, station_id=qms.STATION_ID, first=first, last=last
+    )
+    uptime_figures = await qms.uptime_figures(session, first=first, last=last)
+    return QmsMetrics(
+        station_id=qms.STATION_ID,
+        start=first,
+        end=last,
+        generated_at=now,
+        metrics=[
+            qms.products_on_time(rows, now=now, first=first, last=last),
+            qms.archive_completeness(archived, now=now, first=first, last=last),
+            *qms.uptime_metrics(uptime_figures),
+            *qms.unmeasured_targets(),
+        ],
+    )
+
+
+@router.get(
+    "/org/qc-limits",
+    response_model=QcLimitsList,
+    summary="Automatic value-check limits",
+    description=(
+        "The thresholds the range, step, stuck and spike checks use, one row per "
+        "element and station (`station_id` null is the default for every station; a "
+        "station row overrides it). With `station_id`, only the defaults and that "
+        "station's rows. A null threshold means that check is off; no row means no "
+        "check. Needs `eregister.qc_limits.read`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {"model": ApiError, "description": "Missing `eregister.qc_limits.read`"},
+    },
+)
+async def list_qc_limits(
+    user: BrowserUser,
+    register: RegisterSession,
+    response: Response,
+    station_id: Annotated[
+        str | None, Query(pattern=STATION_ID_PATTERN, description="Only this station")
+    ] = None,
+) -> QcLimitsList:
+    require_permission(current_user=user, permission_key="eregister.qc_limits.read")
+    response.headers["Cache-Control"] = "private, no-store"
+    return QcLimitsList(
+        limits=await qc_limits.list_limits(register, station_id=station_id)
+    )
+
+
+@router.put(
+    "/org/qc-limits/{element}",
+    response_model=QcLimitsRead,
+    summary="Set the value-check limits of an element",
+    description=(
+        "Replaces all seven thresholds of one element, for one station (`station_id`) "
+        "or, when null, as the default for every station; each key is required and an "
+        "explicit null switches a check off. Refused with 422 when `range_min` is "
+        "above `range_max`, a step or window is not positive or out of bounds, or "
+        "`max_step`/`step_window_minutes` or `spike_window`/`spike_sigma` are not set "
+        "together. Checks only warn: they never block saving or sending. Recorded in "
+        "the change history (entity `eregister_qc_limits`) with the values before and "
+        "after. Needs `eregister.qc_limits.set`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {"model": ApiError, "description": "Missing `eregister.qc_limits.set`"},
+        404: {"model": ApiError, "description": "Unknown station"},
+    },
+)
+async def put_qc_limits(
+    element: Annotated[str, Path(pattern=QC_ELEMENT_PATTERN, max_length=64)],
+    body: QcLimitsUpdate,
+    user: BrowserUser,
+    register: RegisterSession,
+    app_session: SessionDep,
+    response: Response,
+) -> QcLimitsRead:
+    require_permission(current_user=user, permission_key="eregister.qc_limits.set")
+    response.headers["Cache-Control"] = "no-store"
+    if body.station_id is not None and not await qc_limits.station_exists(
+        register, body.station_id
+    ):
+        raise StationNotFoundError()
+    before, after = await qc_limits.set_limits(register, element, body)
+    await qc_limits.record_change(app_session, user=user, before=before, after=after)
+    return after
+
+
+@router.get(
+    "/org/qc-flags",
+    response_model=QcFlaggedList,
+    summary="Station values flagged by the automatic checks",
+    description=(
+        "The newest stored station values (`observations.observations`) that carry "
+        "`qc_flags` (`out_of_range`, `step`, `stuck`, `spike`), newest first, "
+        "optionally for one `station_id` or `element`. Flags only warn. Needs "
+        "`eregister.qc_limits.read`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {"model": ApiError, "description": "Missing `eregister.qc_limits.read`"},
+    },
+)
+async def list_qc_flags(
+    user: BrowserUser,
+    register: RegisterSession,
+    response: Response,
+    station_id: Annotated[
+        str | None, Query(pattern=STATION_ID_PATTERN, description="Only this station")
+    ] = None,
+    element: Annotated[
+        str | None, Query(pattern=QC_ELEMENT_PATTERN, description="Only this element")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> QcFlaggedList:
+    require_permission(current_user=user, permission_key="eregister.qc_limits.read")
+    response.headers["Cache-Control"] = "private, no-store"
+    return QcFlaggedList(
+        observations=await qc_limits.flagged(
+            register, station_id=station_id, element=element, limit=limit
+        )
     )
 
 

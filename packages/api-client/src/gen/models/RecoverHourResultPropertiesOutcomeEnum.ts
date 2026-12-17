@@ -8,6 +8,7 @@ export const recoverHourResultPropertiesOutcomeEnum = {
   already_sent: "already_sent",
   not_accepted: "not_accepted",
   nothing_found: "nothing_found",
+  too_old: "too_old",
 } as const;
 
 export type RecoverHourResultPropertiesOutcomeEnum =

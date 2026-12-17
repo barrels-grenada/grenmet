@@ -718,11 +718,14 @@ class RecoverHourRequest(BaseModel):
 class RecoverHourResult(BaseModel):
     station_id: str
     hour: UtcDateTime
-    outcome: Literal["queued", "already_sent", "not_accepted", "nothing_found"] = Field(
+    outcome: Literal[
+        "queued", "already_sent", "not_accepted", "nothing_found", "too_old"
+    ] = Field(
         description="`queued`: an accepted SYNOP was handed to the WIS2 queue. "
         "`already_sent`: a WIS2 file of the hour is already queued or sent (nothing "
         "repeated). `not_accepted`: a SYNOP exists but is not accepted. "
-        "`nothing_found`: the register has no SYNOP for the hour."
+        "`nothing_found`: the register has no SYNOP for the hour. `too_old`: the hour is "
+        "more than 7 days back and is not recovered here."
     )
     message: str
     observation_id: UUID | None = None

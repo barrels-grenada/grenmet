@@ -32,7 +32,16 @@ const GAA = {
   name: "Grenada Airports Authority",
   scope: "ALL" as const,
 };
-const EVENT = { event_key: "leave.pending", label: "Leave waiting" } as never;
+const EVENT = {
+  event_key: "leave.pending",
+  label: "Leave waiting",
+  snoozable: true,
+} as never;
+const URGENT = {
+  event_key: "gms.warning_changed",
+  label: "Warning issued",
+  snoozable: false,
+} as never;
 const SNOOZE = {
   id: "44444444-4444-4444-8444-444444444444",
   event_key: "leave.pending",
@@ -69,6 +78,31 @@ describe("snoozes (/<orgSlug>/setup/notifications/snoozes)", () => {
       screen.getByRole("button", { name: "End snooze for Leave waiting" })
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Snooze" })).toBeTruthy();
+  });
+
+  it("offers no urgent notification to snooze", async () => {
+    vi.mocked(loadNotificationSettings).mockResolvedValue({
+      ok: true,
+      settings: [URGENT, EVENT],
+    });
+    render(await SetupSnoozesPage(props("gaa")));
+    const options = screen
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(options).toContain("Leave waiting");
+    expect(options).not.toContain("Warning issued");
+  });
+
+  it("disables Snooze when every notification is urgent", async () => {
+    vi.mocked(loadNotificationSettings).mockResolvedValue({
+      ok: true,
+      settings: [URGENT],
+    });
+    render(await SetupSnoozesPage(props("gaa")));
+    expect(
+      (screen.getByRole("button", { name: "Snooze" }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
   });
 
   it("says so when there are none", async () => {

@@ -39,6 +39,7 @@ const setting = (event_key: string, label: string) => ({
   default_body_template: "",
   params: {},
   customised: false,
+  snoozable: true,
 });
 const EVENTS = [
   setting("nhc.pull_failed", "NHC request failed"),
@@ -64,13 +65,13 @@ beforeAll(() => {
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-function renderSnoozes() {
+function renderSnoozes(events = EVENTS) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <NotificationSnoozes events={EVENTS} organisationId="gaa" />
+      <NotificationSnoozes events={events} organisationId="gaa" />
     </QueryClientProvider>
   );
 }
@@ -134,6 +135,38 @@ describe("NotificationSnoozes", () => {
     const until = new Date(body.until as string).getTime();
     expect(until).toBeGreaterThanOrEqual(before + 4 * HOUR_MS - 1000);
     expect(until).toBeLessThanOrEqual(Date.now() + 4 * HOUR_MS + 1000);
+  });
+
+  it("offers no urgent notification to snooze", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/notifications/snoozes`, () =>
+        HttpResponse.json([])
+      )
+    );
+    renderSnoozes([
+      { ...setting("gms.warning_changed", "Warning issued"), snoozable: false },
+      ...EVENTS,
+    ]);
+    fireEvent.click(await screen.findByRole("button", { name: OPEN_DIALOG }));
+    const picker = await screen.findByLabelText("Notification");
+    const options = Array.from(picker.querySelectorAll("option")).map(
+      (option) => option.textContent
+    );
+    expect(options).toEqual(["NHC request failed", "Approval reminder"]);
+  });
+
+  it("disables snoozing when every notification is urgent", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/notifications/snoozes`, () =>
+        HttpResponse.json([])
+      )
+    );
+    renderSnoozes([
+      { ...setting("gms.warning_changed", "Warning issued"), snoozable: false },
+    ]);
+    expect(
+      await screen.findByRole("button", { name: OPEN_DIALOG })
+    ).toBeDisabled();
   });
 
   it("does not send a snooze for half an item", async () => {

@@ -54,9 +54,18 @@ class ReferenceSummary(BaseModel):
     max_compared_days: int
     published_max_mae_c: float | None
     reference_max_mae_c: float | None
+    #: Mean of forecast minus observed; positive means the forecast ran warm.
+    published_max_bias_c: float | None = None
+    reference_max_bias_c: float | None = None
+    published_max_rmse_c: float | None = None
+    reference_max_rmse_c: float | None = None
     min_compared_days: int
     published_min_mae_c: float | None
     reference_min_mae_c: float | None
+    published_min_bias_c: float | None = None
+    reference_min_bias_c: float | None = None
+    published_min_rmse_c: float | None = None
+    reference_min_rmse_c: float | None = None
 
 
 class VerificationSummary(BaseModel):

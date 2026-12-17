@@ -313,6 +313,12 @@ async def test_the_read_shows_the_reference_beside_ours_at_the_same_lead(
     assert summary["reference_max_mae_c"] == pytest.approx(0.6)
     assert summary["published_min_mae_c"] == 0.0
     assert summary["reference_min_mae_c"] == pytest.approx(1.0)
+    # One day: bias is the signed error, RMSE its magnitude.
+    assert summary["published_max_bias_c"] == pytest.approx(1.0)
+    assert summary["reference_max_bias_c"] == pytest.approx(-0.6)
+    assert summary["reference_max_rmse_c"] == pytest.approx(0.6)
+    assert summary["published_min_bias_c"] == 0.0
+    assert summary["reference_min_bias_c"] == pytest.approx(-1.0)
 
 
 @pytest.mark.usefixtures("today")
@@ -338,3 +344,31 @@ async def test_the_job_is_a_noop_while_the_flag_is_off(
 
     monkeypatch.setattr(reference_settings, "OPEN_METEO_ENABLED", False)
     assert await jobs.fetch_reference_forecast({}) == 0
+
+
+@pytest.mark.usefixtures("today")
+async def test_bias_and_rmse_keep_the_sign_and_weight_large_misses(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    sources: Sources,  # noqa: F811
+) -> None:
+    d1, d2 = (TODAY - timedelta(days=n) for n in (1, 2))
+    sources.forecasts = [
+        _forecast(d1, "32", "24", True),
+        _forecast(d2, "30", "24", True),
+    ]
+    sources.observed = [_obs(d1, "30", "24", "2"), _obs(d2, "31", "24", "0")]
+    await service.score_recent(db_async, today=TODAY)
+    await _reference(db_async, d1, d1 - timedelta(days=1), "28.0", "24.0")
+    await _reference(db_async, d2, d2 - timedelta(days=1), "32.0", "24.0")
+    await db_async.commit()
+    org, owner, _ = await _org(db_async)
+    response = await async_client.get(URL, headers=headers_for(owner, org.id))
+    summary = response.json()["summary"]["reference"]
+    assert summary["max_compared_days"] == 2
+    # Ours: +2, -1. Reference: -2, +1. Opposite signs cancel in bias, not in MAE.
+    assert summary["published_max_bias_c"] == pytest.approx(0.5)
+    assert summary["reference_max_bias_c"] == pytest.approx(-0.5)
+    assert summary["published_max_mae_c"] == pytest.approx(1.5)
+    assert summary["published_max_rmse_c"] == pytest.approx(1.581)
+    assert summary["reference_max_rmse_c"] == pytest.approx(1.581)

@@ -10,6 +10,10 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NhcWorkspace } from "./nhc-workspace";
 
+vi.mock("./eregister-access", () => ({
+  useEregisterCan: () => () => true,
+}));
+
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   replace: vi.fn(),

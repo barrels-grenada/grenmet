@@ -51,6 +51,7 @@ async def public_latest_active(*, session: AsyncSession) -> CapAlertListPublic:
         .where(
             CapAlert.lifecycle_state == CapLifecycleState.PUBLISHED,
             CapAlert.scope == CapScope.PUBLIC,
+            CapAlert.status == CapStatus.ACTUAL,
             CapAlert.msg_type.in_({CapMessageType.ALERT, CapMessageType.UPDATE}),
             CapAlert.sent <= now,
             active_info,
@@ -105,6 +106,7 @@ async def public_past_alerts(*, session: AsyncSession) -> CapAlertListPublic:
         select(CapAlert)
         .where(
             CapAlert.scope == CapScope.PUBLIC,
+            CapAlert.status == CapStatus.ACTUAL,
             sa.or_(
                 CapAlert.lifecycle_state.in_(ENDED_STATES),
                 sa.and_(
@@ -146,6 +148,8 @@ async def public_alert_by_identifier(
         .where(CapAlert.lifecycle_state.in_(EVER_PUBLISHED_STATES))
         # Public-scope only — Restricted/Private alerts are not anonymously readable.
         .where(CapAlert.scope == CapScope.PUBLIC)
+        # Test, Exercise and System messages are not public warnings (#4299).
+        .where(CapAlert.status == CapStatus.ACTUAL)
     )
     alert = result.scalars().first()
     if not alert:
@@ -165,6 +169,7 @@ async def latest_snapshot_for_identifier(
         .join(CapAlert, CapSnapshot.alert_id == CapAlert.id)
         .where(CapSnapshot.identifier == identifier)
         .where(CapAlert.scope == CapScope.PUBLIC)
+        .where(CapAlert.status == CapStatus.ACTUAL)
         .order_by(CapSnapshot.generated_at.desc())
     )
     snapshot = result.scalars().first()
@@ -183,6 +188,7 @@ async def _public_alerts_by_state(
         # Restricted/Private alerts must never surface here (they carry
         # restriction/addresses targeting fields).
         .where(CapAlert.scope == CapScope.PUBLIC)
+        .where(CapAlert.status == CapStatus.ACTUAL)
         .order_by(CapAlert.sent.desc())
         .limit(100)
         .options(*_alert_selectinload_options())
@@ -216,6 +222,7 @@ async def _attach_public_replacements(
             CapAlert.msg_type.in_({CapMessageType.UPDATE, CapMessageType.CANCEL}),
             CapAlert.lifecycle_state.in_(EVER_PUBLISHED_STATES),
             CapAlert.scope == CapScope.PUBLIC,
+            CapAlert.status == CapStatus.ACTUAL,
         )
         .order_by(CapAlert.sent.desc())
     )

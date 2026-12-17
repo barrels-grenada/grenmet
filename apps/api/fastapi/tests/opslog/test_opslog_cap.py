@@ -194,3 +194,26 @@ async def test_a_test_alert_publishes_no_cap_event(db_async: AsyncSession) -> No
     user = await make_user(db_async, superuser=True)
     await _publish(db_async, user, status="Test")
     assert await _event_rows(db_async, "cap.alert_issued") == []
+
+
+@pytest.mark.parametrize("scope", ["Restricted", "Private"])
+async def test_a_restricted_or_private_actual_alert_publishes_no_cap_event(
+    db_async: AsyncSession, scope: str
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert_id = await _publish(
+        db_async,
+        user,
+        scope=scope,
+        restriction="Duty staff only",
+        addresses=["duty@example.com"],
+    )
+    for name in ("cap.alert_issued", "cap.alert_cancelled"):
+        assert await _event_rows(db_async, name) == []
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert_id,
+        payload=CapAlertAction(note="Withdrawn"),
+    )
+    assert await _event_rows(db_async, "cap.alert_cancelled") == []

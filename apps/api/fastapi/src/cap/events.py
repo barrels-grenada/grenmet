@@ -1,8 +1,9 @@
 """The integration events CAP publishes (#1887 slice 2, ADR-0079).
 
 ``cap.alert_issued``, ``cap.alert_updated`` and ``cap.alert_cancelled``, only for a
-message with status ``Actual`` (a test, exercise or draft never reaches a duty
-log). The occurrence key is ``<alert id>:<step>``, so a step published twice adds
+message with status ``Actual`` and scope ``Public`` (as the publish side effects in
+``tasks.py`` and ``publish/dispatch.py``: a Restricted or Private warning never leaves CAP; a test, exercise or draft never reaches a duty
+log either). The occurrence key is ``<alert id>:<step>``, so a step published twice adds
 nothing. The event carries no organisation: a CAP warning is national, and a
 consumer decides which organisation records it. Payloads hold the warning's
 identity, wording and validity only, no names of people.
@@ -13,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import integration_events
 from src.models import BaseModel, UtcDateTime
 
-from .models import CapMessageType, CapStatus
+from .models import CapMessageType, CapScope, CapStatus
 from .schemas import CapAlertPublic
 
 PUBLISHER = "cap"
@@ -50,9 +51,13 @@ async def publish_alert_step(
 
     ``about`` is the alert a cancellation withdraws, whose wording the event
     carries when the Cancel message has none of its own. Returns whether one was
-    published (not for a status other than Actual, nor an Ack or Error)."""
+    published (not for a status other than Actual, a scope other than Public, nor an Ack or Error)."""
     step = _BY_MESSAGE.get(alert.msg_type)
-    if step is None or alert.status != CapStatus.ACTUAL:
+    if (
+        step is None
+        or alert.status != CapStatus.ACTUAL
+        or alert.scope != CapScope.PUBLIC
+    ):
         return False
     name, key = step
     source = (

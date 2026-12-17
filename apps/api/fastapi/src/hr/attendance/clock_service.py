@@ -70,13 +70,27 @@ def _aware(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC)
 
 
+SITES_KEY = "attendance.sites.manage"
+
+
+async def _require_sites_manage(
+    session: AsyncSession, current_user: User, department_id: str
+) -> None:
+    """Clock points need ``roster.manage`` and ``attendance.sites.manage``, both over
+    the department (#3424)."""
+    require_permission(current_user=current_user, permission_key="roster.manage")
+    require_permission(current_user=current_user, permission_key=SITES_KEY)
+    await require_roster_manage_scope(session, current_user, department_id)
+    await require_roster_manage_scope(session, current_user, department_id, SITES_KEY)
+
+
 async def _site_for_manage(
     session: AsyncSession, current_user: User, site_id: uuid.UUID
 ) -> ClockSite:
     site = await session.get(ClockSite, site_id)
     if site is None:
         raise AppException("Clock site not found", 404)
-    await require_roster_manage_scope(session, current_user, site.department_id)
+    await _require_sites_manage(session, current_user, site.department_id)
     return site
 
 
@@ -87,8 +101,7 @@ async def create_site(
     department_id: str,
     name: str,
 ) -> tuple[ClockSite, str]:
-    require_permission(current_user=current_user, permission_key="roster.manage")
-    await require_roster_manage_scope(session, current_user, department_id)
+    await _require_sites_manage(session, current_user, department_id)
     audit_service.set_actor(session, current_user.id)
     token = new_token()
     site = ClockSite(
@@ -106,8 +119,7 @@ async def create_site(
 async def list_sites(
     *, session: AsyncSession, current_user: User, department_id: str
 ) -> list[ClockSite]:
-    require_permission(current_user=current_user, permission_key="roster.manage")
-    await require_roster_manage_scope(session, current_user, department_id)
+    await _require_sites_manage(session, current_user, department_id)
     result = await session.execute(
         select(ClockSite)
         .where(ClockSite.department_id == department_id)
@@ -119,7 +131,7 @@ async def list_sites(
 async def rotate_site(
     *, session: AsyncSession, current_user: User, site_id: uuid.UUID
 ) -> tuple[ClockSite, str]:
-    require_permission(current_user=current_user, permission_key="roster.manage")
+    require_permission(current_user=current_user, permission_key=SITES_KEY)
     site = await _site_for_manage(session, current_user, site_id)
     audit_service.set_actor(session, current_user.id)
     token = new_token()
@@ -133,7 +145,7 @@ async def rotate_site(
 async def set_site_active(
     *, session: AsyncSession, current_user: User, site_id: uuid.UUID, active: bool
 ) -> ClockSite:
-    require_permission(current_user=current_user, permission_key="roster.manage")
+    require_permission(current_user=current_user, permission_key=SITES_KEY)
     site = await _site_for_manage(session, current_user, site_id)
     audit_service.set_actor(session, current_user.id)
     site.is_active = active

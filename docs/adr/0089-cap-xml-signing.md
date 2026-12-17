@@ -46,11 +46,15 @@ Gaps found:
 
 1. No test publishes a signed alert through `_publish` and runs the XSD gate on
    the signed text, or checks that the public route serves a valid signature.
-2. Signing failure is not handled: a bad or expired key makes `sign_xml` raise
-   inside publish. Emergency publish and cancellation must never be blocked
-   (`cap/AGENTS.md`), so a signing error needs a fall-back to unsigned XML with an
-   audit event and a duty-supervisor notice, like `schema_mismatch`.
-3. No certificate expiry check or alert before it lapses.
+2. Signing failure is not handled: a bad key makes `sign_xml` raise inside
+   publish. Emergency publish and cancellation must never be blocked
+   (`cap/AGENTS.md`), so for those two only a signing error needs a fall-back to
+   unsigned XML with an audit event and a duty-supervisor notice, like
+   `schema_mismatch`. A normal publish stops instead.
+3. No certificate validity check. `signxml` signing does not check the
+   certificate's validity dates, so an expired or not-yet-valid certificate signs
+   without error and the result is only caught by a receiver. Nothing alerts
+   before a certificate lapses either.
 4. The key is read from an environment variable as PEM text. That is the weakest
    custody option for the one secret that proves GMS authorship.
 5. Nothing tells a receiver where to get the certificate or how to verify.
@@ -95,16 +99,15 @@ a gate to being listed, which is why the 16 Dec deferral is reasonable.
 
 - **Certificate source:** a certificate issued to GMS (organisation name in the
   subject) by a CA GMS chooses, or a GMS-run internal CA. Self-signed works
-  technically, but receivers must pin it by hand. Which CA is a GMS decision
-  (the owner works at GMS and can ask directly).
+  technically, but receivers must pin it by hand. Which CA is a GMS decision; GMS supplies the certificate.
 - **Where the key lives (option 2):** never in the repository, an image or
   `.env.local` on a laptop. Staging and production secrets are rendered from
   GitHub Environments by `scripts/production/render-env.py`; the key goes there as
   a deployment secret (PEM text, preferred over a file path), separate keys for
   staging and production, and staging signs with a staging-only certificate so a
   staging leak cannot forge production. Only the API and worker processes
-  that publish need it. Loading it at start-up (not per request) and refusing to
-  log it is already how `sign.py` behaves. Setting or changing the secret is
+  that publish need it. `sign.py` reads the key (`_load`) on every signing call, so a
+  changed secret takes effect without a restart; it never logs it. Setting or changing the secret is
   owner action.
 - **Who can change it:** only the owner, never through the CAP desk;
   `signing_certificate_ref` stays a label.
@@ -115,9 +118,22 @@ a gate to being listed, which is why the 16 Dec deferral is reasonable.
   old certificate published until the longest-lived alert signed with it has
   expired. Old snapshots keep their old signature and stay valid against the old
   certificate; we never re-sign history.
-- **Compromise:** switch the key at once, publish the revocation, and record an
-  audit entry; a leaked key can sign false warnings, so this is a
-  security incident (`docs/security.md`).
+- **Compromise:** switch the key at once, record an audit entry, and tell every
+  verifying party (partners, aggregators, the WMO register contact) directly
+  that the old certificate is revoked and from when; a leaked key can sign false
+  warnings, so this is a security incident (`docs/security.md`). Receivers must
+  never trust the staging certificate; the receiver note says so and lists only
+  the production certificate.
+
+## Downgrade rule for receivers
+
+Once signing is on in production, the receiver note states that every alert
+after a set date is signed, and that an unsigned alert counts only if it was
+fetched from the GMS HTTPS origin. An unsigned copy from anywhere else is
+rejected. The fall-back (emergency publish and cancellation only) is signalled
+through channels an attacker cannot forge: `signed: false` and `signing_failed`
+in the HMAC-signed V2 webhook payload and in the public JSON view served by the
+origin. Never an in-XML marker, which a forger could copy.
 
 ## Decision proposed
 
@@ -131,9 +147,13 @@ a throwaway self-signed certificate to prove the path.
 1. Test: publish with a self-signed key through `_publish`, assert the stored XML
    passes `gate_cap_xml` and `verify_xml`, and `/api/cap/{id}.xml` serves it
    unchanged.
-2. Failure path: if signing raises, normal publish stops with a clear 5xx class
-   error and a duty notice; emergency publish and cancellation publish unsigned,
-   write a `signing_failed` audit entry and notify the duty supervisor.
+2. Failure path: in `_snapshot_from_xml`, verify the signature right after
+   signing and treat a failed verification, or a certificate outside its
+   validity dates, as a signing failure. On failure a normal publish stops with
+   a clear 5xx class error and a duty notice; only emergency publish and
+   cancellation publish unsigned, write a `signing_failed` audit entry, set
+   `signed: false` as described in the downgrade rule and notify the duty
+   supervisor.
 3. Expiry: a daily worker check that logs an error and notifies when the
    certificate is within 30 days of expiry; show `signing_enabled`, key ref and
    expiry on the integrations view (no key material).

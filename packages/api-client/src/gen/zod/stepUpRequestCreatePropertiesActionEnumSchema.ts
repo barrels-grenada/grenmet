@@ -13,5 +13,6 @@ export const stepUpRequestCreatePropertiesActionEnumSchema = z.enum([
   "change_users",
   "change_secrets",
   "move_money",
+  "view_pay",
   "other_admin",
 ]);

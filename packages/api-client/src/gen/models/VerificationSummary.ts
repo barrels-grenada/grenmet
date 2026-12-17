@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { ReferenceSummary } from "./ReferenceSummary.js";
+
 /**
  * @description Scores over the days asked for; a rate is null when its denominator is zero.
  */
@@ -20,4 +22,5 @@ export type VerificationSummary = {
   hit_rate: number | null;
   false_alarm_ratio: number | null;
   csi: number | null;
+  reference?: ReferenceSummary | null;
 };

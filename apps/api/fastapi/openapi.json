@@ -86937,7 +86937,7 @@
           "staff-setup"
         ],
         "summary": "Configure approval policy for future submissions",
-        "description": "Configure approval policy for future submissions. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+        "description": "Configure approval policy for future submissions. Needs hr.setup.manage for the organisation; superusers may act for any organisation. Turning self-approval on, or turning distinct approvers off, also needs hr.approval_policy.weaken for the organisation and a fresh step-up (403 step_up_required); the safe direction needs neither. Every change is audited with the old and new values.",
         "operationId": "hrUpdateSetupPolicy",
         "security": [
           {
@@ -88528,7 +88528,7 @@
           "governance"
         ],
         "summary": "Configure future workflows",
-        "description": "Replace template stages and approval restrictions atomically. Existing instance snapshots are preserved.",
+        "description": "Replace template stages and approval restrictions atomically. Existing instance snapshots are preserved. Turning self-approval on, or distinct approvers off, also needs hr.approval_policy.weaken and a fresh step-up (403 step_up_required); the safe direction needs neither. Changes to those flags are audited with the old and new values.",
         "operationId": "hrSaveWorkflowConfiguration",
         "security": [
           {
@@ -156160,6 +156160,158 @@
         ],
         "title": "RedemptionRequest"
       },
+      "ReferenceDay": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "issued_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Issued On"
+          },
+          "max_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max C"
+          },
+          "min_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min C"
+          },
+          "precipitation_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precipitation Mm"
+          },
+          "max_abs_error_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Abs Error C"
+          },
+          "min_abs_error_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Abs Error C"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "issued_on",
+          "max_c",
+          "min_c",
+          "precipitation_mm",
+          "max_abs_error_c",
+          "min_abs_error_c"
+        ],
+        "title": "ReferenceDay",
+        "description": "What a free global model said for the day, issued the day before.\n\nShown beside the published forecast, never in place of it. Errors are against\nthe same approved observation; null when either side is missing."
+      },
+      "ReferenceSummary": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "max_compared_days": {
+            "type": "integer",
+            "title": "Max Compared Days"
+          },
+          "published_max_mae_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Max Mae C"
+          },
+          "reference_max_mae_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Max Mae C"
+          },
+          "min_compared_days": {
+            "type": "integer",
+            "title": "Min Compared Days"
+          },
+          "published_min_mae_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Min Mae C"
+          },
+          "reference_min_mae_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Min Mae C"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "max_compared_days",
+          "published_max_mae_c",
+          "reference_max_mae_c",
+          "min_compared_days",
+          "published_min_mae_c",
+          "reference_min_mae_c"
+        ],
+        "title": "ReferenceSummary",
+        "description": "Our forecast and the reference over the same days only.\n\nEach pair of mean errors covers the days where both forecasts have an error, so\nthe two are comparable. A mean is null when no such day exists."
+      },
       "RefundCreate": {
         "properties": {
           "amount_minor": {
@@ -178356,6 +178508,16 @@
                 "type": "null"
               }
             ]
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -178521,6 +178683,16 @@
               }
             ],
             "title": "Csi"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -182598,6 +182770,7 @@
           "change_users",
           "change_secrets",
           "move_money",
+          "view_pay",
           "other_admin"
         ],
         "description": "A registered action key. The approval page shows fixed wording for it; the caller never supplies the text. Unknown keys are refused."

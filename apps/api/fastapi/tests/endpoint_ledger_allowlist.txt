@@ -65,7 +65,6 @@ GET /api/v1/hr/rosters/shifts
 POST /api/v1/hr/rosters/shifts
 PATCH /api/v1/hr/rosters/shifts/{code}
 POST /api/v1/hr/setup/organisation
-PUT /api/v1/hr/setup/workflows/{template_id}
 POST /api/v1/hr/shift-swaps
 GET /api/v1/hr/shift-swaps/me
 DELETE /api/v1/hr/shift-swaps/{shift_swap_id}

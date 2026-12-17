@@ -58,3 +58,33 @@ class DailyScore(Base):
     min_abs_error_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
     rain_outcome: Mapped[str | None] = mapped_column(String(20))
     scored_at: Mapped[datetime] = mapped_column(sa.DateTime())
+
+
+class ReferenceForecast(Base):
+    """A reference model's forecast for one day, as issued on ``issued_on``.
+
+    One row per source, station, target day and issue day, so a later fetch never
+    rewrites what the model said the day before. Verification reads the row issued
+    the Grenada day before its target, the same lead as the published forecast."""
+
+    __tablename__ = "reference_forecast"
+    __table_args__ = {"schema": SCHEMA}
+
+    source: Mapped[str] = mapped_column(String(30), primary_key=True)
+    station_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    day: Mapped[date] = mapped_column(primary_key=True)
+    issued_on: Mapped[date] = mapped_column(primary_key=True)
+    max_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
+    min_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
+    precipitation_mm: Mapped[Decimal | None] = mapped_column(sa.Numeric(6, 1))
+    fetched_at: Mapped[datetime] = mapped_column(sa.DateTime())
+
+
+class ReferenceFetch(Base):
+    """When a reference feed last succeeded (a quiet window still reads as fresh)."""
+
+    __tablename__ = "reference_fetch"
+    __table_args__ = {"schema": SCHEMA}
+
+    feed: Mapped[str] = mapped_column(String(30), primary_key=True)
+    fetched_at: Mapped[datetime] = mapped_column(sa.DateTime())

@@ -212,7 +212,10 @@ async def test_returned_timesheet_is_resubmitted(db_async: AsyncSession) -> None
     dept = await make_department(db_async, "dept_return_timesheet")
     admin = await make_user(db_async, superuser=True)
     sup_role, _ = await make_role_with_permission(
-        db_async, "workflow.instance.action", "workflow.instance.view"
+        db_async,
+        "workflow.instance.action",
+        "workflow.instance.view",
+        "timesheet.review.return",
     )
     template = await create_workflow_template(
         session=db_async,

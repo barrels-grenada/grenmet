@@ -848,6 +848,7 @@ export { organisationsDeleteMember } from "./organisationsDeleteMember.js";
 export { organisationsDeleteMemberAdmin } from "./organisationsDeleteMemberAdmin.js";
 export { organisationsGetCurrent } from "./organisationsGetCurrent.js";
 export { organisationsGetOne } from "./organisationsGetOne.js";
+export { organisationsGetPeopleReport } from "./organisationsGetPeopleReport.js";
 export { organisationsGetPublicSite } from "./organisationsGetPublicSite.js";
 export { organisationsGrantMemberRole } from "./organisationsGrantMemberRole.js";
 export { organisationsKeyInfo } from "./organisationsKeyInfo.js";

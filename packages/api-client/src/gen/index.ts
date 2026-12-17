@@ -861,6 +861,7 @@ export { organisationsDeleteMember } from "./clients/organisationsDeleteMember.j
 export { organisationsDeleteMemberAdmin } from "./clients/organisationsDeleteMemberAdmin.js";
 export { organisationsGetCurrent } from "./clients/organisationsGetCurrent.js";
 export { organisationsGetOne } from "./clients/organisationsGetOne.js";
+export { organisationsGetPeopleReport } from "./clients/organisationsGetPeopleReport.js";
 export { organisationsGetPublicSite } from "./clients/organisationsGetPublicSite.js";
 export { organisationsGrantMemberRole } from "./clients/organisationsGrantMemberRole.js";
 export { organisationsKeyInfo } from "./clients/organisationsKeyInfo.js";
@@ -5702,6 +5703,12 @@ export {
   organisationsGetOneQueryOptions,
   useOrganisationsGetOne,
 } from "./hooks/useOrganisationsGetOne.js";
+export type { OrganisationsGetPeopleReportQueryKey } from "./hooks/useOrganisationsGetPeopleReport.js";
+export {
+  organisationsGetPeopleReportQueryKey,
+  organisationsGetPeopleReportQueryOptions,
+  useOrganisationsGetPeopleReport,
+} from "./hooks/useOrganisationsGetPeopleReport.js";
 export type { OrganisationsGetPublicSiteQueryKey } from "./hooks/useOrganisationsGetPublicSite.js";
 export {
   organisationsGetPublicSiteQueryKey,
@@ -8202,6 +8209,7 @@ export type { OrganisationCatalogue } from "./models/OrganisationCatalogue.js";
 export type { OrganisationCreate } from "./models/OrganisationCreate.js";
 export type { OrganisationKind } from "./models/OrganisationKind.js";
 export { organisationKind } from "./models/OrganisationKind.js";
+export type { OrganisationPeoplePublic } from "./models/OrganisationPeoplePublic.js";
 export type { OrganisationPreview } from "./models/OrganisationPreview.js";
 export type { OrganisationPublic } from "./models/OrganisationPublic.js";
 export type { OrganisationStatus } from "./models/OrganisationStatus.js";
@@ -8352,6 +8360,7 @@ export type { PayrollExportSettingsUpdate } from "./models/PayrollExportSettings
 export type { PaySummaryPublic } from "./models/PaySummaryPublic.js";
 export type { PayslipPublic } from "./models/PayslipPublic.js";
 export type { PayslipsPublic } from "./models/PayslipsPublic.js";
+export type { PeopleReportPublic } from "./models/PeopleReportPublic.js";
 export type { PermissionCreate } from "./models/PermissionCreate.js";
 export type { PermissionPublic } from "./models/PermissionPublic.js";
 export type { PersonChip } from "./models/PersonChip.js";
@@ -20451,6 +20460,7 @@ export { organisationAppPublicSchema } from "./zod/organisationAppPublicSchema.j
 export { organisationCatalogueSchema } from "./zod/organisationCatalogueSchema.js";
 export { organisationCreateSchema } from "./zod/organisationCreateSchema.js";
 export { organisationKindSchema } from "./zod/organisationKindSchema.js";
+export { organisationPeoplePublicSchema } from "./zod/organisationPeoplePublicSchema.js";
 export { organisationPreviewSchema } from "./zod/organisationPreviewSchema.js";
 export { organisationPublicSchema } from "./zod/organisationPublicSchema.js";
 export { organisationStatusSchema } from "./zod/organisationStatusSchema.js";
@@ -20582,6 +20592,14 @@ export {
   organisationsGetOneStatus404Schema,
   organisationsGetOneStatus422Schema,
 } from "./zod/organisationsGetOneSchema.js";
+export {
+  organisationsGetPeopleReportErrorSchema,
+  organisationsGetPeopleReportResponseSchema,
+  organisationsGetPeopleReportStatus200Schema,
+  organisationsGetPeopleReportStatus401Schema,
+  organisationsGetPeopleReportStatus403Schema,
+  organisationsGetPeopleReportStatus422Schema,
+} from "./zod/organisationsGetPeopleReportSchema.js";
 export {
   organisationsGetPublicSiteErrorSchema,
   organisationsGetPublicSitePathSchema,
@@ -21397,6 +21415,7 @@ export { payrollExportSettingsUpdateSchema } from "./zod/payrollExportSettingsUp
 export { paySummaryPublicSchema } from "./zod/paySummaryPublicSchema.js";
 export { payslipPublicSchema } from "./zod/payslipPublicSchema.js";
 export { payslipsPublicSchema } from "./zod/payslipsPublicSchema.js";
+export { peopleReportPublicSchema } from "./zod/peopleReportPublicSchema.js";
 export { permissionCreateSchema } from "./zod/permissionCreateSchema.js";
 export { permissionPublicSchema } from "./zod/permissionPublicSchema.js";
 export { personChipSchema } from "./zod/personChipSchema.js";

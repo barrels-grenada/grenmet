@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/page-header";
+import { ClimateDailyNasa } from "@/components/pages/climate-daily-nasa";
 import { PageSection } from "@/components/pages/page-section";
 import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
 import { Prose } from "@/components/pages/prose";
@@ -17,6 +18,7 @@ export default function RainfallPage() {
         title="Rainfall data"
       />
       <PlaceholderNotice product="The rainfall figures on this page" />
+      <ClimateDailyNasa />
       <PageSection heading="Reading a departure">
         <Prose
           paragraphs={[

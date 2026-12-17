@@ -494,7 +494,7 @@ For staging/production, replace with the actual subdomain hosts (no port needed)
 **Production** (exact hosts; list every app that sends users back to auth):
 
 ```text
-AUTH_ALLOWED_RETURN_HOSTS=https://account.barrels.gd,https://admin.barrels.gd,https://bookings.barrels.gd,https://cap.barrels.gd,https://cms.barrels.gd,https://gmsdash.barrels.gd,https://scan.barrels.gd,https://shopkeeper.barrels.gd,https://salesbus.barrels.gd,https://janitor.barrels.gd
+AUTH_ALLOWED_RETURN_HOSTS=https://account.barrels.gd,https://admin.barrels.gd,https://bookings.barrels.gd,https://cap.barrels.gd,https://cms.barrels.gd,https://gmspro.barrels.gd,https://scan.barrels.gd,https://shopkeeper.barrels.gd,https://salesbus.barrels.gd,https://janitor.barrels.gd
 ```
 
 Staging uses the same labels under `staging.barrels.gd`. The shared Compose file

@@ -17,7 +17,7 @@ test.describe("GMS Pro, home", {
     stagingDomain,
   }) => {
     const errors = watchPageErrors(page);
-    const response = await page.goto(host(stagingDomain, "gmsdash", "/"));
+    const response = await page.goto(host(stagingDomain, "gmspro", "/"));
     expect(response?.status()).toBe(200);
     await expect(
       page.getByRole("heading", { level: 1, name: DASHBOARD_HEADING })

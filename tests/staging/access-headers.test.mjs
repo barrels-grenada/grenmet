@@ -237,25 +237,25 @@ test("a timeout or unreadable body aborts too", async () => {
   assert.deepEqual(decision, { kind: "abort" });
 });
 
-test("the gmsdash origin gets the headers only when the journey names that app", () => {
-  const url = `https://gmsdash.${DOMAIN}/meteogram`;
+test("the gmspro origin gets the headers only when the journey names that app", () => {
+  const url = `https://gmspro.${DOMAIN}/meteogram`;
   assert.deepEqual(
-    accessHeadersFor(url, DOMAIN, CREDENTIALS, "gmsdash"),
+    accessHeadersFor(url, DOMAIN, CREDENTIALS, "gmspro"),
     EXPECTED
   );
   assert.equal(accessHeadersFor(url, DOMAIN, CREDENTIALS), null);
   assert.equal(
-    accessHeadersFor(EVENTS_URL, DOMAIN, CREDENTIALS, "gmsdash"),
+    accessHeadersFor(EVENTS_URL, DOMAIN, CREDENTIALS, "gmspro"),
     null
   );
   for (const other of [
     `https://auth.${DOMAIN}/signin`,
     `https://api.${DOMAIN}/api/v1/health`,
-    `https://gmsdash.${DOMAIN}.evil.example.test/`,
-    `http://gmsdash.${DOMAIN}/`,
+    `https://gmspro.${DOMAIN}.evil.example.test/`,
+    `http://gmspro.${DOMAIN}/`,
   ]) {
     assert.equal(
-      accessHeadersFor(other, DOMAIN, CREDENTIALS, "gmsdash"),
+      accessHeadersFor(other, DOMAIN, CREDENTIALS, "gmspro"),
       null,
       other
     );
@@ -269,9 +269,9 @@ test("set-cookie values are returned only when the route keeps cookies", async (
     headers.append("set-cookie", "b=2; Secure");
     return new Response("x", { status: 200, headers });
   };
-  const url = `https://gmsdash.${DOMAIN}/auth/callback`;
+  const url = `https://gmspro.${DOMAIN}/auth/callback`;
   const kept = await routeEventsRequest(routed(url), {
-    app: "gmsdash",
+    app: "gmspro",
     domain: DOMAIN,
     credentials: CREDENTIALS,
     keepCookies: true,
@@ -280,7 +280,7 @@ test("set-cookie values are returned only when the route keeps cookies", async (
   assert.deepEqual(kept.setCookies, ["a=1; Path=/; HttpOnly", "b=2; Secure"]);
   assert.equal(kept.headers["set-cookie"], undefined);
   const dropped = await routeEventsRequest(routed(url), {
-    app: "gmsdash",
+    app: "gmspro",
     domain: DOMAIN,
     credentials: CREDENTIALS,
     fetchImpl: () => Promise.resolve(reply()),
@@ -289,13 +289,13 @@ test("set-cookie values are returned only when the route keeps cookies", async (
 });
 
 test("parseSetCookie reads a session cookie, and a host-only one stays host-only", () => {
-  const url = `https://gmsdash.${DOMAIN}/auth/callback?code=x`;
+  const url = `https://gmspro.${DOMAIN}/auth/callback?code=x`;
   assert.deepEqual(
     parseSetCookie("sid=abc=1; Path=/; HttpOnly; Secure; SameSite=Lax", url),
     {
       name: "sid",
       value: "abc=1",
-      domain: `gmsdash.${DOMAIN}`,
+      domain: `gmspro.${DOMAIN}`,
       path: "/",
       httpOnly: true,
       secure: true,
@@ -307,7 +307,7 @@ test("parseSetCookie reads a session cookie, and a host-only one stays host-only
 });
 
 test("parseSetCookie reads Domain, Max-Age and Expires", () => {
-  const url = `https://gmsdash.${DOMAIN}/`;
+  const url = `https://gmspro.${DOMAIN}/`;
   const domain = parseSetCookie(`s=1; Domain=.${DOMAIN}; Path=/x`, url);
   assert.equal(domain.domain, `.${DOMAIN}`);
   assert.equal(domain.path, "/x");

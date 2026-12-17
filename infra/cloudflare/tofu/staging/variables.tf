@@ -18,6 +18,12 @@ variable "gaa_admin_access_emails" {
   }
 }
 
+variable "gmspro_target" {
+  type        = string
+  default     = "none"
+  description = "none until the GMS Pro (gmspro.staging) cutover PR sets worker (#4264)."
+}
+
 variable "gmsdash_target" {
   type        = string
   default     = "none"

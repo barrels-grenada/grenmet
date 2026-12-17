@@ -8731,6 +8731,8 @@ export type { StepUpRequestCreated } from "./models/StepUpRequestCreated.js";
 export type { StepUpRequestCreatePropertiesActionEnum } from "./models/StepUpRequestCreatePropertiesActionEnum.js";
 export { stepUpRequestCreatePropertiesActionEnum } from "./models/StepUpRequestCreatePropertiesActionEnum.js";
 export type { StepUpRequestInfo } from "./models/StepUpRequestInfo.js";
+export type { StepUpRequestPropertiesActionAnyOfEnum } from "./models/StepUpRequestPropertiesActionAnyOfEnum.js";
+export { stepUpRequestPropertiesActionAnyOfEnum } from "./models/StepUpRequestPropertiesActionAnyOfEnum.js";
 export type { StepUpRequestRef } from "./models/StepUpRequestRef.js";
 export type { StockLevelListPublic } from "./models/StockLevelListPublic.js";
 export type { StockLevelPublic } from "./models/StockLevelPublic.js";
@@ -22305,6 +22307,7 @@ export { stepUpRequestCreatedSchema } from "./zod/stepUpRequestCreatedSchema.js"
 export { stepUpRequestCreatePropertiesActionEnumSchema } from "./zod/stepUpRequestCreatePropertiesActionEnumSchema.js";
 export { stepUpRequestCreateSchema } from "./zod/stepUpRequestCreateSchema.js";
 export { stepUpRequestInfoSchema } from "./zod/stepUpRequestInfoSchema.js";
+export { stepUpRequestPropertiesActionAnyOfEnumSchema } from "./zod/stepUpRequestPropertiesActionAnyOfEnumSchema.js";
 export { stepUpRequestRefSchema } from "./zod/stepUpRequestRefSchema.js";
 export { stepUpRequestSchema } from "./zod/stepUpRequestSchema.js";
 export { stockLevelListPublicSchema } from "./zod/stockLevelListPublicSchema.js";

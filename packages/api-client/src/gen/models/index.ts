@@ -624,6 +624,8 @@ export type { DocumentEmployeeListPublic } from "./DocumentEmployeeListPublic.js
 export type { DocumentEmployeePublic } from "./DocumentEmployeePublic.js";
 export type { DocumentSensitivity } from "./DocumentSensitivity.js";
 export { documentSensitivity } from "./DocumentSensitivity.js";
+export type { EarthquakeEvent } from "./EarthquakeEvent.js";
+export type { EarthquakesResponse } from "./EarthquakesResponse.js";
 export type { EditionAsset } from "./EditionAsset.js";
 export type { EffectiveAccess } from "./EffectiveAccess.js";
 export type { EmailChangeCodeRequest } from "./EmailChangeCodeRequest.js";

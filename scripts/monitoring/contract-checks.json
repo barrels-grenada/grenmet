@@ -180,6 +180,7 @@
       "/api/v1/content-distribution/admin/posts",
       "/api/v1/environment/air",
       "/api/v1/environment/marine",
+      "/api/v1/environment/public/earthquakes",
       "/api/v1/eregister/awc-crosscheck",
       "/api/v1/eregister/observations",
       "/api/v1/eregister/org/qc-flags",

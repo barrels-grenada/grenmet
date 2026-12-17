@@ -1,0 +1,148 @@
+import { revalidatePath } from "next/cache";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clockAtSite } from "@/lib/hr-clock";
+import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { clockAction } from "./actions";
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/session", () => ({
+  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+}));
+vi.mock("@/lib/organisation-access", () => ({
+  resolveOrganisationAccess: vi.fn(),
+}));
+vi.mock("@/lib/hr-clock", () => ({ clockAtSite: vi.fn() }));
+
+const ORG = { id: "org-1", slug: "gaa", name: "GAA", scope: "SELF" as const };
+const IDLE = { status: "idle" as const, message: "" };
+const KEY = "clock-11111111-1111-4111-8111-111111111111";
+
+function form(values: Record<string, string>) {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) {
+    data.set(key, value);
+  }
+  return data;
+}
+
+beforeEach(() => {
+  vi.mocked(revalidatePath).mockReset();
+  vi.mocked(clockAtSite).mockReset();
+  vi.mocked(resolveOrganisationAccess)
+    .mockReset()
+    .mockResolvedValue({
+      state: "granted",
+      organisation: ORG,
+      organisations: [ORG],
+    });
+});
+
+describe("clockAction", () => {
+  it("posts the code with the key and returns the result", async () => {
+    vi.mocked(clockAtSite).mockResolvedValue({
+      ok: true,
+      result: { action: "ARRIVED" } as never,
+    });
+    const state = await clockAction(
+      "gaa",
+      IDLE,
+      form({ code: " clock-code-1 ", idempotency_key: KEY })
+    );
+    expect(clockAtSite).toHaveBeenCalledWith("tok-1", "clock-code-1", KEY);
+    expect(state.status).toBe("done");
+    expect(state.result).toEqual({ action: "ARRIVED" });
+  });
+
+  it("sends a different key for each of two consecutive punches", async () => {
+    vi.mocked(clockAtSite).mockResolvedValue({
+      ok: true,
+      result: { action: "ARRIVED" } as never,
+    });
+    const first = await clockAction(
+      "gaa",
+      IDLE,
+      form({ code: "clock-code-1", idempotency_key: KEY })
+    );
+    expect(first.nextKey).toBeDefined();
+    expect(first.nextKey).not.toBe(KEY);
+    await clockAction(
+      "gaa",
+      first,
+      form({ code: "clock-code-1", idempotency_key: first.nextKey as string })
+    );
+    const keys = vi.mocked(clockAtSite).mock.calls.map((call) => call[2]);
+    expect(keys[0]).toBe(KEY);
+    expect(keys[1]).toBe(first.nextKey);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it("keeps the same key when the outcome is unknown", async () => {
+    vi.mocked(clockAtSite).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    const state = await clockAction(
+      "gaa",
+      IDLE,
+      form({ code: "clock-code-1", idempotency_key: KEY })
+    );
+    expect(state.nextKey).toBe(KEY);
+  });
+
+  it("refuses a foreign slug before any write", async () => {
+    vi.mocked(resolveOrganisationAccess).mockResolvedValue({
+      state: "not-granted",
+      organisations: [ORG],
+    } as never);
+    const state = await clockAction(
+      "other",
+      IDLE,
+      form({ code: "clock-code-1", idempotency_key: KEY })
+    );
+    expect(state.status).toBe("error");
+    expect(clockAtSite).not.toHaveBeenCalled();
+  });
+
+  it("refuses a short code and a bad key without calling the API", async () => {
+    const short = await clockAction(
+      "gaa",
+      IDLE,
+      form({ code: "abc", idempotency_key: KEY })
+    );
+    const noKey = await clockAction(
+      "gaa",
+      IDLE,
+      form({ code: "clock-code-1" })
+    );
+    expect(short.status).toBe("error");
+    expect(noKey.status).toBe("error");
+    expect(clockAtSite).not.toHaveBeenCalled();
+  });
+
+  it("shows a refusal and an unavailable failure in words", async () => {
+    vi.mocked(clockAtSite).mockResolvedValueOnce({
+      ok: false,
+      reason: "refused",
+      message: "You have no rostered shift to clock in to now.",
+    });
+    const refused = await clockAction(
+      "gaa",
+      IDLE,
+      form({ code: "clock-code-1", idempotency_key: KEY })
+    );
+    expect(refused.message).toBe(
+      "You have no rostered shift to clock in to now."
+    );
+    vi.mocked(clockAtSite).mockResolvedValueOnce({
+      ok: false,
+      reason: "unavailable",
+    });
+    const down = await clockAction(
+      "gaa",
+      IDLE,
+      form({ code: "clock-code-1", idempotency_key: KEY })
+    );
+    expect(down.message).toContain("Try again");
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});

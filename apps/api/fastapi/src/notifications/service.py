@@ -512,13 +512,29 @@ async def receivable_events(
 
     # The roles an organisation chose for an event (or its default roles) also
     # make someone a recipient (``users_with_roles``), so their holders see it.
+    # Only roles held in the organisation that configured them count, as in
+    # ``users_with_roles`` (#2382).
+    names_by_role = {role.id: role.name for role in roles}
+    held: dict[str, set[str]] = {}
+    for assignment in await auth_policy._active_assignments(
+        session=session, user_id=user.id
+    ):
+        name = names_by_role.get(assignment.role_id)
+        if name is not None:
+            held.setdefault(assignment.organisation_id, set()).add(name)
     configured: dict[str, set[str]] = {}
-    for event_key, chosen in (
+    for event_key, organisation, chosen in (
         await session.execute(
-            select(NotificationSetting.event_key, NotificationSetting.recipient_roles)
+            select(
+                NotificationSetting.event_key,
+                NotificationSetting.organisation_id,
+                NotificationSetting.recipient_roles,
+            )
         )
     ).all():
-        configured.setdefault(event_key, set()).update(chosen or ())
+        configured.setdefault(event_key, set()).update(
+            held.get(organisation, set()) & set(chosen or ())
+        )
     # A notification the person already chose for stays listed, so a muted
     # choice can always be changed back.
     chosen_keys = set(

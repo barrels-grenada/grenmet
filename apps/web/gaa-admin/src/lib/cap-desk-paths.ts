@@ -34,11 +34,32 @@ function deskPath(pathname: string): string {
   return "";
 }
 
+const LOCALHOST_DESK = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::|\/|$)/u;
+
+/**
+ * The desk URL the portal may send people to. The env default is a localhost
+ * address for development: outside development an unset variable must not turn
+ * into a redirect to localhost, so it counts as no desk.
+ */
+export function usableCapDeskUrl(
+  deskUrl: string,
+  nodeEnv: string
+): string | undefined {
+  if (nodeEnv !== "development" && LOCALHOST_DESK.test(deskUrl)) {
+    return undefined;
+  }
+  return deskUrl;
+}
+
+export function isCapPortalPath(pathname: string): boolean {
+  return pathname === "/cap" || pathname.startsWith("/cap/");
+}
+
 export function capDeskDestination(
   pathname: string,
   deskUrl: string | undefined
 ): URL | null {
-  if (!(deskUrl && (pathname === "/cap" || pathname.startsWith("/cap/")))) {
+  if (!(deskUrl && isCapPortalPath(pathname))) {
     return null;
   }
 

@@ -378,3 +378,60 @@ async def test_an_existing_choice_stays_listed(db_async: AsyncSession) -> None:
         ],
     )
     assert next(p for p in saved if p.event_key == WORKFLOW_APPROVED).email_enabled
+
+
+async def test_roles_chosen_by_another_organisation_do_not_show_the_event(
+    db_async: AsyncSession,
+) -> None:
+    """A same-named role held in organisation A does not see what B configured (#2382)."""
+    from src.auth.models import RoleAssignmentScope
+    from src.hr.models import Organisation
+    from src.notifications.models import NotificationSetting
+
+    db_async.add(
+        Organisation(id="org_pref_other", code="PREFO", name="Other organisation")
+    )
+    await db_async.commit()
+    person = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, "calendar.view")
+    await assign_role(db_async, user=person, role=role, scope=RoleAssignmentScope.ALL)
+    db_async.add(
+        NotificationSetting(
+            organisation_id="org_pref_other",
+            event_key=STORES_APPROVED,
+            recipient_roles=[role.name],
+        )
+    )
+    await db_async.commit()
+
+    assert not await _can_receive(db_async, person, STORES_APPROVED)
+
+    await assign_role(
+        db_async,
+        user=person,
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="org_pref_other",
+    )
+    assert await _can_receive(db_async, person, STORES_APPROVED)
+
+
+async def test_gms_staff_past_their_end_date_are_not_senders_targets(
+    db_async: AsyncSession,
+) -> None:
+    """The sender query uses the same live-employment rule as the audience (#2382)."""
+    from datetime import timedelta
+
+    from src.notifications import gms
+    from src.utils.timezones import local_today
+
+    person = await make_user(db_async)
+    await make_department(db_async, "gms")
+    record = await make_employee(db_async, user=person, department_id="gms")
+    assert person.id in await gms.gms_staff(db_async)
+
+    record.end_date = local_today() - timedelta(days=1)
+    await db_async.commit()
+
+    assert person.id not in await gms.gms_staff(db_async)
+    assert GMS_WARNING not in await _listed(db_async, person)

@@ -79,11 +79,11 @@ The phone apps in `apps/pwa` (Printix scanner 3064, Shop Keeper 3043, Salesbus 3
 
 ### Consolidated staff portal
 
-The CAP desk, HR, WxWatch, WxProducts and Salesbus modules live inside
-`gaa-admin` at `/cap`, `/hr`, `/wxwatch`, `/wxproducts`, and `/salesbus`, beside
+The HR, WxWatch, WxProducts and Salesbus modules live inside
+`gaa-admin` at `/hr`, `/wxwatch`, `/wxproducts`, and `/salesbus`, beside
 others such as `/roster`, `/janitor`, `/bus` and `/climate`. The shared admin
 layout authenticates these routes. The old `wxwatch`, `wxproducts` and `sales`
-subdomains are retired. `apps/web/cap` is a different app, the public alert hub,
+subdomains are retired. The CAP desk left `gaa-admin` (its old `/cap` URLs redirect to `apps/web/cap`, #2277); `apps/web/cap` is a different app, the public alert hub and the CAP desk,
 and `apps/web/hr` is the scaffold the HR screens will move to.
 
 Weather domains retain separate databases owned by FastAPI. HR and CAP use the

@@ -587,9 +587,9 @@ gaa-admin hosts the consolidated CAP/HR/wxwatch/wxproducts/eRegister/janitorial/
 | `NEXT_PUBLIC_API_URL` | FastAPI public URL for client-side requests |
 | `RESEND_API_KEY` | Email sending (server-side only) |
 | `CAP_API_URL` | FastAPI base URL for the consolidated CAP module |
-| `CAP_DESK_URL` | CAP warning desk URL and cutover destination (default `http://localhost:3010/desk`; `https://cap.${BASE_DOMAIN}/desk` in deployment) |
+| `CAP_DESK_URL` | CAP warning desk URL: the destination of the retired `/cap/*` pages (HTTP 307) and of every CAP link in the portal (default `http://localhost:3010/desk`; `https://cap.${BASE_DOMAIN}/desk` in deployment) |
 | `HR_APP_URL` | Optional, gaa-admin. Origin of Barrels HR (`https://hr.barrels.gd`; staging `https://hr.staging.barrels.gd`). When set, the portal's HR dashboard shows an "Open the new HR site" link; unset hides it. Not yet passed through Compose or `render-env` (owner-merge deploy files), so setting it needs those lines first (#2273) |
-| `CAP_DESK_CUTOVER` | Server-only switch for GMS Admin. `true` sends its `/cap/*` pages to `CAP_DESK_URL` with HTTP 307 and points portal CAP links straight at the desk; `false` (default) keeps the portal's own CAP pages. Deployed as `CAP_DESK_CUTOVER: ${CAP_DESK_CUTOVER:-false}` on the gaa-admin service, fed by the GitHub environment variable of the same name. Turn-on procedure: [deployment guide, CAP desk cutover](deployment.md#cap-desk-cutover) |
+| `CAP_DESK_CUTOVER` | Retired (#2277): GMS Admin ignores it, because `/cap/*` always redirects to `CAP_DESK_URL`. Still passed by Compose and `render-env` (owner-merge deploy files) until a follow-up removes it |
 | `JANITOR_APP_URL` | Optional janitor PWA origin. Area QR labels encode `<origin>/a/<area code>`; unset, they encode the bare code |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | `true` or `false` (code default `false`): whether weather images come from object storage. The Docker image build sets it to `true` (`ARG` in `apps/web/gaa-admin/Dockerfile`), so it is build-time |
 | `WXPRODUCTS_ACCESS_TOKEN` | Only `scripts/publish-local-forecasts.mjs`: personal access token of an authorised local author. Not read by the app |
@@ -1371,6 +1371,7 @@ when the value is empty.
 | `MBIA_CONTACT_RECIPIENT`, `BARRELS_CONTACT_RECIPIENT`, `GMS_DATA_REQUEST_RECIPIENT`, `EREGISTER_OBS_RECIPIENTS` | variables | API and worker |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | variable | API and worker; required on staging (blank defaults to `barrels.gd`) |
 | `EREGISTER_SEND_REQUIRE_ACCEPTED`, `WIS2BOX_S3_ENDPOINT_URL`, `WIS2BOX_S3_BUCKET`, `WIS2BOX_TOPIC_HIERARCHY`, `FLIGHTS_OPENSKY_ENABLED` | variables | API and worker |
+| `MODELS_GUIDANCE_ENABLED`, `NASA_POWER_ENABLED` | variables | `MODELS_GUIDANCE_ENABLED`: API and worker; `NASA_POWER_ENABLED`: worker only (the NASA POWER climate fetch, #4189). `deploy.yml` passes both from GitHub environment variables, default `false` when unset. Set `true` on the staging environment only; leave unset in production |
 | `WIS2BOX_S3_ACCESS_KEY_ID`, `WIS2BOX_S3_SECRET_ACCESS_KEY`, `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET`, `COPERNICUSMARINE_SERVICE_USERNAME`, `COPERNICUSMARINE_SERVICE_PASSWORD`, `CDSAPI_KEY` | secrets | API and worker |
 | `CDSAPI_URL` | variable (optional) | API and worker |
 | `WEBPUSH_VAPID_PUBLIC_KEY`, `WEBPUSH_CONTACT` | variables | API and worker |

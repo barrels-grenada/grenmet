@@ -3,7 +3,7 @@ import Link from "next/link";
 import { SeverityBadge } from "@/components/cap/severity-badge";
 import { type CapPublicAlert, primaryInfo } from "@/lib/cap-api";
 import { capDeskHref } from "@/lib/cap-desk-paths";
-import { getCapDeskCutoverUrl } from "@/lib/env";
+import { getCapDeskUrl } from "@/lib/env";
 import { relativeTime } from "./home-data";
 import { loadAlerts } from "./home-loaders";
 import { Panel, PanelEmpty, PanelUnavailable } from "./panel";
@@ -12,7 +12,7 @@ const MAX_ALERTS = 4;
 
 export async function AlertsPanel({ className }: { className?: string }) {
   const alerts = await loadAlerts();
-  const deskUrl = getCapDeskCutoverUrl();
+  const deskUrl = getCapDeskUrl();
 
   return (
     <Panel

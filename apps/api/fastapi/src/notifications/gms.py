@@ -24,7 +24,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import Permission, Role, RolePermissionLink, User
 from src.staff.departments import GMS_DEPARTMENT_IDS
-from src.staff.models import EmploymentRecord, EmploymentStatus
+from src.staff.models import EmploymentRecord, live_employment_clause
+from src.utils.timezones import local_today
 
 from . import events
 from . import service as notification_service
@@ -187,12 +188,12 @@ def organisation_id() -> str:
 
 
 async def gms_staff(session: AsyncSession) -> set[uuid.UUID]:
-    """Active staff of a GMS department."""
+    """Staff of a GMS department in live employment (ACTIVE, end date not passed)."""
     rows = await session.execute(
         select(EmploymentRecord.user_id)
         .join(User, User.id == EmploymentRecord.user_id)
         .where(
-            EmploymentRecord.status == EmploymentStatus.ACTIVE,
+            live_employment_clause(local_today()),
             EmploymentRecord.department_id.in_(GMS_DEPARTMENT_IDS),
             User.is_active.is_(True),
         )

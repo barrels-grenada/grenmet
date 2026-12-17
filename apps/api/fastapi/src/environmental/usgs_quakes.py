@@ -71,20 +71,32 @@ def _number(raw: Any) -> float | None:
 URL_PREFIX = "https://earthquake.usgs.gov/"
 
 
+def is_clean(text: str) -> bool:
+    """False for a NUL or a lone surrogate: PostgreSQL text cannot store either."""
+    if "\x00" in text:
+        return False
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def safe_url(raw: Any) -> str | None:
     """The event page URL only when it is on the USGS site, else None."""
-    if isinstance(raw, str) and len(raw) <= 500 and raw.startswith(URL_PREFIX):
+    if (
+        isinstance(raw, str)
+        and len(raw) <= 500
+        and raw.startswith(URL_PREFIX)
+        and is_clean(raw)
+    ):
         return raw
     return None
 
 
 def _text(raw: Any, limit: int) -> str | None:
     """Text for storage, or None when empty or holding a NUL or lone surrogate."""
-    if not isinstance(raw, str) or not raw or "\x00" in raw:
-        return None
-    try:
-        raw.encode("utf-8")
-    except UnicodeEncodeError:
+    if not isinstance(raw, str) or not raw or not is_clean(raw):
         return None
     return raw[:limit]
 
@@ -100,6 +112,8 @@ def _event(feature: Any, config: EnvironmentalConfig) -> dict[str, Any] | None:
         return None
     coords = geometry.get("coordinates")
     if not isinstance(event_id, str) or not event_id or len(event_id) > 60:
+        return None
+    if not is_clean(event_id):
         return None
     if not isinstance(coords, list) or len(coords) < 2:
         return None

@@ -120,7 +120,7 @@ def _moment(date_stamp: Any, time_stamp: Any) -> datetime | None:
         return None
 
 
-def parse_scales(payload: Any) -> dict[str, Any]:
+def parse_scales(payload: Any, now: datetime | None = None) -> dict[str, Any]:
     """The current scales as one stored row. Raises when none is usable."""
     current = payload.get("0") if isinstance(payload, dict) else None
     if not isinstance(current, dict):
@@ -129,6 +129,10 @@ def parse_scales(payload: Any) -> dict[str, Any]:
         "scope": SCOPE,
         "observed_at": _moment(current.get("DateStamp"), current.get("TimeStamp")),
     }
+    # An observation time from the future is a clock or feed fault: leave it unset.
+    latest = (now or datetime.now(UTC).replace(tzinfo=None)) + FUTURE_TOLERANCE
+    if row["observed_at"] is not None and row["observed_at"] > latest:
+        row["observed_at"] = None
     found = 0
     for letter, name in (
         ("G", "geomagnetic"),

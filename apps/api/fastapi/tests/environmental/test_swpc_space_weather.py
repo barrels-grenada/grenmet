@@ -454,3 +454,12 @@ def test_alert_issued_more_than_five_minutes_ahead_is_skipped() -> None:
         now=now,
     )
     assert [r["product_id"] for r in rows] == ["SOON"]
+
+
+def test_scales_observed_more_than_five_minutes_ahead_have_no_time() -> None:
+    now = datetime(2026, 12, 17, 11, 50 - 20, tzinfo=UTC).replace(tzinfo=None)
+    row = swpc_space_weather.parse_scales(_scales(), now=now)
+    assert row["observed_at"] is None
+    assert row["geomagnetic"] == 2
+    near = datetime(2026, 12, 17, 11, 46, tzinfo=UTC).replace(tzinfo=None)
+    assert swpc_space_weather.parse_scales(_scales(), now=near)["observed_at"]

@@ -403,3 +403,21 @@ def test_place_with_nul_or_lone_surrogate_is_dropped() -> None:
     sur["properties"]["place"] = "near \ud800 here"
     rows = usgs_quakes.parse_events(_payload(nul, sur), _config())
     assert [r["place"] for r in rows] == [None, None]
+
+
+def test_event_id_with_nul_or_lone_surrogate_is_skipped() -> None:
+    rows = usgs_quakes.parse_events(
+        _payload(_feature("us\x001"), _feature("us\ud800"), _feature("us3")),
+        _config(),
+    )
+    assert [r["event_id"] for r in rows] == ["us3"]
+
+
+def test_url_with_nul_or_lone_surrogate_is_dropped() -> None:
+    base = "https://earthquake.usgs.gov/earthquakes/eventpage/"
+    assert usgs_quakes.safe_url(base + "a\x00b") is None
+    assert usgs_quakes.safe_url(base + "a\ud800b") is None
+    feature = _feature("us9")
+    feature["properties"]["url"] = base + "x\x00"
+    rows = usgs_quakes.parse_events(_payload(feature), _config())
+    assert rows[0]["url"] is None

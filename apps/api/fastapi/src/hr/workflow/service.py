@@ -249,6 +249,12 @@ FORM_BACKED_ENTITY_TYPES = frozenset(
 )
 
 
+TIMESHEET_ACTION_KEYS: dict[WorkflowAction, str] = {
+    WorkflowAction.REJECT: "timesheet.review.reject",
+    WorkflowAction.RETURN: "timesheet.review.return",
+}
+
+
 async def create_workflow_instance(
     *,
     session: AsyncSession,
@@ -538,6 +544,18 @@ async def apply_workflow_action(
         # Payroll approval needs hr.payroll.approve and a two-step-verified
         # session; only the payroll routes check both, so act there.
         raise HRPermissionDeniedError("Approve or return payroll from the payroll page")
+    if (
+        require_actor_permission
+        and workflow_instance.entity_type == "timesheet"
+        and action_in.action in TIMESHEET_ACTION_KEYS
+    ):
+        # Rejecting or returning a timesheet has its own key on top of the step
+        # check; approving is checked in ``approve_timesheet``; cancel stays the
+        # requester's own action (#3424, D5).
+        require_permission(
+            current_user=current_user,
+            permission_key=TIMESHEET_ACTION_KEYS[action_in.action],
+        )
 
     if (
         workflow_instance.entity_type == "shift_swap"

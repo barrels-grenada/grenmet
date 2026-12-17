@@ -2280,6 +2280,11 @@ export {
   useEregisterPutStationSettings,
 } from "./useEregisterPutStationSettings.js";
 export {
+  eregisterRecoverMissingHourMutationKey,
+  eregisterRecoverMissingHourMutationOptions,
+  useEregisterRecoverMissingHour,
+} from "./useEregisterRecoverMissingHour.js";
+export {
   eregisterRejectRegisterObservationMutationKey,
   eregisterRejectRegisterObservationMutationOptions,
   useEregisterRejectRegisterObservation,

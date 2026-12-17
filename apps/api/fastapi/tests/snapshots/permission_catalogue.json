@@ -1160,6 +1160,14 @@
       "audit_reads": false,
       "description": "Read which hours of a station are recorded, sent, late or missing"
     },
+    "eregister.missing_hours.recover": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Check a missing hour of a station and queue its accepted SYNOP for WIS2"
+    },
     "eregister.observations.accept": {
       "binding": "global",
       "entitlement": "eregister",
@@ -3217,6 +3225,7 @@
         "cap.alert.review",
         "cap.library.manage",
         "eregister.missing_hours.read",
+        "eregister.missing_hours.recover",
         "eregister.observations.export",
         "eregister.qc_limits.read",
         "eregister.qc_limits.set",
@@ -3559,6 +3568,10 @@
     [
       "gms-lead",
       "eregister.missing_hours.read"
+    ],
+    [
+      "gms-lead",
+      "eregister.missing_hours.recover"
     ]
   ],
   "events_ops_keys": [

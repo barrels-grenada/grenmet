@@ -3,6 +3,10 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { NhcContentView, RecordTable } from "./nhc-content";
 
+vi.mock("./eregister-access", () => ({
+  useEregisterCan: () => () => true,
+}));
+
 vi.mock("@/components/cap/cap-map", () => ({
   CapMap: () => <div>Vector map</div>,
 }));

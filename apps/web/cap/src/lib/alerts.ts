@@ -159,10 +159,13 @@ export function endedTime(view: AlertView): string | null {
 export interface ActiveSplit {
   /** Real warnings (status Actual), most severe first. */
   actual: AlertView[];
-  /** Exercise, system and test messages: never presented as live warnings. */
-  exercise: AlertView[];
 }
 
+/**
+ * The public API serves only Actual alerts on its alert feeds (#4299), so the
+ * hub never shows drills; any other status that slips through is dropped here
+ * rather than presented as a live warning.
+ */
 export function splitActive(
   alerts: CapAlertPublicView[],
   now: Date
@@ -170,11 +173,8 @@ export function splitActive(
   const views = alerts
     .map(toAlertView)
     .filter((view): view is AlertView => view !== null)
-    .filter((view) => isInForce(view, now));
-  return {
-    actual: sortBySeverity(views.filter((view) => view.status === "Actual")),
-    exercise: sortBySeverity(views.filter((view) => view.status !== "Actual")),
-  };
+    .filter((view) => view.status === "Actual" && isInForce(view, now));
+  return { actual: sortBySeverity(views) };
 }
 
 /** The level for the whole feed: the worst alert in effect wins. */

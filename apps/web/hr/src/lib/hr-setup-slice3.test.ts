@@ -54,12 +54,14 @@ const NOTIFICATION = {
   enabled: true,
   email_enabled: true,
   recipient_roles: ["HR_ADMIN"],
+  default_roles: ["HR_ADMIN"],
   title_template: "t",
   body_template: "b",
   default_title_template: "t",
   default_body_template: "b",
   params: { remind_after_days: 2 },
   customised: false,
+  snoozable: true,
 };
 const RULE_BODY = {
   work_pattern: "ROTATION" as const,

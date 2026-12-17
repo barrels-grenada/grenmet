@@ -157,8 +157,13 @@ def parse_events(payload: Any, config: EnvironmentalConfig) -> list[dict[str, An
     """Rows for every usable feature, newest first. Bad features are skipped."""
     if not isinstance(payload, dict) or not isinstance(payload.get("features"), list):
         raise ProviderError("unexpected USGS payload shape")
-    rows = [row for f in payload["features"] if (row := _event(f, config)) is not None]
-    skipped = len(payload["features"]) - len(rows)
+    parsed = [
+        row for f in payload["features"] if (row := _event(f, config)) is not None
+    ]
+    skipped = len(payload["features"]) - len(parsed)
+    # A repeated id would make the upsert fail ("cannot affect row a second
+    # time") and roll back the batch; keep the last occurrence.
+    rows = list({row["event_id"]: row for row in parsed}.values())
     if skipped:
         logger.info(
             "USGS quakes: skipped %d unusable or out-of-range features", skipped

@@ -57,6 +57,7 @@ TWO_STEP_KEYS = {
     "auth.roles.delete",
     "auth.permissions.create",
     "auth.access_reviews.decide",
+    "cap.delivery.retry",  # elevated for #907 (retry a failed CAP channel)
 }
 
 
@@ -107,6 +108,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "user.roles.assign": "privileged",
         "user.sign_in_setup.issue": "privileged",
         "hr.departments.manage": "privileged",
+        "cap.delivery.retry": "elevated",
     }
 
 

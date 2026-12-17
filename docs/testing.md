@@ -6,7 +6,38 @@ End-to-end journeys (browser to API, database, worker and email), the release ga
 
 **Owner:** Barrels Grenada engineering
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-17
+
+## Which test do I write?
+
+Start here. Find your change in the first column; the rest of the row says what
+to write, where it goes, how to run it and which CI job will run it. Commands
+run from the repository root unless noted. Each new feature or logic change
+ships with its tests in the same pull request.
+
+| If you changed... | Write | It lives in | Run it locally | CI job that runs it |
+| --- | --- | --- | --- | --- |
+| API logic, a route, a permission, a model | A pytest domain test that calls the route with HTTPX against a real Postgres | `apps/api/fastapi/tests/<domain>/test_*.py` | `scripts/agents/test-db.sh up`, then in `apps/api/fastapi`: `../../../scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/<domain>` | `API Tests (shard i/8)` in `ci-api.yml` (a pull request that touches one domain runs only the affected tests) |
+| A function or hook in a web app or shared package | A Vitest unit test next to the file (`*.test.ts`) | `apps/web/<app>/src/`, `packages/<pkg>/src/` | `pnpm --filter <package name> test` | `TypeScript Tests` and `gaa-admin Tests` in `ci-web.yml`; `Coverage floors (<app>)` for the apps that have a floor |
+| A React component or interaction | A Vitest test with Testing Library (`*.test.tsx`) | Next to the component | Same as above | Same as above |
+| A page or flow inside one web app | A Playwright journey tagged `@journey-<name>`, plus `@smoke` if it must run on every pull request | `apps/web/<app>/e2e/*.spec.ts`, `apps/pwa/<app>/e2e` | `scripts/verification/e2e-api.sh` to start the journeys API, then that app's Playwright config (`docs/web/development.md`, "Browser journeys") | `Browser journeys` in `e2e.yml` |
+| A flow that crosses apps (sign-in then another app, account or janitor flows) | A journey in the shared journeys folder | `tests/journeys/<name>/` (`account`, `janitor`, `admin`, `gmsdash`) | `pnpm exec playwright test -c tests/journeys/<name>/playwright.config.ts` against the journeys API | `Browser journeys` in `e2e.yml` (account and janitor today) |
+| Something only a deployed environment shows (hosts, redirects, real email links) | A read-only staging spec | `tests/staging/*.spec.ts` | `pnpm e2e:staging` (needs the `STAGING_E2E_*` variables) | `Staging journeys` in `staging-smoke.yml`, after each staging deploy |
+| Page layout, colour or focus on a public or signed-in page | An axe-core check with `blockingAxeViolations` from `tests/kit/axe.ts`, inside a journey | `apps/web/<app>/e2e/*a11y*.spec.ts`, `tests/staging/a11y.spec.ts` | Same as the journey it sits in | `Browser journeys` (journeys stack) and `Staging journeys` (staging) |
+| An API route's shape, a request or response field | Nothing by hand: regenerate `openapi.json`, then the client and routes (`pnpm generate:api-client`, `pnpm generate:api-routes`) and commit the result | `apps/api/fastapi/openapi.json`, `packages/api-client/src/gen/` | `pnpm check:drift`, `pnpm check:api-routes` | `Repository Drift` in `ci-web.yml`, the API client workflow (`ci-api-client.yml`) and `API Endpoint Ledger` in `ci-api.yml` |
+| A repository rule, a script in `scripts/`, an agent or CI config | A `node --test` file beside the script | `scripts/**/*.test.mjs` | `pnpm test:guardrails` (rules and agents), `pnpm test:delivery` (CI, production and ops scripts), `pnpm test:docs` (docs checks) | `Repository Guardrails` and `Repository Drift` in `ci-web.yml` |
+| A code or calculation (SYNOP, BUFR, METAR, humidity) | A Hypothesis property test, with example tests for known cases | `apps/api/fastapi/tests/test_eregister_properties.py` and its domain | The pytest command above | `API Tests (shard i/8)` |
+
+Rules of thumb:
+
+- Write the smallest test that would have caught the bug: a unit test before a
+  browser journey, a domain test before a staging spec.
+- A bug fix starts with a test that fails for the bug.
+- Do not make a test pass by skipping it. A skip needs an issue number and a
+  review date in its reason (`(#1234, review by 2027-01-31)`); the owner of the
+  skip is the issue.
+- `pnpm verify:changed --dry-run` lists the gates your diff needs;
+  `docs/agents/workflow.md` has the blast-radius table.
 
 ## Purpose
 
@@ -52,7 +83,7 @@ upstream UI libraries unless our composition or custom behavior introduces risk.
 | Dev and pull-request CI | Unit/component/API/integration checks, contract drift, lint/types, required aggregate gates |
 | Docker build | Check actual runtime imports, entrypoints, assets, migration dependencies and image vulnerabilities |
 | Staging | Deployed readiness and representative authenticated workflows using owned synthetic data; verify PDF generation, storage and cross-app authentication |
-| Browser journeys (pull requests) | The `Browser journeys` workflow (`.github/workflows/e2e.yml`) runs each app's `apps/web/<app>/e2e` Playwright suite against the API started from source and production builds of auth, bookings, cap, gaa-admin and gms: password sign-in with the seeded first superuser, a guest booking and its manage link, desk caching, the staff sign-in redirect, the public weather pages and the gate scanner (`apps/pwa/printix/e2e`, built with the API address and served by `vite preview`: pair, type a ticket number, admitted once, then refused as already admitted; the event, ticket and pairing come from `src/ticketing/e2e_seed.py`, run by `e2e-api.sh prepare`). Also `apps/pwa/salesbus/e2e` has a spec that no workflow runs yet (ADR-0081, step 5). Not required yet; a booking with a deposit (emailed code, Stripe) is not covered. Running it locally: `docs/web/development.md`, Browser journeys |
+| Browser journeys (pull requests) | The `Browser journeys` workflow (`.github/workflows/e2e.yml`) runs each app's `apps/web/<app>/e2e` Playwright suite against the API started from source and production builds of auth, bookings, cap, gaa-admin and gms: password sign-in with the seeded first superuser, a guest booking and its manage link, desk caching, the staff sign-in redirect, the public weather pages and the gate scanner (`apps/pwa/printix/e2e`, built with the API address and served by `vite preview`: pair, type a ticket number, admitted once, then refused as already admitted; the event, ticket and pairing come from `src/ticketing/e2e_seed.py`, run by `e2e-api.sh prepare`). The Salesbus driver's day (`apps/pwa/salesbus/e2e`, answered by the test, no API stack) and the shared account and janitor journeys (`tests/journeys/account`, `tests/journeys/janitor`) run in the same workflow. Not required yet; a booking with a deposit (emailed code, Stripe) is not covered. Running it locally: `docs/web/development.md`, Browser journeys |
 | Staging journeys | `tests/staging/` (Playwright, `pnpm e2e:staging`), run after each staging deploy by the Staging Smoke workflow on the commit staging deployed (not the default branch's copy). The run reads the deployed release from the API ready response (`release`), stops untested when it is not that commit, and fails as "staging changed" if a deploy lands mid-run (#3063, the end-to-end testing decision (#3077)): a read-only smoke of the maintained sites (`sites.spec.ts`, hosts in `sites.ts`: barrels.gd, Commit, Babydoll and Elections on Cloudflare Pages are read in production, GET only, tagged `@production-site` and run only by the non-gating `production-sites` job (`SITE_SMOKE=production`; the release gate skips them, #3306), matching the page title and main landmark rather than copy, with analytics requests blocked so the run sends no analytics and is not counted as a visitor; docs, CMS, MBIA and Signal on staging; #2903), public pages on desktop and phone with no page errors or broken images, the issued-products RSS, sign-in and the staff-portal redirect, a read-only signed-in journey (needs the `STAGING_E2E_EMAIL`/`STAGING_E2E_PASSWORD` secrets, #933, and `STAGING_E2E_TOTP_SECRET` while the test account has two-step verification on, #2899), axe-core WCAG 2.1 A/AA checks on the homepage, alerts, issued forecasts and sign-in, and (#2904) light and dark axe checks of the public pages of cap, gmsdash, admin, docs, Signal and MBIA, failing on serious and critical findings only. A read-only auth journey (`auth-sign-out.spec.ts`, `@journey-auth-sign-out`, #3748): password sign-in, sign out, and a protected page asks for sign-in again (it ends this browser's session only, so it cannot sign out the other journeys sharing the test account; email-code sign-in stays on the journeys stack, no staging mailbox). Two phone-app journeys (#2697, `pwa-app.ts`): Shop Keeper signs in through auth, records a one-dollar cash sale and voids it (`shopkeeper-sale.spec.ts`, `@journey-shopkeeper-sale`; a write to the test account's own business), and Salesbus signs in and opens Today, read-only (`salesbus-today.spec.ts`, `@journey-salesbus-today`); both need the test account to belong to a business with that app on, and skip or (release gate) fail without the account. Read-only signed-out permission checks of the cap desk and gmsdash on staging (`cap-desk-signed-out.spec.ts`, `gmsdash-signed-out.spec.ts`: a signed-out visit goes to sign-in and shows no staff page; #2902). Signed-in staff pages need the throwaway journeys stack, not staging: the cap desk board and new warning (`apps/web/cap/e2e/`, `@journey-cap-desk-board`, `@journey-cap-desk-new-warning`, #2902) and the GMS portal (gaa-admin). The gmsdash signed-in journeys (dashboard, meteogram) are held until gmsdash joins `e2e.yml` (owner-merge, #2902). Admin is not covered yet. Automation finds roughly a third of WCAG issues; keep a manual keyboard and screen-reader pass before releases |
 | Production | Safe readiness/public checks, release-linked error monitoring and operational alerts; no general mutation/fuzzing suite against live business records |
 | Scheduled operations | Restore drills, broader security checks and performance testing against designated test targets |
@@ -173,7 +204,7 @@ call every route with dummy input, so they are not recorded. Each pytest process
 
 ```bash
 cd apps/api/fastapi
-API_COVERAGE_LEDGER_DIR=/tmp/ledger scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/hr -q
+API_COVERAGE_LEDGER_DIR=/tmp/ledger ../../../scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/hr -q
 uv run --frozen --package fast-back python -m tests.endpoint_ledger report /tmp/ledger --module hr
 uv run --frozen --package fast-back python -m tests.endpoint_ledger check /tmp/ledger   # CI form
 ```

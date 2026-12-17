@@ -97,9 +97,14 @@ Bookings are products and reach platform tables through hooks).
   person". Merging either into membership would put HR detail or personal
   data into the access table. (best practice, high)
 - Creating memberships for existing staff can widen access, because routes
-  gated only by `minimum=MEMBER` on an entitled app admit any member. A grep
-  of `src/` finds about 40 lines naming `OrgMember` or `require_org_app(`, not
-  yet reviewed one by one. (medium)
+  gated only by membership on an entitled app admit any member. They are
+  reached through alias dependencies (`OrgMember`, `EventsOrgMember`,
+  `BookingsOrgMember`, `RewardsOrgMember`, `GuidanceOrgMember`,
+  `ContactsOrgMember`) and through `require_org_app`, whose `minimum` defaults
+  to `MEMBER`; a review counted about 48 such lines on `dev`, not yet resolved
+  route by route. (medium)
+- The same widening applies to leavers: a membership that stays `active`
+  after employment ends keeps passing every any-member route. (high)
 
 **Uncertainty:**
 
@@ -166,10 +171,15 @@ Bookings are products and reach platform tables through hooks).
    (today's `assignment_in_effect_clause`, moved behind the `staff` hook of
    ADR-0080 S3). The SELF-scope baseline staff role and `account-member`
    survive ended employment as today (#2361).
-5. **Ending employment does not remove the membership.** It ends the grants
-   (as it ends assignments today) and leaves the membership active, so former
-   staff keep self-service access to their own records. Removing the
-   membership is a separate, audited act.
+5. **A leaver's membership becomes `former`.** Ending employment revokes
+   every live grant of that membership (sets `revoked_at`, audited with the
+   ending as the trigger, as it ends assignments today); the grants are not
+   merely gated, so nothing comes back if employment becomes live again. It
+   also moves the membership to a new status `former` (an additive `MembershipStatus` value). A `former`
+   membership passes no any-member route and holds no organisation key; it
+   admits only self-service reads of the person's own records (payslips,
+   leave history, documents). Removing the membership (`removed`) stays a
+   separate, audited act.
 6. **At most one live employment per membership.** Today's stricter rule (one
    employment record per account, fact 5) stays until a need for more is
    shown; relaxing it to one per organisation and account is a later, separate
@@ -189,21 +199,27 @@ Bookings are products and reach platform tables through hooks).
 10. **Deletion.** Account deletion ends memberships and grants, keeps
     employment rows on the anonymised account and unlinks contacts (fact 10).
     No step below changes that.
+11. **Re-hire never revives a removed membership.** When employment starts
+    for an account whose membership is `removed`, `ensure_membership` leaves
+    it `removed`, writes nothing else and flags it for an audited human
+    decision (re-invite or keep out). A `former` membership returns to
+    `active` with the new live employment; its old grants stay revoked
+    (invariant 5), so it holds no keys until someone grants them anew.
 
 ### 4. Migration path (each step one pull request, additive until step 8)
 
 | # | Step | Kind | Gate |
 | --- | --- | --- | --- |
-| 1 | **First safe slice.** A read-only people report in `organisations` (`python -m src.organisations.people_report`, counts and ids only): employment records with no matching membership, role assignments whose organisation and account have no membership, assignments with no employment record, and a static list of organisation routes admitted by membership alone (`minimum=MEMBER`, no key). Tests on seeded fixtures. No migration, route or `openapi.json` change. | read-only code | agent; security review |
+| 1 | **First safe slice.** A read-only people report in `organisations` (`python -m src.organisations.people_report`, counts and ids only): employment records with no matching membership, role assignments whose organisation and account have no membership, assignments with no employment record, leavers (accounts whose employment in an organisation has ended, counted by their membership status there: none, `active`, `removed`), and a static list of organisation routes admitted by membership alone. The route list resolves dependencies, not text: it follows the alias dependencies (`OrgMember`, `EventsOrgMember`, `BookingsOrgMember`, `RewardsOrgMember`, `GuidanceOrgMember`, `ContactsOrgMember`) to their resolver and treats `require_org_app` without `minimum` as `MEMBER`; a route counts when it needs no key. Tests on seeded fixtures. No migration, route or `openapi.json` change. | read-only code | agent; security review |
 | 2 | Employment implies membership: HR add staff and employment create call `organisations.ensure_membership(member)` in the same transaction (the bridge A pattern), behind a flag; a data migration backfills `member` memberships for live employment, with `source`-tagged audit rows. Only after step 1 shows no member-only route would widen access for GAA or GMS. | additive write + data | owner (permission data) |
-| 3 | Employment gate behind the `staff` hook (ADR-0080 S3): membership grants of an employee are live only with live employment. | code | agent; security review |
+| 3 | Employment gate behind the `staff` hook (ADR-0080 S3): membership grants of an employee are live only with live employment. Adds the `former` membership status (invariant 5): ending employment revokes the membership's live grants (`revoked_at`, audited) and moves the membership to `former`, every any-member dependency refuses it, and only own-record self-service routes admit it; leavers who still hold an `active` membership move to `former` in the same pull request; `ensure_membership` follows invariant 11 for re-hires. | code + additive status value and data | agent; security review; owner (the leaver data move) |
 | 4 | Role assignments and GAA plain links become scoped membership grants: the #3252 design PRs 2 to 8 (expand, shadow read, read flip after three clean days, writers write grants). | additive, then switch | as in that design |
 | 5 | `events.organiser_members` folds into membership (#3807). Independent of steps 2 to 4. | additive, then switch | agent |
 | 6 | Janitorial staff get a membership in their contractor's organisation; the crew screens read it. After ADR-0080 S4 for Janitorial. | additive | owner (permission data) |
 | 7 | One-step Add staff (#3238) creates account, membership, grants and employment in one transaction; the admin console People page shows account, memberships, employment and roles together (#3252 slice 4). | code, UI | agent |
 | 8 | Contract: stop reading, then drop `auth.user_role_assignment` and `events.organiser_members` after one clean release. | deletion | owner |
 
-Steps 2, 6 and 8 change who can do what or delete data, so the owner approves
+Steps 2, 3 (the leaver data move), 6 and 8 change who can do what or delete data, so the owner approves
 each as it is built; nothing in this record decides them.
 
 ## Consequences
@@ -217,7 +233,7 @@ each as it is built; nothing in this record decides them.
   outside `org.membership`; access derived from employment, contact, grade or
   a product people row; personal data in membership, grant or employment
   rows; a contact created or removed as a side effect of membership.
-- **Risks:** step 2 can widen access (step 1 measures it first); drift between
+- **Risks:** step 2 can widen access (step 1 measures it first); leavers keep any-member access until step 3 moves them to `former` (step 1 counts them); drift between
   employment and membership during steps 2 and 3 (the report doubles as the
   reconciliation check); lockout during step 4 (the #3252 shadow-read design
   covers it).

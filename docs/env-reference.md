@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-374 variables.
+376 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -130,6 +130,8 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `DEFAULT_RATE_LIMIT_PER_MINUTE` | api: settings | no | no | `1000` |
 | `DOCS_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3002"`; web auth: unset |
 | `DOCS_SSO_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
+| `ECMWF_ENABLED` | api: forecast_verification | no | no | `false` |
+| `ECMWF_STALE_AFTER_HOURS` | api: forecast_verification | no | no | `50` |
 | `EMAILS_FROM_EMAIL` | api: email_config; web: cms | no | no | unset |
 | `EMAILS_FROM_NAME` | api: email_config; web: cms | no | no | api email_config: unset; web cms: `"GMS Content"` |
 | `EMAIL_HASH_PEPPER` | api: settings | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |

@@ -65,10 +65,43 @@ def station_values(decoded: SynopDecoded) -> list[tuple[str, str, float]]:
     return found
 
 
+async def _rollback(register: AsyncSession) -> None:
+    """Roll back without ever raising: the caller's hand-off must still run."""
+    try:
+        await register.rollback()
+    except Exception:
+        logger.exception("Rollback after a failed observation store also failed")
+
+
+async def _drop_other_elements(
+    register: AsyncSession,
+    station_id: str,
+    observed_at: datetime,
+    keep: list[str],
+) -> None:
+    """Remove stored values for the hour whose element is not in ``keep``."""
+    await register.execute(
+        text(
+            "DELETE FROM observations.observations WHERE station_id = :station"
+            " AND valid_time_utc = :time AND source = :source"
+            " AND NOT (element = ANY(CAST(:keep AS text[])))"
+        ),
+        {
+            "station": station_id,
+            "time": observed_at,
+            "source": SOURCE_MANUAL,
+            "keep": keep,
+        },
+    )
+    await register.commit()
+
+
 async def record_accepted(register: AsyncSession, observation_id: UUID) -> int:
     """Store the observation's values with their flags; returns how many rows.
 
-    Never raises: a failure rolls back the register session and returns 0.
+    Elements the observation no longer reports (a correction that left one out)
+    are removed. Never raises: a failure rolls back the register session and
+    returns 0.
     """
     try:
         row: Any = (
@@ -100,8 +133,56 @@ async def record_accepted(register: AsyncSession, observation_id: UUID) -> int:
                 value=value,
                 unit=unit,
             )
+        await _drop_other_elements(
+            register, row["station_id"], observed_at, [e for e, _, _ in values]
+        )
         return len(values)
     except Exception:
         logger.exception("Storing accepted observation %s failed", observation_id)
-        await register.rollback()
+        await _rollback(register)
+        return 0
+
+
+async def restore_after_reject(register: AsyncSession, rejected_id: UUID) -> int:
+    """After a correction is rejected, store the original's values again.
+
+    The original's values overwrite the correction's and the elements it lacks are
+    dropped; when it is not accepted again (a restored draft was never stored) the
+    correction's values are dropped. A failed re-store leaves the values as they were.
+    """
+    try:
+        row: Any = (
+            (
+                await register.execute(
+                    text(
+                        "SELECT station_id, observed_at, supersedes_id"
+                        " FROM register_observations WHERE id = :id"
+                    ),
+                    {"id": str(rejected_id)},
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if row is None or row["supersedes_id"] is None:
+            return 0
+        original_id = UUID(str(row["supersedes_id"]))
+        state = (
+            await register.execute(
+                text("SELECT state FROM register_observations WHERE id = :id"),
+                {"id": str(original_id)},
+            )
+        ).scalar_one_or_none()
+        if state != "accepted":
+            # A restored draft was never stored: the correction's values go.
+            await _drop_other_elements(
+                register, row["station_id"], row["observed_at"], []
+            )
+            return 0
+        # Upsert the original's values, then drop only the elements it lacks, so a
+        # failed re-store leaves the hour's values in place, never empty.
+        return await record_accepted(register, original_id)
+    except Exception:
+        logger.exception("Restoring values after rejecting %s failed", rejected_id)
+        await _rollback(register)
         return 0

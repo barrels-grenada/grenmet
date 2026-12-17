@@ -121,6 +121,7 @@ RESERVED_NAMES: frozenset[str] = frozenset(
         "commit",
         "gms",
         "janitor",
+        "games",
         "surface",
         "wis2box",
         "wis2box-incoming",

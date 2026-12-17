@@ -168545,6 +168545,18 @@
             "maxLength": 10,
             "minLength": 6,
             "title": "Code"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepUpRequestPropertiesActionAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action",
+            "description": "What this step-up approves (#4247). `view_pay` opens only the organisation-wide pay reads; `other_admin` every other high-impact action. Left out, the stamp stays session-wide."
           }
         },
         "type": "object",
@@ -183615,6 +183627,13 @@
           "qfe_offset_hpa",
           "sea_level_offset_hpa",
           "qnh_offset_hpa"
+        ]
+      },
+      "StepUpRequestPropertiesActionAnyOfEnum": {
+        "type": "string",
+        "enum": [
+          "view_pay",
+          "other_admin"
         ]
       },
       "StepUpRequestCreatePropertiesActionEnum": {

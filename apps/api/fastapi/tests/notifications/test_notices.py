@@ -236,3 +236,12 @@ async def test_a_sender_may_send_ten_notices_an_hour(
 
     assert codes == [201] * 10 + [429]
     assert elsewhere.status_code == 201
+
+
+async def test_sends_by_one_sender_take_a_per_sender_lock() -> None:
+    import inspect
+
+    from src.notifications import notices
+
+    source = inspect.getsource(notices.send_notice)
+    assert source.index("pg_advisory_xact_lock") < source.index("sent_lately")

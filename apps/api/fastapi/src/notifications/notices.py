@@ -9,7 +9,7 @@ applies. Nothing is stored beyond the notifications and one audit entry.
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -113,6 +113,13 @@ async def send_notice(
     )
     if payload.department_id is None and payload.role is None:
         raise AppException("Name a department, a role, or both", 400)
+    # Serialise one sender's sends: parallel requests would all count the same
+    # total before any audit row exists. The lock lasts until this transaction
+    # commits the audit entry, so the next request counts it.
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"notifications.notice.send:{actor.id}"},
+    )
     sent_lately = await session.scalar(
         select(func.count())
         .select_from(AuditEntry)

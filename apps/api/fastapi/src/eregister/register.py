@@ -75,6 +75,10 @@ DOMAIN = Domain(
             "Read the automatic value-check limits and the values they flagged",
         ),
         PermissionDef(
+            "eregister.missing_hours.read",
+            "Read which hours of a station are recorded, sent, late or missing",
+        ),
+        PermissionDef(
             "eregister.qc_limits.set",
             "Set the automatic value-check limits per element and station",
         ),

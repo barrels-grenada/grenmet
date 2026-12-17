@@ -117,13 +117,19 @@ class StorageService:
         expires_in: int | None = None,
         filename: str | None = None,
         content_type: str | None = None,
+        content_disposition: str | None = None,
     ) -> str:
         """Presigned GET URL for a client to download a private object (local signing).
 
         ``filename`` makes the browser save the file under that name, and
-        ``content_type`` overrides the stored type; both are part of the signature."""
+        ``content_type`` overrides the stored type; both are part of the signature.
+        ``content_disposition`` is a complete, already encoded header value (for
+        example from ``utils.filenames.content_disposition``) and wins over
+        ``filename``."""
         params: dict[str, Any] = {"Bucket": self.bucket, "Key": key}
-        if filename:
+        if content_disposition:
+            params["ResponseContentDisposition"] = content_disposition
+        elif filename:
             safe = "".join(
                 ch for ch in filename if ch.isprintable() and ch not in '"\\;'
             )

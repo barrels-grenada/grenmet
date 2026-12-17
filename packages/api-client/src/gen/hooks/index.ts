@@ -2175,6 +2175,12 @@ export {
   eregisterExportRegisterObservationsQueryOptions,
   useEregisterExportRegisterObservations,
 } from "./useEregisterExportRegisterObservations.js";
+export type { EregisterGetMissingHoursQueryKey } from "./useEregisterGetMissingHours.js";
+export {
+  eregisterGetMissingHoursQueryKey,
+  eregisterGetMissingHoursQueryOptions,
+  useEregisterGetMissingHours,
+} from "./useEregisterGetMissingHours.js";
 export type { EregisterGetQmsMetricsQueryKey } from "./useEregisterGetQmsMetrics.js";
 export {
   eregisterGetQmsMetricsQueryKey,

@@ -5557,6 +5557,19 @@ export {
   eregisterExportRegisterObservationsStatus429Schema,
 } from "./eregisterExportRegisterObservationsSchema.js";
 export {
+  eregisterGetMissingHoursErrorSchema,
+  eregisterGetMissingHoursQueryEndSchema,
+  eregisterGetMissingHoursQuerySchema,
+  eregisterGetMissingHoursQueryStartSchema,
+  eregisterGetMissingHoursQueryStationIdSchema,
+  eregisterGetMissingHoursResponseSchema,
+  eregisterGetMissingHoursStatus200Schema,
+  eregisterGetMissingHoursStatus401Schema,
+  eregisterGetMissingHoursStatus403Schema,
+  eregisterGetMissingHoursStatus404Schema,
+  eregisterGetMissingHoursStatus422Schema,
+} from "./eregisterGetMissingHoursSchema.js";
+export {
   eregisterGetQmsMetricsErrorSchema,
   eregisterGetQmsMetricsQueryEndSchema,
   eregisterGetQmsMetricsQuerySchema,
@@ -10642,6 +10655,10 @@ export { messageSchema } from "./messageSchema.js";
 export { meteogramPublicSchema } from "./meteogramPublicSchema.js";
 export { meteogramSeriesSchema } from "./meteogramSeriesSchema.js";
 export { meteogramUnitsSchema } from "./meteogramUnitsSchema.js";
+export { missingHourPropertiesStatusEnumSchema } from "./missingHourPropertiesStatusEnumSchema.js";
+export { missingHourSchema } from "./missingHourSchema.js";
+export { missingHoursCountsSchema } from "./missingHoursCountsSchema.js";
+export { missingHoursSchema } from "./missingHoursSchema.js";
 export {
   modelsCreateAccessRequestBodySchema,
   modelsCreateAccessRequestErrorSchema,

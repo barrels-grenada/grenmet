@@ -12,6 +12,7 @@ import httpx
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -19,11 +20,12 @@ from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.auth.permissions import DEFAULT_ROLES
-from src.eregister import publisher, sends
+from src.eregister import publisher, sends, stations
 from src.eregister.models import ERegisterSend
 from src.eregister.register import DOMAIN
 from src.main import app
 from src.notifications.models import OutboundEmail
+from src.utils.datetime import utc_now
 from tests import test_eregister_send as send_tests
 from tests.factories import assign_role, make_role_with_permission, make_user
 
@@ -308,3 +310,76 @@ async def test_an_outbox_email_is_not_delivered_after_the_switch_goes_off(
     row = (await db_async.scalars(select(ERegisterSend))).one()
     await db_async.refresh(row)
     assert (row.status, row.refused_by_policy) == ("failed", True)
+
+
+@pytest.mark.usefixtures("recipients")
+async def test_the_publisher_fails_closed_without_a_register(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    incoming: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    observation = await send_tests.save(client, accepted=True)
+    assert (await client.post(send_tests.publish_url(observation))).status_code == 202
+    monkeypatch.setattr(publisher.register_database, "create_session", lambda: None)
+    run = await publisher.run_due_publications(
+        session=db_async, config=sends.wis2box_settings
+    )
+    assert (run.handled, run.failed) == (1, 1)
+    assert not send_tests.found(incoming, "*.csv")
+    row = (await db_async.scalars(select(ERegisterSend))).one()
+    await db_async.refresh(row)
+    assert row.status == "queued"
+    assert row.next_retry_at is not None
+    assert row.last_error == "Could not read the station sending switch"
+
+
+@pytest.mark.usefixtures("recipients")
+async def test_the_publisher_fails_closed_when_the_switch_cannot_be_read(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    register: AsyncSession,
+    incoming: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    observation = await send_tests.save(client, accepted=True)
+    assert (await client.post(send_tests.publish_url(observation))).status_code == 202
+
+    async def unreadable(*_args: object, **_kwargs: object) -> bool:
+        raise OperationalError("select", {}, OSError("register down"))
+
+    monkeypatch.setattr(stations, "sends_enabled", unreadable)
+    run = await publisher.run_due_publications(
+        session=db_async, config=sends.wis2box_settings, register=register
+    )
+    assert (run.handled, run.failed) == (1, 1)
+    assert not send_tests.found(incoming, "*.csv")
+    row = (await db_async.scalars(select(ERegisterSend))).one()
+    await db_async.refresh(row)
+    assert row.status == "queued"
+
+
+@pytest.mark.usefixtures("recipients")
+async def test_mail_already_sent_is_not_marked_refused_by_the_sweep(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    observation = await send_tests.save(client, accepted=True)
+    url = f"/api/v1/eregister/observations/{observation}/email"
+    assert (await client.post(url)).status_code == 202
+    for mail in (await db_async.scalars(select(OutboundEmail))).all():
+        mail.status = "sent"
+        mail.sent_at = utc_now()
+    await db_async.commit()
+    assert (await client.put(URL, json={"enabled": False})).status_code == 200
+    row = (await db_async.scalars(select(ERegisterSend))).one()
+    await db_async.refresh(row)
+    assert (row.status, row.refused_by_policy) == ("sent", False)
+    audited = (
+        await db_async.scalars(
+            select(AuditEntry).where(AuditEntry.entity_type == "eregister_send_refused")
+        )
+    ).all()
+    assert audited == []

@@ -2792,6 +2792,19 @@ reading returns `{"observation": null}`; an unavailable register returns 503.
 
 ### Public month summary
 
+`GET /api/v1/eregister/public/climate-indices?year=YYYY` is anonymous (public zone,
+ADR-0025; the same station 78958 data as `/public/month-summary`), rate limited
+(60/minute per IP) and cached (`public, max-age=900, stale-while-revalidate=3600`;
+503 is `no-store`). `year` is required (1900 to 2100). It returns the core ETCCDI
+indices for the year and each month: TXx and TNn (highest section 3 Tx, lowest Tn;
+spot air temperatures are not used), Rx1day (highest 24 h rainfall), R10mm (days of
+10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day with no total
+or a calendar gap ends a run), with the date of each extreme and the days reported
+(`tx_days`, `tn_days`, `rain_days_reported`) as coverage. Days are UTC dates; a figure
+nothing reported is `null`, never 0. `provisional` is true unless every contributing
+reading is `accepted` or `historical`; `climate` is `null` with no readings. No
+1991-2020 baseline or percentile indices yet (#992).
+
 `GET /api/v1/eregister/public/month-summary[?month=YYYY-MM]` is anonymous, rate
 limited (60/minute per IP) and cached (`public, max-age=300,
 stale-while-revalidate=600`; 503 is `no-store`). It aggregates, in SQL, the same

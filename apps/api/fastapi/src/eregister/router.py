@@ -23,6 +23,7 @@ from src.utils import export_stream
 from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
+    climate_public,
     crosscheck,
     deliveries,
     derive,
@@ -50,6 +51,7 @@ from .schemas import (
     AwcCrosscheckRead,
     AwcFailureRead,
     BufrOverrideRequest,
+    ClimateIndicesResponse,
     EregisterValidationError,
     MissingHour,
     MissingHours,
@@ -1430,6 +1432,50 @@ async def public_month_summary(
         "public, max-age=300, stale-while-revalidate=600"
     )
     return PublicMonthSummaryResponse(summary=summary)
+
+
+@router.get(
+    "/public/climate-indices",
+    response_model=ClimateIndicesResponse,
+    summary="MBIA climate indices for one year",
+    description=(
+        "Anonymous. Core ETCCDI / Climpact indices for station 78958 from "
+        "non-rejected SYNOPs, for one UTC year, per month and for the year: TXx "
+        "and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h "
+        "rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under "
+        "and from 1 mm; a day without a total ends a run). Days are UTC dates. "
+        "Figures are null when not reported, never zero; `*_days` give coverage. "
+        "Provisional until every contributing reading is accepted. `climate` is "
+        "null with no readings. Returns 503 when the register is unavailable."
+    ),
+    responses={
+        429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
+        503: {"description": "Register unavailable"},
+    },
+)
+@limiter.limit("60/minute")
+async def public_climate_indices(
+    request: Request,
+    session: PublicRegisterSession,
+    response: Response,
+    year: Annotated[int, Query(ge=1900, le=2100, examples=[2026])],
+) -> ClimateIndicesResponse | JSONResponse:
+    _ = request
+    unavailable = JSONResponse(
+        {"error": "Climate indices are unavailable"},
+        status_code=503,
+        headers={"Cache-Control": "no-store"},
+    )
+    if session is None:
+        return unavailable
+    try:
+        climate = await climate_public.climate_year(session, year, datetime.now(UTC))
+    except SQLAlchemyError, OSError, TimeoutError:
+        return unavailable
+    response.headers["Cache-Control"] = (
+        "public, max-age=900, stale-while-revalidate=3600"
+    )
+    return ClimateIndicesResponse(climate=climate)
 
 
 @router.get(

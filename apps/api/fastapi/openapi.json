@@ -63081,6 +63081,75 @@
         }
       }
     },
+    "/api/v1/eregister/public/climate-indices": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "MBIA climate indices for one year",
+        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from non-rejected SYNOPs, for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run). Days are UTC dates. Figures are null when not reported, never zero; `*_days` give coverage. Provisional until every contributing reading is accepted. `climate` is null with no readings. Returns 503 when the register is unavailable.",
+        "operationId": "eregisterPublicClimateIndices",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2100,
+              "minimum": 1900,
+              "examples": [
+                2026
+              ],
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClimateIndicesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eregisterpublicclimateindices"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Register unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/eregister/awc-crosscheck": {
       "get": {
         "tags": [
@@ -126592,6 +126661,188 @@
           "date"
         ],
         "title": "ClimateDay"
+      },
+      "ClimateIndices": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "txx": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Txx"
+          },
+          "txx_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Txx On"
+          },
+          "tnn": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tnn"
+          },
+          "tnn_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tnn On"
+          },
+          "rx1day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rx1Day"
+          },
+          "rx1day_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rx1Day On"
+          },
+          "r10mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "R10Mm"
+          },
+          "cdd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cdd"
+          },
+          "cwd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cwd"
+          },
+          "tx_days": {
+            "type": "integer",
+            "title": "Tx Days"
+          },
+          "tn_days": {
+            "type": "integer",
+            "title": "Tn Days"
+          },
+          "rain_days_reported": {
+            "type": "integer",
+            "title": "Rain Days Reported"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "tx_days",
+          "tn_days",
+          "rain_days_reported"
+        ],
+        "title": "ClimateIndices",
+        "description": "Core ETCCDI / Climpact indices for one period; null when not reported."
+      },
+      "ClimateIndicesResponse": {
+        "properties": {
+          "climate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClimateIndicesYear"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ClimateIndicesResponse"
+      },
+      "ClimateIndicesYear": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "annual": {
+            "$ref": "#/components/schemas/ClimateIndices"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/ClimateIndices"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "year",
+          "annual",
+          "months",
+          "provisional"
+        ],
+        "title": "ClimateIndicesYear"
       },
       "ClockConflictBody": {
         "properties": {

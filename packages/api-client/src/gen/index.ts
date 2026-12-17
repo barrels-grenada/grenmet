@@ -430,6 +430,7 @@ export { eregisterListQcLimits } from "./clients/eregisterListQcLimits.js";
 export { eregisterListRegisterObservations } from "./clients/eregisterListRegisterObservations.js";
 export { eregisterListRegistryStations } from "./clients/eregisterListRegistryStations.js";
 export { eregisterOverrideRegisterObservationBufr } from "./clients/eregisterOverrideRegisterObservationBufr.js";
+export { eregisterPublicClimateIndices } from "./clients/eregisterPublicClimateIndices.js";
 export { eregisterPublicCurrentConditions } from "./clients/eregisterPublicCurrentConditions.js";
 export { eregisterPublicMonthSummary } from "./clients/eregisterPublicMonthSummary.js";
 export { eregisterPublishRegisterObservation } from "./clients/eregisterPublishRegisterObservation.js";
@@ -3374,6 +3375,12 @@ export {
   eregisterOverrideRegisterObservationBufrMutationOptions,
   useEregisterOverrideRegisterObservationBufr,
 } from "./hooks/useEregisterOverrideRegisterObservationBufr.js";
+export type { EregisterPublicClimateIndicesQueryKey } from "./hooks/useEregisterPublicClimateIndices.js";
+export {
+  eregisterPublicClimateIndicesQueryKey,
+  eregisterPublicClimateIndicesQueryOptions,
+  useEregisterPublicClimateIndices,
+} from "./hooks/useEregisterPublicClimateIndices.js";
 export type { EregisterPublicCurrentConditionsQueryKey } from "./hooks/useEregisterPublicCurrentConditions.js";
 export {
   eregisterPublicCurrentConditionsQueryKey,
@@ -7610,6 +7617,9 @@ export { clientErrorApp } from "./models/ClientErrorApp.js";
 export type { ClientErrorReport } from "./models/ClientErrorReport.js";
 export type { ClimateDailyResponse } from "./models/ClimateDailyResponse.js";
 export type { ClimateDay } from "./models/ClimateDay.js";
+export type { ClimateIndices } from "./models/ClimateIndices.js";
+export type { ClimateIndicesResponse } from "./models/ClimateIndicesResponse.js";
+export type { ClimateIndicesYear } from "./models/ClimateIndicesYear.js";
 export type { ClockConflictBody } from "./models/ClockConflictBody.js";
 export type { ClockConflictBodyPropertiesCodeEnum } from "./models/ClockConflictBodyPropertiesCodeEnum.js";
 export { clockConflictBodyPropertiesCodeEnum } from "./models/ClockConflictBodyPropertiesCodeEnum.js";
@@ -13855,6 +13865,9 @@ export { clientErrorAppSchema } from "./zod/clientErrorAppSchema.js";
 export { clientErrorReportSchema } from "./zod/clientErrorReportSchema.js";
 export { climateDailyResponseSchema } from "./zod/climateDailyResponseSchema.js";
 export { climateDaySchema } from "./zod/climateDaySchema.js";
+export { climateIndicesResponseSchema } from "./zod/climateIndicesResponseSchema.js";
+export { climateIndicesSchema } from "./zod/climateIndicesSchema.js";
+export { climateIndicesYearSchema } from "./zod/climateIndicesYearSchema.js";
 export { clockConflictBodyPropertiesCodeEnumSchema } from "./zod/clockConflictBodyPropertiesCodeEnumSchema.js";
 export { clockConflictBodySchema } from "./zod/clockConflictBodySchema.js";
 export { clockInRequestSchema } from "./zod/clockInRequestSchema.js";
@@ -14856,6 +14869,16 @@ export {
   eregisterOverrideRegisterObservationBufrStatus409Schema,
   eregisterOverrideRegisterObservationBufrStatus422Schema,
 } from "./zod/eregisterOverrideRegisterObservationBufrSchema.js";
+export {
+  eregisterPublicClimateIndicesErrorSchema,
+  eregisterPublicClimateIndicesQuerySchema,
+  eregisterPublicClimateIndicesQueryYearSchema,
+  eregisterPublicClimateIndicesResponseSchema,
+  eregisterPublicClimateIndicesStatus200Schema,
+  eregisterPublicClimateIndicesStatus422Schema,
+  eregisterPublicClimateIndicesStatus429Schema,
+  eregisterPublicClimateIndicesStatus503Schema,
+} from "./zod/eregisterPublicClimateIndicesSchema.js";
 export {
   eregisterPublicCurrentConditionsErrorSchema,
   eregisterPublicCurrentConditionsResponseSchema,

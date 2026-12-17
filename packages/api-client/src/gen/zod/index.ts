@@ -4725,6 +4725,9 @@ export { clientErrorAppSchema } from "./clientErrorAppSchema.js";
 export { clientErrorReportSchema } from "./clientErrorReportSchema.js";
 export { climateDailyResponseSchema } from "./climateDailyResponseSchema.js";
 export { climateDaySchema } from "./climateDaySchema.js";
+export { climateIndicesResponseSchema } from "./climateIndicesResponseSchema.js";
+export { climateIndicesSchema } from "./climateIndicesSchema.js";
+export { climateIndicesYearSchema } from "./climateIndicesYearSchema.js";
 export { clockConflictBodyPropertiesCodeEnumSchema } from "./clockConflictBodyPropertiesCodeEnumSchema.js";
 export { clockConflictBodySchema } from "./clockConflictBodySchema.js";
 export { clockInRequestSchema } from "./clockInRequestSchema.js";
@@ -5726,6 +5729,16 @@ export {
   eregisterOverrideRegisterObservationBufrStatus409Schema,
   eregisterOverrideRegisterObservationBufrStatus422Schema,
 } from "./eregisterOverrideRegisterObservationBufrSchema.js";
+export {
+  eregisterPublicClimateIndicesErrorSchema,
+  eregisterPublicClimateIndicesQuerySchema,
+  eregisterPublicClimateIndicesQueryYearSchema,
+  eregisterPublicClimateIndicesResponseSchema,
+  eregisterPublicClimateIndicesStatus200Schema,
+  eregisterPublicClimateIndicesStatus422Schema,
+  eregisterPublicClimateIndicesStatus429Schema,
+  eregisterPublicClimateIndicesStatus503Schema,
+} from "./eregisterPublicClimateIndicesSchema.js";
 export {
   eregisterPublicCurrentConditionsErrorSchema,
   eregisterPublicCurrentConditionsResponseSchema,

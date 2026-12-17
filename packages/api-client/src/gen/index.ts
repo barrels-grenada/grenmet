@@ -20076,6 +20076,7 @@ export {
   notificationsSendNotificationNoticeStatus403Schema,
   notificationsSendNotificationNoticeStatus404Schema,
   notificationsSendNotificationNoticeStatus422Schema,
+  notificationsSendNotificationNoticeStatus429Schema,
 } from "./zod/notificationsSendNotificationNoticeSchema.js";
 export {
   notificationsUpdateNotificationPreferencesBodySchema,

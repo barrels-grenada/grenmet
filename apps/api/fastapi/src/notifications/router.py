@@ -275,7 +275,7 @@ async def delete_notification_snooze(
     response_model=NoticeSentPublic,
     status_code=201,
     summary="Send a notice to a department or role",
-    description="Puts a short notice in the inbox of everyone in a department, holding a role, or both. Each person's own bell and email choice applies; the sender is not told. Requires notifications.notice.send in the organisation.",
+    description="Sends at most ten notices an hour per sender. Puts a short notice in the inbox of everyone in a department, holding a role, or both. Each person's own bell and email choice applies; the sender is not told. Requires notifications.notice.send in the organisation.",
     responses={
         400: {"model": ApiError, "description": "No department or role named"},
         403: {
@@ -283,6 +283,7 @@ async def delete_notification_snooze(
             "description": "Insufficient scope for this organisation",
         },
         404: {"model": ApiError, "description": "Unknown department or role"},
+        429: {"model": ApiError, "description": "Ten notices an hour per sender"},
     },
 )
 async def send_notification_notice(

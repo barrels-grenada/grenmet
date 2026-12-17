@@ -42,7 +42,12 @@ export function notificationsSendNotificationNoticeMutationOptions<
   return mutationOptions<
     NoticeSentPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     NotificationsSendNotificationNoticeOptions,
     TContext
@@ -61,7 +66,7 @@ export function notificationsSendNotificationNoticeMutationOptions<
 
 /**
  * `POST /api/v1/notifications/notices`
- * @description Puts a short notice in the inbox of everyone in a department, holding a role, or both. Each person's own bell and email choice applies; the sender is not told. Requires notifications.notice.send in the organisation.
+ * @description Sends at most ten notices an hour per sender. Puts a short notice in the inbox of everyone in a department, holding a role, or both. Each person's own bell and email choice applies; the sender is not told. Requires notifications.notice.send in the organisation.
  * @summary Send a notice to a department or role
  */
 export function useNotificationsSendNotificationNotice<TContext>(
@@ -69,7 +74,12 @@ export function useNotificationsSendNotificationNotice<TContext>(
     mutation?: UseMutationOptions<
       NoticeSentPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | ApiError
       >,
       NotificationsSendNotificationNoticeOptions,
       TContext
@@ -99,7 +109,12 @@ export function useNotificationsSendNotificationNotice<TContext>(
   ) as UseMutationOptions<
     NoticeSentPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     NotificationsSendNotificationNoticeOptions,
     TContext
@@ -108,7 +123,12 @@ export function useNotificationsSendNotificationNotice<TContext>(
   return useMutation<
     NoticeSentPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     NotificationsSendNotificationNoticeOptions,
     TContext
@@ -122,7 +142,12 @@ export function useNotificationsSendNotificationNotice<TContext>(
   ) as UseMutationResult<
     NoticeSentPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     NotificationsSendNotificationNoticeOptions,
     TContext

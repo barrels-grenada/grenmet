@@ -7,14 +7,17 @@ applies. Nothing is stored beyond the notifications and one audit entry.
 """
 
 import uuid
+from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
+from src.audit.models import AuditEntry
 from src.auth.models import Role, User
 from src.exceptions import AppException, NotFoundError
 from src.staff.models import Department, EmploymentRecord, live_employment_clause
+from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
 from . import events
@@ -24,6 +27,8 @@ from .schemas import NoticeCreate, NoticeSentPublic
 NOTICE = "notifications.notice"
 SEND_PERMISSION = "notifications.notice.send"
 AUDIT_ENTITY = "notification_notice"
+# Notices one person may send per hour (counted from the audit log).
+HOURLY_LIMIT = 10
 
 
 def register() -> None:
@@ -34,8 +39,8 @@ def register() -> None:
             description="A notice sent to your department or role by a colleague who may send notices.",
             audience="The department or role the notice names",
             title="{{ title }}",
-            body="{{ message }}",
-            variables=("title", "message"),
+            body="From {{ sender }}: {{ message }}",
+            variables=("title", "message", "sender"),
             receivers=events.EVERYONE,
         )
     )
@@ -108,24 +113,43 @@ async def send_notice(
     )
     if payload.department_id is None and payload.role is None:
         raise AppException("Name a department, a role, or both", 400)
+    sent_lately = await session.scalar(
+        select(func.count())
+        .select_from(AuditEntry)
+        .where(
+            AuditEntry.entity_type == AUDIT_ENTITY,
+            AuditEntry.actor_user_id == actor.id,
+            AuditEntry.created_at >= utc_now() - timedelta(hours=1),
+        )
+    )
+    if (sent_lately or 0) >= HOURLY_LIMIT:
+        raise AppException("Too many notices sent this hour; try again later", 429)
     recipients = await _recipients(session, organisation_id, payload)
+    notice_id = str(uuid.uuid4())
     count = await notification_service.notify(
         session,
         event_key=NOTICE,
         organisation_id=organisation_id,
         recipients=recipients,
-        context={"title": payload.title, "message": payload.message},
+        context={
+            "title": payload.title,
+            "message": payload.message,
+            "sender": actor.full_name,
+        },
+        entity_type=AUDIT_ENTITY,
+        entity_id=notice_id,
         exclude=(actor.id,),
     )
     await audit_service.record_change(
         session,
         entity_type=AUDIT_ENTITY,
-        entity_id=organisation_id,
+        entity_id=notice_id,
         record_type=AUDIT_ENTITY,
-        record_id=str(uuid.uuid4()),
+        record_id=notice_id,
         action="create",
         changes={
             "title": (None, payload.title),
+            "message": (None, payload.message),
             "department_id": (None, payload.department_id),
             "role": (None, payload.role),
             "recipients": (None, count),

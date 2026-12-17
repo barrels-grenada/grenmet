@@ -10949,6 +10949,7 @@ export {
   notificationsSendNotificationNoticeStatus403Schema,
   notificationsSendNotificationNoticeStatus404Schema,
   notificationsSendNotificationNoticeStatus422Schema,
+  notificationsSendNotificationNoticeStatus429Schema,
 } from "./notificationsSendNotificationNoticeSchema.js";
 export {
   notificationsUpdateNotificationPreferencesBodySchema,

@@ -74,7 +74,8 @@ async def test_department_notice_reaches_only_that_department(
     assert response.json() == {"recipients": 1}
     (told,) = await _inbox(db_async, inside)
     assert told.title == "Fire drill"
-    assert told.body == "Assemble at gate 2 at 10:00"
+    assert told.body == f"From {sender.full_name}: Assemble at gate 2 at 10:00"
+    assert told.entity_type == "notification_notice"
     assert await _inbox(db_async, outside) == []
 
 
@@ -120,6 +121,8 @@ async def test_notice_is_audited(
 ) -> None:
     sender = await _sender(db_async)
     await make_department(db_async, "notice_audit")
+    member = await make_user(db_async)
+    await make_employee(db_async, user=member, department_id="notice_audit")
 
     response = await async_client.post(
         URL,
@@ -142,6 +145,11 @@ async def test_notice_is_audited(
     )
     assert len(entries) == 1
     assert entries[0].organisation_id == "gaa"
+    (told,) = await _inbox(db_async, member)
+    assert told.entity_id == entries[0].entity_id == entries[0].record_id
+    assert any(
+        c["field"] == "message" and c["new"] == "Body" for c in entries[0].changes
+    )
 
 
 async def test_sending_needs_the_notice_permission(
@@ -207,3 +215,24 @@ async def test_department_in_another_organisation_is_refused(
     )
 
     assert response.status_code == 404
+
+
+async def test_a_sender_may_send_ten_notices_an_hour(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    sender = await _sender(db_async)
+    other = await _sender(db_async)
+    await make_department(db_async, "notice_limit")
+    headers = await _headers(async_client, sender)
+    body = {"title": "Hi", "message": "Again", "department_id": "notice_limit"}
+
+    codes = [
+        (await async_client.post(URL, headers=headers, json=body)).status_code
+        for _ in range(11)
+    ]
+    elsewhere = await async_client.post(
+        URL, headers=await _headers(async_client, other), json=body
+    )
+
+    assert codes == [201] * 10 + [429]
+    assert elsewhere.status_code == 201

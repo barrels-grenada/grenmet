@@ -43244,7 +43244,7 @@
           "notifications"
         ],
         "summary": "Send a notice to a department or role",
-        "description": "Puts a short notice in the inbox of everyone in a department, holding a role, or both. Each person's own bell and email choice applies; the sender is not told. Requires notifications.notice.send in the organisation.",
+        "description": "Sends at most ten notices an hour per sender. Puts a short notice in the inbox of everyone in a department, holding a role, or both. Each person's own bell and email choice applies; the sender is not told. Requires notifications.notice.send in the organisation.",
         "operationId": "notificationsSendNotificationNotice",
         "security": [
           {
@@ -43322,6 +43322,16 @@
           },
           "404": {
             "description": "Unknown department or role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Ten notices an hour per sender",
             "content": {
               "application/json": {
                 "schema": {

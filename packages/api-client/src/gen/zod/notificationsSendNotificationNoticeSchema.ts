@@ -57,6 +57,13 @@ export const notificationsSendNotificationNoticeStatus404Schema =
 export const notificationsSendNotificationNoticeStatus422Schema =
   validationErrorResponseSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const notificationsSendNotificationNoticeStatus429Schema =
+  apiErrorSchema;
+
 export const notificationsSendNotificationNoticeResponseSchema =
   notificationsSendNotificationNoticeStatus201Schema;
 
@@ -66,6 +73,7 @@ export const notificationsSendNotificationNoticeErrorSchema = z.union([
   notificationsSendNotificationNoticeStatus403Schema,
   notificationsSendNotificationNoticeStatus404Schema,
   notificationsSendNotificationNoticeStatus422Schema,
+  notificationsSendNotificationNoticeStatus429Schema,
 ]);
 
 /**

@@ -22,11 +22,12 @@ type NotificationsSendNotificationNoticeResponses = {
   "403": ApiError;
   "404": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError;
 };
 
 /**
  * `POST /api/v1/notifications/notices`
- * @description Puts a short notice in the inbox of everyone in a department, holding a role, or both. Each person's own bell and email choice applies; the sender is not told. Requires notifications.notice.send in the organisation.
+ * @description Sends at most ten notices an hour per sender. Puts a short notice in the inbox of everyone in a department, holding a role, or both. Each person's own bell and email choice applies; the sender is not told. Requires notifications.notice.send in the organisation.
  * @summary Send a notice to a department or role
  */
 export function notificationsSendNotificationNotice<

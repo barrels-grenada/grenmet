@@ -57278,6 +57278,76 @@
         }
       }
     },
+    "/api/v1/environment/public/earthquakes": {
+      "get": {
+        "tags": [
+          "environment"
+        ],
+        "summary": "Recent earthquakes within 500 km of Grenada",
+        "description": "Public. Earthquakes of magnitude 4 and above within 500 km of Grenada (12.1N, 61.7W) from the USGS Earthquake Hazards Program, newest first. Credit USGS (see `attribution`); never a GMS product and never a replacement for official warnings. `available` is false when the fetch is switched off or no fetch has succeeded yet; clients must show an unavailable state, never sample data.",
+        "operationId": "environmentGetEarthquakes",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "min_magnitude",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 10,
+              "minimum": 0,
+              "default": 4.0,
+              "title": "Min Magnitude"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EarthquakesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
     "/api/v1/almanac/public/astronomy": {
       "get": {
         "tags": [
@@ -129257,6 +129327,157 @@
           "RESTRICTED"
         ],
         "title": "DocumentSensitivity"
+      },
+      "EarthquakeEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "USGS event id"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Time"
+          },
+          "magnitude": {
+            "type": "number",
+            "title": "Magnitude"
+          },
+          "magnitude_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magnitude Type"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place",
+            "description": "USGS place description"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "depth_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth Km"
+          },
+          "distance_km": {
+            "type": "number",
+            "title": "Distance Km",
+            "description": "Distance from Grenada (12.1N 61.7W), km"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "USGS event page"
+          },
+          "tsunami": {
+            "type": "boolean",
+            "title": "Tsunami",
+            "description": "USGS tsunami flag; not a tsunami warning",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "time",
+          "magnitude",
+          "lat",
+          "lon",
+          "distance_km"
+        ],
+        "title": "EarthquakeEvent"
+      },
+      "EarthquakesResponse": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "radius_km": {
+            "type": "number",
+            "title": "Radius Km"
+          },
+          "min_magnitude": {
+            "type": "number",
+            "title": "Min Magnitude"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution"
+          },
+          "is_gms_product": {
+            "type": "boolean",
+            "const": false,
+            "title": "Is Gms Product",
+            "default": false
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EarthquakeEvent"
+            },
+            "type": "array",
+            "title": "Events",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "radius_km",
+          "min_magnitude",
+          "attribution"
+        ],
+        "title": "EarthquakesResponse",
+        "description": "Recent earthquakes near Grenada, newest first. Never an official warning."
       },
       "EditionAsset": {
         "properties": {

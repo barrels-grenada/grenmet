@@ -2121,6 +2121,12 @@ export {
   environmentGetClimateDailyQueryOptions,
   useEnvironmentGetClimateDaily,
 } from "./useEnvironmentGetClimateDaily.js";
+export type { EnvironmentGetEarthquakesQueryKey } from "./useEnvironmentGetEarthquakes.js";
+export {
+  environmentGetEarthquakesQueryKey,
+  environmentGetEarthquakesQueryOptions,
+  useEnvironmentGetEarthquakes,
+} from "./useEnvironmentGetEarthquakes.js";
 export type { EnvironmentGetMarineQueryKey } from "./useEnvironmentGetMarine.js";
 export {
   environmentGetMarineQueryKey,

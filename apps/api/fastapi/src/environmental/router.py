@@ -7,7 +7,12 @@ from src.rate_limit import limiter
 
 from . import service
 from .points import PointId, get_point
-from .schemas import AirResponse, ClimateDailyResponse, MarineResponse
+from .schemas import (
+    AirResponse,
+    ClimateDailyResponse,
+    EarthquakesResponse,
+    MarineResponse,
+)
 
 router = APIRouter(prefix="/environment", tags=["environment"])
 
@@ -100,6 +105,42 @@ async def get_climate_daily(
     # The series changes once a day: let Cloudflare hold it for 6 hours.
     response.headers["Cache-Control"] = (
         "public, max-age=900, s-maxage=21600, stale-while-revalidate=86400"
+        if result.available
+        else CACHE_UNAVAILABLE
+    )
+    return result
+
+
+@router.get(
+    "/public/earthquakes",
+    response_model=EarthquakesResponse,
+    summary="Recent earthquakes within 500 km of Grenada",
+    description=(
+        "Public. Earthquakes of magnitude 4 and above within 500 km of Grenada "
+        "(12.1N, 61.7W) from the USGS Earthquake Hazards Program, newest first. "
+        "Credit USGS (see `attribution`); never a GMS product and never a "
+        "replacement for official warnings. `available` is false when the fetch "
+        "is switched off or no fetch has succeeded yet; clients must show an unavailable "
+        "state, never sample data."
+    ),
+)
+@limiter.limit("60/minute")
+async def get_earthquakes(
+    *,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    days: Annotated[int, Query(ge=1, le=365)] = 30,
+    min_magnitude: Annotated[float, Query(ge=0, le=10)] = 4.0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> EarthquakesResponse:
+    _ = request
+    result = await service.get_earthquakes(
+        session, days=days, min_magnitude=min_magnitude, limit=limit
+    )
+    # The list changes a few times a day: let Cloudflare hold it for 5 minutes.
+    response.headers["Cache-Control"] = (
+        "public, max-age=60, s-maxage=300, stale-while-revalidate=900"
         if result.available
         else CACHE_UNAVAILABLE
     )

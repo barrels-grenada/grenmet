@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-356 variables.
+364 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -349,6 +349,14 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TURNSTILE_EMERGENCY_OFF` | api: turnstile | no | no | `false` |
 | `TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |
 | `TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
+| `USGS_QUAKES_BASE_URL` | api: environmental | no | no | `"https://earthquake.usgs.gov/fdsnws/event/1/query"` |
+| `USGS_QUAKES_CONNECT_TIMEOUT_SECONDS` | api: environmental | no | no | `10.0` |
+| `USGS_QUAKES_ENABLED` | api: environmental | no | no | `false` |
+| `USGS_QUAKES_LOOKBACK_DAYS` | api: environmental | no | no | `30` |
+| `USGS_QUAKES_MIN_MAGNITUDE` | api: environmental | no | no | `4.0` |
+| `USGS_QUAKES_RADIUS_KM` | api: environmental | no | no | `500.0` |
+| `USGS_QUAKES_READ_TIMEOUT_SECONDS` | api: environmental | no | no | `30.0` |
+| `USGS_QUAKES_STALE_AFTER_HOURS` | api: environmental | no | no | `3` |
 | `VISITOR_IP_PROXY_HOPS` | api: settings; web: account, admin, bookings, events, gaa-admin, gms, gmsdash, ops | no | no | `1` |
 | `VITE_API_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
 | `VITE_AUTH_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |

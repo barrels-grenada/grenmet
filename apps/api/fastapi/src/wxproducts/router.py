@@ -35,6 +35,7 @@ from . import (
     validation,
 )
 from .dependencies import (
+    SYSTEM_CREATE_KEY,
     AdvisorySessionDep,
     AuthorDep,
     AuthoringSessionDep,
@@ -387,6 +388,7 @@ async def save_product(
     response.headers.update(NO_STORE)
     body = payload.root
     author.require_kind(body.kind)
+    author.require_action(body.action)
     if body.action != "withdraw":
         body.guidance = await guidance.validate(body.guidance)
     snapshot = (
@@ -541,6 +543,7 @@ async def save_aviation_draft(
 ) -> AviationDraftRead:
     response.headers.update(NO_STORE)
     author.require_kind("aviation")
+    author.require_action("draft")
     try:
         row = await service.save_aviation_draft(session, body, author.user)
         return aviation_view(row, await service.aviation_draft_names([row]))
@@ -819,6 +822,7 @@ async def create_tropical_system(
 ) -> TropicalSystemRead:
     response.headers.update(NO_STORE)
     author.require_kind(tropical_systems.TRACKED_KIND)
+    author.require_key(SYSTEM_CREATE_KEY)
     try:
         system = await tropical_systems.create_system(session, body, author.user)
     except SQLAlchemyError, OSError, TimeoutError:

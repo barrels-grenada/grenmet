@@ -27,7 +27,7 @@ type OpslogUpdateEntryResponses = {
 
 /**
  * `PATCH /api/v1/opslog/org/entries/{entry_id}`
- * @description Only in an `open` log, only by the author, and only inside the log's edit window. Automatic entries cannot be edited. Every change is kept in the organisation's history with the earlier text.
+ * @description Needs `opslog.entries.edit`. Only in an `open` log, only by the author, and only inside the log's edit window. Automatic entries cannot be edited. Every change is kept in the organisation's history with the earlier text.
  * @summary Edit your log entry
  */
 export function opslogUpdateEntry<ThrowOnError extends boolean = true>(

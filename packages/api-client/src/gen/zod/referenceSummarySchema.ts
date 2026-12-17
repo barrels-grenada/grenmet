@@ -29,6 +29,22 @@ export const referenceSummarySchema = z.object({
    */
   reference_max_mae_c: z.union([z.number(), z.null().nullable()]),
   /**
+   * Published Max Bias C
+   */
+  published_max_bias_c: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Reference Max Bias C
+   */
+  reference_max_bias_c: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Published Max Rmse C
+   */
+  published_max_rmse_c: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Reference Max Rmse C
+   */
+  reference_max_rmse_c: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
    * Min Compared Days
    */
   min_compared_days: z.int(),
@@ -40,4 +56,20 @@ export const referenceSummarySchema = z.object({
    * Reference Min Mae C
    */
   reference_min_mae_c: z.union([z.number(), z.null().nullable()]),
+  /**
+   * Published Min Bias C
+   */
+  published_min_bias_c: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Reference Min Bias C
+   */
+  reference_min_bias_c: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Published Min Rmse C
+   */
+  published_min_rmse_c: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Reference Min Rmse C
+   */
+  reference_min_rmse_c: z.union([z.number(), z.null().nullable()]).optional(),
 });

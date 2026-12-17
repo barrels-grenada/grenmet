@@ -20,6 +20,7 @@ export const FETCH_TIMEOUT_MS = 10_000;
 export const STALE_MS = 60_000;
 /** A picture the API generated longer ago than this is old, however recently it arrived (a cached answer). */
 export const DATA_STALE_MS = 300_000;
+const FUTURE_SKEW_MS = 60_000;
 const OPSLOG_SECTION = "opslog";
 const CLOCK_TICK_MS = 5000;
 
@@ -51,12 +52,17 @@ const SIZE = {
 
 type Size = (typeof SIZE)[keyof typeof SIZE];
 
-/** A signal that aborts after `ms`; older TV browsers lack `AbortSignal.timeout`. */
-export function timeoutSignal(ms: number): AbortSignal {
-  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+/** A signal that aborts after `ms` (older TV browsers lack `AbortSignal.timeout`), and a way to stop its timer. */
+export function timeoutSignal(ms: number): {
+  clear: () => void;
+  signal: AbortSignal;
+} {
+  if (typeof AbortSignal.timeout === "function") {
+    return { clear: () => undefined, signal: AbortSignal.timeout(ms) };
+  }
   const controller = new AbortController();
-  setTimeout(() => controller.abort(), ms);
-  return controller.signal;
+  const timer = setTimeout(() => controller.abort(), ms);
+  return { clear: () => clearTimeout(timer), signal: controller.signal };
 }
 
 /** Keeps a wall screen awake where the browser allows it; quietly nothing elsewhere. */
@@ -187,11 +193,12 @@ export function NowView({
   const [now, setNow] = useState(() => Date.now());
 
   const refresh = useCallback(async () => {
+    const timeout = timeoutSignal(FETCH_TIMEOUT_MS);
     try {
-      const response = await fetch(`/api/picture/${encodeURIComponent(org)}`, {
-        cache: "no-store",
-        signal: timeoutSignal(FETCH_TIMEOUT_MS),
-      });
+      const response = await fetch(
+        `/api/picture/${encodeURIComponent(org)}${wall ? "?wall=1" : ""}`,
+        { cache: "no-store", signal: timeout.signal }
+      );
       if (response.status === 401) {
         window.location.assign("/signin");
         return;
@@ -202,8 +209,10 @@ export function NowView({
       setFailed(false);
     } catch {
       setFailed(true);
+    } finally {
+      timeout.clear();
     }
-  }, [org]);
+  }, [org, wall]);
 
   useEffect(() => {
     const timer = setInterval(refresh, pollMs);
@@ -223,7 +232,14 @@ export function NowView({
     };
   }, []);
   const generated = Date.parse(picture.generated_at);
-  const dataOld = Number.isFinite(generated) && now - generated > DATA_STALE_MS;
+  // Missing, unreadable or future-dated (over 1 minute) generation time is untrustworthy too.
+  const dataOld =
+    !Number.isFinite(generated) ||
+    now - generated > DATA_STALE_MS ||
+    generated - now > FUTURE_SKEW_MS;
+  const lastGoodAt = lastGood.getTime();
+  const shownSince =
+    dataOld && Number.isFinite(generated) ? generated : lastGoodAt;
 
   useWakeLock(wall);
 
@@ -262,7 +278,9 @@ export function NowView({
           role="alert"
         >
           Could not refresh, showing the picture from{" "}
-          {formatTime(lastGood.toISOString())}
+          {dataOld && !Number.isFinite(generated)
+            ? "an unknown time"
+            : formatTime(new Date(shownSince).toISOString())}
         </p>
       ) : null}
       {warnings?.enabled ? (

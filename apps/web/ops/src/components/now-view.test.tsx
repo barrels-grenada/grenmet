@@ -2,6 +2,7 @@ import type { OpsPicture } from "@barrelsgd/api-client";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NowView, timeoutSignal } from "@/components/now-view";
+import { formatTime } from "@/lib/picture";
 
 function picture(overrides: Partial<OpsPicture> = {}): OpsPicture {
   return {
@@ -159,11 +160,50 @@ describe("NowView", () => {
   });
 
   it("falls back to an AbortController when AbortSignal.timeout is missing", () => {
-    vi.stubGlobal("AbortSignal", class extends EventTarget {});
-    const signal = timeoutSignal(1000);
+    vi.stubGlobal("AbortSignal", {});
+    const { signal } = timeoutSignal(1000);
     expect(signal.aborted).toBe(false);
     vi.advanceTimersByTime(1000);
     expect(signal.aborted).toBe(true);
+  });
+
+  it("clears the fallback timer so a settled fetch is never aborted later", () => {
+    vi.stubGlobal("AbortSignal", {});
+    const { clear, signal } = timeoutSignal(1000);
+    clear();
+    vi.advanceTimersByTime(2000);
+    expect(signal.aborted).toBe(false);
+  });
+
+  it("flags a missing or unreadable generated_at as stale", () => {
+    render(
+      <NowView
+        initialPicture={picture({ generated_at: "not a time" })}
+        org="gaa"
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("an unknown time");
+  });
+
+  it("flags a generated_at more than a minute in the future as stale", () => {
+    render(
+      <NowView
+        initialPicture={picture({ generated_at: "2026-12-16T12:05:00Z" })}
+        org="gaa"
+      />
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+
+  it("names the generated_at time, not the arrival time, when the data is old", () => {
+    vi.setSystemTime(new Date("2026-12-16T12:20:00Z"));
+    render(<NowView initialPicture={picture()} org="gaa" />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      formatTime("2026-12-16T12:00:00Z")
+    );
+    expect(screen.getByRole("alert")).not.toHaveTextContent(
+      formatTime("2026-12-16T12:20:00Z")
+    );
   });
 
   it("wall mode uses large type and hides the forms", () => {
@@ -213,7 +253,7 @@ describe("NowView", () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/picture/gaa",
+      "/api/picture/gaa?wall=1",
       expect.anything()
     );
   });

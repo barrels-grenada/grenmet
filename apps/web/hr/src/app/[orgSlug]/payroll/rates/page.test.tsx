@@ -131,6 +131,9 @@ describe("pay rates (/<orgSlug>/payroll/rates)", () => {
     expect(
       screen.getByRole("button", { name: "Verify code" })
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Use your passkey" })
+    ).toBeInTheDocument();
     expect(screen.queryByText(MONEY)).not.toBeInTheDocument();
     expect(screen.queryByText(PROBLEM)).not.toBeInTheDocument();
   });

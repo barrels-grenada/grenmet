@@ -1496,6 +1496,14 @@
       "audit_reads": false,
       "description": "Read raw model guidance meteograms without an organisation entitlement"
     },
+    "hr.approval_policy.weaken": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Let people approve their own requests, or let one person approve at several stages, in the organisation you administer (also needs a fresh two-step check)"
+    },
     "hr.catalogue.apply": {
       "binding": "global",
       "entitlement": "hr",

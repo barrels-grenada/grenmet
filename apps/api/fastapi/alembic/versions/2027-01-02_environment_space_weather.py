@@ -4,7 +4,7 @@ Additive: three tables in the ``environment`` schema: the current scales (one ro
 one row per SWPC alert, and the time of the last successful fetch.
 
 Revision ID: spaceweather20270102
-Revises: wxproductactions20261217
+Revises: forecastreference20261231
 """
 
 import sqlalchemy as sa
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "spaceweather20270102"
-down_revision = "wxproductactions20261217"
+down_revision = "forecastreference20261231"
 branch_labels = None
 depends_on = None
 

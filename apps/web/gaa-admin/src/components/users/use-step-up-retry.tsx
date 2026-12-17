@@ -27,6 +27,7 @@ export function useStepUpRetry(): {
         authenticator app and it will go ahead.
       </p>
       <PayrollStepUpForm
+        action="other_admin"
         onVerified={() => {
           setPending(null);
           pending();

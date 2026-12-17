@@ -1,8 +1,9 @@
 import uuid
 from datetime import date
 from decimal import Decimal
+from typing import Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from src.auth.models import RoleAssignmentScope, Title
 from src.auth.schemas import clean_name
@@ -296,6 +297,14 @@ class RosterPreferencesUpdate(BaseModel):
     preferred_shifts: list[str] | None = None
     restricted_shifts: list[str] | None = None
     max_night_shifts_per_month: int | None = Field(default=None, ge=0, le=31)
+
+    @model_validator(mode="after")
+    def _null_means_unchanged(self) -> Self:
+        # Both columns are NOT NULL: an explicit null leaves the stored value as it is.
+        for name in ("default_shift_pattern", "max_night_shifts_per_month"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                self.model_fields_set.discard(name)
+        return self
 
 
 class EmergencyContactUpdate(BaseModel):

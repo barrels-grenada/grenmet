@@ -146,8 +146,9 @@ async def record_accepted(register: AsyncSession, observation_id: UUID) -> int:
 async def restore_after_reject(register: AsyncSession, rejected_id: UUID) -> int:
     """After a correction is rejected, store the original's values again.
 
-    The rejected correction's values leave the store; the original returns to it
-    only when it is accepted again (a restored draft was never stored).
+    The original's values overwrite the correction's and the elements it lacks are
+    dropped; when it is not accepted again (a restored draft was never stored) the
+    correction's values are dropped. A failed re-store leaves the values as they were.
     """
     try:
         row: Any = (
@@ -165,8 +166,22 @@ async def restore_after_reject(register: AsyncSession, rejected_id: UUID) -> int
         )
         if row is None or row["supersedes_id"] is None:
             return 0
-        await _drop_other_elements(register, row["station_id"], row["observed_at"], [])
-        return await record_accepted(register, UUID(str(row["supersedes_id"])))
+        original_id = UUID(str(row["supersedes_id"]))
+        state = (
+            await register.execute(
+                text("SELECT state FROM register_observations WHERE id = :id"),
+                {"id": str(original_id)},
+            )
+        ).scalar_one_or_none()
+        if state != "accepted":
+            # A restored draft was never stored: the correction's values go.
+            await _drop_other_elements(
+                register, row["station_id"], row["observed_at"], []
+            )
+            return 0
+        # Upsert the original's values, then drop only the elements it lacks, so a
+        # failed re-store leaves the hour's values in place, never empty.
+        return await record_accepted(register, original_id)
     except Exception:
         logger.exception("Restoring values after rejecting %s failed", rejected_id)
         await _rollback(register)

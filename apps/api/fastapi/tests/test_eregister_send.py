@@ -3151,3 +3151,33 @@ async def test_a_failing_rollback_never_raises(
     monkeypatch.undo()
     assert accepted.status_code == 200, accepted.text
     assert accepted.json()["state"] == "accepted"
+
+
+async def test_a_failed_restore_keeps_the_values_in_the_store(
+    send_client: tuple[httpx.AsyncClient, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = send_client
+    original = await save(client)
+    assert (await client.post(qc_url(original, "accept"))).status_code == 200
+    body = {**FULL_ROW, "air_temp": "0290", "source": "eregister-workbook"}
+    fixed = await client.post(
+        qc_url(original, "correct"), json={"body": body, "reason": "typo"}
+    )
+    correction = fixed.json()["id"]
+    assert (await client.post(qc_url(correction, "accept"))).status_code == 200
+    before = await register_rows(STORED)
+    assert before
+    reopened = await client.post(
+        qc_url(correction, "reopen"), json={"reason": "recheck"}
+    )
+    assert reopened.status_code == 200, reopened.text
+
+    async def boom(*_a: Any, **_k: Any) -> None:
+        raise RuntimeError("store down")
+
+    monkeypatch.setattr(ingest.store, "upsert_observation", boom)
+    rejected = await client.post(
+        qc_url(correction, "reject"), json={"reason": "the first was right"}
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert await register_rows(STORED) == before

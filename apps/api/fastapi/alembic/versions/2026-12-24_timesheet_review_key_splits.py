@@ -3,8 +3,12 @@
 ``timesheet.approve`` guarded approving, rejecting and returning a timesheet and
 approving or rejecting a phone clock punch. Each action now has its own key,
 copied to every role that holds ``timesheet.approve``, so nobody gains or loses
-access on deploy. The broad key stays declared (it still approves timesheets).
-Additive; re-running is harmless.
+access on deploy. Reject and return are also copied to every role that is a
+stage of a timesheet approval workflow (the seeded supervisor, management and
+recording stages), because a stage approver could reject or return before the
+split without holding ``timesheet.approve``. Holders of
+``workflow.instance.action`` alone gain nothing. The broad key stays declared
+(it still approves timesheets). Additive; re-running is harmless.
 
 Revision ID: timesheetreviewsplits20261224
 Revises: stepupaction20261231
@@ -22,6 +26,8 @@ branch_labels = None
 depends_on = None
 
 # (new key, action, entity, description, key whose holders gain it)
+# Keys in STAGE_ROLE_KEYS are also copied to the roles of timesheet workflow stages.
+STAGE_ROLE_KEYS = frozenset({"timesheet.review.reject", "timesheet.review.return"})
 NEW_KEYS = (
     (
         "timesheet.review.reject",
@@ -89,6 +95,23 @@ def upgrade() -> None:
                 """
             ).bindparams(source=source, key=key)
         )
+        if key in STAGE_ROLE_KEYS:
+            op.execute(
+                sa.text(
+                    """
+                    INSERT INTO role_permission (role_id, permission_id)
+                    SELECT DISTINCT step.required_role_id, new_permission.id
+                    FROM hr.workflow_step_template AS step
+                    JOIN hr.workflow_template AS template
+                        ON template.id = step.workflow_template_id
+                    CROSS JOIN permission AS new_permission
+                    WHERE template.workflow_type::text = 'TIMESHEET'
+                        AND step.required_role_id IS NOT NULL
+                        AND new_permission.key = :key
+                    ON CONFLICT DO NOTHING
+                    """
+                ).bindparams(key=key)
+            )
 
 
 def downgrade() -> None:

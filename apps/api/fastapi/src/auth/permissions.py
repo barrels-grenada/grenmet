@@ -165,7 +165,14 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "hr-recorder": (
         "Record approved HR requests; no approval authority unless separately configured",
-        ("workflow.instance.view", "workflow.instance.action"),
+        (
+            "workflow.instance.view",
+            "workflow.instance.action",
+            # A timesheet workflow stage: it could reject or return before the
+            # split, so it keeps those two (not the phone-punch keys).
+            "timesheet.review.reject",
+            "timesheet.review.return",
+        ),
     ),
     "staff": (
         "General staff self-service",

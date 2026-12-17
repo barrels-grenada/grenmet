@@ -51,6 +51,15 @@ def test_every_default_role_holding_approve_holds_the_split_keys() -> None:
         assert set(TIMESHEET_REVIEW_SPLIT_KEYS) <= set(DEFAULT_ROLES[name][1]), name
 
 
+def test_the_recording_stage_role_keeps_reject_and_return_but_not_punch_review() -> (
+    None
+):
+    keys = set(DEFAULT_ROLES["hr-recorder"][1])
+    assert "timesheet.approve" not in keys
+    assert {"timesheet.review.reject", "timesheet.review.return"} <= keys
+    assert not keys & {"attendance.punches.approve", "attendance.punches.reject"}
+
+
 async def _submitted_instance(
     db: AsyncSession, dept_id: str, *extra_keys: str
 ) -> tuple[WorkflowInstance, User]:

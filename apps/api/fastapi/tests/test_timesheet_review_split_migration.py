@@ -137,3 +137,95 @@ def test_a_rerun_changes_nothing(
     _run(connection, migration.upgrade)
     for old, role_id in by_old.items():
         assert _held(connection, role_id) == {old, *SPLITS[old]}, old
+
+
+def test_a_stage_only_approver_keeps_reject_and_return_but_a_bystander_gains_nothing(
+    holders: tuple[Connection, ModuleType, dict[str, uuid.UUID], uuid.UUID],
+) -> None:
+    """A role that is a timesheet workflow stage but never held timesheet.approve
+    keeps reject and return (not the punch keys); a role holding only
+    workflow.instance.action gains nothing."""
+    connection, migration, _by_old, bystander = holders
+    stage_role, timesheet_id, other_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    dept = f"mig_{uuid.uuid4().hex[:8]}"
+    connection.execute(
+        text(
+            "INSERT INTO role (id, name, description, created_at, updated_at) "
+            "VALUES (:id, :name, '', NOW(), NOW())"
+        ),
+        {"id": stage_role, "name": f"MIGSTAGE_{stage_role.hex[:8]}"},
+    )
+    connection.execute(
+        text(
+            "INSERT INTO permission (id, key, action, entity, access, description, "
+            "created_at, updated_at) VALUES (gen_random_uuid(), "
+            "'workflow.instance.action', 'x', 'hr', 'any', 'old', NOW(), NOW()) "
+            "ON CONFLICT (key) DO NOTHING"
+        )
+    )
+    connection.execute(
+        text(
+            "INSERT INTO role_permission (role_id, permission_id) "
+            "SELECT r.id, p.id FROM permission p, (VALUES (CAST(:a AS uuid)), "
+            "(CAST(:b AS uuid))) AS r(id) WHERE p.key = 'workflow.instance.action'"
+        ),
+        {"a": stage_role, "b": bystander},
+    )
+    connection.execute(
+        text("INSERT INTO hr.organisation (id, code, name) VALUES (:id, :id, :id)"),
+        {"id": dept},
+    )
+    connection.execute(
+        text(
+            "INSERT INTO hr.department (id, name, code, organisation_id, created_at, "
+            "updated_at) VALUES (:id, :id, :id, :id, NOW(), NOW())"
+        ),
+        {"id": dept},
+    )
+    for template_id, kind in ((timesheet_id, "TIMESHEET"), (other_id, "LEAVE_REQUEST")):
+        connection.execute(
+            text(
+                "INSERT INTO hr.workflow_template (id, department_id, workflow_type, "
+                "name, is_active, created_at, updated_at) VALUES (:id, :dept, "
+                "CAST(:kind AS workflowtype), 'mig', true, NOW(), NOW())"
+            ),
+            {"id": template_id, "dept": dept, "kind": kind},
+        )
+    try:
+        connection.execute(
+            text(
+                "INSERT INTO hr.workflow_step_template (id, workflow_template_id, "
+                "step_order, required_role_id, required_scope, is_required, "
+                "scope_enforced, purpose, label, created_at, updated_at) VALUES "
+                "(gen_random_uuid(), :t, 1, :role, 'DEPARTMENT', true, true, "
+                "'APPROVAL', 'Stage', NOW(), NOW())"
+            ),
+            {"t": timesheet_id, "role": stage_role},
+        )
+        _run(connection, migration.upgrade)
+        assert _held(connection, stage_role) == {
+            "workflow.instance.action",
+            "timesheet.review.reject",
+            "timesheet.review.return",
+        }
+        assert _held(connection, bystander) == {"workflow.instance.action"}
+    finally:
+        connection.execute(
+            text(
+                "DELETE FROM hr.workflow_step_template WHERE workflow_template_id "
+                "IN (:a, :b)"
+            ),
+            {"a": timesheet_id, "b": other_id},
+        )
+        connection.execute(
+            text("DELETE FROM hr.workflow_template WHERE department_id = :d"),
+            {"d": dept},
+        )
+        connection.execute(text("DELETE FROM hr.department WHERE id = :d"), {"d": dept})
+        connection.execute(
+            text("DELETE FROM hr.organisation WHERE id = :d"), {"d": dept}
+        )
+        connection.execute(
+            text("DELETE FROM role_permission WHERE role_id = :id"), {"id": stage_role}
+        )
+        connection.execute(text("DELETE FROM role WHERE id = :id"), {"id": stage_role})

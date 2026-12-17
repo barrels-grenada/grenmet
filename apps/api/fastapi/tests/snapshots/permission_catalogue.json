@@ -3369,6 +3369,8 @@
     "hr-recorder": {
       "description": "Record approved HR requests; no approval authority unless separately configured",
       "keys": [
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "workflow.instance.action",
         "workflow.instance.view"
       ]

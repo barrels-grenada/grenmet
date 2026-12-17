@@ -17,7 +17,9 @@ answer 404; listing and revoking always work, so a device can be stopped at any 
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Security, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import APIKeyHeader
+from limits import parse
 
 from src.auth.models import User
 from src.dependencies import (
@@ -36,6 +38,7 @@ from src.pagination import PaginationDep
 from src.rate_limit import limiter, visitor_address
 
 from . import push_agents
+from .exceptions import PushAgentRateLimitedError
 from .models import PushAgentDevice
 from .schemas import (
     PushAgentDeviceListPublic,
@@ -53,11 +56,15 @@ router = APIRouter(prefix="/organisations", tags=["organisations-push-agents"])
 #: Pairing is the only unauthenticated write: a tight per-address cap on top of
 #: the code's own entropy (144 random bits) and one-use rule.
 PAIR_LIMIT = "10/minute"
-#: Agents behind one site address share this bucket; a heartbeat is due every five
-#: minutes per device, so this leaves room for many devices and their retries.
-ADDRESS_LIMIT = "120/minute"
-#: Per device, keyed on a hash of the presented token (never the token).
-DEVICE_LIMIT = "6/minute"
+#: Heartbeat caps are counted in ``_current_device``, not by a route decorator:
+#: slowapi's decorator runs after dependencies, so a bad token would be refused
+#: (401) before any limit was counted. Agents behind one site address share the
+#: address bucket, counted before the token is looked up, so bad tokens are capped
+#: too; a heartbeat is due every five minutes per device, so this leaves room for
+#: many devices and their retries.
+ADDRESS_LIMIT = parse("120/minute")
+#: Per device, counted after the token is accepted, keyed on the device id.
+DEVICE_LIMIT = parse("6/minute")
 
 PairingCodeIssuer = Annotated[
     User,
@@ -114,20 +121,35 @@ def _token_from_header(authorization: str | None) -> str | None:
     return token.strip() or None
 
 
-def _device_key(request: Request) -> str:
-    """The per-device bucket: a hash of the presented token, never the token."""
-    token = _token_from_header(request.headers.get("authorization"))
-    if token is None:
-        return "push-agent-device:none"
-    return f"push-agent-device:{push_agents.hash_secret(token)}"
+async def _within_limit(request: Request, device_id: str | None) -> bool:
+    """One hit on the per-address bucket (``device_id`` None) or the device's."""
+    if not limiter.enabled:
+        return True
+    if device_id is None:
+        return await run_in_threadpool(
+            limiter.limiter.hit,
+            ADDRESS_LIMIT,
+            "push-agent-address",
+            visitor_address(request),
+        )
+    return await run_in_threadpool(
+        limiter.limiter.hit, DEVICE_LIMIT, "push-agent-device", device_id
+    )
 
 
 async def _current_device(
+    request: Request,
     session: SessionDep,
     authorization: Annotated[str | None, Security(_device_header)],
 ) -> PushAgentDevice:
+    """Switch, address cap, token, device cap: in that order (ADR-0029 pattern)."""
     push_agents.require_enabled()
-    return await push_agents.authenticate(session, _token_from_header(authorization))
+    if not await _within_limit(request, None):
+        raise PushAgentRateLimitedError()
+    device = await push_agents.authenticate(session, _token_from_header(authorization))
+    if not await _within_limit(request, device.id):
+        raise PushAgentRateLimitedError()
+    return device
 
 
 CurrentDevice = Annotated[PushAgentDevice, Depends(_current_device)]
@@ -271,20 +293,18 @@ async def pair_push_agent(
         "Authenticated with `Authorization: Bearer bdt_...` (the device token from "
         "pairing, not a user session). Send one every `heartbeat_interval_seconds`. "
         "A 401 means the device was revoked or expired: stop and wait to be paired "
-        "again."
+        "again. Limited to 120 a minute per address, counted before the token is "
+        "checked (so bad tokens count too), and 6 a minute per device; 429 past "
+        "either."
     ),
     responses={**DEVICE_RESPONSES, **FEATURE_OFF, **RATE_LIMITED},
 )
-@limiter.limit(ADDRESS_LIMIT, key_func=visitor_address)
-@limiter.limit(DEVICE_LIMIT, key_func=_device_key)
 async def push_agent_heartbeat(
     *,
-    request: Request,
     session: SessionDep,
     device: CurrentDevice,
     body: PushAgentHeartbeatRequest,
 ) -> Any:
-    del request  # slowapi reads it from the signature to key the limits
     received_at = await push_agents.record_heartbeat(
         session, device, agent_version=body.agent_version
     )

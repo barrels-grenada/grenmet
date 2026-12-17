@@ -65,7 +65,7 @@ export function organisationsPushAgentHeartbeatMutationOptions<
 
 /**
  * `POST /api/v1/organisations/public/push-agents/heartbeats`
- * @description Authenticated with `Authorization: Bearer bdt_...` (the device token from pairing, not a user session). Send one every `heartbeat_interval_seconds`. A 401 means the device was revoked or expired: stop and wait to be paired again.
+ * @description Authenticated with `Authorization: Bearer bdt_...` (the device token from pairing, not a user session). Send one every `heartbeat_interval_seconds`. A 401 means the device was revoked or expired: stop and wait to be paired again. Limited to 120 a minute per address, counted before the token is checked (so bad tokens count too), and 6 a minute per device; 429 past either.
  * @summary Report that an on-site push agent is alive
  */
 export function useOrganisationsPushAgentHeartbeat<TContext>(

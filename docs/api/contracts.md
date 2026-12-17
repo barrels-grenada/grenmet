@@ -1315,7 +1315,8 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   SHA-256 stored; 401 unknown, 409 used, 410 expired, 403 suspended organisation;
   10 a minute per address) and `POST /organisations/public/push-agents/heartbeats`
   takes `Authorization: Bearer bdt_…` (one 401 for missing, unknown, expired or
-  revoked, after which the agent stops). While off, everything but list and
+  revoked, after which the agent stops; 120 a minute per address counted before
+  the token check, 6 a minute per device). While off, everything but list and
   revoke answers 404.
 - **Membership grants** (ADR-0044 S3, `organisations/team.py`): org-zone routes under
   `/organisations/org`: `GET /role-bundles` (entitled products; `grantable` for the

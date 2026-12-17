@@ -350,6 +350,18 @@ async def test_pairing_is_rate_limited(
     patch_limiter_hit: Callable[..., None],
 ) -> None:
     await _setup(db_async)
+    monkeypatch.setattr(limiter, "enabled", True)
+    patch_limiter_hit(_counting_hit())
+    codes = [
+        (await async_client.post(PAIR, json={"code": "bpc_guess"})).status_code
+        for _ in range(11)
+    ]
+    assert codes[:10] == [401] * 10
+    assert codes[10] == 429
+
+
+def _counting_hit() -> Callable[..., bool]:
+    """A limiter ``hit`` that counts per bucket and enforces the declared amount."""
     counts: Counter[tuple[object, ...]] = Counter()
 
     def hit(item: Any, *identifiers: object, **_kwargs: object) -> bool:
@@ -357,14 +369,25 @@ async def test_pairing_is_rate_limited(
         allowed: int = item.amount
         return counts[(str(item), *identifiers)] <= allowed
 
+    return hit
+
+
+async def test_bad_heartbeat_tokens_are_rate_limited_per_address(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    patch_limiter_hit: Callable[..., None],
+) -> None:
+    await _setup(db_async)
     monkeypatch.setattr(limiter, "enabled", True)
-    patch_limiter_hit(hit)
+    patch_limiter_hit(_counting_hit())
+    bad = _bearer("bdt_00000000_not-a-real-device-token")
     codes = [
-        (await async_client.post(PAIR, json={"code": "bpc_guess"})).status_code
-        for _ in range(11)
+        (await async_client.post(HEARTBEAT, headers=bad, json={})).status_code
+        for _ in range(121)
     ]
-    assert codes[:10] == [401] * 10
-    assert codes[10] == 429
+    assert codes[:120] == [401] * 120
+    assert codes[120] == 429
 
 
 async def test_heartbeat_is_rate_limited_per_device(
@@ -376,11 +399,14 @@ async def test_heartbeat_is_rate_limited_per_device(
     headers, org = await _setup(db_async)
     paired = await _paired(async_client, headers, org)
     monkeypatch.setattr(limiter, "enabled", True)
-    patch_limiter_hit(lambda *_args, **_kwargs: False)
-    beat = await async_client.post(
-        HEARTBEAT, headers=_bearer(paired["device_token"]), json={}
-    )
-    assert beat.status_code == 429
+    patch_limiter_hit(_counting_hit())
+    token = _bearer(paired["device_token"])
+    codes = [
+        (await async_client.post(HEARTBEAT, headers=token, json={})).status_code
+        for _ in range(7)
+    ]
+    assert codes[:6] == [200] * 6
+    assert codes[6] == 429
 
 
 async def test_pairing_and_revocation_are_audited_without_secrets(

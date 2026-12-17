@@ -103,9 +103,13 @@ motion that answers the user (tap, swipe, scroll, hover). Nothing moves on its
 own: no auto-advancing strips and no looping animation. `prefers-reduced-motion`
 turns the motion off. The top bar is the Ecosystem shell (account-style header). The phone header and
 cookie card from #2694 are unchanged. The bottom tab bar and the top menu of the
-store pattern are not built yet: the store nav covers the same jobs. The weather
-card on the home page (ADR-0072) waits for the written agreement in #2552; the
-weather app is a link, as the owner asked.
+store pattern are not built yet: the store nav covers the same jobs. The "Weather in Grenada"
+card on the home page (ADR-0072, #2552) shows the GMS public forecast and active
+warnings, attributed to the Grenada Meteorological Service with a link to the
+GMS site; GMS agreed on 17 Dec 2026. It reads `GET /api/v1/wxproducts/public/forecast`
+and `GET /api/cap/latest-active` from the browser (`forecast.mjs`), and shows
+the attribution and link without scripts. If GMS data is unavailable the card
+says so and links to GMS.
 
 Words: the action on a phone app is "Install" (it is added to the home screen),
 and on a website "Open". No new colours: the store uses the Barrels lane tokens

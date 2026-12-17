@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { reportError } from "@/lib/report-error";
 import { NHC_FAMILIES, nhcRequest } from "@/lib/wxproducts/nhc-api";
+import { useEregisterCan } from "./eregister-access";
 import { NhcContentView, RecordTable } from "./nhc-content";
 
 const UTC_SUFFIX = /(?:Z|\+00:00)$/u;
@@ -34,6 +35,7 @@ export function NhcWorkspace({
   query: string;
   loadError?: string;
 }) {
+  const can = useEregisterCan();
   const router = useRouter();
   const params = new URLSearchParams(query);
   const [families, setFamilies] = useState<string[]>(Object.keys(NHC_FAMILIES));
@@ -158,6 +160,7 @@ export function NhcWorkspace({
         <Button
           disabled={
             busy ||
+            !can("nhc.pulls.create") ||
             families.length === 0 ||
             Boolean(job && ["queued", "running"].includes(job.status))
           }

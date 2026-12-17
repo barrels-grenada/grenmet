@@ -255,11 +255,16 @@ async def test_a_failed_fetch_keeps_the_stored_rows_and_the_fetch_time(
 
 
 async def _reference(
-    db: AsyncSession, day: date, issued_on: date, max_c: str, min_c: str | None
+    db: AsyncSession,
+    day: date,
+    issued_on: date,
+    max_c: str,
+    min_c: str | None,
+    source: str = "open-meteo",
 ) -> None:
     db.add(
         ReferenceForecast(
-            source="open-meteo",
+            source=source,
             station_id=service.MBIA_STATION,
             day=day,
             issued_on=issued_on,
@@ -313,6 +318,12 @@ async def test_the_read_shows_the_reference_beside_ours_at_the_same_lead(
     assert summary["reference_max_mae_c"] == pytest.approx(0.6)
     assert summary["published_min_mae_c"] == 0.0
     assert summary["reference_min_mae_c"] == pytest.approx(1.0)
+    # One day: bias is the signed error, RMSE its magnitude.
+    assert summary["published_max_bias_c"] == pytest.approx(1.0)
+    assert summary["reference_max_bias_c"] == pytest.approx(-0.6)
+    assert summary["reference_max_rmse_c"] == pytest.approx(0.6)
+    assert summary["published_min_bias_c"] == 0.0
+    assert summary["reference_min_bias_c"] == pytest.approx(-1.0)
 
 
 @pytest.mark.usefixtures("today")
@@ -338,3 +349,171 @@ async def test_the_job_is_a_noop_while_the_flag_is_off(
 
     monkeypatch.setattr(reference_settings, "OPEN_METEO_ENABLED", False)
     assert await jobs.fetch_reference_forecast({}) == 0
+
+
+@pytest.mark.usefixtures("today")
+async def test_bias_and_rmse_keep_the_sign_and_weight_large_misses(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    sources: Sources,  # noqa: F811
+) -> None:
+    d1, d2 = (TODAY - timedelta(days=n) for n in (1, 2))
+    sources.forecasts = [
+        _forecast(d1, "32", "24", True),
+        _forecast(d2, "30", "24", True),
+    ]
+    sources.observed = [_obs(d1, "30", "24", "2"), _obs(d2, "31", "24", "0")]
+    await service.score_recent(db_async, today=TODAY)
+    await _reference(db_async, d1, d1 - timedelta(days=1), "28.0", "24.0")
+    await _reference(db_async, d2, d2 - timedelta(days=1), "32.0", "24.0")
+    await db_async.commit()
+    org, owner, _ = await _org(db_async)
+    response = await async_client.get(URL, headers=headers_for(owner, org.id))
+    summary = response.json()["summary"]["reference"]
+    assert summary["max_compared_days"] == 2
+    # Ours: +2, -1. Reference: -2, +1. Opposite signs cancel in bias, not in MAE.
+    assert summary["published_max_bias_c"] == pytest.approx(0.5)
+    assert summary["reference_max_bias_c"] == pytest.approx(-0.5)
+    assert summary["published_max_mae_c"] == pytest.approx(1.5)
+    assert summary["published_max_rmse_c"] == pytest.approx(1.581)
+    assert summary["reference_max_rmse_c"] == pytest.approx(1.581)
+
+
+def _ecmwf_config(**extra: object) -> ReferenceConfig:
+    return ReferenceConfig(
+        _env_file=None, OPEN_METEO_ENABLED=True, ECMWF_ENABLED=True, **extra
+    )
+
+
+async def test_ecmwf_is_off_by_default() -> None:
+    assert ReferenceConfig(_env_file=None).ECMWF_ENABLED is False
+
+
+async def test_the_ecmwf_fetch_asks_for_the_ifs_model_and_nothing_else_changes() -> (
+    None
+):
+    client, seen = _client()
+    async with client:
+        await open_meteo.fetch_daily(
+            client, _ecmwf_config(), model=open_meteo.ECMWF_MODEL
+        )
+        await open_meteo.fetch_daily(client, _ecmwf_config())
+    assert dict(seen[0].url.params)["models"] == "ecmwf_ifs025"
+    assert "models" not in dict(seen[1].url.params)
+    assert seen[0].url.host == "api.open-meteo.com"
+    assert dict(seen[0].url.params)["latitude"] == "12.0042"
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        ReferenceConfig(_env_file=None, OPEN_METEO_ENABLED=True),
+        ReferenceConfig(_env_file=None, ECMWF_ENABLED=True),
+    ],
+)
+async def test_refresh_ecmwf_needs_both_flags(
+    db_async: AsyncSession, config: ReferenceConfig
+) -> None:
+    client, seen = _client()
+    async with client:
+        stored = await service.refresh_ecmwf(
+            db_async, today=ISSUED, config=config, client=client
+        )
+    assert stored == 0
+    assert seen == []
+    assert await _stored(db_async) == []
+
+
+async def test_refresh_ecmwf_stores_under_its_own_source_and_feed(
+    db_async: AsyncSession,
+) -> None:
+    client, seen = _client()
+    async with client:
+        stored = await service.refresh_ecmwf(
+            db_async, today=ISSUED, config=_ecmwf_config(), client=client
+        )
+    assert stored == 2
+    assert dict(seen[0].url.params)["models"] == "ecmwf_ifs025"
+    rows = await _stored(db_async)
+    assert {r.source for r in rows} == {"ecmwf-ifs025"}
+    fetch = (await db_async.execute(select(ReferenceFetch))).scalar_one()
+    assert fetch.feed == "ecmwf-ifs025"
+
+
+async def test_a_failed_ecmwf_fetch_raises_and_writes_nothing(
+    db_async: AsyncSession,
+) -> None:
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(503))
+    ) as bad:
+        with pytest.raises(open_meteo.ProviderError):
+            await service.refresh_ecmwf(
+                db_async, today=ISSUED, config=_ecmwf_config(), client=bad
+            )
+    assert await _stored(db_async) == []
+    assert (await db_async.execute(select(ReferenceFetch))).first() is None
+
+
+async def test_the_ecmwf_job_is_a_noop_while_its_flag_is_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.forecast_verification import jobs
+
+    monkeypatch.setattr(reference_settings, "OPEN_METEO_ENABLED", True)
+    monkeypatch.setattr(reference_settings, "ECMWF_ENABLED", False)
+    assert await jobs.fetch_ecmwf_reference_forecast({}) == 0
+
+
+@pytest.mark.usefixtures("today")
+async def test_the_read_shows_ecmwf_beside_open_meteo_and_ours(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    sources: Sources,  # noqa: F811
+) -> None:
+    d1, d2 = (TODAY - timedelta(days=n) for n in (1, 2))
+    sources.forecasts = [
+        _forecast(d1, "31", "24", True),
+        _forecast(d2, "31", "24", True),
+    ]
+    sources.observed = [_obs(d1, "30", "24", "2"), _obs(d2, "30", "24", "0")]
+    await service.score_recent(db_async, today=TODAY)
+    await _reference(db_async, d1, d1 - timedelta(days=1), "29.0", "24.0")
+    await _reference(
+        db_async, d1, d1 - timedelta(days=1), "30.4", "23.0", "ecmwf-ifs025"
+    )
+    # An older issue never stands in for the day-before issue.
+    await _reference(
+        db_async, d2, d2 - timedelta(days=2), "30.0", "24.0", "ecmwf-ifs025"
+    )
+    await db_async.commit()
+    org, owner, _ = await _org(db_async)
+    body = (await async_client.get(URL, headers=headers_for(owner, org.id))).json()
+    by_day = {d["day"]: d for d in body["days"]}
+    day = by_day[d1.isoformat()]
+    assert day["reference"]["source"] == "open-meteo"
+    assert day["reference"]["max_c"] == 29.0
+    assert day["ecmwf_reference"]["source"] == "ecmwf-ifs025"
+    assert day["ecmwf_reference"]["max_abs_error_c"] == pytest.approx(0.4)
+    assert day["ecmwf_reference"]["min_abs_error_c"] == pytest.approx(1.0)
+    assert by_day[d2.isoformat()]["ecmwf_reference"] is None
+    summary = body["summary"]
+    assert summary["ecmwf_reference"]["source"] == "ecmwf-ifs025"
+    assert summary["ecmwf_reference"]["max_compared_days"] == 1
+    assert summary["ecmwf_reference"]["reference_max_bias_c"] == pytest.approx(0.4)
+    assert summary["reference"]["reference_max_bias_c"] == pytest.approx(-1.0)
+
+
+@pytest.mark.usefixtures("today")
+async def test_without_ecmwf_the_new_fields_are_null(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    sources: Sources,  # noqa: F811
+) -> None:
+    day = TODAY - timedelta(days=1)
+    sources.forecasts = [_forecast(day, "31", "24", True)]
+    await service.score_recent(db_async, today=TODAY)
+    await db_async.commit()
+    org, owner, _ = await _org(db_async)
+    body = (await async_client.get(URL, headers=headers_for(owner, org.id))).json()
+    assert body["days"][0]["ecmwf_reference"] is None
+    assert body["summary"]["ecmwf_reference"] is None

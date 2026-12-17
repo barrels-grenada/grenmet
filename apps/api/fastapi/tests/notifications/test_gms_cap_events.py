@@ -20,7 +20,7 @@ from src.cap.service import (
     submit_alert,
 )
 from src.notifications import gms
-from src.notifications.models import Notification
+from src.notifications.models import Notification, NotificationSetting
 from tests.cap.test_cap_state_machine import _VALID_PAYLOAD_DICT
 from tests.factories import (
     assign_role,
@@ -213,3 +213,37 @@ async def test_a_warning_notice_opens_the_public_page_only_when_the_alert_is_pub
         else f"/cap/admin/{stored.id}"
     )
     assert told.link_path == expected
+
+
+async def test_tell_reaches_configured_roles_when_no_recipient_is_found(
+    db_async: AsyncSession,
+) -> None:
+    role, _ = await make_role_with_permission(db_async)
+    holder = await make_user(db_async)
+    await assign_role(
+        db_async,
+        user=holder,
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id=gms.organisation_id(),
+    )
+    db_async.add(
+        NotificationSetting(
+            organisation_id=gms.organisation_id(),
+            event_key=gms.FORECAST_OVERDUE,
+            recipient_roles=[role.name],
+        )
+    )
+    await db_async.commit()
+
+    told = await gms.tell(
+        db_async,
+        gms.FORECAST_OVERDUE,
+        set(),
+        {"product": "Land", "due": "06:00"},
+        link_path=None,
+    )
+    await db_async.commit()
+
+    assert told == 1
+    assert len(await _inbox(db_async, holder, gms.FORECAST_OVERDUE)) == 1

@@ -4,6 +4,7 @@ Service functions flush and never commit; the caller owns the transaction.
 """
 
 import logging
+import math
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
@@ -130,23 +131,65 @@ async def refresh_reference(
     issue and an earlier issue is never rewritten. Commits."""
     if not config.OPEN_METEO_ENABLED:
         return 0
+    return await _refresh(
+        session,
+        today=today,
+        config=config,
+        client=client,
+        source=open_meteo.SOURCE,
+        provider="open_meteo",
+        model=None,
+    )
+
+
+async def refresh_ecmwf(
+    session: AsyncSession,
+    *,
+    today: date,
+    config: ReferenceConfig = reference_settings,
+    client: httpx.AsyncClient | None = None,
+) -> int:
+    """Store ECMWF IFS's forecast (as served by Open-Meteo) the same way.
+
+    0 unless both ``ECMWF_ENABLED`` and ``OPEN_METEO_ENABLED`` are set. Commits."""
+    if not (config.ECMWF_ENABLED and config.OPEN_METEO_ENABLED):
+        return 0
+    return await _refresh(
+        session,
+        today=today,
+        config=config,
+        client=client,
+        source=open_meteo.ECMWF_SOURCE,
+        provider="ecmwf_ifs",
+        model=open_meteo.ECMWF_MODEL,
+    )
+
+
+async def _refresh(
+    session: AsyncSession,
+    *,
+    today: date,
+    config: ReferenceConfig,
+    client: httpx.AsyncClient | None,
+    source: str,
+    provider: str,
+    model: str | None,
+) -> int:
     # No external call inside an open transaction (#2596).
     await end_transaction(session)
     owned = client is None
     http = client or open_meteo.make_client(config)
     try:
         with provider_health.watch(
-            "open_meteo", "daily", errors=(open_meteo.ProviderError,)
+            provider, "daily", errors=(open_meteo.ProviderError,)
         ):
-            rows = await open_meteo.fetch_daily(http, config)
+            rows = await open_meteo.fetch_daily(http, config, model=model)
     finally:
         if owned:
             await http.aclose()
     fetched_at = utc_now()
     # Record the success first so a quiet window still reads as fresh.
-    marker = insert(ReferenceFetch).values(
-        feed=open_meteo.SOURCE, fetched_at=fetched_at
-    )
+    marker = insert(ReferenceFetch).values(feed=source, fetched_at=fetched_at)
     await session.execute(
         marker.on_conflict_do_update(
             index_elements=["feed"], set_={"fetched_at": marker.excluded.fetched_at}
@@ -155,7 +198,7 @@ async def refresh_reference(
     # Only days still ahead: today's own value is not a forecast made the day before.
     values = [
         {
-            "source": open_meteo.SOURCE,
+            "source": source,
             "station_id": MBIA_STATION,
             "issued_on": today,
             "fetched_at": fetched_at,
@@ -188,17 +231,31 @@ def _error(forecast: Decimal | None, observed: Decimal | None) -> float | None:
     return float(abs(forecast - observed))
 
 
+def _signed(forecast: Decimal | None, observed: Decimal | None) -> float | None:
+    """Forecast minus observed: positive means the forecast ran warm."""
+    if forecast is None or observed is None:
+        return None
+    return float(forecast - observed)
+
+
 def _mean(values: list[float]) -> float | None:
     return round(sum(values) / len(values), 3) if values else None
 
 
+def _rmse(values: list[float]) -> float | None:
+    if not values:
+        return None
+    return round(math.sqrt(sum(v * v for v in values) / len(values)), 3)
+
+
 def _reference_summary(
-    rows: list[DailyScore], reference: dict[date, ReferenceForecast]
+    rows: list[DailyScore], reference: dict[date, ReferenceForecast], source: str
 ) -> ReferenceSummary | None:
-    """Mean errors of both forecasts over the days where both have one."""
+    """Bias, MAE and RMSE of both forecasts over the days where both have one."""
     if not reference:
         return None
-    pairs: dict[str, tuple[list[float], list[float]]] = {
+    # Signed errors (forecast minus observed) per element: ours, then the reference.
+    errors: dict[str, tuple[list[float], list[float]]] = {
         "max": ([], []),
         "min": ([], []),
     }
@@ -207,21 +264,34 @@ def _reference_summary(
         if ref is None:
             continue
         for name, ours, theirs, seen in (
-            ("max", row.max_abs_error_c, ref.max_c, row.observed_max_c),
-            ("min", row.min_abs_error_c, ref.min_c, row.observed_min_c),
+            ("max", row.forecast_max_c, ref.max_c, row.observed_max_c),
+            ("min", row.forecast_min_c, ref.min_c, row.observed_min_c),
         ):
-            error = _error(theirs, seen)
-            if ours is not None and error is not None:
-                pairs[name][0].append(float(ours))
-                pairs[name][1].append(error)
+            ours_error = _signed(ours, seen)
+            their_error = _signed(theirs, seen)
+            if ours_error is not None and their_error is not None:
+                errors[name][0].append(ours_error)
+                errors[name][1].append(their_error)
+
+    def absolute(values: list[float]) -> list[float]:
+        return [abs(v) for v in values]
+
     return ReferenceSummary(
-        source=open_meteo.SOURCE,
-        max_compared_days=len(pairs["max"][0]),
-        published_max_mae_c=_mean(pairs["max"][0]),
-        reference_max_mae_c=_mean(pairs["max"][1]),
-        min_compared_days=len(pairs["min"][0]),
-        published_min_mae_c=_mean(pairs["min"][0]),
-        reference_min_mae_c=_mean(pairs["min"][1]),
+        source=source,
+        max_compared_days=len(errors["max"][0]),
+        published_max_mae_c=_mean(absolute(errors["max"][0])),
+        reference_max_mae_c=_mean(absolute(errors["max"][1])),
+        published_max_bias_c=_mean(errors["max"][0]),
+        reference_max_bias_c=_mean(errors["max"][1]),
+        published_max_rmse_c=_rmse(errors["max"][0]),
+        reference_max_rmse_c=_rmse(errors["max"][1]),
+        min_compared_days=len(errors["min"][0]),
+        published_min_mae_c=_mean(absolute(errors["min"][0])),
+        reference_min_mae_c=_mean(absolute(errors["min"][1])),
+        published_min_bias_c=_mean(errors["min"][0]),
+        reference_min_bias_c=_mean(errors["min"][1]),
+        published_min_rmse_c=_rmse(errors["min"][0]),
+        reference_min_rmse_c=_rmse(errors["min"][1]),
     )
 
 
@@ -265,19 +335,23 @@ async def verification(
     # The reference issued the Grenada day before its target: the same lead as the
     # published evening outlook. A later issue never stands in for it.
     one_day = timedelta(days=1)
-    reference = {
-        row.day: row
-        for row in (
-            await session.execute(
-                select(ReferenceForecast).where(
-                    ReferenceForecast.source == open_meteo.SOURCE,
-                    ReferenceForecast.station_id == MBIA_STATION,
-                    ReferenceForecast.day.between(start, end),
-                )
-            )
-        ).scalars()
-        if row.issued_on == row.day - one_day
+    by_source: dict[str, dict[date, ReferenceForecast]] = {
+        open_meteo.SOURCE: {},
+        open_meteo.ECMWF_SOURCE: {},
     }
+    for row in (
+        await session.execute(
+            select(ReferenceForecast).where(
+                ReferenceForecast.source.in_(list(by_source)),
+                ReferenceForecast.station_id == MBIA_STATION,
+                ReferenceForecast.day.between(start, end),
+            )
+        )
+    ).scalars():
+        if row.issued_on == row.day - one_day:
+            by_source[row.source][row.day] = row
+    reference = by_source[open_meteo.SOURCE]
+    ecmwf = by_source[open_meteo.ECMWF_SOURCE]
     listed = [
         VerificationDay(
             day=row.day,
@@ -293,6 +367,7 @@ async def verification(
             min_abs_error_c=_float(row.min_abs_error_c),
             rain_outcome=RainOutcome(row.rain_outcome) if row.rain_outcome else None,
             reference=_reference_day(row, reference.get(row.day)),
+            ecmwf_reference=_reference_day(row, ecmwf.get(row.day)),
         )
         for row in rows
     ]
@@ -333,7 +408,8 @@ async def verification(
         hit_rate=_rounded(scoring.hit_rate(counts)),
         false_alarm_ratio=_rounded(scoring.false_alarm_ratio(counts)),
         csi=_rounded(scoring.csi(counts)),
-        reference=_reference_summary(rows, reference),
+        reference=_reference_summary(rows, reference, open_meteo.SOURCE),
+        ecmwf_reference=_reference_summary(rows, ecmwf, open_meteo.ECMWF_SOURCE),
     )
     return ForecastVerification(
         station_id=MBIA_STATION,

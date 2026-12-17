@@ -60,3 +60,18 @@ async def test_without_grade_access_the_key_is_not_enough(
         f"{BASE}/pulls", headers=holder, json={"families": ["marine"]}
     )
     assert refused.status_code == 403
+
+
+async def test_without_grade_access_the_point_key_is_not_enough(
+    async_client, db_async, guidance_databases, monkeypatch
+):
+    assert guidance_databases is not None
+
+    async def nothing(*_args):
+        return []
+
+    monkeypatch.setattr(product_access, "allowed_kinds", nothing)
+    holder = await _headers(db_async, "nhc.points.sample")
+    body = {"edition_id": str(uuid4()), "latitude": 12.1, "longitude": -61.7}
+    refused = await async_client.post(f"{BASE}/points", headers=holder, json=body)
+    assert refused.status_code == 403

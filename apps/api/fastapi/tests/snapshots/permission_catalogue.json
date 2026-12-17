@@ -3182,6 +3182,17 @@
         "events.ops.till"
       ]
     },
+    "gms-forecast-author": {
+      "description": "GMS forecast author: drafts, publishes and withdraws weather products, starts tropical systems and runs NHC pulls and point sampling (grade access is also needed)",
+      "keys": [
+        "nhc.points.sample",
+        "nhc.pulls.create",
+        "wxproducts.products.draft",
+        "wxproducts.products.publish",
+        "wxproducts.products.withdraw",
+        "wxproducts.systems.create"
+      ]
+    },
     "gms-lead": {
       "description": "GMS lead: edits the hazard library and impact-based matrix and approves alerts and library versions",
       "keys": [

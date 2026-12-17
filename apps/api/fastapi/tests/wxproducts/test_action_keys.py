@@ -16,17 +16,33 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import Connection, select, text
+from sqlalchemy import Connection, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from src.auth.config import auth_settings
-from src.auth.models import Permission, Role, RolePermissionLink
-from src.auth.permissions import ALL_PERMISSION_KEYS, DEFAULT_ROLES, LATE_BUNDLE_KEYS
+from src.auth.models import (
+    Permission,
+    Role,
+    RolePermissionLink,
+    User,
+    UserRoleAssignment,
+    UserRoleLink,
+)
+from src.auth.permissions import (
+    ALL_PERMISSION_KEYS,
+    DEFAULT_ROLES,
+    LATE_BUNDLE_KEYS,
+    seed_permissions_and_roles_async,
+)
+from src.auth.policy import require_permission
 from src.auth.utils import create_access_token
 from src.baseline import product_access
+from src.hr.models import Department, EmploymentRecord, Grade, Organisation
+from src.staff.models import StaffCredential
+from src.utils.timezones import local_today
 from src.wxproducts.dependencies import PRODUCT_ACTION_KEYS, SYSTEM_CREATE_KEY
 from tests.factories import (
-    assign_role,
     make_role_with_permission,
     make_user,
 )
@@ -227,6 +243,12 @@ def _upgrade(connection: Connection, migration: ModuleType) -> None:
         migration.upgrade()
 
 
+def _downgrade(connection: Connection, migration: ModuleType) -> None:
+    context = MigrationContext.configure(connection)
+    with Operations.context(context):
+        migration.downgrade()
+
+
 async def _held(db: AsyncSession, role_id: uuid.UUID) -> set[str]:
     rows = await db.execute(
         select(Permission.key)
@@ -236,39 +258,57 @@ async def _held(db: AsyncSession, role_id: uuid.UUID) -> set[str]:
     return set(rows.scalars())
 
 
-async def _employ(db: AsyncSession, grade_id: str, role: Role, department: str):
-    """A GMS employee at ``grade_id`` who holds ``role``."""
-    from src.hr.models import EmploymentRecord
+async def _role_id(db: AsyncSession, name: str) -> uuid.UUID:
+    return (await db.execute(select(Role.id).where(Role.name == name))).scalar_one()
 
-    user = await make_user(db)
+
+async def _holders(db: AsyncSession, role_id: uuid.UUID) -> tuple[set, set]:
+    links = await db.execute(
+        select(UserRoleLink.user_id).where(UserRoleLink.role_id == role_id)
+    )
+    assigned = await db.execute(
+        select(UserRoleAssignment.user_id).where(UserRoleAssignment.role_id == role_id)
+    )
+    return set(links.scalars()), set(assigned.scalars())
+
+
+async def _employ(
+    db: AsyncSession,
+    grade_id: str,
+    *,
+    ended: bool = False,
+    credential: bool = True,
+    superuser: bool = False,
+    link_to: Role | None = None,
+) -> uuid.UUID:
+    """A GMS employee at ``grade_id``; returns the account id."""
+    user = await make_user(db, superuser=superuser)
+    user_id = user.id
     db.add(
         EmploymentRecord(
             organisation_id="gaa",
-            user_id=user.id,
-            department_id=department,
+            user_id=user_id,
+            department_id="gms",
             grade_id=grade_id,
             employee_number=f"E-{uuid.uuid4().hex[:8]}",
+            end_date=local_today() - timedelta(days=1) if ended else None,
         )
     )
+    if credential:
+        db.add(StaffCredential(user_id=user_id, department_id="gms", grade_id=grade_id))
+    if link_to is not None:
+        user.roles = [link_to]
     await db.commit()
-    await assign_role(db, user=user, role=role)
-    return user
+    return user_id
 
 
-async def test_everyone_who_passes_the_grade_policy_keeps_their_abilities(
-    db_async: AsyncSession, migration: ModuleType
-) -> None:
-    from sqlalchemy import func
-
-    from src.auth.permissions import seed_permissions_and_roles_async
-    from src.hr.models import Department, Grade, Organisation
-
+@pytest.fixture
+async def gms_grades(db_async: AsyncSession) -> None:
     await seed_permissions_and_roles_async(db_async)
     if await db_async.get(Organisation, "gaa") is None:
         db_async.add(Organisation(id="gaa", code="GAA", name="GAA"))
     await db_async.flush()
-    gms = await db_async.get(Department, "gms")
-    if gms is None:
+    if await db_async.get(Department, "gms") is None:
         db_async.add(
             Department(id="gms", organisation_id="gaa", code="gms", name="GMS")
         )
@@ -285,7 +325,7 @@ async def test_everyone_who_passes_the_grade_policy_keeps_their_abilities(
             )
     await db_async.commit()
     # The policy lets TEST_SENIOR author marine; kinds with no saved row use the
-    # default grades.
+    # default grades, which do not include either test grade.
     await db_async.execute(text("DELETE FROM product_access_policy"))
     await db_async.execute(
         text(
@@ -296,28 +336,70 @@ async def test_everyone_who_passes_the_grade_policy_keeps_their_abilities(
     )
     await db_async.commit()
 
-    allowed_role, _ = await make_role_with_permission(db_async, "calendar.view")
-    cadet_role, _ = await make_role_with_permission(db_async, "calendar.view")
-    unheld_role, _ = await make_role_with_permission(db_async, "calendar.view")
-    allowed_id, cadet_id, unheld_id = allowed_role.id, cadet_role.id, unheld_role.id
-    await _employ(db_async, "TEST_SENIOR", allowed_role, "gms")
-    await _employ(db_async, "TEST_CADET", cadet_role, "gms")
 
-    await (await db_async.connection()).run_sync(_upgrade, migration)
+async def test_the_forecast_author_role_is_assigned_to_exactly_todays_authors(
+    db_async: AsyncSession, migration: ModuleType, gms_grades: None
+) -> None:
+    assert gms_grades is None
+    staff_id = await _role_id(db_async, "staff")
+    staff_before = await _held(db_async, staff_id)
+    plain_role, _ = await make_role_with_permission(db_async, "calendar.view")
+    plain_only = await _employ(db_async, "TEST_SENIOR", link_to=plain_role)
+    nothing_at_all = await _employ(db_async, "TEST_SENIOR")
+    ended = await _employ(db_async, "TEST_SENIOR", ended=True)
+    cadet = await _employ(db_async, "TEST_CADET")
+    no_credential = await _employ(db_async, "TEST_SENIOR", credential=False)
+    superuser = await _employ(db_async, "TEST_SENIOR", superuser=True)
+
+    connection = await db_async.connection()
+    await connection.run_sync(_upgrade, migration)
     db_async.expire_all()
 
-    assert await _held(db_async, allowed_id) == {"calendar.view", *ACTION_KEYS}
-    # Someone who could not author before gains nothing, and no role is created.
-    assert await _held(db_async, cadet_id) == {"calendar.view"}
-    assert await _held(db_async, unheld_id) == {"calendar.view"}
+    author_id = await _role_id(db_async, "gms-forecast-author")
+    assert await _held(db_async, author_id) == set(ACTION_KEYS)
+    links, assigned = await _holders(db_async, author_id)
+    # Authors with only plain links, or no assignment at all, keep their abilities.
+    assert links == assigned == {plain_only, nothing_at_all}
+    for refused in (ended, cadet, no_credential, superuser):
+        assert refused not in links | assigned
+    # Nothing shared or default gains a key.
+    assert await _held(db_async, staff_id) == staff_before
+    assert not set(ACTION_KEYS) & staff_before
+    assert set(ACTION_KEYS) <= await _held(
+        db_async, await _role_id(db_async, "gms-lead")
+    )
 
-    # Re-running changes nothing.
-    await (await db_async.connection()).run_sync(_upgrade, migration)
+    # A re-run changes nothing.
+    await connection.run_sync(_upgrade, migration)
     db_async.expire_all()
-    assert await _held(db_async, allowed_id) == {"calendar.view", *ACTION_KEYS}
+    assert await _holders(db_async, author_id) == (links, assigned)
     count = await db_async.scalar(
         select(func.count())
         .select_from(Permission)
         .where(Permission.key.in_(ACTION_KEYS))
     )
     assert count == len(ACTION_KEYS)
+
+    # Downgrade removes the role and everything it granted.
+    await connection.run_sync(_downgrade, migration)
+    db_async.expire_all()
+    assert (
+        await db_async.execute(select(Role).where(Role.name == "gms-forecast-author"))
+    ).first() is None
+    assert await _held(db_async, staff_id) == staff_before
+
+
+async def test_an_author_given_the_role_passes_the_key_check(
+    db_async: AsyncSession, migration: ModuleType, gms_grades: None
+) -> None:
+    assert gms_grades is None
+    author = await _employ(db_async, "TEST_SENIOR")
+    connection = await db_async.connection()
+    await connection.run_sync(_upgrade, migration)
+    db_async.expire_all()
+    user = await db_async.get(User, author, options=[selectinload(User.roles)])
+    assert user is not None
+    for role in user.roles:
+        await db_async.refresh(role, attribute_names=["permissions"])
+    for key in ACTION_KEYS:
+        require_permission(current_user=user, permission_key=key)

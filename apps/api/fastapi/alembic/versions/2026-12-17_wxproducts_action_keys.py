@@ -2,12 +2,15 @@
 
 Drafting, publishing and withdrawing a product, starting a tropical system and the
 two NHC operator actions were gated only by the grade policy (``product_access``).
-They now also need their own key; the grade policy stays required. So nobody loses
-access, each new key is copied to every role held by anyone who passes the grade
-policy today (a superuser holds every key implicitly). The grade policy still gates
-every route, so a role that gains a key by this copy lets nobody author who could
-not before. Role seeding never adds a key to a role that already exists, hence this
-data migration. Additive; re-running is harmless.
+They now also need their own key; the grade policy stays required.
+
+So nobody loses access, the keys go to a dedicated role, ``gms-forecast-author``,
+assigned (organisation-wide, with a plain ``user_role`` link) to exactly the people
+who may author today: an active account with a live staff credential and live GMS
+employment at a grade that some product kind lets author. No ``staff`` or other
+shared role is touched, and a person whose employment has ended gets nothing.
+Superusers hold every key implicitly. Role seeding never adds a key to a role that
+already exists, hence this data migration. Additive; re-running is harmless.
 
 Revision ID: wxproductactions20261217
 Revises: earthquake20261231
@@ -15,6 +18,8 @@ Revises: earthquake20261231
 
 import json
 import uuid
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import sqlalchemy as sa
 
@@ -57,6 +62,11 @@ NEW_KEYS = (
 PRODUCT_KIND_COUNT = 16
 DEFAULT_GRADES = ("GMS_MANAGER", "GMS_ASSISTANT_MANAGER", "GMS_SENIOR_TECH")
 GMS_DEPARTMENT_IDS = ("gms", "meteorological_department")
+ROLE_NAME = "gms-forecast-author"
+ROLE_DESCRIPTION = (
+    "GMS forecast author: drafts, publishes and withdraws weather products, starts "
+    "tropical systems and runs NHC pulls and point sampling (grade access is also needed)"
+)
 
 
 def _policy_grades(connection: sa.Connection) -> list[str]:
@@ -97,35 +107,136 @@ def upgrade() -> None:
                 description=description,
             )
         )
+    op.execute(
+        sa.text(
+            """
+            INSERT INTO role (id, name, description, created_at, updated_at)
+            VALUES (CAST(:id AS uuid), :name, :description, NOW(), NOW())
+            ON CONFLICT (name) DO NOTHING
+            """
+        ).bindparams(id=str(uuid.uuid4()), name=ROLE_NAME, description=ROLE_DESCRIPTION)
+    )
+    op.execute(
+        sa.text(
+            """
+            INSERT INTO role_permission (role_id, permission_id)
+            SELECT role.id, permission.id FROM role, permission
+            WHERE role.name = :name AND permission.key = ANY(:keys)
+            ON CONFLICT DO NOTHING
+            """
+        ).bindparams(
+            sa.bindparam("name", ROLE_NAME),
+            sa.bindparam("keys", [key for key, _ in NEW_KEYS]),
+        )
+    )
+    # gms-lead holds every key, as in DEFAULT_ROLES.
+    op.execute(
+        sa.text(
+            """
+            INSERT INTO role_permission (role_id, permission_id)
+            SELECT role.id, permission.id FROM role, permission
+            WHERE role.name = 'gms-lead' AND permission.key = ANY(:keys)
+            ON CONFLICT DO NOTHING
+            """
+        ).bindparams(sa.bindparam("keys", [key for key, _ in NEW_KEYS]))
+    )
     grades = _policy_grades(connection)
     if not grades:
         return
-    # A superset of today's authors: any account with an employment record in a GMS
-    # department at a listed grade, whatever its status. The grade policy still gates
-    # each route, so a wider copy of the key adds no access.
-    for key, _description in NEW_KEYS:
-        op.execute(
-            sa.text(
-                """
-                INSERT INTO role_permission (role_id, permission_id)
-                SELECT DISTINCT assignment.role_id, new_permission.id
-                FROM user_role_assignment AS assignment
-                JOIN hr.employment_record AS employment
-                    ON employment.user_id = assignment.user_id
-                JOIN permission AS new_permission ON new_permission.key = :key
-                WHERE employment.department_id = ANY(:departments)
-                    AND employment.grade_id = ANY(:grades)
-                ON CONFLICT DO NOTHING
-                """
-            ).bindparams(
-                sa.bindparam("key", key),
-                sa.bindparam("departments", list(GMS_DEPARTMENT_IDS)),
-                sa.bindparam("grades", grades),
+    today = datetime.now(ZoneInfo("America/Grenada")).date()
+    # The same rule as ``product_access.allowed_kinds`` for a non-superuser.
+    params = {
+        "name": ROLE_NAME,
+        "departments": list(GMS_DEPARTMENT_IDS),
+        "grades": grades,
+        "today": today,
+    }
+    connection.execute(
+        sa.text(
+            """
+            CREATE TEMPORARY TABLE wx_authors ON COMMIT DROP AS
+            SELECT DISTINCT employment.user_id, employment.organisation_id
+            FROM hr.employment_record AS employment
+            JOIN "user" AS account ON account.id = employment.user_id
+            JOIN staff_credential AS credential ON credential.user_id = account.id
+            JOIN hr.grade AS grade ON grade.id = employment.grade_id
+                AND grade.department_id = employment.department_id
+            WHERE account.is_active
+                AND NOT account.registration_pending
+                AND NOT account.is_superuser
+                AND credential.revoked_at IS NULL
+                AND employment.status = 'ACTIVE'
+                AND (employment.end_date IS NULL OR employment.end_date >= :today)
+                AND employment.department_id = ANY(:departments)
+                AND grade.is_active
+                AND grade.id = ANY(:grades)
+            """
+        ),
+        params,
+    )
+    connection.execute(
+        sa.text(
+            """
+            INSERT INTO user_role (user_id, role_id)
+            SELECT qualifier.user_id, role.id
+            FROM wx_authors AS qualifier
+            JOIN role ON role.name = :name
+            ON CONFLICT DO NOTHING
+            """
+        ),
+        {"name": ROLE_NAME},
+    )
+    connection.execute(
+        sa.text(
+            """
+            INSERT INTO user_role_assignment (
+                id, organisation_id, user_id, role_id, scope,
+                effective_from, created_at, updated_at
             )
-        )
+            SELECT gen_random_uuid(), qualifier.organisation_id, qualifier.user_id,
+                role.id, 'ALL', NOW(), NOW(), NOW()
+            FROM wx_authors AS qualifier
+            JOIN role ON role.name = :name
+            WHERE NOT EXISTS (
+                SELECT 1 FROM user_role_assignment AS held
+                WHERE held.user_id = qualifier.user_id AND held.role_id = role.id
+                    AND held.organisation_id = qualifier.organisation_id
+            )
+            """
+        ),
+        {"name": ROLE_NAME},
+    )
+    connection.execute(sa.text("DROP TABLE wx_authors"))
 
 
 def downgrade() -> None:
+    op.execute(
+        sa.text(
+            """
+            DELETE FROM user_role_assignment
+            WHERE role_id IN (SELECT id FROM role WHERE name = :name)
+            """
+        ).bindparams(name=ROLE_NAME)
+    )
+    op.execute(
+        sa.text(
+            """
+            DELETE FROM user_role
+            WHERE role_id IN (SELECT id FROM role WHERE name = :name)
+            """
+        ).bindparams(name=ROLE_NAME)
+    )
+    op.execute(
+        sa.text(
+            """
+            DELETE FROM role_permission
+            WHERE role_id IN (SELECT id FROM role WHERE name = :name)
+            """
+        ).bindparams(name=ROLE_NAME)
+    )
+    op.execute(
+        sa.text("DELETE FROM role WHERE name = :name").bindparams(name=ROLE_NAME)
+    )
     for key, _description in NEW_KEYS:
         op.execute(
             sa.text(

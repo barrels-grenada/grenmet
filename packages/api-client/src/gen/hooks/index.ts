@@ -2199,6 +2199,18 @@ export {
   eregisterListObservationSendsQueryOptions,
   useEregisterListObservationSends,
 } from "./useEregisterListObservationSends.js";
+export type { EregisterListQcFlagsQueryKey } from "./useEregisterListQcFlags.js";
+export {
+  eregisterListQcFlagsQueryKey,
+  eregisterListQcFlagsQueryOptions,
+  useEregisterListQcFlags,
+} from "./useEregisterListQcFlags.js";
+export type { EregisterListQcLimitsQueryKey } from "./useEregisterListQcLimits.js";
+export {
+  eregisterListQcLimitsQueryKey,
+  eregisterListQcLimitsQueryOptions,
+  useEregisterListQcLimits,
+} from "./useEregisterListQcLimits.js";
 export type { EregisterListRegisterObservationsQueryKey } from "./useEregisterListRegisterObservations.js";
 export {
   eregisterListRegisterObservationsQueryKey,
@@ -2233,6 +2245,11 @@ export {
   eregisterPublishRegisterObservationMutationOptions,
   useEregisterPublishRegisterObservation,
 } from "./useEregisterPublishRegisterObservation.js";
+export {
+  eregisterPutQcLimitsMutationKey,
+  eregisterPutQcLimitsMutationOptions,
+  useEregisterPutQcLimits,
+} from "./useEregisterPutQcLimits.js";
 export {
   eregisterPutStationSettingsMutationKey,
   eregisterPutStationSettingsMutationOptions,

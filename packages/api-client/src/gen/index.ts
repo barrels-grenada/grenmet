@@ -420,12 +420,15 @@ export { eregisterGetStationSettings } from "./clients/eregisterGetStationSettin
 export { eregisterGetWmoDeliveries } from "./clients/eregisterGetWmoDeliveries.js";
 export { eregisterListAwcCrosscheck } from "./clients/eregisterListAwcCrosscheck.js";
 export { eregisterListObservationSends } from "./clients/eregisterListObservationSends.js";
+export { eregisterListQcFlags } from "./clients/eregisterListQcFlags.js";
+export { eregisterListQcLimits } from "./clients/eregisterListQcLimits.js";
 export { eregisterListRegisterObservations } from "./clients/eregisterListRegisterObservations.js";
 export { eregisterListRegistryStations } from "./clients/eregisterListRegistryStations.js";
 export { eregisterOverrideRegisterObservationBufr } from "./clients/eregisterOverrideRegisterObservationBufr.js";
 export { eregisterPublicCurrentConditions } from "./clients/eregisterPublicCurrentConditions.js";
 export { eregisterPublicMonthSummary } from "./clients/eregisterPublicMonthSummary.js";
 export { eregisterPublishRegisterObservation } from "./clients/eregisterPublishRegisterObservation.js";
+export { eregisterPutQcLimits } from "./clients/eregisterPutQcLimits.js";
 export { eregisterPutStationSettings } from "./clients/eregisterPutStationSettings.js";
 export { eregisterRejectRegisterObservation } from "./clients/eregisterRejectRegisterObservation.js";
 export { eregisterReopenRegisterObservation } from "./clients/eregisterReopenRegisterObservation.js";
@@ -3306,6 +3309,18 @@ export {
   eregisterListObservationSendsQueryOptions,
   useEregisterListObservationSends,
 } from "./hooks/useEregisterListObservationSends.js";
+export type { EregisterListQcFlagsQueryKey } from "./hooks/useEregisterListQcFlags.js";
+export {
+  eregisterListQcFlagsQueryKey,
+  eregisterListQcFlagsQueryOptions,
+  useEregisterListQcFlags,
+} from "./hooks/useEregisterListQcFlags.js";
+export type { EregisterListQcLimitsQueryKey } from "./hooks/useEregisterListQcLimits.js";
+export {
+  eregisterListQcLimitsQueryKey,
+  eregisterListQcLimitsQueryOptions,
+  useEregisterListQcLimits,
+} from "./hooks/useEregisterListQcLimits.js";
 export type { EregisterListRegisterObservationsQueryKey } from "./hooks/useEregisterListRegisterObservations.js";
 export {
   eregisterListRegisterObservationsQueryKey,
@@ -3340,6 +3355,11 @@ export {
   eregisterPublishRegisterObservationMutationOptions,
   useEregisterPublishRegisterObservation,
 } from "./hooks/useEregisterPublishRegisterObservation.js";
+export {
+  eregisterPutQcLimitsMutationKey,
+  eregisterPutQcLimitsMutationOptions,
+  useEregisterPutQcLimits,
+} from "./hooks/useEregisterPutQcLimits.js";
 export {
   eregisterPutStationSettingsMutationKey,
   eregisterPutStationSettingsMutationOptions,
@@ -8365,6 +8385,11 @@ export type { PushSubscribeRequest } from "./models/PushSubscribeRequest.js";
 export type { PushUnsubscribeRequest } from "./models/PushUnsubscribeRequest.js";
 export type { QcDecisionBody } from "./models/QcDecisionBody.js";
 export type { QcDecisionRequest } from "./models/QcDecisionRequest.js";
+export type { QcFlaggedList } from "./models/QcFlaggedList.js";
+export type { QcFlaggedObservation } from "./models/QcFlaggedObservation.js";
+export type { QcLimitsList } from "./models/QcLimitsList.js";
+export type { QcLimitsRead } from "./models/QcLimitsRead.js";
+export type { QcLimitsUpdate } from "./models/QcLimitsUpdate.js";
 export type { QmsMetric } from "./models/QmsMetric.js";
 export type { QmsMetricPropertiesStatusEnum } from "./models/QmsMetricPropertiesStatusEnum.js";
 export { qmsMetricPropertiesStatusEnum } from "./models/QmsMetricPropertiesStatusEnum.js";
@@ -14641,6 +14666,28 @@ export {
   eregisterListObservationSendsStatus422Schema,
 } from "./zod/eregisterListObservationSendsSchema.js";
 export {
+  eregisterListQcFlagsErrorSchema,
+  eregisterListQcFlagsQueryElementSchema,
+  eregisterListQcFlagsQueryLimitSchema,
+  eregisterListQcFlagsQuerySchema,
+  eregisterListQcFlagsQueryStationIdSchema,
+  eregisterListQcFlagsResponseSchema,
+  eregisterListQcFlagsStatus200Schema,
+  eregisterListQcFlagsStatus401Schema,
+  eregisterListQcFlagsStatus403Schema,
+  eregisterListQcFlagsStatus422Schema,
+} from "./zod/eregisterListQcFlagsSchema.js";
+export {
+  eregisterListQcLimitsErrorSchema,
+  eregisterListQcLimitsQuerySchema,
+  eregisterListQcLimitsQueryStationIdSchema,
+  eregisterListQcLimitsResponseSchema,
+  eregisterListQcLimitsStatus200Schema,
+  eregisterListQcLimitsStatus401Schema,
+  eregisterListQcLimitsStatus403Schema,
+  eregisterListQcLimitsStatus422Schema,
+} from "./zod/eregisterListQcLimitsSchema.js";
+export {
   eregisterListRegisterObservationsErrorSchema,
   eregisterListRegisterObservationsQueryKindSchema,
   eregisterListRegisterObservationsQueryLimitSchema,
@@ -14711,6 +14758,18 @@ export {
   eregisterPublishRegisterObservationStatus409Schema,
   eregisterPublishRegisterObservationStatus422Schema,
 } from "./zod/eregisterPublishRegisterObservationSchema.js";
+export {
+  eregisterPutQcLimitsBodySchema,
+  eregisterPutQcLimitsErrorSchema,
+  eregisterPutQcLimitsPathElementSchema,
+  eregisterPutQcLimitsPathSchema,
+  eregisterPutQcLimitsResponseSchema,
+  eregisterPutQcLimitsStatus200Schema,
+  eregisterPutQcLimitsStatus401Schema,
+  eregisterPutQcLimitsStatus403Schema,
+  eregisterPutQcLimitsStatus404Schema,
+  eregisterPutQcLimitsStatus422Schema,
+} from "./zod/eregisterPutQcLimitsSchema.js";
 export {
   eregisterPutStationSettingsBodySchema,
   eregisterPutStationSettingsErrorSchema,
@@ -21319,6 +21378,11 @@ export {
 } from "./zod/pushVapidPublicKeySchema.js";
 export { qcDecisionBodySchema } from "./zod/qcDecisionBodySchema.js";
 export { qcDecisionRequestSchema } from "./zod/qcDecisionRequestSchema.js";
+export { qcFlaggedListSchema } from "./zod/qcFlaggedListSchema.js";
+export { qcFlaggedObservationSchema } from "./zod/qcFlaggedObservationSchema.js";
+export { qcLimitsListSchema } from "./zod/qcLimitsListSchema.js";
+export { qcLimitsReadSchema } from "./zod/qcLimitsReadSchema.js";
+export { qcLimitsUpdateSchema } from "./zod/qcLimitsUpdateSchema.js";
 export { qmsMetricPropertiesStatusEnumSchema } from "./zod/qmsMetricPropertiesStatusEnumSchema.js";
 export { qmsMetricPropertiesUnitEnumSchema } from "./zod/qmsMetricPropertiesUnitEnumSchema.js";
 export { qmsMetricSchema } from "./zod/qmsMetricSchema.js";

@@ -116,6 +116,7 @@ export default async function OrganisationHomePage({
             ["forms", "HR forms"],
             ["reports", "HR reports"],
             ["training", "Training records"],
+            ["terminal", "Terminal punches"],
           ].map(([path, label]) => (
             <li key={path}>
               <Link

@@ -2281,7 +2281,7 @@
           "users"
         ],
         "summary": "Update user by ID",
-        "description": "Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names, except that reactivating an account that holds a console role or is a superuser needs a real step-up too. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+        "description": "Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
         "operationId": "authUpdateUser",
         "security": [
           {
@@ -87481,7 +87481,7 @@
           "staff-setup"
         ],
         "summary": "Configure authored product grade access",
-        "description": "Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6).",
+        "description": "Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the console or GMS portal session).",
         "operationId": "hrUpdateProductPolicy",
         "security": [
           {
@@ -87953,7 +87953,7 @@
           "governance"
         ],
         "summary": "Record access review",
-        "description": "Retain or revoke one assignment with a reason and immutable snapshot. Needs the auth.access_reviews.decide key (a superuser holds it). Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6, but never for a console role); retaining does not.",
+        "description": "Retain or revoke one assignment with a reason and immutable snapshot. Needs the auth.access_reviews.decide key (a superuser holds it). Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; admin console session only, a GMS portal session is refused); retaining does not.",
         "operationId": "authRecordAccessReview",
         "security": [
           {

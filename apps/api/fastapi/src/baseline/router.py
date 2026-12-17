@@ -418,7 +418,7 @@ async def read_product_policies(
         },
     },
     summary="Configure authored product grade access",
-    description="Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6).",
+    description="Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the console or GMS portal session).",
 )
 async def update_product_policy(
     *,
@@ -428,8 +428,7 @@ async def update_product_policy(
     kind: str,
     body: ProductAccessInput,
 ) -> ProductAccessPublic:
-    # Who may open a product is access configuration (ADR-0070 section 3); the GMS
-    # portal's own session keeps its temporary exemption (#2274).
+    # Who may open a product is access configuration (ADR-0070 section 3).
     await step_up.require_step_up_on_console(session, current_user, token)
     return await product_access.save_policy(session, current_user, kind, body)
 

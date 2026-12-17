@@ -253,9 +253,7 @@ async def _require_revoke_step_up(
         # ``require_step_up_on_console`` skips anyone who is not a superuser, so a
         # holder of the decide key would revoke with no step-up at all (#3424 B3).
         await step_up.require_step_up(session, actor, token)
-    await step_up.require_step_up_on_console(
-        session, actor, token, allow_gms_portal=False
-    )
+    await step_up.require_step_up_on_console(session, actor, token, console_only=True)
 
 
 async def review(

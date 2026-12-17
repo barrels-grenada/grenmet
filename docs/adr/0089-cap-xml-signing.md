@@ -1,4 +1,4 @@
-# ADR-0088: CAP XML signing: what is built, what is missing, next slice
+# ADR-0089: CAP XML signing: what is built, what is missing, next slice
 
 **Owner:** Barrels Grenada engineering (GMS owns the certificate and the warning policy)
 **Last updated:** 2026-12-17

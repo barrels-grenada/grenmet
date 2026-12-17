@@ -39,6 +39,7 @@ export function SectorCheckboxes({
               key={key}
             >
               <Checkbox
+                aria-label={label}
                 checked={value.includes(key)}
                 id={boxId}
                 onCheckedChange={(checked) => toggle(key, checked === true)}

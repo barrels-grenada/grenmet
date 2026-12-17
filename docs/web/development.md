@@ -170,6 +170,8 @@ in production mode (`next start`) and runs its Playwright suite:
 | cap | `e2e/desk-cache.spec.ts` | Desk and sign-in responses are never cached; the desk proxy refuses what is outside its allow-list. |
 | gaa-admin | `e2e/auth-redirect.spec.ts` | A signed-out visit goes to sign-in and keeps its path. |
 | gaa-admin | `e2e/eregister-wis2.signed-in.spec.ts` | An observer keys and approves a SYNOP in the eRegister; the file that reaches the stand-in wis2box drop has the dataset topic, station 78958, the observation hour and the keyed values; the register's send is `sent`. |
+| cap | `e2e/desk-a11y.spec.ts` | Every signed-in desk page has no serious or critical axe (WCAG 2.1 A/AA) violation (#3190). Read-only; not `@smoke`, so it runs on `dev` and release runs. |
+| gaa-admin | `e2e/a11y.signed-in.spec.ts` | The same axe check on signed-in GMS portal pages (dashboard, users, roles, weather products, quality limits, HR) in light and dark (#3190). Shared helper: `tests/kit/axe.ts`. |
 | gms | `e2e/smoke.spec.ts` | The public pages render; missing pages answer 404 from the server. |
 
 Not covered: a booking that takes a deposit. The emailed booking code exists only

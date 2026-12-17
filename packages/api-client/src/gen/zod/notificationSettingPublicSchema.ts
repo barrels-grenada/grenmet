@@ -51,10 +51,6 @@ export const notificationSettingPublicSchema = z.object({
    */
   default_roles: z.array(z.string()),
   /**
-   * Urgent
-   */
-  urgent: z.boolean(),
-  /**
    * Title Template
    */
   title_template: z.string(),
@@ -79,4 +75,8 @@ export const notificationSettingPublicSchema = z.object({
    * Customised
    */
   customised: z.boolean(),
+  /**
+   * Snoozable
+   */
+  snoozable: z.boolean(),
 });

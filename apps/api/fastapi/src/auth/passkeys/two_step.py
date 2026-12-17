@@ -83,6 +83,7 @@ SECOND_STEP_PURPOSE = "passkey_2nd"
 STEP_UP_CEREMONY_PURPOSE = "passkey_step"
 STEP_UP_REQUEST_MINUTES = 5
 STEP_UP_APP_KEY = step_up.STEP_UP_APP_KEY
+STEP_UP_APP_KEYS = step_up.STEP_UP_APP_KEYS
 
 # Audit actions (``AuditEntry.action`` holds 20 characters at most).
 AUDIT_SECOND_STEP = "passkey_second_step"
@@ -98,6 +99,7 @@ STEP_UP_ACTION_TEXT = {
     "change_users": "Change or remove a person's account",
     "change_secrets": "Change secrets or feature settings",
     "move_money": "Move money or change payment settings",
+    "view_pay": "See the whole organisation's pay",
     "other_admin": "Approve a high-impact admin action",
 }
 
@@ -106,6 +108,17 @@ REQUEST_GONE = "This approval has expired or was already used. Start again."
 
 def _gone() -> AppException:
     return AppException(REQUEST_GONE, 400)
+
+
+async def _step_up_app_key(session: AsyncSession, token: str) -> str:
+    """The app of the caller's own session when it may be stepped up (the admin console,
+    HR or the GMS portal, #4185); any other session is checked as the admin console and
+    so refused."""
+    session_id = session_id_from_token(token)
+    login_session = await session.get(LoginSession, session_id) if session_id else None
+    if login_session is not None and login_session.app_name in STEP_UP_APP_KEYS:
+        return login_session.app_name
+    return STEP_UP_APP_KEY
 
 
 # --- The second step after a code or Google sign-in ----------------------------------
@@ -357,7 +370,8 @@ async def create_step_up_request(
 ) -> StepUpRequestCreated:
     """An admin session asks for a passkey step-up. Needs a session that already passed
     two-step, a person who is not a superuser, and a passkey."""
-    await require_mfa_session(session, user, token=token, app_key=STEP_UP_APP_KEY)
+    app_key = await _step_up_app_key(session, token)
+    await require_mfa_session(session, user, token=token, app_key=app_key)
     session_id = session_id_from_token(token)
     login_session = await session.get(LoginSession, session_id) if session_id else None
     if login_session is None:
@@ -366,7 +380,7 @@ async def create_step_up_request(
         raise AppException("Superusers step up with the authenticator app.", 403)
     if not await has_passkey_factor(session, user):
         raise AppException("Add a passkey in account security first.", 403)
-    app = find_app(STEP_UP_APP_KEY)
+    app = find_app(app_key)
     if app is None:
         raise AppException("Step-up is not available.", 404)
     # One open request per admin session.
@@ -560,7 +574,9 @@ async def redeem_step_up(
     The credential row is locked ``FOR SHARE`` while the stamp is written, the row
     removal and disabling lock ``FOR UPDATE``: one runs first, so no stamp can name a
     passkey that is gone. Every refusal after R is found uses it up."""
-    await require_mfa_session(session, user, token=token, app_key=STEP_UP_APP_KEY)
+    await require_mfa_session(
+        session, user, token=token, app_key=await _step_up_app_key(session, token)
+    )
     session_id = session_id_from_token(token)
     # Account row first, then the credential: the lock order of every passkey path.
     await session.refresh(user, with_for_update=True)

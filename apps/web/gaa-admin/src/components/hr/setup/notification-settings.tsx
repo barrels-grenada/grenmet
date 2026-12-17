@@ -53,7 +53,8 @@ function toUpdate(
   patch: Partial<NotificationSettingUpdate> = {}
 ): NotificationSettingUpdate {
   return {
-    enabled: setting.enabled,
+    // An urgent notification is always on; never send it as off (#4207).
+    enabled: setting.enabled || !setting.snoozable,
     email_enabled: setting.email_enabled,
     recipient_roles: setting.recipient_roles,
     title_template: setting.title_template,
@@ -83,7 +84,7 @@ function EditDialog({
 }) {
   const [title, setTitle] = useState(setting.title_template);
   const [body, setBody] = useState(setting.body_template);
-  const lockedRoles = setting.urgent ? setting.default_roles : [];
+  const lockedRoles = setting.snoozable ? [] : setting.default_roles;
   const [roles, setRoles] = useState(
     setting.recipient_roles
       .filter((role) => !lockedRoles.includes(role))
@@ -122,7 +123,7 @@ function EditDialog({
       toUpdate(setting, {
         title_template: title,
         body_template: body,
-        recipient_roles: splitList(roles),
+        recipient_roles: [...lockedRoles, ...splitList(roles)],
         params: parsed,
       })
     );
@@ -347,7 +348,7 @@ export function NotificationSettings({
                         <Fragment key={role}>
                           {index > 0 ? ", " : ""}
                           <span>
-                            {setting.urgent &&
+                            {!setting.snoozable &&
                             setting.default_roles.includes(role)
                               ? `${role} (locked)`
                               : role}
@@ -361,14 +362,28 @@ export function NotificationSettings({
                   <Switch
                     aria-label={`${setting.label} on`}
                     checked={setting.enabled}
-                    disabled={update.isPending}
+                    disabled={update.isPending || !setting.snoozable}
                     onCheckedChange={(checked) =>
                       toggle(setting, { enabled: checked })
                     }
                   />
+                  {setting.snoozable ? null : (
+                    <p className="text-muted-foreground mt-1 max-w-32 text-xs whitespace-normal">
+                      Urgent: always on.
+                    </p>
+                  )}
                 </TableCell>
                 <TableCell>
-                  {setting.urgent || !setting.email_mutable ? (
+                  {setting.snoozable && setting.email_mutable ? (
+                    <Switch
+                      aria-label={`${setting.label} by email`}
+                      checked={setting.email_enabled}
+                      disabled={update.isPending || !setting.enabled}
+                      onCheckedChange={(checked) =>
+                        toggle(setting, { email_enabled: checked })
+                      }
+                    />
+                  ) : (
                     <div className="flex flex-col items-start gap-1">
                       <Switch
                         aria-label={`${setting.label} by email`}
@@ -379,15 +394,6 @@ export function NotificationSettings({
                         Always emailed
                       </span>
                     </div>
-                  ) : (
-                    <Switch
-                      aria-label={`${setting.label} by email`}
-                      checked={setting.email_enabled}
-                      disabled={update.isPending || !setting.enabled}
-                      onCheckedChange={(checked) =>
-                        toggle(setting, { email_enabled: checked })
-                      }
-                    />
                   )}
                 </TableCell>
                 <TableCell className="text-right">

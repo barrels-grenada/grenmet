@@ -28,7 +28,7 @@ const SETTING = {
   enabled: true,
   recipient_roles: ["HR_ADMIN"],
   default_roles: ["HR_ADMIN"],
-  urgent: false,
+  snoozable: true,
   params: { remind_after_days: 2, escalate_after_days: null },
 } as never;
 

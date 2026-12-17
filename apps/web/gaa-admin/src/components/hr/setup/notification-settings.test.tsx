@@ -31,7 +31,6 @@ const overdue = {
   audience: "The approvers of the waiting step",
   variables: ["request_type", "days_waiting"],
   email_mutable: true,
-  urgent: false,
   default_roles: [],
   enabled: true,
   email_enabled: true,
@@ -46,6 +45,7 @@ const overdue = {
     expiry_days_before: null,
   },
   customised: false,
+  snoozable: true,
 };
 
 const SETTINGS = {
@@ -60,7 +60,7 @@ const urgentEvent = {
   event_key: "wxwatch.receiver_stalled",
   label: "Receiver stalled",
   description: "A receiver stopped sending.",
-  urgent: true,
+  snoozable: false,
   default_roles: ["cap-admin", "management"],
   recipient_roles: ["cap-admin", "duty-forecaster", "management"],
 };
@@ -137,6 +137,57 @@ describe("NotificationSettings", () => {
     });
   });
 
+  it("keeps an urgent notification switched on", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/notifications/settings`, () =>
+        HttpResponse.json({
+          organisation_id: "gaa",
+          allowed_domains: [],
+          unreachable: [],
+          events: [{ ...overdue, snoozable: false }],
+        })
+      )
+    );
+    renderSettings();
+    const on = await screen.findByRole("switch", {
+      name: `${overdue.label} on`,
+    });
+    expect(on).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("Urgent: always on.")).toBeInTheDocument();
+  });
+
+  it("saves an urgent notification as on even if it was stored off", async () => {
+    const saved: Record<string, unknown>[] = [];
+    server.use(
+      http.get(`${BASE}/api/v1/notifications/settings`, () =>
+        HttpResponse.json({
+          ...SETTINGS,
+          events: [{ ...overdue, enabled: false, snoozable: false }],
+        })
+      ),
+      http.put(
+        `${BASE}/api/v1/notifications/settings/:key`,
+        async ({ request }) => {
+          const body = (await request.json()) as Record<string, unknown>;
+          saved.push(body);
+          return HttpResponse.json({ ...overdue, ...body, snoozable: false });
+        }
+      )
+    );
+    renderSettings();
+
+    await screen.findByText(overdue.description);
+    fireEvent.click(screen.getByRole("button", { name: EDIT_REMINDER }));
+    fireEvent.change(
+      await screen.findByLabelText("Remind the approver after (days)"),
+      { target: { value: "3" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ enabled: true });
+  });
+
   it("flips a switch before the save answers", async () => {
     let answer: () => void = () => undefined;
     const answered = new Promise<void>((resolve) => {
@@ -209,7 +260,7 @@ describe("NotificationSettings", () => {
     expect(screen.getByText("duty-forecaster")).toBeInTheDocument();
   });
 
-  it("sends only the added roles when an urgent event is edited", async () => {
+  it("sends the locked roles with the added ones when an urgent event is edited", async () => {
     const saved: Record<string, unknown>[] = [];
     server.use(
       http.get(`${BASE}/api/v1/notifications/settings`, () =>
@@ -235,6 +286,41 @@ describe("NotificationSettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(saved).toHaveLength(1));
-    expect(saved[0]).toMatchObject({ recipient_roles: ["duty-forecaster"] });
+    expect(saved[0]).toMatchObject({
+      recipient_roles: ["cap-admin", "management", "duty-forecaster"],
+    });
+  });
+
+  it("never sends an empty role list for an urgent event with no extra roles", async () => {
+    const saved: Record<string, unknown>[] = [];
+    const bare = {
+      ...urgentEvent,
+      recipient_roles: ["cap-admin", "management"],
+    };
+    server.use(
+      http.get(`${BASE}/api/v1/notifications/settings`, () =>
+        HttpResponse.json({ ...SETTINGS, events: [bare] })
+      ),
+      http.put(
+        `${BASE}/api/v1/notifications/settings/:key`,
+        async ({ request }) => {
+          saved.push((await request.json()) as Record<string, unknown>);
+          return HttpResponse.json(bare);
+        }
+      )
+    );
+    renderSettings();
+
+    await screen.findByText(bare.description);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit Receiver stalled" })
+    );
+    expect(await screen.findByLabelText("Also notify roles")).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({
+      recipient_roles: ["cap-admin", "management"],
+    });
   });
 });

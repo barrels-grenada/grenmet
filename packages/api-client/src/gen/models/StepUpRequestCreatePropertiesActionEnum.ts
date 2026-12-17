@@ -8,6 +8,7 @@ export const stepUpRequestCreatePropertiesActionEnum = {
   change_users: "change_users",
   change_secrets: "change_secrets",
   move_money: "move_money",
+  view_pay: "view_pay",
   other_admin: "other_admin",
 } as const;
 

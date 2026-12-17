@@ -283,3 +283,21 @@ def test_attachment_header_keeps_extension_for_non_ascii_names() -> None:
     header = documents_service._attachment_header("文档.docx")
     assert 'filename="document.docx"' in header
     assert "filename*=UTF-8''" in header
+
+
+def _with_declared(data: bytes, entries: int, directory_size: int) -> bytes:
+    forged = bytearray(data)
+    at = bytes(forged).rfind(b"PK\x05\x06")
+    forged[at + 8 : at + 12] = entries.to_bytes(2, "little") * 2
+    forged[at + 12 : at + 16] = directory_size.to_bytes(4, "little")
+    return bytes(forged)
+
+
+def test_zip_directory_budget_is_per_declared_entry() -> None:
+    """A forged count of 3 with a 2 MB directory is refused by the pre-check
+    itself, before zipfile parses ~46k entries (#4242)."""
+    good = _zip("word/document.xml")
+    per_entry = 46 + 1024
+    assert sniff._zip_within_budget(_with_declared(good, 3, 3 * per_entry))
+    assert not sniff._zip_within_budget(_with_declared(good, 3, 3 * per_entry + 1))
+    assert not sniff._zip_within_budget(_with_declared(good, 3, 2_000_000))

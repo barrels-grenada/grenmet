@@ -57,7 +57,6 @@ POST /api/v1/hr/rosters/import-grid/validate
 POST /api/v1/hr/rosters/periods
 PATCH /api/v1/hr/rosters/periods/{period_id}/close
 GET /api/v1/hr/rosters/periods/{period_id}/revisions
-POST /api/v1/hr/rosters/public-holidays
 POST /api/v1/hr/rosters/public-holidays/provisional
 DELETE /api/v1/hr/rosters/public-holidays/{holiday_id}
 PUT /api/v1/hr/rosters/public-holidays/{holiday_id}
@@ -65,7 +64,6 @@ GET /api/v1/hr/rosters/shifts
 POST /api/v1/hr/rosters/shifts
 PATCH /api/v1/hr/rosters/shifts/{code}
 POST /api/v1/hr/setup/organisation
-PUT /api/v1/hr/setup/workflows/{template_id}
 POST /api/v1/hr/shift-swaps
 GET /api/v1/hr/shift-swaps/me
 DELETE /api/v1/hr/shift-swaps/{shift_swap_id}
@@ -93,5 +91,4 @@ GET /api/v1/incidents/org/categories
 PATCH /api/v1/janitorial/sections/{section_id}
 PATCH /api/v1/janitorial/shift-patterns/{pattern_id}
 POST /api/v1/notifications/read-all
-PUT /api/v1/notifications/settings/{event_key}
 GET /api/v1/wxwatch/nhc/source-checks

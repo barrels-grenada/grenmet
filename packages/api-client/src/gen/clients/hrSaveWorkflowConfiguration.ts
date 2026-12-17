@@ -25,7 +25,7 @@ type HrSaveWorkflowConfigurationResponses = {
 
 /**
  * `PUT /api/v1/hr/setup/workflows/{template_id}`
- * @description Replace template stages and approval restrictions atomically. Existing instance snapshots are preserved.
+ * @description Replace template stages and approval restrictions atomically. Existing instance snapshots are preserved. Turning self-approval on, or distinct approvers off, also needs hr.approval_policy.weaken and a fresh step-up (403 step_up_required); the safe direction needs neither. Changes to those flags are audited with the old and new values.
  * @summary Configure future workflows
  */
 export function hrSaveWorkflowConfiguration<

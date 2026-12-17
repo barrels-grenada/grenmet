@@ -91,13 +91,13 @@ const SETTING = {
   email_enabled: true,
   recipient_roles: ["HR_ADMIN"],
   default_roles: [],
-  urgent: false,
   title_template: "Leave waiting",
   body_template: "Please look.",
   default_title_template: "Leave waiting",
   default_body_template: "Please look.",
   params: { remind_after_days: 2 },
   customised: false,
+  snoozable: true,
 };
 const PERSON = {
   user_id: "u-1",

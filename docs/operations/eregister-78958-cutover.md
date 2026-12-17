@@ -62,7 +62,7 @@ carry a fix is the one approved on Friday 1 January. Rehearse on staging first
 
 - [ ] Accounts and roles as in section 2 are granted and each observer has signed in
       once on a work device.
-- [ ] Observer guide written (#4226) and the hands-on session held. The owner agrees
+- [ ] Observer guide (`eregister-observer-quick-guide.md`, #4226) handed out and the hands-on session held. The owner agrees
       the date with GMS; the session is before Monday 4 January.
 
 ### 1.4 Alerts and checks
@@ -114,9 +114,12 @@ eRegister, by the observer on duty.
 2. "Save and approve" accepts in the same step (`.../accept`); a wrong accepted entry
    is fixed with `.../correct`, never overwritten (a `COR`/CCx label is added to the
    report, #4107 covers BUFR and CSV not carrying it yet).
-3. Hand-off depends on the answer to #4228: either the sender presses publish and email
-   (`.../publish`, `.../email`; WIS2 is queued once per hour by the publish gate), or
-   eRegister stays record-only for the run.
+3. Approving queues the sends: `.../accept` (also "Save and approve") calls the
+   send dispatch for every role, observers included, so WIS2 (once per hour, by the
+   publish gate) and email are queued without a separate press. The senders'
+   `.../publish` and `.../email` buttons are for resends. Until #4228 decides what
+   is transmitted, either approvals in eRegister are accepted as sends, or the hour
+   is not approved there during the run.
 4. Daily, the reviewer reads the day: `GET /observations`, `POST
    /observations/review-day`, and `GET /eregister/wmo-deliveries` (expected, on time,
    late, missing per UTC day).
@@ -225,7 +228,7 @@ Roles only. Each signs in the issue as a comment, or the owner records it on the
 
 | Item | Issue |
 | --- | --- |
-| Observer quick guide and hands-on session | #4226 |
+| Hands-on session (guide written: `eregister-observer-quick-guide.md`) | #4226 |
 | Hour-by-hour comparison against the old system | #4227 |
 | What is transmitted during the run | #4228 |
 | Production send monitoring configuration | #645 |

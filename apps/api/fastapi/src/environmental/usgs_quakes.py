@@ -61,22 +61,44 @@ def distance_km(lat: float, lon: float) -> float:
 def _number(raw: Any) -> float | None:
     if isinstance(raw, bool) or not isinstance(raw, int | float):
         return None
-    value = float(raw)
+    try:
+        value = float(raw)
+    except OverflowError:
+        return None
     return value if math.isfinite(value) else None
 
 
 URL_PREFIX = "https://earthquake.usgs.gov/"
 
 
+def is_clean(text: str) -> bool:
+    """False for a NUL or a lone surrogate: PostgreSQL text cannot store either."""
+    if "\x00" in text:
+        return False
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def safe_url(raw: Any) -> str | None:
     """The event page URL only when it is on the USGS site, else None."""
-    if isinstance(raw, str) and len(raw) <= 500 and raw.startswith(URL_PREFIX):
+    if (
+        isinstance(raw, str)
+        and len(raw) <= 500
+        and raw.startswith(URL_PREFIX)
+        and is_clean(raw)
+    ):
         return raw
     return None
 
 
 def _text(raw: Any, limit: int) -> str | None:
-    return raw[:limit] if isinstance(raw, str) and raw else None
+    """Text for storage, or None when empty or holding a NUL or lone surrogate."""
+    if not isinstance(raw, str) or not raw or not is_clean(raw):
+        return None
+    return raw[:limit]
 
 
 def _event(feature: Any, config: EnvironmentalConfig) -> dict[str, Any] | None:
@@ -90,6 +112,8 @@ def _event(feature: Any, config: EnvironmentalConfig) -> dict[str, Any] | None:
         return None
     coords = geometry.get("coordinates")
     if not isinstance(event_id, str) or not event_id or len(event_id) > 60:
+        return None
+    if not is_clean(event_id):
         return None
     if not isinstance(coords, list) or len(coords) < 2:
         return None
@@ -172,6 +196,6 @@ async def fetch_events(
         raise ProviderError(f"USGS request failed: {type(exc).__name__}") from exc
     try:
         payload = json.loads(bytes(body))
-    except ValueError as exc:
+    except (RecursionError, OverflowError, ValueError, TypeError) as exc:
         raise ProviderError("USGS answered invalid JSON") from exc
     return parse_events(payload, config)

@@ -111,5 +111,9 @@ DOMAIN = Domain(
     # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).
     notification_sweeps=("src.cap.gms_sweeps:run",),
     # The alerts in the daily newsletter (subscriptions imports no CAP code).
-    registrations=("src.cap.newsletter_source",),
+    registrations=(
+        "src.cap.newsletter_source",
+        # The warnings in force for wxproducts advisories (#3249).
+        "src.cap.advisory_source",
+    ),
 )

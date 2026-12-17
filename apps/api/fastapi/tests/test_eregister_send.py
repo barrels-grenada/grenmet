@@ -15,7 +15,7 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 from alembic.config import Config
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -32,6 +32,7 @@ from src.eregister import (
     entries,
     gate,
     ingest,
+    missing_hours,
     publisher,
     qc,
     rules,
@@ -230,7 +231,9 @@ def test_workbook_from_body_accepts_flat_and_nested_bodies() -> None:
 
 @pytest.fixture
 async def send_client(
-    fresh_weather_engine: Engine, db_async: AsyncSession
+    fresh_weather_engine: Engine,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> AsyncGenerator[tuple[httpx.AsyncClient, User]]:
     config = Config(str(ROOT / "src/eregister/alembic.ini"))
     config.attributes["expected_database"] = fresh_weather_engine.url.database
@@ -252,6 +255,8 @@ async def send_client(
     user = await make_user(db_async, superuser=True)
     app.dependency_overrides[get_session] = register_session
     app.dependency_overrides[get_browser_or_token_user] = lambda: user
+    # The fixtures observe on a fixed 2026 date; keep it inside the 31-day window.
+    monkeypatch.setattr(missing_hours, "_now", lambda: OBSERVED + timedelta(days=1))
     try:
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
@@ -3181,3 +3186,116 @@ async def test_a_failed_restore_keeps_the_values_in_the_store(
     )
     assert rejected.status_code == 200, rejected.text
     assert await register_rows(STORED) == before
+
+
+async def _corrected_pair(client: httpx.AsyncClient) -> tuple[str, str]:
+    """An accepted original and its accepted correction, then the correction reopened."""
+    original = await save(client)
+    assert (await client.post(qc_url(original, "accept"))).status_code == 200
+    body = {**FULL_ROW, "air_temp": "0290", "source": "eregister-workbook"}
+    fixed = await client.post(
+        qc_url(original, "correct"), json={"body": body, "reason": "typo"}
+    )
+    correction = fixed.json()["id"]
+    assert (await client.post(qc_url(correction, "accept"))).status_code == 200
+    reopened = await client.post(
+        qc_url(correction, "reopen"), json={"reason": "recheck"}
+    )
+    assert reopened.status_code == 200, reopened.text
+    return original, correction
+
+
+async def test_a_restore_that_fails_part_way_leaves_the_values_untouched(
+    send_client: tuple[httpx.AsyncClient, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#4282: the restore is one unit; half the original's values never land."""
+    client, _ = send_client
+    _, correction = await _corrected_pair(client)
+    before = await register_rows(STORED)
+    real = ingest.store.upsert_observation
+    calls: list[bool] = []
+
+    async def fail_on_third(*args: Any, **kwargs: Any) -> None:
+        calls.append(bool(kwargs.get("commit", True)))
+        if len(calls) == 3:
+            raise RuntimeError("store down")
+        await real(*args, **kwargs)
+
+    monkeypatch.setattr(ingest.store, "upsert_observation", fail_on_third)
+    rejected = await client.post(
+        qc_url(correction, "reject"), json={"reason": "the first was right"}
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["state"] == "rejected"
+    assert len(calls) == 3
+    assert calls == [False, False, False]  # never committed on its own
+    assert await register_rows(STORED) == before
+
+
+async def test_the_restore_runs_inside_the_reject_transaction(
+    send_client: tuple[httpx.AsyncClient, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = send_client
+    original, correction = await _corrected_pair(client)
+    seen: list[str] = []
+    real = ingest.restore_after_reject
+
+    async def spy(register: AsyncSession, rejected_id: Any) -> int:
+        # The reject is written but not committed yet: another session cannot see it.
+        seen.extend(
+            row["state"]
+            for row in await register_rows(
+                "SELECT state::text AS state FROM register_observations WHERE id = :i",
+                i=str(rejected_id),
+            )
+        )
+        return await real(register, rejected_id)
+
+    monkeypatch.setattr(ingest, "restore_after_reject", spy)
+    rejected = await client.post(
+        qc_url(correction, "reject"), json={"reason": "the first was right"}
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert seen == ["qc_pending"]  # uncommitted from outside: the old state
+    stored = {r["element"]: r for r in await register_rows(STORED)}
+    assert stored["air_temperature"]["value"] == pytest.approx(28.0)
+    assert original
+
+
+async def test_rejecting_a_non_synop_correction_never_touches_synop_values(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    """#4285: a METAR row never owns the stored SYNOP values."""
+    client, _ = send_client
+    original = await save(client)
+    assert (await client.post(qc_url(original, "accept"))).status_code == 200
+    before = await register_rows(STORED)
+    assert before
+    metar = await save(client, kind="METAR")
+    await register_exec(
+        "UPDATE register_observations SET supersedes_id = :o WHERE id = :m",
+        o=original,
+        m=metar,
+    )
+    async with asynccontextmanager(app.dependency_overrides[get_session])() as reg:
+        assert await ingest.restore_after_reject(reg, UUID(metar)) == 0
+    assert await register_rows(STORED) == before
+
+
+@pytest.mark.usefixtures("incoming")
+async def test_publish_refuses_an_observation_older_than_31_days(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#4285: the hour is capped at the missing-hours window."""
+    client, _ = send_client
+    observation = await save(client, accepted=True)
+    monkeypatch.setattr(
+        missing_hours, "_now", lambda: OBSERVED + timedelta(days=31, minutes=1)
+    )
+    refused = await client.post(publish_url(observation))
+    assert refused.status_code == 422, refused.text
+    assert await db_async.scalar(select(func.count()).select_from(ERegisterSend)) == 0
+    monkeypatch.setattr(missing_hours, "_now", lambda: OBSERVED + timedelta(days=31))
+    assert (await client.post(publish_url(observation))).status_code == 202

@@ -582,6 +582,36 @@ class PublicMonthSummaryResponse(BaseModel):
     summary: PublicMonthSummary | None = None
 
 
+class ClimateIndices(BaseModel):
+    """Core ETCCDI / Climpact indices for one period; null when not reported."""
+
+    period: str
+    txx: float | None = None
+    txx_on: CalendarDate | None = None
+    tnn: float | None = None
+    tnn_on: CalendarDate | None = None
+    rx1day: float | None = None
+    rx1day_on: CalendarDate | None = None
+    r10mm: int | None = None
+    cdd: int | None = None
+    cwd: int | None = None
+    tx_days: int
+    tn_days: int
+    rain_days_reported: int
+
+
+class ClimateIndicesYear(BaseModel):
+    station_id: str
+    year: int
+    annual: ClimateIndices
+    months: list[ClimateIndices]
+    provisional: bool
+
+
+class ClimateIndicesResponse(BaseModel):
+    climate: ClimateIndicesYear | None = None
+
+
 SendTarget = Literal["email", "wis2"]
 SendStatus = Literal["queued", "sent", "failed"]
 

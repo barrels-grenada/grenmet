@@ -190,6 +190,7 @@ export function ERegister() {
   // The station's fixed pressure amounts (78958: owner confirmed, seeded).
   const [stationSettings, setStationSettings] =
     useState<StationSettings | null>(null);
+  const [sendsOff, setSendsOff] = useState(false);
   // New amounts change what the checks say: an open confirmation is stale.
   const settingsSeen = useRef(stationSettings);
   useEffect(() => {
@@ -241,7 +242,10 @@ export function ERegister() {
       throwOnError: false,
     })
       .then((result) => {
-        if (active && result.data) setStationSettings(toSettings(result.data));
+        if (active && result.data) {
+          setStationSettings(toSettings(result.data));
+          setSendsOff(result.data.sends_enabled === false);
+        }
       })
       .catch(() => undefined);
     return () => {
@@ -795,6 +799,18 @@ export function ERegister() {
         <p className="rounded-lg border px-4 py-3 text-sm" role="alert">
           The eRegister service is unavailable. No observations are shown until
           it responds.
+        </p>
+      ) : null}
+
+      {sendsOff ? (
+        <p
+          className="rounded-lg border border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          data-testid="sends-off-banner"
+          role="alert"
+        >
+          Sending is switched off for station {STATION.number}: approved
+          observations are recorded only, with no WIS2 file or email. Turn it
+          back on when the register becomes the live route.
         </p>
       ) : null}
 

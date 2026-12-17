@@ -178,6 +178,54 @@ it("shows no pending note for 78958, whose amounts are all set", async () => {
   expect(screen.queryByTestId("pending-settings-note")).toBeNull();
 });
 
+it("warns when the station's sending switch is off (#4263)", async () => {
+  mocks.list.mockResolvedValue({
+    data: { observations: [] },
+    error: undefined,
+  });
+  mocks.settings.mockResolvedValue({
+    data: {
+      pending: [],
+      qfe_offset_hpa: 0.3,
+      qnh_offset_hpa: 0.1,
+      sea_level_offset_hpa: 1,
+      sends_enabled: false,
+      station_id: "78958",
+      total_correction_hpa: 0,
+    },
+  });
+  render(<ERegister />);
+
+  const banner = await screen.findByTestId("sends-off-banner");
+  expect(banner.getAttribute("role")).toBe("alert");
+  expect(banner.textContent).toContain("Sending is switched off");
+});
+
+it("shows no sending warning while the switch is on", async () => {
+  mocks.list.mockResolvedValue({
+    data: { observations: [] },
+    error: undefined,
+  });
+  mocks.settings.mockResolvedValue({
+    data: {
+      pending: [],
+      qfe_offset_hpa: 0.3,
+      qnh_offset_hpa: 0.1,
+      sea_level_offset_hpa: 1,
+      sends_enabled: true,
+      station_id: "78958",
+      total_correction_hpa: 0,
+    },
+  });
+  render(<ERegister />);
+
+  await waitFor(() => expect(mocks.settings).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(screen.getByText("No saved observations yet")).toBeTruthy()
+  );
+  expect(screen.queryByTestId("sends-off-banner")).toBeNull();
+});
+
 it("sends the observation time with the check and drops the checked METAR when a value changes", async () => {
   mocks.list.mockResolvedValue({
     data: { observations: [] },

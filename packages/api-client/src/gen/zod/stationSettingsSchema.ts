@@ -45,6 +45,11 @@ export const stationSettingsSchema = z.object({
    */
   pending: z.array(stationSettingsPropertiesPendingItemsEnumSchema).optional(),
   /**
+   * Sends Enabled
+   * Whether approving an observation queues its WIS2 file and email. Hand sends are never affected.
+   */
+  sends_enabled: z.boolean().optional().default(true),
+  /**
    * Updated At
    */
   updated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),

@@ -403,6 +403,13 @@ class StationSettings(BaseModel):
     pending: list[PressureAmount] = Field(
         default_factory=list, description="The amounts that are still empty."
     )
+    sends_enabled: bool = Field(
+        default=True,
+        description=(
+            "Whether approving an observation queues its WIS2 file and email. "
+            "Hand sends are never affected."
+        ),
+    )
     updated_at: UtcDateTime | None = None
     updated_by: str | None = None
 
@@ -414,6 +421,12 @@ class StationSettingsUpdate(BaseModel):
     qfe_offset_hpa: float | None = Field(ge=-20, le=20)
     sea_level_offset_hpa: float | None = Field(ge=-20, le=20)
     qnh_offset_hpa: float | None = Field(ge=-20, le=20)
+
+
+class StationSendingUpdate(BaseModel):
+    """Turn the sends queued on approval on or off for one station."""
+
+    enabled: bool
 
 
 StationSourceKind = Literal["manual", "automatic"]

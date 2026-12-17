@@ -74,6 +74,7 @@ from .schemas import (
     StationCreate,
     StationRecord,
     StationRecordList,
+    StationSendingUpdate,
     StationSettings,
     StationSettingsUpdate,
     StationUpdate,
@@ -524,7 +525,7 @@ async def _decide(
         action=action,
         reason=body.reason if body else None,
     )
-    if action == "accept":
+    if action == "accept" and await stations.sends_enabled(register, saved.station_id):
         await sends.dispatch_after_acceptance(
             session=session,
             register=register,
@@ -541,7 +542,8 @@ async def _decide(
     description=(
         "Moves a draft or qc_pending SYNOP to accepted after validation. The "
         "observer who keyed it may accept it alone; other register staff may "
-        "too. Acceptance queues the WIS2 file and the email at once (a refused "
+        "too. Acceptance queues the WIS2 file and the email at once unless the "
+        "station's sending switch is off (`PUT /stations/{id}/sending`; a refused "
         "hand-off never undoes the acceptance; see the send history). Requires "
         "`eregister.observations.accept`. Audited."
     ),
@@ -1275,6 +1277,45 @@ async def put_station_settings(
     if before is None or saved is None:
         raise StationNotFoundError()
     await stations.record_change(
+        app_session, user=user, station_id=station, before=before, after=saved
+    )
+    return saved
+
+
+@router.put(
+    "/stations/{station_id}/sending",
+    response_model=StationSettings,
+    summary="Turn the sends on approval on or off for a station",
+    description=(
+        "`enabled: false` makes approving an observation record it without "
+        "queuing the WIS2 file and the email (used for the 78958 parallel run); "
+        "`true` is the default and queues them as before. Hand sends from the "
+        "send history are never affected. Audited (entity "
+        "`eregister_station_settings`). Requires `eregister.stations.sending`."
+    ),
+    responses={
+        **STATION_CHANGE_RESPONSES,
+        403: {"model": ApiError, "description": "Missing `eregister.stations.sending`"},
+        404: {"model": ApiError, "description": "Unknown station"},
+    },
+)
+async def put_station_sending(
+    station_id: SqlText,
+    body: StationSendingUpdate,
+    user: BrowserUser,
+    session: RegisterSession,
+    app_session: SessionDep,
+    response: Response,
+) -> StationSettings:
+    require_permission(current_user=user, permission_key="eregister.stations.sending")
+    response.headers["Cache-Control"] = "no-store"
+    station = station_id.strip()
+    before, saved = await stations.set_sending(
+        session, station, enabled=body.enabled, actor=str(user.id)
+    )
+    if before is None or saved is None:
+        raise StationNotFoundError()
+    await stations.record_sending_change(
         app_session, user=user, station_id=station, before=before, after=saved
     )
     return saved

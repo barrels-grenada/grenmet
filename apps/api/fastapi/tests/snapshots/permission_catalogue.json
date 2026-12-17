@@ -1280,6 +1280,14 @@
       "audit_reads": false,
       "description": "Add and edit register stations and change their pressure settings"
     },
+    "eregister.stations.sending": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Turn the WIS2 and email sends on approval on or off for a station"
+    },
     "events.door.scan": {
       "binding": "organisation",
       "entitlement": "events",
@@ -3123,7 +3131,8 @@
         "eregister.observations.review",
         "eregister.qc",
         "eregister.send",
-        "eregister.stations.manage"
+        "eregister.stations.manage",
+        "eregister.stations.sending"
       ]
     },
     "eregister-sender": {

@@ -114,9 +114,12 @@ eRegister, by the observer on duty.
 2. "Save and approve" accepts in the same step (`.../accept`); a wrong accepted entry
    is fixed with `.../correct`, never overwritten (a `COR`/CCx label is added to the
    report, #4107 covers BUFR and CSV not carrying it yet).
-3. Hand-off depends on the answer to #4228: either the sender presses publish and email
-   (`.../publish`, `.../email`; WIS2 is queued once per hour by the publish gate), or
-   eRegister stays record-only for the run.
+3. Sending is off for the run, on at cutover (#4228): before the first hour, a holder of
+   `eregister.stations.sending` (`eregister-qc`) sets `PUT /stations/78958/sending`
+   with `{"enabled": false}`, so approving records the hour without queuing WIS2 or
+   email (no duplicate reports to WMO while the old route still sends). At cutover
+   the same call with `{"enabled": true}` turns sending on. The default is on; hand
+   sends (`.../publish`, `.../email`) still work with it off.
 4. Daily, the reviewer reads the day: `GET /observations`, `POST
    /observations/review-day`, and `GET /eregister/wmo-deliveries` (expected, on time,
    late, missing per UTC day).

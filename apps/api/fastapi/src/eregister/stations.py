@@ -28,7 +28,7 @@ AMOUNTS: tuple[PressureAmount, ...] = (
 )
 _SELECT = text(
     "SELECT station_id, total_correction_hpa, qfe_offset_hpa, sea_level_offset_hpa,"
-    " qnh_offset_hpa, updated_at, settings_updated_by"
+    " qnh_offset_hpa, updated_at, settings_updated_by, sends_enabled"
     " FROM observations.stations WHERE station_id = :station"
 )
 # Fixed column names, written out so no SQL is built from strings.
@@ -41,7 +41,8 @@ _UPDATE = text(
     " qnh_offset_hpa = :qnh_offset_hpa, settings_updated_by = :actor,"
     " updated_at = now() WHERE station_id = :station"
     " RETURNING station_id, total_correction_hpa, qfe_offset_hpa,"
-    " sea_level_offset_hpa, qnh_offset_hpa, updated_at, settings_updated_by"
+    " sea_level_offset_hpa, qnh_offset_hpa, updated_at, settings_updated_by,"
+    " sends_enabled"
 )
 
 
@@ -57,6 +58,7 @@ def _settings(row: dict[str, Any]) -> StationSettings:
         pending=[name for name in AMOUNTS if amounts[name] is None],
         updated_at=row["updated_at"],
         updated_by=row["settings_updated_by"],
+        sends_enabled=row["sends_enabled"],
     )
 
 
@@ -131,5 +133,56 @@ async def record_change(
         changes={
             name: (getattr(before, name), getattr(after, name)) for name in AMOUNTS
         },
+    )
+    await app_session.commit()
+
+
+_SET_SENDING = text(
+    "UPDATE observations.stations SET sends_enabled = :enabled,"
+    " settings_updated_by = :actor, updated_at = now() WHERE station_id = :station"
+    " RETURNING station_id, total_correction_hpa, qfe_offset_hpa,"
+    " sea_level_offset_hpa, qnh_offset_hpa, updated_at, settings_updated_by,"
+    " sends_enabled"
+)
+
+
+async def sends_enabled(register: AsyncSession, station_id: str) -> bool:
+    """Whether approval queues sends for the station (true when unknown)."""
+    found = await get(register, station_id)
+    return True if found is None else found.sends_enabled
+
+
+async def set_sending(
+    register: AsyncSession, station_id: str, *, enabled: bool, actor: str
+) -> tuple[StationSettings | None, StationSettings | None]:
+    """Switch the sends on approval. Returns (before, after); None for no station."""
+    await register.execute(_LOCK, {"station": station_id})
+    before = await get(register, station_id)
+    result = await register.execute(
+        _SET_SENDING, {"station": station_id, "actor": actor, "enabled": enabled}
+    )
+    row = result.mappings().first()
+    await register.commit()
+    return before, None if row is None else _settings(dict(row))
+
+
+async def record_sending_change(
+    app_session: AsyncSession,
+    *,
+    user: User,
+    station_id: str,
+    before: StationSettings,
+    after: StationSettings,
+) -> None:
+    """Audit entry with the switch before and after."""
+    audit_service.set_actor(app_session, user.id)
+    await audit_service.record_change(
+        app_session,
+        entity_type=AUDIT_ENTITY,
+        entity_id=station_id,
+        record_type=AUDIT_ENTITY,
+        record_id=station_id,
+        action="update",
+        changes={"sends_enabled": (before.sends_enabled, after.sends_enabled)},
     )
     await app_session.commit()

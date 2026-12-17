@@ -24,6 +24,7 @@ const body = {
       scope: "Hourly SYNOP.",
       status: "met",
       target_percent: 95,
+      unit: "hours",
       unmeasured_reason: null,
       value_percent: 100,
     },

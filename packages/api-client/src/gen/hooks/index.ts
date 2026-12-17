@@ -2115,6 +2115,12 @@ export {
   environmentGetAirQueryOptions,
   useEnvironmentGetAir,
 } from "./useEnvironmentGetAir.js";
+export type { EnvironmentGetClimateDailyQueryKey } from "./useEnvironmentGetClimateDaily.js";
+export {
+  environmentGetClimateDailyQueryKey,
+  environmentGetClimateDailyQueryOptions,
+  useEnvironmentGetClimateDaily,
+} from "./useEnvironmentGetClimateDaily.js";
 export type { EnvironmentGetMarineQueryKey } from "./useEnvironmentGetMarine.js";
 export {
   environmentGetMarineQueryKey,

@@ -4697,6 +4697,8 @@ export { cleanerShiftSchema } from "./cleanerShiftSchema.js";
 export { cleanerVisitSchema } from "./cleanerVisitSchema.js";
 export { clientErrorAppSchema } from "./clientErrorAppSchema.js";
 export { clientErrorReportSchema } from "./clientErrorReportSchema.js";
+export { climateDailyResponseSchema } from "./climateDailyResponseSchema.js";
+export { climateDaySchema } from "./climateDaySchema.js";
 export { clockInRequestSchema } from "./clockInRequestSchema.js";
 export { clockPunchApproveBodySchema } from "./clockPunchApproveBodySchema.js";
 export { clockPunchApproveSchema } from "./clockPunchApproveSchema.js";
@@ -5421,6 +5423,15 @@ export {
   environmentGetAirStatus200Schema,
   environmentGetAirStatus422Schema,
 } from "./environmentGetAirSchema.js";
+export {
+  environmentGetClimateDailyErrorSchema,
+  environmentGetClimateDailyQueryDaysSchema,
+  environmentGetClimateDailyQueryPointSchema,
+  environmentGetClimateDailyQuerySchema,
+  environmentGetClimateDailyResponseSchema,
+  environmentGetClimateDailyStatus200Schema,
+  environmentGetClimateDailyStatus422Schema,
+} from "./environmentGetClimateDailySchema.js";
 export { environmentGetMarineParametersSchemaEnumSchema } from "./environmentGetMarineParametersSchemaEnumSchema.js";
 export {
   environmentGetMarineErrorSchema,
@@ -12270,6 +12281,7 @@ export {
 export { qcDecisionBodySchema } from "./qcDecisionBodySchema.js";
 export { qcDecisionRequestSchema } from "./qcDecisionRequestSchema.js";
 export { qmsMetricPropertiesStatusEnumSchema } from "./qmsMetricPropertiesStatusEnumSchema.js";
+export { qmsMetricPropertiesUnitEnumSchema } from "./qmsMetricPropertiesUnitEnumSchema.js";
 export { qmsMetricSchema } from "./qmsMetricSchema.js";
 export { qmsMetricsSchema } from "./qmsMetricsSchema.js";
 export { rainOutcomeSchema } from "./rainOutcomeSchema.js";

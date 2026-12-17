@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-351 variables.
+357 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -214,6 +214,12 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `MONITORING_UPTIME_RETENTION_DAYS` | api: monitoring | no | no | `400` |
 | `MONITORING_UPTIME_TIMEOUT_SECONDS` | api: monitoring | no | no | `10.0` |
 | `MONITORING_UPTIME_WEBSITE_URL` | api: monitoring | no | no | unset |
+| `NASA_POWER_BASE_URL` | api: environmental | no | no | `"https://power.larc.nasa.gov/api/temporal/daily/point"` |
+| `NASA_POWER_CONNECT_TIMEOUT_SECONDS` | api: environmental | no | no | `10.0` |
+| `NASA_POWER_ENABLED` | api: environmental | no | no | `false` |
+| `NASA_POWER_LOOKBACK_DAYS` | api: environmental | no | no | `45` |
+| `NASA_POWER_READ_TIMEOUT_SECONDS` | api: environmental | no | no | `45.0` |
+| `NASA_POWER_STALE_AFTER_HOURS` | api: environmental | no | no | `48` |
 | `NEWSLETTER_BATCH_INTERVAL_SECONDS` | api: subscriptions | no | no | `60` |
 | `NEWSLETTER_BATCH_SIZE` | api: subscriptions | no | no | `50` |
 | `NEWSLETTER_DIGEST_ENABLED` | api: subscriptions | no | no | `false` |

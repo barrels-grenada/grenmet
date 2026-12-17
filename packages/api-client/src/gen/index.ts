@@ -405,6 +405,7 @@ export { contactsUpsertOrgContact } from "./clients/contactsUpsertOrgContact.js"
 export { contentListPosts } from "./clients/contentListPosts.js";
 export { contentSavePost } from "./clients/contentSavePost.js";
 export { environmentGetAir } from "./clients/environmentGetAir.js";
+export { environmentGetClimateDaily } from "./clients/environmentGetClimateDaily.js";
 export { environmentGetMarine } from "./clients/environmentGetMarine.js";
 export { eregisterAcceptRegisterObservation } from "./clients/eregisterAcceptRegisterObservation.js";
 export { eregisterAddStation } from "./clients/eregisterAddStation.js";
@@ -3221,6 +3222,12 @@ export {
   environmentGetAirQueryOptions,
   useEnvironmentGetAir,
 } from "./hooks/useEnvironmentGetAir.js";
+export type { EnvironmentGetClimateDailyQueryKey } from "./hooks/useEnvironmentGetClimateDaily.js";
+export {
+  environmentGetClimateDailyQueryKey,
+  environmentGetClimateDailyQueryOptions,
+  useEnvironmentGetClimateDaily,
+} from "./hooks/useEnvironmentGetClimateDaily.js";
 export type { EnvironmentGetMarineQueryKey } from "./hooks/useEnvironmentGetMarine.js";
 export {
   environmentGetMarineQueryKey,
@@ -7536,6 +7543,8 @@ export type { CleanerVisit } from "./models/CleanerVisit.js";
 export type { ClientErrorApp } from "./models/ClientErrorApp.js";
 export { clientErrorApp } from "./models/ClientErrorApp.js";
 export type { ClientErrorReport } from "./models/ClientErrorReport.js";
+export type { ClimateDailyResponse } from "./models/ClimateDailyResponse.js";
+export type { ClimateDay } from "./models/ClimateDay.js";
 export type { ClockInRequest } from "./models/ClockInRequest.js";
 export type { ClockPunchApprove } from "./models/ClockPunchApprove.js";
 export type { ClockPunchApproveBody } from "./models/ClockPunchApproveBody.js";
@@ -8359,6 +8368,8 @@ export type { QcDecisionRequest } from "./models/QcDecisionRequest.js";
 export type { QmsMetric } from "./models/QmsMetric.js";
 export type { QmsMetricPropertiesStatusEnum } from "./models/QmsMetricPropertiesStatusEnum.js";
 export { qmsMetricPropertiesStatusEnum } from "./models/QmsMetricPropertiesStatusEnum.js";
+export type { QmsMetricPropertiesUnitEnum } from "./models/QmsMetricPropertiesUnitEnum.js";
+export { qmsMetricPropertiesUnitEnum } from "./models/QmsMetricPropertiesUnitEnum.js";
 export type { QmsMetrics } from "./models/QmsMetrics.js";
 export type { RainOutcome } from "./models/RainOutcome.js";
 export { rainOutcome } from "./models/RainOutcome.js";
@@ -13725,6 +13736,8 @@ export { cleanerShiftSchema } from "./zod/cleanerShiftSchema.js";
 export { cleanerVisitSchema } from "./zod/cleanerVisitSchema.js";
 export { clientErrorAppSchema } from "./zod/clientErrorAppSchema.js";
 export { clientErrorReportSchema } from "./zod/clientErrorReportSchema.js";
+export { climateDailyResponseSchema } from "./zod/climateDailyResponseSchema.js";
+export { climateDaySchema } from "./zod/climateDaySchema.js";
 export { clockInRequestSchema } from "./zod/clockInRequestSchema.js";
 export { clockPunchApproveBodySchema } from "./zod/clockPunchApproveBodySchema.js";
 export { clockPunchApproveSchema } from "./zod/clockPunchApproveSchema.js";
@@ -14449,6 +14462,15 @@ export {
   environmentGetAirStatus200Schema,
   environmentGetAirStatus422Schema,
 } from "./zod/environmentGetAirSchema.js";
+export {
+  environmentGetClimateDailyErrorSchema,
+  environmentGetClimateDailyQueryDaysSchema,
+  environmentGetClimateDailyQueryPointSchema,
+  environmentGetClimateDailyQuerySchema,
+  environmentGetClimateDailyResponseSchema,
+  environmentGetClimateDailyStatus200Schema,
+  environmentGetClimateDailyStatus422Schema,
+} from "./zod/environmentGetClimateDailySchema.js";
 export { environmentGetMarineParametersSchemaEnumSchema } from "./zod/environmentGetMarineParametersSchemaEnumSchema.js";
 export {
   environmentGetMarineErrorSchema,
@@ -21298,6 +21320,7 @@ export {
 export { qcDecisionBodySchema } from "./zod/qcDecisionBodySchema.js";
 export { qcDecisionRequestSchema } from "./zod/qcDecisionRequestSchema.js";
 export { qmsMetricPropertiesStatusEnumSchema } from "./zod/qmsMetricPropertiesStatusEnumSchema.js";
+export { qmsMetricPropertiesUnitEnumSchema } from "./zod/qmsMetricPropertiesUnitEnumSchema.js";
 export { qmsMetricSchema } from "./zod/qmsMetricSchema.js";
 export { qmsMetricsSchema } from "./zod/qmsMetricsSchema.js";
 export { rainOutcomeSchema } from "./zod/rainOutcomeSchema.js";

@@ -9,7 +9,7 @@ import os
 
 import pytest
 
-from src.eregister import iwxxm
+from src.eregister.encoders import iwxxm
 
 MISSING_MESSAGE = (
     "IWXXM XSD schemas not installed: run `python -m scripts.fetch_iwxxm_schemas` "

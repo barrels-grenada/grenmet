@@ -24,20 +24,20 @@ import uuid
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any, Literal
 
 import xmlschema
 from defusedxml import ElementTree as safe_et
 
-from . import aerodromes, derive, encode, iwxxm_schematron, metar, rules
-from .schemas import SynopDecoded, SynopWorkbook
+from .. import aerodromes, metar
+from ..schemas import SynopDecoded, SynopWorkbook
+from . import IWXXM_XSD_ROOT, iwxxm_schematron
 
 logger = logging.getLogger(__name__)
 
 IWXXM_VERSION = "2025-2"
 IWXXM_NAMESPACE = f"http://icao.int/iwxxm/{IWXXM_VERSION}"
-SCHEMA_DIR = Path(__file__).resolve().parent / "iwxxm_xsd" / IWXXM_VERSION
+SCHEMA_DIR = IWXXM_XSD_ROOT / IWXXM_VERSION
 SCHEMA_ENTRY = SCHEMA_DIR / "IWXXM" / "iwxxm.xsd"
 SCHEMA_LOCATION = (
     f"{IWXXM_NAMESPACE} http://schemas.wmo.int/iwxxm/{IWXXM_VERSION}/iwxxm.xsd"
@@ -555,16 +555,14 @@ def failed_record(message: str) -> dict[str, Any]:
 
 def record_for_row(
     *,
-    body: dict[str, Any],
-    station: derive.PressureSettings | None,
+    workbook: SynopWorkbook,
+    decoded: SynopDecoded,
     observed_at: datetime,
     aerodrome_icao: str,
     correction: bool,
     kind: ReportKind = "METAR",
 ) -> dict[str, Any]:
     """The stored ``iwxxm`` record for a saved SYNOP body (CPU-bound; run it off the loop)."""
-    workbook = encode.workbook_from_body(body)
-    _issues, decoded = rules.validate_synop(workbook, station, None, recompute=False)
     encoded = encode_report(
         workbook=workbook,
         decoded=decoded,

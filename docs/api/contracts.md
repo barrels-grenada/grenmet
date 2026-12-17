@@ -1839,8 +1839,8 @@ worker job `run_gms_notification_sweeps`, each item once (`dedupe_key`).
 | `POST /api/v1/notifications/read-all` | Mark all own notifications read |
 | `GET/PUT /api/v1/notifications/preferences` | Own bell and email choice per event (leave a channel out to keep it). Lists only the events the caller can receive (#2362): each event's `receivers` in `src/notifications/events.py` names the sender's rule (anyone; live employment; live employment in a GMS department; a live role carrying a sender permission or with a configured role name; active organisation membership), plus holders of the event's default or organisation-chosen recipient roles and any event the caller already has a saved choice for; superusers see every event, so a member of the public sees only public events such as tickets. PUT of an event outside the caller's list → 400 like an unknown key, and nothing is saved; approval events (`email_mutable: false`) cannot be muted by email and urgent events (`urgent: true`, `bell_mutable: false`) cannot leave the bell → 400. Items carry `repeat_count` (grouped events fold into one unread notification) and `urgent`; a notification with the bell off is kept only for its email and never listed or counted |
 | `GET /api/v1/notifications/settings?organisation_id=` | `notifications.manage` in the organisation: every event with effective settings, plus staff whose email domain is outside `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` |
-| `PUT /api/v1/notifications/settings/{event_key}?organisation_id=` | `notifications.manage`: on/off, email on/off, extra recipient roles, title/body Jinja templates (validated), timings (`remind_after_days`, `escalate_after_days`, `expiry_days_before`) |
-| `GET/POST /api/v1/notifications/snoozes?organisation_id=` | `notifications.manage`: list active snoozes / silence an event, or one entity of it (`entity_type` + `entity_id` together), until a future `until`; unknown event → 404 |
+| `PUT /api/v1/notifications/settings/{event_key}?organisation_id=` | `notifications.manage`: on/off, email on/off, extra recipient roles, title/body Jinja templates (validated), timings (`remind_after_days`, `escalate_after_days`, `expiry_days_before`); an urgent event cannot be turned off or have its recipient roles emptied (409 `urgent_event_not_snoozable`) |
+| `GET/POST /api/v1/notifications/snoozes?organisation_id=` | `notifications.manage`: list active snoozes / silence an event, or one entity of it (`entity_type` + `entity_id` together), until a future `until` (shortened to 7 days from now); unknown event → 404; urgent event → 409 Conflict with `SnoozeRefusalBody` (`detail`, `code` `urgent_event_not_snoozable`) (settings list marks it `snoozable: false`) |
 | `DELETE /api/v1/notifications/snoozes/{id}?organisation_id=` | `notifications.manage`: end a snooze (204); another organisation's → 404 |
 
 ## HR Contract
@@ -3862,7 +3862,7 @@ Adding an outcome code or an optional field is additive; removing one is breakin
 
 Organisation zone only, under `/api/v1/opslog/org/`, acting for `X-Barrels-Organisation`.
 The organisation needs the `opslog` entitlement; each route names one organisation key
-(`opslog.entries.read`, `opslog.entries.write`, `opslog.entries.private`,
+(`opslog.entries.read`, `opslog.entries.write`, `opslog.entries.edit`, `opslog.entries.private`,
 `opslog.settings.manage`; bundles `opslog-writer` and `opslog-supervisor`; owners and
 admins hold all). Another organisation's log, category or entry is 404, and so is a
 private entry for a member without `opslog.entries.private`.

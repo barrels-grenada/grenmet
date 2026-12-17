@@ -15,7 +15,16 @@ import httpx
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap.models import CapAlert, CapJobEvent, CapJobStatus, CapScope, CapStatus
+from src.cap.models import (
+    CapAlert,
+    CapInfo,
+    CapJobEvent,
+    CapJobStatus,
+    CapLifecycleState,
+    CapMessageType,
+    CapScope,
+    CapStatus,
+)
 from src.cap.publish import email_channel, last_known_good, publishers, push_channel
 from src.cap.publish.publishers import PublishError, _prior_delivered, _prior_next_hook
 from src.utils.datetime import utc_now
@@ -96,6 +105,64 @@ def _webhooks_moved_on(job: CapJobEvent, previous_result: object) -> bool:
     return stopped_at is not None and stopped_at != _prior_next_hook(previous_result)
 
 
+#: Kinds that are never skipped for a finished alert: the last-known-good copy
+#: rebuilds the whole active set, so it must run after a cancel or expiry too.
+ALWAYS_RUN_KINDS = frozenset({"publish.last_known_good"})
+
+
+async def _no_longer_in_force(
+    *, session: AsyncSession, job: CapJobEvent, alert: CapAlert
+) -> str | None:
+    """Why this job must not send any more, or None while it should run (#4250).
+
+    A cancelled or expired alert is never resent by a pending job or a retry. An
+    Alert whose every info block has ended is treated as expired too, since
+    ``expiry.py`` only moves it to EXPIRED on its next run. Cancel messages always go
+    out (a false warning must be withdrawable), and an Update always goes out, even
+    once ``expiry.py`` has marked it EXPIRED (its publish already expires the alert it
+    replaces). So only an Alert message is ever skipped.
+    """
+    if job.kind in ALWAYS_RUN_KINDS or alert.msg_type in (
+        CapMessageType.CANCEL,
+        CapMessageType.UPDATE,
+    ):
+        return None
+    if alert.lifecycle_state in (
+        CapLifecycleState.CANCELLED,
+        CapLifecycleState.EXPIRED,
+    ):
+        return f"alert is {alert.lifecycle_state.value.lower()}"
+    has_info = await session.scalar(
+        select(CapInfo.id).where(CapInfo.alert_id == alert.id).limit(1)
+    )
+    if has_info is None:
+        return None
+    still_open = await session.scalar(
+        select(CapInfo.id)
+        .where(
+            CapInfo.alert_id == alert.id,
+            or_(CapInfo.expires.is_(None), CapInfo.expires > utc_now()),
+        )
+        .limit(1)
+    )
+    return "alert has expired" if still_open is None else None
+
+
+def _skip_result(reason: str, previous: object) -> dict[str, Any]:
+    """Skip record that keeps who already received it and the report markers."""
+    result: dict[str, Any] = {
+        "skipped": True,
+        "reason": reason,
+        **_keep_delivered(previous),
+    }
+    next_hook = _prior_next_hook(previous)
+    if next_hook is not None:
+        result["next_hook"] = next_hook
+    if isinstance(previous, dict) and FAILURE_REPORTED_KEY in previous:
+        result[FAILURE_REPORTED_KEY] = previous[FAILURE_REPORTED_KEY]
+    return result
+
+
 KIND_HANDLERS: dict[str, Handler] = {
     "publish.webhooks": publishers.publish_webhooks,
     "publish.pdf": publishers.publish_pdf,
@@ -135,6 +202,13 @@ async def dispatch_job(
             alert.status != CapStatus.ACTUAL or alert.scope != CapScope.PUBLIC
         ):
             result = {"skipped": True, "reason": "CAP message is not Public Actual"}
+        elif alert is not None and (
+            stale := await _no_longer_in_force(session=session, job=job, alert=alert)
+        ):
+            result = _skip_result(stale, previous_result)
+            logger.info(
+                "CAP job skipped", extra={"job_id": str(job.id), "reason": stale}
+            )
         else:
             # Only webhooks deliver hook by hook and need the batch's deadline.
             extra = (

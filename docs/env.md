@@ -1370,6 +1370,7 @@ when the value is empty.
 | `MBIA_CONTACT_RECIPIENT`, `BARRELS_CONTACT_RECIPIENT`, `GMS_DATA_REQUEST_RECIPIENT`, `EREGISTER_OBS_RECIPIENTS` | variables | API and worker |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | variable | API and worker; required on staging (blank defaults to `barrels.gd`) |
 | `EREGISTER_SEND_REQUIRE_ACCEPTED`, `WIS2BOX_S3_ENDPOINT_URL`, `WIS2BOX_S3_BUCKET`, `WIS2BOX_TOPIC_HIERARCHY`, `FLIGHTS_OPENSKY_ENABLED` | variables | API and worker |
+| `MODELS_GUIDANCE_ENABLED`, `NASA_POWER_ENABLED` | variables | `MODELS_GUIDANCE_ENABLED`: API and worker; `NASA_POWER_ENABLED`: worker only (the NASA POWER climate fetch, #4189). `deploy.yml` passes both from GitHub environment variables, default `false` when unset. Set `true` on the staging environment only; leave unset in production |
 | `WIS2BOX_S3_ACCESS_KEY_ID`, `WIS2BOX_S3_SECRET_ACCESS_KEY`, `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET`, `COPERNICUSMARINE_SERVICE_USERNAME`, `COPERNICUSMARINE_SERVICE_PASSWORD`, `CDSAPI_KEY` | secrets | API and worker |
 | `CDSAPI_URL` | variable (optional) | API and worker |
 | `WEBPUSH_VAPID_PUBLIC_KEY`, `WEBPUSH_CONTACT` | variables | API and worker |

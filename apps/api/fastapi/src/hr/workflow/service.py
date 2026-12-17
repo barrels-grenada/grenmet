@@ -255,6 +255,39 @@ TIMESHEET_ACTION_KEYS: dict[WorkflowAction, str] = {
 }
 
 
+def _timesheet_review_key(
+    workflow_instance: WorkflowInstance, action: WorkflowAction
+) -> str | None:
+    """The key a reject, return or cancel of a timesheet review needs, or None."""
+    if workflow_instance.entity_type == "timesheet":
+        if action == WorkflowAction.CANCEL:
+            return TIMESHEET_ACTION_KEYS[WorkflowAction.REJECT]
+        return TIMESHEET_ACTION_KEYS.get(action)
+    if action == WorkflowAction.CANCEL and _is_attendance_review(
+        workflow_instance.entity_type, workflow_instance.workflow_type
+    ):
+        return TIMESHEET_ACTION_KEYS[WorkflowAction.REJECT]
+    return None
+
+
+def _is_named_assignee_at_current_step(
+    current_user: User,
+    workflow_instance: WorkflowInstance,
+    steps: list[WorkflowStepInstance],
+) -> bool:
+    """True when a still-pending required step at the current order names this user
+    (``required_user_id``). Named-user stages hold no role to copy keys to."""
+    if workflow_instance.status != WorkflowStatus.PENDING:
+        return False
+    return any(
+        step.action is None
+        and step.is_required
+        and step.step_order == workflow_instance.current_step_order
+        and step.required_user_id == current_user.id
+        for step in steps
+    )
+
+
 async def create_workflow_instance(
     *,
     session: AsyncSession,
@@ -544,18 +577,19 @@ async def apply_workflow_action(
         # Payroll approval needs hr.payroll.approve and a two-step-verified
         # session; only the payroll routes check both, so act there.
         raise HRPermissionDeniedError("Approve or return payroll from the payroll page")
+    review_key = _timesheet_review_key(workflow_instance, action_in.action)
     if (
         require_actor_permission
-        and workflow_instance.entity_type == "timesheet"
-        and action_in.action in TIMESHEET_ACTION_KEYS
-    ):
-        # Rejecting or returning a timesheet has its own key on top of the step
-        # check; approving is checked in ``approve_timesheet``; cancel stays the
-        # requester's own action (#3424, D5).
-        require_permission(
-            current_user=current_user,
-            permission_key=TIMESHEET_ACTION_KEYS[action_in.action],
+        and review_key is not None
+        and not _is_named_assignee_at_current_step(
+            current_user, workflow_instance, steps
         )
+    ):
+        # Rejecting, returning or cancelling a timesheet review has its own key on
+        # top of the step check (cancel finalizes as a rejection); approving is
+        # checked by the approval route's own key. A user named on the current
+        # step keeps acting at it without the key (#3424, D5).
+        require_permission(current_user=current_user, permission_key=review_key)
 
     if (
         workflow_instance.entity_type == "shift_swap"

@@ -116,7 +116,7 @@ def test_the_revision_follows_the_previous_head() -> None:
     script = ScriptDirectory.from_config(Config("alembic.ini"))
     target = script.get_revision(REVISION)
     assert target is not None
-    assert target.down_revision == "stepupaction20261231"
+    assert target.down_revision == "capdeliveryretry20261231"
 
 
 def test_every_old_key_holder_gains_exactly_the_split_keys(

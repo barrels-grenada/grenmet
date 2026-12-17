@@ -263,7 +263,7 @@ async def approve_clock_punch(
     "/clock-punches/{punch_id}/reject",
     response_model=ClockPunchPublic,
     summary="Reject a phone clock punch",
-    description="A rejected punch never becomes attendance. Rejecting an arrival also rejects its pending departure. A reason is required. Same authority as approval.",
+    description="A rejected punch never becomes attendance. Rejecting an arrival also rejects its pending departure. A reason is required. Needs attendance.punches.reject.",
     operation_id="hrRejectClockPunch",
     responses=PUNCH_ERRORS,
 )

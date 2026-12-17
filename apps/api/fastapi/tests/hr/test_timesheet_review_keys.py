@@ -61,7 +61,7 @@ def test_the_recording_stage_role_keeps_reject_and_return_but_not_punch_review()
 
 
 async def _submitted_instance(
-    db: AsyncSession, dept_id: str, *extra_keys: str
+    db: AsyncSession, dept_id: str, *extra_keys: str, named_user: bool = False
 ) -> tuple[WorkflowInstance, User]:
     """A submitted timesheet whose stage 1 is a role holding the workflow keys plus
     ``extra_keys``; returns the instance and a holder of that role."""
@@ -70,6 +70,10 @@ async def _submitted_instance(
     sup_role, _ = await make_role_with_permission(
         db, "workflow.instance.action", "workflow.instance.view", *extra_keys
     )
+    supervisor = await make_user(db)
+    await assign_role(db, user=supervisor, role=sup_role, scope=RoleAssignmentScope.ALL)
+    if named_user:
+        await make_ready_staff(db, supervisor, dept.id)
     template = await create_workflow_template(
         session=db,
         current_user=admin,
@@ -85,12 +89,11 @@ async def _submitted_instance(
         workflow_template_id=template.id,
         step_in=WorkflowStepTemplateCreate(
             step_order=1,
-            required_role_id=sup_role.id,
+            required_role_id=None if named_user else sup_role.id,
+            required_user_id=supervisor.id if named_user else None,
             required_scope=RoleAssignmentScope.ALL,
         ),
     )
-    supervisor = await make_user(db)
-    await assign_role(db, user=supervisor, role=sup_role, scope=RoleAssignmentScope.ALL)
     user = await make_user(db)
     role, _ = await make_role_with_permission(db, "timesheet.submit.self")
     await assign_role(db, user=user, role=role)
@@ -174,6 +177,61 @@ async def test_the_key_holder_can_reject_or_return(
     )
     await db_async.refresh(instance)
     assert instance.status == status
+
+
+async def test_a_stage_approver_cannot_cancel_a_timesheet_without_the_reject_key(
+    db_async: AsyncSession,
+) -> None:
+    # Cancel finalizes as a rejection, so it needs the reject key (not return).
+    instance, supervisor = await _submitted_instance(
+        db_async, "dept_tskey_cancel", "timesheet.approve", "timesheet.review.return"
+    )
+    with pytest.raises(AuthorizationError):
+        await workflow_service.apply_workflow_action(
+            session=db_async,
+            current_user=supervisor,
+            workflow_instance_id=instance.id,
+            action_in=WorkflowActionRequest(action=WorkflowAction.CANCEL),
+        )
+    await db_async.refresh(instance)
+    assert instance.status == WorkflowStatus.PENDING
+
+
+async def test_the_reject_key_holder_can_cancel_a_timesheet(
+    db_async: AsyncSession,
+) -> None:
+    instance, supervisor = await _submitted_instance(
+        db_async, "dept_tskey_cancel_ok", "timesheet.review.reject"
+    )
+    await workflow_service.apply_workflow_action(
+        session=db_async,
+        current_user=supervisor,
+        workflow_instance_id=instance.id,
+        action_in=WorkflowActionRequest(action=WorkflowAction.CANCEL),
+    )
+    await db_async.refresh(instance)
+    assert instance.status == WorkflowStatus.CANCELLED
+
+
+@pytest.mark.parametrize(
+    "action", [WorkflowAction.REJECT, WorkflowAction.RETURN, WorkflowAction.CANCEL]
+)
+async def test_a_named_user_stage_approver_acts_without_the_keys(
+    db_async: AsyncSession, action: WorkflowAction
+) -> None:
+    # A step naming a user holds no role to copy the keys to; being the named
+    # assignee at the current step is the authority.
+    instance, assignee = await _submitted_instance(
+        db_async, f"dept_tskey_named_{action.value.lower()}", named_user=True
+    )
+    await workflow_service.apply_workflow_action(
+        session=db_async,
+        current_user=assignee,
+        workflow_instance_id=instance.id,
+        action_in=WorkflowActionRequest(action=action, comments="not right"),
+    )
+    await db_async.refresh(instance)
+    assert instance.status != WorkflowStatus.PENDING
 
 
 async def test_approve_only_cannot_reject_a_punch_and_reject_only_cannot_approve(

@@ -11,7 +11,7 @@ split without holding ``timesheet.approve``. Holders of
 (it still approves timesheets). Additive; re-running is harmless.
 
 Revision ID: timesheetreviewsplits20261224
-Revises: stepupaction20261231
+Revises: capdeliveryretry20261231
 """
 
 import uuid
@@ -21,7 +21,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "timesheetreviewsplits20261224"
-down_revision = "stepupaction20261231"
+down_revision = "capdeliveryretry20261231"
 branch_labels = None
 depends_on = None
 

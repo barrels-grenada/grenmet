@@ -13,7 +13,7 @@ from pydantic import (
 
 from src.models import BaseModel, UtcDateTime
 from src.utils.phone import normalise_phone
-from src.utils.text import NulFreeStr, clean_reason
+from src.utils.text import bounded_text, clean_reason
 
 from .models import AddressParish, RoleAssignmentScope, Title, UserBase
 from .password_policy import PASSWORD_DESCRIPTION, BcryptSafe
@@ -430,22 +430,21 @@ class RoleBase(BaseModel):
 
 class RoleCreate(RoleBase):
     # Column widths of ``role`` (String(100), String(500)); NUL cannot be stored.
-    name: Annotated[NulFreeStr, Field(min_length=1, max_length=100)]
-    description: Annotated[NulFreeStr, Field(max_length=500)] = ""
+    name: Annotated[str, bounded_text(100, 1)]
+    description: Annotated[str, bounded_text(500)] = ""
 
 
 class RoleUpdate(BaseModel):
-    name: Annotated[NulFreeStr, Field(min_length=1, max_length=100)] | None = None
-    description: Annotated[NulFreeStr, Field(max_length=500)] | None = None
+    name: Annotated[str, bounded_text(100, 1)] | None = None
+    description: Annotated[str, bounded_text(500)] | None = None
 
     @model_validator(mode="after")
-    def _no_null_name(self) -> Self:
-        # ``role.name`` and ``role.description`` are NOT NULL: an explicit null is
-        # a bad request, not a database error.
-        if "name" in self.model_fields_set and self.name is None:
-            raise ValueError("name cannot be null")
-        if "description" in self.model_fields_set and self.description is None:
-            raise ValueError("description cannot be null")
+    def _null_means_unchanged(self) -> Self:
+        # ``role.name`` and ``role.description`` are NOT NULL and the schema allows
+        # null: an explicit null leaves the field as it is.
+        for name in ("name", "description"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                self.model_fields_set.discard(name)
         return self
 
 
@@ -471,19 +470,19 @@ class PermissionBase(BaseModel):
 
 class PermissionCreate(PermissionBase):
     # Column widths of ``permission``; NUL cannot be stored.
-    key: Annotated[NulFreeStr, Field(max_length=120)] | None = None
-    action: Annotated[NulFreeStr, Field(max_length=50)]
-    entity: Annotated[NulFreeStr, Field(max_length=50)]
-    access: Annotated[NulFreeStr, Field(max_length=50)]
-    description: Annotated[NulFreeStr, Field(max_length=500)] = ""
+    key: Annotated[str, bounded_text(120)] | None = None
+    action: Annotated[str, bounded_text(50)]
+    entity: Annotated[str, bounded_text(50)]
+    access: Annotated[str, bounded_text(50)]
+    description: Annotated[str, bounded_text(500)] = ""
 
 
 class PermissionUpdate(BaseModel):
-    key: Annotated[NulFreeStr, Field(max_length=120)] | None = None
-    action: Annotated[NulFreeStr, Field(max_length=50)] | None = None
-    entity: Annotated[NulFreeStr, Field(max_length=50)] | None = None
-    access: Annotated[NulFreeStr, Field(max_length=50)] | None = None
-    description: Annotated[NulFreeStr, Field(max_length=500)] | None = None
+    key: Annotated[str, bounded_text(120)] | None = None
+    action: Annotated[str, bounded_text(50)] | None = None
+    entity: Annotated[str, bounded_text(50)] | None = None
+    access: Annotated[str, bounded_text(50)] | None = None
+    description: Annotated[str, bounded_text(500)] | None = None
 
 
 class PermissionPublic(PermissionBase):

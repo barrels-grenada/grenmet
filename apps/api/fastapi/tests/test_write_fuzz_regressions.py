@@ -128,3 +128,38 @@ async def test_create_public_holiday_bad_input_is_422(
         json=body,
     )
     assert response.status_code == 422, response.text
+
+
+async def test_put_organisation_rule_set_unknown_organisation_needs_permission(
+    async_client: httpx.AsyncClient,
+    normal_user_token_headers_async: dict[str, str],
+) -> None:
+    """A caller without roster.rules.manage gets 403, not a 404 that tells them
+    whether the organisation exists."""
+    response = await async_client.put(
+        f"{API}/hr/rosters/organisations/0/rule-set",
+        headers=normal_user_token_headers_async,
+        json={},
+    )
+    assert response.status_code == 403, response.text
+
+
+async def test_patch_role_null_is_ignored(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    """RoleUpdate allows null in the schema; it leaves the field unchanged."""
+    created = await async_client.post(
+        f"{API}/auth/admin/roles",
+        headers=superuser_token_headers_async,
+        json={"name": "fuzz-null-role", "description": "kept"},
+    )
+    assert created.status_code == 201, created.text
+    response = await async_client.patch(
+        f"{API}/auth/admin/roles/{created.json()['id']}",
+        headers=superuser_token_headers_async,
+        json={"name": None, "description": None},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["name"] == "fuzz-null-role"
+    assert response.json()["description"] == "kept"

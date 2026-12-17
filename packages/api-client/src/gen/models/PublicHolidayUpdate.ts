@@ -4,10 +4,6 @@
  */
 
 export type PublicHolidayUpdate = {
-  /**
-   * @minLength 1
-   * @maxLength 150
-   */
   name: string;
   /**
    * Format: `date`

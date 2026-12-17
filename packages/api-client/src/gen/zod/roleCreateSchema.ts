@@ -12,9 +12,9 @@ export const roleCreateSchema = z.object({
   /**
    * Name
    */
-  name: z.string().min(1).max(100),
+  name: z.string(),
   /**
    * Description
    */
-  description: z.string().max(500).optional().default(""),
+  description: z.string().optional().default(""),
 });

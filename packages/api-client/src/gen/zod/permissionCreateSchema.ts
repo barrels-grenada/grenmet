@@ -12,21 +12,21 @@ export const permissionCreateSchema = z.object({
   /**
    * Key
    */
-  key: z.union([z.string().max(120), z.null().nullable()]).optional(),
+  key: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Action
    */
-  action: z.string().max(50),
+  action: z.string(),
   /**
    * Entity
    */
-  entity: z.string().max(50),
+  entity: z.string(),
   /**
    * Access
    */
-  access: z.string().max(50),
+  access: z.string(),
   /**
    * Description
    */
-  description: z.string().max(500).optional().default(""),
+  description: z.string().optional().default(""),
 });

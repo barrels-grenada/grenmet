@@ -5,20 +5,10 @@
 
 export type PermissionCreate = {
   key?: string | null;
-  /**
-   * @maxLength 50
-   */
   action: string;
-  /**
-   * @maxLength 50
-   */
   entity: string;
-  /**
-   * @maxLength 50
-   */
   access: string;
   /**
-   * @maxLength 500
    * @default ''
    */
   description?: string;

@@ -12,7 +12,7 @@ export const publicHolidayCreateSchema = z.object({
   /**
    * Name
    */
-  name: z.string().min(1).max(150),
+  name: z.string(),
   /**
    * Holiday Date
    */
@@ -24,11 +24,11 @@ export const publicHolidayCreateSchema = z.object({
   /**
    * Country Code
    */
-  country_code: z.string().min(1).max(3).optional().default("GD"),
+  country_code: z.string().optional().default("GD"),
   /**
    * Source
    */
-  source: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  source: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Needs Verification
    */

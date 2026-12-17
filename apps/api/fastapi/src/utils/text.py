@@ -1,5 +1,4 @@
 import re
-from typing import Annotated
 
 from pydantic import AfterValidator
 
@@ -74,5 +73,18 @@ def refuse_nul(value: str) -> str:
     return value
 
 
-#: A string with no NUL; add ``Field(max_length=...)`` to match the column.
-NulFreeStr = Annotated[str, AfterValidator(refuse_nul)]
+def bounded_text(max_length: int, min_length: int = 0) -> AfterValidator:
+    """Refuse NUL and text outside ``min_length``..``max_length`` with a ValueError
+    (a 422). A validator, not ``Field(max_length=...)``, so the published OpenAPI
+    request schema stays as it was: tightening it would be a breaking change for
+    the contract check (``scripts/api/oasdiff.yaml``)."""
+
+    def check(value: str) -> str:
+        refuse_nul(value)
+        if len(value) < min_length:
+            raise ValueError(f"Text must be at least {min_length} characters")
+        if len(value) > max_length:
+            raise ValueError(f"Text must be at most {max_length} characters")
+        return value
+
+    return AfterValidator(check)

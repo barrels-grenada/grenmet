@@ -16,6 +16,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from sqlalchemy import or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import provider_health
@@ -24,6 +25,8 @@ from src.storage.service import StorageService
 from src.utils.datetime import utc_now
 from src.utils.retry_state import backoff_seconds, is_exhausted
 
+from . import database as register_database
+from . import sends, stations
 from .config import Wis2boxConfig, wis2box_settings
 from .models import (
     STATUS_FAILED,
@@ -136,10 +139,11 @@ async def process_due_publications(
     sink: Sink | None = None,
     limit: int = 20,
     config: Wis2boxConfig | None = None,
+    register: AsyncSession | None = None,
 ) -> int:
     """Store due CSV files. Returns how many rows were handled."""
     run = await run_due_publications(
-        session=session, sink=sink, limit=limit, config=config
+        session=session, sink=sink, limit=limit, config=config, register=register
     )
     return run.handled
 
@@ -150,12 +154,48 @@ async def run_due_publications(
     sink: Sink | None = None,
     limit: int = 20,
     config: Wis2boxConfig | None = None,
+    register: AsyncSession | None = None,
 ) -> PublicationRun:
-    """Store due CSV files and count the transfers that did not succeed."""
+    """Store due CSV files and count the transfers that did not succeed.
+
+    Each row is checked against the station's sending switch first (#4261), so a
+    file queued before the switch went off is retired, never sent. The register
+    session is opened here when the caller gives none.
+    """
     config = config or wis2box_settings
     sink = sink or default_sink(config)
     if sink is None:
         return PublicationRun(handled=0, failed=0)
+    if register is not None:
+        return await _run(session, register, sink, limit, config)
+    own = register_database.create_session()
+    if own is None:
+        return await _run(session, None, sink, limit, config)
+    async with own:
+        return await _run(session, own, sink, limit, config)
+
+
+async def _switch_is_off(
+    register: AsyncSession | None, row: ERegisterSend
+) -> bool | None:
+    """True when the station is record only; None when that could not be read."""
+    if register is None:
+        return False
+    try:
+        return not await stations.sends_enabled(register, row.station_id, lock=True)
+    except SQLAlchemyError, OSError:
+        await register.rollback()
+        logger.warning("Sending switch unreadable", extra={"send_id": str(row.id)})
+        return None
+
+
+async def _run(
+    session: AsyncSession,
+    register: AsyncSession | None,
+    sink: Sink,
+    limit: int,
+    config: Wis2boxConfig,
+) -> PublicationRun:
     handled = 0
     failed = 0
     for _ in range(limit):
@@ -178,8 +218,17 @@ async def run_due_publications(
         ).scalar_one_or_none()
         if row is None:
             break
-        if not await _deliver(row, sink, config.WIS2BOX_MAX_ATTEMPTS):
+        off = await _switch_is_off(register, row)
+        if off is None:
+            # Cannot tell: do not send; look again in a minute.
+            row.next_retry_at = now + timedelta(seconds=RETRY_BASE_SECONDS)
+            row.last_error = "Could not read the station sending switch"
+        elif off:
+            sends.retire_row(session, row, None)
+        elif not await _deliver(row, sink, config.WIS2BOX_MAX_ATTEMPTS):
             failed += 1
         await session.commit()
+        if register is not None:
+            await register.rollback()
         handled += 1
     return PublicationRun(handled=handled, failed=failed)

@@ -1310,6 +1310,7 @@ async def put_station_sending(
     response: Response,
 ) -> StationSettings:
     require_permission(current_user=user, permission_key="eregister.stations.sending")
+    actor_id = user.id
     response.headers["Cache-Control"] = "no-store"
     station = station_id.strip()
     before, saved = await stations.set_sending(
@@ -1320,6 +1321,11 @@ async def put_station_sending(
     await stations.record_sending_change(
         app_session, user=user, station_id=station, before=before, after=saved
     )
+    if not body.enabled:
+        # The switch is committed: queued files and mail go no further (#4261).
+        await sends.retire_for_switch_off(
+            app_session, station_id=station, actor_id=actor_id
+        )
     return saved
 
 

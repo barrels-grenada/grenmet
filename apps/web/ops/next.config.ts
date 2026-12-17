@@ -16,8 +16,10 @@ const nextConfig: NextConfig = {
   // With a proxy.ts, Next buffers each request body in memory (default 10 MB)
   // before any route handler runs, so the handlers' 64 KB cap (MAX_BODY_BYTES in
   // src/lib/inputs.ts) alone would not bound memory (#4148). Buffer one KB more
-  // than the cap: past that Next keeps only the first bytes and the handler's
-  // byte counter still sees more than 64 KB and answers 413.
+  // than the cap. When the limit is hit Next drops the chunk that crosses it, so
+  // a chunked request over the cap with no Content-Length can reach the handler
+  // cut short instead of getting a 413 (memory stays bounded; not a security
+  // issue). A request with a Content-Length over the cap still gets the 413.
   experimental: { proxyClientMaxBodySize: PROXY_BODY_LIMIT_BYTES },
   outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   // The CSP is set per request by src/proxy.ts (nonce, Report-Only until a

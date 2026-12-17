@@ -28,10 +28,12 @@ async def _publish_alert(
     scope: str,
     restriction: str | None = None,
     addresses: list[str] | None = None,
+    status: str = "Actual",
 ) -> str:
     """Create an alert, drive it through the lifecycle to PUBLISHED, and
     return its identifier."""
     payload = _alert_payload(scope=scope, restriction=restriction, addresses=addresses)
+    payload["status"] = status
 
     create_response = await async_client.post(
         "/api/v1/cap/alerts", headers=headers, json=payload
@@ -241,3 +243,46 @@ async def test_override_reason_stays_internal(
     names = [p["value_name"] for p in copy.json()["info"][0]["parameters"]]
     assert "GMS:override-reason" not in names
     assert "awareness_level" in names
+
+
+@pytest.mark.parametrize("status", ["Test", "Exercise", "System"])
+async def test_non_actual_public_alert_never_reaches_public_reads(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    superuser_token_headers_async: dict[str, str],
+    second_superuser_headers_async: dict[str, str],
+    status: str,
+) -> None:
+    """The desk can publish a Public Test/Exercise alert (it is exempt from the
+    Actual-only pre-publish rules), so every anonymous read must drop it (#4299)."""
+    db_async.add(ApprovalPolicy(key="cap", allow_self_approval=True))
+    await db_async.commit()
+    actual_id = await _publish_alert(
+        async_client,
+        superuser_token_headers_async,
+        second_superuser_headers_async,
+        scope="Public",
+    )
+    other_id = await _publish_alert(
+        async_client,
+        superuser_token_headers_async,
+        second_superuser_headers_async,
+        scope="Public",
+        status=status,
+    )
+
+    for url in (
+        "/api/cap/latest-active",
+        "/api/cap/alerts",
+        "/api/cap/alerts.geojson",
+        "/api/cap/active-map",
+        "/api/cap/rss.xml",
+    ):
+        response = await async_client.get(url)
+        assert response.status_code == 200, url
+        assert actual_id in response.text, url
+        assert other_id not in response.text, url
+
+    for url in (f"/api/cap/alerts/{other_id}", f"/api/cap/{other_id}.xml"):
+        assert (await async_client.get(url)).status_code == 404, url
+    assert (await async_client.get(f"/api/cap/{actual_id}.xml")).status_code == 200

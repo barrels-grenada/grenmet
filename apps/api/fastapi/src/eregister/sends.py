@@ -298,11 +298,15 @@ def email_content(item: SendableObservation, tac: str) -> tuple[str, str]:
 async def queue_email(
     *,
     session: AsyncSession,
+    register: AsyncSession,
     item: SendableObservation,
     observation_id: UUID,
     user: User,
     resend: bool,
 ) -> ObservationSend:
+    if not await stations.sends_enabled(register, item.station_id):
+        await _audit_switched_off(session, item, observation_id, user, TARGET_EMAIL)
+        raise SendRefusedByPolicyError(SENDING_OFF_MESSAGE)
     recipients = eregister_settings.recipients
     if not recipients:
         raise AppException("No recipients configured", 409)
@@ -479,14 +483,18 @@ async def release_held_wis2(
 
 SENDING_OFF_MESSAGE = (
     "Sending is switched off for this station: its observations are recorded "
-    "only, with no WIS2 file"
+    "only, with no WIS2 file or email"
 )
 
 
 async def _audit_switched_off(
-    session: AsyncSession, item: SendableObservation, observation_id: UUID, user: User
+    session: AsyncSession,
+    item: SendableObservation,
+    observation_id: UUID,
+    user: User,
+    target: str,
 ) -> None:
-    """Audit a WIS2 send refused because the station's switch is off (#4228)."""
+    """Audit a send refused because the station's switch is off (#4228)."""
     audit_service.set_actor(session, user.id)
     await audit_service.record_change(
         session,
@@ -497,7 +505,7 @@ async def _audit_switched_off(
         action="refused",
         changes={
             "station_id": (None, item.station_id),
-            "target": (None, TARGET_WIS2),
+            "target": (None, target),
             "reason": (None, "sends_enabled is off"),
         },
     )
@@ -515,7 +523,7 @@ async def queue_wis2(
 ) -> ObservationSend:
     del resend  # WIS2 files are never repeated (ADR-0032)
     if not await stations.sends_enabled(register, item.station_id):
-        await _audit_switched_off(session, item, observation_id, user)
+        await _audit_switched_off(session, item, observation_id, user, TARGET_WIS2)
         raise SendRefusedByPolicyError(SENDING_OFF_MESSAGE)
     reason = wis2_unavailable_reason(item)
     if reason:
@@ -693,6 +701,7 @@ async def dispatch_after_acceptance(
             else:
                 await queue_email(
                     session=session,
+                    register=register,
                     item=item,
                     observation_id=observation_id,
                     user=user,

@@ -437,6 +437,7 @@ async def email_register_observation(
     item = await sends.load_sendable(register, observation_id)
     return await sends.queue_email(
         session=session,
+        register=register,
         item=item,
         observation_id=observation_id,
         user=user,
@@ -1290,8 +1291,8 @@ async def put_station_settings(
         "`enabled: false` makes approving an observation record it without "
         "queuing the WIS2 file and the email (used for the 78958 parallel run); "
         "`true` is the default and queues them as before. While off, a hand WIS2 "
-        "send (`/publish`) is refused with 409 and an audit entry; hand email "
-        "sends are not affected. Audited (entity "
+        "send (`/publish`) and a hand email send (`/email`) are refused with 409 "
+        "and an audit entry. Audited (entity "
         "`eregister_station_settings`). Requires `eregister.stations.sending`."
     ),
     responses={

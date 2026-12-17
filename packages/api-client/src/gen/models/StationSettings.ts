@@ -35,7 +35,7 @@ export type StationSettings = {
    */
   pending?: StationSettingsPropertiesPendingItemsEnum[];
   /**
-   * @description Whether approving an observation queues its WIS2 file and email. While false, a hand WIS2 send is refused too.
+   * @description Whether approving an observation queues its WIS2 file and email. While false, hand WIS2 and email sends are refused too.
    * @default true
    */
   sends_enabled?: boolean;

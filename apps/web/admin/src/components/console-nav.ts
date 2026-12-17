@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   BadgeCheck,
   Building2,
+  ClipboardCheck,
   Clock,
   CreditCard,
   FileText,
@@ -86,6 +87,12 @@ export const CONSOLE_NAV: readonly ConsoleNavGroup[] = [
         href: "/roles",
         icon: KeyRound,
         title: "Roles",
+      },
+      {
+        access: accessForPath("/access-reviews"),
+        href: "/access-reviews",
+        icon: ClipboardCheck,
+        title: "Access reviews",
       },
     ],
   },

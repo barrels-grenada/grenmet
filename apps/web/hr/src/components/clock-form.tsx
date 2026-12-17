@@ -112,6 +112,9 @@ export function ClockForm({
         type="hidden"
         value={state.nextKey ?? idempotencyKey}
       />
+      {state.keyHeldAt ? (
+        <input name="key_held_at" type="hidden" value={state.keyHeldAt} />
+      ) : null}
       {initialCode ? (
         <input name="code" type="hidden" value={initialCode} />
       ) : (

@@ -8,6 +8,7 @@ from src.models import ApiError
 
 from . import clock_service, punch_service
 from .clock_schemas import (
+    ClockConflictBody,
     ClockPunchApproveBody,
     ClockPunchesPublic,
     ClockPunchPendingPublic,
@@ -58,8 +59,12 @@ SITE_ERRORS: dict[int | str, dict[str, Any]] = {
         },
         404: {"model": ApiError, "description": "Clock-in code is not valid"},
         409: {
-            "model": ApiError,
-            "description": "No rostered shift to clock in to at this time",
+            "model": ClockConflictBody,
+            "description": (
+                "Refused, with a stable `code`: no_rostered_shift, "
+                "key_used_at_other_clock_point, clocked_elsewhere_recently or "
+                "clock_punch_conflict"
+            ),
         },
     },
 )

@@ -145,4 +145,68 @@ describe("clockAction", () => {
     expect(down.message).toContain("Try again");
     expect(revalidatePath).not.toHaveBeenCalled();
   });
+
+  it("sends a fresh key after a refusal", async () => {
+    vi.mocked(clockAtSite).mockResolvedValue({
+      ok: false,
+      reason: "refused",
+      message: "No shift.",
+    });
+    const state = await clockAction(
+      "gaa",
+      IDLE,
+      form({ code: "clock-code-1", idempotency_key: KEY })
+    );
+    expect(state.status).toBe("error");
+    expect(state.nextKey).toBeDefined();
+    expect(state.nextKey).not.toBe(KEY);
+  });
+
+  it("echoes the key back after a short-code error and does not call the API", async () => {
+    const state = await clockAction(
+      "gaa",
+      IDLE,
+      form({ code: "abc", idempotency_key: KEY })
+    );
+    expect(state.status).toBe("error");
+    expect(state.nextKey).toBe(KEY);
+    expect(clockAtSite).not.toHaveBeenCalled();
+  });
+
+  it("holds the key within a minute of an unknown outcome and replaces it after", async () => {
+    vi.mocked(clockAtSite).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    const first = await clockAction(
+      "gaa",
+      IDLE,
+      form({ code: "clock-code-1", idempotency_key: KEY })
+    );
+    expect(first.keyHeldAt).toBeGreaterThan(0);
+    const soon = await clockAction(
+      "gaa",
+      first,
+      form({
+        code: "clock-code-1",
+        idempotency_key: KEY,
+        key_held_at: String(Date.now() - 30_000),
+      })
+    );
+    expect(vi.mocked(clockAtSite).mock.calls[1]?.[2]).toBe(KEY);
+    expect(soon.nextKey).toBe(KEY);
+    const late = await clockAction(
+      "gaa",
+      soon,
+      form({
+        code: "clock-code-1",
+        idempotency_key: KEY,
+        key_held_at: String(Date.now() - 61_000),
+      })
+    );
+    const sent = vi.mocked(clockAtSite).mock.calls[2]?.[2];
+    expect(sent).not.toBe(KEY);
+    expect(late.nextKey).toBe(sent);
+    expect(late.keyHeldAt).toBeGreaterThan(Date.now() - 5000);
+  });
 });

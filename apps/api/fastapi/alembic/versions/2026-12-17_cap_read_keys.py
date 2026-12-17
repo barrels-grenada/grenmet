@@ -7,7 +7,7 @@ the system, so nobody gains or loses access. Role seeding never adds a key to a 
 that already exists, hence this data migration. Additive; re-running is harmless.
 
 Revision ID: capreadkeys20261217
-Revises: forecastreference20261231
+Revises: spaceweather20270102
 """
 
 import json
@@ -18,7 +18,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "capreadkeys20261217"
-down_revision = "forecastreference20261231"
+down_revision = "spaceweather20270102"
 branch_labels = None
 depends_on = None
 

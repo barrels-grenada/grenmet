@@ -40,6 +40,8 @@ HR_SETUP_KEY = "hr.setup.manage"
 HR_OFFBOARD_KEY = "hr.staff.offboard"
 HR_APPROVE_REGISTRATION_KEY = "hr.staff.approve_registration"
 HR_CATALOGUE_APPLY_KEY = "hr.catalogue.apply"
+# A same-department grade change on an existing record (#4134).
+HR_GRADE_KEY = "hr.employment.grade"
 
 
 async def setup_organisation_ids(
@@ -182,6 +184,8 @@ async def list_staff(
     *,
     unassigned: bool = False,
     user_id: uuid.UUID | None = None,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[StaffSetup]:
     if unassigned and organisation_id is not None:
         raise AppException(
@@ -214,27 +218,57 @@ async def list_staff(
                 & User.id.in_(credential_ownership),
             )
         )
-    rows = (
-        await session.execute(
-            select(StaffCredential, User)
-            .select_from(User)
-            .outerjoin(StaffCredential, StaffCredential.user_id == User.id)
-            .where(
-                *filters,
-                User.username != "admin",
-                # Public accounts appear only once they ask for staff access.
-                or_(
-                    User.registration_pending.is_(False),
-                    User.staff_access_requested_at.is_not(None),
-                ),
-            )
+    page = (
+        select(StaffCredential, User)
+        .select_from(User)
+        .outerjoin(StaffCredential, StaffCredential.user_id == User.id)
+        .where(
+            *filters,
+            User.username != "admin",
+            # Public accounts appear only once they ask for staff access.
+            or_(
+                User.registration_pending.is_(False),
+                User.staff_access_requested_at.is_not(None),
+            ),
         )
-    ).all()
+        .order_by(User.id)
+        .offset(offset)
+    )
+    if limit is not None:
+        page = page.limit(limit)
+    rows = (await session.execute(page)).all()
+    # Two batched lookups for the whole page instead of one pair per row.
+    employments: dict[uuid.UUID, EmploymentRecord] = {}
+    if rows:
+        for record in (
+            await session.execute(
+                select(EmploymentRecord).where(
+                    EmploymentRecord.user_id.in_([user.id for _, user in rows])
+                )
+            )
+        ).scalars():
+            employments.setdefault(record.user_id, record)
+    department_ids = {
+        credential.department_id
+        for credential, user in rows
+        if credential and user.id not in employments
+    }
+    departments: dict[str, Department] = {}
+    if department_ids:
+        departments = {
+            d.id: d
+            for d in (
+                await session.execute(
+                    select(Department).where(Department.id.in_(department_ids))
+                )
+            ).scalars()
+        }
     result = []
     for credential, user in rows:
-        employment = await employment_for(session, user.id)
+        employment = employments.get(user.id)
         department = (
-            await department_for(session, credential.department_id)
+            departments.get(credential.department_id)
+            or await department_for(session, credential.department_id)
             if credential and not employment
             else None
         )
@@ -473,6 +507,15 @@ async def save_staff(
             user_id=user_id,
             organisation_id=employment.organisation_id,
             organisation_wide=True,
+        )
+    elif employment.grade_id is not None and employment.grade_id != body.grade_id:
+        # Same department, another grade: its own key (#4134), at the department.
+        await require_organisation_permission(
+            session,
+            actor,
+            employment.organisation_id,
+            HR_GRADE_KEY,
+            body.department_id,
         )
     employment.department_id = body.department_id
     employment.grade_id = body.grade_id
@@ -734,25 +777,39 @@ async def read_setup_policies(
 
 
 async def update_setup_policy(
-    *, session: AsyncSession, current_user: User, key: str, body: PolicyInput
+    *,
+    session: AsyncSession,
+    current_user: User,
+    key: str,
+    body: PolicyInput,
+    token: str,
 ) -> ApprovalPolicy:
+    from src.baseline import policy_guard
     from src.exceptions import AppException
 
-    await require_setup_organisation(
-        session, current_user, await _policy_organisation_id(session, key)
-    )
+    organisation_id = await _policy_organisation_id(session, key)
+    await require_setup_organisation(session, current_user, organisation_id)
     policy = await session.get(ApprovalPolicy, key)
     if policy is None:
         raise AppException("Policy not found", 404)
+    flags = {
+        "before_self": policy.allow_self_approval,
+        "before_distinct": policy.require_distinct_approvers,
+        "after_self": body.allow_self_approval,
+        "after_distinct": body.require_distinct_approvers,
+    }
+    await policy_guard.require_to_weaken(
+        session, current_user, token, organisation_id, **flags
+    )
     for field, value in body.model_dump().items():
         setattr(policy, field, value)
     session.add(policy)
     stage_setup_entry(
         session,
         actor_id=current_user.id,
-        organisation_id=await _policy_organisation_id(session, key),
+        organisation_id=organisation_id,
         action="approval.policy",
-        details={"key": key, **body.model_dump()},
+        details=policy_guard.audit_details(key, **flags),
     )
     await session.commit()
     await session.refresh(policy)

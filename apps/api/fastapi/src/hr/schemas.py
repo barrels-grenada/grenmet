@@ -1,8 +1,9 @@
 import uuid
 from datetime import date
 from decimal import Decimal
+from typing import Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from src.auth.models import RoleAssignmentScope, Title
 from src.auth.schemas import clean_name
@@ -239,19 +240,6 @@ class LeavePublic(BaseModel):
     )
 
 
-_APPROVAL_FLAG_DEPRECATION = (
-    "Deprecated (#3244): no approval reads this flag; permission keys and role "
-    "assignments decide. Kept for one release, then removed."
-)
-
-
-class ApprovalAuthorityPublic(BaseModel):
-    can_approve_leave: bool = Field(default=False, deprecated=True)
-    can_approve_shift_swap: bool = Field(default=False, deprecated=True)
-    can_approve_timesheets: bool = Field(default=False, deprecated=True)
-    can_approve_absentee_reports: bool = Field(default=False, deprecated=True)
-
-
 class ProfileAuditPublic(BaseModel):
     created_at: UtcDateTime | None = None
     created_by: uuid.UUID | None = None
@@ -269,9 +257,6 @@ class UserProfilePublic(BaseModel):
     permissions: list[str] = Field(default_factory=list)
     roster_preferences: RosterPreferencesPublic
     leave: LeavePublic
-    approval_authority: ApprovalAuthorityPublic = Field(
-        deprecated=True, description=_APPROVAL_FLAG_DEPRECATION
-    )
     audit: ProfileAuditPublic
 
 
@@ -313,6 +298,14 @@ class RosterPreferencesUpdate(BaseModel):
     restricted_shifts: list[str] | None = None
     max_night_shifts_per_month: int | None = Field(default=None, ge=0, le=31)
 
+    @model_validator(mode="after")
+    def _null_means_unchanged(self) -> Self:
+        # Both columns are NOT NULL: an explicit null leaves the stored value as it is.
+        for name in ("default_shift_pattern", "max_night_shifts_per_month"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                self.model_fields_set.discard(name)
+        return self
+
 
 class EmergencyContactUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=255)
@@ -346,19 +339,5 @@ class EmploymentUpdate(BaseModel):
     status: EmploymentStatus | None = None
 
 
-class ApprovalAuthorityUpdate(BaseModel):
-    """Accepted and ignored (#3244): the flags are no longer written."""
-
-    can_approve_leave: bool | None = Field(default=None, deprecated=True)
-    can_approve_shift_swap: bool | None = Field(default=None, deprecated=True)
-    can_approve_timesheets: bool | None = Field(default=None, deprecated=True)
-    can_approve_absentee_reports: bool | None = Field(default=None, deprecated=True)
-
-
 class EmploymentAdminUpdate(BaseModel):
     employment: EmploymentUpdate | None = None
-    approval_authority: ApprovalAuthorityUpdate | None = Field(
-        default=None,
-        deprecated=True,
-        description=_APPROVAL_FLAG_DEPRECATION + " Accepted and ignored.",
-    )

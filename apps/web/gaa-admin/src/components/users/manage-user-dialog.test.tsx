@@ -36,6 +36,9 @@ import { ManageUserDialog, NO_EMPLOYMENT_NOTICE } from "./manage-user-dialog";
 const actor = vi.hoisted(() => ({ is_superuser: true }));
 vi.mock("@barrelsgd/auth", () => ({ useSessionUser: () => actor }));
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 vi.mock("./account-activation", () => ({ AccountActivation: () => null }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
@@ -46,6 +49,7 @@ const CLASS_SEPARATOR = /\s+/u;
 /** A grid-cols-2 that applies below md (no responsive prefix). */
 const BARE_GRID_COLS_TWO = /(^|\s)grid-cols-2(\s|$)/u;
 const SUPERUSER_NAME = /superuser/iu;
+const NOT_ASSIGNED = /was not assigned/u;
 
 const ROLES: RolePublic[] = [
   {
@@ -1062,6 +1066,43 @@ describe("ManageUserDialog — assigning roles", () => {
     expect(errorToast).not.toHaveBeenCalled();
     expect(reportError).not.toHaveBeenCalled();
     errorToast.mockRestore();
+  });
+
+  it("asks for the authenticator code when an assignment needs step-up, then assigns once verified (#4203)", async () => {
+    const errorToast = vi.spyOn(toast, "error");
+    const successToast = vi.spyOn(toast, "success");
+    let posts = 0;
+    server.use(
+      withEmployment(),
+      http.post(`${BASE}/api/v1/auth/role-assignments`, () => {
+        posts += 1;
+        return posts === 1
+          ? HttpResponse.json(
+              { detail: "Step-up required", code: "step_up_required" },
+              { status: 403 }
+            )
+          : HttpResponse.json({ id: "a-1" }, { status: 201 });
+      }),
+      http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () =>
+        HttpResponse.json({ step_up_verified_at: "2026-12-17T10:00:00Z" })
+      )
+    );
+    renderDialog();
+    await assignStaff();
+
+    fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+      target: { value: "123456" },
+    });
+    expect(screen.queryByText(NOT_ASSIGNED)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await waitFor(() =>
+      expect(successToast).toHaveBeenCalledWith("Assigned staff to jcharles")
+    );
+    expect(posts).toBe(2);
+    expect(errorToast).not.toHaveBeenCalled();
+    expect(reportError).not.toHaveBeenCalled();
+    errorToast.mockRestore();
+    successToast.mockRestore();
   });
 
   it("reports an unexpected failure and shows a plain message", async () => {

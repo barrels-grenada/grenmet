@@ -177,7 +177,7 @@ describe("bookings policy", () => {
     );
   });
 
-  it("is Report-Only in production and absent in development", () => {
+  it("is enforced in production and absent in development", () => {
     // Bookings is a nonce app: the proxy sends the policy, not next.config.
     expect(
       contentSecurityPolicyNonceHeaders({
@@ -185,7 +185,7 @@ describe("bookings policy", () => {
         isProduction: true,
         nonce: "n",
       }).map((h) => h.key)
-    ).toEqual(["Content-Security-Policy-Report-Only"]);
+    ).toEqual(["Content-Security-Policy"]);
     expect(
       contentSecurityPolicyNonceHeaders({
         app: "bookings",
@@ -614,7 +614,7 @@ describe("nonce apps (admin, account, auth)", () => {
   const scriptSources = (policy: string) =>
     NONCE_SCRIPT.exec(policy)?.[1]?.split(" ") ?? [];
 
-  it("lists admin, account, auth, bookings, gaa-admin, gmsdash and hr in NONCE_APPS", () => {
+  it("lists admin, account, auth, bookings, gaa-admin, gmsdash, hr and ops in NONCE_APPS", () => {
     expect([...NONCE_APPS].sort()).toEqual([
       "account",
       "admin",
@@ -623,6 +623,7 @@ describe("nonce apps (admin, account, auth)", () => {
       "gaa-admin",
       "gmsdash",
       "hr",
+      "ops",
     ]);
   });
 
@@ -675,9 +676,9 @@ describe("nonce apps (admin, account, auth)", () => {
     }
   );
 
-  it("sends bookings a nonced Report-Only policy only, until it is enforced", () => {
-    // Slice 4 of #2348: enforcing waits for a clean 7-day report window.
-    expect(ENFORCED_APPS.has("bookings")).toBe(false);
+  it("sends bookings a nonced enforcing policy and a Report-Only copy", () => {
+    // #2348: enforced after a clean 7-day report window.
+    expect(ENFORCED_APPS.has("bookings")).toBe(true);
     const headers = contentSecurityPolicyNonceHeaders({
       app: "bookings",
       dsn: DSN,
@@ -685,6 +686,7 @@ describe("nonce apps (admin, account, auth)", () => {
       nonce: "abc123==",
     });
     expect(headers.map((h) => h.key)).toEqual([
+      "Content-Security-Policy",
       "Content-Security-Policy-Report-Only",
     ]);
     const sources = scriptSources(headers[0]?.value ?? "");
@@ -861,6 +863,7 @@ describe("the enforcing apps send an enforcing policy", () => {
       "account",
       "admin",
       "auth",
+      "bookings",
       "cap",
       "events",
     ]);
@@ -1303,6 +1306,7 @@ const HOSTS_BY_APP: Record<CspApp, AppHosts> = {
     ],
   },
   gmsdash: NO_HOSTS,
+  ops: NO_HOSTS,
 };
 
 describe("#2726 each app allows the hosts it uses and nothing broader", () => {

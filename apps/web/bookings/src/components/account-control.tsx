@@ -4,7 +4,7 @@ import { SIGN_OUT_ACTION, sessionOrNull } from "@/lib/signed-in-visitor";
 
 /** Where a signed-out visitor goes to sign in, and comes back to `returnTo`. */
 export function signInHrefFor(returnTo: string): string {
-  return `/signin?${new URLSearchParams({ returnTo })}`;
+  return `/auth/start?${new URLSearchParams({ returnTo })}`;
 }
 
 /**

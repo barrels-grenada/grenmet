@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-339 variables.
+369 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -41,9 +41,9 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `APP_OPEN_BATCH_SIZE` | api: subscriptions | no | no | `25` |
 | `APP_OPEN_SEND_SPACING_SECONDS` | api: subscriptions | no | no | `0.5` |
 | `AUTH_ALLOWED_RETURN_HOSTS` | web: auth | no | no | `""` |
-| `AUTH_API_URL` | web: account, admin, auth, bookings, cap, cms, events, gaa-admin, gms, gmsdash, hr | no | no | `"http://localhost:8000"` |
-| `AUTH_API_V1_STR` | web: account, admin, auth, bookings, cap, events, gaa-admin, gms, gmsdash, hr | no | no | `"/api/v1"` |
-| `AUTH_APP_URL` | web: account, admin, auth, bookings, cap, cms, events, gaa-admin, gmsdash, hr | no | no | `"http://localhost:3000"` |
+| `AUTH_API_URL` | web: account, admin, auth, bookings, cap, cms, events, gaa-admin, gms, gmsdash, hr, ops | no | no | `"http://localhost:8000"` |
+| `AUTH_API_V1_STR` | web: account, admin, auth, bookings, cap, events, gaa-admin, gms, gmsdash, hr, ops | no | no | `"/api/v1"` |
+| `AUTH_APP_URL` | web: account, admin, auth, bookings, cap, cms, events, gaa-admin, gmsdash, hr, ops | no | no | `"http://localhost:3000"` |
 | `AUTH_FRONTEND_URL` | api: auth | no | no | `"http://localhost:3000"` |
 | `AUTH_PRIVILEGED_MFA_MODE` | api: auth | no | no | unset |
 | `AUTH_SESSION_COOKIE_NAME` | web: auth | no | no | `"auth_session"` |
@@ -52,6 +52,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `AUTH_TURNSTILE_FLAGGED_NETWORKS` | api: turnstile | no | no | `""` |
 | `AUTH_TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
 | `AUTH_VISITOR_PROXY_HOPS` | web: auth | no | no | `1` |
+| `AVIATIONMET_ISSUER_ORGANISATION_ID` | api: aviationmet | no | no | `"gaa"` |
 | `AWC_BASE_URL` | api: eregister | no | no | `"https://aviationweather.gov/api/data"` |
 | `AWC_CACHE_SECONDS` | api: eregister | no | no | `600` |
 | `AWC_CROSSCHECK_ENABLED` | api: eregister | no | no | `true` |
@@ -91,7 +92,6 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `CAP_API_URL` | web: cap, gaa-admin, gms | no | no | web cap, web gms: `"http://localhost:8000"`; web gaa-admin: unset |
 | `CAP_APP_URL` | api: auth | no | no | `"http://localhost:3010"` |
 | `CAP_DELIVERY_FAILURE_RECIPIENTS` | api: worker | no | no | `""` |
-| `CAP_DESK_CUTOVER` | web: gaa-admin | no | no | `"false"` |
 | `CAP_DESK_URL` | web: gaa-admin | no | no | `"http://localhost:3010/desk"` |
 | `CAP_JOB_BATCH_SIZE` | api: worker | no | no | `20` |
 | `CAP_JOB_MAX_ATTEMPTS` | api: worker | no | no | `5` |
@@ -149,6 +149,9 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `EVENTS_GOOGLE_REDIRECT_URI` | api: auth | no | no | `""` |
 | `EVENTS_ORDER_HOLD_MINUTES` | api: events | no | no | `30` |
 | `EVENTS_REFUND_CUTOFF_HOURS` | api: events | no | no | `48` |
+| `EVENTS_SCAN_APP_URL` | api: events | no | no | `"https://scan.barrels.gd"` |
+| `EVENTS_SCAN_GRANT_MINUTES` | api: events | no | no | `15` |
+| `EVENTS_SCAN_SIGNING_KEY` | api: events | yes | no | hidden (secret) |
 | `EVENTS_SESSION_COOKIE_NAME` | web: events | no | no | `"events_session"` |
 | `EVENTS_SSO_CLIENT_SECRET` | api: auth; web: events | yes | no | hidden (secret) |
 | `EVENTS_TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |
@@ -206,6 +209,16 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `MODELS_GUIDANCE_TIMEOUT_SECONDS` | api: models_guidance | no | no | `60.0` |
 | `MONITORING_CLIENT_ERROR_FORWARD_PER_HOUR` | api: monitoring | no | no | `600` |
 | `MONITORING_PROBE_TOKEN` | api: monitoring | yes | no | hidden (secret) |
+| `MONITORING_UPTIME_CAP_FEED_URL` | api: monitoring | no | no | unset |
+| `MONITORING_UPTIME_RETENTION_DAYS` | api: monitoring | no | no | `400` |
+| `MONITORING_UPTIME_TIMEOUT_SECONDS` | api: monitoring | no | no | `10.0` |
+| `MONITORING_UPTIME_WEBSITE_URL` | api: monitoring | no | no | unset |
+| `NASA_POWER_BASE_URL` | api: environmental | no | no | `"https://power.larc.nasa.gov/api/temporal/daily/point"` |
+| `NASA_POWER_CONNECT_TIMEOUT_SECONDS` | api: environmental | no | no | `10.0` |
+| `NASA_POWER_ENABLED` | api: environmental | no | no | `false` |
+| `NASA_POWER_LOOKBACK_DAYS` | api: environmental | no | no | `45` |
+| `NASA_POWER_READ_TIMEOUT_SECONDS` | api: environmental | no | no | `45.0` |
+| `NASA_POWER_STALE_AFTER_HOURS` | api: environmental | no | no | `48` |
 | `NEWSLETTER_BATCH_INTERVAL_SECONDS` | api: subscriptions | no | no | `60` |
 | `NEWSLETTER_BATCH_SIZE` | api: subscriptions | no | no | `50` |
 | `NEWSLETTER_DIGEST_ENABLED` | api: subscriptions | no | no | `false` |
@@ -223,7 +236,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEXT_PUBLIC_SITE_URL` | web: bookings, cap, docs, elections, events, gms, mbia, signal | no | no | web bookings: unset; web cap: `"http://localhost:3010"`; web docs: `"http://localhost:3002"`; web elections: `"http://localhost:3007"`; web events: `"http://localhost:3009"`; web gms: `"http://localhost:3003"`; web mbia: `"http://localhost:3005"`; web signal: `"http://localhost:3004"` |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | web: bookings, docs, events, gms, mbia, signal | no | no | `""` |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | web: gaa-admin | no | no | `"false"` |
-| `NODE_ENV` | web: account, admin, auth, bookings, gaa-admin, gmsdash, hr | no | no | `"development"` |
+| `NODE_ENV` | web: account, admin, auth, bookings, gaa-admin, gmsdash, hr, ops | no | no | `"development"` |
 | `NOTIFICATIONS_BATCH_SIZE` | api: notifications | no | no | `50` |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | api: notifications | no | no | `""` |
 | `NOTIFICATIONS_GMS_ORGANISATION_ID` | api: notifications | no | no | `"gaa"` |
@@ -234,6 +247,14 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `OPENSKY_CLIENT_SECRET` | api: flights | yes | no | hidden (secret) |
 | `OPENSKY_TIMEOUT_SECONDS` | api: flights | no | no | `20.0` |
 | `OPENSKY_TOKEN_URL` | api: flights | no | no | `"https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"` |
+| `OPEN_METEO_BASE_URL` | api: forecast_verification | no | no | `"https://api.open-meteo.com/v1/forecast"` |
+| `OPEN_METEO_CONNECT_TIMEOUT_SECONDS` | api: forecast_verification | no | no | `10.0` |
+| `OPEN_METEO_ENABLED` | api: forecast_verification | no | no | `false` |
+| `OPEN_METEO_READ_TIMEOUT_SECONDS` | api: forecast_verification | no | no | `30.0` |
+| `OPEN_METEO_STALE_AFTER_HOURS` | api: forecast_verification | no | no | `50` |
+| `OPS_APP_URL` | api: auth | no | no | `"http://localhost:3044"` |
+| `OPS_SESSION_COOKIE_NAME` | web: ops | no | no | `"ops_session"` |
+| `OPS_SSO_CLIENT_SECRET` | api: auth; web: ops | yes | no | hidden (secret) |
 | `ORG_SECRET_ENCRYPTION_KEYS` | api: organisations | yes | no | hidden (secret) |
 | `OUTBOX_ALERT_THRESHOLD` | api: worker | no | no | `0` |
 | `OUTBOX_DEAD_WINDOW_HOURS` | api: worker | no | no | `24` |
@@ -300,7 +321,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `SHOPKEEPER_APP_URL` | api: auth | no | no | `"https://shopkeeper.barrels.gd"` |
 | `SIGNAL_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3004"`; web auth: unset |
 | `SIGNAL_SSO_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
-| `SKIP_ENV_VALIDATION` | web: account, admin, bookings, cap, docs, elections, events, gmsdash, hr, mbia, signal | no | no | unset |
+| `SKIP_ENV_VALIDATION` | web: account, admin, bookings, cap, docs, elections, events, gmsdash, hr, mbia, ops, signal | no | no | unset |
 | `SMTP_HOST` | api: email_config | no | no | unset |
 | `SMTP_PASSWORD` | api: email_config | yes | no | hidden (secret) |
 | `SMTP_PORT` | api: email_config | no | no | `587` |
@@ -329,11 +350,19 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TICKETING_APP_URL` | api: auth | no | no | `""` |
 | `TRANSPORT_DATABASE_URL` | api: transport | yes | no | hidden (secret) |
 | `TRANSPORT_DB_NAME` | api: transport/migrations/env | no | no | computed |
-| `TRUSTED_WEB_SECRET` | api: settings; web: account, admin, auth, bookings, events, gaa-admin, gms, gmsdash | yes | deploy (render-env.py) | hidden (secret) |
+| `TRUSTED_WEB_SECRET` | api: settings; web: account, admin, auth, bookings, events, gaa-admin, gms, gmsdash, ops | yes | deploy (render-env.py) | hidden (secret) |
 | `TURNSTILE_EMERGENCY_OFF` | api: turnstile | no | no | `false` |
 | `TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |
 | `TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
-| `VISITOR_IP_PROXY_HOPS` | api: settings; web: account, admin, bookings, events, gaa-admin, gms, gmsdash | no | no | `1` |
+| `USGS_QUAKES_BASE_URL` | api: environmental | no | no | `"https://earthquake.usgs.gov/fdsnws/event/1/query"` |
+| `USGS_QUAKES_CONNECT_TIMEOUT_SECONDS` | api: environmental | no | no | `10.0` |
+| `USGS_QUAKES_ENABLED` | api: environmental | no | no | `false` |
+| `USGS_QUAKES_LOOKBACK_DAYS` | api: environmental | no | no | `30` |
+| `USGS_QUAKES_MIN_MAGNITUDE` | api: environmental | no | no | `4.0` |
+| `USGS_QUAKES_RADIUS_KM` | api: environmental | no | no | `500.0` |
+| `USGS_QUAKES_READ_TIMEOUT_SECONDS` | api: environmental | no | no | `30.0` |
+| `USGS_QUAKES_STALE_AFTER_HOURS` | api: environmental | no | no | `3` |
+| `VISITOR_IP_PROXY_HOPS` | api: settings; web: account, admin, bookings, events, gaa-admin, gms, gmsdash, ops | no | no | `1` |
 | `VITE_API_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
 | `VITE_AUTH_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
 | `WEATHER_APP_URL` | api: auth | no | no | `"http://localhost:3003"` |
@@ -343,7 +372,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `WEBPUSH_VAPID_PRIVATE_KEY` | api: push | yes | no | hidden (secret) |
 | `WEBPUSH_VAPID_PUBLIC_KEY` | api: push | no | no | unset |
 | `WIS2BOX_ANEMOMETER_HEIGHT_M` | api: eregister | no | no | `10.0` |
-| `WIS2BOX_BAROMETER_HEIGHT_M` | api: eregister | no | no | `13.7` |
+| `WIS2BOX_BAROMETER_HEIGHT_M` | api: eregister | no | no | `12.2` |
 | `WIS2BOX_INCOMING_DIR` | api: eregister | no | no | unset |
 | `WIS2BOX_MAX_ATTEMPTS` | api: eregister | no | no | `5` |
 | `WIS2BOX_S3_ACCESS_KEY_ID` | api: eregister | no | no | unset |
@@ -367,3 +396,4 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `WXWATCH_LOCAL_ASSET_ROOTS` | api: wxwatch | no | no | computed |
 | `WXWATCH_LOCAL_IMAGES_DIR` | api: wxwatch | no | no | unset |
 | `WXWATCH_NHC_ROOT` | api: wxwatch | no | no | unset |
+| `WXWATCH_RECEIVER_TOKEN` | api: wxwatch | yes | no | hidden (secret) |

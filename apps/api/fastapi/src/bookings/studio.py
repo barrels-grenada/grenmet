@@ -38,6 +38,7 @@ from . import (
     waitlist_hooks,
 )
 from .completions import BUSINESS_COMPLETED_NOTE
+from .events import reschedule_note
 from .exceptions import (
     BookingConflictError,
     BookingDepositRecordError,
@@ -732,7 +733,7 @@ async def reschedule(
         current,
         current,
         actor_user_id=actor_user_id,
-        note=f"Rescheduled from {previous:%Y-%m-%dT%H:%MZ} by the business",
+        note=reschedule_note(previous, "the business"),
     )
     move = event.id
     await public.emit_webhook(

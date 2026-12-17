@@ -13,13 +13,21 @@ vi.mock("@/lib/hr-payroll-config", () => ({ loadPayRates: vi.fn() }));
 
 const NO_ACCESS = /You have no access to/u;
 const MONEY = /4,500\.00/u;
+const PROBLEM = /^Problem:/u;
+const WRONG_CODE = /^Problem: That code is not right/u;
 const GAA = {
   id: "gaa-id",
   slug: "gaa",
   name: "Grenada Airports Authority",
   scope: "ALL" as const,
 };
-const params = (orgSlug: string) => ({ params: Promise.resolve({ orgSlug }) });
+const params = (
+  orgSlug: string,
+  searchParams: Record<string, string> = {}
+) => ({
+  params: Promise.resolve({ orgSlug }),
+  searchParams: Promise.resolve(searchParams),
+});
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const refused = { ok: false as const, reason: "not-granted" as const };
 
@@ -109,14 +117,57 @@ describe("pay rates (/<orgSlug>/payroll/rates)", () => {
     expect(screen.getByText("No item rates recorded yet.")).toBeInTheDocument();
   });
 
-  it("asks for a verified sign-in when the API wants a step-up", async () => {
+  it("asks for a code when the API wants a step-up, with no amounts shown", async () => {
+    vi.mocked(loadPayRates).mockResolvedValue({
+      basicPay: { ok: false, reason: "step-up" },
+      rates: { ok: false, reason: "step-up" },
+      items: ok({ data: [], overtime_bands_available: false }),
+    });
+    render(await PayRatesPage(params("gaa")));
+    expect(
+      screen.getByRole("heading", { name: "Confirm it's you" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Authenticator code")).toBeRequired();
+    expect(
+      screen.getByRole("button", { name: "Verify code" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Use your passkey" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(MONEY)).not.toBeInTheDocument();
+    expect(screen.queryByText(PROBLEM)).not.toBeInTheDocument();
+  });
+
+  it("says why a code was refused, from a fixed list only", async () => {
     vi.mocked(loadPayRates).mockResolvedValue({
       basicPay: { ok: false, reason: "step-up" },
       rates: ok({ data: [] }),
       items: ok({ data: [], overtime_bands_available: false }),
     });
+    render(await PayRatesPage(params("gaa", { step_up: "wrong-code" })));
+    expect(screen.getByText(WRONG_CODE)).toBeVisible();
+  });
+
+  it("ignores a notice it does not know", async () => {
+    vi.mocked(loadPayRates).mockResolvedValue({
+      basicPay: { ok: false, reason: "step-up" },
+      rates: ok({ data: [] }),
+      items: ok({ data: [], overtime_bands_available: false }),
+    });
+    render(await PayRatesPage(params("gaa", { step_up: "<b>x</b>" })));
+    expect(screen.queryByText(PROBLEM)).not.toBeInTheDocument();
+  });
+
+  it("shows no code form when the reads succeed", async () => {
+    vi.mocked(loadPayRates).mockResolvedValue({
+      basicPay: ok({ data: [] }),
+      rates: ok({ data: [] }),
+      items: ok({ data: [], overtime_bands_available: false }),
+    });
     render(await PayRatesPage(params("gaa")));
-    expect(screen.getByRole("alert")).toHaveTextContent("two-step");
+    expect(
+      screen.queryByLabelText("Authenticator code")
+    ).not.toBeInTheDocument();
   });
 
   it("refuses a slug outside the person's organisations without reading", async () => {

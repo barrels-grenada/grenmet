@@ -32,4 +32,8 @@ export type ObservationSend = {
    * @default false
    */
   is_correction?: boolean;
+  /**
+   * @description BBB indicator of a corrected send: `CCA` for the first correction of a report, `CCB` for the next (WMO-No. 386). Null for an original.
+   */
+  correction_indicator?: string | null;
 };

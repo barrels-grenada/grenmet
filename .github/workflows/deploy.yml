@@ -128,6 +128,7 @@ jobs:
           BOOKINGS_SELF_SIGNUP_ENABLED: ${{ vars.BOOKINGS_SELF_SIGNUP_ENABLED }}
           # Turnstile on the Events ticket claim (#2349). Unset is off.
           EVENTS_TURNSTILE_ENABLED: ${{ vars.EVENTS_TURNSTILE_ENABLED }}
+          PUBLIC_CLIENT_EMAIL_CODE_ENABLED: ${{ vars.PUBLIC_CLIENT_EMAIL_CODE_ENABLED }}
           # Production emergency switch (#2665): true lets production deploy and report
           # ready without the bot check requirement. Unset is off; remove it afterwards.
           TURNSTILE_EMERGENCY_OFF: ${{ vars.TURNSTILE_EMERGENCY_OFF }}
@@ -156,6 +157,7 @@ jobs:
           FIRST_SUPERUSER: ${{ secrets.FIRST_SUPERUSER }}
           FIRST_SUPERUSER_PASSWORD: ${{ secrets.FIRST_SUPERUSER_PASSWORD }}
           WXWATCH_INGEST_TOKEN: ${{ secrets.WXWATCH_INGEST_TOKEN }}
+          WXWATCH_RECEIVER_TOKEN: ${{ secrets.WXWATCH_RECEIVER_TOKEN }}
           MONITORING_PROBE_TOKEN: ${{ secrets.MONITORING_PROBE_TOKEN }}
           WXWATCH_DB_PASSWORD: ${{ secrets.WXWATCH_DB_PASSWORD }}
           WXPRODUCTS_DB_PASSWORD: ${{ secrets.WXPRODUCTS_DB_PASSWORD }}
@@ -176,6 +178,7 @@ jobs:
           # Shared by the API and the CMS (X-CMS-Secret). Empty keeps social posts off.
           CMS_DISTRIBUTION_SECRET: ${{ secrets.CMS_DISTRIBUTION_SECRET }}
           PAYSLIP_HMAC_KEYS: ${{ secrets.PAYSLIP_HMAC_KEYS }}
+          EVENTS_SCAN_SIGNING_KEY: ${{ secrets.EVENTS_SCAN_SIGNING_KEY }}
           WEATHER_SSO_CLIENT_SECRET: ${{ secrets.WEATHER_SSO_CLIENT_SECRET }}
           MBIA_SSO_CLIENT_SECRET: ${{ secrets.MBIA_SSO_CLIENT_SECRET }}
           SIGNAL_SSO_CLIENT_SECRET: ${{ secrets.SIGNAL_SSO_CLIENT_SECRET }}
@@ -251,6 +254,8 @@ jobs:
           WIS2BOX_S3_BUCKET: ${{ vars.WIS2BOX_S3_BUCKET }}
           WIS2BOX_TOPIC_HIERARCHY: ${{ vars.WIS2BOX_TOPIC_HIERARCHY }}
           FLIGHTS_OPENSKY_ENABLED: ${{ vars.FLIGHTS_OPENSKY_ENABLED }}
+          MODELS_GUIDANCE_ENABLED: ${{ vars.MODELS_GUIDANCE_ENABLED }}
+          NASA_POWER_ENABLED: ${{ vars.NASA_POWER_ENABLED }}
           WIS2BOX_S3_ACCESS_KEY_ID: ${{ secrets.WIS2BOX_S3_ACCESS_KEY_ID }}
           WIS2BOX_S3_SECRET_ACCESS_KEY: ${{ secrets.WIS2BOX_S3_SECRET_ACCESS_KEY }}
           OPENSKY_CLIENT_ID: ${{ secrets.OPENSKY_CLIENT_ID }}

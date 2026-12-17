@@ -66,7 +66,10 @@ async def test_exact_revision_and_access(async_client, weather_sessions, actor):
         )
         published = await service.pdf_source(session, payload.id, 1, ["marine"])
         draft = await service.pdf_source(session, payload.id, 2, ["marine"])
-        assert published.values == stored_values(payload, actor)
+        # The actor is not in the main database, so the byline resolves to former staff.
+        expected = stored_values(payload, actor)
+        expected.pop("forecasterId")
+        assert published.values == expected | {"forecaster": "Former staff member"}
         assert published.current_publication
         assert draft.values["synopsis"] == "Private newer edit"
         assert not draft.current_publication

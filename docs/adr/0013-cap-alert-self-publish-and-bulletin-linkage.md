@@ -96,7 +96,8 @@ live, or the reverse).
   Volcanic Activity) that CAP already has vocabulary for but GMS has no
   bulletin kind for. That decision gates whether any of those become new
   Hazard Bulletin kinds at all.
-- Not yet implemented: FastAPI's CAP submit/approve/publish endpoints, the
-  `/cap/admin/[id]` alert-workflow UI, and `CapForecastPicker`'s
-  `isForecastKind` gate all require code changes before this ADR reflects
-  the running system.
+- Built (checked on dev, 2026-12-16): the FastAPI CAP submit, approve, publish
+  and emergency-publish routes (`src/cap/router.py`), the `/cap/admin/[id]` and
+  `/cap/admin/new` pages in gaa-admin, and `CapForecastPicker` in
+  `components/wxproducts/`. The approval gate is ADR-0023, not this ADR's
+  self-publish decision.

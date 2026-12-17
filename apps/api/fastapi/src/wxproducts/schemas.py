@@ -86,6 +86,17 @@ class PublishedProductBase[ValuesT](BaseModel):
         return value
 
 
+def stored_record(value: AuthoredProduct) -> dict[str, Any]:
+    """An authored product row as the dict a stored-product model validates."""
+    return {
+        **value.draft,
+        "id": value.id,
+        "revision": value.revision,
+        "publishedRevision": value.published["revision"] if value.published else None,
+        "updatedAt": value.updated_at,
+    }
+
+
 class StoredProductBase[ValuesT](BaseModel):
     guidance: ProductGuidance | None = None
     id: UUID
@@ -98,15 +109,7 @@ class StoredProductBase[ValuesT](BaseModel):
     @classmethod
     def from_record(cls, value: Any) -> Any:
         if isinstance(value, AuthoredProduct):
-            return {
-                **value.draft,
-                "id": value.id,
-                "revision": value.revision,
-                "publishedRevision": value.published["revision"]
-                if value.published
-                else None,
-                "updatedAt": value.updated_at,
-            }
+            return stored_record(value)
         return value
 
 
@@ -357,10 +360,6 @@ class ProductHistory(BaseModel):
     history: list[ProductHistoryEntry]
 
 
-class AuthoringError(BaseModel):
-    detail: str | list[dict[str, Any]]
-
-
 class ForecastSource(BaseModel):
     product_id: UUID
     revision: int
@@ -482,33 +481,6 @@ class AviationHistory(BaseModel):
     revisions: list[AviationRevisionRead]
 
 
-class AviationValidationRequest(AviationContent):
-    """A coded message to check; same fields as a draft, nothing is saved."""
-
-    previous_message: Annotated[str, StringConstraints(max_length=6000)] | None = Field(
-        default=None,
-        description=(
-            "The preceding METAR or SPECI. For a SPECI it is compared with the "
-            "Annex 3 App. 3 2.3 criteria (advisory warnings)."
-        ),
-    )
-
-
-class AviationIssue(BaseModel):
-    """One coded-message finding. `error` is a code violation; `warning` is practice."""
-
-    severity: Literal["error", "warning"]
-    code: str
-    group: str | None = None
-    message: str
-    rule: str
-
-
-class AviationValidationResponse(BaseModel):
-    valid: bool
-    issues: list[AviationIssue] = Field(default_factory=list)
-
-
 TropicalSystemStatus = Literal["active", "closed"]
 TropicalSystemClosedReason = Literal["dissipated", "merged", "out_of_area", "duplicate"]
 # NHC ids carry the season year so they never collide across seasons. Storms are
@@ -584,7 +556,10 @@ class TropicalSystemUpdate(BaseModel):
             str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
         ]
         | None
-    ) = Field(default=None, description="Why the change was made (audit trail).")
+    ) = Field(
+        default=None,
+        description="Why the change was made (audit trail). Required when closing or merging a system.",
+    )
 
 
 class TropicalSystemRead(BaseModel):

@@ -84,7 +84,7 @@ it("tells the user an open warning exists and offers to open it", async () => {
 });
 
 it.each([false, true])(
-  "opens the standalone desk draft when cutover is on (existing draft: %s)",
+  "opens the CAP desk draft (existing draft: %s)",
   async (existing) => {
     const alertId = "11111111-2222-4333-8444-555555555555";
     const onRaise = vi

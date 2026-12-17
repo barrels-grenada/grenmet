@@ -1,5 +1,5 @@
 /**
- * The advanced HR screens that still live in the GMS/GAA staff portal
+ * The advanced HR screens that still live in GMS Admin
  * (#2273, slice 8). Each is a path in the portal; the Advanced page links
  * there until the screen moves into this app.
  */
@@ -12,7 +12,7 @@ export interface AdvancedLink {
 export const ADVANCED_LINKS: readonly AdvancedLink[] = [
   {
     description:
-      "Approval policies, opening-balance import, union coverage, roster overrides and notification snoozes.",
+      "Approval policies, opening-balance import, union coverage and roster overrides.",
     label: "More HR setup tools",
     path: "/hr-setup",
   },
@@ -22,8 +22,8 @@ export const ADVANCED_LINKS: readonly AdvancedLink[] = [
     path: "/hr/payroll",
   },
   {
-    description: "Clock terminal punches and the terminal import.",
-    label: "Terminal punches",
+    description: "Importing a terminal export file.",
+    label: "Terminal export import",
     path: "/hr/terminal",
   },
   {

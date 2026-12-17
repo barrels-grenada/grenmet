@@ -237,7 +237,7 @@ async function route(
   return NextResponse.next(forward);
 }
 
-/** Skip static assets so JS/CSS chunks are not redirected to /signin. */
+/** Skip static assets so JS/CSS chunks are not redirected to sign-in. */
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js).*)"],
 };

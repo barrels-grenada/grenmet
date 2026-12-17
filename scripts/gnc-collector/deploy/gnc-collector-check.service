@@ -7,6 +7,11 @@ Type=oneshot
 User=gnc
 Group=gnc
 WorkingDirectory=/opt/gnc-collector
+# Its own small file (mode 600): WXWATCH_API_URL and WXWATCH_RECEIVER_TOKEN let
+# a stalled check tell the API, which notifies a person (#4105). It must not
+# load the collector's env file, which also holds the ingest token and STORAGE_*
+# keys (#4142). Without it the unit still fails and the journal says why.
+EnvironmentFile=-/etc/gnc-collector/check-env
 
 # Exits 1 (unit shows as failed in `systemctl --failed`) when a checked band has
 # not arrived for 45 minutes: full disks come every 10 minutes, so this is a
@@ -28,7 +33,7 @@ ProtectControlGroups=true
 RestrictNamespaces=true
 LockPersonality=true
 CapabilityBoundingSet=
-RestrictAddressFamilies=AF_UNIX
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 SystemCallFilter=@system-service
 StandardOutput=journal
 StandardError=journal

@@ -36,6 +36,17 @@ export function getRequestOrigin(requestHeaders: Headers): string {
   return host ? `${protocol}://${host}` : "http://localhost:3000";
 }
 
+/**
+ * True when the request's Origin header is this host's own origin. Cookies are
+ * SameSite=Lax, but other *.barrels.gd hosts are the same site, so a state
+ * change (such as logout) must come from this host's own pages. A missing
+ * Origin is refused: browsers send it on every cross-origin and form POST.
+ */
+export function isSameOrigin(requestHeaders: Headers): boolean {
+  const origin = requestHeaders.get("origin");
+  return origin !== null && origin === getRequestOrigin(requestHeaders);
+}
+
 export function buildSharedSignInUrl(
   config: AuthConfig,
   input: { origin: string; returnTo?: string | null }

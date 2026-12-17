@@ -4,7 +4,11 @@ import { deskAlert } from "@/test/desk-alert.fixture";
 import { staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ requireDeskGate: vi.fn() }));
-const api = vi.hoisted(() => ({ getAlert: vi.fn(), getAlertAudit: vi.fn() }));
+const api = vi.hoisted(() => ({
+  getAlert: vi.fn(),
+  getAlertAudit: vi.fn(),
+  getAlertDelivery: vi.fn(),
+}));
 vi.mock("@/lib/desk/gate", () => gate);
 vi.mock("@/lib/desk/api", () => api);
 const report = vi.hoisted(() => ({ reportError: vi.fn() }));
@@ -19,6 +23,7 @@ vi.mock("@/components/desk/duplicate-alert-button", () => ({
 import DeskAlertPage from "./page";
 
 const ID = "11111111-2222-4333-8444-555555555555";
+const DELIVERY_UNAVAILABLE = /Delivery status could not be loaded/u;
 const AUDIT_UNAVAILABLE = /The audit history could not be loaded/u;
 
 function page() {
@@ -33,6 +38,17 @@ beforeEach(() => {
     data: [],
     page: 1,
     size: 50,
+  });
+  api.getAlertDelivery.mockResolvedValue({ alert_id: ID, channels: [] });
+});
+
+describe("/desk/alerts/[id] delivery", () => {
+  it("still loads, with a plain notice, when the delivery read fails", async () => {
+    api.getAlert.mockResolvedValue(deskAlert({ id: ID }));
+    api.getAlertDelivery.mockRejectedValue(new Error("down"));
+    render(await page());
+    expect(screen.getByText(DELIVERY_UNAVAILABLE)).toBeTruthy();
+    expect(report.reportError).toHaveBeenCalled();
   });
 });
 

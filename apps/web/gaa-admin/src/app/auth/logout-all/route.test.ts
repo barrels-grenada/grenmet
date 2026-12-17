@@ -16,11 +16,16 @@ vi.mock("@/lib/auth-config", () => ({
 
 import { POST } from "./route";
 
-function post(accept: string) {
+function post(
+  accept: string,
+  origin: string | null = "https://app.barrels.test"
+) {
+  const headers = new Headers({ accept, host: "app.barrels.test" });
+  if (origin) headers.set("origin", origin);
   return POST(
     new Request("http://web-admin:3001/auth/logout-all", {
       method: "POST",
-      headers: { accept },
+      headers,
     })
   );
 }
@@ -40,5 +45,21 @@ describe("logout-all", () => {
     readSessionCookie.mockResolvedValue(null);
     const response = await post("application/json");
     expect(await response.json()).toEqual({ ok: true });
+  });
+
+  it("refuses a POST from another barrels.gd host", async () => {
+    readSessionCookie.mockResolvedValue("admin-session");
+    logoutAllSessions.mockClear();
+    const response = await post("text/html", "https://evil.barrels.test");
+    expect(response.status).toBe(403);
+    expect(logoutAllSessions).not.toHaveBeenCalled();
+  });
+
+  it("refuses a POST with no Origin", async () => {
+    readSessionCookie.mockResolvedValue("admin-session");
+    logoutAllSessions.mockClear();
+    const response = await post("text/html", null);
+    expect(response.status).toBe(403);
+    expect(logoutAllSessions).not.toHaveBeenCalled();
   });
 });

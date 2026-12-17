@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MeteogramPanel } from "@/components/meteogram-chart";
+import { ModelGuidance } from "@/components/model-guidance";
 import {
   GuidanceApiError,
   getCatalogue,
@@ -44,7 +45,7 @@ export default async function MeteogramPage({ searchParams }: PageProps) {
   if (!organisation.entitled) {
     return (
       <Message title="Access is not enabled yet">
-        {organisation.name} does not have the GMS Dashboard yet.{" "}
+        {organisation.name} does not have GMS Pro yet.{" "}
         <Link
           className="underline underline-offset-4"
           href={`/access?org=${encodeURIComponent(organisation.id)}`}
@@ -163,129 +164,133 @@ export default async function MeteogramPage({ searchParams }: PageProps) {
   return (
     <div className="space-y-6">
       {heading}
-      <p className="text-sm">
-        <strong>{meteogram.label}</strong> run of{" "}
-        {formatLocal(Date.parse(meteogram.run_time))}, for{" "}
-        {meteogram.point.name} ({meteogram.point.latitude.toFixed(3)},{" "}
-        {meteogram.point.longitude.toFixed(3)}; nearest model grid cell).
-      </p>
+      <ModelGuidance
+        attribution={meteogram.attribution}
+        source={meteogram.label}
+        title={`Meteogram for ${meteogram.point.name}`}
+      >
+        <p className="text-sm">
+          <strong>{meteogram.label}</strong> run of{" "}
+          {formatLocal(Date.parse(meteogram.run_time))}, for{" "}
+          {meteogram.point.name} ({meteogram.point.latitude.toFixed(3)},{" "}
+          {meteogram.point.longitude.toFixed(3)}; nearest model grid cell).
+        </p>
 
-      <MeteogramPanel
-        series={[
-          {
-            kind: "line",
-            label: "2 m temperature",
-            tone: "primary",
-            values: series.temperature_c,
-          },
-        ]}
-        times={times}
-        title="Temperature"
-        unit={units.temperature_c}
-      />
-      <MeteogramPanel
-        series={[
-          {
-            kind: "bar",
-            label: "Precipitation",
-            tone: "primary",
-            values: series.precipitation_mm,
-          },
-        ]}
-        times={times}
-        title="Precipitation"
-        unit={units.precipitation_mm}
-      />
-      <MeteogramPanel
-        series={[
-          {
-            kind: "line",
-            label: "10 m wind",
-            tone: "primary",
-            values: series.wind_speed_ms,
-          },
-          {
-            kind: "line",
-            label: "gust",
-            tone: "muted",
-            values: series.wind_gust_ms,
-          },
-        ]}
-        times={times}
-        title="Wind"
-        unit={units.wind_speed_ms}
-      />
-      <MeteogramPanel
-        series={[
-          {
-            kind: "line",
-            label: "Mean sea level pressure",
-            tone: "primary",
-            values: series.mslp_hpa,
-          },
-        ]}
-        times={times}
-        title="Pressure"
-        unit={units.mslp_hpa}
-      />
-      <MeteogramPanel
-        series={[
-          {
-            kind: "bar",
-            label: "Total cloud cover",
-            tone: "muted",
-            values: series.cloud_cover_pct,
-          },
-        ]}
-        times={times}
-        title="Cloud cover"
-        unit={units.cloud_cover_pct}
-      />
+        <MeteogramPanel
+          series={[
+            {
+              kind: "line",
+              label: "2 m temperature",
+              tone: "primary",
+              values: series.temperature_c,
+            },
+          ]}
+          times={times}
+          title="Temperature"
+          unit={units.temperature_c}
+        />
+        <MeteogramPanel
+          series={[
+            {
+              kind: "bar",
+              label: "Precipitation",
+              tone: "primary",
+              values: series.precipitation_mm,
+            },
+          ]}
+          times={times}
+          title="Precipitation"
+          unit={units.precipitation_mm}
+        />
+        <MeteogramPanel
+          series={[
+            {
+              kind: "line",
+              label: "10 m wind",
+              tone: "primary",
+              values: series.wind_speed_ms,
+            },
+            {
+              kind: "line",
+              label: "gust",
+              tone: "muted",
+              values: series.wind_gust_ms,
+            },
+          ]}
+          times={times}
+          title="Wind"
+          unit={units.wind_speed_ms}
+        />
+        <MeteogramPanel
+          series={[
+            {
+              kind: "line",
+              label: "Mean sea level pressure",
+              tone: "primary",
+              values: series.mslp_hpa,
+            },
+          ]}
+          times={times}
+          title="Pressure"
+          unit={units.mslp_hpa}
+        />
+        <MeteogramPanel
+          series={[
+            {
+              kind: "bar",
+              label: "Total cloud cover",
+              tone: "muted",
+              values: series.cloud_cover_pct,
+            },
+          ]}
+          times={times}
+          title="Cloud cover"
+          unit={units.cloud_cover_pct}
+        />
 
-      <table className="w-full text-left text-sm">
-        <caption className="pb-2 text-left font-medium">
-          Values every few hours
-        </caption>
-        <thead className="text-muted-foreground">
-          <tr>
-            <th className="py-1 pr-3 font-normal" scope="col">
-              Time
-            </th>
-            <th className="py-1 pr-3 font-normal" scope="col">
-              Temp
-            </th>
-            <th className="py-1 pr-3 font-normal" scope="col">
-              Wind
-            </th>
-            <th className="py-1 pr-3 font-normal" scope="col">
-              Rain
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {times.map((time, index) =>
-            index % stride === 0 && index / stride < 12 ? (
-              <tr className="border-t" key={time}>
-                <td className="py-1 pr-3">{formatLocal(time)}</td>
-                <td className="py-1 pr-3">
-                  {cell(series.temperature_c[index], "°C")}
-                </td>
-                <td className="py-1 pr-3">
-                  {windCell(
-                    series.wind_speed_ms[index],
-                    series.wind_direction_deg[index]
-                  )}
-                </td>
-                <td className="py-1 pr-3">
-                  {cell(series.precipitation_mm[index], " mm")}
-                </td>
-              </tr>
-            ) : null
-          )}
-        </tbody>
-      </table>
-
-      <p className="text-muted-foreground text-xs">{meteogram.attribution}</p>
+        <table className="w-full text-left text-sm">
+          <caption className="pb-2 text-left font-medium">
+            Values every few hours
+          </caption>
+          <thead className="text-muted-foreground">
+            <tr>
+              <th className="py-1 pr-3 font-normal" scope="col">
+                Time
+              </th>
+              <th className="py-1 pr-3 font-normal" scope="col">
+                Temp
+              </th>
+              <th className="py-1 pr-3 font-normal" scope="col">
+                Wind
+              </th>
+              <th className="py-1 pr-3 font-normal" scope="col">
+                Rain
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {times.map((time, index) =>
+              index % stride === 0 && index / stride < 12 ? (
+                <tr className="border-t" key={time}>
+                  <td className="py-1 pr-3">{formatLocal(time)}</td>
+                  <td className="py-1 pr-3">
+                    {cell(series.temperature_c[index], "°C")}
+                  </td>
+                  <td className="py-1 pr-3">
+                    {windCell(
+                      series.wind_speed_ms[index],
+                      series.wind_direction_deg[index]
+                    )}
+                  </td>
+                  <td className="py-1 pr-3">
+                    {cell(series.precipitation_mm[index], " mm")}
+                  </td>
+                </tr>
+              ) : null
+            )}
+          </tbody>
+        </table>
+      </ModelGuidance>
     </div>
   );
 }

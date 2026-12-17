@@ -38,6 +38,10 @@ elif [[ "$1" == s3api && "$2" == head-object ]]; then
 fi
 `;
 
+const ENCRYPT_TREE = /age_backup\.encrypt_tree\(root \/ tree/u;
+const NO_MINIO_COPY = /no minio\/ copy found/u;
+const ES_COPY_MISSING = /Elasticsearch snapshot copy is missing/u;
+
 const PYTHON = `
 import importlib.util, json, os, sys
 from pathlib import Path
@@ -51,6 +55,19 @@ except module.age_backup.AgeError as error:
     print(error, file=sys.stderr)
     sys.exit(1)
 `;
+
+const lastTryBefore = (lines, before, blockIndent) => {
+  for (let index = before - 1; index >= 0; index -= 1) {
+    const line = lines[index];
+    if (
+      line.trim() === "try:" &&
+      line.length - line.trimStart().length === blockIndent
+    ) {
+      return index;
+    }
+  }
+  return -1;
+};
 
 const walk = (dir, prefix = "") =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -253,19 +270,35 @@ assert m.is_age_file(out)
   }
 });
 
-test("weather backup: encryption failure still restarts stopped services", () => {
+test("weather backup restarts stopped services from a finally block opened after the stop", () => {
   const source = readFileSync(
     join(ROOT, "scripts/production/weather-backup.py"),
     "utf8"
   );
-  const stop = source.indexOf('"docker", "stop"');
-  const encrypt = source.indexOf("age_backup.encrypt_file(");
-  const finallyBlock = source.indexOf("finally:", encrypt + 200);
-  const restart = source.indexOf('["docker", "start"]');
-  assert.ok(stop > 0 && encrypt > stop && finallyBlock > encrypt);
-  assert.ok(restart > finallyBlock);
+  const lines = source.split("\n");
+  const indent = (line) => line.length - line.trimStart().length;
+  const stop = lines.findIndex((line) => line.includes('"docker", "stop"'));
+  const start = lines.findIndex((line) => line.includes('["docker", "start"]'));
+  assert.ok(stop > 0 && start > stop);
+  // Walk up the enclosing blocks of the restart; some "finally:" among them must
+  // pair with a "try:" that opened before the stop and still encloses it.
+  let threshold = indent(lines[start]);
+  let guarded = false;
+  for (let cursor = start - 1; cursor >= 0 && !guarded; cursor -= 1) {
+    const line = lines[cursor];
+    if (!line.trim() || indent(line) >= threshold) {
+      continue;
+    }
+    threshold = indent(line);
+    if (line.trim() === "finally:") {
+      const blockIndent = threshold;
+      const tryLine = lastTryBefore(lines, cursor, blockIndent);
+      guarded = tryLine > 0 && tryLine < stop && stop < cursor;
+    }
+  }
   assert.ok(
-    source.lastIndexOf("try:", stop) > source.indexOf('repository = "')
+    guarded,
+    "docker start must run in a finally that covers docker stop"
   );
 });
 
@@ -330,7 +363,9 @@ test("weather elasticsearch and minio trees round trip through tar, age and unta
     mkdirSync(tree, { recursive: true });
     writeFileSync(join(tree, "obs.json"), SECRET);
     const identity = join(work, "identity.txt");
-    const keygen = spawnSync("age-keygen", ["-o", identity], { encoding: "utf8" });
+    const keygen = spawnSync("age-keygen", ["-o", identity], {
+      encoding: "utf8",
+    });
     const recipients = join(work, "recipients.txt");
     writeFileSync(recipients, `${PUBLIC_KEY.exec(keygen.stderr)[1]}\n`);
     const result = spawnSync(
@@ -349,16 +384,37 @@ out = m.encrypt_file(root / "minio.tar.gz", root / "minio.tar.gz.age", Path(os.e
 assert m.is_age_file(out)
 `,
       ],
-      { cwd: ROOT, encoding: "utf8", env: { PATH: process.env.PATH, WORK: work, RECIPIENTS: recipients } }
+      {
+        cwd: ROOT,
+        encoding: "utf8",
+        env: { PATH: process.env.PATH, WORK: work, RECIPIENTS: recipients },
+      }
     );
     assert.equal(result.status, 0, result.stderr);
     const encrypted = readFileSync(join(work, "minio.tar.gz.age"));
     assert.ok(!encrypted.includes(SECRET));
     const restored = join(work, "restored");
     mkdirSync(restored);
-    assert.equal(spawnSync("age", ["-d", "-i", identity, "-o", join(restored, "m.tar.gz"), join(work, "minio.tar.gz.age")]).status, 0);
-    assert.equal(spawnSync("tar", ["-xzf", join(restored, "m.tar.gz"), "-C", restored]).status, 0);
-    assert.equal(readFileSync(join(restored, "minio", "bucket", "obs.json"), "utf8"), SECRET);
+    assert.equal(
+      spawnSync("age", [
+        "-d",
+        "-i",
+        identity,
+        "-o",
+        join(restored, "m.tar.gz"),
+        join(work, "minio.tar.gz.age"),
+      ]).status,
+      0
+    );
+    assert.equal(
+      spawnSync("tar", ["-xzf", join(restored, "m.tar.gz"), "-C", restored])
+        .status,
+      0
+    );
+    assert.equal(
+      readFileSync(join(restored, "minio", "bucket", "obs.json"), "utf8"),
+      SECRET
+    );
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -373,7 +429,7 @@ test("weather backup encrypts the elasticsearch and minio trees after services r
   const tree = source.indexOf('for tree in ("elasticsearch", "minio")');
   const sync = source.indexOf('"s3", "sync", str(root)');
   assert.ok(restart > 0 && tree > restart && sync > tree);
-  assert.match(source, /age_backup\.encrypt_tree\(root \/ tree/u);
+  assert.match(source, ENCRYPT_TREE);
   assert.ok(!source.includes("ignore_errors"));
 });
 
@@ -477,7 +533,9 @@ function weatherRun(emptyBuckets, noEs = false) {
     const heads = Object.fromEntries(
       keys.map((key) => [
         key,
-        readFileSync(join(capture, key)).subarray(0, AGE_HEADER.length).toString(),
+        readFileSync(join(capture, key))
+          .subarray(0, AGE_HEADER.length)
+          .toString(),
       ])
     );
     return { run, keys, heads };
@@ -503,7 +561,7 @@ test("weather backup syncs only age files and minio-buckets.json", () => {
 test("weather backup with no MinIO objects ships an empty encrypted archive", () => {
   const { run, keys } = weatherRun(true);
   assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /no minio\/ copy found/u);
+  assert.match(run.stdout, NO_MINIO_COPY);
   assert.ok(keys.includes("minio.tar.gz.age"));
   assert.ok(!keys.some((key) => key.startsWith("minio/")));
 });
@@ -511,7 +569,7 @@ test("weather backup with no MinIO objects ships an empty encrypted archive", ()
 test("weather backup fails when the elasticsearch copy is missing", () => {
   const { run, keys } = weatherRun(false, true);
   assert.notEqual(run.status, 0);
-  assert.match(run.stderr, /Elasticsearch snapshot copy is missing/u);
+  assert.match(run.stderr, ES_COPY_MISSING);
   assert.deepEqual(keys, []);
 });
 
@@ -561,7 +619,10 @@ else:
         env: { PATH: bin, WORK: work, RECIPIENTS: recipients },
       }
     );
-    return { result, files: readdirSync(work).filter((f) => f.startsWith("tree.")) };
+    return {
+      result,
+      files: readdirSync(work).filter((f) => f.startsWith("tree.")),
+    };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

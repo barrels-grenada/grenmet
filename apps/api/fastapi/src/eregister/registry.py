@@ -12,7 +12,7 @@ second commit (as for the pressure amounts in ``stations.py``).
 from typing import Any
 
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -23,18 +23,28 @@ from .gate import SOURCE_AUTOMATIC, SOURCE_MANUAL
 from .schemas import ALL_HOURS, StationCreate, StationRecord, StationUpdate
 
 AUDIT_ENTITY = "eregister_station"
-FIELDS = ("name", "wigos_id", "source_kind", "manual_hours_utc", "active")
+FIELDS = (
+    "name",
+    "wigos_id",
+    "aerodrome_icao",
+    "source_kind",
+    "manual_hours_utc",
+    "active",
+)
 _LIST = text(
-    "SELECT station_id, name, wigos_id, source_kind, schedule, manual_hours_utc,"
+    "SELECT station_id, name, wigos_id, aerodrome_icao, source_kind, schedule, manual_hours_utc,"
     " active, created_at, updated_at FROM observations.stations"
     " WHERE active OR CAST(:inactive AS boolean) ORDER BY station_id"
 )
 _ONE = text(
-    "SELECT station_id, name, wigos_id, source_kind, schedule, manual_hours_utc,"
+    "SELECT station_id, name, wigos_id, aerodrome_icao, source_kind, schedule, manual_hours_utc,"
     " active, created_at, updated_at FROM observations.stations"
     " WHERE station_id = :station"
 )
 _WIGOS_INDEX = "stations_wigos_id_key"
+_PRIMARY_KEY = "stations_pkey"
+_AERODROME_CHECK = "stations_aerodrome_icao_format"
+AERODROME_FORMAT_MESSAGE = "aerodrome_icao must be four capital letters"
 PROTECTED_STATION = "78958"
 PROTECTED_MESSAGE = (
     "Station 78958 is the manual observer station for all 24 hours: only its name "
@@ -127,12 +137,17 @@ async def _unique_wigos(
         )
 
 
-def _conflict_after(error: IntegrityError, station_id: str) -> StationConflictError:
-    # A concurrent writer won the race the pre-checks cannot close.
+def _conflict_after(error: IntegrityError, station_id: str) -> AppException:
+    # A concurrent writer won the race the pre-checks cannot close; a CHECK
+    # violation is a bad value, not a conflict.
     message = str(error.orig)
+    if _AERODROME_CHECK in message:
+        return StationRuleError(AERODROME_FORMAT_MESSAGE)
     if _WIGOS_INDEX in message:
         return StationConflictError("That WIGOS identifier is already registered")
-    return StationConflictError(f"Station {station_id} already exists")
+    if _PRIMARY_KEY in message:
+        return StationConflictError(f"Station {station_id} already exists")
+    return StationRuleError(f"Station {station_id} could not be saved")
 
 
 async def create(register: AsyncSession, data: StationCreate) -> StationRecord:
@@ -146,14 +161,15 @@ async def create(register: AsyncSession, data: StationCreate) -> StationRecord:
         await register.execute(
             text(
                 "INSERT INTO observations.stations (station_id, name, wigos_id,"
-                " source_kind, schedule, manual_hours_utc, active) VALUES"
-                " (:station, :name, :wigos, :kind, :schedule,"
+                " aerodrome_icao, source_kind, schedule, manual_hours_utc, active) VALUES"
+                " (:station, :name, :wigos, :aerodrome, :kind, :schedule,"
                 " CAST(:hours AS smallint[]), :active)"
             ),
             {
                 "station": data.station_id,
                 "name": data.name,
                 "wigos": data.wigos_id,
+                "aerodrome": data.aerodrome_icao,
                 "kind": data.source_kind,
                 "schedule": schedule_for(data.source_kind, hours),
                 "hours": hours,
@@ -180,6 +196,8 @@ def _check_allowed(before: StationRecord, data: StationUpdate) -> None:
         raise StationRuleError(WIGOS_FIXED_MESSAGE)
     if before.station_id != PROTECTED_STATION:
         return
+    if "aerodrome_icao" in sent and data.aerodrome_icao != before.aerodrome_icao:
+        raise StationRuleError(PROTECTED_MESSAGE)
     # Owner decision 2026-10-23: 78958 is observed by hand, all 24 hours, always on.
     hours_changed = "manual_hours_utc" in sent and (
         data.manual_hours_utc is None
@@ -218,6 +236,9 @@ async def update(
         raise
     name = data.name if "name" in sent else before.name
     wigos_id = data.wigos_id if "wigos_id" in sent else before.wigos_id
+    aerodrome = (
+        data.aerodrome_icao if "aerodrome_icao" in sent else before.aerodrome_icao
+    )
     source_kind = data.source_kind or before.source_kind
     active = before.active if data.active is None else data.active
     try:
@@ -238,7 +259,7 @@ async def update(
         await register.execute(
             text(
                 "UPDATE observations.stations SET name = :name, wigos_id = :wigos,"
-                " source_kind = :kind, schedule = :schedule,"
+                " aerodrome_icao = :aerodrome, source_kind = :kind, schedule = :schedule,"
                 " manual_hours_utc = CAST(:hours AS smallint[]), active = :active,"
                 " updated_at = now() WHERE station_id = :station"
             ),
@@ -246,6 +267,7 @@ async def update(
                 "station": station_id,
                 "name": name,
                 "wigos": wigos_id,
+                "aerodrome": aerodrome,
                 "kind": source_kind,
                 "schedule": schedule_for(source_kind, hours),
                 "hours": hours,
@@ -289,3 +311,17 @@ async def record_change(
         changes=changes,
     )
     await app_session.commit()
+
+
+async def aerodrome_for(
+    register: AsyncSession | None, station_id: str | None
+) -> str | None:
+    """The station's aerodrome identifier, or None (unset, unknown or register down)."""
+    if register is None or not (station_id or "").strip():
+        return None
+    try:
+        record = await get(register, (station_id or "").strip())
+    except SQLAlchemyError, OSError:
+        await register.rollback()
+        return None
+    return None if record is None else record.aerodrome_icao

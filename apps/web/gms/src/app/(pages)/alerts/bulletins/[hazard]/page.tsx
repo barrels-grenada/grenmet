@@ -6,13 +6,14 @@ import {
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
-import { AlertGroups } from "@/components/pages/alert-groups";
 import { ExerciseBanner } from "@/components/pages/exercise-banner";
 import { InfoTable } from "@/components/pages/info-table";
+import { LiveAlertGroups } from "@/components/pages/live-alert-groups";
 import { PageSection } from "@/components/pages/page-section";
 import { PublishedProducts } from "@/components/pages/published-products";
 import { BULLETIN_GUIDANCE } from "@/lib/bulletins";
 import { fetchActiveAlerts } from "@/lib/cap";
+import { fetchEventIcons } from "@/lib/event-icons";
 import { PREPARE_PAGE } from "@/lib/hazard-pages";
 export const dynamic = "force-dynamic";
 export async function generateMetadata({
@@ -43,6 +44,8 @@ export default async function BulletinPage({
   )
     notFound();
   const category = hazard as keyof typeof BULLETIN_CATEGORIES;
+  // Start the icon read alongside the alerts (request-cached) so it adds no wait.
+  void fetchEventIcons();
   const alerts = await fetchActiveAlerts();
   const prepare = PREPARE_PAGE[category];
   return (
@@ -53,7 +56,7 @@ export default async function BulletinPage({
       />
       <ExerciseBanner result={alerts} />
       <PageSection heading="Warnings in effect (yellow, orange and red)">
-        <AlertGroups
+        <LiveAlertGroups
           emptyLabel={`No ${BULLETIN_CATEGORIES[category].toLowerCase()} warning is in effect for Grenada, Carriacou or Petite Martinique.`}
           only={[BULLETIN_CATEGORIES[category]]}
           result={alerts}

@@ -34,12 +34,12 @@ function tree() {
   return root;
 }
 
-const run = (paths) => {
+const run = (paths, options = { maxShare: 1 }) => {
   const root = tree();
   try {
     return selectApiTests(
       paths.map((p) => `${API}/${p}`),
-      { root }
+      { root, ...options }
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -117,4 +117,23 @@ test("a narrowed matrix is shard 1 with the fuzz leg only when asked", () => {
     apiMatrix("tests/hr", true).map((leg) => leg.id),
     ["shard-1", "fuzz"]
   );
+});
+
+test("a selection covering most of the suite falls back to the full run", () => {
+  // auth is imported by hr and billing: 4 of the fixture's 6 test files.
+  const result = run(["src/auth/service.py"], {});
+  assert.equal(result.targets, null);
+  assert.equal(result.fuzz, true);
+  assert.match(result.reason, /sharded run instead/u);
+  assert.deepEqual(
+    apiMatrix("", true)
+      .filter((leg) => leg.id !== "fuzz")
+      .map((leg) => leg.pytest),
+    Array.from({ length: 8 }, (_, i) => `-m 'not fuzz' --shard ${i + 1}/8`)
+  );
+});
+
+test("a small selection stays narrowed under the default share", () => {
+  const result = run(["src/stores/service.py"], { maxShare: 0.6 });
+  assert.notEqual(result.targets, null);
 });

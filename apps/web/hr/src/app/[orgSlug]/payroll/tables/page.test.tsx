@@ -18,7 +18,13 @@ const GAA = {
   name: "Grenada Airports Authority",
   scope: "ALL" as const,
 };
-const params = (orgSlug: string) => ({ params: Promise.resolve({ orgSlug }) });
+const params = (
+  orgSlug: string,
+  searchParams: Record<string, string> = {}
+) => ({
+  params: Promise.resolve({ orgSlug }),
+  searchParams: Promise.resolve(searchParams),
+});
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const provenance = {
   created_by_name: "Sam Creator",
@@ -117,6 +123,19 @@ describe("pay tables (/<orgSlug>/payroll/tables)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "We could not load pay tables"
     );
+  });
+
+  it("asks for a code when the tables need a step-up", async () => {
+    vi.mocked(loadPayTables).mockResolvedValue({
+      tables: { ok: false, reason: "step-up" },
+      enrolments: { ok: false, reason: "step-up" },
+      profiles: { ok: false, reason: "not-granted" },
+    });
+    render(await PayTablesPage(params("gaa")));
+    expect(
+      screen.getByRole("heading", { name: "Confirm it's you" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Authenticator code")).toBeRequired();
   });
 
   it("refuses a foreign slug without reading", async () => {

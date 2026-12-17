@@ -2,34 +2,75 @@
 
 import hmac
 import json
+import logging
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header
-from pydantic import Field, JsonValue, field_validator
+from pydantic import Field, JsonValue, SecretStr, field_validator
 from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
+from src.dependencies import SessionDep
 from src.exceptions import AppException, AppValidationError, AuthenticationError
 from src.models import BaseModel, UtcDateTime
 from src.openapi_responses import CONFLICT, UNAUTHENTICATED
 
-from . import catalogue, derivations
+from . import alerts, catalogue, derivations
 from .config import wxwatch_settings
 from .dependencies import ImageSession
 
 
-def authenticate_worker(authorization: Annotated[str | None, Header()] = None) -> None:
-    token = wxwatch_settings.INGEST_TOKEN
+def _check_bearer(
+    token: SecretStr | None, authorization: str | None, *, what: str, message: str
+) -> None:
     if token is None or len(token.get_secret_value()) < 32:
-        raise AppException("Archive ingestion is not configured", 503)
+        raise AppException(f"{what} is not configured", 503)
     expected = f"Bearer {token.get_secret_value()}".encode()
     if not authorization or not hmac.compare_digest(authorization.encode(), expected):
-        raise AuthenticationError("Invalid collector credentials")
+        raise AuthenticationError(message)
+
+
+def authenticate_worker(authorization: Annotated[str | None, Header()] = None) -> None:
+    _check_bearer(
+        wxwatch_settings.INGEST_TOKEN,
+        authorization,
+        what="Archive ingestion",
+        message="Invalid collector credentials",
+    )
+
+
+_logger = logging.getLogger(__name__)
+_fallback_warned = False
+
+
+def authenticate_receiver(
+    authorization: Annotated[str | None, Header()] = None,
+) -> None:
+    """The receiver check has its own token; INGEST_TOKEN is the rollout fallback."""
+    global _fallback_warned
+    token = wxwatch_settings.RECEIVER_TOKEN
+    if token is None:
+        token = wxwatch_settings.INGEST_TOKEN
+        if not _fallback_warned:
+            _fallback_warned = True
+            _logger.warning(
+                "WXWATCH_RECEIVER_TOKEN is not set: receiver-alerts accepts the "
+                "ingest token. Set a separate receiver token."
+            )
+    _check_bearer(
+        token,
+        authorization,
+        what="Receiver alerts",
+        message="Invalid receiver credentials",
+    )
 
 
 router = APIRouter(
     prefix="/wxwatch", tags=["wxwatch"], dependencies=[Depends(authenticate_worker)]
+)
+receiver_router = APIRouter(
+    prefix="/wxwatch", tags=["wxwatch"], dependencies=[Depends(authenticate_receiver)]
 )
 Source = Literal["goes19", "sfcana", "cimss", "trackthetropics", "uwyo", "gnca"]
 
@@ -44,6 +85,20 @@ class RunResult(BaseModel):
 
 class RunFinish(BaseModel):
     status: Literal["finished", "failed"]
+
+
+class ReceiverAlert(BaseModel):
+    source: Literal["gnca"]
+    detail: Annotated[str, Field(min_length=1, max_length=500)]
+
+    @field_validator("detail")
+    @classmethod
+    def single_line(cls, value: str) -> str:
+        return " ".join(value.split())
+
+
+class ReceiverAlertResult(BaseModel):
+    notified: int
 
 
 class ImageInput(BaseModel):
@@ -141,6 +196,22 @@ async def finish_run(run_id: UUID, body: RunFinish, session: ImageSession) -> No
     if result.scalar_one_or_none() is None:
         raise AppException("Run is not active", 409)
     await session.commit()
+
+
+@receiver_router.post(
+    "/receiver-alerts",
+    response_model=ReceiverAlertResult,
+    summary="Report a stalled satellite receiver",
+    description="Authenticated receiver check: tells the configured roles that the receiver stopped delivering files. Repeats inside six hours are not sent again.",
+    responses=UNAUTHENTICATED,
+)
+async def receiver_alert(
+    body: ReceiverAlert, session: SessionDep
+) -> ReceiverAlertResult:
+    notified = await alerts.notify_receiver_stalled(
+        session, source=body.source, detail=body.detail
+    )
+    return ReceiverAlertResult(notified=notified)
 
 
 @router.post(

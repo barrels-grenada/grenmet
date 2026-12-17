@@ -10,13 +10,20 @@ from src.domain_manifest import Domain, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="wxproducts",
-    mounts=(Mount("wxproducts.wxproducts", "src.wxproducts.router:router"),),
+    mounts=(
+        Mount("wxproducts.wxproducts", "src.wxproducts.router:router"),
+        # After the aviation check (``aviation_reports``), which sat between
+        # the two halves; keeps the OpenAPI path order (#3001).
+        Mount("wxproducts.wxproducts_tail", "src.wxproducts.router:router_tail"),
+    ),
     # The source of aerodrome reports for other modules (#2888).
     # Aerodrome report handlers; the newsletter forecast (subscriptions imports
     # no wxProducts code, #2873).
     registrations=(
         "src.wxproducts.aerodrome_reports",
         "src.wxproducts.newsletter_source",
+        # Day-ahead forecasts for forecast verification (#4102).
+        "src.wxproducts.verification_source",
     ),
     # Clears the name older aviation drafts kept for the person (#3423).
     account_deletion=("src.wxproducts.account_deletion:on_account_deleted",),
@@ -36,6 +43,24 @@ DOMAIN = Domain(
         PermissionDef(
             "wxproducts.systems.close",
             "Close or reopen a tracked tropical system",
+        ),
+        PermissionDef(
+            "wxproducts.systems.create",
+            "Start tracking a tropical system by hand (outlook access is also needed)",
+        ),
+        # One key per authoring action, required on top of the desk's grade policy
+        # for the product kind (#3424 B1).
+        PermissionDef(
+            "wxproducts.products.draft",
+            "Save a weather product or aviation draft (access to the product kind is also needed)",
+        ),
+        PermissionDef(
+            "wxproducts.products.publish",
+            "Publish a weather product (access to the product kind is also needed)",
+        ),
+        PermissionDef(
+            "wxproducts.products.withdraw",
+            "Withdraw a published weather product (access to the product kind is also needed)",
         ),
         PermissionDef(
             "wxproducts.products.export",

@@ -32,7 +32,6 @@ from .documents.models import EmployeeDocument
 from .exchange.models import ShiftSwapRequest
 from .leave.models import LeaveRequest
 from .models import (
-    ApprovalAuthority,
     Department,
     EmploymentRecord,
     Grade,
@@ -234,7 +233,7 @@ _OTHER_USER_COLUMNS = tuple(
 
 
 def register() -> None:
-    # Employee record: profile, address, employment and approval authority all
+    # Employee record: profile, address and employment all
     # read as one history under the person's user id.
     registry.register_entity("employee", _employee)
     registry.track(
@@ -277,13 +276,6 @@ def register() -> None:
         entity_id_attr="user_id",
         label="Employment",
         sensitive=("service_details_source",),
-    )
-    registry.track(
-        ApprovalAuthority,
-        record_type="approval_authority",
-        entity_type="employee",
-        entity_id_attr="user_id",
-        label="Approval authority",
     )
 
     registry.register_entity(
@@ -416,8 +408,9 @@ def register() -> None:
         EmployeeDocument,
         record_type="employee_document",
         label="Document",
-        exclude=("object_key",),
-        sensitive=("description",),
+        # Title and file name can name a person or a case: keep them out of history.
+        exclude=("object_key", "title", "original_filename"),
+        sensitive=("description", "reference_number"),
     )
 
     # Employer registration is platform-admin owned; no membership is inferred.

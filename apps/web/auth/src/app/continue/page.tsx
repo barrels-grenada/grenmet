@@ -265,7 +265,10 @@ function HandoffResultScreen({
   result,
 }: {
   request: HandoffRequest;
-  result: Exclude<HandoffResult, { kind: "redirect" | "sign-in" | "reauth" }>;
+  result: Exclude<
+    HandoffResult,
+    { kind: "redirect" | "sign-in" | "reauth" | "agree" }
+  >;
 }) {
   switch (result.kind) {
     case "mfa-enrol":
@@ -359,5 +362,17 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   // Staff tools and the scanner never open on an old sign-in (ADR-0086 f): sign in
   // again, then this page runs again on the new session and the code is issued.
   if (result.kind === "reauth") redirect(signInPath(request, true));
+  // The server's own terms gate (#3661) caught what the page check missed (a
+  // lookup that failed open): show the Agree screen, then come back here.
+  if (result.kind === "agree") {
+    const destination = await agreeDestinationForSession(
+      sessionToken,
+      confirmed ? confirmedPath(request) : continuePath(request)
+    );
+    if (destination) redirect(destination);
+    return (
+      <HandoffResultScreen request={request} result={{ kind: "unavailable" }} />
+    );
+  }
   return <HandoffResultScreen request={request} result={result} />;
 }

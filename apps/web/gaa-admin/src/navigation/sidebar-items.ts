@@ -18,7 +18,7 @@ import {
   Package,
   Plane,
   Radar,
-  ShieldCheck,
+  SlidersHorizontal,
   SprayCan,
   Thermometer,
   Ticket,
@@ -26,7 +26,6 @@ import {
   Users,
   Waves,
 } from "lucide-react";
-import { capDeskHref } from "@/lib/cap-desk-paths";
 
 export type NavBadge = "new" | "soon";
 
@@ -74,7 +73,7 @@ export interface NavGroup {
 // surface) sit ungrouped up top, then "Products" (every forecaster-facing
 // product and composer), then "Services" (Climate & Data), then station
 // "Operations".
-export const sidebarItems: NavGroup[] = [
+const allSidebarItems: NavGroup[] = [
   {
     id: 1,
     items: [
@@ -129,7 +128,14 @@ export const sidebarItems: NavGroup[] = [
         ],
       },
       { id: "staff", title: "Staff", url: "/users", icon: Users },
-      { id: "roles", title: "Roles", url: "/roles", icon: ShieldCheck },
+      {
+        // Organisation, workflow and permission-set panels (the roles page moved to
+        // the admin console, #2274, so this is the portal's only way in).
+        id: "organisation-settings",
+        title: "Organisation settings",
+        url: "/roles",
+        icon: SlidersHorizontal,
+      },
     ],
   },
   {
@@ -183,29 +189,6 @@ export const sidebarItems: NavGroup[] = [
         url: "/wxproducts/nhc",
         icon: Tornado,
       },
-      {
-        id: "cap-composer",
-        title: "CAP Composer",
-        url: "/cap",
-        icon: AlertTriangle,
-      },
-      {
-        id: "cap-administration",
-        title: "CAP Administration",
-        icon: ShieldCheck,
-        subItems: [
-          { id: "cap-settings", title: "Settings", url: "/cap/settings" },
-          { id: "cap-feeds", title: "External feeds", url: "/cap/feeds" },
-          { id: "cap-areas", title: "Predefined areas", url: "/cap/areas" },
-          { id: "cap-audit", title: "Audit history", url: "/cap/audit" },
-          { id: "cap-import", title: "Import alert", url: "/cap/import" },
-          {
-            id: "cap-integrations",
-            title: "Integrations",
-            url: "/cap/integrations",
-          },
-        ],
-      },
     ],
   },
   {
@@ -217,6 +200,18 @@ export const sidebarItems: NavGroup[] = [
         title: "Climate & Data",
         url: "/climate",
         icon: Thermometer,
+      },
+      {
+        id: "quality-metrics",
+        title: "Quality metrics",
+        url: "/quality-metrics",
+        icon: Gauge,
+      },
+      {
+        id: "quality-limits",
+        title: "Value-check limits",
+        url: "/quality-limits",
+        icon: SlidersHorizontal,
       },
     ],
   },
@@ -297,27 +292,33 @@ export const sidebarItems: NavGroup[] = [
   },
 ];
 
-export function sidebarItemsForCapDesk(
-  deskUrl: string | undefined
-): NavGroup[] {
-  if (!deskUrl) return sidebarItems;
+/**
+ * Items hidden from the sidebar (and the search dialog, which reads it) while
+ * the owner's focus is GMS-only (15 Dec 2026). The entries above stay as they
+ * are; delete an id from this list to bring its item back.
+ */
+export const HIDDEN_SIDEBAR_ITEM_IDS: ReadonlySet<string> = new Set([
+  "calendar",
+  "hr",
+  "bus",
+  "janitor",
+  "stores",
+  "it-tickets",
+  "resources",
+  "docs",
+]);
 
-  return sidebarItems.map((group) => ({
-    ...group,
-    items: group.items.map((item) => {
-      if (item.id === "cap-administration" && item.subItems) {
-        return {
-          ...item,
-          subItems: item.subItems.map((subItem) => ({
-            ...subItem,
-            url: capDeskHref(subItem.url, deskUrl),
-          })),
-        };
-      }
-      if (item.id === "cap-composer" && "url" in item) {
-        return { ...item, url: capDeskHref(item.url, deskUrl) };
-      }
-      return item;
-    }),
-  }));
+/** Drops hidden items, and any group left with no items. */
+export function visibleSidebarGroups(
+  groups: readonly NavGroup[],
+  hidden: ReadonlySet<string> = HIDDEN_SIDEBAR_ITEM_IDS
+): NavGroup[] {
+  return groups.flatMap((group) => {
+    const items = group.items.filter((item) => !hidden.has(item.id));
+    return items.length > 0 ? [{ ...group, items }] : [];
+  });
 }
+
+export const sidebarItems: NavGroup[] = visibleSidebarGroups(allSidebarItems);
+
+export { allSidebarItems };

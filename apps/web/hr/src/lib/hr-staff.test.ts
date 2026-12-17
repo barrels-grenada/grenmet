@@ -72,6 +72,20 @@ describe("loadOrganisationStaff", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it("reads every page so callers keep the full list", async () => {
+    const full = Array.from({ length: 2000 }, () => STAFF);
+    let calls = 0;
+    reply = () => {
+      calls += 1;
+      return HttpResponse.json(calls === 1 ? full : [STAFF]);
+    };
+    const load = await loadOrganisationStaff("tok-1", ORGANISATION_ID);
+
+    expect(seen).toHaveLength(2);
+    expect(new URL(seen[1]?.url ?? "").searchParams.get("offset")).toBe("2000");
+    expect(load.ok && load.staff).toHaveLength(2001);
+  });
+
   it("returns an empty staff list as an empty list, not an error", async () => {
     reply = () => HttpResponse.json([]);
     expect(await loadOrganisationStaff("tok-1", ORGANISATION_ID)).toEqual({

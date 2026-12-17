@@ -44,6 +44,8 @@ export interface EmailCodeState {
   // Set when the API asked for the "not a robot" check (Turnstile, #3086): the
   // form then shows the widget, and keeps it for the next request.
   needsCheck?: boolean;
+  // The newsletter box was ticked: a resend asks for it again.
+  newsletter?: boolean;
   // Set when a code was just sent: seconds before a new one may be asked for.
   resendAfterSeconds?: number;
   // "email": ask for an address; "code": the 6-digit code was sent;

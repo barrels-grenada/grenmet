@@ -22,9 +22,11 @@ export function PayslipDownload({
   securityUrl: string;
 }) {
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<{ text: string; mfa: boolean } | null>(
-    null
-  );
+  const [problem, setProblem] = useState<{
+    text: string;
+    mfa: boolean;
+    stepUp: boolean;
+  } | null>(null);
 
   async function onClick() {
     setBusy(true);
@@ -38,7 +40,11 @@ export function PayslipDownload({
       const failure = describePayrollFailure(error);
       if (failure.kind === "unexpected")
         reportError(error, "hr-payroll-payslip-pdf");
-      setProblem({ text: failure.message, mfa: failure.kind === "mfa" });
+      setProblem({
+        text: failure.message,
+        mfa: failure.kind === "mfa",
+        stepUp: failure.kind === "step_up",
+      });
     } finally {
       setBusy(false);
     }
@@ -56,7 +62,10 @@ export function PayslipDownload({
         Download PDF
       </Button>
       {problem ? (
-        <PayrollProblem securityUrl={problem.mfa ? securityUrl : undefined}>
+        <PayrollProblem
+          securityUrl={problem.mfa ? securityUrl : undefined}
+          stepUp={problem.stepUp}
+        >
           {problem.text}
         </PayrollProblem>
       ) : null}

@@ -78,6 +78,14 @@ USER_MANAGE_SPLIT_KEYS: tuple[str, ...] = (
 # migration hremploymentrostersplits20261217 copies them to existing roles.
 EMPLOYMENT_SPLIT_KEYS: tuple[str, ...] = ("hr.employment.transfer", "hr.employment.end")
 ROSTER_SPLIT_KEYS: tuple[str, ...] = ("roster.period.publish", "roster.period.close")
+# Single-action keys split from ``feature_flags.manage`` (#3424): read, write and
+# delete. Holders of manage hold all three (migration featureflagkeysplits20261220
+# copies existing roles).
+FEATURE_FLAG_SPLIT_KEYS: tuple[str, ...] = (
+    "feature_flags.flags.read",
+    "feature_flags.flags.write",
+    "feature_flags.flags.delete",
+)
 # Account-administration keys whose holders always need an authenticator and are
 # never set up by another manager (sign-in setup ceiling, account security page).
 USER_ADMIN_KEYS: tuple[str, ...] = ("user.manage", *USER_MANAGE_SPLIT_KEYS)
@@ -98,6 +106,15 @@ EREGISTER_DECISION_KEYS = (
 )
 EREGISTER_SEND_KEYS = ("eregister.observations.email", "eregister.observations.publish")
 
+WXPRODUCT_ACTION_KEYS = (
+    "wxproducts.products.draft",
+    "wxproducts.products.publish",
+    "wxproducts.products.withdraw",
+    "wxproducts.systems.create",
+    "nhc.pulls.create",
+    "nhc.points.sample",
+)
+
 DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     # Admin console roles (ADR-0070). Granted to nobody on seeding; a superuser
     # grants them as plain role links.
@@ -109,6 +126,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "platform.logs.read",
             "organisations.api_keys.read",
             "feature_flags.manage",
+            *FEATURE_FLAG_SPLIT_KEYS,
         ),
     ),
     "console-staff": (
@@ -216,6 +234,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.staff.offboard",
             "hr.staff.approve_registration",
             "hr.staff.read",
+            "hr.employment.grade",
             "hr.catalogue.apply",
             "hr.document.create",
             "hr.document.read.department",
@@ -277,6 +296,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.publish",
             "cap.alert.cancel",
             "cap.alert.expire",
+            "cap.dissemination.record",
+            "cap.postevent.record",
             "cap.alert.read",
         ),
     ),
@@ -292,6 +313,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.cancel",
             "cap.alert.expire",
             "cap.alert.publish_emergency",
+            "cap.dissemination.record",
+            "cap.postevent.record",
             "cap.alert.read",
         ),
     ),
@@ -308,6 +331,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.publish",
             "cap.alert.cancel",
             "cap.alert.expire",
+            "cap.dissemination.record",
+            "cap.postevent.record",
             "cap.alert.read",
             "cap.integrations.manage",
             "cap.integrations.read",
@@ -332,7 +357,15 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             # them from migration wxsystemsplits20261214, only where manage was held.
             "wxproducts.systems.merge",
             "wxproducts.systems.close",
+            # Authoring action keys (#3424 B1), on top of the grade policy.
+            *WXPRODUCT_ACTION_KEYS,
         ),
+    ),
+    # Held by the people who could author before the split (migration
+    # wxproductactions20261217 assigns it); the grade policy is still required.
+    "gms-forecast-author": (
+        "GMS forecast author: drafts, publishes and withdraws weather products, starts tropical systems and runs NHC pulls and point sampling (grade access is also needed)",
+        WXPRODUCT_ACTION_KEYS,
     ),
     "events-member": (
         "Barrels Events member: self-service sign-up grants only this role",
@@ -411,7 +444,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         ("app.docs.access",),
     ),
     "gmsdash-member": (
-        "GMS Dashboard member: granted on first sign-in",
+        "GMS Pro member: granted on first sign-in",
         ("app.gmsdash.access",),
     ),
     # Printix app access. Not self-service (no sign-up): a Barrels admin grants it.
@@ -444,7 +477,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         ("app.account.access",),
     ),
     "gmsdash-operator": (
-        "GMS Dashboard operator: reads model guidance and decides organisation access requests",
+        "GMS Pro operator: reads model guidance and decides organisation access requests",
         ("gmsdash.guidance.view", "gmsdash.access.review"),
     ),
     "transport-officer": (
@@ -567,6 +600,13 @@ LATE_BUNDLE_KEYS: tuple[tuple[str, str], ...] = (
     # Data exports (#2906): GMS leads only; everyone else needs a grant.
     ("gms-lead", "wxproducts.products.export"),
     ("gms-lead", "eregister.observations.export"),
+    # QMS metrics: GMS leads only; everyone else needs a grant.
+    ("gms-lead", "eregister.qms.read"),
+    # Automatic value-check limits (#1310): GMS leads only; everyone else needs a grant.
+    ("gms-lead", "eregister.qc_limits.read"),
+    ("gms-lead", "eregister.qc_limits.set"),
+    # Missing-hour view (#1309): GMS leads only; everyone else needs a grant.
+    ("gms-lead", "eregister.missing_hours.read"),
 )
 
 

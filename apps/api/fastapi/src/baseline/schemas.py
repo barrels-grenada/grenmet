@@ -103,6 +103,14 @@ class StaffAddInput(BaseModel):
         default=None,
         description="Optional check: must match the department's organisation.",
     )
+    expected_user_id: uuid.UUID | None = Field(
+        default=None,
+        description=(
+            "Optional bind to a known person (a pending registration): the account "
+            "found by email must have this id, else the request is refused with a "
+            "409 before anything is written."
+        ),
+    )
     department_id: str
     grade_id: str
     role_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)

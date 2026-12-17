@@ -14,6 +14,7 @@ from src.notifications.models import (
     NotificationDelivery,
     NotificationOccurrence,
     NotificationPreference,
+    NotificationSetting,
 )
 from src.notifications.schemas import NotificationPreferenceUpdate
 from tests.factories import make_user
@@ -304,3 +305,18 @@ async def test_both_channels_off_still_remembers_each_grouped_item(
     assert await _rows(db_async, user, GROUPED) == []
     # A genuinely new item does notify.
     assert await _send(db_async, user, GROUPED, 2, dedupe_key="hour:2") == 1
+
+
+async def test_urgent_event_email_stays_on_when_the_organisation_turns_it_off(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async)
+    db_async.add(
+        NotificationSetting(
+            organisation_id="gaa", event_key=URGENT, email_enabled=False
+        )
+    )
+    await db_async.commit()
+
+    assert await _send(db_async, user, URGENT) == 1
+    assert await _emails(db_async, user) == 1

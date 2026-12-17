@@ -133,6 +133,14 @@ OPENAPI_TAGS = [
         "description": "Incidents: draft, open and closed incidents with a shared response timeline, notes and category checklists for an organisation (incidents entitlement, organisation-bound keys).",
     },
     {
+        "name": "analytics",
+        "description": "Analytics: an organisation's own daily totals and CSV export, counts only (analytics entitlement, organisation-bound key, ADR-0075).",
+    },
+    {
+        "name": "forecast-verification",
+        "description": "Forecast verification: published forecasts scored against approved MBIA observations, daily rows and a summary (gaa-admin entitlement, organisation-bound key).",
+    },
+    {
         "name": "opslog",
         "description": "Operations log: named logbooks, categories, time-stamped entries and comments for an organisation (opslog entitlement, organisation-bound keys).",
     },
@@ -184,7 +192,7 @@ OPENAPI_TAGS = [
     {
         "name": "models-guidance",
         "description": (
-            "Raw ECMWF and NOAA model point guidance for the GMS Dashboard "
+            "Raw ECMWF and NOAA model point guidance for GMS Pro "
             "(not an official GMS forecast)."
         ),
     },
@@ -515,6 +523,9 @@ def cors_options(origins: list[str]) -> dict[str, Any]:
             "Content-Type",
             ORGANISATION_HEADER,
             idempotency.HEADER_NAME,
+            # Scan volunteers have no account (#4003): the invite secret and device id.
+            "X-Scan-Invite",
+            "X-Scan-Device",
         ],
         # Response headers a browser caller may read: the request ID, and the
         # back-off on a 429 so the phone apps wait as long as the API asks.

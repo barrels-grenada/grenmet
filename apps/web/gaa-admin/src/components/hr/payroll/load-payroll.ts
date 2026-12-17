@@ -17,7 +17,7 @@ import {
   readSessionCookie,
 } from "@/lib/server-session";
 import { type PayrollAccess, payrollAccess } from "./payroll-access";
-import { isMfaRequired } from "./payroll-failure";
+import { isMfaRequired, isStepUpRequired } from "./payroll-failure";
 
 const API_PREFIX = /\/api\/v1(?=\/|$)/u;
 
@@ -26,6 +26,7 @@ export type PayrollLoad<T> =
   | { state: "ready"; data: T }
   | { state: "forbidden" }
   | { state: "mfa" }
+  | { state: "step_up" }
   | { state: "not_found" };
 
 async function payrollClient() {
@@ -56,6 +57,7 @@ export async function loadPayroll<T>(
     return { state: "ready", data: await work(await payrollClient()) };
   } catch (error) {
     if (error instanceof ResponseError) {
+      if (isStepUpRequired(error)) return { state: "step_up" };
       if (isMfaRequired(error)) return { state: "mfa" };
       if (error.status === 403) return { state: "forbidden" };
       if (error.status === 404) return { state: "not_found" };

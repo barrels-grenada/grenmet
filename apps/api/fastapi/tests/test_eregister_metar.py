@@ -321,3 +321,31 @@ def test_an_obscured_sky_with_an_unusable_height_gives_vv_slashes() -> None:
     assert "metar_cloud_missing" not in codes(
         "07015KT 9999 VV/// 28/21 Q1013", **obscured
     )
+
+
+def test_text_uses_the_given_aerodrome_and_a_precomputed_expectation() -> None:
+    wb = workbook()
+    dec = decoded(wb=wb)
+    want = metar.expected(wb, dec)
+    assert (metar.text(wb, dec, aerodrome="TFFR") or "").startswith("METAR TFFR ")
+    assert metar.text(wb, dec, want=want) == metar.text(wb, dec)
+    assert (metar.text(wb, dec) or "").startswith(f"METAR {metar.ICAO} ")
+
+
+def test_validate_synop_computes_the_expectation_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = 0
+    real = metar.expected
+
+    def counting(workbook: SynopWorkbook, decoded: SynopDecoded) -> metar.Expected:
+        nonlocal calls
+        calls += 1
+        return real(workbook, decoded)
+
+    monkeypatch.setattr(metar, "expected", counting)
+    wb = workbook(metar_text="METAR TGPY 301200Z 07015KT 9999 FEW013 28/21 Q1013=")
+    _, dec, want = rules.validate_synop_expected(wb)
+    assert want is not None
+    assert metar.text(wb, dec, want=want)
+    assert calls == 1

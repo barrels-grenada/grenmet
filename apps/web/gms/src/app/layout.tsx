@@ -16,10 +16,14 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import { SITE_METADATA } from "@/lib/site-metadata";
 
+// `optional`, not `swap`: body text reflows when a late font swaps in (wrapped table
+// rows moved the page by 0.4 CLS on /alerts/tsunami). The face is preloaded, so it
+// is used whenever it arrives within the first moments; otherwise this view keeps
+// the size-adjusted fallback and the font is cached for the next one.
 const notoSans = Noto_Sans({
   subsets: ["latin"],
   variable: "--font-noto-sans",
-  display: "swap",
+  display: "optional",
 });
 
 // Bold sky display face: large numerals and home section headings only.

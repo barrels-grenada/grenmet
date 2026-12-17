@@ -5,8 +5,8 @@ import { listMyOrganisations } from "@/lib/api";
 import { getSession } from "@/lib/session";
 
 export const metadata: Metadata = {
-  // Absolute: the layout's "%s | GMS Dashboard" template would repeat the name.
-  title: { absolute: "GMS Dashboard" },
+  // Absolute: the layout's "%s | GMS Pro" template would repeat the name.
+  title: { absolute: "GMS Pro" },
   description:
     "Raw numerical weather model guidance for Grenada, Carriacou and Petite Martinique, from the Grenada Meteorological Service.",
 };
@@ -22,7 +22,7 @@ export default async function Home() {
   return (
     <>
       <section className="space-y-3">
-        <h1 className="text-3xl font-semibold">GMS Dashboard</h1>
+        <h1 className="text-3xl font-semibold">GMS Pro</h1>
         <p className="text-muted-foreground max-w-2xl">
           Point forecasts straight from the global weather models, for the
           places that matter to Grenada: Maurice Bishop International Airport,

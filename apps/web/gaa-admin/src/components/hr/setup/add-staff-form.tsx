@@ -19,6 +19,8 @@ interface AddStaffFormProps {
   defaultGradeId?: string;
   /** A fixed address (a pending registration); otherwise the person is typed in. */
   email?: string;
+  /** The pending registration's user id: the server refuses if the email no longer matches it. */
+  expectedUserId?: string;
   grades: GradeSetup[];
   /** Called after a successful save with what the server did. */
   onDone?: (result: StaffAddResult) => void;
@@ -33,6 +35,7 @@ interface AddStaffFormProps {
 export function AddStaffForm({
   defaultGradeId = "",
   email,
+  expectedUserId,
   grades,
   onDone,
   organisationId,
@@ -67,6 +70,7 @@ export function AddStaffForm({
         try {
           const result = await addStaff({
             email: email ?? typed,
+            expected_user_id: expectedUserId,
             organisation_id: organisationId,
             department_id: grade.department_id,
             grade_id: grade.id,

@@ -426,3 +426,5 @@ class TeamCapabilitiesPublic(BaseModel):
     role: MembershipRole
     managed_products: list[str]  # products whose team.manage the caller holds
     is_admin_or_owner: bool
+    # Holds events.door.scan here (Events hides Open Scan without it, #4044).
+    can_scan_doors: bool

@@ -201,7 +201,7 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
   return address is cleaned before any request; a return is redeemed only against
   this tab's own attempt (a crafted or pasted code makes no request), and a return
   while signed in is ignored (tests: "a crafted sign-in link"). The scanner stays
-  privileged: app scope, an authenticator checked at sign-in, 12-hour sessions
+  privileged: app scope, an authenticator checked at sign-in, the everyday session rule (#3757)
   and `sessionStorage`. Sign out revokes the session, then (online) opens
   `auth.barrels.gd/signed-out?app=ticketing&device=1`; `printix-organiser.fresh-sign-in`
   (`localStorage`, not a secret, so a new tab sees it too) makes the next sign-in send `prompt=login`.

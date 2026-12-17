@@ -25,3 +25,34 @@ module.check_marker(objects, "staging", "objects", now)
 `,
   ]);
 });
+
+test("weather freshness needs batch-root archives and rejects plaintext at any depth", () => {
+  execFileSync("python3", [
+    "-c",
+    `
+import datetime
+import importlib.util
+spec = importlib.util.spec_from_file_location("age", "scripts/production/check-backup-age.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+now = datetime.datetime.now(datetime.timezone.utc)
+root = "staging/weather/20261216T000000Z-abcd1234/"
+names = [name + ".tar.gz.age" for name in sorted(module.FILE_ARCHIVES)] + ["surface.dump.age", "elasticsearch.tar.gz.age", "minio.tar.gz.age"]
+def marker(keys):
+    return {"environment": "staging", "completed_at": now.isoformat(), "stores": sorted(module.WEATHER_STORES), "artifacts": [{"key": key} for key in keys]}
+good = [root + name for name in names]
+module.check_marker(marker(good), "staging", "weather", now)
+def rejected(keys):
+    try:
+        module.check_marker(marker(keys), "staging", "weather", now)
+    except ValueError:
+        return
+    raise AssertionError("accepted " + repr(keys[-1]))
+rejected([key for key in good if not key.endswith("/surface.dump.age")] + [root + "minio/bucket/surface.dump.age"])
+rejected([key for key in good if not key.endswith("/grafana.tar.gz.age")] + [root + "archives/grafana.tar.gz.age"])
+rejected(good + [root + "archives/grafana.tar.gz"])
+rejected(good + [root + "archives/surface.dump"])
+rejected(good + [root + "minio/bucket/data.tar.gz"])
+`,
+  ]);
+});

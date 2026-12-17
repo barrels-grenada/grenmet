@@ -76,7 +76,6 @@
   "flags.feature_flag",
   "hr.absentee_report",
   "hr.approval_action_log",
-  "hr.approval_authority",
   "hr.attendance_correction",
   "hr.attendance_record",
   "hr.calendar_event",

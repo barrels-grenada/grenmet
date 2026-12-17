@@ -26,7 +26,7 @@ type ModelsGetAccessStatusResponses = {
 /**
  * `GET /api/v1/models/access`
  * @description Any active member of the organisation named in `X-Barrels-Organisation`.
- * @summary Whether the organisation has GMS Dashboard access, and its latest request
+ * @summary Whether the organisation has GMS Pro access, and its latest request
  */
 export function modelsGetAccessStatus<ThrowOnError extends boolean = true>(
   options: Options<

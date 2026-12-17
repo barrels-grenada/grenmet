@@ -18,8 +18,8 @@ used by this app.
 No DB access. Two backends, never gaa-admin (it only authors into FastAPI):
 - **FastAPI = weather data** (`AUTH_API_URL` + `AUTH_API_V1_STR`, no cookies):
   forecast, current conditions, the MBIA month summary behind Grenada in data
-  (`fetchMonthSummary`, mapped by `src/lib/month-summary.ts`), published products (`src/lib/products.ts`,
-  `src/lib/weather-snapshot.ts`); CAP alerts via `CAP_API_URL` (`src/lib/cap.ts`).
+  (`fetchMonthSummary`, mapped by `src/lib/month-summary.ts`), NASA POWER daily rainfall and solar for `/climate/rainfall` (`src/lib/climate-daily.ts`, `ClimateDailyNasa`; satellite estimate, credited, never a GMS product, unavailable shown as such, #2425), published products (`src/lib/products.ts`,
+  `src/lib/weather-snapshot.ts`); CAP alerts via `CAP_API_URL` (`src/lib/cap.ts`); OCHA event icons and their credit from `/api/cap/event-icons` (`src/lib/event-icons.ts`, empty while the `cap-oasis-event-terms` flag is off; `LiveAlertGroups` and the warning page draw them, #1308).
   Types/validators come from `@barrelsgd/api-client`; new data = new FastAPI
   public endpoint.
 - **Payload CMS = the words around it** (`CMS_API_URL`, `src/lib/cms.ts`):
@@ -173,7 +173,7 @@ src/app/
   read a.m./p.m. (`lib/clock.ts`): hero card, moon card, live posts, desk
   cards; the day tabs and the rest of the site keep the 24-hour clock. Times
   use the body font, never the monospace one. No UV, air quality or warnings here (warnings have their
-  own section above). A Moon tile waits for the planned almanac data. No other
+  own section above). The almanac API exists (`/api/v1/almanac/public/astronomy`, moon phase on `/weather/sun-and-sky`), but the homepage sky card still shows "Moon and tides coming soon" (`components/home/discover.tsx`, owner decision 5 Nov); changing that text is an owner call, and whether the almanac table holds figures on each environment is not checked here. No other
   hero tabs (marine lives at `/marine`). The website has no bottom tab bar;
   `MobileTabBar` is kept for the app.
 - **Units:** every hero measurement is metric or imperial,

@@ -2,17 +2,21 @@
 
 **Status:** Draft  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-16
 
-> **Built since this plan (checked in the code on 2026-12-11).** The "Current status"
-> lines below are from August 2026. Since then: METAR, SPECI and TAF drafts with
-> advisory coding checks in wxproducts (`src/wxproducts/aviation_rules.py`, shown in the
-> composer); METAR and SPECI keyed and validated in eRegister with an IWXXM encoder
-> ([eRegister WMO conformance](eregister-wmo-conformance.md)); aerodrome and wind-shear
-> warnings with a two-person check and a transmission log in `src/aviationmet`
-> ([ADR-0079](../adr/0079-airport-and-met-ecosystem.md)), with a desk at
-> `/wxproducts/warnings` in gaa-admin. Not built: TAF approval and amendment workflow,
-> and real transmission channels (AFTN, ATIS).
+> **Built since this plan (checked in the code on 2026-12-16, origin/dev).** The "Current status" lines below are from August 2026 unless marked. Since then: METAR, SPECI and TAF drafts with
+> advisory coding checks in wxproducts (`src/aviation_reports/aviation_rules.py`, shown in the
+> composer); METAR and SPECI keyed and validated in eRegister, with an IWXXM 2025-2 encoder
+> that stores the XML at acceptance ([eRegister WMO conformance](eregister-wmo-conformance.md));
+> a first IWXXM TAF encoder (`src/eregister/iwxxm_taf.py`, #1492) that no route calls yet;
+> aerodrome and wind-shear warnings with a two-person check, amendment, and an insert-only
+> transmission log in `src/aviationmet` ([ADR-0079](../adr/0079-airport-and-met-ecosystem.md)),
+> with a desk at `/wxproducts/warnings` in gaa-admin; a briefing record and a SIGMET
+> coordination log in `src/aviationmet/service_briefing.py` (#4112, API only, insert-only,
+> kept two years); IWXXM Schematron run after the XSD check (`src/eregister/iwxxm_schematron.py`, #4098).
+> Not built: TAF approval and amendment workflow (#4111, in review), forecast verification
+> (#4113, in review), warning thresholds and notification recipients, any real transmission
+> channel (AFTN, ATIS), a briefing dashboard or screen, and a SIGMET coordination procedure.
 
 | Field | Detail |
 |---|---|
@@ -67,7 +71,7 @@ Aviation MET is not a secondary function. Digital modernisation of these product
 | Correction audit | Any correction (COR) issued must reference the original and record the reason and responsible person |
 | Public API | METAR/SPECI available via structured API endpoint |
 
-**Current status:** Partial. Schema exists in wxproducts. Composition tool and transmission log not yet implemented.
+**Current status (2026-12-16):** Partial. Composition and validation exist in wxproducts and eRegister; IWXXM 2025-2 encoding is stored at acceptance. The transmission log to AFTN and ATIS is not built.
 
 **Gap closure plan:**
 
@@ -94,7 +98,7 @@ Aviation MET is not a secondary function. Digital modernisation of these product
 | Lead time record | Time between forecast valid start and issuance time recorded for verification |
 | Public API | Current and recent TAFs available via structured API |
 
-**Current status:** Partial. Schema exists. Drafting, approval, amendment workflow not yet implemented.
+**Current status (2026-12-16):** Partial. The API lifecycle is built (#4101: draft, second-person check, issue, AMD, CNL, archive, lead time) in `src/aviationmet`, drafts with coding checks exist in wxproducts, and a first IWXXM TAF encoder exists (no route calls it). The gaa-admin screens, the wxproducts composer link and IWXXM output are not yet built.
 
 **Gap closure plan:**
 
@@ -119,13 +123,13 @@ Aviation MET is not a secondary function. Digital modernisation of these product
 | Notification | Warning delivered to ATC, GAA operations, airlines, and ground handlers with timestamp |
 | Archive | All aerodrome warnings archived permanently with lifecycle history |
 
-**Current status:** Gap. No aerodrome warning workflow implemented. This is a compliance gap.
+**Current status (2026-12-16):** Partial. `src/aviationmet` has the issue, check, cancel, amend and expiry lifecycle, a two-person rule, and an insert-only transmission log. The gaa-admin desk is at `/wxproducts/warnings`. Still open: thresholds from the SOP, notification recipients and channels, and the ICAO verification.
 
 **Gap closure plan:**
 
 | Action | Owner | Target |
 |---|---|---|
-| Aerodrome warning module in gaa-admin (linked to CAP lifecycle) | DTO / Developer | H2 2026 |
+| Aerodrome warning module in gaa-admin (built as its own module, not linked to CAP; #2884, #2885) | DTO / Developer | Done |
 | Threshold table documented in SOP | Aviation MET lead | Q3 2026 |
 | Notification list configured (ATC, GAA ops, airline duty contacts) | Aviation MET lead | Q3 2026 |
 | ICAO verification that aerodrome warning gap is closed | Aviation MET lead | Q4 2026 |
@@ -142,7 +146,7 @@ Aviation MET is not a secondary function. Digital modernisation of these product
 | Digital briefing dashboard | Consolidated view of current METAR, TAF, aerodrome warnings, and NWP for briefing support |
 | Archive | Briefing records retained for a minimum of 2 years |
 
-**Current status:** Gap. No briefing record or aviation dashboard implemented.
+**Current status (2026-12-16):** Partial. The briefing record is built (`src/aviationmet/service_briefing.py`, `briefing_router.py`, #4112): recipient type and name, aerodrome, channel, time and summary, insert-only and kept two years. The SIGMET coordination log is built in the same module. No gaa-admin screen and no digital briefing dashboard yet.
 
 ---
 
@@ -152,10 +156,12 @@ IWXXM (ICAO Weather Information Exchange Model) is the XML/GML standard for enco
 
 **Current requirement:** Not immediately mandatory for MBIA operations, but GMS should build toward IWXXM output as part of regional and WMO interoperability.
 
+**Current status (2026-12-16):** Encoders exist for METAR and SPECI (IWXXM 2025-2, XSD-checked when the schemas are installed) and for a first TAF slice (`src/eregister/iwxxm_taf.py`). IWXXM Schematron runs after the XSD check (`iwxxm_schematron.py`, #4098) when the rule bundle is installed. No IWXXM product is transmitted.
+
 | Action | Owner | Target |
 |---|---|---|
 | Confirm with CMO and ICAO CAR/SAM which IWXXM products are regionally mandated | Aviation MET lead | Q3 2026 |
-| IWXXM encoding assessment — what wxproducts schema elements map to IWXXM | DTO | Q4 2026 |
+| IWXXM encoding assessment — what wxproducts schema elements map to IWXXM | DTO | Q4 2026 (METAR, SPECI and a first TAF slice built; see status above) |
 | IWXXM pilot output for METAR/SPECI | DTO | Year 2 |
 
 ---
@@ -198,14 +204,14 @@ Backup procedures are documented in full in the Aviation SOP (see [SOP Index](./
 |---|---|---|
 | METAR/SPECI composition and validation | Partial | High |
 | METAR/SPECI archive | Partial | High |
-| TAF drafting and amendment | Gap | High |
+| TAF drafting and amendment | Partial (drafting only) | High |
 | TAF archive | Gap | High |
-| Aerodrome warnings | Gap | Critical |
-| Wind shear alerts | Gap | High |
-| Aviation briefing records | Gap | Medium |
+| Aerodrome warnings | Partial (lifecycle built; thresholds and channels open) | Critical |
+| Wind shear alerts | Partial (same lifecycle; thresholds open) | High |
+| Aviation briefing records | Partial (record API built; no screen) | Medium |
 | Aviation dashboard | Gap | Medium |
 | QMS audit trail | Partial (CAP domain only) | High |
-| IWXXM output | Gap | Low (Year 2) |
+| IWXXM output | Partial (METAR, SPECI, TAF encoders; nothing transmitted) | Low (Year 2) |
 | Contingency procedures | Gap — SOP not documented | High |
 
 ---

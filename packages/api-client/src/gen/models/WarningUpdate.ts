@@ -34,6 +34,9 @@ export type WarningUpdate = {
   wind_speed_kt?: number | null;
   gust_kt?: number | null;
   wind_direction_deg?: number | null;
+  /**
+   * @description Runway designator such as 10, 28L or 10/28; stored upper case
+   */
   runway?: string | null;
   remarks?: string | null;
   /**

@@ -65,7 +65,7 @@ from slugify import slugify
 from celery.result import AsyncResult
 
 from tempestas_api import settings
-from wx import serializers, tasks
+from wx import export_files, serializers, tasks
 from wx.decoders.hobo import read_file as read_file_hobo
 from wx.decoders.toa5 import read_file as read_file_toa5
 from wx.decoders.weatherlink_json import read_file as read_file_weatherlink_json
@@ -81,7 +81,7 @@ from wx.utils import get_altitude, get_watershed, get_district, get_interpolatio
     parse_int_value
 from .utils import get_raw_data, get_station_raw_data
 from wx.models import MaintenanceReport, VisitType, Technician
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 from django.utils.decorators import method_decorator
 from base64 import b64encode
 
@@ -126,7 +126,6 @@ User = get_user_model()
 EPOCH = datetime_constructor(1970, 1, 1, tzinfo=timezone.utc)
 
 
-@csrf_exempt
 @wx_mapped_permission_required
 def ScheduleDataExport(request):
     if request.method != 'POST':
@@ -183,11 +182,7 @@ def ScheduleDataExport(request):
 
     data_source_description = data_source_dict[data_source]
 
-    prepared_by = None
-    if request.user.first_name and request.user.last_name:
-        prepared_by = f'{request.user.first_name} {request.user.last_name}'
-    else:
-        prepared_by = request.user.username
+    prepared_by = export_files.prepared_by_label(request.user)
 
     for station_id in station_ids:
         if aggregation:
@@ -197,6 +192,7 @@ def ScheduleDataExport(request):
                                                   final_date=end_date_utc,
                                                   source=data_source_description, 
                                                   prepared_by=prepared_by,
+                                                  requested_by=request.user,
                                                   interval_in_seconds=data_interval_seconds,
                                                   aqc_checks = aqc_checks,
                                                   mqc_checks = mqc_checks)
@@ -222,6 +218,7 @@ def ScheduleDataExport(request):
                                               final_date=end_date_utc,
                                               source=data_source_description, 
                                               prepared_by=prepared_by,
+                                              requested_by=request.user,
                                               interval_in_seconds=data_interval_seconds,
                                               aqc_checks = aqc_checks,
                                               mqc_checks = mqc_checks
@@ -250,7 +247,7 @@ def ScheduleDataExport(request):
 @wx_mapped_permission_required
 def DataExportFiles(request):
     files = []
-    for df in DataFile.objects.all().order_by('-created_at').values()[:100:1]:
+    for df in export_files.owned_exports(request.user, DataFile.objects.all()).order_by('-created_at').values()[:100:1]:
         if df['ready'] and df['ready_at']:
             file_status = {'text': "Ready", 'value': 1}
         elif df['ready_at']:
@@ -293,47 +290,44 @@ def DataExportFiles(request):
 
 @wx_mapped_permission_required
 def DownloadDataFile(request):
-    file_id = request.GET.get('id', None)
-    # for combine xlsx downloads
-    if 'combine' in str(file_id):
-        file_path = os.path.join('/data', 'exported_data', str(file_id) + '.xlsx')
-    else:
-        file_path = os.path.join('/data', 'exported_data', str(file_id) + '.csv')
-    if os.path.exists(file_path):
-        # with open(file_path, 'rb') as fh:
-        #     response = HttpResponse(fh.read(), content_type="text/csv")
-        #     response['Content-Disposition'] = 'inline; filename=' + os.path.basename(file_path)
-        #     return response
-        return FileResponse(open(file_path, 'rb'), as_attachment=True, filename=os.path.basename(file_path))
+    # the id picks a record the user owns; the path comes from the record (#4087)
+    resolved = export_files.resolve_export(request.GET.get('id'), request.user)
+    if resolved is None:
+        return JsonResponse({}, status=status.HTTP_404_NOT_FOUND)
+    record, is_combined = resolved
+    name = export_files.xlsx_name(record, True) if is_combined else export_files.csv_name(record)
+    file_path = export_files.export_path(name)
+    if os.path.isfile(file_path):
+        return FileResponse(open(file_path, 'rb'), as_attachment=True, filename=name)
     return JsonResponse({}, status=status.HTTP_404_NOT_FOUND)
 
 
 # download .xlsx version of the data file
 @wx_mapped_permission_required
 def DownloadDataFileXLSX(request):
-    # file id of the csv to be converted to .xlsx
-    file_id = request.GET.get('id', None)
-    # path to the xlsx file
-    xlsx_file_path = os.path.join('/data', 'exported_data', str(file_id) + '.xlsx')
-    # path to the csv file
-    file_path = os.path.join('/data', 'exported_data', str(file_id) + '.csv')
+    resolved = export_files.resolve_export(request.GET.get('id'), request.user)
+    if resolved is None or resolved[1]:
+        return JsonResponse({}, status=status.HTTP_404_NOT_FOUND)
+    record = resolved[0]
+    xlsx_name = export_files.xlsx_name(record, False)
+    xlsx_file_path = export_files.export_path(xlsx_name)
+    file_path = export_files.export_path(export_files.csv_name(record))
 
     try:
         if not os.path.exists(xlsx_file_path):
             # if the .xlsx file does not exist then create it
-            tasks.convert_csv_xlsx(file_path, file_id, file_id)
+            tasks.convert_csv_xlsx(file_path, str(record.pk), str(record.pk))
 
-        return FileResponse(open(xlsx_file_path, 'rb'), as_attachment=True, filename=os.path.basename(xlsx_file_path))
-    
+        return FileResponse(open(xlsx_file_path, 'rb'), as_attachment=True, filename=xlsx_name)
+
     except Exception as e:
-        logger.error(f"An error occured while trying to download {file_id}.xlsx. Error code: {e}")
-    
+        logger.error(f"An error occured while trying to download {record.pk}.xlsx. Error code: {e}")
+
     # return 404 on error
     return JsonResponse({}, status=status.HTTP_404_NOT_FOUND)
 
 
 # combine csv files into a .xlsx file and then download them
-@csrf_exempt
 @wx_mapped_permission_required
 def CombineFilesXLSX(request):
     # ensure that the request method is post
@@ -381,11 +375,7 @@ def CombineFilesXLSX(request):
         elif data_source == 'raw_data':
             data_interval_seconds = 300
 
-        prepared_by = None
-        if request.user.first_name and request.user.last_name:
-            prepared_by = f'{request.user.first_name} {request.user.last_name}'
-        else:
-            prepared_by = request.user.username
+        prepared_by = export_files.prepared_by_label(request.user)
 
         data_source_dict = {
             "raw_data": "Raw Data",
@@ -413,6 +403,7 @@ def CombineFilesXLSX(request):
                                                    final_date=end_date_utc,
                                                    source=data_source_description, 
                                                    prepared_by=prepared_by,
+                                                   requested_by=request.user,
                                                    stations_ids=station_ids_string, 
                                                    variable_ids=variable_ids_string, 
                                                    aggregation="  ".join(aggregation).upper(),                                                  
@@ -434,7 +425,7 @@ def CombineFilesXLSX(request):
 def combineDataExportFiles(request):
     files = []
     try:
-        for df in CombineDataFile.objects.all().order_by('-created_at').values()[:100:1]:
+        for df in export_files.owned_exports(request.user, CombineDataFile.objects.all()).order_by('-created_at').values()[:100:1]:
             if df['ready'] and df['ready_at']:
                 file_status = {'text': "Ready", 'value': 1}
             elif df['ready_at']:
@@ -496,28 +487,25 @@ def combineDataExportFiles(request):
         return JsonResponse({"error": str(e)}, status=500)
 
 
-# to delete data file
+# to delete data file (POST only, CSRF-protected: a GET must never delete)
+@require_POST
 @wx_mapped_permission_required
 def DeleteDataFile(request):
-    file_id = request.GET.get('id', None)
+    resolved = export_files.resolve_export(request.GET.get('id'), request.user)
+    if resolved is None:
+        return JsonResponse({}, status=status.HTTP_404_NOT_FOUND)
+    record, is_combined = resolved
 
-    if 'combine' in str(file_id):
-        entry_id = int(str(file_id).split('-')[-1])
+    if is_combined:
+        file_path = export_files.export_path(export_files.xlsx_name(record, True))
+        record.delete()
+    else:
+        DataFileStation.objects.filter(datafile=record).delete()
+        DataFileVariable.objects.filter(datafile=record).delete()
+        file_path = export_files.export_path(export_files.csv_name(record))
+        record.delete()
 
-        CombineDataFile.objects.get(pk=entry_id).delete()
-
-        file_path = os.path.join('/data', 'exported_data', str(file_id) + '.xlsx')
-
-        if os.path.exists(file_path):
-            os.remove(file_path)
-        return JsonResponse({}, status=status.HTTP_200_OK)
-
-    df = DataFile.objects.get(pk=file_id)
-    DataFileStation.objects.filter(datafile=df).delete()
-    DataFileVariable.objects.filter(datafile=df).delete()
-    df.delete()
-    file_path = os.path.join('/data', 'exported_data', str(file_id) + '.csv')
-    if os.path.exists(file_path):
+    if os.path.isfile(file_path):
         os.remove(file_path)
     return JsonResponse({}, status=status.HTTP_200_OK)
 
@@ -673,18 +661,19 @@ class ManualDataImportView(WxPermissionRequiredMixin, LoginRequiredMixin, Templa
     def get_context_data(self, **kwargs):
         return super().get_context_data(**kwargs)
 
-    # reseting the directory which holds uploaded files before processing
-    UPLOAD_DIR = '/data/documents/ingest/manual/check'
-
     def dispatch(self, request, *args, **kwargs):
-        '''Ensure the directory exists before handling a request'''
-        if os.path.exists(self.UPLOAD_DIR):  # Check if the directory exists
-            shutil.rmtree(self.UPLOAD_DIR)
-            logger.info(f"Directory '{self.UPLOAD_DIR}' deleted. (Prep work for Manual Import)")
+        '''Reset the signed-in user's own staging folder before handling a request'''
+        if not request.user.is_authenticated:
+            return super().dispatch(request, *args, **kwargs)
+
+        upload_dir = export_files.manual_check_dir(request.user)
+        if os.path.exists(upload_dir):  # Check if the directory exists
+            shutil.rmtree(upload_dir)
+            logger.info(f"Directory '{upload_dir}' deleted. (Prep work for Manual Import)")
 
         try:
-            os.makedirs(self.UPLOAD_DIR, exist_ok=True)
-            logger.info(f"Created directory '{self.UPLOAD_DIR}'.")
+            os.makedirs(upload_dir, exist_ok=True)
+            logger.info(f"Created directory '{upload_dir}'.")
         except PermissionError as e:
             logger.error(f"Permission denied: {e}")
             return HttpResponse("Server error: Unable to create directory.", status=500)
@@ -731,7 +720,8 @@ def ManualDataFiles(request):
     return Response(files, status=status.HTTP_200_OK)
 
 
-# delete manual data file
+# delete manual data file (POST only, CSRF-protected)
+@require_POST
 @wx_mapped_permission_required
 def DeleteManualDataFile(request):
     file_id = request.GET.get('id', None)
@@ -744,7 +734,6 @@ def DeleteManualDataFile(request):
 
 
 # recieve files from the manual import page, run some checks and return a success response
-@csrf_exempt
 @wx_mapped_permission_required
 def CheckManualImportView(request):
     if request.method != "POST":
@@ -756,7 +745,7 @@ def CheckManualImportView(request):
     f2000_errors = []
     non_existent_stations = []
 
-    UPLOAD_DIR = "/data/documents/ingest/manual/check"
+    UPLOAD_DIR = export_files.manual_check_dir(request.user)
     os.makedirs(UPLOAD_DIR, exist_ok=True)
 
     decoder_format = request.POST.get("decoder_format", "default")
@@ -889,7 +878,6 @@ def CheckManualImportView(request):
 
 
 # remove manual data files
-@csrf_exempt
 @wx_mapped_permission_required
 def RemoveManualDataFile(request):
     if request.method == 'POST':
@@ -897,7 +885,7 @@ def RemoveManualDataFile(request):
             data = json.loads(request.body)
             file_name = data.get('file')
             remaining_files = {}
-            UPLOAD_DIR = '/data/documents/ingest/manual/check'  #Directory path
+            UPLOAD_DIR = export_files.manual_check_dir(request.user)
 
             # check if the request it to reset the entire folder
             if file_name == 'reset':
@@ -917,9 +905,14 @@ def RemoveManualDataFile(request):
             if not file_name:  # Check if file_name was provided
                 return JsonResponse({'error': 'A file name is required'}, status=400)
 
+            # a bare file name only: no directories, no `..`, no absolute paths (#4087)
+            if (not isinstance(file_name, str) or file_name != os.path.basename(file_name)
+                    or file_name in ('.', '..') or '\x00' in file_name):
+                return JsonResponse({'error': f'File "{file_name}" not found'}, status=404)
+
             file_path = os.path.join(UPLOAD_DIR, file_name)
 
-            if os.path.exists(file_path):
+            if os.path.isfile(file_path):
                 try:
                     os.remove(file_path)
                     logger.info(f"File removed: {file_path}")
@@ -952,10 +945,9 @@ def RemoveManualDataFile(request):
 
 
 # process the uploaded manual data files
-@csrf_exempt
 @wx_mapped_permission_required
 def UploadManualDataFile(request):
-    UPLOAD_DIR = '/data/documents/ingest/manual/check'  #Upload Directory path
+    UPLOAD_DIR = export_files.manual_check_dir(request.user)
     PROCESS_DIR = '/data/documents/ingest/manual/process'  #Process Directory path 
 
     try:

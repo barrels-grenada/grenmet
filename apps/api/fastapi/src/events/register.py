@@ -14,6 +14,8 @@ DOMAIN = Domain(
         Mount("events.events", "src.events.router:router"),
         Mount("events.moderation", "src.events.moderation_router:router"),
         Mount("events.org", "src.events.org_router:router"),
+        Mount("events.scan", "src.events.scan_router:router"),
+        Mount("events.scan_volunteer", "src.events.scan_volunteer_router:router"),
         Mount("events.staff", "src.events.staff_router:router"),
         # The account's tickets on the Barrels ID page, under /rewards (#2873).
         Mount("events.account_tickets", "src.events.account_tickets_router:router"),
@@ -36,6 +38,10 @@ DOMAIN = Domain(
         WorkerJob(
             "src.events.jobs:backfill_event_buyer_contacts",
             cron={"minute": set(range(0, 60, 10))},
+        ),
+        # Used and expired Scan grant links deleted daily at 03:40 UTC (#4002).
+        WorkerJob(
+            "src.events.jobs:purge_scan_grants", cron={"hour": {3}, "minute": {40}}
         ),
     ),
     # Columns holding a storage upload id; the upload sweep keeps what they name.
@@ -112,6 +118,12 @@ DOMAIN = Domain(
         PermissionDef(
             "events.door.scan",
             "Admit tickets at the door and see the door manifest",
+            binding="organisation",
+            entitlement="events",
+        ),
+        PermissionDef(
+            "events.scans.audit",
+            "Download the scan log of the organisation's events (who was admitted, when, by which Scan job)",
             binding="organisation",
             entitlement="events",
         ),

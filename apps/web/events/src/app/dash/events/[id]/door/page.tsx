@@ -4,7 +4,10 @@ import { notFound } from "next/navigation";
 import { DashShell } from "@/components/dash/dash-shell";
 import { DoorConsole } from "@/components/dash/door-console";
 import { NoOrganiserAccess } from "@/components/dash/no-organiser-access";
+import { OpenScan } from "@/components/dash/open-scan";
+import { VolunteerInvites } from "@/components/dash/volunteer-invites";
 import { getDoorManifest, getManagedOrganiser } from "@/data/events-api";
+import { canScanDoors } from "@/data/scan-access";
 import { requireViewer } from "@/data/viewer";
 import { shellEventOf } from "@/lib/dash-navigation";
 import { formatEventDate } from "@/lib/datetime";
@@ -29,6 +32,7 @@ export default async function DoorPage({
   if (!manifest) {
     notFound();
   }
+  const scanAllowed = await canScanDoors();
   const listing = managed.listings.find((candidate) => candidate.id === id);
 
   return (
@@ -55,6 +59,15 @@ export default async function DoorPage({
             {formatEventDate(manifest.startsAt)}
           </p>
         </div>
+        {scanAllowed === false ? null : (
+          <>
+            <OpenScan listingId={id} returnTo={`/dash/events/${id}/door`} />
+            <VolunteerInvites
+              listingId={id}
+              returnTo={`/dash/events/${id}/door`}
+            />
+          </>
+        )}
         <DoorConsole listingId={id} manifest={manifest} />
       </main>
     </DashShell>

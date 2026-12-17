@@ -306,7 +306,7 @@ async def _recorded_amounts(
 
 
 async def list_amounts(
-    session: AsyncSession, actor: User, period_id: uuid.UUID
+    session: AsyncSession, actor: User, period_id: uuid.UUID, *, token: str
 ) -> dict[str, Any]:
     from .service import _line_columns
 
@@ -314,6 +314,7 @@ async def list_amounts(
     await access.require_organisation_wide(
         session, actor, period.organisation_id, access.READ_AMOUNTS
     )
+    await access.require_step_up(session, actor, token)
     rows = [
         dict(row._mapping)
         for row in (
@@ -378,10 +379,11 @@ async def _require_reader(
 
 
 async def list_rates(
-    session: AsyncSession, actor: User, organisation_id: str
+    session: AsyncSession, actor: User, organisation_id: str, *, token: str
 ) -> list[PayItemRate]:
     await access.require_visible(session, actor, organisation_id)
     await _require_reader(session, actor, organisation_id)
+    await access.require_step_up(session, actor, token)
     return list(
         (
             await session.execute(
@@ -473,10 +475,16 @@ async def _close_open_ended(
 
 
 async def list_basic_pay(
-    session: AsyncSession, actor: User, organisation_id: str, user_id: uuid.UUID | None
+    session: AsyncSession,
+    actor: User,
+    organisation_id: str,
+    user_id: uuid.UUID | None,
+    *,
+    token: str,
 ) -> list[tuple[EmployeeBasicPay, str]]:
     await access.require_visible(session, actor, organisation_id)
     await _require_reader(session, actor, organisation_id)
+    await access.require_step_up(session, actor, token)
     statement = (
         select(EmployeeBasicPay, func.concat(User.first_name, " ", User.last_name))
         .join(User, User.id == EmployeeBasicPay.user_id)

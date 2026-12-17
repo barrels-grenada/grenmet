@@ -658,6 +658,11 @@ async def busy_exceptions(
     return [(row.provider_id, row.starts_at, row.ends_at) for row in rows]
 
 
+#: Client-level timeout for feed reads (httpx's implicit default was 5 s per phase); the
+#: whole fetch is also bounded by ``FETCH_DEADLINE_SECONDS``.
+FEED_CLIENT_TIMEOUT = httpx.Timeout(connect=5.0, read=5.0, write=5.0, pool=5.0)
+
+
 def client() -> httpx.AsyncClient:
     """A new client for one feed read, ignoring proxy environment variables."""
-    return httpx.AsyncClient(trust_env=False)
+    return httpx.AsyncClient(trust_env=False, timeout=FEED_CLIENT_TIMEOUT)

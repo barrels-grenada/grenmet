@@ -64,4 +64,7 @@ export const verificationSummarySchema = z.object({
    */
   csi: z.union([z.number(), z.null().nullable()]),
   reference: z.union([referenceSummarySchema, z.null().nullable()]).optional(),
+  ecmwf_reference: z
+    .union([referenceSummarySchema, z.null().nullable()])
+    .optional(),
 });

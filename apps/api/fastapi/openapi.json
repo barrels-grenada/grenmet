@@ -178908,6 +178908,16 @@
                 "type": "null"
               }
             ]
+          },
+          "ecmwf_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -179075,6 +179085,16 @@
             "title": "Csi"
           },
           "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ecmwf_reference": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ReferenceSummary"

@@ -12,6 +12,7 @@ import {
   sectionOf,
   type TafFormValues,
   tafAccess,
+  tafActionError,
   validateTafForm,
 } from "./taf";
 
@@ -344,5 +345,27 @@ describe("display", () => {
       )
     ).toBe("recent");
     expect(sectionOf(taf({ status: "superseded" }), NOW)).toBe("recent");
+  });
+});
+
+describe("tafActionError", () => {
+  const refusal = (status: number, detail?: string) => ({
+    data: detail === undefined ? {} : { detail },
+    status,
+  });
+  it("shows the API's own 403 message, whatever the rule", () => {
+    expect(
+      tafActionError(
+        refusal(403, "A TAF must be checked by someone who did not draft it")
+      )
+    ).toBe("A TAF must be checked by someone who did not draft it");
+    expect(
+      tafActionError(refusal(403, "Missing permission aviationmet.tafs.issue"))
+    ).toBe("Missing permission aviationmet.tafs.issue");
+  });
+  it("does not blame the two-person rule when the API gave no reason", () => {
+    expect(tafActionError(refusal(403))).toBe(
+      "You are not allowed to do that."
+    );
   });
 });

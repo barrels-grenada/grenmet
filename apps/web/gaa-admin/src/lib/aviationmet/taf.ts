@@ -605,7 +605,8 @@ export function tafActionError(error: unknown): string {
   const detail = detailOf(error);
   switch (errorStatus(error)) {
     case 403:
-      return "You are not allowed to do that. A second person must check, and the checker cannot issue.";
+      // The API says which rule refused (two-person rule, a missing key, drafter only).
+      return detail ?? "You are not allowed to do that.";
     case 404:
       return "This TAF no longer exists. Reload the list.";
     case 409:

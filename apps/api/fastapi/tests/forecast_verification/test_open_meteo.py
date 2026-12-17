@@ -58,6 +58,25 @@ def _client(
     return httpx.AsyncClient(transport=httpx.MockTransport(respond)), seen
 
 
+async def test_the_base_url_must_be_https() -> None:
+    with pytest.raises(ValueError, match="https"):
+        ReferenceConfig(_env_file=None, OPEN_METEO_BASE_URL="http://example.test/x")
+
+
+async def test_a_huge_number_is_a_provider_error_not_an_overflow() -> None:
+    with pytest.raises(open_meteo.ProviderError):
+        open_meteo.parse_daily(_payload(temperature_2m_max=[10**400, 1.0, 1.0]))
+
+
+async def test_deeply_nested_json_is_a_provider_error() -> None:
+    nested = "[" * 100_000 + "]" * 100_000
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, text=nested))
+    ) as client:
+        with pytest.raises(open_meteo.ProviderError):
+            await open_meteo.fetch_daily(client, _config())
+
+
 async def test_it_is_off_by_default_and_points_at_the_fixed_host() -> None:
     config = ReferenceConfig(_env_file=None)
     assert config.OPEN_METEO_ENABLED is False

@@ -55,7 +55,10 @@ def make_client(config: ReferenceConfig) -> httpx.AsyncClient:
 def _number(raw: Any, low: float, high: float, places: str) -> Decimal | None:
     if isinstance(raw, bool) or not isinstance(raw, int | float):
         return None
-    value = float(raw)
+    try:
+        value = float(raw)
+    except (OverflowError, ValueError, TypeError) as exc:
+        raise ProviderError("Open-Meteo sent a number out of range") from exc
     if not math.isfinite(value) or not low <= value <= high:
         return None
     return Decimal(str(value)).quantize(Decimal(places), rounding=ROUND_HALF_UP)
@@ -122,6 +125,6 @@ async def fetch_daily(
         raise ProviderError(f"Open-Meteo request failed: {type(exc).__name__}") from exc
     try:
         payload = json.loads(bytes(body))
-    except ValueError as exc:
+    except (RecursionError, OverflowError, ValueError, TypeError) as exc:
         raise ProviderError("Open-Meteo answered invalid JSON") from exc
     return parse_daily(payload)

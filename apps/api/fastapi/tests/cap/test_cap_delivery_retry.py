@@ -10,7 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.permissions import DEFAULT_ROLES
 from src.cap import delivery
 from src.cap import service as cap_service
-from src.cap.models import CapAlert, CapAuditEvent, CapJobEvent, CapJobStatus
+from src.cap.models import (
+    CapAlert,
+    CapAuditEvent,
+    CapJobEvent,
+    CapJobStatus,
+    CapLifecycleState,
+)
 from src.cap.publish.dispatch import _due_clause
 from src.cap.register import DOMAIN
 from src.exceptions import AppException
@@ -185,3 +191,64 @@ async def test_needs_the_key_and_stays_inside_its_alert(
     await db_async.refresh(theirs)
     assert mine.attempts == 0
     assert theirs.attempts == 5
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        CapLifecycleState.CANCELLED,
+        CapLifecycleState.EXPIRED,
+        CapLifecycleState.DRAFT,
+    ],
+)
+async def test_only_a_published_warning_can_be_retried(
+    db_async: AsyncSession, state: CapLifecycleState
+) -> None:
+    alert = await _alert(db_async)
+    job = await _failed(db_async, alert)
+    alert.lifecycle_state = state
+    db_async.add(alert)
+    await db_async.commit()
+    user = await _user_with(db_async, KEY)
+    with pytest.raises(AppException) as refused:
+        await delivery.retry_channel(
+            session=db_async, current_user=user, alert_id=alert.id, channel="push"
+        )
+    assert refused.value.status_code == 409
+    assert "published" in refused.value.message
+    await db_async.refresh(job)
+    assert job.attempts == 5
+
+
+async def test_a_second_retry_within_a_minute_is_refused(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _alert(db_async)
+    job = await _failed(db_async, alert)
+    user = await _user_with(db_async, KEY)
+    await delivery.retry_channel(
+        session=db_async, current_user=user, alert_id=alert.id, channel="push"
+    )
+    # The worker tries again and fails again; the result is replaced.
+    await db_async.refresh(job)
+    job.attempts = 1
+    job.result = {"error_class": "HTTPStatusError"}
+    await db_async.commit()
+    with pytest.raises(AppException) as refused:
+        await delivery.retry_channel(
+            session=db_async, current_user=user, alert_id=alert.id, channel="push"
+        )
+    assert refused.value.status_code == 409
+    assert "minute" in refused.value.message
+
+    # After the window it is allowed again.
+    event = (
+        await db_async.scalars(
+            select(CapAuditEvent).where(CapAuditEvent.action == "delivery.retry")
+        )
+    ).one()
+    event.created_at = utc_now() - timedelta(seconds=61)
+    await db_async.commit()
+    await delivery.retry_channel(
+        session=db_async, current_user=user, alert_id=alert.id, channel="push"
+    )

@@ -12,6 +12,7 @@ job and never touches a queued, running, succeeded or skipped one.
 
 import re
 import uuid
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,7 +25,13 @@ from src.cap.exceptions import (
     CapDeliveryChannelNotFoundError,
     CapStateError,
 )
-from src.cap.models import CapAlert, CapJobEvent, CapJobStatus, CapLifecycleState
+from src.cap.models import (
+    CapAlert,
+    CapAuditEvent,
+    CapJobEvent,
+    CapJobStatus,
+    CapLifecycleState,
+)
 from src.cap.schemas import (
     CapDeliveryChannelPublic,
     CapDeliveryStatus,
@@ -55,6 +62,8 @@ _STATUS_WORDS: dict[CapJobStatus, CapDeliveryStatus] = {
     CapJobStatus.FAILED: "failed",
     CapJobStatus.SKIPPED: "skipped",
 }
+#: A job retried by hand cannot be retried again inside this window.
+RETRY_COOLDOWN = timedelta(seconds=60)
 _CLASS_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,79}$")
 
 
@@ -135,6 +144,29 @@ async def get_delivery(
     return CapDeliveryViewPublic(alert_id=alert_id, channels=channels)
 
 
+async def _retried_recently(
+    *, session: AsyncSession, alert_id: uuid.UUID, job_id: uuid.UUID, since: datetime
+) -> bool:
+    """Whether this job was retried by hand since ``since``, read from the audit log.
+
+    The job's own ``result`` is replaced by every later failure, so the audit
+    trail is the record that survives.
+    """
+    events = await session.scalars(
+        select(CapAuditEvent)
+        .where(
+            CapAuditEvent.alert_id == alert_id,
+            CapAuditEvent.action == "delivery.retry",
+            CapAuditEvent.created_at >= since,
+        )
+        .limit(50)
+    )
+    return any(
+        isinstance(event.payload, dict) and event.payload.get("job_id") == str(job_id)
+        for event in events
+    )
+
+
 async def retry_channel(
     *,
     session: AsyncSession,
@@ -155,6 +187,12 @@ async def retry_channel(
     ).scalar_one_or_none()
     if alert is None:
         raise CapAlertNotFoundError()
+    if alert.lifecycle_state != CapLifecycleState.PUBLISHED:
+        # A retry re-sends the original Alert to subscribers and webhooks: never
+        # for a warning that has been cancelled, expired or not yet published.
+        raise CapStateError(
+            "A delivery can only be retried while the warning is published."
+        )
     job = (
         await session.execute(
             select(CapJobEvent)
@@ -174,13 +212,13 @@ async def retry_channel(
     if job.status != CapJobStatus.FAILED:
         raise CapStateError("Only a failed delivery can be retried.")
     now = utc_now()
+    if await _retried_recently(
+        session=session, alert_id=alert_id, job_id=job.id, since=now - RETRY_COOLDOWN
+    ):
+        raise CapStateError(
+            "This channel was retried less than a minute ago. Wait, then check its status."
+        )
     attempts_before = job.attempts
-    previous = job.result if isinstance(job.result, dict) else {}
-    retries = previous.get("manual_retries")
-    job.result = {
-        **previous,
-        "manual_retries": (retries if isinstance(retries, int) else 0) + 1,
-    }
     job.attempts = 0
     job.next_retry_at = now
     job.updated_at = now

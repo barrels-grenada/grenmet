@@ -86,7 +86,10 @@ export default async function DeskAlertPage({
           <SavedAlert alert={alert} />
           <AlertDelivery
             alertId={alert.id}
-            canRetry={gate.permissions.deliveryRetry}
+            canRetry={
+              gate.permissions.deliveryRetry &&
+              alert.lifecycle_state === "PUBLISHED"
+            }
             channels={delivery ? delivery.channels : null}
           />
           <AlertAuditTrail

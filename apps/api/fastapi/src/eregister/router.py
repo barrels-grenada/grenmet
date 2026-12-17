@@ -30,6 +30,7 @@ from . import (
     export,
     gate,
     metar,
+    missing_hours,
     public,
     qc,
     qc_limits,
@@ -48,6 +49,9 @@ from .schemas import (
     AwcFailureRead,
     BufrOverrideRequest,
     EregisterValidationError,
+    MissingHour,
+    MissingHours,
+    MissingHoursCounts,
     ObservationSend,
     ObservationSendList,
     PublicCurrentConditions,
@@ -871,6 +875,96 @@ async def get_qms_metrics(
             qms.archive_completeness(archived, now=now, first=first, last=last),
             *qms.uptime_metrics(uptime_figures),
             *qms.unmeasured_targets(),
+        ],
+    )
+
+
+@router.get(
+    "/org/missing-hours",
+    response_model=MissingHours,
+    summary="Missing hours of a station",
+    description=(
+        "For a station and a range of UTC days (`start` to `end`, inclusive, at most "
+        "31), each hour the station is expected to report with one status: `sent` to "
+        "WIS2 on time, `late`, `recorded` in the register but not sent, `missing` or "
+        "`pending`. From the register and the WIS2 send log only; read-only (re-sending "
+        "is not part of this view). Needs `eregister.missing_hours.read`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {
+            "model": ApiError,
+            "description": "Missing `eregister.missing_hours.read`",
+        },
+        404: {"model": ApiError, "description": "Unknown station"},
+        422: {"model": ApiError, "description": "Invalid range or no observer hours"},
+    },
+)
+async def get_missing_hours(
+    user: BrowserUser,
+    session: SessionDep,
+    register: RegisterSession,
+    response: Response,
+    station_id: Annotated[str, Query(pattern=STATION_ID_PATTERN)],
+    start: Annotated[
+        date, Query(ge=missing_hours.EARLIEST_DAY, description="First UTC day")
+    ],
+    end: Annotated[
+        date,
+        Query(ge=missing_hours.EARLIEST_DAY, description="Last UTC day, inclusive"),
+    ],
+) -> MissingHours:
+    """Per-hour recorded, sent, late or missing view of one station.
+
+    Under ``/org`` for the audience (ADR-0025) but not organisation-scoped: the key
+    is global and there is one GMS register, like every other eRegister route.
+    """
+    require_permission(current_user=user, permission_key="eregister.missing_hours.read")
+    response.headers["Cache-Control"] = "private, no-store"
+    if start > end or (end - start).days + 1 > missing_hours.MAX_DAYS:
+        raise AppException(
+            f"Choose a range of 1 to {missing_hours.MAX_DAYS} days, start before end",
+            422,
+        )
+    station = await registry.get(register, station_id)
+    if station is None:
+        raise StationNotFoundError
+    if not station.manual_hours_utc:
+        raise AppException("This station has no observer hours to check", 422)
+    now = datetime.now(UTC)
+    sent = await deliveries.sent_rows(
+        session, station_id=station_id, first=start, last=end
+    )
+    recorded = await missing_hours.recorded_rows(
+        register, station_id=station_id, first=start, last=end
+    )
+    figures = missing_hours.hour_figures(
+        expected_hours=station.manual_hours_utc,
+        sent=sent,
+        recorded=recorded,
+        now=now,
+        first=start,
+        last=end,
+    )
+    counts = {
+        key: sum(1 for figure in figures if figure.status == key)
+        for key in ("sent", "late", "recorded", "missing", "pending")
+    }
+    return MissingHours(
+        station_id=station_id,
+        start=start,
+        end=end,
+        generated_at=now,
+        expected_hours_utc=sorted(set(station.manual_hours_utc)),
+        counts=MissingHoursCounts(**counts),
+        hours=[
+            MissingHour(
+                hour=figure.hour,
+                status=figure.status,
+                sent_at=figure.sent_at,
+                observation_state=figure.observation_state,
+            )
+            for figure in figures
         ],
     )
 

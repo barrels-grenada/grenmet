@@ -669,6 +669,44 @@ class QmsMetrics(BaseModel):
     metrics: list[QmsMetric]
 
 
+MissingHourStatus = Literal["sent", "late", "recorded", "missing", "pending"]
+
+
+class MissingHour(BaseModel):
+    hour: UtcDateTime = Field(description="Start of the observation hour, UTC.")
+    status: MissingHourStatus = Field(
+        description="`sent` to WIS2 on time, `late` (sent after the window), "
+        "`recorded` in the register but not sent, `missing` (nothing recorded or sent "
+        "and the window has passed) or `pending` (not due yet)."
+    )
+    sent_at: UtcDateTime | None = Field(
+        default=None, description="When it was sent to WIS2, if it was."
+    )
+    observation_state: str | None = Field(
+        default=None, description="Register state of the recorded SYNOP, if any."
+    )
+
+
+class MissingHoursCounts(BaseModel):
+    sent: int
+    late: int
+    recorded: int
+    missing: int
+    pending: int
+
+
+class MissingHours(BaseModel):
+    station_id: str
+    start: CalendarDate = Field(description="First UTC day, inclusive.")
+    end: CalendarDate = Field(description="Last UTC day, inclusive.")
+    generated_at: UtcDateTime
+    expected_hours_utc: list[int] = Field(
+        description="UTC hours of the day the station is expected to report."
+    )
+    counts: MissingHoursCounts
+    hours: list[MissingHour]
+
+
 class SendObservationBody(RootModel[SendObservationRequest | None]):
     """Optional send options. An absent body and null are both accepted."""
 

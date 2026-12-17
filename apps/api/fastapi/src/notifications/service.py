@@ -323,7 +323,11 @@ async def notify(
         in_bell = event.urgent or (
             choice.bell_enabled if choice is not None else event.default_bell
         )
-        email = setting.email_enabled and wants_email
+        # An urgent event, or one whose email cannot be muted, ignores the
+        # organisation's email switch (the bell alert alone is not enough).
+        email = (
+            setting.email_enabled or event.urgent or not event.email_mutable
+        ) and wants_email
         if not in_bell and not email:
             # Both channels off: nothing to show or send, but remember the item so
             # turning a channel back on does not re-announce it.

@@ -31,6 +31,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { invalidateAfterUserOnboard } from "@/lib/hr-invalidation";
 import { rolesToAssign, suggestedRoleForPosition } from "./position-roles";
+import {
+  isStepUpRequired,
+  STEP_UP_AGAIN_MESSAGE,
+} from "./superuser-action-error";
+import { useStepUpRetry } from "./use-step-up-retry";
 
 interface CreateUserDialogProps {
   roles: RolePublic[];
@@ -110,6 +115,7 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
   const createUserMutation = useAuthCreateUser();
   const assignRoleMutation = useAuthCreateRoleAssignment();
   const createEmploymentMutation = useHrCreateHrEmployment();
+  const stepUp = useStepUpRetry();
 
   const isPending =
     createUserMutation.isPending ||
@@ -149,7 +155,7 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
       );
       return;
     }
-    let accountCreated = false;
+    let createdUserId: string | null = null;
     try {
       const user = await createUserMutation.mutateAsync({
         body: {
@@ -161,7 +167,7 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
         },
       });
 
-      accountCreated = true;
+      createdUserId = user.id;
       await createEmploymentMutation.mutateAsync({
         path: { user_id: user.id },
         body: {
@@ -170,36 +176,63 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
           position: form.position,
         },
       });
-      await assignOnboardingRoles({
-        assign: assignRoleMutation.mutateAsync,
-        departmentId,
-        roleChoice: form.role,
-        roles,
-        userId: user.id,
-      });
+      await finishOnboarding(user.id);
+    } catch (error) {
+      await onboardingFailed(error, createdUserId);
+    }
+  }
 
-      await invalidateAfterUserOnboard(queryClient, { departmentId });
-      toast.success(
-        `${form.first_name} ${form.last_name}: account created. Complete verified staff details in HR Setup.`
-      );
+  /** The role step and the close of a successful onboarding. */
+  async function finishOnboarding(userId: string) {
+    await assignOnboardingRoles({
+      assign: assignRoleMutation.mutateAsync,
+      departmentId,
+      roleChoice: form.role,
+      roles,
+      userId,
+    });
+
+    await invalidateAfterUserOnboard(queryClient, { departmentId });
+    toast.success(
+      `${form.first_name} ${form.last_name}: account created. Complete verified staff details in HR Setup.`
+    );
+    setForm(INITIAL_FORM);
+    setOpen(false);
+  }
+
+  async function onboardingFailed(
+    error: unknown,
+    createdUserId: string | null,
+    afterStepUp = false
+  ) {
+    if (createdUserId && isStepUpRequired(error) && afterStepUp) {
+      toast.error(STEP_UP_AGAIN_MESSAGE);
+      return;
+    }
+    if (createdUserId && isStepUpRequired(error)) {
+      // The account exists; only the role step was refused. Ask for the code and
+      // run that step again, never the account creation.
+      stepUp.ask(() => {
+        finishOnboarding(createdUserId).catch((retryError) =>
+          onboardingFailed(retryError, createdUserId, true)
+        );
+      });
+      return;
+    }
+    const detail =
+      error instanceof Error ? error.message : "Something went wrong";
+    if (createdUserId) {
       setForm(INITIAL_FORM);
       setOpen(false);
-    } catch (error) {
-      const detail =
-        error instanceof Error ? error.message : "Something went wrong";
-      if (accountCreated) {
-        setForm(INITIAL_FORM);
-        setOpen(false);
-        toast.error(
-          `Account created, but setup is incomplete: ${detail}. Open the existing account in Staff to finish; do not create it again.`
-        );
-        await invalidateAfterUserOnboard(queryClient, { departmentId }).catch(
-          () => {
-            toast.error("Refresh Staff to load the created account.");
-          }
-        );
-      } else toast.error(`Account creation failed: ${detail}`);
-    }
+      toast.error(
+        `Account created, but setup is incomplete: ${detail}. Open the existing account in Staff to finish; do not create it again.`
+      );
+      await invalidateAfterUserOnboard(queryClient, { departmentId }).catch(
+        () => {
+          toast.error("Refresh Staff to load the created account.");
+        }
+      );
+    } else toast.error(`Account creation failed: ${detail}`);
   }
 
   return (
@@ -327,6 +360,7 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
             Unable to load positions. Refresh before onboarding.
           </p>
         )}
+        {stepUp.prompt}
         <DialogFooter>
           <Button
             onClick={() => setOpen(false)}
@@ -336,7 +370,7 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
             Cancel
           </Button>
           <Button
-            disabled={!canSubmit || isPending}
+            disabled={!canSubmit || isPending || stepUp.waiting}
             onClick={submit}
             type="button"
           >

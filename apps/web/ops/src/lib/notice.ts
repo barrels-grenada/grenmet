@@ -23,6 +23,7 @@ const SUBJECT: Record<string, string> = {
   incident: "Incident opened.",
   action: "Action recorded.",
   close: "Incident closed.",
+  comment: "Update added.",
 };
 
 export interface Notice {
@@ -46,7 +47,7 @@ export function noticeFrom(
 /** The cookie value for an outcome: two fixed codes, never free text. */
 export function flashValue(
   result: string,
-  form: "entry" | "incident" | "action" | "close"
+  form: "entry" | "incident" | "action" | "close" | "comment"
 ) {
   return `${result}.${form}`;
 }

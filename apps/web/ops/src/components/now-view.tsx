@@ -266,12 +266,20 @@ export function NowView({
           Updated {formatTime(lastGood.toISOString())}
         </p>
         {wall ? null : (
-          <a
-            className={`hover:bg-muted ml-auto rounded-md border px-2.5 py-1 ${size.body}`}
-            href={`/${encodeURIComponent(org)}/incidents`}
-          >
-            Incidents
-          </a>
+          <>
+            <a
+              className={`hover:bg-muted ml-auto rounded-md border px-2.5 py-1 ${size.body}`}
+              href={`/${encodeURIComponent(org)}/incidents`}
+            >
+              Incidents
+            </a>
+            <a
+              className={`hover:bg-muted rounded-md border px-2.5 py-1 ${size.body}`}
+              href={`/${encodeURIComponent(org)}/log`}
+            >
+              Ops log
+            </a>
+          </>
         )}
         <a
           className={`hover:bg-muted ${wall ? "ml-auto" : ""} rounded-md border px-2.5 py-1 ${size.body}`}

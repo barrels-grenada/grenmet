@@ -1,14 +1,22 @@
 import "server-only";
 
-import type { IncidentDetail, IncidentPage } from "@barrelsgd/api-client";
+import type {
+  IncidentDetail,
+  IncidentPage,
+  OpsLogEntryDetail,
+  OpsLogEntryPage,
+} from "@barrelsgd/api-client";
 import {
   closeIncident,
   createIncident,
+  createLogComment,
   createLogEntry,
   createTimelineEntry,
   getIncident,
+  getLogEntry,
   listIncidentCategories,
   listIncidents,
+  listLogEntries,
   listLogs,
   listMyMemberships,
   OpsApiError,
@@ -242,6 +250,99 @@ export async function closeIncidentById(
     if (!orgId) return { kind: "not-found" };
     const closed = await closeIncident(accessToken, orgId, incidentId);
     return { kind: "ok", message: `${closed.reference} is closed.` };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export type LogLoad =
+  | {
+      kind: "ok";
+      organisationName: string;
+      logs: { id: string; name: string }[];
+      logId: string | null;
+      page: OpsLogEntryPage | null;
+    }
+  | { kind: "signed-out" }
+  | { kind: "not-found" }
+  | { kind: "no-access" }
+  | { kind: "unavailable" };
+
+export type LogEntryLoad =
+  | { kind: "ok"; organisationName: string; entry: OpsLogEntryDetail }
+  | { kind: "signed-out" }
+  | { kind: "not-found" }
+  | { kind: "no-access" }
+  | { kind: "unavailable" };
+
+/**
+ * The open logs and one log's entries for a day window. `logId` picks a log
+ * (the first open one when absent or unknown); `from`/`to` are ISO instants.
+ */
+export async function loadLogScreen(
+  accessToken: string,
+  slug: string,
+  filters: { logId?: string; from?: string; to?: string; q?: string }
+): Promise<LogLoad> {
+  try {
+    const membership = await membershipFor(accessToken, slug);
+    if (!membership) return { kind: "not-found" };
+    const orgId = membership.organisation.id;
+    const logs = (await listLogs(accessToken, orgId))
+      .filter((l) => !l.archived_at)
+      .map((l) => ({ id: l.id, name: l.name }));
+    const log = logs.find((l) => l.id === filters.logId) ?? logs[0];
+    const page = log
+      ? await listLogEntries(accessToken, orgId, log.id, filters)
+      : null;
+    return {
+      kind: "ok",
+      organisationName: membership.organisation.name,
+      logs,
+      logId: log?.id ?? null,
+      page,
+    };
+  } catch (error) {
+    return loadFailure(error);
+  }
+}
+
+/** One ops log entry with its comments. */
+export async function loadLogEntry(
+  accessToken: string,
+  slug: string,
+  entryId: string
+): Promise<LogEntryLoad> {
+  try {
+    const membership = await membershipFor(accessToken, slug);
+    if (!membership) return { kind: "not-found" };
+    const entry = await getLogEntry(
+      accessToken,
+      membership.organisation.id,
+      entryId
+    );
+    return {
+      kind: "ok",
+      organisationName: membership.organisation.name,
+      entry,
+    };
+  } catch (error) {
+    return loadFailure(error);
+  }
+}
+
+/** Add an update to an entry; FastAPI refuses it on a locked log. */
+export async function addLogComment(
+  accessToken: string,
+  slug: string,
+  entryId: string,
+  input: { text: string }
+): Promise<ActionResult> {
+  try {
+    const orgId = await organisationId(accessToken, slug);
+    if (!orgId) return { kind: "not-found" };
+    await createLogComment(accessToken, orgId, entryId, input);
+    return { kind: "ok", message: "Update added." };
   } catch (error) {
     return failure(error);
   }

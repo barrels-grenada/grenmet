@@ -6,6 +6,9 @@ import {
   incidentPageSchema,
   incidentTimelinePublicSchema,
   myMembershipPublicSchema,
+  opsLogCommentPublicSchema,
+  opsLogEntryDetailSchema,
+  opsLogEntryPageSchema,
   opsLogEntryPublicSchema,
   opsLogListSchema,
   opsPictureSchema,
@@ -23,6 +26,19 @@ export class OpsApiError extends Error {
     this.name = "OpsApiError";
     this.status = status;
   }
+}
+
+// The API's ids are a short prefix and hex (`inc_` + 16 hex, `ole_`, `olg_`), not UUIDs,
+// so the guard allows word characters and dashes only: no dot, slash, percent or space.
+const ID_SHAPE = /^[A-Za-z0-9_-]{1,100}$/u;
+
+/**
+ * An id from the address goes into an API path, so anything that has not the
+ * shape of an id (for example `..`) is refused here as a 404 and never proxied.
+ */
+function safeId(id: string): string {
+  if (!ID_SHAPE.test(id)) throw new OpsApiError(404);
+  return encodeURIComponent(id);
 }
 
 /**
@@ -103,7 +119,7 @@ export function createLogEntry(
 ) {
   return request(
     "POST",
-    `/opslog/org/logs/${encodeURIComponent(logId)}/entries`,
+    `/opslog/org/logs/${safeId(logId)}/entries`,
     opsLogEntryPublicSchema,
     accessToken,
     organisationId,
@@ -156,7 +172,7 @@ export function openIncident(
 ) {
   return request(
     "POST",
-    `/incidents/org/incidents/${encodeURIComponent(incidentId)}/open`,
+    `/incidents/org/incidents/${safeId(incidentId)}/open`,
     incidentDetailSchema,
     accessToken,
     organisationId
@@ -186,7 +202,7 @@ export function getIncident(
   incidentId: string
 ) {
   return get(
-    `/incidents/org/incidents/${encodeURIComponent(incidentId)}`,
+    `/incidents/org/incidents/${safeId(incidentId)}`,
     incidentDetailSchema,
     accessToken,
     organisationId
@@ -202,7 +218,7 @@ export function createTimelineEntry(
 ) {
   return request(
     "POST",
-    `/incidents/org/incidents/${encodeURIComponent(incidentId)}/timeline`,
+    `/incidents/org/incidents/${safeId(incidentId)}/timeline`,
     incidentTimelinePublicSchema,
     accessToken,
     organisationId,
@@ -218,9 +234,59 @@ export function closeIncident(
 ) {
   return request(
     "POST",
-    `/incidents/org/incidents/${encodeURIComponent(incidentId)}/close`,
+    `/incidents/org/incidents/${safeId(incidentId)}/close`,
     incidentDetailSchema,
     accessToken,
     organisationId
+  );
+}
+
+/** A log's entries, newest first (`GET /opslog/org/logs/{id}/entries`), with optional day window and search. */
+export function listLogEntries(
+  accessToken: string,
+  organisationId: string,
+  logId: string,
+  filters: { from?: string; to?: string; q?: string }
+) {
+  const query = new URLSearchParams({ limit: "100" });
+  if (filters.from) query.set("occurred_from", filters.from);
+  if (filters.to) query.set("occurred_to", filters.to);
+  if (filters.q) query.set("q", filters.q);
+  return get(
+    `/opslog/org/logs/${safeId(logId)}/entries?${query.toString()}`,
+    opsLogEntryPageSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+/** One entry with its comments (`GET /opslog/org/entries/{id}`). */
+export function getLogEntry(
+  accessToken: string,
+  organisationId: string,
+  entryId: string
+) {
+  return get(
+    `/opslog/org/entries/${safeId(entryId)}`,
+    opsLogEntryDetailSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+/** Add an update to an entry (`POST /opslog/org/entries/{id}/comments`). */
+export function createLogComment(
+  accessToken: string,
+  organisationId: string,
+  entryId: string,
+  body: { text: string }
+) {
+  return request(
+    "POST",
+    `/opslog/org/entries/${safeId(entryId)}/comments`,
+    opsLogCommentPublicSchema,
+    accessToken,
+    organisationId,
+    body
   );
 }

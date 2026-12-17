@@ -4,7 +4,10 @@ const api = vi.hoisted(() => ({
   closeIncident: vi.fn(),
   createIncident: vi.fn(),
   createTimelineEntry: vi.fn(),
+  createLogComment: vi.fn(),
   getIncident: vi.fn(),
+  getLogEntry: vi.fn(),
+  listLogEntries: vi.fn(),
   listIncidents: vi.fn(),
   createLogEntry: vi.fn(),
   listIncidentCategories: vi.fn(),
@@ -25,10 +28,13 @@ vi.mock("@/lib/api", () => {
 });
 
 import {
+  addLogComment,
   addLogEntry,
   closeIncidentById,
   loadIncident,
   loadIncidentList,
+  loadLogEntry,
+  loadLogScreen,
   recordIncidentAction,
   reportIncident,
 } from "@/lib/actions";
@@ -180,6 +186,62 @@ describe("incident screens", () => {
     api.closeIncident.mockRejectedValue(new OpsApiError(409));
     expect((await closeIncidentById("tok", "gaa", "i-1")).kind).toBe(
       "conflict"
+    );
+  });
+});
+
+describe("ops log screens", () => {
+  it("lists the first open log's entries with the day window", async () => {
+    api.listLogs.mockResolvedValue([
+      { id: "old", name: "Old", archived_at: "2026-01-01T00:00:00Z" },
+      log,
+    ]);
+    api.listLogEntries.mockResolvedValue({ data: [], next_cursor: null });
+    const filters = { from: "a", to: "b", q: "fod" };
+    const result = await loadLogScreen("tok", "gaa", filters);
+    expect(result).toMatchObject({ kind: "ok", logId: "log-1" });
+    expect(api.listLogEntries).toHaveBeenCalledWith(
+      "tok",
+      "org-1",
+      "log-1",
+      filters
+    );
+  });
+
+  it("ignores a log id that is not one of the organisation's open logs", async () => {
+    api.listLogs.mockResolvedValue([log]);
+    api.listLogEntries.mockResolvedValue({ data: [], next_cursor: null });
+    await loadLogScreen("tok", "gaa", { logId: "someone-elses" });
+    expect(api.listLogEntries.mock.calls[0]?.[2]).toBe("log-1");
+  });
+
+  it("has no page when the organisation has no open log", async () => {
+    api.listLogs.mockResolvedValue([]);
+    const result = await loadLogScreen("tok", "gaa", {});
+    expect(result).toMatchObject({ kind: "ok", logId: null, page: null });
+    expect(api.listLogEntries).not.toHaveBeenCalled();
+  });
+
+  it("is not-found for an organisation the person is not in and maps refusals", async () => {
+    expect((await loadLogScreen("tok", "other", {})).kind).toBe("not-found");
+    expect((await loadLogEntry("tok", "other", "e-1")).kind).toBe("not-found");
+    api.listLogs.mockRejectedValueOnce(new OpsApiError(403));
+    expect((await loadLogScreen("tok", "gaa", {})).kind).toBe("no-access");
+    api.getLogEntry.mockRejectedValueOnce(new OpsApiError(404));
+    expect((await loadLogEntry("tok", "gaa", "e-1")).kind).toBe("not-found");
+  });
+
+  it("adds a comment and shows a refusal (locked log) as a failure", async () => {
+    api.createLogComment.mockResolvedValueOnce({});
+    expect(
+      (await addLogComment("tok", "gaa", "e-1", { text: "Done" })).kind
+    ).toBe("ok");
+    expect(api.createLogComment).toHaveBeenCalledWith("tok", "org-1", "e-1", {
+      text: "Done",
+    });
+    api.createLogComment.mockRejectedValueOnce(new OpsApiError(403));
+    expect((await addLogComment("tok", "gaa", "e-1", { text: "x" })).kind).toBe(
+      "forbidden"
     );
   });
 });

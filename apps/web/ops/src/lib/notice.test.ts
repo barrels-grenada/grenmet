@@ -13,6 +13,10 @@ describe("noticeFromFlash for the incident page", () => {
     });
   });
 
+  it("words an added update", () => {
+    expect(noticeFromFlash("ok.comment")?.text).toBe("Update added.");
+  });
+
   it("words a checklist conflict as a refusal", () => {
     const notice = noticeFromFlash("conflict.close");
     expect(notice?.good).toBe(false);

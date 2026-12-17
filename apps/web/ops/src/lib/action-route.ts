@@ -9,7 +9,7 @@ import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
 import { isSameOrigin } from "@/lib/request-guards";
 import { getSession } from "@/lib/session";
 
-export type FormKind = "entry" | "incident" | "action" | "close";
+export type FormKind = "entry" | "incident" | "action" | "close" | "comment";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 

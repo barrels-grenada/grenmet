@@ -51,6 +51,11 @@ A duty controller or a supervisor with the screen in the corner of their eye. So
    is worded in the notice, never silent. Same card, border and button tokens as
    the Now view; no wall variant.
 
+5. **Ops log (`/<org>/log`, `/<org>/log/entries/<id>`):** one day's entries of a log,
+   newest first, with a day picker, a search box and (for several logs) a log
+   picker, all one plain GET form. An entry shows its updates and a form to add
+   one. Same tokens as the incident screens; no wall variant.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

@@ -32,7 +32,7 @@ STATION_TYPE_MANNED = 1
 PRESSURE_24H_RISE_SIGNS = "80"
 PRESSURE_24H_FALL_SIGNS = "91"
 
-WIS2_COLUMNS = [
+WIS2_TEMPLATE_COLUMNS = [
     "wsi_series",
     "wsi_issuer",
     "wsi_issue_number",
@@ -119,6 +119,13 @@ WIS2_COLUMNS = [
     "height_of_cloud_base_l4",
     "special_phenomenon",
 ]
+
+# BUFR Section 1 update sequence number (WMO-No. 306, Vol. I.2): 0 for the original
+# report, one more for each correction of it. It is one octet in edition 4. Not in
+# the upstream template header: our mapping reads it from this column (#4107).
+UPDATE_SEQUENCE_COLUMN = "update_sequence_number"
+MAX_UPDATE_SEQUENCE = 255
+WIS2_COLUMNS = [*WIS2_TEMPLATE_COLUMNS, UPDATE_SEQUENCE_COLUMN]
 
 
 def workbook_from_body(body: dict[str, Any]) -> SynopWorkbook:
@@ -431,8 +438,13 @@ def wis2_row(
     decoded: SynopDecoded,
     observed_at: datetime,
     config: Wis2boxConfig,
+    update_sequence: int = 0,
 ) -> dict[str, str]:
-    """Map one decoded SYNOP to the csv2bufr Surface-RA-IV-100 columns."""
+    """Map one decoded SYNOP to the csv2bufr Surface-RA-IV-100 columns.
+
+    ``update_sequence`` is the correction count (0 original, 1 for CCA, 2 for CCB):
+    it becomes the BUFR Section 1 update sequence number.
+    """
     series, issuer, number, local = config.WIS2BOX_WIGOS_ID.split("-", 3)
     station = _v(workbook, "station_id")
     when = observed_at.astimezone(UTC)
@@ -448,6 +460,7 @@ def wis2_row(
         wmo_block_number=str(int(station[:2])),
         wmo_station_number=str(int(station[2:])),
         station_type=str(STATION_TYPE_MANNED),
+        update_sequence_number=str(max(0, min(update_sequence, MAX_UPDATE_SEQUENCE))),
         year=str(when.year),
         month=str(when.month),
         day=str(when.day),

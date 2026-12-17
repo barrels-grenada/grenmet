@@ -102,6 +102,39 @@ def test_golden_synop_round_trips_through_bufr(name: str) -> None:
     assert all(check["ok"] for check in record["checks"])
 
 
+@pytest.mark.parametrize("sequence", [0, 1, 2, 26])
+def test_update_sequence_number_is_the_correction_count(sequence: int) -> None:
+    """BUFR Section 1 carries 0 for an original and the CCA/CCB count after (#4107)."""
+    workbook, decoded = workbook_and_decoded(GOLDEN["calm_clear"])
+    row = encode.wis2_row(
+        workbook, decoded, OBSERVED, bufr.wis2box_settings, update_sequence=sequence
+    )
+    assert row["update_sequence_number"] == str(sequence)
+    values = bufr.decode(bufr.to_bufr(encode.wis2_csv(row)))
+    assert values["update_sequence"] == sequence
+
+
+def test_a_correction_with_equal_values_still_changes_the_message() -> None:
+    """wis2box publishes an update only when the bytes differ (see the conformance doc)."""
+    workbook, decoded = workbook_and_decoded(GOLDEN["calm_clear"])
+
+    def message(sequence: int) -> bytes:
+        row = encode.wis2_row(
+            workbook, decoded, OBSERVED, bufr.wis2box_settings, update_sequence=sequence
+        )
+        return bufr.to_bufr(encode.wis2_csv(row))
+
+    assert message(0) != message(1)
+
+
+def test_update_sequence_number_stops_at_one_octet() -> None:
+    workbook, decoded = workbook_and_decoded(GOLDEN["calm_clear"])
+    row = encode.wis2_row(
+        workbook, decoded, OBSERVED, bufr.wis2box_settings, update_sequence=999
+    )
+    assert row["update_sequence_number"] == "255"
+
+
 def test_round_trip_reads_back_the_observation_values() -> None:
     _message, values = convert(GOLDEN["calm_clear"])
     assert values["edition"] == 4

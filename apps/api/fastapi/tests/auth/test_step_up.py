@@ -1269,7 +1269,7 @@ WIDENED_UNGATED_WRITES: dict[tuple[str, str], str] = {
     (
         "PUT",
         "/api/v1/hr/setup/workflows/{}",
-    ): "future approval stages only; existing instance snapshots are kept",
+    ): "future approval stages only; existing instance snapshots are kept. Turning self-approval on or distinct approvers off is gated inline (policy_guard: key hr.setup.policy.self_approval plus step-up, #3905); tests/baseline/test_policy_self_approval_guard.py",
     (
         "POST",
         "/api/v1/hr/setup/catalogue",
@@ -1291,7 +1291,10 @@ WIDENED_UNGATED_WRITES: dict[tuple[str, str], str] = {
         "/api/v1/hr/setup/staff/{}/offboard",
     ): "offboarding removes access; a superuser target also needs a two-step superuser (#1491)",
     ("PUT", "/api/v1/hr/setup/grades/{}"): "grade configuration; no access",
-    ("PUT", "/api/v1/hr/setup/policies/{}"): "leave policy configuration; no access",
+    (
+        "PUT",
+        "/api/v1/hr/setup/policies/{}",
+    ): "leave policy configuration; no access. Turning self-approval on or distinct approvers off is gated inline (policy_guard: key hr.setup.policy.self_approval plus step-up, #3905); tests/baseline/test_policy_self_approval_guard.py",
     (
         "PUT",
         "/api/v1/hr/setup/staff/{}",

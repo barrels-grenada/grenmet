@@ -26,7 +26,7 @@ type HrUpdateSetupPolicyResponses = {
 
 /**
  * `PUT /api/v1/hr/setup/policies/{key}`
- * @description Configure approval policy for future submissions. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
+ * @description Configure approval policy for future submissions. Needs hr.setup.manage for the organisation; superusers may act for any organisation. Turning self-approval on, or turning distinct approvers off, also needs hr.setup.policy.self_approval for the organisation and a fresh step-up (403 step_up_required); the safe direction needs neither. Every change is audited with the old and new values.
  * @summary Configure approval policy for future submissions
  */
 export function hrUpdateSetupPolicy<ThrowOnError extends boolean = true>(

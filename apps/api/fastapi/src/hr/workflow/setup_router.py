@@ -10,7 +10,7 @@ import uuid
 from fastapi import APIRouter
 
 from src.baseline.governance_router import RESPONSES
-from src.dependencies import AdminUser, SessionDep
+from src.dependencies import AdminUser, SessionDep, TokenDep
 from src.hr.workflow import configuration
 from src.hr.workflow.schemas import (
     WorkflowConfigurationInput,
@@ -38,13 +38,14 @@ async def read_workflow_configuration(
     response_model=WorkflowConfigurationPublic,
     status_code=200,
     summary="Configure future workflows",
-    description="Replace template stages and approval restrictions atomically. Existing instance snapshots are preserved.",
+    description="Replace template stages and approval restrictions atomically. Existing instance snapshots are preserved. Turning self-approval on, or distinct approvers off, also needs hr.setup.policy.self_approval and a fresh step-up (403 step_up_required); the safe direction needs neither. Changes to those flags are audited with the old and new values.",
 )
 async def save_workflow_configuration(
     *,
     session: SessionDep,
     current_user: AdminUser,
+    token: TokenDep,
     template_id: uuid.UUID,
     body: WorkflowConfigurationInput,
 ) -> WorkflowConfigurationPublic:
-    return await configuration.save(session, current_user, template_id, body)
+    return await configuration.save(session, current_user, template_id, body, token)

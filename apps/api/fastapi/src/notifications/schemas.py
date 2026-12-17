@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import Field, RootModel
 
 from src.exceptions import AppException
-from src.models import BaseModel, UtcDateTime
+from src.models import ApiError, BaseModel, UtcDateTime
 
 
 class NotificationPublic(BaseModel):
@@ -115,6 +115,14 @@ class NotificationSnoozeCreate(BaseModel):
 
 SnoozeRefusalCode = Literal["urgent_event_not_snoozable"]
 SNOOZE_URGENT: SnoozeRefusalCode = "urgent_event_not_snoozable"
+
+
+class SnoozeRefusalBody(ApiError):
+    """The 422 body of an urgent-event refusal: the readable ``detail`` plus a code."""
+
+    code: SnoozeRefusalCode = Field(
+        description="Stable reason. Match on this, never on detail."
+    )
 
 
 class SnoozeRefused(AppException):

@@ -17,8 +17,14 @@ from .schemas import (
     NotificationSettingUpdate,
     NotificationSnoozeCreate,
     NotificationSnoozePublic,
+    SnoozeRefusalBody,
     UnreadCountPublic,
 )
+
+#: An urgent-event refusal answers ``{"detail", "code"}`` (SnoozeRefusalBody); a
+#: malformed request answers the app's request validation 422. Documented as the
+#: union so neither shape is claimed away.
+SnoozeRefusedBody = SnoozeRefusalBody | ValidationErrorResponse
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
@@ -165,10 +171,10 @@ async def read_notification_settings(
         },
         404: {"model": ApiError, "description": "Unknown notification"},
         422: {
-            "model": ValidationErrorResponse,
+            "model": SnoozeRefusedBody,
             "description": (
                 "An urgent event cannot be turned off or left with no recipient "
-                "role (the body also has code urgent_event_not_snoozable; a malformed request has errors)"
+                "role (code urgent_event_not_snoozable); a malformed request answers the validation errors"
             ),
         },
     },
@@ -231,9 +237,9 @@ async def read_notification_snoozes(
         },
         404: {"model": ApiError, "description": "Unknown notification"},
         422: {
-            "model": ValidationErrorResponse,
+            "model": SnoozeRefusedBody,
             "description": (
-                "An urgent event cannot be snoozed (the body also has code urgent_event_not_snoozable; a malformed request has errors)"
+                "An urgent event cannot be snoozed (code urgent_event_not_snoozable); a malformed request answers the validation errors"
             ),
         },
     },

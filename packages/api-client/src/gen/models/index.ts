@@ -1602,6 +1602,7 @@ export type { SignInSetupIssue } from "./SignInSetupIssue.js";
 export type { SiteClientSet } from "./SiteClientSet.js";
 export type { SiteContractorSet } from "./SiteContractorSet.js";
 export type { SiteSubscribeRequest } from "./SiteSubscribeRequest.js";
+export type { SnoozeRefusalBody } from "./SnoozeRefusalBody.js";
 export type { SocialInsuranceSchemeCreate } from "./SocialInsuranceSchemeCreate.js";
 export type { SocialInsuranceSchemePublic } from "./SocialInsuranceSchemePublic.js";
 export type { StaffAddInput } from "./StaffAddInput.js";

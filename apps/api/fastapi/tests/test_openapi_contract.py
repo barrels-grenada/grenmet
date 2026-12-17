@@ -175,6 +175,24 @@ def test_eregister_observation_422s_name_their_bodies() -> None:
     }
 
 
+def test_urgent_snooze_422s_name_their_bodies() -> None:
+    # The refusal is {"detail", "code"}; a malformed request on the same route
+    # answers the request validation 422.
+    operations = {
+        "notificationsCreateNotificationSnooze",
+        "notificationsUpdateNotificationSetting",
+    }
+    seen = {
+        operation["operationId"]: _422_refs(operation)
+        for _path, _method, operation in _operations()
+        if operation["operationId"] in operations
+    }
+    expected = {"SnoozeRefusalBody", "ValidationErrorResponse"}
+    assert seen == dict.fromkeys(operations, expected)
+    body = app.openapi()["components"]["schemas"]["SnoozeRefusalBody"]
+    assert set(body["required"]) == {"detail", "code"}
+
+
 def test_the_synop_refusal_body_matches_its_documented_model() -> None:
     # The runtime body is built from the model; this pins that it validates.
     observed = datetime(2026, 7, 7, 12, tzinfo=UTC)

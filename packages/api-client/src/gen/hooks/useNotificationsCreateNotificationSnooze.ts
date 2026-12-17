@@ -14,7 +14,12 @@ import { notificationsCreateNotificationSnooze } from "../clients/notificationsC
 import type { ApiError } from "../models/ApiError.js";
 import type { NotificationSnoozeCreate } from "../models/NotificationSnoozeCreate.js";
 import type { NotificationSnoozePublic } from "../models/NotificationSnoozePublic.js";
+import type { SnoozeRefusalBody } from "../models/SnoozeRefusalBody.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsCreateNotificationSnoozeStatus422 =
+  | SnoozeRefusalBody
+  | ValidationErrorResponse;
 
 type NotificationsCreateNotificationSnoozeOptions = {
   body: NotificationSnoozeCreate;
@@ -42,7 +47,11 @@ export function notificationsCreateNotificationSnoozeMutationOptions<
   return mutationOptions<
     NotificationSnoozePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | NotificationsCreateNotificationSnoozeStatus422
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
@@ -69,7 +78,11 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
     mutation?: UseMutationOptions<
       NotificationSnoozePublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | NotificationsCreateNotificationSnoozeStatus422
       >,
       NotificationsCreateNotificationSnoozeOptions,
       TContext
@@ -99,7 +112,11 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
   ) as UseMutationOptions<
     NotificationSnoozePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | NotificationsCreateNotificationSnoozeStatus422
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
@@ -108,7 +125,11 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
   return useMutation<
     NotificationSnoozePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | NotificationsCreateNotificationSnoozeStatus422
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
@@ -122,7 +143,11 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
   ) as UseMutationResult<
     NotificationSnoozePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | NotificationsCreateNotificationSnoozeStatus422
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext

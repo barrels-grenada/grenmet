@@ -13,6 +13,7 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { NotificationSnoozeCreate } from "../models/NotificationSnoozeCreate.js";
 import type { NotificationSnoozePublic } from "../models/NotificationSnoozePublic.js";
+import type { SnoozeRefusalBody } from "../models/SnoozeRefusalBody.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type NotificationsCreateNotificationSnoozeResponses = {
@@ -21,7 +22,7 @@ type NotificationsCreateNotificationSnoozeResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "422": ValidationErrorResponse;
+  "422": SnoozeRefusalBody | ValidationErrorResponse;
 };
 
 /**

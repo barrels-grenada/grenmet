@@ -7,6 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { notificationSnoozeCreateSchema } from "./notificationSnoozeCreateSchema.js";
 import { notificationSnoozePublicSchema } from "./notificationSnoozePublicSchema.js";
+import { snoozeRefusalBodySchema } from "./snoozeRefusalBodySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -51,11 +52,12 @@ export const notificationsCreateNotificationSnoozeStatus404Schema =
   apiErrorSchema;
 
 /**
- * ValidationErrorResponse
- * Validation error envelope returned for malformed requests.
+ * Response 422 Notificationscreatenotificationsnooze
  */
-export const notificationsCreateNotificationSnoozeStatus422Schema =
-  validationErrorResponseSchema;
+export const notificationsCreateNotificationSnoozeStatus422Schema = z.union([
+  snoozeRefusalBodySchema,
+  validationErrorResponseSchema,
+]);
 
 export const notificationsCreateNotificationSnoozeResponseSchema =
   notificationsCreateNotificationSnoozeStatus201Schema;

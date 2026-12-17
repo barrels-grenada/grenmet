@@ -4,18 +4,26 @@ Sending stays on by default. During the 78958 parallel run the observers turn it
 off so the register does not duplicate reports the existing route still sends.
 """
 
+from collections.abc import AsyncGenerator
+from datetime import UTC
+from pathlib import Path
+
 import httpx
 import pytest
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, text
+from sqlalchemy.engine import Engine
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.auth.permissions import DEFAULT_ROLES
-from src.eregister import stations
+from src.eregister import publisher, sends, stations
+from src.eregister.models import ERegisterSend
 from src.eregister.register import DOMAIN
 from src.main import app
+from src.notifications.models import OutboundEmail
 from tests import test_eregister_send as send_tests
 from tests.factories import assign_role, make_role_with_permission, make_user
 
@@ -208,3 +216,128 @@ async def test_a_failed_audit_leaves_the_station_amounts_unchanged(
         await client.put(SETTINGS, json=body)
     after = (await client.get(SETTINGS)).json()
     assert after["total_correction_hpa"] == before["total_correction_hpa"]
+
+
+@pytest.fixture
+async def register(
+    send_client: tuple[httpx.AsyncClient, User], fresh_weather_engine: Engine
+) -> AsyncGenerator[AsyncSession]:
+    """A second register session, to flip the switch behind the API's back."""
+    del send_client  # only for the migrated register database it sets up
+    engine = create_async_engine(
+        fresh_weather_engine.url.set(drivername="postgresql+asyncpg"),
+        poolclass=NullPool,
+    )
+    async with AsyncSession(engine, expire_on_commit=False) as value:
+        yield value
+    await engine.dispose()
+
+
+async def _switch_off_directly(register: AsyncSession) -> None:
+    await register.execute(
+        text("UPDATE observations.stations SET sends_enabled = false")
+    )
+    await register.commit()
+
+
+@pytest.mark.usefixtures("recipients")
+async def test_a_queued_file_is_not_sent_after_the_switch_goes_off(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    incoming: Path,
+) -> None:
+    client, _ = send_client
+    observation = await send_tests.save(client, accepted=True)
+    assert (await client.post(send_tests.publish_url(observation))).status_code == 202
+    assert (await client.put(URL, json={"enabled": False})).status_code == 200
+    row = (await db_async.scalars(select(ERegisterSend))).one()
+    await db_async.refresh(row)
+    assert (row.status, row.refused_by_policy) == ("failed", True)
+    assert "content" not in row.detail
+    handled = await publisher.process_due_publications(
+        session=db_async, config=sends.wis2box_settings
+    )
+    assert handled == 0
+    assert not send_tests.found(incoming, "*.csv")
+    audited = (
+        await db_async.scalars(
+            select(AuditEntry).where(AuditEntry.entity_type == "eregister_send_refused")
+        )
+    ).all()
+    assert len(audited) == 1
+
+
+@pytest.mark.usefixtures("recipients")
+async def test_the_publisher_rechecks_the_switch_before_sending(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    register: AsyncSession,
+    incoming: Path,
+) -> None:
+    client, _ = send_client
+    observation = await send_tests.save(client, accepted=True)
+    assert (await client.post(send_tests.publish_url(observation))).status_code == 202
+    await _switch_off_directly(register)
+    handled = await publisher.process_due_publications(
+        session=db_async, config=sends.wis2box_settings, register=register
+    )
+    assert handled == 1
+    assert not send_tests.found(incoming, "*.csv")
+    row = (await db_async.scalars(select(ERegisterSend))).one()
+    await db_async.refresh(row)
+    assert (row.status, row.refused_by_policy) == ("failed", True)
+
+
+@pytest.mark.usefixtures("recipients")
+async def test_a_held_file_is_not_released_after_the_switch_goes_off(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    register: AsyncSession,
+    incoming: Path,
+) -> None:
+    client, _ = send_client
+    observation = await send_tests.save(client, accepted=True)
+    assert (await client.post(send_tests.publish_url(observation))).status_code == 202
+    row = (await db_async.scalars(select(ERegisterSend))).one()
+    await sends.hold_after_correction(
+        db_async,
+        station_id=row.station_id,
+        observed_at=row.observed_at.replace(tzinfo=UTC),
+        superseded_id=row.observation_id,
+    )
+    await _switch_off_directly(register)
+    await sends.release_held_wis2(
+        db_async,
+        station_id=row.station_id,
+        observed_at=row.observed_at.replace(tzinfo=UTC),
+        original_id=row.observation_id,
+        register=register,
+    )
+    await db_async.refresh(row)
+    assert (row.status, row.refused_by_policy) == ("failed", True)
+    assert (
+        await publisher.process_due_publications(
+            session=db_async, config=sends.wis2box_settings, register=register
+        )
+        == 0
+    )
+    assert not send_tests.found(incoming, "*.csv")
+
+
+@pytest.mark.usefixtures("recipients")
+async def test_an_outbox_email_is_not_delivered_after_the_switch_goes_off(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    observation = await send_tests.save(client, accepted=True)
+    url = f"/api/v1/eregister/observations/{observation}/email"
+    assert (await client.post(url)).status_code == 202
+    assert (await client.put(URL, json={"enabled": False})).status_code == 200
+    mails = (await db_async.scalars(select(OutboundEmail))).all()
+    assert mails
+    for mail in mails:
+        await db_async.refresh(mail)
+        assert mail.status == "skipped"
+    row = (await db_async.scalars(select(ERegisterSend))).one()
+    await db_async.refresh(row)
+    assert (row.status, row.refused_by_policy) == ("failed", True)

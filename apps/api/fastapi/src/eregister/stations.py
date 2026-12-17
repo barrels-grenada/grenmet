@@ -147,10 +147,26 @@ _SET_SENDING = text(
 )
 
 
-async def sends_enabled(register: AsyncSession, station_id: str) -> bool:
-    """Whether approval queues sends for the station (true when unknown)."""
-    found = await get(register, station_id)
-    return True if found is None else found.sends_enabled
+_SENDS_SHARED = text(
+    "SELECT sends_enabled FROM observations.stations"
+    " WHERE station_id = :station FOR SHARE"
+)
+
+
+async def sends_enabled(
+    register: AsyncSession, station_id: str, *, lock: bool = False
+) -> bool:
+    """Whether approval queues sends for the station (true when unknown).
+
+    ``lock`` reads under ``FOR SHARE``: ``set_sending`` takes ``FOR UPDATE`` on the
+    same row, so a send that saw the switch on finishes before the switch changes
+    and one that starts later sees it off (#4261).
+    """
+    if lock:
+        found = await register.scalar(_SENDS_SHARED, {"station": station_id})
+        return True if found is None else bool(found)
+    found_settings = await get(register, station_id)
+    return True if found_settings is None else found_settings.sends_enabled
 
 
 async def set_sending(

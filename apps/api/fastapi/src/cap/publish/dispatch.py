@@ -15,7 +15,16 @@ import httpx
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap.models import CapAlert, CapJobEvent, CapJobStatus, CapScope, CapStatus
+from src.cap.models import (
+    CapAlert,
+    CapInfo,
+    CapJobEvent,
+    CapJobStatus,
+    CapLifecycleState,
+    CapMessageType,
+    CapScope,
+    CapStatus,
+)
 from src.cap.publish import email_channel, last_known_good, publishers, push_channel
 from src.cap.publish.publishers import PublishError, _prior_delivered, _prior_next_hook
 from src.utils.datetime import utc_now
@@ -96,6 +105,38 @@ def _webhooks_moved_on(job: CapJobEvent, previous_result: object) -> bool:
     return stopped_at is not None and stopped_at != _prior_next_hook(previous_result)
 
 
+async def _no_longer_in_force(*, session: AsyncSession, alert: CapAlert) -> str | None:
+    """Why this alert must not be sent any more, or None while it is in force (#4250).
+
+    A cancelled or expired alert is never resent by a pending job or a retry. An
+    Alert or Update whose every info block has ended is treated as expired too, since
+    ``expiry.py`` only moves it to EXPIRED on its next run. A Cancel message is exempt
+    from the time check: its own info block must still go out.
+    """
+    if alert.lifecycle_state in (
+        CapLifecycleState.CANCELLED,
+        CapLifecycleState.EXPIRED,
+    ):
+        return f"alert is {alert.lifecycle_state.value.lower()}"
+    if alert.msg_type not in (CapMessageType.ALERT, CapMessageType.UPDATE):
+        return None
+    now = utc_now()
+    has_info = await session.scalar(
+        select(CapInfo.id).where(CapInfo.alert_id == alert.id).limit(1)
+    )
+    if has_info is None:
+        return None
+    still_open = await session.scalar(
+        select(CapInfo.id)
+        .where(
+            CapInfo.alert_id == alert.id,
+            or_(CapInfo.expires.is_(None), CapInfo.expires > now),
+        )
+        .limit(1)
+    )
+    return "alert has expired" if still_open is None else None
+
+
 KIND_HANDLERS: dict[str, Handler] = {
     "publish.webhooks": publishers.publish_webhooks,
     "publish.pdf": publishers.publish_pdf,
@@ -135,6 +176,10 @@ async def dispatch_job(
             alert.status != CapStatus.ACTUAL or alert.scope != CapScope.PUBLIC
         ):
             result = {"skipped": True, "reason": "CAP message is not Public Actual"}
+        elif alert is not None and (
+            stale := await _no_longer_in_force(session=session, alert=alert)
+        ):
+            result = {"skipped": True, "reason": stale}
         else:
             # Only webhooks deliver hook by hook and need the batch's deadline.
             extra = (

@@ -832,3 +832,65 @@ async def test_queued_and_failed_jobs_of_retired_channels_are_marked_skipped(
     await db_async.refresh(webhook)
     assert webhook.status == CapJobStatus.QUEUED
     assert await retire_unconfigured_channel_jobs(session=db_async) == 0
+
+
+async def _skip_case(
+    db_async: AsyncSession,
+    *,
+    state: CapLifecycleState,
+    expires_in: timedelta | None,
+) -> tuple[CapJobEvent, list[httpx.Request]]:
+    alert = await _add_published_alert(db_async)
+    alert.lifecycle_state = state
+    info = (
+        await db_async.scalars(select(CapInfo).where(CapInfo.alert_id == alert.id))
+    ).one()
+    info.expires = None if expires_in is None else utc_now() + expires_in
+    await _add_webhook(db_async, "https://example.test/hook")
+    job = CapJobEvent(
+        alert_id=alert.id,
+        kind="publish.webhooks",
+        payload={"alert_id": str(alert.id), "event": "published"},
+    )
+    db_async.add(job)
+    await db_async.commit()
+    received: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        received.append(request)
+        return httpx.Response(200)
+
+    async with _client(handler) as client:
+        await process_due_jobs(session=db_async, http_client=client)
+    await db_async.refresh(job)
+    return job, received
+
+
+@pytest.mark.parametrize(
+    ("state", "expires_in", "reason"),
+    [
+        (CapLifecycleState.CANCELLED, None, "cancelled"),
+        (CapLifecycleState.EXPIRED, None, "expired"),
+        (CapLifecycleState.PUBLISHED, timedelta(minutes=-1), "expired"),
+    ],
+)
+async def test_job_of_a_cancelled_or_expired_alert_is_skipped_not_sent(
+    db_async: AsyncSession,
+    state: CapLifecycleState,
+    expires_in: timedelta | None,
+    reason: str,
+) -> None:
+    job, received = await _skip_case(db_async, state=state, expires_in=expires_in)
+    assert received == []
+    assert job.status == CapJobStatus.SKIPPED
+    assert job.result is not None
+    assert job.result["skipped"] is True
+    assert reason in job.result["reason"]
+
+
+async def test_job_of_an_alert_still_in_force_is_sent(db_async: AsyncSession) -> None:
+    job, received = await _skip_case(
+        db_async, state=CapLifecycleState.PUBLISHED, expires_in=timedelta(hours=1)
+    )
+    assert len(received) == 1
+    assert job.status == CapJobStatus.SUCCEEDED

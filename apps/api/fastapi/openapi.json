@@ -156354,6 +156354,50 @@
             ],
             "title": "Reference Max Mae C"
           },
+          "published_max_bias_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Max Bias C"
+          },
+          "reference_max_bias_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Max Bias C"
+          },
+          "published_max_rmse_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Max Rmse C"
+          },
+          "reference_max_rmse_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Max Rmse C"
+          },
           "min_compared_days": {
             "type": "integer",
             "title": "Min Compared Days"
@@ -156379,6 +156423,50 @@
               }
             ],
             "title": "Reference Min Mae C"
+          },
+          "published_min_bias_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Min Bias C"
+          },
+          "reference_min_bias_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Min Bias C"
+          },
+          "published_min_rmse_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Min Rmse C"
+          },
+          "reference_min_rmse_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Min Rmse C"
           }
         },
         "type": "object",

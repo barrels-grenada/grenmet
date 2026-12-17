@@ -12,6 +12,7 @@ SSO_CLIENT_SECRET_FIELDS: dict[str, str] = {
     "gaa-admin": "GAA_ADMIN_SSO_CLIENT_SECRET",
     "barrels-admin": "BARRELS_ADMIN_SSO_CLIENT_SECRET",
     "cap": "CAP_SSO_CLIENT_SECRET",
+    "ops": "OPS_SSO_CLIENT_SECRET",
     "hr": "HR_SSO_CLIENT_SECRET",
     "cms": "CMS_SSO_CLIENT_SECRET",
     "weather": "WEATHER_SSO_CLIENT_SECRET",
@@ -78,6 +79,9 @@ class AuthConfig(BaseSettings):
     # ordinary staff tokens, so the /api/v1/cap/* permission checks apply.
     CAP_APP_URL: str = "http://localhost:3010"
     CAP_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
+    # Operations picture desk (apps/web/ops, #3783): a staff-scope app.
+    OPS_APP_URL: str = "http://localhost:3044"
+    OPS_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     HR_APP_URL: str = "http://localhost:3016"
     HR_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     CMS_APP_URL: str = "http://localhost:3006"
@@ -148,7 +152,7 @@ class AuthConfig(BaseSettings):
     # A rotated secret replayed within this many seconds is a retry (two tabs, a lost
     # response) and gets a plain 401. After it, the replay ends the session chain (#2193).
     SESSION_REUSE_GRACE_SECONDS: int = 30
-    # GAA Admin's host-only session cookie (ADR-0017). Its same-origin proxy
+    # GMS Admin's host-only session cookie (ADR-0017). Its same-origin proxy
     # forwards it to the cookie-authenticated routes (src/auth/browser.py).
     BROWSER_SESSION_COOKIE_NAME: str = "admin_session"
     # Account lockout (Redis-backed; disabled when REDIS_URL is unset — fail-open).

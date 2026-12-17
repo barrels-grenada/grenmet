@@ -11,8 +11,10 @@ import {
   isComing,
   NAV_SECTIONS,
   type NavSection,
+  PUBLIC_NAV_SECTIONS,
   plannedPaths,
   sectionLinks,
+  visibleNavSections,
 } from "@/lib/nav-sections";
 import { APP_DIR, routesOnDisk, serves } from "@/test/routes";
 
@@ -252,6 +254,70 @@ describe("NAV_SECTIONS", () => {
     for (const link of coming) {
       expect(link.planned).toBeFalsy();
       expect(isComing(link)).toBe(true);
+    }
+  });
+});
+
+describe("visibleNavSections", () => {
+  it("drops every Coming and planned link, and groups and sections left empty", () => {
+    const sections: NavSection[] = [
+      {
+        blurb: "",
+        featured: { kind: "alerts" },
+        href: "/a",
+        label: "A",
+        groups: [
+          {
+            heading: "Real",
+            links: [
+              { name: "Real", href: "/a/real", description: "" },
+              { name: "Soon", href: "/a/soon", description: "", coming: true },
+            ],
+          },
+          {
+            heading: "Empty",
+            links: [
+              { name: "P", href: "/a/p", description: "", planned: true },
+            ],
+          },
+        ],
+      },
+      {
+        blurb: "",
+        featured: { kind: "alerts" },
+        href: "/b",
+        label: "B",
+        groups: [
+          {
+            heading: "Only soon",
+            links: [{ name: "S", href: "/b/s", description: "", coming: true }],
+          },
+        ],
+      },
+    ];
+    const visible = visibleNavSections(sections);
+    expect(visible.map((section) => section.label)).toEqual(["A"]);
+    expect(visible[0]?.groups.map((group) => group.heading)).toEqual(["Real"]);
+    expect(visible[0]?.groups[0]?.links.map((link) => link.name)).toEqual([
+      "Real",
+    ]);
+  });
+
+  it("leaves no Coming link in the public menu and keeps the real pages", () => {
+    const links = PUBLIC_NAV_SECTIONS.flatMap(sectionLinks);
+    expect(links.filter(isComing)).toEqual([]);
+    const hrefs = links.map((link) => link.href);
+    for (const href of [
+      "/alerts",
+      "/weather/5-day",
+      "/weather/conditions",
+      "/weather/observations",
+      "/weather/synopsis",
+      "/marine/tides",
+      "/marine/small-craft",
+      "/climate/monthly",
+    ]) {
+      expect(hrefs).toContain(href);
     }
   });
 });

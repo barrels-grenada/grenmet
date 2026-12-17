@@ -3,6 +3,7 @@ import "server-only";
 import {
   accessRequestPublicSchema,
   accessStatusPublicSchema,
+  gmsProTafListSchema,
   guidanceCatalogueSchema,
   guidanceOrganisationPublicSchema,
   meteogramPublicSchema,
@@ -126,6 +127,14 @@ export function requestAccess(
     accessToken,
     body: note ? { note } : {},
     method: "POST",
+    organisationId,
+  });
+}
+
+/** Issued TAFs only; the API never returns drafts or amendments in progress. */
+export function getLatestTafs(accessToken: string, organisationId: string) {
+  return call("/aviationmet/gmspro/tafs/latest", gmsProTafListSchema, {
+    accessToken,
     organisationId,
   });
 }

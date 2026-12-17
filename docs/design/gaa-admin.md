@@ -1,6 +1,6 @@
 ---
 version: alpha
-name: GAA Admin
+name: GMS Admin
 description: Dense, calm operations console — semantic tokens only, so presets and dark mode re-skin everything.
 colors:
   primary: "#0b132b"
@@ -147,13 +147,13 @@ components:
     rounded: "{rounded.lg}"
 ---
 
-# GAA Admin — DESIGN.md
+# GMS Admin — DESIGN.md
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-09-24
 
-Agent-readable spec for `apps/web/gaa-admin` — the GAA staff portal that folds in cap,
+Agent-readable spec for `apps/web/gaa-admin` — GMS Admin that folds in cap,
 hr, wxwatch, wxproducts and salesbus. [DESIGN.md format](https://github.com/google-labs-code/design.md);
 restates the contract, adds **no** tokens. YAML colours are the *resolved default
 light theme* (GMS brand layer) plus the `.dark` palette. Sources:

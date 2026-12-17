@@ -28,21 +28,26 @@ FILE_ARCHIVES = WEATHER_STORES - {"surface-postgres", "elasticsearch", "minio"}
 def require_encrypted(marker, names, everything=False):
     """Listed archives are age files and no plaintext archive remains (#3486).
 
-    The plaintext-suffix rule looks at batch-root keys only: anything under
-    elasticsearch/ or minio/ is plaintext and rejected (#3678).
+    Keys are <environment>/<kind>/<batch>/<path>. A plaintext suffix is rejected
+    at any depth; only elasticsearch/ and minio/ are exempt from that rule, and
+    they are rejected in turn as unencrypted snapshot or object copies (#3678).
+    Each required archive must sit at the batch root exactly.
     """
     keys = [item["key"] for item in marker["artifacts"]]
     plain = (".tar.gz", ".sqlite", ".dump")
+    exempt = ("elasticsearch", "minio")
     for key in keys:
-        root_level = len(key.split("/")) == 4
+        top = key.split("/")[3:4]
         if (everything and not key.endswith(".age")) or (
-            root_level and key.endswith(plain)
+            not set(top) & set(exempt) and key.endswith(plain)
         ):
             raise ValueError("Backup contains an unencrypted archive")
-    if any(key.split("/")[3:4] in (["elasticsearch"], ["minio"]) for key in keys):
+    if any(set(key.split("/")[3:4]) & set(exempt) for key in keys):
         raise ValueError("Backup contains unencrypted snapshot or object copies")
     for name in names:
-        if not any(key.endswith(f"/{name}") for key in keys):
+        if not any(
+            len(key.split("/")) == 4 and key.split("/")[3] == name for key in keys
+        ):
             raise ValueError("Encrypted archive is missing")
 
 

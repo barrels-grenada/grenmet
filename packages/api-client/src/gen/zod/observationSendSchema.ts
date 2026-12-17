@@ -46,4 +46,9 @@ export const observationSendSchema = z.object({
    * Is Correction
    */
   is_correction: z.boolean().optional().default(false),
+  /**
+   * Correction Indicator
+   * BBB indicator of a corrected send: `CCA` for the first correction of a report, `CCB` for the next (WMO-No. 386). Null for an original.
+   */
+  correction_indicator: z.union([z.string(), z.null().nullable()]).optional(),
 });

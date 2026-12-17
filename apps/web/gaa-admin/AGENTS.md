@@ -2,7 +2,9 @@
 
 Last verified against the code: 2026-12-09.
 
-Port **3001** (`docs/ports.md`). The heaviest app in the monorepo: the GMS/GAA staff portal, served by the DigitalOcean stack at `gms.barrels.gd` (staging `gms.staging.barrels.gd`; the Barrels staff console is the separate `apps/web/admin` at `admin.barrels.gd`). Health: `/` redirects to sign-in; `/api/health` answers `{"status":"ok","service":"web-admin"}` (the service name is a leftover from the app's old name) and `/api/ready` checks the imagery and wxproducts reads and FastAPI readiness.
+User-visible name: **GMS Admin** (owner, 16 Dec 2026). The directory, package, host, keys and `gaa-admin` app key keep their names until the single rename PR.
+
+Port **3001** (`docs/ports.md`). The heaviest app in the monorepo: GMS Admin, served by the DigitalOcean stack at `gms.barrels.gd` (staging `gms.staging.barrels.gd`; the Barrels staff console is the separate `apps/web/admin` at `admin.barrels.gd`). Health: `/` redirects to sign-in; `/api/health` answers `{"status":"ok","service":"web-admin"}` (the service name is a leftover from the app's old name) and `/api/ready` checks the imagery and wxproducts reads and FastAPI readiness.
 
 **Design-system role: internal dashboard lane.** Preserve operational density; map TailAdmin aliases back to GMS `--gm-*` tokens (highest migration debt). Charts use `var(--gm-*)` directly. See `docs/design-workflow.md`.
 
@@ -44,7 +46,9 @@ Consumes FastAPI endpoints (HR, auth, CAP, wxproducts, wxwatch, stores, transpor
 src/app/
   (admin)/           ← main authenticated layout (AppSidebar + AppHeader)
     page.tsx         ← GMS operations dashboard (live panels in `_components/`)
-    cap/ climate/ hr/ hr-setup/ it-tickets/ resources/ roles/ roster/ salesbus/ users/ wxwatch/ wxproducts/   ← GMS routes
+    quality-metrics/ ← QMS targets vs measured values (`eregister.qms.read`; GET form for the date range)
+    quality-limits/  ← automatic value-check limits and flagged values (`eregister.qc_limits.read`; edit form needs `.set` and scripts)
+    climate/ hr/ hr-setup/ it-tickets/ resources/ roles/ roster/ salesbus/ users/ wxwatch/ wxproducts/   ← GMS routes
     janitor/         ← janitorial admin portal: overview, areas (+[id], labels), shifts, staff, setup; `?site=GND|CRU`; field work is a separate PWA
     bus/             ← staff-bus admin portal (overview, timetable versions + draft editor, stops map); FastAPI `/api/v1/transport/*`; drivers and staff use separate apps
     (others-pages)/  ← calendar (department calendar: events + roster + holidays), profile
@@ -66,7 +70,7 @@ path-prefixed, auth-gated routes under `(admin)/`. All are gated by
 | Prefix | Source app | Data | Notes |
 |---|---|---|---|
 | `/hr` | hr | FastAPI `/api/v1/hr/*` via `@barrelsgd/api-client` | Editors, submissions tables, approvals inbox, duty roster and HR Setup are all wired. The `/hr` dashboard reads `/api/v1/hr/dashboard` on the server; figures come from the leave ledger, personal requests, published roster and scoped approvals. `*-document.tsx` print components stay pure presentation. Components in `components/hr/` |
-| `/cap` | cap | FastAPI `/api/cap/*` (server-side direct) | `CAP_API_URL` env + `getCapApiBaseUrl()`; components in `components/cap/`. Parallel run with the new desk in `apps/web/cap` (`/desk`, ADR-0054): the page header links "Try the new desk" (`CAP_DESK_URL`); keep this desk fully working until cutover |
+| `/cap` (retired, #2277) | cap | none: the pages are gone | Warnings are issued only in the CAP desk (`apps/web/cap`, `/desk`, ADR-0054). `src/proxy.ts` answers every `/cap/*` URL with a 307 to `CAP_DESK_URL` (mapping in `lib/cap-desk-paths.ts`, query kept), so old bookmarks work; the portal keeps no CAP nav entries, only links to the desk (status strip, alerts panel, resources, raise-to-warning). What stays: the public active-alert feed on the dashboard (`lib/cap-api.ts`) and the GMS catalogue and `CapMap` that wxproducts and bus use (`db/cap/queries.ts`, `components/cap/`) |
 | `/salesbus` | salesbus | FastAPI `/api/v1/stores/*` — the Stores module (internal requisition, inventory, deliveries); server reads in `src/db/stores/queries.ts`, mutations in `components/salesbus/api.ts` | `CartProvider` scoped via `(admin)/salesbus/layout.tsx`; keeps own `AppShell`; the phone app is separate (`apps/pwa/salesbus`) |
 | `/wxproducts/warnings` | aviationmet | FastAPI `/api/v1/aviationmet/org/warnings` via hooks, org from `/organisations/mine` | Aerodrome and wind-shear warnings: draft, second-person check, issue, cancel, transmission log. Components in `components/aviationmet/`, rules in `lib/aviationmet/warnings.ts` (mirror the API). Off in production until GMS names a safety approver (entitlement and keys not granted) |
 | `/wxwatch` | wxwatch | FastAPI `/api/v1/wxwatch/*` | generated metadata contracts; authenticated image downloads through `/_backend/wxwatch/` |
@@ -109,7 +113,7 @@ pnpm --filter @barrelsgd/web-gaa-admin exec vitest run --project node
 pnpm --filter @barrelsgd/web-gaa-admin exec vitest run --project dom
 ```
 
-Two Vitest projects: `node` runs `.test.ts`, `dom` runs `.test.tsx` (jsdom). A DOM-dependent `.test.ts` must be added to the `dom` include list and excluded from `node`. Setup: `src/test/setup.ts`; `@testing-library/react`; `msw` (`msw/node` `setupServer`) for API mocking. Async Server Component pages are tested by rendering `await Page()` with the server-only query module mocked (pattern: `src/app/(admin)/janitor/page.test.tsx`). Don't call `mockReset()` in `beforeEach` on those mocks: under Vitest 5 it makes a caught rejection surface as a test failure. Set each test's implementation instead. Playwright smoke tests live in `e2e/` (`auth-redirect.spec.ts`), and the signed-in journeys (CAP publish, `cap-publish.signed-in.spec.ts`; eRegister to WIS2, `eregister-wis2.signed-in.spec.ts`; `--project=signed-in`; `docs/web/development.md`, Browser journeys); run them from the repo root with `pnpm e2e` while the dev server is up (it skips with a message when it is not). See `docs/web/testing.md`.
+Two Vitest projects: `node` runs `.test.ts`, `dom` runs `.test.tsx` (jsdom). A DOM-dependent `.test.ts` must be added to the `dom` include list and excluded from `node`. Setup: `src/test/setup.ts`; `@testing-library/react`; `msw` (`msw/node` `setupServer`) for API mocking. Async Server Component pages are tested by rendering `await Page()` with the server-only query module mocked (pattern: `src/app/(admin)/janitor/page.test.tsx`). Don't call `mockReset()` in `beforeEach` on those mocks: under Vitest 5 it makes a caught rejection surface as a test failure. Set each test's implementation instead. Playwright smoke tests live in `e2e/` (`auth-redirect.spec.ts`), and the signed-in journeys (eRegister to WIS2, `eregister-wis2.signed-in.spec.ts`; `--project=signed-in`; `docs/web/development.md`, Browser journeys); run them from the repo root with `pnpm e2e` while the dev server is up (it skips with a message when it is not). See `docs/web/testing.md`.
 
 ## Important conventions
 

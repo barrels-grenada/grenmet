@@ -32,14 +32,26 @@ def sign_timestamped(secret: str | bytes, body: bytes, timestamp: int) -> str:
 
 
 def sign_timestamped_event(
-    secret: str | bytes, body: bytes, timestamp: int, event_id: str
+    secret: str | bytes,
+    body: bytes,
+    timestamp: int,
+    event_id: str,
+    *,
+    also_valid_secret: str | bytes | None = None,
 ) -> str:
     """``t=<unix>,v1=<hex>`` where the hex is the HMAC of ``<t>.<event_id>.<body>``
-    (CAP's ``X-Cap-Signature-V2``, #3396)."""
+    (CAP's ``X-Cap-Signature-V2``, #3396).
+
+    During a secret rotation ``also_valid_secret`` (the previous secret) adds a second
+    ``v1=`` so a receiver holding either secret can verify: ``t=<unix>,v1=<new>,v1=<old>``.
+    """
     if str(uuid.UUID(event_id)) != event_id:
         raise ValueError("event_id must be a canonical UUID")
     signed = f"{timestamp}.{event_id}.".encode() + body
-    return f"t={timestamp},v1={hmac_sha256_hex(secret, signed)}"
+    header = f"t={timestamp},v1={hmac_sha256_hex(secret, signed)}"
+    if also_valid_secret is not None:
+        header += f",v1={hmac_sha256_hex(also_valid_secret, signed)}"
+    return header
 
 
 def verify_timestamped(

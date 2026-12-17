@@ -29,6 +29,7 @@ from src.analytics.register import DOMAIN as ANALYTICS
 from src.app_waitlists.register import DOMAIN as APP_WAITLISTS
 from src.audit.register import DOMAIN as AUDIT
 from src.auth.register import DOMAIN as AUTH
+from src.aviation_reports.register import DOMAIN as AVIATION_REPORTS
 from src.aviationmet.register import DOMAIN as AVIATIONMET
 from src.baseline.register import DOMAIN as BASELINE
 from src.billing.register import DOMAIN as BILLING
@@ -96,6 +97,7 @@ DOMAINS: tuple[Domain, ...] = (
     ANALYTICS,
     INCIDENTS,
     AVIATIONMET,
+    AVIATION_REPORTS,
     FORECAST_VERIFICATION,
     OPSPICTURE,
     CASES,
@@ -202,11 +204,14 @@ MOUNT_ORDER: tuple[str, ...] = (
     "almanac.almanac",
     "models_guidance.models_guidance",
     "wxproducts.wxproducts",
+    "aviation_reports.validation",
+    "wxproducts.wxproducts_tail",
     "eregister.eregister",
     "wxwatch.wxwatch",
     "wxwatch.public",
     "nhc.nhc",
     "wxwatch.ingestion",
+    "wxwatch.receiver_alerts",
     "auth.browser",
     "janitorial.janitorial",
     "transport.transport",

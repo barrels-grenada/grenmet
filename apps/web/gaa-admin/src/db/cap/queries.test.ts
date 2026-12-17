@@ -12,32 +12,26 @@ vi.mock("@/lib/server-session", () => ({
   authApiFetch: mocks.request,
 }));
 
-import { loadCapAudit, loadCapSettings } from "./queries";
+import { loadGmsCatalogue } from "./queries";
 
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.cookie.mockResolvedValue("opaque");
   mocks.exchange.mockResolvedValue({ access_token: "scoped-token" });
 });
-it("exchanges the session and bypasses caching for CAP reads", async () => {
-  await loadCapSettings();
+it("exchanges the session and bypasses caching for the catalogue read", async () => {
+  await loadGmsCatalogue();
   expect(mocks.exchange).toHaveBeenCalledWith("opaque");
   expect(mocks.request).toHaveBeenCalledWith(
-    "/cap/settings",
+    "/cap/gms-catalogue",
     expect.anything(),
     { accessToken: "scoped-token", cache: "no-store" }
   );
 });
-it("forwards the audit filter as query data", async () => {
-  await loadCapAudit(2, "id&size=500");
-  expect(mocks.request.mock.calls[0]?.[0]).toBe(
-    "/cap/audit?page=2&size=25&alert_id=id%26size%3D500"
-  );
-});
-it("does not request CAP data without a session", async () => {
+it("does not request the catalogue without a session", async () => {
   mocks.cookie.mockResolvedValue(null);
-  await expect(loadCapSettings()).rejects.toMatchObject({
-    message: "Sign in to use CAP administration.",
+  await expect(loadGmsCatalogue()).rejects.toMatchObject({
+    message: "Sign in to read the GMS catalogue.",
   });
   expect(mocks.request).not.toHaveBeenCalled();
 });

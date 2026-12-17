@@ -84,9 +84,13 @@ async def read_staff_setup(
     current_user: HrSetupUser,
     organisation_id: str | None = None,
     unassigned: bool = False,
+    limit: Annotated[int, Query(ge=1, le=2000)] = 1000,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[StaffSetup]:
     await service.require_setup_organisation(session, current_user, organisation_id)
-    rows = await service.list_staff(session, organisation_id, unassigned=unassigned)
+    rows = await service.list_staff(
+        session, organisation_id, unassigned=unassigned, limit=limit, offset=offset
+    )
     if organisation_id is not None:
         # The same staff list the audited org-zone read serves, so it is audited too
         # (#3899); the unassigned and legacy no-organisation lists have no organisation.
@@ -329,16 +333,18 @@ async def add_staff_member(
     response_model=list[StaffSetup],
     summary="List the staff of an organisation",
     status_code=200,
-    description="List the staff of the named organisation for HR staff. Needs hr.staff.read held organisation-wide in that organisation; another organisation is a 404, the same as an unknown one. Superusers may read any organisation.",
+    description="List the staff of the named organisation for HR staff. Needs hr.staff.read held organisation-wide in that organisation; another organisation is a 404, the same as an unknown one. Superusers may read any organisation. Paged with limit (default 1000, max 2000) and offset, ordered by user id.",
 )
 async def list_org_staff(
     *,
     session: SessionDep,
     current_user: HrStaffReader,
     organisation_id: Annotated[str, Query(min_length=1, max_length=100)],
+    limit: Annotated[int, Query(ge=1, le=2000)] = 1000,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[StaffSetup]:
     return await staff_record.list_for_organisation(
-        session, current_user, organisation_id
+        session, current_user, organisation_id, limit=limit, offset=offset
     )
 
 

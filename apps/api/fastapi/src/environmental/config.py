@@ -32,6 +32,29 @@ class EnvironmentalConfig(BaseSettings):
     ENVIRONMENT_STALE_AFTER_HOURS: int = Field(default=12, ge=1)
     ENVIRONMENT_REQUEST_TIMEOUT_SECONDS: int = Field(default=600, ge=30)
 
+    # NASA POWER daily point data (no key). Off until the owner turns it on (#2425).
+    NASA_POWER_ENABLED: bool = False
+    NASA_POWER_BASE_URL: str = "https://power.larc.nasa.gov/api/temporal/daily/point"
+    # Each run re-fetches this many days back so late revisions overwrite.
+    NASA_POWER_LOOKBACK_DAYS: int = Field(default=45, ge=3, le=366)
+    NASA_POWER_CONNECT_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, le=60)
+    NASA_POWER_READ_TIMEOUT_SECONDS: float = Field(default=45.0, gt=0, le=120)
+    # Daily data lags a few days; stale after this many hours since the last fetch.
+    NASA_POWER_STALE_AFTER_HOURS: int = Field(default=48, ge=1)
+
+    # USGS earthquakes within USGS_QUAKES_RADIUS_KM of Grenada (no key). Off until the
+    # owner turns it on (#2430).
+    USGS_QUAKES_ENABLED: bool = False
+    USGS_QUAKES_BASE_URL: str = "https://earthquake.usgs.gov/fdsnws/event/1/query"
+    USGS_QUAKES_RADIUS_KM: float = Field(default=500.0, gt=0, le=1000)
+    USGS_QUAKES_MIN_MAGNITUDE: float = Field(default=4.0, ge=0, le=9)
+    # Each run re-fetches this many days back so USGS revisions overwrite.
+    USGS_QUAKES_LOOKBACK_DAYS: int = Field(default=30, ge=1, le=365)
+    USGS_QUAKES_CONNECT_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, le=60)
+    USGS_QUAKES_READ_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0, le=120)
+    # The job runs hourly; stale after this many hours since the last fetch.
+    USGS_QUAKES_STALE_AFTER_HOURS: int = Field(default=3, ge=1)
+
     @property
     def marine_enabled(self) -> bool:
         return bool(

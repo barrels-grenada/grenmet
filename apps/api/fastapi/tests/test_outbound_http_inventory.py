@@ -109,6 +109,7 @@ INVENTORY: dict[str, str] = {
     # Fixed providers or settings only operators set.
     "auth/modern_service.py": CONFIG,  # Google sign-in
     "turnstile.py": CONFIG,  # Cloudflare Turnstile
+    "monitoring/uptime.py": CONFIG,  # uptime probes of operator-set URLs; redirects stay on the same host
     "email.py": CONFIG,  # EMAIL_RENDER_URL (the auth web app)
     "operational_metrics.py": CONFIG,  # WORKER_HEARTBEAT_URL
     # Host api.pwnedpasswords.com, GET /range/{5 hex chars} of a new password's SHA-1
@@ -124,6 +125,16 @@ INVENTORY: dict[str, str] = {
     "eregister/awc.py": (
         "aviationweather.gov data API (AWC_BASE_URL, one station every 30 minutes): "
         "fixed host, no user input in the URL, redirects never followed"
+    ),
+    "environmental/nasa_power.py": (
+        "power.larc.nasa.gov daily point API (NASA_POWER_BASE_URL, four fixed points "
+        "once a day): fixed host, no user input in the URL, redirects never "
+        "followed, environment proxies ignored, explicit timeouts (#2425)"
+    ),
+    "environmental/usgs_quakes.py": (
+        "earthquake.usgs.gov FDSN event API (USGS_QUAKES_BASE_URL, one request an "
+        "hour): fixed host, no user input in the URL, redirects never followed, "
+        "environment proxies ignored, explicit timeouts (#2430)"
     ),
     "subscriptions/newsletter.py": CONFIG,  # NEWSLETTER_POSTS_FEED_URL
     "storage/service.py": CONFIG,  # S3 client: STORAGE_ENDPOINT_URL, server-chosen keys

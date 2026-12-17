@@ -1,3 +1,9 @@
+import {
+  EventIcon,
+  type EventIconCatalogue,
+  EventIconsCredit,
+  eventIconFor,
+} from "@barrelsgd/gms/components/event-icon";
 import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -20,7 +26,14 @@ import {
  * until when — the same fields in the same order on every card. Colour comes
  * from `severityLevel`, so a card always matches the header pill.
  */
-function AlertCard({ alert }: { alert: PublicAlert }) {
+function AlertCard({
+  alert,
+  icons,
+}: {
+  alert: PublicAlert;
+  icons: EventIconCatalogue | null;
+}) {
+  const icon = eventIconFor(icons, alert.event);
   const level = severityLevel(alert.severity);
   const until = formatWarningTime(alert.expires);
   return (
@@ -39,7 +52,8 @@ function AlertCard({ alert }: { alert: PublicAlert }) {
           >
             {warningLevelHeading(level)}
           </span>
-          <span className="text-gm-heading text-heading-sm leading-heading-sm font-bold group-hover:underline">
+          <span className="text-gm-heading text-heading-sm leading-heading-sm flex items-center gap-2 font-bold group-hover:underline">
+            <EventIcon className="size-6 shrink-0" icon={icon} />
             {alert.event}
           </span>
           <span className="text-body-base leading-body-base">
@@ -65,7 +79,13 @@ function AlertCard({ alert }: { alert: PublicAlert }) {
   );
 }
 
-function GroupCard({ group }: { group: HazardGroup }) {
+function GroupCard({
+  group,
+  icons,
+}: {
+  group: HazardGroup;
+  icons: EventIconCatalogue | null;
+}) {
   return (
     <section aria-label={group.name}>
       <h3 className="text-gm-text-secondary text-label leading-label mb-2 font-bold tracking-wider uppercase">
@@ -73,7 +93,7 @@ function GroupCard({ group }: { group: HazardGroup }) {
       </h3>
       <ul className="flex flex-col gap-3">
         {group.alerts.map((alert) => (
-          <AlertCard alert={alert} key={alert.identifier} />
+          <AlertCard alert={alert} icons={icons} key={alert.identifier} />
         ))}
       </ul>
     </section>
@@ -87,10 +107,13 @@ function GroupCard({ group }: { group: HazardGroup }) {
  */
 export function AlertGroups({
   emptyLabel = "There are no alerts in effect for Grenada, Carriacou or Petite Martinique.",
+  icons = null,
   only,
   result,
 }: {
   emptyLabel?: string;
+  /** OCHA event icons; null (flag off or unread) draws none and no credit. */
+  icons?: EventIconCatalogue | null;
   only?: readonly string[];
   result: AlertsResult;
 }) {
@@ -126,8 +149,18 @@ export function AlertGroups({
       {groups
         .filter((group) => group.alerts.length > 0)
         .map((group) => (
-          <GroupCard group={group} key={group.name} />
+          <GroupCard group={group} icons={icons} key={group.name} />
         ))}
+      <EventIconsCredit
+        catalogue={
+          groups.some((group) =>
+            group.alerts.some((alert) => eventIconFor(icons, alert.event))
+          )
+            ? icons
+            : null
+        }
+        className="text-body-sm text-gm-text-secondary leading-body-sm"
+      />
     </div>
   );
 }

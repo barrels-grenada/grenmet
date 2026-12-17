@@ -161,6 +161,16 @@ describe("PayPeriodIssueView", () => {
 });
 
 describe("PeriodPayslipList", () => {
+  it("shows the code form when the list needs a step-up", () => {
+    render(
+      <PeriodPayslipList
+        payslips={{ state: "step_up" }}
+        securityUrl={SECURITY}
+      />
+    );
+    expect(screen.getByLabelText("Authenticator code")).toBeTruthy();
+  });
+
   const SLIP = {
     id: "s1",
     period_id: "p1",
@@ -216,6 +226,33 @@ describe("PeriodPayslipList", () => {
 });
 
 describe("PeriodExports", () => {
+  it("shows the code form when the bank file needs a step-up", async () => {
+    server.use(
+      http.post(`${API}/periods/:id/bank-transfer.csv`, () =>
+        HttpResponse.json(
+          {
+            detail: "Enter a current authenticator code",
+            code: "step_up_required",
+          },
+          { status: 403 }
+        )
+      )
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PeriodExports
+          periodId="p1"
+          periodStart="2026-10-01"
+          securityUrl={SECURITY}
+        />
+      </QueryClientProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Download bank file" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Authenticator code")).toBeTruthy()
+    );
+  });
+
   it("asks for two-step verification when the bank file is refused for it", async () => {
     server.use(
       http.post(`${API}/periods/:id/bank-transfer.csv`, () =>

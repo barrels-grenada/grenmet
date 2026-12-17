@@ -71,11 +71,25 @@ def summarise(
     ``rows`` are ``(observed_at, sent_at)`` of sent WIS2 records.
     """
     now = now.astimezone(UTC)
+    return summarise_range(
+        rows, now=now, first=now.date() - timedelta(days=days - 1), last=now.date()
+    )
+
+
+def summarise_range(
+    rows: Iterable[tuple[datetime, datetime]],
+    *,
+    now: datetime,
+    first: date,
+    last: date,
+) -> list[DayFigures]:
+    """Per UTC day from ``first`` to ``last`` inclusive, oldest first."""
+    now = now.astimezone(UTC)
     sent = _sent_at_by_hour(rows)
     grace = timedelta(minutes=ON_TIME_MINUTES)
     result: list[DayFigures] = []
-    for offset in range(days - 1, -1, -1):
-        day = now.date() - timedelta(days=offset)
+    for offset in range((last - first).days + 1):
+        day = first + timedelta(days=offset)
         start = datetime.combine(day, time(0), tzinfo=UTC)
         on_time = late = missing = 0
         for hour in EXPECTED_HOURS_UTC:
@@ -100,6 +114,27 @@ def summarise(
     return result
 
 
+async def sent_rows(
+    session: AsyncSession, *, station_id: str, first: date, last: date
+) -> list[tuple[datetime, datetime]]:
+    """``(observed_at, sent_at)`` of the sent WIS2 records of UTC days first to last."""
+    start = datetime.combine(first, time(0), tzinfo=UTC).replace(tzinfo=None)
+    end = datetime.combine(last + timedelta(days=1), time(0), tzinfo=UTC).replace(
+        tzinfo=None
+    )
+    result = await session.execute(
+        select(ERegisterSend.observed_at, ERegisterSend.sent_at).where(
+            ERegisterSend.station_id == station_id,
+            ERegisterSend.target == TARGET_WIS2,
+            ERegisterSend.status == STATUS_SENT,
+            ERegisterSend.sent_at.is_not(None),
+            ERegisterSend.observed_at >= start,
+            ERegisterSend.observed_at < end,
+        )
+    )
+    return [(observed, sent) for observed, sent in result.all() if sent is not None]
+
+
 async def daily_figures(
     session: AsyncSession,
     *,
@@ -108,20 +143,6 @@ async def daily_figures(
     days: int = DEFAULT_DAYS,
 ) -> list[DayFigures]:
     now = now.astimezone(UTC)
-    first = datetime.combine(now.date() - timedelta(days=days - 1), time(0), tzinfo=UTC)
-    result = await session.execute(
-        select(ERegisterSend.observed_at, ERegisterSend.sent_at).where(
-            ERegisterSend.station_id == station_id,
-            ERegisterSend.target == TARGET_WIS2,
-            ERegisterSend.status == STATUS_SENT,
-            ERegisterSend.sent_at.is_not(None),
-            ERegisterSend.observed_at >= first.replace(tzinfo=None),
-            ERegisterSend.observed_at
-            < (first + timedelta(days=days)).replace(tzinfo=None),
-        )
-    )
-    return summarise(
-        ((observed, sent) for observed, sent in result.all() if sent is not None),
-        now=now,
-        days=days,
-    )
+    first = now.date() - timedelta(days=days - 1)
+    rows = await sent_rows(session, station_id=station_id, first=first, last=now.date())
+    return summarise(rows, now=now, days=days)

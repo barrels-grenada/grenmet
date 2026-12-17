@@ -1,11 +1,12 @@
 import { PageHeader } from "@/components/page-header";
-import { AlertGroups } from "@/components/pages/alert-groups";
 import { Checklist } from "@/components/pages/checklist";
 import { ExerciseBanner } from "@/components/pages/exercise-banner";
+import { LiveAlertGroups } from "@/components/pages/live-alert-groups";
 import { PageSection } from "@/components/pages/page-section";
 import { Prose } from "@/components/pages/prose";
 import { PublishedProducts } from "@/components/pages/published-products";
 import { fetchActiveAlerts } from "@/lib/cap";
+import { fetchEventIcons } from "@/lib/event-icons";
 
 export const metadata = {
   title: "Tropical cyclone information",
@@ -14,6 +15,8 @@ export const metadata = {
 };
 
 export default async function CyclonePage() {
+  // Start the icon read alongside the alerts (request-cached) so it adds no wait.
+  void fetchEventIcons();
   const alerts = await fetchActiveAlerts();
 
   return (
@@ -24,7 +27,7 @@ export default async function CyclonePage() {
       />
       <ExerciseBanner result={alerts} />
       <PageSection heading="In effect now">
-        <AlertGroups
+        <LiveAlertGroups
           emptyLabel="No tropical cyclone watch or warning is in effect for the tri-island state."
           only={["Tropical Cyclone"]}
           result={alerts}

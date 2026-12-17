@@ -59,7 +59,7 @@ The next catalogue review should identify event family/subtype, responsible auth
 
 ## Implemented national CAP draft authoring
 
-Following the user's explicit implementation request, `/cap/admin/new` now offers 182 event suggestions across 29 national hazard families using the [authoring catalogue](../../apps/web/gaa-admin/src/lib/cap-hazards.ts). These are editable authoring suggestions, not approved thresholds, authority assignments or standardized national event codes. Custom event names remain supported.
+Following the user's explicit implementation request, `/cap/admin/new` now offers 182 event suggestions across 29 national hazard families using the authoring catalogue (`apps/web/gaa-admin/src/lib/cap-hazards.ts`, removed with the portal CAP pages in #2277). These are editable authoring suggestions, not approved thresholds, authority assignments or standardized national event codes. Custom event names remain supported.
 
 Selecting a recognized event suggests one or more of the existing twelve CAP categories. Authors can change them; editing the event resets the suggestions and an unmatched custom event requires category selection. The draft request explicitly sends categories and urgency/severity/certainty through the existing CAP API. No new database or API contract is required, and non-weather drafts do not require an IBF record.
 

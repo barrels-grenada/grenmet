@@ -6,7 +6,7 @@ and ``taf`` stay until the contract migration drops them (expand then contract),
 until then the service refuses an issuer who also checked. Nothing is deleted.
 
 Revision ID: aviationmetsettings20261225
-Revises: aviationmettaf20261224
+Revises: earthquake20261231
 """
 
 import sqlalchemy as sa
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "aviationmetsettings20261225"
-down_revision = "aviationmettaf20261224"
+down_revision = "earthquake20261231"
 branch_labels = None
 depends_on = None
 

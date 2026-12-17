@@ -51,7 +51,7 @@ The token and key are the owner's; never commit them or put them in an env file.
 | events | `pnpm dev:web:events` | 3009 | Yes | Listings, community, organiser console and ticketing on FastAPI |
 | cap | `pnpm dev:web:cap` | 3010 | Yes | Public CAP alert hub and the warning desk; Playwright e2e |
 | admin | `pnpm dev:web:admin` | 3012 | Yes | Barrels staff and superuser console |
-| gmsdash | `pnpm dev:web:gmsdash` | 3013 | Yes | GMS Dashboard (point meteograms) |
+| gmsdash | `pnpm dev:web:gmsdash` | 3013 | Yes | GMS Pro (point meteograms) |
 | babydoll | `pnpm dev:web:babydoll` | 3014 | No | Static client site |
 | bookings | `pnpm dev:web:bookings` | 3015 | Yes | Public booking pages and the `/studio` staff area; Playwright e2e |
 | hr | `pnpm -C apps/web/hr dev` (no root script) | 3016 | Yes | Scaffold, not deployed |
@@ -228,11 +228,9 @@ the drop must be a real directory you own. Export the same `POSTGRES_*` values i
 the terminal that runs Playwright as in the one that runs the API. Run it with `--project=signed-in`, and
 set `E2E_API_URL` (and `AUTH_API_URL`) when the API is not on :8000.
 
-The CAP publish journey (`apps/web/gaa-admin/e2e/cap-publish.signed-in.spec.ts`)
-also runs in the gaa-admin suite (the CAP desk there). It signs the seeded first
-superuser in through the API (`cap.setup.ts`); `prepare` seeds the `cap` approval
-policy (`scripts/seed_e2e_cap.py`). It needs the same `--project=signed-in` and
-`E2E_API_URL` settings.
+The gaa-admin CAP publish journey is retired with the portal's `/cap` pages
+(#2277). The CAP desk journeys are in `apps/web/cap/e2e/`. `prepare` still seeds
+the `cap` approval policy (`scripts/seed_e2e_cap.py`) for them.
 
 The passkey journey (`apps/web/auth/e2e/passkey.spec.ts`) uses Chromium's virtual
 authenticator (`tests/kit/virtual-authenticator.ts`), so it needs no real device and

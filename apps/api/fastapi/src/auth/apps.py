@@ -3,7 +3,7 @@
 Two scopes:
 
 - ``app`` (self-service, e.g. Events): described below.
-- ``staff`` (GAA Admin, Barrels admin, the CAP warning desk, Barrels HR): sessions come only from the auth.barrels.gd
+- ``staff`` (GMS Admin, Barrels admin, the CAP warning desk, Barrels HR): sessions come only from the auth.barrels.gd
   handoff, require an approved staff account, and mint ordinary staff tokens
   so existing staff routes keep working. "Join" asks for staff access; an
   administrator approves it.
@@ -269,7 +269,7 @@ def _apps() -> dict[str, AppDefinition]:
     # Staff apps: no sign-in methods of their own; access is staff approval.
     gaa_admin = AppDefinition(
         key="gaa-admin",
-        label="GAA Admin",
+        label="GMS Admin",
         url=auth_settings.GAA_ADMIN_APP_URL.rstrip("/"),
         self_signup=False,
         default_role="",
@@ -319,6 +319,22 @@ def _apps() -> dict[str, AppDefinition]:
         google_redirect_uri="",
         methods=frozenset(),
         client_secret=auth_settings.CAP_SSO_CLIENT_SECRET.get_secret_value(),
+        scope="staff",
+    )
+    # Operations picture desk (apps/web/ops, #3783). Staff scope on purpose: the
+    # organisation routes it reads (``/opspicture/org/picture``, ``/organisations/mine``)
+    # refuse an app-scoped token, and take the ordinary token a staff app gets. Who sees
+    # which picture is still decided by FastAPI on every call (organisation membership,
+    # the ``opspicture`` entitlement, ``opspicture.read``).
+    ops = AppDefinition(
+        key="ops",
+        label="Operations picture",
+        url=auth_settings.OPS_APP_URL.rstrip("/"),
+        self_signup=False,
+        default_role="",
+        google_redirect_uri="",
+        methods=frozenset(),
+        client_secret=auth_settings.OPS_SSO_CLIENT_SECRET.get_secret_value(),
         scope="staff",
     )
     hr = AppDefinition(
@@ -448,7 +464,7 @@ def _apps() -> dict[str, AppDefinition]:
             ),
             (
                 "gmsdash",
-                "GMS Dashboard",
+                "GMS Pro",
                 auth_settings.GMSDASH_APP_URL,
                 auth_settings.GMSDASH_SSO_CLIENT_SECRET.get_secret_value(),
             ),
@@ -473,6 +489,7 @@ def _apps() -> dict[str, AppDefinition]:
             gaa_admin,
             barrels_admin,
             cap_desk,
+            ops,
             hr,
             cms,
             ticketing,

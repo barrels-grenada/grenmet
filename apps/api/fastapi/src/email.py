@@ -56,6 +56,9 @@ IDEMPOTENCY_KEY_KINDS = frozenset({"notification-delivery", "outbound-email", "o
 resend.default_http_client = resend.RequestsClient(timeout=RESEND_TIMEOUT_SECONDS)
 # Other React Email renders; the card path passes a shorter timeout (email_layout).
 RENDER_TIMEOUT_SECONDS = 10.0
+#: Connect, write and pool limits for the render call; the read limit is the caller's
+#: ``timeout_seconds``.
+RENDER_CONNECT_TIMEOUT_SECONDS = 5.0
 
 #: Suffix for business mail: "<Business> via Barrels".
 VIA_SUFFIX = " via Barrels"
@@ -636,12 +639,18 @@ async def render_remote(
     url = f"{email_settings.EMAIL_RENDER_URL.rstrip('/')}/api/email/render"
     headers = {"x-email-render-secret": email_settings.EMAIL_RENDER_SECRET or ""}
 
-    async with httpx.AsyncClient() as client:
+    render_timeout = httpx.Timeout(
+        connect=min(RENDER_CONNECT_TIMEOUT_SECONDS, timeout_seconds),
+        read=timeout_seconds,
+        write=min(RENDER_CONNECT_TIMEOUT_SECONDS, timeout_seconds),
+        pool=min(RENDER_CONNECT_TIMEOUT_SECONDS, timeout_seconds),
+    )
+    async with httpx.AsyncClient(timeout=render_timeout) as client:
         response = await client.post(
             url,
             json={"template": template, "props": props},
             headers=headers,
-            timeout=timeout_seconds,
+            timeout=render_timeout,
         )
         response.raise_for_status()
 

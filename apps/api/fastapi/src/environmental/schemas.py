@@ -1,3 +1,4 @@
+import datetime as dt
 from typing import Literal
 
 from pydantic import Field
@@ -69,3 +70,52 @@ class MarineResponse(_EnvironmentResponse):
 class AirResponse(_EnvironmentResponse):
     latest: AirRow | None = None
     series: list[AirRow] = []
+
+
+class ClimateDay(BaseModel):
+    date: dt.date
+    precipitation_mm: float | None = Field(
+        default=None, description="Corrected precipitation, mm per day"
+    )
+    solar_kwh_m2: float | None = Field(
+        default=None,
+        description="All-sky surface shortwave downward irradiance, kWh/m2 per day",
+    )
+
+
+class ClimateDailyResponse(_EnvironmentResponse):
+    """NASA POWER daily series for one point, oldest day first."""
+
+    series: list[ClimateDay] = []
+
+
+class EarthquakeEvent(BaseModel):
+    id: str = Field(description="USGS event id")
+    time: UtcDateTime
+    magnitude: float
+    magnitude_type: str | None = None
+    place: str | None = Field(default=None, description="USGS place description")
+    lat: float
+    lon: float
+    depth_km: float | None = None
+    distance_km: float = Field(description="Distance from Grenada (12.1N 61.7W), km")
+    url: str | None = Field(default=None, description="USGS event page")
+    tsunami: bool = Field(
+        default=False, description="USGS tsunami flag; not a tsunami warning"
+    )
+
+
+class EarthquakesResponse(BaseModel):
+    """Recent earthquakes near Grenada, newest first. Never an official warning."""
+
+    # False when the fetch is switched off or nothing has been stored; clients
+    # must then show an unavailable state, never sample data.
+    available: bool
+    radius_km: float
+    min_magnitude: float
+    provenance: Provenance | None = None
+    attribution: str
+    # Always false: external data labelled "not a GMS product".
+    is_gms_product: Literal[False] = False
+    stale: bool = False
+    events: list[EarthquakeEvent] = []

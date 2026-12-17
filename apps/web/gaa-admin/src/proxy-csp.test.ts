@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 // The proxy reads production from the typed env module; switch it per call.
 const mode = vi.hoisted(() => ({ nodeEnv: "test" }));
 vi.mock("@/lib/env", () => ({
-  getCapDeskCutoverUrl: () => undefined,
+  getCapDeskUrl: () => "https://cap.test/desk",
   env: {
     get NODE_ENV() {
       return mode.nodeEnv;

@@ -26,6 +26,8 @@ logger = logging.getLogger(__name__)
 Handler = Callable[..., Awaitable[dict[str, Any]]]
 
 # Exponential backoff for FAILED-job retries: base * 2**(attempts-1), capped.
+#: Client-level timeout for the shared job client (httpx's implicit default was 5 s).
+JOB_CLIENT_TIMEOUT = httpx.Timeout(connect=5.0, read=5.0, write=5.0, pool=5.0)
 _RETRY_BASE_SECONDS = 10
 _RETRY_MAX_SECONDS = 3600
 
@@ -297,7 +299,7 @@ async def process_due_jobs(
     commits RUNNING before sending, so two overlapping runs never take the same job.
     """
     owns_client = http_client is None
-    client = http_client or httpx.AsyncClient()
+    client = http_client or httpx.AsyncClient(timeout=JOB_CLIENT_TIMEOUT)
     handled = 0
     # The worker cancels the whole batch at its job timeout: stop starting jobs early
     # enough that the last one can finish.

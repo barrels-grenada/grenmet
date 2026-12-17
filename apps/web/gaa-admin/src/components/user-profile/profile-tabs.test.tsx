@@ -18,7 +18,6 @@ const PROFILE = {
   employment: {},
   roster_preferences: {},
   leave: {},
-  approval_authority: {},
   audit: {},
 };
 

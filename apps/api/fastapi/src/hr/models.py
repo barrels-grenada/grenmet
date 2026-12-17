@@ -204,20 +204,3 @@ class LeaveCarryOver(Base):
     leave_type: Mapped[str] = mapped_column(String(50))
     days: Mapped[int] = mapped_column(default=0)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now)
-
-
-class ApprovalAuthority(Base):
-    __tablename__ = "approval_authority"
-    __table_args__ = {"schema": "hr"}
-
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("user.id", ondelete="CASCADE"), unique=True, index=True
-    )
-    can_approve_leave: Mapped[bool] = mapped_column(default=False)
-    can_approve_shift_swap: Mapped[bool] = mapped_column(default=False)
-    can_approve_timesheets: Mapped[bool] = mapped_column(default=False)
-    can_approve_absentee_reports: Mapped[bool] = mapped_column(default=False)
-    can_approve_parking: Mapped[bool] = mapped_column(default=False)
-    created_at: Mapped[datetime] = mapped_column(default=utc_now)
-    updated_at: Mapped[datetime] = mapped_column(default=utc_now)

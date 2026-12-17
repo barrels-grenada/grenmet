@@ -614,7 +614,7 @@ describe("nonce apps (admin, account, auth)", () => {
   const scriptSources = (policy: string) =>
     NONCE_SCRIPT.exec(policy)?.[1]?.split(" ") ?? [];
 
-  it("lists admin, account, auth, bookings, gaa-admin, gmsdash and hr in NONCE_APPS", () => {
+  it("lists admin, account, auth, bookings, gaa-admin, gmsdash, hr and ops in NONCE_APPS", () => {
     expect([...NONCE_APPS].sort()).toEqual([
       "account",
       "admin",
@@ -623,6 +623,7 @@ describe("nonce apps (admin, account, auth)", () => {
       "gaa-admin",
       "gmsdash",
       "hr",
+      "ops",
     ]);
   });
 
@@ -1305,6 +1306,7 @@ const HOSTS_BY_APP: Record<CspApp, AppHosts> = {
     ],
   },
   gmsdash: NO_HOSTS,
+  ops: NO_HOSTS,
 };
 
 describe("#2726 each app allows the hosts it uses and nothing broader", () => {

@@ -37,6 +37,7 @@ COPY apps/web/events/package.json apps/web/events/
 COPY apps/web/gaa-admin/package.json apps/web/gaa-admin/
 COPY apps/web/gms/package.json apps/web/gms/
 COPY apps/web/gmsdash/package.json apps/web/gmsdash/
+COPY apps/web/ops/package.json apps/web/ops/
 COPY apps/web/hr/package.json apps/web/hr/
 COPY apps/web/mbia/package.json apps/web/mbia/
 COPY apps/web/signal/package.json apps/web/signal/

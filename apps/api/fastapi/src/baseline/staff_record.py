@@ -58,12 +58,19 @@ def _audit_read(
 
 
 async def list_for_organisation(
-    session: AsyncSession, actor: User, organisation_id: str
+    session: AsyncSession,
+    actor: User,
+    organisation_id: str,
+    *,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[StaffSetup]:
     await service.require_setup_organisation(
         session, actor, organisation_id, key=READ_KEY
     )
-    rows = await service.list_staff(session, organisation_id)
+    rows = await service.list_staff(
+        session, organisation_id, limit=limit, offset=offset
+    )
     await audit_list_read(session, actor, organisation_id, count=len(rows))
     return rows
 

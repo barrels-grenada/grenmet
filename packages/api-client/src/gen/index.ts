@@ -180,6 +180,7 @@ export { aviationmetListBriefings } from "./clients/aviationmetListBriefings.js"
 export { aviationmetListSigmetCoordination } from "./clients/aviationmetListSigmetCoordination.js";
 export { aviationmetListTafs } from "./clients/aviationmetListTafs.js";
 export { aviationmetListWarnings } from "./clients/aviationmetListWarnings.js";
+export { aviationmetNextTafWindow } from "./clients/aviationmetNextTafWindow.js";
 export { aviationmetUpdateTaf } from "./clients/aviationmetUpdateTaf.js";
 export { aviationmetUpdateWarning } from "./clients/aviationmetUpdateWarning.js";
 export { billingCreateAppSubscriptionCheckout } from "./clients/billingCreateAppSubscriptionCheckout.js";
@@ -2007,6 +2008,12 @@ export {
   aviationmetListWarningsQueryOptions,
   useAviationmetListWarnings,
 } from "./hooks/useAviationmetListWarnings.js";
+export type { AviationmetNextTafWindowQueryKey } from "./hooks/useAviationmetNextTafWindow.js";
+export {
+  aviationmetNextTafWindowQueryKey,
+  aviationmetNextTafWindowQueryOptions,
+  useAviationmetNextTafWindow,
+} from "./hooks/useAviationmetNextTafWindow.js";
 export {
   aviationmetUpdateTafMutationKey,
   aviationmetUpdateTafMutationOptions,
@@ -8788,6 +8795,7 @@ export type { TafForecast } from "./models/TafForecast.js";
 export type { TafGroup } from "./models/TafGroup.js";
 export type { TafMessageType } from "./models/TafMessageType.js";
 export { tafMessageType } from "./models/TafMessageType.js";
+export type { TafNextWindow } from "./models/TafNextWindow.js";
 export type { TafPage } from "./models/TafPage.js";
 export type { TafPublic } from "./models/TafPublic.js";
 export type { TafStatus } from "./models/TafStatus.js";
@@ -11151,6 +11159,18 @@ export {
   aviationmetListWarningsStatus404Schema,
   aviationmetListWarningsStatus422Schema,
 } from "./zod/aviationmetListWarningsSchema.js";
+export {
+  aviationmetNextTafWindowErrorSchema,
+  aviationmetNextTafWindowHeadersSchema,
+  aviationmetNextTafWindowHeaderXBarrelsOrganisationSchema,
+  aviationmetNextTafWindowResponseSchema,
+  aviationmetNextTafWindowStatus200Schema,
+  aviationmetNextTafWindowStatus400Schema,
+  aviationmetNextTafWindowStatus401Schema,
+  aviationmetNextTafWindowStatus403Schema,
+  aviationmetNextTafWindowStatus404Schema,
+  aviationmetNextTafWindowStatus422Schema,
+} from "./zod/aviationmetNextTafWindowSchema.js";
 export {
   aviationmetUpdateTafBodySchema,
   aviationmetUpdateTafErrorSchema,
@@ -22791,6 +22811,7 @@ export { tafCreateSchema } from "./zod/tafCreateSchema.js";
 export { tafForecastSchema } from "./zod/tafForecastSchema.js";
 export { tafGroupSchema } from "./zod/tafGroupSchema.js";
 export { tafMessageTypeSchema } from "./zod/tafMessageTypeSchema.js";
+export { tafNextWindowSchema } from "./zod/tafNextWindowSchema.js";
 export { tafPageSchema } from "./zod/tafPageSchema.js";
 export { tafPublicSchema } from "./zod/tafPublicSchema.js";
 export { tafStatusSchema } from "./zod/tafStatusSchema.js";

@@ -1711,6 +1711,7 @@ export type { TafForecast } from "./TafForecast.js";
 export type { TafGroup } from "./TafGroup.js";
 export type { TafMessageType } from "./TafMessageType.js";
 export { tafMessageType } from "./TafMessageType.js";
+export type { TafNextWindow } from "./TafNextWindow.js";
 export type { TafPage } from "./TafPage.js";
 export type { TafPublic } from "./TafPublic.js";
 export type { TafStatus } from "./TafStatus.js";

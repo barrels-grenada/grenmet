@@ -2051,6 +2051,18 @@ export {
   aviationmetListWarningsStatus422Schema,
 } from "./aviationmetListWarningsSchema.js";
 export {
+  aviationmetNextTafWindowErrorSchema,
+  aviationmetNextTafWindowHeadersSchema,
+  aviationmetNextTafWindowHeaderXBarrelsOrganisationSchema,
+  aviationmetNextTafWindowResponseSchema,
+  aviationmetNextTafWindowStatus200Schema,
+  aviationmetNextTafWindowStatus400Schema,
+  aviationmetNextTafWindowStatus401Schema,
+  aviationmetNextTafWindowStatus403Schema,
+  aviationmetNextTafWindowStatus404Schema,
+  aviationmetNextTafWindowStatus422Schema,
+} from "./aviationmetNextTafWindowSchema.js";
+export {
   aviationmetUpdateTafBodySchema,
   aviationmetUpdateTafErrorSchema,
   aviationmetUpdateTafHeadersSchema,
@@ -13690,6 +13702,7 @@ export { tafCreateSchema } from "./tafCreateSchema.js";
 export { tafForecastSchema } from "./tafForecastSchema.js";
 export { tafGroupSchema } from "./tafGroupSchema.js";
 export { tafMessageTypeSchema } from "./tafMessageTypeSchema.js";
+export { tafNextWindowSchema } from "./tafNextWindowSchema.js";
 export { tafPageSchema } from "./tafPageSchema.js";
 export { tafPublicSchema } from "./tafPublicSchema.js";
 export { tafStatusSchema } from "./tafStatusSchema.js";

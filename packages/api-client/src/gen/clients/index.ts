@@ -167,6 +167,7 @@ export { aviationmetListBriefings } from "./aviationmetListBriefings.js";
 export { aviationmetListSigmetCoordination } from "./aviationmetListSigmetCoordination.js";
 export { aviationmetListTafs } from "./aviationmetListTafs.js";
 export { aviationmetListWarnings } from "./aviationmetListWarnings.js";
+export { aviationmetNextTafWindow } from "./aviationmetNextTafWindow.js";
 export { aviationmetUpdateTaf } from "./aviationmetUpdateTaf.js";
 export { aviationmetUpdateWarning } from "./aviationmetUpdateWarning.js";
 export { billingCreateAppSubscriptionCheckout } from "./billingCreateAppSubscriptionCheckout.js";

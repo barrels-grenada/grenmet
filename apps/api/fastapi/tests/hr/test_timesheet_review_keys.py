@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope, User
 from src.auth.permissions import DEFAULT_ROLES, TIMESHEET_REVIEW_SPLIT_KEYS
-from src.exceptions import AuthorizationError
+from src.exceptions import AppException, AuthorizationError
 from src.hr.attendance import punch_service
 from src.hr.timesheet.models import SubmissionMode
 from src.hr.timesheet.service import submit_timesheet
@@ -16,6 +16,7 @@ from src.hr.workflow.models import (
     WorkflowAction,
     WorkflowInstance,
     WorkflowStatus,
+    WorkflowStepInstance,
     WorkflowType,
 )
 from src.hr.workflow.schemas import (
@@ -298,3 +299,101 @@ def _dept() -> str:
     from tests.hr.test_clock_in import DEPT
 
     return DEPT
+
+
+@pytest.mark.parametrize("entity_type", ["attendance", "attendance_correction"])
+@pytest.mark.parametrize(
+    "action",
+    [WorkflowAction.REJECT, WorkflowAction.RETURN, WorkflowAction.CANCEL],
+)
+async def test_attendance_reviews_need_the_same_keys_as_timesheets(
+    db_async: AsyncSession, entity_type: str, action: WorkflowAction
+) -> None:
+    dept_id = f"dept_attkey_{entity_type}_{action.value.lower()}"
+    instance, supervisor = await _submitted_instance(
+        db_async, dept_id, "timesheet.approve"
+    )
+    instance.entity_type = entity_type
+    await db_async.commit()
+    with pytest.raises(AuthorizationError):
+        await workflow_service.apply_workflow_action(
+            session=db_async,
+            current_user=supervisor,
+            workflow_instance_id=instance.id,
+            action_in=WorkflowActionRequest(action=action, comments="no"),
+        )
+    await db_async.refresh(instance)
+    assert instance.status == WorkflowStatus.PENDING
+
+
+@pytest.mark.parametrize("entity_type", ["attendance", "attendance_correction"])
+async def test_attendance_review_key_holder_passes_the_key_gate(
+    db_async: AsyncSession, entity_type: str
+) -> None:
+    # The holder is past the key check: the failure is the finalizer finding no real
+    # attendance record behind this stand-in instance, not an authorization error.
+    instance, supervisor = await _submitted_instance(
+        db_async, f"dept_attkey_ok_{entity_type}", "timesheet.review.reject"
+    )
+    instance.entity_type = entity_type
+    await db_async.commit()
+    with pytest.raises(AppException, match=r"does not match|not found"):
+        await workflow_service.apply_workflow_action(
+            session=db_async,
+            current_user=supervisor,
+            workflow_instance_id=instance.id,
+            action_in=WorkflowActionRequest(
+                action=WorkflowAction.REJECT, comments="no"
+            ),
+        )
+
+
+async def test_a_named_user_cannot_use_the_exception_on_a_parallel_role_step(
+    db_async: AsyncSession,
+) -> None:
+    instance, named = await _submitted_instance(
+        db_async, "dept_tskey_parallel", named_user=True
+    )
+    role, _ = await make_role_with_permission(
+        db_async, "workflow.instance.action", "workflow.instance.view"
+    )
+    await assign_role(db_async, user=named, role=role, scope=RoleAssignmentScope.ALL)
+    steps = list(
+        await db_async.scalars(
+            select(WorkflowStepInstance).where(
+                WorkflowStepInstance.workflow_instance_id == instance.id
+            )
+        )
+    )
+    named_step = steps[0]
+    assert named_step.required_user_id == named.id
+    role_step = WorkflowStepInstance(
+        workflow_instance_id=instance.id,
+        step_order=named_step.step_order,
+        required_role_id=role.id,
+        required_scope=RoleAssignmentScope.ALL,
+        is_required=True,
+    )
+    db_async.add(role_step)
+    await db_async.commit()
+    with pytest.raises(AuthorizationError):
+        await workflow_service.apply_workflow_action(
+            session=db_async,
+            current_user=named,
+            workflow_instance_id=instance.id,
+            action_in=WorkflowActionRequest(
+                step_id=role_step.id, action=WorkflowAction.REJECT, comments="no"
+            ),
+        )
+    await db_async.refresh(instance)
+    assert instance.status == WorkflowStatus.PENDING
+    await workflow_service.apply_workflow_action(
+        session=db_async,
+        current_user=named,
+        workflow_instance_id=instance.id,
+        action_in=WorkflowActionRequest(
+            step_id=named_step.id, action=WorkflowAction.REJECT, comments="no"
+        ),
+    )
+    await db_async.refresh(instance)
+    assert instance.status == WorkflowStatus.REJECTED

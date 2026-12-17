@@ -3464,7 +3464,7 @@ so transferring an employee does not grant the new department access to old
 records. Employees retain access to their own records, and explicitly named
 reviewers retain access to the current workflow; approvals still require
 `timesheet.approve`, rejecting needs `timesheet.review.reject` and returning `timesheet.review.return`
-(#3424, D5; cancel stays the requester's own action), all with the workflow's stage rules.
+(#3424, D5; cancelling a review finalizes it as a rejection and needs `timesheet.review.reject`; attendance and attendance-correction reviews follow the same keys; a reviewer named on the step being acted on needs none), all with the workflow's stage rules.
 
 Returned leave, absentee, exchange, daily status and parking forms become editable
 drafts while their workflow remains `RETURNED`. Resubmission uses the form's

@@ -86,23 +86,6 @@ ROLE_DESCRIPTION = (
 )
 
 
-def _policy_grades(connection: sa.Connection) -> list[str]:
-    """Every grade id that any product kind lets author today."""
-    saved = connection.execute(
-        sa.text("SELECT kind, grade_ids FROM product_access_policy")
-    ).all()
-    grades: set[str] = set()
-    for kind, grade_ids in saved:
-        # A row for a kind that no longer exists decides nothing.
-        if kind in PRODUCT_KINDS:
-            grades.update(
-                json.loads(grade_ids) if isinstance(grade_ids, str) else grade_ids
-            )
-    if not set(PRODUCT_KINDS) <= {kind for kind, _ in saved}:
-        grades.update(DEFAULT_GRADES)
-    return sorted(grades)
-
-
 def upgrade() -> None:
     connection = op.get_bind()
     for key, description in NEW_KEYS:
@@ -159,70 +142,74 @@ def upgrade() -> None:
             """
         ).bindparams(sa.bindparam("keys", [key for key, _ in NEW_KEYS]))
     )
-    grades = _policy_grades(connection)
+    saved = connection.execute(
+        sa.text("SELECT kind, grade_ids FROM product_access_policy")
+    ).all()
+    grade_set: set[str] = set()
+    for kind, grade_ids in saved:
+        # A row for a kind that no longer exists decides nothing.
+        if kind in PRODUCT_KINDS:
+            grade_set.update(
+                json.loads(grade_ids) if isinstance(grade_ids, str) else grade_ids
+            )
+    if not set(PRODUCT_KINDS) <= {kind for kind, _ in saved}:
+        grade_set.update(DEFAULT_GRADES)
+    grades = sorted(grade_set)
     if not grades:
         return
     today = datetime.now(ZoneInfo("America/Grenada")).date()
-    # The same rule as ``product_access.allowed_kinds`` for a non-superuser.
-    params = {
-        "name": ROLE_NAME,
-        "departments": list(GMS_DEPARTMENT_IDS),
-        "grades": grades,
-        "today": today,
-    }
-    connection.execute(
-        sa.text(
-            """
-            CREATE TEMPORARY TABLE wx_authors ON COMMIT DROP AS
-            SELECT DISTINCT employment.user_id, employment.organisation_id
-            FROM hr.employment_record AS employment
-            JOIN "user" AS account ON account.id = employment.user_id
-            JOIN staff_credential AS credential ON credential.user_id = account.id
-            JOIN hr.grade AS grade ON grade.id = employment.grade_id
-                AND grade.department_id = employment.department_id
-            WHERE account.is_active
-                AND NOT account.registration_pending
-                AND NOT account.is_superuser
-                AND credential.revoked_at IS NULL
-                AND employment.status = 'ACTIVE'
-                AND (employment.end_date IS NULL OR employment.end_date >= :today)
-                AND employment.department_id = ANY(:departments)
-                AND grade.is_active
-                AND grade.id = ANY(:grades)
-            """
-        ),
-        params,
+    changes = json.dumps(
+        [
+            {"field": "role", "old": None, "new": ROLE_NAME, "sensitive": False},
+            {"field": "scope", "old": None, "new": "ALL", "sensitive": False},
+        ]
     )
-    connection.execute(
+    # One statement: the people who may author today (the rule of
+    # ``product_access.allowed_kinds`` for a non-superuser) get the plain link and an
+    # organisation-wide assignment, and each new assignment is audited by the system.
+    op.execute(
         sa.text(
             """
-            INSERT INTO user_role (user_id, role_id)
-            SELECT qualifier.user_id, role.id
-            FROM wx_authors AS qualifier
-            JOIN role ON role.name = :name
-            ON CONFLICT DO NOTHING
-            """
-        ),
-        {"name": ROLE_NAME},
-    )
-    # One audit row per grant, written by the system (no actor), like the daily jobs.
-    connection.execute(
-        sa.text(
-            """
-            WITH inserted AS (
+            WITH authors AS (
+                SELECT DISTINCT employment.user_id, employment.organisation_id
+                FROM hr.employment_record AS employment
+                JOIN "user" AS account ON account.id = employment.user_id
+                JOIN staff_credential AS credential
+                    ON credential.user_id = account.id
+                JOIN hr.grade AS grade ON grade.id = employment.grade_id
+                    AND grade.department_id = employment.department_id
+                WHERE account.is_active
+                    AND NOT account.registration_pending
+                    AND NOT account.is_superuser
+                    AND credential.revoked_at IS NULL
+                    AND employment.status = 'ACTIVE'
+                    AND (employment.end_date IS NULL OR employment.end_date >= :today)
+                    AND employment.department_id = ANY(:departments)
+                    AND grade.is_active
+                    AND grade.id = ANY(:grades)
+            ),
+            links AS (
+                INSERT INTO user_role (user_id, role_id)
+                SELECT authors.user_id, role.id
+                FROM authors
+                JOIN role ON role.name = :name
+                ON CONFLICT DO NOTHING
+                RETURNING user_id
+            ),
+            inserted AS (
                 INSERT INTO user_role_assignment (
                     id, organisation_id, user_id, role_id, scope,
                     effective_from, created_at, updated_at
                 )
-                SELECT gen_random_uuid(), qualifier.organisation_id,
-                    qualifier.user_id, role.id, 'ALL', NOW(), NOW(), NOW()
-                FROM wx_authors AS qualifier
+                SELECT gen_random_uuid(), authors.organisation_id,
+                    authors.user_id, role.id, 'ALL', NOW(), NOW(), NOW()
+                FROM authors
                 JOIN role ON role.name = :name
                 WHERE NOT EXISTS (
                     SELECT 1 FROM user_role_assignment AS held
-                    WHERE held.user_id = qualifier.user_id
+                    WHERE held.user_id = authors.user_id
                         AND held.role_id = role.id
-                        AND held.organisation_id = qualifier.organisation_id
+                        AND held.organisation_id = authors.organisation_id
                 )
                 RETURNING id, user_id, organisation_id
             )
@@ -236,23 +223,14 @@ def upgrade() -> None:
                 CAST(:changes AS json), NOW()
             FROM inserted
             """
-        ),
-        {
-            "name": ROLE_NAME,
-            "changes": json.dumps(
-                [
-                    {
-                        "field": "role",
-                        "old": None,
-                        "new": ROLE_NAME,
-                        "sensitive": False,
-                    },
-                    {"field": "scope", "old": None, "new": "ALL", "sensitive": False},
-                ]
-            ),
-        },
+        ).bindparams(
+            sa.bindparam("name", ROLE_NAME),
+            sa.bindparam("departments", list(GMS_DEPARTMENT_IDS)),
+            sa.bindparam("grades", grades),
+            sa.bindparam("today", today),
+            sa.bindparam("changes", changes),
+        )
     )
-    connection.execute(sa.text("DROP TABLE wx_authors"))
 
 
 def downgrade() -> None:

@@ -10,9 +10,11 @@ import {
   redeemPasskeyStepUp,
   sessionAccessToken,
 } from "@/lib/passkey-step-up";
-import type {
-  PasskeyRedeemResult,
-  PasskeyStartResult,
+import {
+  isPasskeyStepUpAction,
+  type PasskeyRedeemResult,
+  type PasskeyStartResult,
+  type PasskeyStepUpAction,
 } from "@/lib/passkey-step-up-shared";
 import { reportError } from "@/lib/report-error";
 
@@ -26,13 +28,19 @@ const SERVER_ERROR = 500;
  * never sent to a server) for the browser to open. The refused action is never
  * repeated here.
  */
-export async function startPasskeyStepUpAction(): Promise<PasskeyStartResult> {
+export async function startPasskeyStepUpAction(
+  action: PasskeyStepUpAction
+): Promise<PasskeyStartResult> {
+  // A client can name any string: only the two keys this app asks for go on.
+  if (!isPasskeyStepUpAction(action)) {
+    return { outcome: "failed" };
+  }
   const accessToken = await sessionAccessToken();
   if (!accessToken) {
     return { outcome: "failed" };
   }
   try {
-    const created = await createPasskeyStepUpRequest(accessToken);
+    const created = await createPasskeyStepUpRequest(accessToken, action);
     const url = authPageUrl(created.auth_url, created.request_id);
     if (!url) {
       return { outcome: "failed" };

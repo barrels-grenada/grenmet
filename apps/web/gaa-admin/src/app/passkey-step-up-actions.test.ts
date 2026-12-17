@@ -38,7 +38,7 @@ describe("startPasskeyStepUpAction", () => {
       request_id: "req-1",
     });
     api.authPageUrl.mockReturnValue("https://auth.test/step-up#request=req-1");
-    expect(await startPasskeyStepUpAction()).toEqual({
+    expect(await startPasskeyStepUpAction("view_pay")).toEqual({
       outcome: "redirect",
       url: "https://auth.test/step-up#request=req-1",
     });
@@ -49,20 +49,43 @@ describe("startPasskeyStepUpAction", () => {
     );
   });
 
+  it("asks the API for the action the caller named, so the auth page words the right thing", async () => {
+    api.createPasskeyStepUpRequest.mockResolvedValue({
+      auth_url: "https://auth.test/step-up",
+      request_id: "req-1",
+    });
+    api.authPageUrl.mockReturnValue("https://auth.test/step-up#request=req-1");
+    await startPasskeyStepUpAction("other_admin");
+    expect(api.createPasskeyStepUpRequest).toHaveBeenCalledWith(
+      "tok-1",
+      "other_admin"
+    );
+  });
+
+  it("refuses an action key it does not offer, without calling the API", async () => {
+    const result = await startPasskeyStepUpAction(
+      "move_money" as unknown as "view_pay"
+    );
+    expect(result).toEqual({ outcome: "failed" });
+    expect(api.createPasskeyStepUpRequest).not.toHaveBeenCalled();
+  });
+
   it("does not leave for an address outside the auth site, and sets no cookie", async () => {
     api.createPasskeyStepUpRequest.mockResolvedValue({
       auth_url: "https://evil.test/step-up",
       request_id: "req-1",
     });
     api.authPageUrl.mockReturnValue(null);
-    expect(await startPasskeyStepUpAction()).toEqual({ outcome: "failed" });
+    expect(await startPasskeyStepUpAction("view_pay")).toEqual({
+      outcome: "failed",
+    });
     expect(jar.set).not.toHaveBeenCalled();
   });
 
   it("says a passkey is unavailable when the API refuses (403, or the flag is off)", async () => {
     for (const status of [403, 404]) {
       api.createPasskeyStepUpRequest.mockRejectedValue(apiError(status));
-      expect(await startPasskeyStepUpAction()).toEqual({
+      expect(await startPasskeyStepUpAction("view_pay")).toEqual({
         outcome: "unavailable",
       });
     }
@@ -71,13 +94,17 @@ describe("startPasskeyStepUpAction", () => {
 
   it("reports a server fault and shows the generic failure", async () => {
     api.createPasskeyStepUpRequest.mockRejectedValue(apiError(500));
-    expect(await startPasskeyStepUpAction()).toEqual({ outcome: "failed" });
+    expect(await startPasskeyStepUpAction("view_pay")).toEqual({
+      outcome: "failed",
+    });
     expect(report.reportError).toHaveBeenCalledOnce();
   });
 
   it("fails without calling the API when the session has ended", async () => {
     api.sessionAccessToken.mockResolvedValue(null);
-    expect(await startPasskeyStepUpAction()).toEqual({ outcome: "failed" });
+    expect(await startPasskeyStepUpAction("view_pay")).toEqual({
+      outcome: "failed",
+    });
     expect(api.createPasskeyStepUpRequest).not.toHaveBeenCalled();
   });
 });

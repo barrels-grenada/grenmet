@@ -5,6 +5,7 @@ import {
   stepUpRequestCreatedSchema,
 } from "@barrelsgd/api-client";
 import { getAuthConfig } from "@/lib/auth-config";
+import type { PasskeyStepUpAction } from "@/lib/passkey-step-up-shared";
 import {
   authApiFetch,
   exchangeSessionForAccessToken,
@@ -17,9 +18,6 @@ import {
  * session, the auth site runs the passkey ceremony, and the session redeems the
  * request once. Nothing about the ceremony passes through this app.
  */
-
-/** The action key sent with the request; the auth page words it ("See the whole organisation's pay"). */
-export const PASSKEY_STEP_UP_ACTION = "view_pay";
 
 /** `__Host-`: Secure, path /, no Domain, so no sibling host can set or shadow it. */
 export const PASSKEY_REQUEST_COOKIE = "__Host-gaa_admin_passkey_step_up";
@@ -39,14 +37,17 @@ export async function sessionAccessToken(): Promise<string | null> {
 }
 
 /** Asks for a passkey step-up of this session (`POST /auth/passkeys/step-up/requests`). */
-export function createPasskeyStepUpRequest(accessToken: string) {
+export function createPasskeyStepUpRequest(
+  accessToken: string,
+  action: PasskeyStepUpAction
+) {
   return authApiFetch(
     "/auth/passkeys/step-up/requests",
     stepUpRequestCreatedSchema,
     {
       accessToken,
       method: "POST",
-      body: { action: PASSKEY_STEP_UP_ACTION },
+      body: { action },
     }
   );
 }

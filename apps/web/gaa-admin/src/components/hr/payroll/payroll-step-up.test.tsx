@@ -48,6 +48,23 @@ describe("PayrollStepUpForm passkey button", () => {
     );
   });
 
+  it("asks for the pay action by default and the access action when the caller says so", async () => {
+    vi.mocked(startPasskeyStepUpAction).mockResolvedValue({
+      outcome: "unavailable",
+    });
+    const { unmount } = render(<PayrollStepUpForm />);
+    fireEvent.click(screen.getByRole("button", { name: "Use your passkey" }));
+    await waitFor(() =>
+      expect(startPasskeyStepUpAction).toHaveBeenLastCalledWith("view_pay")
+    );
+    unmount();
+    render(<PayrollStepUpForm action="other_admin" />);
+    fireEvent.click(screen.getByRole("button", { name: "Use your passkey" }));
+    await waitFor(() =>
+      expect(startPasskeyStepUpAction).toHaveBeenLastCalledWith("other_admin")
+    );
+  });
+
   it("says a passkey is unavailable and leaves no return note", async () => {
     vi.mocked(startPasskeyStepUpAction).mockResolvedValue({
       outcome: "unavailable",

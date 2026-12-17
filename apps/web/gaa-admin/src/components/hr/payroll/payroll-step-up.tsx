@@ -9,6 +9,7 @@ import { startPasskeyStepUpAction } from "@/app/passkey-step-up-actions";
 import {
   PASSKEY_MESSAGES,
   PASSKEY_PENDING_KEY,
+  type PasskeyStepUpAction,
 } from "@/lib/passkey-step-up-shared";
 import { reportError } from "@/lib/report-error";
 
@@ -48,7 +49,14 @@ function problemFor(error: unknown): string {
  * it, the screen reads again (`router.refresh`) or `onVerified` runs, and the
  * refused action is never repeated for the person.
  */
-export function PayrollStepUpForm({ onVerified }: { onVerified?: () => void }) {
+export function PayrollStepUpForm({
+  action = "view_pay",
+  onVerified,
+}: {
+  /** What a passkey approves: pay reads by default; the retry prompt says `other_admin`. */
+  action?: PasskeyStepUpAction;
+  onVerified?: () => void;
+}) {
   const router = useRouter();
   const inputId = useId();
   const [busy, setBusy] = useState(false);
@@ -63,7 +71,7 @@ export function PayrollStepUpForm({ onVerified }: { onVerified?: () => void }) {
     const back = `${window.location.pathname}${window.location.search}`;
     window.sessionStorage.setItem(PASSKEY_PENDING_KEY, back);
     try {
-      const started = await startPasskeyStepUpAction();
+      const started = await startPasskeyStepUpAction(action);
       if (started.outcome === "redirect") {
         window.location.assign(started.url);
         return;

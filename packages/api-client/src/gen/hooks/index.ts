@@ -894,6 +894,12 @@ export {
   aviationmetListWarningsQueryOptions,
   useAviationmetListWarnings,
 } from "./useAviationmetListWarnings.js";
+export type { AviationmetNextTafWindowQueryKey } from "./useAviationmetNextTafWindow.js";
+export {
+  aviationmetNextTafWindowQueryKey,
+  aviationmetNextTafWindowQueryOptions,
+  useAviationmetNextTafWindow,
+} from "./useAviationmetNextTafWindow.js";
 export {
   aviationmetUpdateTafMutationKey,
   aviationmetUpdateTafMutationOptions,
@@ -1561,6 +1567,12 @@ export {
   capGetAlertByIdentifierQueryOptions,
   useCapGetAlertByIdentifier,
 } from "./useCapGetAlertByIdentifier.js";
+export type { CapGetAlertDeliveryQueryKey } from "./useCapGetAlertDelivery.js";
+export {
+  capGetAlertDeliveryQueryKey,
+  capGetAlertDeliveryQueryOptions,
+  useCapGetAlertDelivery,
+} from "./useCapGetAlertDelivery.js";
 export type { CapGetAlertDisseminationQueryKey } from "./useCapGetAlertDissemination.js";
 export {
   capGetAlertDisseminationQueryKey,
@@ -2133,6 +2145,12 @@ export {
   environmentGetMarineQueryOptions,
   useEnvironmentGetMarine,
 } from "./useEnvironmentGetMarine.js";
+export type { EnvironmentGetSpaceWeatherQueryKey } from "./useEnvironmentGetSpaceWeather.js";
+export {
+  environmentGetSpaceWeatherQueryKey,
+  environmentGetSpaceWeatherQueryOptions,
+  useEnvironmentGetSpaceWeather,
+} from "./useEnvironmentGetSpaceWeather.js";
 export {
   eregisterAcceptRegisterObservationMutationKey,
   eregisterAcceptRegisterObservationMutationOptions,
@@ -2169,6 +2187,12 @@ export {
   eregisterExportRegisterObservationsQueryOptions,
   useEregisterExportRegisterObservations,
 } from "./useEregisterExportRegisterObservations.js";
+export type { EregisterGetMissingHoursQueryKey } from "./useEregisterGetMissingHours.js";
+export {
+  eregisterGetMissingHoursQueryKey,
+  eregisterGetMissingHoursQueryOptions,
+  useEregisterGetMissingHours,
+} from "./useEregisterGetMissingHours.js";
 export type { EregisterGetQmsMetricsQueryKey } from "./useEregisterGetQmsMetrics.js";
 export {
   eregisterGetQmsMetricsQueryKey,
@@ -2261,6 +2285,11 @@ export {
   eregisterPutStationSettingsMutationOptions,
   useEregisterPutStationSettings,
 } from "./useEregisterPutStationSettings.js";
+export {
+  eregisterRecoverMissingHourMutationKey,
+  eregisterRecoverMissingHourMutationOptions,
+  useEregisterRecoverMissingHour,
+} from "./useEregisterRecoverMissingHour.js";
 export {
   eregisterRejectRegisterObservationMutationKey,
   eregisterRejectRegisterObservationMutationOptions,

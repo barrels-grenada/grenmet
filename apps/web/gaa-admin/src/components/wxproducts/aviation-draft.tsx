@@ -16,6 +16,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@barrelsgd/ui/components/ui/tabs";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useState } from "react";
+import { useEregisterCan } from "@/components/wxproducts/eregister-access";
 import { SectionCard } from "@/components/wxproducts/eregister-ui";
 import { ProductDiscardDialog } from "@/components/wxproducts/product-discard-dialog";
 
@@ -96,6 +97,7 @@ function CodingFindings({ issues }: { issues: AviationIssue[] | null }) {
 }
 
 export function AviationDraft() {
+  const can = useEregisterCan();
   const [kind, setKind] = useState<AviationKind>("METAR");
   const [station, setStation] = useState("TGPY");
   const [form, setForm] = useState(EMPTY);
@@ -423,7 +425,9 @@ export function AviationDraft() {
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
-                disabled={!form.message.trim()}
+                disabled={
+                  !(form.message.trim() && can("wxproducts.products.draft"))
+                }
                 onClick={save}
                 type="button"
               >

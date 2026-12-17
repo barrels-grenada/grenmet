@@ -13,12 +13,21 @@ interface RiskLadderProps<T extends string> {
   value: T;
 }
 
-function stepTextColor(selected: boolean, option: string): string {
+function stepTextColor(
+  selected: boolean,
+  option: string,
+  colored: boolean | undefined
+): string {
   if (!selected) {
     return "var(--gm-text-secondary)";
   }
-  // Yellow (Moderate) and orange (Severe) fills need dark text for contrast.
-  return option === "Moderate" || option === "Severe"
+  // Only the severity ladder is coloured; the others fill with navy.
+  if (!colored) {
+    return "var(--gm-text-inverse)";
+  }
+  // Yellow (Moderate), orange (Severe) and grey (Unknown) fills need dark text
+  // for contrast (#3190).
+  return option === "Moderate" || option === "Severe" || option === "Unknown"
     ? "var(--gm-text-primary)"
     : "var(--gm-text-inverse)";
 }
@@ -79,7 +88,7 @@ export function RiskLadder<T extends string>({
               ) : null}
               <span
                 className="relative z-10"
-                style={{ color: stepTextColor(selected, option) }}
+                style={{ color: stepTextColor(selected, option, colored) }}
               >
                 {option}
               </span>

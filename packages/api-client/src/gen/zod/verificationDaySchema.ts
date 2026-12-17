@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { rainOutcomeSchema } from "./rainOutcomeSchema.js";
+import { referenceDaySchema } from "./referenceDaySchema.js";
 
 /**
  * VerificationDay
@@ -58,4 +59,8 @@ export const verificationDaySchema = z.object({
    */
   min_abs_error_c: z.union([z.number(), z.null().nullable()]),
   rain_outcome: z.union([rainOutcomeSchema, z.null().nullable()]),
+  reference: z.union([referenceDaySchema, z.null().nullable()]).optional(),
+  ecmwf_reference: z
+    .union([referenceDaySchema, z.null().nullable()])
+    .optional(),
 });

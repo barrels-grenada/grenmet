@@ -14,6 +14,7 @@ import { notificationsUpdateNotificationSetting } from "../clients/notifications
 import type { ApiError } from "../models/ApiError.js";
 import type { NotificationSettingPublic } from "../models/NotificationSettingPublic.js";
 import type { NotificationSettingUpdate } from "../models/NotificationSettingUpdate.js";
+import type { SnoozeRefusalBody } from "../models/SnoozeRefusalBody.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type NotificationsUpdateNotificationSettingOptions = {
@@ -44,7 +45,12 @@ export function notificationsUpdateNotificationSettingMutationOptions<
   return mutationOptions<
     NotificationSettingPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | SnoozeRefusalBody
+      | ValidationErrorResponse
     >,
     NotificationsUpdateNotificationSettingOptions,
     TContext
@@ -72,7 +78,12 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
     mutation?: UseMutationOptions<
       NotificationSettingPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | SnoozeRefusalBody
+        | ValidationErrorResponse
       >,
       NotificationsUpdateNotificationSettingOptions,
       TContext
@@ -102,7 +113,12 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
   ) as UseMutationOptions<
     NotificationSettingPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | SnoozeRefusalBody
+      | ValidationErrorResponse
     >,
     NotificationsUpdateNotificationSettingOptions,
     TContext
@@ -111,7 +127,12 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
   return useMutation<
     NotificationSettingPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | SnoozeRefusalBody
+      | ValidationErrorResponse
     >,
     NotificationsUpdateNotificationSettingOptions,
     TContext
@@ -125,7 +146,12 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
   ) as UseMutationResult<
     NotificationSettingPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | SnoozeRefusalBody
+      | ValidationErrorResponse
     >,
     NotificationsUpdateNotificationSettingOptions,
     TContext

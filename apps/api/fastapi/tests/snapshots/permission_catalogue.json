@@ -1152,6 +1152,22 @@
       "audit_reads": false,
       "description": "Mark every observation of a station day as reviewed at once"
     },
+    "eregister.missing_hours.read": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read which hours of a station are recorded, sent, late or missing"
+    },
+    "eregister.missing_hours.recover": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Check a missing hour of a station and queue its accepted SYNOP for WIS2"
+    },
     "eregister.observations.accept": {
       "binding": "global",
       "entitlement": "eregister",
@@ -1904,6 +1920,22 @@
       "audit_reads": false,
       "description": "Send a test copy of the GMS climate newsletter to one confirmed address"
     },
+    "nhc.points.sample": {
+      "binding": "global",
+      "entitlement": "nhc",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Queue nearest-cell sampling of an NHC grid at a point (product access to a tropical or marine kind is also needed)"
+    },
+    "nhc.pulls.create": {
+      "binding": "global",
+      "entitlement": "nhc",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Queue an on-demand pull of the latest NHC guidance (product access to a tropical or marine kind is also needed)"
+    },
     "notifications.manage": {
       "binding": "global",
       "entitlement": "notifications",
@@ -1911,6 +1943,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Configure organisation notifications: on/off, recipients, wording, timings"
+    },
+    "opslog.entries.edit": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Operations log: edit your own entries under the log's rule (split from write, #3424)"
     },
     "opslog.entries.private": {
       "binding": "organisation",
@@ -1934,7 +1974,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Operations log: write entries, edit your own under the log's rule and add comments"
+      "description": "Operations log: write entries and add comments"
     },
     "opslog.read": {
       "binding": "organisation",
@@ -2792,6 +2832,14 @@
       "audit_reads": false,
       "description": "View workflow templates"
     },
+    "wxproducts.products.draft": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Save a weather product or aviation draft (access to the product kind is also needed)"
+    },
     "wxproducts.products.export": {
       "binding": "global",
       "entitlement": "wxproducts",
@@ -2800,6 +2848,22 @@
       "audit_reads": false,
       "description": "Download published weather products as CSV or JSON for a date range (names the forecasters)"
     },
+    "wxproducts.products.publish": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Publish a weather product (access to the product kind is also needed)"
+    },
+    "wxproducts.products.withdraw": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Withdraw a published weather product (access to the product kind is also needed)"
+    },
     "wxproducts.systems.close": {
       "binding": "global",
       "entitlement": "wxproducts",
@@ -2807,6 +2871,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Close or reopen a tracked tropical system"
+    },
+    "wxproducts.systems.create": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Start tracking a tropical system by hand (outlook access is also needed)"
     },
     "wxproducts.systems.manage": {
       "binding": "global",
@@ -3142,6 +3214,17 @@
         "events.ops.till"
       ]
     },
+    "gms-forecast-author": {
+      "description": "GMS forecast author: drafts, publishes and withdraws weather products, starts tropical systems and runs NHC pulls and point sampling (grade access is also needed)",
+      "keys": [
+        "nhc.points.sample",
+        "nhc.pulls.create",
+        "wxproducts.products.draft",
+        "wxproducts.products.publish",
+        "wxproducts.products.withdraw",
+        "wxproducts.systems.create"
+      ]
+    },
     "gms-lead": {
       "description": "GMS lead: edits the hazard library and impact-based matrix and approves alerts and library versions",
       "keys": [
@@ -3149,12 +3232,20 @@
         "cap.alert.read",
         "cap.alert.review",
         "cap.library.manage",
+        "eregister.missing_hours.read",
+        "eregister.missing_hours.recover",
         "eregister.observations.export",
         "eregister.qc_limits.read",
         "eregister.qc_limits.set",
         "eregister.qms.read",
+        "nhc.points.sample",
+        "nhc.pulls.create",
+        "wxproducts.products.draft",
         "wxproducts.products.export",
+        "wxproducts.products.publish",
+        "wxproducts.products.withdraw",
         "wxproducts.systems.close",
+        "wxproducts.systems.create",
         "wxproducts.systems.manage",
         "wxproducts.systems.merge"
       ]
@@ -3481,6 +3572,14 @@
     [
       "gms-lead",
       "eregister.qc_limits.set"
+    ],
+    [
+      "gms-lead",
+      "eregister.missing_hours.read"
+    ],
+    [
+      "gms-lead",
+      "eregister.missing_hours.recover"
     ]
   ],
   "events_ops_keys": [

@@ -45,6 +45,24 @@ DOMAIN = Domain(
             "Close or reopen a tracked tropical system",
         ),
         PermissionDef(
+            "wxproducts.systems.create",
+            "Start tracking a tropical system by hand (outlook access is also needed)",
+        ),
+        # One key per authoring action, required on top of the desk's grade policy
+        # for the product kind (#3424 B1).
+        PermissionDef(
+            "wxproducts.products.draft",
+            "Save a weather product or aviation draft (access to the product kind is also needed)",
+        ),
+        PermissionDef(
+            "wxproducts.products.publish",
+            "Publish a weather product (access to the product kind is also needed)",
+        ),
+        PermissionDef(
+            "wxproducts.products.withdraw",
+            "Withdraw a published weather product (access to the product kind is also needed)",
+        ),
+        PermissionDef(
             "wxproducts.products.export",
             "Download published weather products as CSV or JSON for a date range (names the forecasters)",
         ),

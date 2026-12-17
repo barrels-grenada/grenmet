@@ -23,6 +23,7 @@ from .models import Taf, TafMessageType, TafStatus
 from .schemas import MAX_LEAD, PAST_TOLERANCE
 from .schemas_taf import MIN_VALIDITY, TafCreate, TafForecast, TafUpdate
 from .service import naive_utc
+from .taf_schedule import require_amendment_validity, require_routine_validity
 
 
 def _require_window(taf: Taf) -> None:
@@ -35,6 +36,24 @@ def _require_window(taf: Taf) -> None:
         )
     if taf.valid_from > now + MAX_LEAD:
         raise AppValidationError("Validity cannot start more than 24 hours ahead")
+
+
+async def _require_schedule(
+    session: AsyncSession, organisation_id: str, taf: Taf
+) -> None:
+    """Check step: a TAF is routine (24 h from 00/06/12/18Z); an AMD keeps the end."""
+    if taf.supersedes_id is None:
+        require_routine_validity(taf.valid_from, taf.valid_to)
+        return
+    original = await get_taf(
+        session, organisation_id=organisation_id, taf_id=taf.supersedes_id
+    )
+    require_amendment_validity(
+        taf.valid_from,
+        taf.valid_to,
+        original_from=original.valid_from,
+        original_to=original.valid_to,
+    )
 
 
 def _require_not_ended(taf: Taf) -> None:
@@ -185,6 +204,7 @@ async def check_taf(
         _require_not_ended(taf)
         if revision != taf.revision:
             raise WarningConflictError("The draft changed since you read it")
+        await _require_schedule(session, organisation_id, taf)
     transitions.check_taf(taf, actor_id=actor.id)
     await session.flush()
     return taf

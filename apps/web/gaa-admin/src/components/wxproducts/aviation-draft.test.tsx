@@ -2,6 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { AviationDraft } from "./aviation-draft";
 
+vi.mock("./eregister-access", () => ({
+  useEregisterCan: () => () => true,
+}));
+
 const CONFLICT = /Reload it before saving/u;
 const SAVED = /Revision 1 saved to FastAPI/u;
 const NORTH = /North is 360, not 000/u;

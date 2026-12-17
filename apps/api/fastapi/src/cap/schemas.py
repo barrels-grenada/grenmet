@@ -892,3 +892,33 @@ class CapDisseminationLogPublic(BaseModel):
     alert_id: uuid.UUID
     entries: list[CapDisseminationEntryPublic]
     reviews: list[CapPostEventReviewPublic]
+
+
+CapDeliveryStatus = Literal[
+    "not_queued",
+    "queued",
+    "running",
+    "succeeded",
+    "failed",
+    "skipped",
+    "not_configured",
+]
+
+
+class CapDeliveryChannelPublic(BaseModel):
+    """One delivery channel of one warning. Never carries a provider message,
+    a URL or a recipient: the last error is its class name only."""
+
+    key: str
+    label: str
+    status: CapDeliveryStatus
+    attempts: int = 0
+    last_error_class: str | None = None
+    queued_at: UtcDateTime | None = None
+    updated_at: UtcDateTime | None = None
+    next_retry_at: UtcDateTime | None = None
+
+
+class CapDeliveryViewPublic(BaseModel):
+    alert_id: uuid.UUID
+    channels: list[CapDeliveryChannelPublic]

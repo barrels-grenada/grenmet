@@ -669,6 +669,70 @@ class QmsMetrics(BaseModel):
     metrics: list[QmsMetric]
 
 
+MissingHourStatus = Literal["sent", "late", "recorded", "missing", "pending"]
+
+
+class MissingHour(BaseModel):
+    hour: UtcDateTime = Field(description="Start of the observation hour, UTC.")
+    status: MissingHourStatus = Field(
+        description="`sent` to WIS2 on time, `late` (sent after the window), "
+        "`recorded` in the register but not sent, `missing` (nothing recorded or sent "
+        "and the window has passed) or `pending` (not due yet)."
+    )
+    sent_at: UtcDateTime | None = Field(
+        default=None, description="When it was sent to WIS2, if it was."
+    )
+    observation_state: str | None = Field(
+        default=None, description="Register state of the recorded SYNOP, if any."
+    )
+
+
+class MissingHoursCounts(BaseModel):
+    sent: int
+    late: int
+    recorded: int
+    missing: int
+    pending: int
+
+
+class MissingHours(BaseModel):
+    station_id: str
+    start: CalendarDate = Field(description="First UTC day, inclusive.")
+    end: CalendarDate = Field(description="Last UTC day, inclusive.")
+    generated_at: UtcDateTime
+    expected_hours_utc: list[int] = Field(
+        description="UTC hours of the day the station is expected to report."
+    )
+    counts: MissingHoursCounts
+    hours: list[MissingHour]
+
+
+class RecoverHourRequest(BaseModel):
+    station_id: Annotated[str, Field(pattern=STATION_ID_PATTERN)]
+    hour: UtcDateTime = Field(
+        description="Start of the missing UTC hour; whole hour, one of the station's "
+        "observer hours, not in the future."
+    )
+
+
+class RecoverHourResult(BaseModel):
+    station_id: str
+    hour: UtcDateTime
+    outcome: Literal[
+        "queued", "already_sent", "not_accepted", "nothing_found", "too_old"
+    ] = Field(
+        description="`queued`: an accepted SYNOP was handed to the WIS2 queue. "
+        "`already_sent`: a WIS2 file of the hour is already queued or sent (nothing "
+        "repeated). `not_accepted`: a SYNOP exists but is not accepted. "
+        "`nothing_found`: the register has no SYNOP for the hour. `too_old`: the hour is "
+        "more than 7 days back and is not recovered here."
+    )
+    message: str
+    observation_id: UUID | None = None
+    observation_state: str | None = None
+    send_id: UUID | None = None
+
+
 class SendObservationBody(RootModel[SendObservationRequest | None]):
     """Optional send options. An absent body and null are both accepted."""
 

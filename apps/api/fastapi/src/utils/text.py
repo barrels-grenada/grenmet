@@ -1,5 +1,7 @@
 import re
 
+from pydantic import AfterValidator
+
 # Code point ranges (inclusive) removed from free-text reasons. The first group is
 # C0/C1 controls except tab and newline; then Unicode bidi controls (which can make
 # a reason read differently from what is stored), zero-width characters, and
@@ -61,3 +63,28 @@ def clean_reason(value: str | None) -> str | None:
             continue
         kept.append(char)
     return "".join(kept)
+
+
+def refuse_nul(value: str) -> str:
+    """Refuse NUL: PostgreSQL text columns cannot store it (a 422 at the schema seam,
+    never a database error)."""
+    if "\x00" in value:
+        raise ValueError("Text must not contain a NUL character")
+    return value
+
+
+def bounded_text(max_length: int, min_length: int = 0) -> AfterValidator:
+    """Refuse NUL and text outside ``min_length``..``max_length`` with a ValueError
+    (a 422). A validator, not ``Field(max_length=...)``, so the published OpenAPI
+    request schema stays as it was: tightening it would be a breaking change for
+    the contract check (``scripts/api/oasdiff.yaml``)."""
+
+    def check(value: str) -> str:
+        refuse_nul(value)
+        if len(value) < min_length:
+            raise ValueError(f"Text must be at least {min_length} characters")
+        if len(value) > max_length:
+            raise ValueError(f"Text must be at most {max_length} characters")
+        return value
+
+    return AfterValidator(check)

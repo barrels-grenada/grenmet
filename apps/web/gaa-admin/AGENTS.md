@@ -48,7 +48,7 @@ src/app/
     page.tsx         ← GMS operations dashboard (live panels in `_components/`)
     quality-metrics/ ← QMS targets vs measured values (`eregister.qms.read`; GET form for the date range)
     quality-limits/  ← automatic value-check limits and flagged values (`eregister.qc_limits.read`; edit form needs `.set` and scripts)
-    climate/ hr/ hr-setup/ it-tickets/ resources/ roles/ (notice plus organisation, workflow, permission-set panels; roles and access reviews moved to admin, #2274; no nav entry) roster/ salesbus/ users/ wxwatch/ wxproducts/   ← GMS routes
+    climate/ hr/ hr-setup/ it-tickets/ resources/ roles/ (notice plus organisation, workflow, permission-set panels; roles and access reviews moved to admin, #2274; nav entry "Organisation settings"; its writes, and the Staff manage dialog, show the step-up prompt `users/use-step-up-retry.tsx` on 403 `step_up_required`, #4203); the prompt's "Use your passkey" runs `app/passkey-step-up-actions.ts` (request cookie, redirect to the auth site) and `components/passkey-step-up-return.tsx` on `(admin)/page.tsx` redeems it and returns to the page, #4185 roster/ salesbus/ users/ wxwatch/ wxproducts/   ← GMS routes
     janitor/         ← janitorial admin portal: overview, areas (+[id], labels), shifts, staff, setup; `?site=GND|CRU`; field work is a separate PWA
     bus/             ← staff-bus admin portal (overview, timetable versions + draft editor, stops map); FastAPI `/api/v1/transport/*`; drivers and staff use separate apps
     (others-pages)/  ← calendar (department calendar: events + roster + holidays), profile

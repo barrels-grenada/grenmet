@@ -87,7 +87,8 @@ describe("ClimateIndicesSection", () => {
   });
 
   it("says so when there is no data or the feed is down, with no table", () => {
-    ui({ status: "no-data" }, 2020);
+    const emptyYear = 2020;
+    ui({ status: "no-data" }, emptyYear);
     expect(screen.getByRole("status")).toHaveTextContent(
       "No register observations are available for 2020"
     );

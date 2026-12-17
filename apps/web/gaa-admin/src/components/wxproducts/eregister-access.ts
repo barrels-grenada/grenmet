@@ -14,7 +14,8 @@ export type EregisterActionKey =
   | "eregister.observations.correct"
   | "eregister.observations.email"
   | "eregister.observations.publish"
-  | "eregister.qc_limits.set";
+  | "eregister.qc_limits.set"
+  | "eregister.missing_hours.recover";
 
 /** Weather product action keys split from the grade policy (#3424 B1). */
 export type WeatherActionKey =

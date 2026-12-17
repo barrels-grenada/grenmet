@@ -5794,6 +5794,17 @@ export {
   eregisterPutStationSettingsStatus422Schema,
 } from "./eregisterPutStationSettingsSchema.js";
 export {
+  eregisterRecoverMissingHourBodySchema,
+  eregisterRecoverMissingHourErrorSchema,
+  eregisterRecoverMissingHourResponseSchema,
+  eregisterRecoverMissingHourStatus200Schema,
+  eregisterRecoverMissingHourStatus401Schema,
+  eregisterRecoverMissingHourStatus403Schema,
+  eregisterRecoverMissingHourStatus404Schema,
+  eregisterRecoverMissingHourStatus409Schema,
+  eregisterRecoverMissingHourStatus422Schema,
+} from "./eregisterRecoverMissingHourSchema.js";
+export {
   eregisterRejectRegisterObservationBodySchema,
   eregisterRejectRegisterObservationErrorSchema,
   eregisterRejectRegisterObservationPathObservationIdSchema,
@@ -10845,6 +10856,8 @@ export { nhcPrefillRequestSchema } from "./nhcPrefillRequestSchema.js";
 export { nhcPrefillSchema } from "./nhcPrefillSchema.js";
 export { nhcPullRequestSchema } from "./nhcPullRequestSchema.js";
 export { nhcSourceCheckSchema } from "./nhcSourceCheckSchema.js";
+export { noticeCreateSchema } from "./noticeCreateSchema.js";
+export { noticeSentPublicSchema } from "./noticeSentPublicSchema.js";
 export { notificationParamsSchema } from "./notificationParamsSchema.js";
 export { notificationPreferencePublicSchema } from "./notificationPreferencePublicSchema.js";
 export { notificationPreferenceUpdateListSchema } from "./notificationPreferenceUpdateListSchema.js";
@@ -10949,6 +10962,20 @@ export {
   notificationsMarkNotificationReadStatus404Schema,
   notificationsMarkNotificationReadStatus422Schema,
 } from "./notificationsMarkNotificationReadSchema.js";
+export {
+  notificationsSendNotificationNoticeBodySchema,
+  notificationsSendNotificationNoticeErrorSchema,
+  notificationsSendNotificationNoticeQueryOrganisationIdSchema,
+  notificationsSendNotificationNoticeQuerySchema,
+  notificationsSendNotificationNoticeResponseSchema,
+  notificationsSendNotificationNoticeStatus201Schema,
+  notificationsSendNotificationNoticeStatus400Schema,
+  notificationsSendNotificationNoticeStatus401Schema,
+  notificationsSendNotificationNoticeStatus403Schema,
+  notificationsSendNotificationNoticeStatus404Schema,
+  notificationsSendNotificationNoticeStatus422Schema,
+  notificationsSendNotificationNoticeStatus429Schema,
+} from "./notificationsSendNotificationNoticeSchema.js";
 export {
   notificationsUpdateNotificationPreferencesBodySchema,
   notificationsUpdateNotificationPreferencesErrorSchema,
@@ -12411,6 +12438,9 @@ export { receivableRowPublicSchema } from "./receivableRowPublicSchema.js";
 export { receivablesPublicSchema } from "./receivablesPublicSchema.js";
 export { receiverAlertResultSchema } from "./receiverAlertResultSchema.js";
 export { receiverAlertSchema } from "./receiverAlertSchema.js";
+export { recoverHourRequestSchema } from "./recoverHourRequestSchema.js";
+export { recoverHourResultPropertiesOutcomeEnumSchema } from "./recoverHourResultPropertiesOutcomeEnumSchema.js";
+export { recoverHourResultSchema } from "./recoverHourResultSchema.js";
 export { recoveryCodesPublicSchema } from "./recoveryCodesPublicSchema.js";
 export { redemptionConfirmedSchema } from "./redemptionConfirmedSchema.js";
 export { redemptionConfirmSchema } from "./redemptionConfirmSchema.js";
@@ -13244,6 +13274,7 @@ export { stepUpRequestCreatedSchema } from "./stepUpRequestCreatedSchema.js";
 export { stepUpRequestCreatePropertiesActionEnumSchema } from "./stepUpRequestCreatePropertiesActionEnumSchema.js";
 export { stepUpRequestCreateSchema } from "./stepUpRequestCreateSchema.js";
 export { stepUpRequestInfoSchema } from "./stepUpRequestInfoSchema.js";
+export { stepUpRequestPropertiesActionAnyOfEnumSchema } from "./stepUpRequestPropertiesActionAnyOfEnumSchema.js";
 export { stepUpRequestRefSchema } from "./stepUpRequestRefSchema.js";
 export { stepUpRequestSchema } from "./stepUpRequestSchema.js";
 export { stockLevelListPublicSchema } from "./stockLevelListPublicSchema.js";

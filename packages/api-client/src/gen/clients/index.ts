@@ -423,6 +423,7 @@ export { eregisterPublicMonthSummary } from "./eregisterPublicMonthSummary.js";
 export { eregisterPublishRegisterObservation } from "./eregisterPublishRegisterObservation.js";
 export { eregisterPutQcLimits } from "./eregisterPutQcLimits.js";
 export { eregisterPutStationSettings } from "./eregisterPutStationSettings.js";
+export { eregisterRecoverMissingHour } from "./eregisterRecoverMissingHour.js";
 export { eregisterRejectRegisterObservation } from "./eregisterRejectRegisterObservation.js";
 export { eregisterReopenRegisterObservation } from "./eregisterReopenRegisterObservation.js";
 export { eregisterReviewRegisterDay } from "./eregisterReviewRegisterDay.js";
@@ -818,6 +819,7 @@ export { notificationsGetNotifications } from "./notificationsGetNotifications.j
 export { notificationsGetUnreadCount } from "./notificationsGetUnreadCount.js";
 export { notificationsMarkAllNotificationsRead } from "./notificationsMarkAllNotificationsRead.js";
 export { notificationsMarkNotificationRead } from "./notificationsMarkNotificationRead.js";
+export { notificationsSendNotificationNotice } from "./notificationsSendNotificationNotice.js";
 export { notificationsUpdateNotificationPreferences } from "./notificationsUpdateNotificationPreferences.js";
 export { notificationsUpdateNotificationSetting } from "./notificationsUpdateNotificationSetting.js";
 export { opslogCreateAttachment } from "./opslogCreateAttachment.js";

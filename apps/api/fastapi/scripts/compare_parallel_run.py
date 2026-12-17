@@ -1,0 +1,81 @@
+"""Compare the 78958 parallel run hour by hour: old hourly sheet against eRegister.
+
+Reads two files and writes nothing to any database:
+
+* the old system's record: the monthly hourly sheet (CL1) saved as CSV, the same sheet
+  ``import_cl1_synop.py`` reads; hours are local standard time;
+* eRegister's record: ``GET /api/v1/eregister/export?station_id=78958&format=json``
+  saved to a file (accepted rows only).
+
+    uv run --frozen --package fast-back python scripts/compare_parallel_run.py \
+        --old january.csv --export export.json --report differences.csv \
+        --start 2027-01-04T00:00:00Z --end 2027-01-05T00:00:00Z
+
+Every difference is one line: hour, element, both values, reason. Exit status 1 when
+there is any difference or an unreadable old row, so a daily run can be checked at a
+glance. Keep real sheets and exports out of the repository (``temp-files/``,
+``/private/``).
+"""
+
+import argparse
+import csv
+import json
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.eregister import cl1_import, parallel_compare
+
+
+def _moment(value: str) -> datetime:
+    moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    parser.add_argument("--old", required=True, type=Path, help="hourly sheet (CSV)")
+    parser.add_argument("--export", required=True, type=Path, help="export (JSON)")
+    parser.add_argument("--report", type=Path, help="write the differences as CSV")
+    parser.add_argument("--start", type=_moment, help="first hour, UTC (inclusive)")
+    parser.add_argument("--end", type=_moment, help="end, UTC (exclusive)")
+    parser.add_argument(
+        "--utc-offset-hours", type=int, default=cl1_import.UTC_OFFSET_HOURS
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        old, unreadable = parallel_compare.old_hours(
+            args.old.read_text(encoding="utf-8"), args.utc_offset_hours
+        )
+        rows = json.loads(args.export.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"Cannot read the files: {exc}")
+        return 2
+    if not isinstance(rows, list):
+        print("The export must be the JSON list from /eregister/export.")
+        return 2
+    result = parallel_compare.compare(
+        old, parallel_compare.new_hours(rows), start=args.start, end=args.end
+    )
+    print(
+        f"Hours compared: {result.hours_compared}; identical: {result.hours_matching}; "
+        f"differences: {len(result.differences)}; old rows unreadable: {len(unreadable)}"
+    )
+    for item in unreadable:
+        print(f"  old record cannot be read: {item}")
+    for diff in result.differences:
+        hour, element, before, after, reason = diff.as_row()
+        print(f"  {hour} {element}: old={before!r} eregister={after!r} ({reason})")
+    if args.report:
+        with args.report.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(parallel_compare.REPORT_HEADER)
+            writer.writerows(d.as_row() for d in result.differences)
+    return 1 if result.differences or unreadable else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

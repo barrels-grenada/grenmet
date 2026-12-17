@@ -1,0 +1,52 @@
+# Comparing the 78958 parallel run with the old record, hour by hour
+
+**Status:** Active runbook (built for the run from 4 January 2027)
+**Owner:** GMS (operational content); maintained by Barrels Grenada
+**Last updated:** 2026-12-17
+**Issue:** #4227 (plan: `eregister-78958-cutover.md`, section 3 step 5)
+
+Each hour of station 78958 is recorded twice during the run: the old way (the monthly
+hourly sheet, saved as CSV) and in eRegister. The reviewer runs this once a day. It
+reads two files, writes to no database and lists every difference as one line: hour,
+element, both values and the reason.
+
+## Steps
+
+1. Save the old sheet as CSV (same sheet as `eregister-csv-import.md`). Keep it in the
+   gitignored `temp-files/` folder or in `/private/`; never commit a real sheet.
+2. Save eRegister's accepted hours of the same days: sign in as a user who may export
+   and open `/api/v1/eregister/export?station_id=78958&format=json&start=...&end=...`
+   (dates in UTC, at most 366 days), then save the answer as a `.json` file.
+3. Run from `apps/api/fastapi` on the host machine:
+
+```bash
+uv run --frozen --package fast-back python scripts/compare_parallel_run.py \
+  --old temp-files/january.csv --export temp-files/export.json \
+  --report temp-files/differences.csv \
+  --start 2027-01-04T00:00:00Z --end 2027-01-05T00:00:00Z
+```
+
+`--start` (inclusive) and `--end` (exclusive) are UTC and limit both records, so the
+whole month's sheet can be checked against one day's export. The sheet's hours are local
+standard time (UTC-4); `--utc-offset-hours` changes that.
+
+## Reading the result
+
+The first line counts hours compared, identical hours and differences. The exit status
+is 0 when everything matches, 1 when any hour differs or an old row cannot be read, and
+2 when a file cannot be read. Reasons:
+
+| Reason | Meaning |
+| --- | --- |
+| `recorded in the old system, not accepted in eRegister` | The hour is missing in eRegister, or is not accepted yet (drafts, awaiting, rejected rows are not in the export). Cross-check `missing-hours`. |
+| `accepted in eRegister, not recorded in the old system` | The old sheet has no row for this hour, or the row is all zeros (hour not observed). |
+| `values differ` | Both recorded the element and the values differ. Coded elements match exactly (leading zeros ignored); dew point (0.3 degrees) and humidity (3 percent) are calculated by each system and allowed the importer's tolerance. |
+| `old record has no value` / `eRegister has no value` | One side left the element empty. |
+
+Compared: wind indicator, direction and speed, visibility, total cloud, dry and wet bulb,
+dew point, humidity, sea level pressure, present and past weather, cloud types and the
+four cloud layers. The sheet has no rainfall, gust, extremes, pressure tendency or
+station pressure, so those are not compared.
+
+Log each difference with its explanation (plan, section 4.1): a data-entry difference
+is training; one that points to an eRegister fault blocks the go decision (section 4.2).

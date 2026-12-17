@@ -65,6 +65,16 @@ def _number(raw: Any) -> float | None:
     return value if math.isfinite(value) else None
 
 
+URL_PREFIX = "https://earthquake.usgs.gov/"
+
+
+def safe_url(raw: Any) -> str | None:
+    """The event page URL only when it is on the USGS site, else None."""
+    if isinstance(raw, str) and len(raw) <= 500 and raw.startswith(URL_PREFIX):
+        return raw
+    return None
+
+
 def _text(raw: Any, limit: int) -> str | None:
     return raw[:limit] if isinstance(raw, str) and raw else None
 
@@ -114,7 +124,7 @@ def _event(feature: Any, config: EnvironmentalConfig) -> dict[str, Any] | None:
         "longitude": lon,
         "depth_km": depth,
         "distance_km": round(away, 1),
-        "url": _text(props.get("url"), 500),
+        "url": safe_url(props.get("url")),
         "tsunami": props.get("tsunami") == 1,
     }
 

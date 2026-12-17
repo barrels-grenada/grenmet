@@ -389,7 +389,7 @@ returns the stored USGS earthquakes within 500 km of Grenada, newest first
 `attribution` (clients must show it), `stale` (over 3 h since the last fetch) and
 `is_gms_product: false`. Never a replacement for official warnings; `tsunami` is
 the USGS flag, not a warning. `available` is false while `USGS_QUAKES_ENABLED` is
-off or nothing is stored. Cached for Cloudflare (`s-maxage` 5 min).
+off or no fetch has succeeded yet; a quiet window after a fresh fetch is `available: true` with an empty list. Cached for Cloudflare (`s-maxage` 5 min).
 
 `GET /api/v1/almanac/public/astronomy?location=&from=&to=` (`location` is `mbia`
 or `lauriston`; `from`/`to` are Grenada local dates, inclusive, at most 366 days)

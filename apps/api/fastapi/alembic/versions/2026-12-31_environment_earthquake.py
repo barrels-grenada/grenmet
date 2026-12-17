@@ -1,6 +1,7 @@
 """USGS earthquake events near Grenada (#2430).
 
-Additive: one table in the ``environment`` schema, one row per USGS event.
+Additive: two tables in the ``environment`` schema: one row per USGS event, and the
+time of the last successful fetch.
 
 Revision ID: earthquake20261231
 Revises: climatedaily20261230
@@ -36,6 +37,13 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("event_id", name=op.f("pk_earthquake")),
         schema=SCHEMA,
     )
+    op.create_table(
+        "quake_fetch",
+        sa.Column("feed", sa.String(30), nullable=False),
+        sa.Column("fetched_at", sa.DateTime(), nullable=False),
+        sa.PrimaryKeyConstraint("feed", name=op.f("pk_quake_fetch")),
+        schema=SCHEMA,
+    )
     # migration-safety: the table was created a statement ago and is empty
     op.create_index(
         "ix_earthquake_occurred_at", "earthquake", ["occurred_at"], schema=SCHEMA
@@ -45,3 +53,4 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_index("ix_earthquake_occurred_at", table_name="earthquake", schema=SCHEMA)
     op.drop_table("earthquake", schema=SCHEMA)
+    op.drop_table("quake_fetch", schema=SCHEMA)

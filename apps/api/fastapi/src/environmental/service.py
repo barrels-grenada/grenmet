@@ -16,7 +16,7 @@ from src.utils.datetime import utc_now
 
 from . import nasa_power, parsing, providers, usgs_quakes
 from .config import EnvironmentalConfig, environmental_settings
-from .models import ClimateDaily, Earthquake, EnvironmentSeries
+from .models import ClimateDaily, Earthquake, EnvironmentSeries, QuakeFetch
 from .points import (
     ATTRIBUTION_AIR,
     ATTRIBUTION_CLIMATE,
@@ -40,6 +40,7 @@ from .schemas import (
 logger = logging.getLogger(__name__)
 
 MARINE_SOURCE = "Copernicus Marine Service (Global Ocean analysis and forecast)"
+QUAKES_FEED = "usgs_quakes"
 QUAKES_SOURCE = "USGS Earthquake Hazards Program (FDSN event service, GeoJSON)"
 CLIMATE_SOURCE = "NASA POWER (daily point data, community RE)"
 AIR_SOURCE = "Copernicus Atmosphere Monitoring Service (CAMS global forecast)"
@@ -365,6 +366,11 @@ async def get_earthquakes(
     }
     if not config.USGS_QUAKES_ENABLED:
         return EarthquakesResponse(available=False, **base)
+    state = await session.get(QuakeFetch, QUAKES_FEED)
+    if state is None:
+        return EarthquakesResponse(available=False, **base)
+    fetched = _aware(state.fetched_at)
+    stale = now - fetched > timedelta(hours=config.USGS_QUAKES_STALE_AFTER_HOURS)
     since = (now - timedelta(days=days)).replace(tzinfo=None)
     result = await session.execute(
         select(Earthquake)
@@ -376,10 +382,6 @@ async def get_earthquakes(
         .limit(limit)
     )
     rows = list(result.scalars())
-    if not rows:
-        return EarthquakesResponse(available=False, **base)
-    fetched = max(_aware(r.fetched_at) for r in rows)
-    stale = now - fetched > timedelta(hours=config.USGS_QUAKES_STALE_AFTER_HOURS)
     return EarthquakesResponse(
         available=True,
         provenance=Provenance(source=QUAKES_SOURCE, fetched_at=fetched),
@@ -395,7 +397,7 @@ async def get_earthquakes(
                 lon=r.longitude,
                 depth_km=r.depth_km,
                 distance_km=r.distance_km,
-                url=r.url,
+                url=usgs_quakes.safe_url(r.url),
                 tsunami=r.tsunami,
             )
             for r in rows
@@ -433,9 +435,17 @@ async def refresh_earthquakes(
     finally:
         if owned:
             await http.aclose()
-    if not events:
-        return 0
     fetched_at = utc_now()
+    # Record the success first so a quiet window still reads as fresh.
+    marker = insert(QuakeFetch).values(feed=QUAKES_FEED, fetched_at=fetched_at)
+    await session.execute(
+        marker.on_conflict_do_update(
+            index_elements=["feed"], set_={"fetched_at": marker.excluded.fetched_at}
+        )
+    )
+    if not events:
+        await session.commit()
+        return 0
     statement = insert(Earthquake).values(
         [{**event, "fetched_at": fetched_at} for event in events]
     )

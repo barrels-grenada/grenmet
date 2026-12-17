@@ -15,7 +15,7 @@ type EnvironmentGetEarthquakesResponses = {
 
 /**
  * `GET /api/v1/environment/public/earthquakes`
- * @description Public. Earthquakes of magnitude 4 and above within 500 km of Grenada (12.1N, 61.7W) from the USGS Earthquake Hazards Program, newest first. Credit USGS (see `attribution`); never a GMS product and never a replacement for official warnings. `available` is false when the fetch is switched off or no event is stored; clients must show an unavailable state, never sample data.
+ * @description Public. Earthquakes of magnitude 4 and above within 500 km of Grenada (12.1N, 61.7W) from the USGS Earthquake Hazards Program, newest first. Credit USGS (see `attribution`); never a GMS product and never a replacement for official warnings. `available` is false when the fetch is switched off or no fetch has succeeded yet; clients must show an unavailable state, never sample data.
  * @summary Recent earthquakes within 500 km of Grenada
  */
 export function environmentGetEarthquakes<ThrowOnError extends boolean = true>(

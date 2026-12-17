@@ -60,6 +60,16 @@ class Earthquake(Base):
     fetched_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
+class QuakeFetch(Base):
+    """When the USGS fetch last succeeded (#2430), even when it found no events."""
+
+    __tablename__ = "quake_fetch"
+    __table_args__ = {"schema": "environment"}
+
+    feed: Mapped[str] = mapped_column(String(30), primary_key=True)
+    fetched_at: Mapped[datetime]
+
+
 class ClimateDaily(Base):
     """One NASA POWER day per point (#2425). Re-fetching a day overwrites it."""
 

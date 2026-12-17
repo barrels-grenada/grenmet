@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.environmental import service, usgs_quakes
 from src.environmental.config import EnvironmentalConfig, environmental_settings
-from src.environmental.models import Earthquake
+from src.environmental.models import Earthquake, QuakeFetch
+from src.utils.datetime import utc_now
 
 NOW = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
 T1 = int(datetime(2026, 12, 15, 3, 0, tzinfo=UTC).timestamp() * 1000)
@@ -292,3 +293,89 @@ async def test_endpoint_validates_query(async_client: httpx.AsyncClient) -> None
     assert (await async_client.get(f"{base}?limit=0")).status_code == 422
     assert (await async_client.get(f"{base}?limit=5000")).status_code == 422
     assert (await async_client.get(f"{base}?min_magnitude=11")).status_code == 422
+
+
+async def _refresh(db: AsyncSession, payload: dict, now: datetime) -> None:
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, json=payload))
+    ) as client:
+        await service.refresh_earthquakes(db, config=_config(), client=client, now=now)
+
+
+async def _list(db: AsyncSession, now: datetime):
+    return await service.get_earthquakes(
+        db, days=30, min_magnitude=4.0, limit=50, config=_config(), now=now
+    )
+
+
+async def test_quiet_window_with_a_fresh_fetch_is_available_and_empty(
+    db_async: AsyncSession,
+) -> None:
+    await _refresh(db_async, _payload(), utc_now().replace(tzinfo=UTC))
+    result = await _list(db_async, datetime.now(UTC))
+    assert result.available is True
+    assert result.events == []
+    assert result.stale is False
+
+
+async def test_no_fetch_ever_is_unavailable(db_async: AsyncSession) -> None:
+    result = await _list(db_async, datetime.now(UTC))
+    assert result.available is False
+    assert result.events == []
+
+
+async def test_old_fetch_is_available_but_stale(db_async: AsyncSession) -> None:
+    now = datetime.now(UTC)
+    await _refresh(db_async, GOOD, now - timedelta(hours=5))
+    # The fetch time is the wall clock at refresh, so age it by moving "now" on.
+    result = await _list(db_async, now + timedelta(hours=5))
+    assert result.available is True
+    assert result.stale is True
+
+
+async def test_fetch_failure_does_not_refresh_the_fetch_time(
+    db_async: AsyncSession,
+) -> None:
+    await _refresh(db_async, _payload(), datetime.now(UTC))
+    before = await db_async.get(QuakeFetch, "usgs_quakes")
+    assert before is not None
+    first = before.fetched_at
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(503))
+    ) as bad:
+        with pytest.raises(usgs_quakes.ProviderError):
+            await service.refresh_earthquakes(db_async, config=_config(), client=bad)
+    await db_async.refresh(before)
+    assert before.fetched_at == first
+
+
+def test_only_usgs_urls_are_kept() -> None:
+    good = "https://earthquake.usgs.gov/earthquakes/eventpage/us1"
+    assert usgs_quakes.safe_url(good) == good
+    for bad in (
+        "http://earthquake.usgs.gov/x",
+        "https://earthquake.usgs.gov.evil.example/x",
+        "https://evil.example/https://earthquake.usgs.gov/",
+        "javascript:alert(1)",
+        None,
+        5,
+    ):
+        assert usgs_quakes.safe_url(bad) is None
+    feature = _feature("us9")
+    feature["properties"]["url"] = "https://evil.example/x"
+    rows = usgs_quakes.parse_events(_payload(feature), _config())
+    assert rows[0]["url"] is None
+
+
+async def test_stored_foreign_url_is_not_returned(db_async: AsyncSession) -> None:
+    await _refresh(db_async, GOOD, datetime.now(UTC))
+    row = await db_async.get(Earthquake, "us7000aaaa")
+    assert row is not None
+    row.url = "https://evil.example/x"
+    await db_async.commit()
+    result = await _list(db_async, datetime.now(UTC) + timedelta(days=1))
+    assert all(
+        e.url is None or e.url.startswith("https://earthquake.usgs.gov/")
+        for e in result.events
+    )
+    assert any(e.id == "us7000aaaa" and e.url is None for e in result.events)

@@ -120,7 +120,7 @@ async def get_climate_daily(
         "(12.1N, 61.7W) from the USGS Earthquake Hazards Program, newest first. "
         "Credit USGS (see `attribution`); never a GMS product and never a "
         "replacement for official warnings. `available` is false when the fetch "
-        "is switched off or no event is stored; clients must show an unavailable "
+        "is switched off or no fetch has succeeded yet; clients must show an unavailable "
         "state, never sample data."
     ),
 )

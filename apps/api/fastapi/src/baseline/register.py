@@ -55,7 +55,7 @@ DOMAIN = Domain(
         # leave and other requests (#3905). In no default role: a superuser holds it
         # implicitly, anyone else is given it on a role by hand. Also needs a step-up.
         PermissionDef(
-            "hr.setup.policy.self_approval",
+            "hr.approval_policy.weaken",
             "Let people approve their own requests, or let one person approve at several stages, in the organisation you administer (also needs a fresh two-step check)",
         ),
         PermissionDef(

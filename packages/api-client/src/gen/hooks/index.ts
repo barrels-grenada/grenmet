@@ -1561,6 +1561,12 @@ export {
   capGetAlertByIdentifierQueryOptions,
   useCapGetAlertByIdentifier,
 } from "./useCapGetAlertByIdentifier.js";
+export type { CapGetAlertDeliveryQueryKey } from "./useCapGetAlertDelivery.js";
+export {
+  capGetAlertDeliveryQueryKey,
+  capGetAlertDeliveryQueryOptions,
+  useCapGetAlertDelivery,
+} from "./useCapGetAlertDelivery.js";
 export type { CapGetAlertDisseminationQueryKey } from "./useCapGetAlertDissemination.js";
 export {
   capGetAlertDisseminationQueryKey,

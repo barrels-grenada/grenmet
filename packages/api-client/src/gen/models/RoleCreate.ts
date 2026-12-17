@@ -4,8 +4,13 @@
  */
 
 export type RoleCreate = {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
   name: string;
   /**
+   * @maxLength 500
    * @default ''
    */
   description?: string;

@@ -150966,7 +150966,8 @@
           "key": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 120
               },
               {
                 "type": "null"
@@ -150976,18 +150977,22 @@
           },
           "action": {
             "type": "string",
+            "maxLength": 50,
             "title": "Action"
           },
           "entity": {
             "type": "string",
+            "maxLength": 50,
             "title": "Entity"
           },
           "access": {
             "type": "string",
+            "maxLength": 50,
             "title": "Access"
           },
           "description": {
             "type": "string",
+            "maxLength": 500,
             "title": "Description",
             "default": ""
           }
@@ -153331,6 +153336,8 @@
         "properties": {
           "name": {
             "type": "string",
+            "maxLength": 150,
+            "minLength": 1,
             "title": "Name"
           },
           "holiday_date": {
@@ -153345,13 +153352,16 @@
           },
           "country_code": {
             "type": "string",
+            "maxLength": 3,
+            "minLength": 1,
             "title": "Country Code",
             "default": "GD"
           },
           "source": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 200
               },
               {
                 "type": "null"
@@ -153439,6 +153449,8 @@
         "properties": {
           "name": {
             "type": "string",
+            "maxLength": 150,
+            "minLength": 1,
             "title": "Name"
           },
           "holiday_date": {
@@ -153454,7 +153466,8 @@
           "source": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 200
               },
               {
                 "type": "null"
@@ -158530,10 +158543,13 @@
         "properties": {
           "name": {
             "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Name"
           },
           "description": {
             "type": "string",
+            "maxLength": 500,
             "title": "Description",
             "default": ""
           }
@@ -158602,7 +158618,9 @@
           "name": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
               },
               {
                 "type": "null"
@@ -158613,7 +158631,8 @@
           "description": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 500
               },
               {
                 "type": "null"

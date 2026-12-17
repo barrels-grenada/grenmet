@@ -1,6 +1,6 @@
 import uuid
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     ConfigDict,
@@ -8,11 +8,12 @@ from pydantic import (
     Field,
     StringConstraints,
     field_validator,
+    model_validator,
 )
 
 from src.models import BaseModel, UtcDateTime
 from src.utils.phone import normalise_phone
-from src.utils.text import clean_reason
+from src.utils.text import NulFreeStr, clean_reason
 
 from .models import AddressParish, RoleAssignmentScope, Title, UserBase
 from .password_policy import PASSWORD_DESCRIPTION, BcryptSafe
@@ -75,6 +76,15 @@ class UserUpdateMe(BaseModel):
     # Proof for a changed email (#3083): the 6-digit code sent to the NEW address by
     # POST /auth/users/me/email-change/code. Never stored.
     email_code: str | None = Field(default=None, min_length=6, max_length=6)
+
+    @model_validator(mode="after")
+    def _null_means_unchanged(self) -> Self:
+        # email, username, first_name and last_name are NOT NULL columns: an
+        # explicit null leaves them as they are instead of reaching the database.
+        for name in ("email", "username", "first_name", "last_name"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                self.model_fields_set.discard(name)
+        return self
 
 
 def clean_name(value: str) -> str:
@@ -419,12 +429,24 @@ class RoleBase(BaseModel):
 
 
 class RoleCreate(RoleBase):
-    pass
+    # Column widths of ``role`` (String(100), String(500)); NUL cannot be stored.
+    name: Annotated[NulFreeStr, Field(min_length=1, max_length=100)]
+    description: Annotated[NulFreeStr, Field(max_length=500)] = ""
 
 
 class RoleUpdate(BaseModel):
-    name: str | None = None
-    description: str | None = None
+    name: Annotated[NulFreeStr, Field(min_length=1, max_length=100)] | None = None
+    description: Annotated[NulFreeStr, Field(max_length=500)] | None = None
+
+    @model_validator(mode="after")
+    def _no_null_name(self) -> Self:
+        # ``role.name`` and ``role.description`` are NOT NULL: an explicit null is
+        # a bad request, not a database error.
+        if "name" in self.model_fields_set and self.name is None:
+            raise ValueError("name cannot be null")
+        if "description" in self.model_fields_set and self.description is None:
+            raise ValueError("description cannot be null")
+        return self
 
 
 class RolePublic(RoleBase):
@@ -448,15 +470,20 @@ class PermissionBase(BaseModel):
 
 
 class PermissionCreate(PermissionBase):
-    pass
+    # Column widths of ``permission``; NUL cannot be stored.
+    key: Annotated[NulFreeStr, Field(max_length=120)] | None = None
+    action: Annotated[NulFreeStr, Field(max_length=50)]
+    entity: Annotated[NulFreeStr, Field(max_length=50)]
+    access: Annotated[NulFreeStr, Field(max_length=50)]
+    description: Annotated[NulFreeStr, Field(max_length=500)] = ""
 
 
 class PermissionUpdate(BaseModel):
-    key: str | None = None
-    action: str | None = None
-    entity: str | None = None
-    access: str | None = None
-    description: str | None = None
+    key: Annotated[NulFreeStr, Field(max_length=120)] | None = None
+    action: Annotated[NulFreeStr, Field(max_length=50)] | None = None
+    entity: Annotated[NulFreeStr, Field(max_length=50)] | None = None
+    access: Annotated[NulFreeStr, Field(max_length=50)] | None = None
+    description: Annotated[NulFreeStr, Field(max_length=500)] | None = None
 
 
 class PermissionPublic(PermissionBase):

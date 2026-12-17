@@ -1,4 +1,7 @@
 import re
+from typing import Annotated
+
+from pydantic import AfterValidator
 
 # Code point ranges (inclusive) removed from free-text reasons. The first group is
 # C0/C1 controls except tab and newline; then Unicode bidi controls (which can make
@@ -61,3 +64,15 @@ def clean_reason(value: str | None) -> str | None:
             continue
         kept.append(char)
     return "".join(kept)
+
+
+def refuse_nul(value: str) -> str:
+    """Refuse NUL: PostgreSQL text columns cannot store it (a 422 at the schema seam,
+    never a database error)."""
+    if "\x00" in value:
+        raise ValueError("Text must not contain a NUL character")
+    return value
+
+
+#: A string with no NUL; add ``Field(max_length=...)`` to match the column.
+NulFreeStr = Annotated[str, AfterValidator(refuse_nul)]

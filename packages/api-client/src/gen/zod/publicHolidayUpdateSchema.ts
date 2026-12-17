@@ -12,7 +12,7 @@ export const publicHolidayUpdateSchema = z.object({
   /**
    * Name
    */
-  name: z.string(),
+  name: z.string().min(1).max(150),
   /**
    * Holiday Date
    */
@@ -24,7 +24,7 @@ export const publicHolidayUpdateSchema = z.object({
   /**
    * Source
    */
-  source: z.union([z.string(), z.null().nullable()]).optional(),
+  source: z.union([z.string().max(200), z.null().nullable()]).optional(),
   /**
    * Needs Verification
    */

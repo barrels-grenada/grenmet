@@ -4,6 +4,10 @@
  */
 
 export type PublicHolidayCreate = {
+  /**
+   * @minLength 1
+   * @maxLength 150
+   */
   name: string;
   /**
    * Format: `date`
@@ -14,6 +18,8 @@ export type PublicHolidayCreate = {
    */
   is_recurring?: boolean;
   /**
+   * @minLength 1
+   * @maxLength 3
    * @default 'GD'
    */
   country_code?: string;

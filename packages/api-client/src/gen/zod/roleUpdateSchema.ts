@@ -12,9 +12,9 @@ export const roleUpdateSchema = z.object({
   /**
    * Name
    */
-  name: z.union([z.string(), z.null().nullable()]).optional(),
+  name: z.union([z.string().min(1).max(100), z.null().nullable()]).optional(),
   /**
    * Description
    */
-  description: z.union([z.string(), z.null().nullable()]).optional(),
+  description: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

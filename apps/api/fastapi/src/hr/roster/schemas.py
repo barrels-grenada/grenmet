@@ -7,7 +7,7 @@ from typing import Annotated, Literal, Self
 from pydantic import AfterValidator, Field, model_validator
 
 from src.models import BaseModel, UtcDateTime
-from src.utils.text import clean_reason
+from src.utils.text import NulFreeStr, clean_reason
 
 from . import transitions
 from .models import (
@@ -264,19 +264,20 @@ class RosterCsvImportResponse(BaseModel):
 
 
 class PublicHolidayCreate(BaseModel):
-    name: str
+    # Column widths of ``hr.public_holiday``; NUL cannot be stored.
+    name: Annotated[NulFreeStr, Field(min_length=1, max_length=150)]
     holiday_date: date
     is_recurring: bool = False
-    country_code: str = "GD"
-    source: str | None = None
+    country_code: Annotated[NulFreeStr, Field(min_length=1, max_length=3)] = "GD"
+    source: Annotated[NulFreeStr, Field(max_length=200)] | None = None
     needs_verification: bool = False
 
 
 class PublicHolidayUpdate(BaseModel):
-    name: str
+    name: Annotated[NulFreeStr, Field(min_length=1, max_length=150)]
     holiday_date: date
     is_recurring: bool = False
-    source: str | None = None
+    source: Annotated[NulFreeStr, Field(max_length=200)] | None = None
     needs_verification: bool = False
 
 

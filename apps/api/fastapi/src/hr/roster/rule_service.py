@@ -18,11 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import service as audit_service
 from src.auth.models import User
 from src.auth.policy import require_permission
-from src.exceptions import AppException
+from src.exceptions import AppException, NotFoundError
 from src.hr import organisations
 from src.hr.dependencies import get_roster_period_or_404
 from src.hr.exceptions import HRPermissionDeniedError, HRValidationError
-from src.hr.models import Department, EmploymentRecord, RequestStatus
+from src.hr.models import Department, EmploymentRecord, Organisation, RequestStatus
 from src.utils.datetime import utc_now
 from src.utils.text import clean_reason
 from src.utils.timezones import local_today
@@ -249,6 +249,8 @@ async def save_organisation_rule_set(
     await organisations.require_organisation_permission(
         session, current_user, organisation_id, RULES_KEY
     )
+    if await session.get(Organisation, organisation_id) is None:
+        raise NotFoundError("Organisation not found")
     audit_service.set_actor(session, current_user.id)
     row = await _org_row(session, organisation_id)
     if row is None:

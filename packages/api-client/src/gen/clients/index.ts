@@ -397,6 +397,7 @@ export { environmentGetAir } from "./environmentGetAir.js";
 export { environmentGetClimateDaily } from "./environmentGetClimateDaily.js";
 export { environmentGetEarthquakes } from "./environmentGetEarthquakes.js";
 export { environmentGetMarine } from "./environmentGetMarine.js";
+export { environmentGetSpaceWeather } from "./environmentGetSpaceWeather.js";
 export { eregisterAcceptRegisterObservation } from "./eregisterAcceptRegisterObservation.js";
 export { eregisterAddStation } from "./eregisterAddStation.js";
 export { eregisterCorrectRegisterObservation } from "./eregisterCorrectRegisterObservation.js";

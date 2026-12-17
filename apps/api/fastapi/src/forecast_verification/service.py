@@ -7,17 +7,26 @@ import logging
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
+import httpx
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import verification_sources
+from src import provider_health, verification_sources
+from src.db_io import end_transaction
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA
 
-from . import scoring
-from .models import DailyScore, RainOutcome
-from .schemas import ForecastVerification, VerificationDay, VerificationSummary
+from . import open_meteo, scoring
+from .config import ReferenceConfig, reference_settings
+from .models import DailyScore, RainOutcome, ReferenceFetch, ReferenceForecast
+from .schemas import (
+    ForecastVerification,
+    ReferenceDay,
+    ReferenceSummary,
+    VerificationDay,
+    VerificationSummary,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +115,116 @@ async def score_recent(session: AsyncSession, *, today: date) -> int:
     return len(values)
 
 
+async def refresh_reference(
+    session: AsyncSession,
+    *,
+    today: date,
+    config: ReferenceConfig = reference_settings,
+    client: httpx.AsyncClient | None = None,
+) -> int:
+    """Store Open-Meteo's forecast for the days after ``today`` (Grenada).
+
+    Returns rows stored; 0 when disabled. A failed request raises ``ProviderError``
+    before anything is written, so the stored rows stay as they were. Rows are
+    keyed by the day issued, so a rerun on the same day overwrites only that day's
+    issue and an earlier issue is never rewritten. Commits."""
+    if not config.OPEN_METEO_ENABLED:
+        return 0
+    # No external call inside an open transaction (#2596).
+    await end_transaction(session)
+    owned = client is None
+    http = client or open_meteo.make_client(config)
+    try:
+        with provider_health.watch(
+            "open_meteo", "daily", errors=(open_meteo.ProviderError,)
+        ):
+            rows = await open_meteo.fetch_daily(http, config)
+    finally:
+        if owned:
+            await http.aclose()
+    fetched_at = utc_now()
+    # Record the success first so a quiet window still reads as fresh.
+    marker = insert(ReferenceFetch).values(
+        feed=open_meteo.SOURCE, fetched_at=fetched_at
+    )
+    await session.execute(
+        marker.on_conflict_do_update(
+            index_elements=["feed"], set_={"fetched_at": marker.excluded.fetched_at}
+        )
+    )
+    # Only days still ahead: today's own value is not a forecast made the day before.
+    values = [
+        {
+            "source": open_meteo.SOURCE,
+            "station_id": MBIA_STATION,
+            "issued_on": today,
+            "fetched_at": fetched_at,
+            "day": row["day"],
+            "max_c": row["max_c"],
+            "min_c": row["min_c"],
+            "precipitation_mm": row["precipitation_mm"],
+        }
+        for row in rows
+        if row["day"] > today
+    ]
+    if values:
+        statement = insert(ReferenceForecast).values(values)
+        await session.execute(
+            statement.on_conflict_do_update(
+                index_elements=["source", "station_id", "day", "issued_on"],
+                set_={
+                    name: statement.excluded[name]
+                    for name in ("max_c", "min_c", "precipitation_mm", "fetched_at")
+                },
+            )
+        )
+    await session.commit()
+    return len(values)
+
+
+def _error(forecast: Decimal | None, observed: Decimal | None) -> float | None:
+    if forecast is None or observed is None:
+        return None
+    return float(abs(forecast - observed))
+
+
+def _mean(values: list[float]) -> float | None:
+    return round(sum(values) / len(values), 3) if values else None
+
+
+def _reference_summary(
+    rows: list[DailyScore], reference: dict[date, ReferenceForecast]
+) -> ReferenceSummary | None:
+    """Mean errors of both forecasts over the days where both have one."""
+    if not reference:
+        return None
+    pairs: dict[str, tuple[list[float], list[float]]] = {
+        "max": ([], []),
+        "min": ([], []),
+    }
+    for row in rows:
+        ref = reference.get(row.day)
+        if ref is None:
+            continue
+        for name, ours, theirs, seen in (
+            ("max", row.max_abs_error_c, ref.max_c, row.observed_max_c),
+            ("min", row.min_abs_error_c, ref.min_c, row.observed_min_c),
+        ):
+            error = _error(theirs, seen)
+            if ours is not None and error is not None:
+                pairs[name][0].append(float(ours))
+                pairs[name][1].append(error)
+    return ReferenceSummary(
+        source=open_meteo.SOURCE,
+        max_compared_days=len(pairs["max"][0]),
+        published_max_mae_c=_mean(pairs["max"][0]),
+        reference_max_mae_c=_mean(pairs["max"][1]),
+        min_compared_days=len(pairs["min"][0]),
+        published_min_mae_c=_mean(pairs["min"][0]),
+        reference_min_mae_c=_mean(pairs["min"][1]),
+    )
+
+
 def _float(value: Decimal | None) -> float | None:
     return None if value is None else float(value)
 
@@ -114,17 +233,51 @@ def _rounded(value: float | None) -> float | None:
     return None if value is None else round(value, 3)
 
 
+def _reference_day(
+    score: DailyScore, ref: ReferenceForecast | None
+) -> ReferenceDay | None:
+    if ref is None:
+        return None
+    return ReferenceDay(
+        source=ref.source,
+        issued_on=ref.issued_on,
+        max_c=_float(ref.max_c),
+        min_c=_float(ref.min_c),
+        precipitation_mm=_float(ref.precipitation_mm),
+        max_abs_error_c=_error(ref.max_c, score.observed_max_c),
+        min_abs_error_c=_error(ref.min_c, score.observed_min_c),
+    )
+
+
 async def verification(
     session: AsyncSession, *, end: date, days: int
 ) -> ForecastVerification:
     """The scored days ending ``end`` and their summary (aggregated in SQL)."""
     start = end - timedelta(days=days - 1)
     window = (DailyScore.station_id == MBIA_STATION, DailyScore.day.between(start, end))
-    rows = (
-        await session.execute(
-            select(DailyScore).where(*window).order_by(DailyScore.day.desc())
-        )
-    ).scalars()
+    rows = list(
+        (
+            await session.execute(
+                select(DailyScore).where(*window).order_by(DailyScore.day.desc())
+            )
+        ).scalars()
+    )
+    # The reference issued the Grenada day before its target: the same lead as the
+    # published evening outlook. A later issue never stands in for it.
+    one_day = timedelta(days=1)
+    reference = {
+        row.day: row
+        for row in (
+            await session.execute(
+                select(ReferenceForecast).where(
+                    ReferenceForecast.source == open_meteo.SOURCE,
+                    ReferenceForecast.station_id == MBIA_STATION,
+                    ReferenceForecast.day.between(start, end),
+                )
+            )
+        ).scalars()
+        if row.issued_on == row.day - one_day
+    }
     listed = [
         VerificationDay(
             day=row.day,
@@ -139,6 +292,7 @@ async def verification(
             max_abs_error_c=_float(row.max_abs_error_c),
             min_abs_error_c=_float(row.min_abs_error_c),
             rain_outcome=RainOutcome(row.rain_outcome) if row.rain_outcome else None,
+            reference=_reference_day(row, reference.get(row.day)),
         )
         for row in rows
     ]
@@ -179,6 +333,7 @@ async def verification(
         hit_rate=_rounded(scoring.hit_rate(counts)),
         false_alarm_ratio=_rounded(scoring.false_alarm_ratio(counts)),
         csi=_rounded(scoring.csi(counts)),
+        reference=_reference_summary(rows, reference),
     )
     return ForecastVerification(
         station_id=MBIA_STATION,

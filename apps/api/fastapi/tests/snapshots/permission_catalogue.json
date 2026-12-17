@@ -1152,6 +1152,14 @@
       "audit_reads": false,
       "description": "Mark every observation of a station day as reviewed at once"
     },
+    "eregister.missing_hours.read": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read which hours of a station are recorded, sent, late or missing"
+    },
     "eregister.observations.accept": {
       "binding": "global",
       "entitlement": "eregister",
@@ -3141,6 +3149,7 @@
         "cap.alert.read",
         "cap.alert.review",
         "cap.library.manage",
+        "eregister.missing_hours.read",
         "eregister.observations.export",
         "eregister.qc_limits.read",
         "eregister.qc_limits.set",
@@ -3473,6 +3482,10 @@
     [
       "gms-lead",
       "eregister.qc_limits.set"
+    ],
+    [
+      "gms-lead",
+      "eregister.missing_hours.read"
     ]
   ],
   "events_ops_keys": [

@@ -61836,6 +61836,112 @@
         }
       }
     },
+    "/api/v1/eregister/org/missing-hours": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Missing hours of a station",
+        "description": "For a station and a range of UTC days (`start` to `end`, inclusive, at most 31), each hour the station is expected to report with one status: `sent` to WIS2 on time, `late`, `recorded` in the register but not sent, `missing` or `pending`. From the register and the WIS2 send log only; read-only (re-sending is not part of this view). Needs `eregister.missing_hours.read`.",
+        "operationId": "eregisterGetMissingHours",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First UTC day",
+              "title": "Start"
+            },
+            "description": "First UTC day"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last UTC day, inclusive",
+              "title": "End"
+            },
+            "description": "Last UTC day, inclusive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingHours"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid range or no observer hours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.missing_hours.read`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown station",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/eregister/org/qc-limits": {
       "get": {
         "tags": [
@@ -141665,6 +141771,137 @@
         ],
         "title": "MeteogramUnits"
       },
+      "MissingHour": {
+        "properties": {
+          "hour": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Hour",
+            "description": "Start of the observation hour, UTC."
+          },
+          "status": {
+            "$ref": "#/components/schemas/MissingHourPropertiesStatusEnum"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At",
+            "description": "When it was sent to WIS2, if it was."
+          },
+          "observation_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation State",
+            "description": "Register state of the recorded SYNOP, if any."
+          }
+        },
+        "type": "object",
+        "required": [
+          "hour",
+          "status"
+        ],
+        "title": "MissingHour"
+      },
+      "MissingHours": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start",
+            "description": "First UTC day, inclusive."
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End",
+            "description": "Last UTC day, inclusive."
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "expected_hours_utc": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Expected Hours Utc",
+            "description": "UTC hours of the day the station is expected to report."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/MissingHoursCounts"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/MissingHour"
+            },
+            "type": "array",
+            "title": "Hours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "start",
+          "end",
+          "generated_at",
+          "expected_hours_utc",
+          "counts",
+          "hours"
+        ],
+        "title": "MissingHours"
+      },
+      "MissingHoursCounts": {
+        "properties": {
+          "sent": {
+            "type": "integer",
+            "title": "Sent"
+          },
+          "late": {
+            "type": "integer",
+            "title": "Late"
+          },
+          "recorded": {
+            "type": "integer",
+            "title": "Recorded"
+          },
+          "missing": {
+            "type": "integer",
+            "title": "Missing"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sent",
+          "late",
+          "recorded",
+          "missing",
+          "pending"
+        ],
+        "title": "MissingHoursCounts"
+      },
       "MovementKind": {
         "type": "string",
         "enum": [
@@ -181645,6 +181882,17 @@
           "outlet"
         ],
         "default": "online"
+      },
+      "MissingHourPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "sent",
+          "late",
+          "recorded",
+          "missing",
+          "pending"
+        ],
+        "description": "`sent` to WIS2 on time, `late` (sent after the window), `recorded` in the register but not sent, `missing` (nothing recorded or sent and the window has passed) or `pending` (not due yet)."
       },
       "MyProfilePropertiesIntentsItemsEnum": {
         "type": "string",

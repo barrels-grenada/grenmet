@@ -21,7 +21,7 @@ from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.utils.datetime import utc_now
 
-from .events import publish_entry_posted
+from .events import publish_entry_posted, publish_entry_updated
 from .exceptions import (
     OpsLogCategoryNotFoundError,
     OpsLogConflictError,
@@ -584,6 +584,8 @@ async def update_entry(
         entry.location = payload.location
     if session.is_modified(entry):
         entry.edited_at = now
+        await session.flush()
+        await publish_entry_updated(session, entry)
     await session.flush()
     [view] = await _views(session, [entry])
     return view

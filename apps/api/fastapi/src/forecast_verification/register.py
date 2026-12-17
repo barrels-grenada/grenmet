@@ -12,6 +12,9 @@ DOMAIN = Domain(
     ),
     schemas=("forecast_verification",),
     model_modules=("src.forecast_verification.models",),
+    # Its Open-Meteo feed in the staff freshness report (monitoring imports no
+    # forecast_verification code).
+    registrations=("src.forecast_verification.monitoring_feed",),
     jobs=(
         # Scores the last week against approved observations, 06:20 UTC (02:20 Grenada).
         WorkerJob(

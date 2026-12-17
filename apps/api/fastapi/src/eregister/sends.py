@@ -34,6 +34,7 @@ from . import (
     encodings,
     entries,
     gate,
+    missing_hours,
     rules,
     stations,
     transitions,
@@ -642,6 +643,7 @@ async def dispatch_after_acceptance(
     Best effort: a hand-off that is refused (hour owned by the automatic source,
     WIS2 or recipients not configured) never undoes the acceptance. It is recorded
     as a failed send with the reason, so the send history explains why nothing went.
+    An hour older than the 31-day window is never sent to WIS2 (refused by policy).
     """
     # A refused hand-off rolls the session back, which expires the user object; keep
     # the id so the failed-send record and the next hand-off do not touch it.
@@ -651,6 +653,9 @@ async def dispatch_after_acceptance(
         try:
             item = await load_sendable(register, observation_id, require_accepted=True)
             if target == TARGET_WIS2:
+                # An hour past the 31-day window is not published (#4291): skip and
+                # record it, as the recover and publish routes refuse it.
+                missing_hours.require_within_window(item.observed_at)
                 await queue_wis2(
                     session=session,
                     register=register,
@@ -684,7 +689,8 @@ async def dispatch_after_acceptance(
                         target,
                         detail,
                         actor_id,
-                        by_policy=isinstance(
+                        by_policy=detail == missing_hours.AGE_REFUSAL
+                        or isinstance(
                             exc, (gate.PublishGateError, SendRefusedByPolicyError)
                         ),
                     )

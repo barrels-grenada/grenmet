@@ -351,6 +351,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.publish",
             "cap.alert.cancel",
             "cap.alert.expire",
+            "cap.delivery.retry",
             "cap.dissemination.record",
             "cap.postevent.record",
             "cap.alert.read",

@@ -824,6 +824,14 @@
       "audit_reads": false,
       "description": "Manage the saved CAP predefined areas"
     },
+    "cap.delivery.retry": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Retry a failed delivery channel of a published CAP warning (#907)"
+    },
     "cap.dissemination.record": {
       "binding": "global",
       "entitlement": "cap",
@@ -2965,6 +2973,7 @@
         "cap.alert.review",
         "cap.alert.submit",
         "cap.areas.manage",
+        "cap.delivery.retry",
         "cap.dissemination.record",
         "cap.feed.delete",
         "cap.feed.manage",

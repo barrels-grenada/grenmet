@@ -22,9 +22,13 @@ import { ProductDesk } from "./product-desk";
 
 const RAISE = { name: "Raise to warning" };
 
-function grant(keys: string[], isSuperuser = false) {
+function grant(keys: string[], isSuperuser = false, scoped: string[] = []) {
   mocks.access.mockReturnValue({
-    data: { is_superuser: isSuperuser, all_scope_permission_keys: keys },
+    data: {
+      is_superuser: isSuperuser,
+      all_scope_permission_keys: keys,
+      permission_keys: [...keys, ...scoped],
+    },
   });
 }
 
@@ -64,6 +68,12 @@ it("shows it to a superuser", async () => {
 
 it("hides it without the key, even with other CAP keys", async () => {
   grant(["cap.alert.read", "cap.alert.import", "wxproducts.products.write"]);
+  await renderBulletins();
+  expect(screen.queryByRole("button", RAISE)).not.toBeInTheDocument();
+});
+
+it("hides it for a department-scoped grant (in permission_keys only)", async () => {
+  grant([], false, ["cap.alert.escalate"]);
   await renderBulletins();
   expect(screen.queryByRole("button", RAISE)).not.toBeInTheDocument();
 });

@@ -7,9 +7,10 @@ export const ESCALATE_PERMISSION = "cap.alert.escalate";
 
 /**
  * Whether the signed-in account may raise a GMS alert to a warning draft.
- * False until access has loaded. The API still refuses everyone else, so a
- * stale button cannot widen access. The server checks the role grant without
- * assignment scope, so this matches it with the all-scope keys.
+ * False until access has loaded. The server's require_permission also accepts
+ * department- and self-scoped grants, but the UI deliberately shows the button
+ * only for all-scope grants (or a superuser), so it fails closed. The API still
+ * refuses everyone else, so a stale button cannot widen access.
  */
 export function useCanRaiseToWarning(): boolean {
   const access = useAuthGetEffectiveAccess();

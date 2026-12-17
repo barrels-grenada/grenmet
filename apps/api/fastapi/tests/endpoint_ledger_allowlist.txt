@@ -94,5 +94,4 @@ PATCH /api/v1/janitorial/sections/{section_id}
 PATCH /api/v1/janitorial/shift-patterns/{pattern_id}
 POST /api/v1/notifications/read-all
 PUT /api/v1/notifications/settings/{event_key}
-POST /api/v1/wxwatch/nhc/points
 GET /api/v1/wxwatch/nhc/source-checks

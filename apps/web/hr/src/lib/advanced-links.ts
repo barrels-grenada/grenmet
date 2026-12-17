@@ -12,7 +12,7 @@ export interface AdvancedLink {
 export const ADVANCED_LINKS: readonly AdvancedLink[] = [
   {
     description:
-      "Approval policies, opening-balance import, union coverage, roster overrides and notification snoozes.",
+      "Approval policies, opening-balance import, union coverage and roster overrides.",
     label: "More HR setup tools",
     path: "/hr-setup",
   },

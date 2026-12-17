@@ -1289,8 +1289,9 @@ async def put_station_settings(
     description=(
         "`enabled: false` makes approving an observation record it without "
         "queuing the WIS2 file and the email (used for the 78958 parallel run); "
-        "`true` is the default and queues them as before. Hand sends from the "
-        "send history are never affected. Audited (entity "
+        "`true` is the default and queues them as before. While off, a hand WIS2 "
+        "send (`/publish`) is refused with 409 and an audit entry; hand email "
+        "sends are not affected. Audited (entity "
         "`eregister_station_settings`). Requires `eregister.stations.sending`."
     ),
     responses={

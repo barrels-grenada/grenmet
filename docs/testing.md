@@ -57,6 +57,28 @@ upstream UI libraries unless our composition or custom behavior introduces risk.
 | Production | Safe readiness/public checks, release-linked error monitoring and operational alerts; no general mutation/fuzzing suite against live business records |
 | Scheduled operations | Restore drills, broader security checks and performance testing against designated test targets |
 
+### Whole-CI rehearsal on marcus100: `pnpm ci:local`
+
+`pnpm ci:local` runs the checks GitHub CI runs, in CI order, on this machine, so a
+push is already green. Stages: `preflight` (Docker daemon identity, free ports,
+disk and memory, frozen lockfiles), `static` (Biome, type-check, ruff and mypy),
+`rules` (guardrail, delivery, verification and docs tests, client drift,
+breaking-change check), `web` (`pnpm test`), `api` (the full FastAPI suite with
+coverage on a disposable PostgreSQL and Redis), `fuzz` (optional), `browser`
+(`e2e-api.sh prepare`, the app builds and each Playwright suite) and `coverage`
+(the floors). It stops at the first failure; `--keep-going` runs on,
+`--only static,rules` or `--from api` narrows it, `--with-fuzz` adds the fuzz stage
+and `--list` prints the plan. Each stage runs through `~/.local/bin/heavy`, writes
+`reports/ci-local/<short-sha>/<stage>.log` and the run ends with
+`reports/ci-local/<short-sha>/index.html` (stage, status, duration, log, links to
+the Playwright and coverage HTML, and the GitHub-only checks it did not run:
+CodeQL, dependency-review, secret-scan, ai-review, rulesets drift, smokeshow,
+staging-smoke, live-contract, deploys). The `browser` stage needs the local
+PostgreSQL, Redis and Mailpit up; it does not run the pull-request UI smoke, which
+reads the pull request's file list. Migrations (`alembic upgrade head`) run in
+`browser` through `e2e-api.sh prepare`, and the `api` suite builds its databases
+itself. Details: `scripts/verification/README.md`.
+
 Share scripts where the checks are equivalent. Keep separate commands where
 infrastructure, credentials, side effects or purpose differ. Required checks must
 fail when required services/configuration are missing. An optional local skip

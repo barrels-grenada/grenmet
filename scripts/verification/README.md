@@ -64,6 +64,34 @@ Backend and storage images match their respective CI service images. Redis is
 available for backend tests. Nothing connects to staging or production; scheduled
 backups remain production-only. These commands do not deploy or publish images.
 
+## `pnpm ci:local`: GitHub CI, locally, with a report
+
+`node scripts/verification/ci-local.mjs` (`pnpm ci:local`) reproduces CI as ordered
+stages and reuses the pieces above rather than copying them: `changed.mjs`
+(`apiLintCheck`, the ruff and mypy command), `run.mjs backend` (disposable stack,
+`backend.sh` with coverage), `e2e-api.sh` (through `ci-local-browser.sh`, the
+steps of `e2e.yml`) and `guardrails/check-coverage.mjs`.
+
+| Stage | Runs |
+| --- | --- |
+| `preflight` | Docker daemon identity, ports free or up (from `docs/ports.md`; SURFACE's 8081-8083, 9000, 3100 are only reported), disk, memory, `pnpm install --frozen-lockfile --offline`, `uv lock --check` |
+| `static` | `pnpm check:ci`, `pnpm type-check`, API ruff and mypy |
+| `rules` | `test:guardrails`, `test:delivery`, `test:verification`, `test:docs`, doc links, portfolio, `generate:api-client`, `check:drift`, `check:api-breaking` |
+| `web` | `pnpm test` |
+| `api` | `run.mjs backend` (full suite, coverage XML and HTML) |
+| `fuzz` | `run.mjs backend -m fuzz`; only with `--with-fuzz` or `--only fuzz` |
+| `browser` | `e2e-api.sh prepare` (migrations and seeds), the API, builds, every app's Playwright suite and `tests/journeys` |
+| `coverage` | web `test:coverage` for the floor apps, then `check-coverage.mjs` |
+
+Flags: `--only a,b`, `--from a`, `--keep-going` (default is fail-fast), `--with-fuzz`,
+`--list`, `--base <ref>`. Output: `reports/ci-local/<short-sha>/` (gitignored) holds
+one log per stage and `index.html`, a static page with each stage's status,
+duration and log, links to the Playwright and coverage HTML, and the checks that
+only run on GitHub (CodeQL, dependency-review, secret-scan, ai-review, rulesets
+drift, smokeshow, staging-smoke, live-contract, deploys). Commands run through
+`~/.local/bin/heavy` when it exists. The planner and flag tests are in
+`ci-local.test.mjs`.
+
 ## CI and manually managed test services
 
 CI invokes the same scripts, passing explicit disposable service configuration:

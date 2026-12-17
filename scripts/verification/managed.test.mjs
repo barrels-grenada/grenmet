@@ -47,6 +47,25 @@ test("success cleans up before reporting pass and overwrites application targets
   assert.equal(backend.env.VERIFY_DB_BASE, "verification");
   assert.ok(h.messages.at(-1).startsWith("PASS:"));
 });
+test("extra arguments reach backend.sh, so ci:local can run the fuzz suite", async () => {
+  const h = harness();
+  await verifyManaged("backend", { ...h.options, backendArgs: ["-m", "fuzz"] });
+  const backend = h.calls.find(
+    (c) => c.args[0] === "scripts/verification/backend.sh"
+  );
+  assert.deepEqual(backend.args, [
+    "scripts/verification/backend.sh",
+    "-m",
+    "fuzz",
+  ]);
+  const plain = harness();
+  await verifyManaged("backend", plain.options);
+  assert.deepEqual(
+    plain.calls.find((c) => c.args[0] === "scripts/verification/backend.sh")
+      .args,
+    ["scripts/verification/backend.sh"]
+  );
+});
 for (const stage of ["up", "backend.sh", "down"]) {
   test(`${stage} failure cannot report success and still attempts cleanup`, async () => {
     const h = harness((_command, args) =>

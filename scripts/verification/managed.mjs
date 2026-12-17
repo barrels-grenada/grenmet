@@ -9,7 +9,11 @@ const SERVICES = {
 
 // The runner is injected so lifecycle tests exercise the real orchestration
 // without requiring Docker or touching an existing service.
-export async function verifyManaged(mode, { run, inContainer, env, log }) {
+// `backendArgs` are passed on to pytest (for example `-m fuzz`).
+export async function verifyManaged(
+  mode,
+  { run, inContainer, env, log, backendArgs = [] }
+) {
   if (!Object.hasOwn(SERVICES, mode))
     throw new Error("Expected backend, storage or release");
   if (inContainer)
@@ -72,7 +76,7 @@ export async function verifyManaged(mode, { run, inContainer, env, log }) {
       env
     );
     if (mode !== "storage") {
-      await run("bash", ["scripts/verification/backend.sh"], {
+      await run("bash", ["scripts/verification/backend.sh", ...backendArgs], {
         ...env,
         ENVIRONMENT: "local",
         POSTGRES_SERVER: "127.0.0.1",

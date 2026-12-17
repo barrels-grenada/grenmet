@@ -884,8 +884,8 @@ async def read_user_by_id(
     return user
 
 
-#: Fields the GMS portal's own session may still change without a step-up
-#: (TODO #2274, ADR-0070 step 6: delete with the portal exemption).
+#: Fields a GMS portal session may change with its own step-up (``gaa-admin``,
+#: #4203); any other field needs the admin console's step-up.
 _GMS_PORTAL_USER_FIELDS = frozenset(
     {"is_active", "cms_access", "title", "first_name", "middle_name", "last_name"}
 )
@@ -895,7 +895,7 @@ _GMS_PORTAL_USER_FIELDS = frozenset(
     "/{user_id}",
     response_model=UserPublic,
     summary="Update user by ID",
-    description="Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names, except that reactivating an account that holds a console role or is a superuser needs a real step-up too. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+    description="Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an an account that holds a console role or is a superuser needs the console's step-up. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
     responses={
         status.HTTP_200_OK: {"description": "User updated"},
         status.HTTP_403_FORBIDDEN: {
@@ -932,8 +932,8 @@ async def update_user(
             current_user,
             token,
             # The GMS portal only sends is_active or cms_access (and names); any
-            # other field (password, email, username, is_superuser) needs a real one.
-            allow_gms_portal=user_in.model_fields_set <= _GMS_PORTAL_USER_FIELDS,
+            # other field (password, email, username, is_superuser) needs the console.
+            console_only=not (user_in.model_fields_set <= _GMS_PORTAL_USER_FIELDS),
         )
     db_user = await session.get(User, user_id)
     if not db_user:
@@ -1007,7 +1007,7 @@ async def delete_user(
 ) -> Message:
     # ADR-0070 access rule: anonymising an account removes its access.
     await step_up.require_step_up_on_console(
-        session, current_user, token, allow_gms_portal=False
+        session, current_user, token, console_only=True
     )
     user = await session.get(User, user_id)
     if not user:

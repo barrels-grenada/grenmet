@@ -3,11 +3,24 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { OrganisationPanel } from "./organisation-panel";
 import { PermissionSetsPanel } from "./permission-sets-panel";
 import { WorkflowPanel } from "./workflow-panel";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
+const MANAGEMENT_SUMMARY = /management · 1 permissions/u;
 const base = "http://localhost";
 const role = {
   id: "role-1",
@@ -73,6 +86,44 @@ function show(component: React.ReactNode) {
   );
 }
 describe("Governance panels", () => {
+  it("asks for the authenticator code when a permission save needs step-up, then retries", async () => {
+    let puts = 0;
+    server.use(
+      http.get(`${base}/api/v1/auth/permissions`, () =>
+        HttpResponse.json({
+          data: [
+            { id: "p-1", key: "workflow.instance.action", description: "Act" },
+          ],
+          count: 1,
+        })
+      ),
+      http.put(`${base}/api/v1/hr/setup/roles/role-1`, () => {
+        puts += 1;
+        return puts === 1
+          ? HttpResponse.json(
+              { detail: "Step-up required", code: "step_up_required" },
+              { status: 403 }
+            )
+          : HttpResponse.json(role);
+      }),
+      http.post(`${base}/api/v1/auth/sessions/me/step-up`, () =>
+        HttpResponse.json({ step_up_verified_at: "2026-12-17T10:00:00Z" })
+      )
+    );
+    show(<PermissionSetsPanel />);
+    fireEvent.click(await screen.findByText(MANAGEMENT_SUMMARY));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save management permissions" })
+    );
+    fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+      target: { value: "123456" },
+    });
+    expect(screen.queryByText("Unable to save permissions.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await screen.findByText("Permissions saved.");
+    expect(puts).toBe(2);
+  });
+
   it("saves an explicitly configured non-blocking named recording stage", async () => {
     let saved: unknown;
     server.use(

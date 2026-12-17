@@ -8,6 +8,8 @@ import {
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { isStepUpRequired } from "../users/superuser-action-error";
+import { useStepUpRetry } from "../users/use-step-up-retry";
 
 function PermissionEditor({
   role,
@@ -18,12 +20,16 @@ function PermissionEditor({
 }) {
   const client = useQueryClient();
   const [keys, setKeys] = useState(role.permission_keys);
+  const stepUp = useStepUpRetry();
   const save = useMutation({
     mutationFn: () =>
       hrUpdateRoleConfiguration({
         path: { role_id: role.id },
         body: { permission_keys: keys },
       }).unwrap(),
+    onError: (error) => {
+      if (isStepUpRequired(error)) stepUp.ask(() => save.mutate());
+    },
     onSuccess: () =>
       client.invalidateQueries({ queryKey: ["permission-bundles"] }),
   });
@@ -70,7 +76,10 @@ function PermissionEditor({
         Save {role.name} permissions
       </Button>
       {save.isSuccess && <p role="status">Permissions saved.</p>}
-      {save.isError && <p role="alert">Unable to save permissions.</p>}
+      {save.isError && !stepUp.waiting && (
+        <p role="alert">Unable to save permissions.</p>
+      )}
+      {stepUp.prompt}
     </details>
   );
 }

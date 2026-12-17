@@ -29,6 +29,7 @@ from . import (
     entries,
     export,
     gate,
+    ingest,
     metar,
     missing_hours,
     public,
@@ -525,6 +526,7 @@ async def _decide(
         reason=body.reason if body else None,
     )
     if action == "accept":
+        await ingest.record_accepted(register, observation_id)
         await sends.dispatch_after_acceptance(
             session=session,
             register=register,

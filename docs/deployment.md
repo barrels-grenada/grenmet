@@ -920,10 +920,8 @@ URL, with its query string, answers HTTP 307 to the matching page on
 `cap.<domain>/desk` (`apps/web/gaa-admin/src/lib/cap-desk-paths.ts`), so old
 bookmarks still work. The destination is `CAP_DESK_URL`, set by Compose.
 
-The `CAP_DESK_CUTOVER` environment variable no longer does anything: the
-redirect is always on and there is no rollback switch. It stays in Compose,
-`render-env` and the deploy workflow only because those are owner-merge files
-and the daily environment settings check still expects it; a follow-up removes it.
+The redirect is always on and there is no rollback switch (the former
+`CAP_DESK_CUTOVER` variable was removed in #4182).
 
 ## Manual deploy (fallback — no CI)
 

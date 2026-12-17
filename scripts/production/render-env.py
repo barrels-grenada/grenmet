@@ -618,11 +618,6 @@ def render(config, environment, notices=None):
             file=sys.stderr,
         )
     values["BILLING_STRIPE_LIVE_ENABLED"] = live_switch
-    # CAP desk cutover switch for gaa-admin (docs/deployment.md, "CAP desk cutover").
-    cap_desk_cutover = environment.get("CAP_DESK_CUTOVER", "").lower() or "false"
-    if cap_desk_cutover not in {"true", "false"}:
-        raise ValueError("CAP_DESK_CUTOVER must be true or false")
-    values["CAP_DESK_CUTOVER"] = cap_desk_cutover
     if stripe_key:
         prefix = "sk_test_" if deployment_environment == "staging" else "sk_live_"
         if not stripe_key.startswith(prefix):

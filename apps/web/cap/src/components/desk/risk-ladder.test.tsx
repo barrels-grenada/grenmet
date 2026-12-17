@@ -87,4 +87,32 @@ describe("RiskLadder", () => {
     // The selected step is marked by its checked radio; no second copy of the value.
     expect(screen.getAllByText("Severe")).toHaveLength(1);
   });
+
+  it("uses dark text on the light grey Unknown fill and white text on the navy fill (#3190)", () => {
+    const textColor = (option: string) =>
+      radioFor(option)
+        .closest("label")
+        ?.querySelector("span.relative")
+        ?.getAttribute("style") ?? "";
+    const { unmount } = render(
+      <RiskLadder
+        colored
+        label="Severity"
+        onChange={vi.fn()}
+        options={SEVERITY}
+        value="Unknown"
+      />
+    );
+    expect(textColor("Unknown")).toContain("--gm-text-primary");
+    unmount();
+    render(
+      <RiskLadder
+        label="Certainty"
+        onChange={vi.fn()}
+        options={["Unknown", "Likely"] as const}
+        value="Unknown"
+      />
+    );
+    expect(textColor("Unknown")).toContain("--gm-text-inverse");
+  });
 });

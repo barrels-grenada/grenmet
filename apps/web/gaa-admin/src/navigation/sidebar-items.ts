@@ -18,7 +18,6 @@ import {
   Package,
   Plane,
   Radar,
-  ShieldCheck,
   SlidersHorizontal,
   SprayCan,
   Thermometer,
@@ -129,7 +128,6 @@ const allSidebarItems: NavGroup[] = [
         ],
       },
       { id: "staff", title: "Staff", url: "/users", icon: Users },
-      { id: "roles", title: "Roles", url: "/roles", icon: ShieldCheck },
     ],
   },
   {

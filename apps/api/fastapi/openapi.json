@@ -42916,7 +42916,14 @@
             }
           },
           "422": {
-            "description": "An urgent event cannot be turned off or left with no recipient role (code urgent_event_not_snoozable)"
+            "description": "An urgent event cannot be turned off or left with no recipient role (the body also has code urgent_event_not_snoozable; a malformed request has errors)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid template, role or timing",
@@ -43091,7 +43098,14 @@
             }
           },
           "422": {
-            "description": "An urgent event cannot be snoozed (code urgent_event_not_snoozable)"
+            "description": "An urgent event cannot be snoozed (the body also has code urgent_event_not_snoozable; a malformed request has errors)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
           },
           "400": {
             "description": "Snooze must end in the future, or entity is incomplete",

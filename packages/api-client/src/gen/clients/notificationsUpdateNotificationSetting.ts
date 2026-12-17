@@ -13,6 +13,7 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { NotificationSettingPublic } from "../models/NotificationSettingPublic.js";
 import type { NotificationSettingUpdate } from "../models/NotificationSettingUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type NotificationsUpdateNotificationSettingResponses = {
   "200": NotificationSettingPublic;
@@ -20,7 +21,7 @@ type NotificationsUpdateNotificationSettingResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "422": unknown;
+  "422": ValidationErrorResponse;
 };
 
 /**

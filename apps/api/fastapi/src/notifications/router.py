@@ -4,7 +4,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from src.dependencies import CurrentUser, OwnAccountUser, SessionDep
-from src.models import ApiError
+from src.models import ApiError, ValidationErrorResponse
 from src.pagination import PaginatedResponse, PaginationDep
 
 from . import service
@@ -165,9 +165,10 @@ async def read_notification_settings(
         },
         404: {"model": ApiError, "description": "Unknown notification"},
         422: {
+            "model": ValidationErrorResponse,
             "description": (
                 "An urgent event cannot be turned off or left with no recipient "
-                "role (code urgent_event_not_snoozable)"
+                "role (the body also has code urgent_event_not_snoozable; a malformed request has errors)"
             ),
         },
     },
@@ -230,8 +231,9 @@ async def read_notification_snoozes(
         },
         404: {"model": ApiError, "description": "Unknown notification"},
         422: {
+            "model": ValidationErrorResponse,
             "description": (
-                "An urgent event cannot be snoozed (code urgent_event_not_snoozable)"
+                "An urgent event cannot be snoozed (the body also has code urgent_event_not_snoozable; a malformed request has errors)"
             ),
         },
     },

@@ -14,6 +14,7 @@ import { notificationsCreateNotificationSnooze } from "../clients/notificationsC
 import type { ApiError } from "../models/ApiError.js";
 import type { NotificationSnoozeCreate } from "../models/NotificationSnoozeCreate.js";
 import type { NotificationSnoozePublic } from "../models/NotificationSnoozePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type NotificationsCreateNotificationSnoozeOptions = {
   body: NotificationSnoozeCreate;
@@ -40,7 +41,9 @@ export function notificationsCreateNotificationSnoozeMutationOptions<
   const mutationKey = notificationsCreateNotificationSnoozeMutationKey();
   return mutationOptions<
     NotificationSnoozePublic,
-    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
   >({
@@ -65,7 +68,9 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
   options: {
     mutation?: UseMutationOptions<
       NotificationSnoozePublic,
-      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
+      ResponseErrorConfig<
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      >,
       NotificationsCreateNotificationSnoozeOptions,
       TContext
     > & { client?: QueryClient };
@@ -93,14 +98,18 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
     config
   ) as UseMutationOptions<
     NotificationSnoozePublic,
-    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
   >;
 
   return useMutation<
     NotificationSnoozePublic,
-    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
   >(
@@ -112,7 +121,9 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
     queryClient
   ) as UseMutationResult<
     NotificationSnoozePublic,
-    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
   >;

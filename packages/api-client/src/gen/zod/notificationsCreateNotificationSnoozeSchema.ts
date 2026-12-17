@@ -7,6 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { notificationSnoozeCreateSchema } from "./notificationSnoozeCreateSchema.js";
 import { notificationSnoozePublicSchema } from "./notificationSnoozePublicSchema.js";
+import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
  * Organisation Id
@@ -49,7 +50,12 @@ export const notificationsCreateNotificationSnoozeStatus403Schema =
 export const notificationsCreateNotificationSnoozeStatus404Schema =
   apiErrorSchema;
 
-export const notificationsCreateNotificationSnoozeStatus422Schema = z.unknown();
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const notificationsCreateNotificationSnoozeStatus422Schema =
+  validationErrorResponseSchema;
 
 export const notificationsCreateNotificationSnoozeResponseSchema =
   notificationsCreateNotificationSnoozeStatus201Schema;

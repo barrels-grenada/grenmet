@@ -7,6 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { notificationSettingPublicSchema } from "./notificationSettingPublicSchema.js";
 import { notificationSettingUpdateSchema } from "./notificationSettingUpdateSchema.js";
+import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
  * Event Key
@@ -55,8 +56,12 @@ export const notificationsUpdateNotificationSettingStatus403Schema =
 export const notificationsUpdateNotificationSettingStatus404Schema =
   apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const notificationsUpdateNotificationSettingStatus422Schema =
-  z.unknown();
+  validationErrorResponseSchema;
 
 export const notificationsUpdateNotificationSettingResponseSchema =
   notificationsUpdateNotificationSettingStatus200Schema;

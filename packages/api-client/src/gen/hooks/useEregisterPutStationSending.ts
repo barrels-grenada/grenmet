@@ -59,7 +59,7 @@ export function eregisterPutStationSendingMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/eregister/stations/{station_id}/sending`
- * @description `enabled: false` makes approving an observation record it without queuing the WIS2 file and the email (used for the 78958 parallel run); `true` is the default and queues them as before. Hand sends from the send history are never affected. Audited (entity `eregister_station_settings`). Requires `eregister.stations.sending`.
+ * @description `enabled: false` makes approving an observation record it without queuing the WIS2 file and the email (used for the 78958 parallel run); `true` is the default and queues them as before. While off, a hand WIS2 send (`/publish`) is refused with 409 and an audit entry; hand email sends are not affected. Audited (entity `eregister_station_settings`). Requires `eregister.stations.sending`.
  * @summary Turn the sends on approval on or off for a station
  */
 export function useEregisterPutStationSending<TContext>(

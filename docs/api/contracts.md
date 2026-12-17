@@ -3075,7 +3075,8 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   `PUT /api/v1/eregister/stations/{station_id}/sending` with `{"enabled": bool}` (key
   `eregister.stations.sending`, audited as `eregister_station_settings`; `404` unknown
   station) turns the WIS2 and email sends queued by `.../accept` off or on. Off, accepting
-  only records the hour; hand sends (`.../publish`, `.../email`) are unaffected.
+  only records the hour, and a hand WIS2 send (`.../publish`) is refused with `409` and an
+  audit entry (`eregister_send_refused`); hand email sends are unaffected.
 - *Station registry.* `GET /api/v1/eregister/stations` (list; `include_inactive=false`
   hides retired ones), `POST` (add, `201`), `GET /stations/{station_id}` and
   `PATCH /stations/{station_id}` (edit the keys sent; `station_id` is fixed). A

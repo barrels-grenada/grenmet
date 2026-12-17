@@ -16,6 +16,7 @@ from sqlalchemy import bindparam, func, select, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit import service as audit_service
 from src.auth.models import User
 from src.eregister.exceptions import (
     ObservationNotFoundError,
@@ -476,6 +477,33 @@ async def release_held_wis2(
     await session.commit()
 
 
+SENDING_OFF_MESSAGE = (
+    "Sending is switched off for this station: its observations are recorded "
+    "only, with no WIS2 file"
+)
+
+
+async def _audit_switched_off(
+    session: AsyncSession, item: SendableObservation, observation_id: UUID, user: User
+) -> None:
+    """Audit a WIS2 send refused because the station's switch is off (#4228)."""
+    audit_service.set_actor(session, user.id)
+    await audit_service.record_change(
+        session,
+        entity_type="eregister_send_refused",
+        entity_id=str(observation_id),
+        record_type="eregister_send_refused",
+        record_id=str(observation_id),
+        action="refused",
+        changes={
+            "station_id": (None, item.station_id),
+            "target": (None, TARGET_WIS2),
+            "reason": (None, "sends_enabled is off"),
+        },
+    )
+    await session.commit()
+
+
 async def queue_wis2(
     *,
     session: AsyncSession,
@@ -486,6 +514,9 @@ async def queue_wis2(
     resend: bool,
 ) -> ObservationSend:
     del resend  # WIS2 files are never repeated (ADR-0032)
+    if not await stations.sends_enabled(register, item.station_id):
+        await _audit_switched_off(session, item, observation_id, user)
+        raise SendRefusedByPolicyError(SENDING_OFF_MESSAGE)
     reason = wis2_unavailable_reason(item)
     if reason:
         if wis2box_settings.sink is None:

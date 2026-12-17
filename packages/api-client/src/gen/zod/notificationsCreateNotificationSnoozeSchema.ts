@@ -7,7 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { notificationSnoozeCreateSchema } from "./notificationSnoozeCreateSchema.js";
 import { notificationSnoozePublicSchema } from "./notificationSnoozePublicSchema.js";
-import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
+import { snoozeRefusalBodySchema } from "./snoozeRefusalBodySchema.js";
 
 /**
  * Organisation Id
@@ -51,11 +51,11 @@ export const notificationsCreateNotificationSnoozeStatus404Schema =
   apiErrorSchema;
 
 /**
- * ValidationErrorResponse
- * Validation error envelope returned for malformed requests.
+ * SnoozeRefusalBody
+ * A 422 from the snooze route: the readable ``detail`` plus a stable code.
  */
 export const notificationsCreateNotificationSnoozeStatus422Schema =
-  validationErrorResponseSchema;
+  snoozeRefusalBodySchema;
 
 export const notificationsCreateNotificationSnoozeResponseSchema =
   notificationsCreateNotificationSnoozeStatus201Schema;

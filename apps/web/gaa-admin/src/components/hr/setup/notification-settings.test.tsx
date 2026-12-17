@@ -43,6 +43,7 @@ const overdue = {
     expiry_days_before: null,
   },
   customised: false,
+  snoozable: true,
 };
 
 const SETTINGS = {

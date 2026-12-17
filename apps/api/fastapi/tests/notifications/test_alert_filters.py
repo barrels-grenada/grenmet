@@ -1,6 +1,6 @@
 """Window dedupe and snooze on notify()."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx
 from sqlalchemy import func, select
@@ -251,3 +251,103 @@ async def test_stalled_deliveries_are_counted(db_async: AsyncSession) -> None:
         await notification_service.count_stalled_deliveries(db_async, older_than=window)
         == baseline + 1
     )
+
+
+def _aware(value: str) -> datetime:
+    """The response time as naive UTC, like ``utc_now()``."""
+    parsed = datetime.fromisoformat(value)
+    return parsed.astimezone(UTC).replace(tzinfo=None)
+
+
+URGENT = "gms.warning_changed"
+SNOOZES = "/api/v1/notifications/snoozes?organisation_id=gaa"
+
+
+async def test_urgent_event_cannot_be_snoozed(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    response = await async_client.post(
+        SNOOZES,
+        json={
+            "event_key": URGENT,
+            "until": (utc_now() + timedelta(hours=1)).isoformat(),
+        },
+        headers=superuser_token_headers_async,
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "urgent_event_not_snoozable"
+    assert "urgent" in response.json()["detail"]
+
+
+async def test_snooze_length_is_capped_at_seven_days(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    before = utc_now()
+    response = await async_client.post(
+        SNOOZES,
+        json={
+            "event_key": EVENT,
+            "until": (before + timedelta(days=400)).isoformat(),
+        },
+        headers=superuser_token_headers_async,
+    )
+
+    assert response.status_code == 201, response.text
+    until = _aware(response.json()["until"])
+    assert until <= utc_now() + timedelta(days=7)
+    assert until > before + timedelta(days=6, hours=23)
+
+
+async def test_snooze_inside_the_cap_is_kept(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    wanted = utc_now() + timedelta(days=3)
+    response = await async_client.post(
+        SNOOZES,
+        json={"event_key": EVENT, "until": wanted.isoformat()},
+        headers=superuser_token_headers_async,
+    )
+
+    assert response.status_code == 201, response.text
+    assert abs(_aware(response.json()["until"]) - wanted) < timedelta(seconds=1)
+
+
+async def test_settings_mark_urgent_events_not_snoozable(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    response = await async_client.get(
+        "/api/v1/notifications/settings?organisation_id=gaa",
+        headers=superuser_token_headers_async,
+    )
+
+    assert response.status_code == 200, response.text
+    by_key = {e["event_key"]: e["snoozable"] for e in response.json()["events"]}
+    assert by_key[URGENT] is False
+    assert by_key[EVENT] is True
+
+
+async def test_existing_snooze_on_urgent_event_is_ignored(
+    db_async: AsyncSession,
+) -> None:
+    db_async.add_all(
+        [
+            NotificationSnooze(
+                organisation_id="gaa",
+                event_key=key,
+                until=utc_now() + timedelta(days=365),
+                reason="stored before #4207",
+            )
+            for key in (URGENT, EVENT)
+        ]
+    )
+    await db_async.commit()
+
+    assert not await notification_service.is_snoozed(
+        db_async, "gaa", URGENT, None, None
+    )
+    assert await notification_service.is_snoozed(db_async, "gaa", EVENT, None, None)

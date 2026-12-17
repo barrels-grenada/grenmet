@@ -17,6 +17,7 @@ from .schemas import (
     NotificationSettingUpdate,
     NotificationSnoozeCreate,
     NotificationSnoozePublic,
+    SnoozeRefusalBody,
     UnreadCountPublic,
 )
 
@@ -212,7 +213,7 @@ async def read_notification_snoozes(
     response_model=NotificationSnoozePublic,
     status_code=201,
     summary="Snooze a notification",
-    description="Silence a notification, or one entity of it, until a set time, e.g. during planned work. Requires notifications.manage.",
+    description="Silence a notification, or one entity of it, until a set time (at most 7 days; a later time is shortened to 7 days), e.g. during planned work. Urgent events cannot be snoozed. Requires notifications.manage.",
     responses={
         400: {
             "model": ApiError,
@@ -223,6 +224,12 @@ async def read_notification_snoozes(
             "description": "Insufficient scope for this organisation",
         },
         404: {"model": ApiError, "description": "Unknown notification"},
+        422: {
+            "model": SnoozeRefusalBody,
+            "description": (
+                "An urgent event cannot be snoozed (code urgent_event_not_snoozable)"
+            ),
+        },
     },
 )
 async def create_notification_snooze(

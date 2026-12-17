@@ -34,6 +34,7 @@ from .models import (
     SuppressionReason,
 )
 from .schemas import (
+    SNOOZE_URGENT,
     NotificationParams,
     NotificationPreferencePublic,
     NotificationPreferenceUpdate,
@@ -43,6 +44,7 @@ from .schemas import (
     NotificationSettingUpdate,
     NotificationSnoozeCreate,
     NotificationSnoozePublic,
+    SnoozeRefused,
     UnreachableRecipientPublic,
     UnreadCountPublic,
 )
@@ -165,8 +167,14 @@ async def is_snoozed(
     """True while a snooze covers this event for the organisation.
 
     A snooze with no entity covers the whole event; one with an entity covers
-    only that entity.
+    only that entity. An urgent event is never snoozed: a snooze stored before
+    #4207 is ignored.
     """
+    try:
+        if events.get(event_key).urgent:
+            return False
+    except KeyError:
+        pass
     statement = select(NotificationSnooze.id).where(
         NotificationSnooze.event_key == event_key,
         NotificationSnooze.until > utc_now(),
@@ -724,6 +732,7 @@ def _setting_public(
         default_body_template=event.body,
         params=NotificationParams(**effective.params),
         customised=row is not None,
+        snoozable=not event.urgent,
     )
 
 
@@ -818,6 +827,10 @@ async def count_stalled_deliveries(
 # ── Snoozes ───────────────────────────────────────────────────────────────────
 
 
+#: The longest a snooze may last; the server shortens a longer one (#4207).
+MAX_SNOOZE = timedelta(days=7)
+
+
 async def create_snooze(
     *,
     session: AsyncSession,
@@ -827,19 +840,25 @@ async def create_snooze(
 ) -> NotificationSnoozePublic:
     organisation_id = await _require_manage(session, actor, organisation_id)
     try:
-        events.get(payload.event_key)
+        event = events.get(payload.event_key)
     except KeyError:
         raise NotFoundError("Unknown notification") from None
     if (payload.entity_type is None) != (payload.entity_id is None):
         raise AppException("Give both entity type and entity id, or neither", 400)
-    if payload.until <= utc_now():
+    if event.urgent:
+        raise SnoozeRefused(
+            f"'{event.label}' is urgent and cannot be snoozed", SNOOZE_URGENT
+        )
+    now = utc_now()
+    if payload.until <= now:
         raise AppException("A snooze must end in the future", 400)
+    until = min(payload.until, now + MAX_SNOOZE)
     row = NotificationSnooze(
         organisation_id=organisation_id,
         event_key=payload.event_key,
         entity_type=payload.entity_type,
         entity_id=payload.entity_id,
-        until=payload.until,
+        until=until,
         reason=payload.reason,
         created_by_user_id=actor.id,
     )

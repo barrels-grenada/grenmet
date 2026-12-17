@@ -14,7 +14,7 @@ import { notificationsCreateNotificationSnooze } from "../clients/notificationsC
 import type { ApiError } from "../models/ApiError.js";
 import type { NotificationSnoozeCreate } from "../models/NotificationSnoozeCreate.js";
 import type { NotificationSnoozePublic } from "../models/NotificationSnoozePublic.js";
-import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { SnoozeRefusalBody } from "../models/SnoozeRefusalBody.js";
 
 type NotificationsCreateNotificationSnoozeOptions = {
   body: NotificationSnoozeCreate;
@@ -42,7 +42,7 @@ export function notificationsCreateNotificationSnoozeMutationOptions<
   return mutationOptions<
     NotificationSnoozePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | SnoozeRefusalBody
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
@@ -61,7 +61,7 @@ export function notificationsCreateNotificationSnoozeMutationOptions<
 
 /**
  * `POST /api/v1/notifications/snoozes`
- * @description Silence a notification, or one entity of it, until a set time, e.g. during planned work. Requires notifications.manage.
+ * @description Silence a notification, or one entity of it, until a set time (at most 7 days; a later time is shortened to 7 days), e.g. during planned work. Urgent events cannot be snoozed. Requires notifications.manage.
  * @summary Snooze a notification
  */
 export function useNotificationsCreateNotificationSnooze<TContext>(
@@ -69,7 +69,7 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
     mutation?: UseMutationOptions<
       NotificationSnoozePublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        ApiError | ApiError | ApiError | ApiError | SnoozeRefusalBody
       >,
       NotificationsCreateNotificationSnoozeOptions,
       TContext
@@ -99,7 +99,7 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
   ) as UseMutationOptions<
     NotificationSnoozePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | SnoozeRefusalBody
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
@@ -108,7 +108,7 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
   return useMutation<
     NotificationSnoozePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | SnoozeRefusalBody
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
@@ -122,7 +122,7 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
   ) as UseMutationResult<
     NotificationSnoozePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | SnoozeRefusalBody
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext

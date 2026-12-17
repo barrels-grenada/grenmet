@@ -13,14 +13,16 @@ from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
+from src.utils.datetime import utc_now
 
-from . import service_taf
+from . import service_taf, taf_schedule
 from .models import Taf, TafMessageType, TafStatus
 from .schemas_taf import (
     TafAmend,
     TafCancel,
     TafCheck,
     TafCreate,
+    TafNextWindow,
     TafPage,
     TafPublic,
     TafUpdate,
@@ -98,6 +100,22 @@ async def list_tafs(
     )
 
 
+@router.get(
+    "/org/tafs/next-window",
+    response_model=TafNextWindow,
+    summary="Next routine TAF window",
+    description=(
+        "The next routine TAF to issue: valid 24 hours from 00, 06, 12 or 18Z, "
+        "issued two hours before it starts (22, 04, 10, 16Z)."
+    ),
+    operation_id="aviationmetNextTafWindow",
+    responses=READ_ERRORS,
+    dependencies=[Depends(require_org_permission("aviationmet.tafs.read"))],
+)
+async def next_taf_window() -> Any:
+    return TafNextWindow.model_validate(taf_schedule.next_window(utc_now()))
+
+
 @router.post(
     "/org/tafs",
     response_model=TafPublic,
@@ -105,7 +123,8 @@ async def list_tafs(
     summary="Draft a TAF",
     description=(
         "Creates a draft from a structured forecast (base group and change "
-        "groups). Valid for 6 to 30 hours, starting at most 24 hours ahead."
+        "groups), starting at most 24 hours ahead. A routine TAF is valid for 24 hours "
+        "from 00, 06, 12 or 18Z; the check refuses any other period."
     ),
     operation_id="aviationmetCreateTaf",
     responses=READ_ERRORS,

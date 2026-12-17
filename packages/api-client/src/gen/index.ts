@@ -180,6 +180,7 @@ export { aviationmetListBriefings } from "./clients/aviationmetListBriefings.js"
 export { aviationmetListSigmetCoordination } from "./clients/aviationmetListSigmetCoordination.js";
 export { aviationmetListTafs } from "./clients/aviationmetListTafs.js";
 export { aviationmetListWarnings } from "./clients/aviationmetListWarnings.js";
+export { aviationmetNextTafWindow } from "./clients/aviationmetNextTafWindow.js";
 export { aviationmetUpdateTaf } from "./clients/aviationmetUpdateTaf.js";
 export { aviationmetUpdateWarning } from "./clients/aviationmetUpdateWarning.js";
 export { billingCreateAppSubscriptionCheckout } from "./clients/billingCreateAppSubscriptionCheckout.js";
@@ -304,6 +305,7 @@ export { capExportStatisticsCsv } from "./clients/capExportStatisticsCsv.js";
 export { capGetActiveMap } from "./clients/capGetActiveMap.js";
 export { capGetAlert } from "./clients/capGetAlert.js";
 export { capGetAlertByIdentifier } from "./clients/capGetAlertByIdentifier.js";
+export { capGetAlertDelivery } from "./clients/capGetAlertDelivery.js";
 export { capGetAlertDissemination } from "./clients/capGetAlertDissemination.js";
 export { capGetAlerts } from "./clients/capGetAlerts.js";
 export { capGetAlertsGeojson } from "./clients/capGetAlertsGeojson.js";
@@ -408,6 +410,7 @@ export { environmentGetAir } from "./clients/environmentGetAir.js";
 export { environmentGetClimateDaily } from "./clients/environmentGetClimateDaily.js";
 export { environmentGetEarthquakes } from "./clients/environmentGetEarthquakes.js";
 export { environmentGetMarine } from "./clients/environmentGetMarine.js";
+export { environmentGetSpaceWeather } from "./clients/environmentGetSpaceWeather.js";
 export { eregisterAcceptRegisterObservation } from "./clients/eregisterAcceptRegisterObservation.js";
 export { eregisterAddStation } from "./clients/eregisterAddStation.js";
 export { eregisterCorrectRegisterObservation } from "./clients/eregisterCorrectRegisterObservation.js";
@@ -2006,6 +2009,12 @@ export {
   aviationmetListWarningsQueryOptions,
   useAviationmetListWarnings,
 } from "./hooks/useAviationmetListWarnings.js";
+export type { AviationmetNextTafWindowQueryKey } from "./hooks/useAviationmetNextTafWindow.js";
+export {
+  aviationmetNextTafWindowQueryKey,
+  aviationmetNextTafWindowQueryOptions,
+  useAviationmetNextTafWindow,
+} from "./hooks/useAviationmetNextTafWindow.js";
 export {
   aviationmetUpdateTafMutationKey,
   aviationmetUpdateTafMutationOptions,
@@ -2673,6 +2682,12 @@ export {
   capGetAlertByIdentifierQueryOptions,
   useCapGetAlertByIdentifier,
 } from "./hooks/useCapGetAlertByIdentifier.js";
+export type { CapGetAlertDeliveryQueryKey } from "./hooks/useCapGetAlertDelivery.js";
+export {
+  capGetAlertDeliveryQueryKey,
+  capGetAlertDeliveryQueryOptions,
+  useCapGetAlertDelivery,
+} from "./hooks/useCapGetAlertDelivery.js";
 export type { CapGetAlertDisseminationQueryKey } from "./hooks/useCapGetAlertDissemination.js";
 export {
   capGetAlertDisseminationQueryKey,
@@ -3245,6 +3260,12 @@ export {
   environmentGetMarineQueryOptions,
   useEnvironmentGetMarine,
 } from "./hooks/useEnvironmentGetMarine.js";
+export type { EnvironmentGetSpaceWeatherQueryKey } from "./hooks/useEnvironmentGetSpaceWeather.js";
+export {
+  environmentGetSpaceWeatherQueryKey,
+  environmentGetSpaceWeatherQueryOptions,
+  useEnvironmentGetSpaceWeather,
+} from "./hooks/useEnvironmentGetSpaceWeather.js";
 export {
   eregisterAcceptRegisterObservationMutationKey,
   eregisterAcceptRegisterObservationMutationOptions,
@@ -7434,6 +7455,10 @@ export type { CapCategoryLabelPublic } from "./models/CapCategoryLabelPublic.js"
 export type { CapCertainty } from "./models/CapCertainty.js";
 export { capCertainty } from "./models/CapCertainty.js";
 export type { CapColourRulePublic } from "./models/CapColourRulePublic.js";
+export type { CapDeliveryChannelPublic } from "./models/CapDeliveryChannelPublic.js";
+export type { CapDeliveryChannelPublicPropertiesStatusEnum } from "./models/CapDeliveryChannelPublicPropertiesStatusEnum.js";
+export { capDeliveryChannelPublicPropertiesStatusEnum } from "./models/CapDeliveryChannelPublicPropertiesStatusEnum.js";
+export type { CapDeliveryViewPublic } from "./models/CapDeliveryViewPublic.js";
 export type { CapDisseminationCreate } from "./models/CapDisseminationCreate.js";
 export type { CapDisseminationCreatePropertiesChannelEnum } from "./models/CapDisseminationCreatePropertiesChannelEnum.js";
 export { capDisseminationCreatePropertiesChannelEnum } from "./models/CapDisseminationCreatePropertiesChannelEnum.js";
@@ -8434,6 +8459,8 @@ export type { RedemptionConfirm } from "./models/RedemptionConfirm.js";
 export type { RedemptionConfirmed } from "./models/RedemptionConfirmed.js";
 export type { RedemptionPublic } from "./models/RedemptionPublic.js";
 export type { RedemptionRequest } from "./models/RedemptionRequest.js";
+export type { ReferenceDay } from "./models/ReferenceDay.js";
+export type { ReferenceSummary } from "./models/ReferenceSummary.js";
 export type { RefundCreate } from "./models/RefundCreate.js";
 export type { RefundCreatePropertiesMethodEnum } from "./models/RefundCreatePropertiesMethodEnum.js";
 export { refundCreatePropertiesMethodEnum } from "./models/RefundCreatePropertiesMethodEnum.js";
@@ -8675,6 +8702,9 @@ export type { SiteSubscribeRequest } from "./models/SiteSubscribeRequest.js";
 export type { SnoozeRefusalBody } from "./models/SnoozeRefusalBody.js";
 export type { SocialInsuranceSchemeCreate } from "./models/SocialInsuranceSchemeCreate.js";
 export type { SocialInsuranceSchemePublic } from "./models/SocialInsuranceSchemePublic.js";
+export type { SpaceWeatherAlert } from "./models/SpaceWeatherAlert.js";
+export type { SpaceWeatherResponse } from "./models/SpaceWeatherResponse.js";
+export type { SpaceWeatherScaleLevel } from "./models/SpaceWeatherScaleLevel.js";
 export type { StaffAddInput } from "./models/StaffAddInput.js";
 export type { StaffAddResult } from "./models/StaffAddResult.js";
 export type { StaffCard } from "./models/StaffCard.js";
@@ -8776,6 +8806,7 @@ export type { TafForecast } from "./models/TafForecast.js";
 export type { TafGroup } from "./models/TafGroup.js";
 export type { TafMessageType } from "./models/TafMessageType.js";
 export { tafMessageType } from "./models/TafMessageType.js";
+export type { TafNextWindow } from "./models/TafNextWindow.js";
 export type { TafPage } from "./models/TafPage.js";
 export type { TafPublic } from "./models/TafPublic.js";
 export type { TafStatus } from "./models/TafStatus.js";
@@ -11140,6 +11171,18 @@ export {
   aviationmetListWarningsStatus422Schema,
 } from "./zod/aviationmetListWarningsSchema.js";
 export {
+  aviationmetNextTafWindowErrorSchema,
+  aviationmetNextTafWindowHeadersSchema,
+  aviationmetNextTafWindowHeaderXBarrelsOrganisationSchema,
+  aviationmetNextTafWindowResponseSchema,
+  aviationmetNextTafWindowStatus200Schema,
+  aviationmetNextTafWindowStatus400Schema,
+  aviationmetNextTafWindowStatus401Schema,
+  aviationmetNextTafWindowStatus403Schema,
+  aviationmetNextTafWindowStatus404Schema,
+  aviationmetNextTafWindowStatus422Schema,
+} from "./zod/aviationmetNextTafWindowSchema.js";
+export {
   aviationmetUpdateTafBodySchema,
   aviationmetUpdateTafErrorSchema,
   aviationmetUpdateTafHeadersSchema,
@@ -12854,6 +12897,9 @@ export {
   capDeletePredefinedAreaStatus409Schema,
   capDeletePredefinedAreaStatus422Schema,
 } from "./zod/capDeletePredefinedAreaSchema.js";
+export { capDeliveryChannelPublicPropertiesStatusEnumSchema } from "./zod/capDeliveryChannelPublicPropertiesStatusEnumSchema.js";
+export { capDeliveryChannelPublicSchema } from "./zod/capDeliveryChannelPublicSchema.js";
+export { capDeliveryViewPublicSchema } from "./zod/capDeliveryViewPublicSchema.js";
 export { capDisseminationCreatePropertiesChannelEnumSchema } from "./zod/capDisseminationCreatePropertiesChannelEnumSchema.js";
 export { capDisseminationCreateSchema } from "./zod/capDisseminationCreateSchema.js";
 export { capDisseminationEntryPublicSchema } from "./zod/capDisseminationEntryPublicSchema.js";
@@ -12959,6 +13005,17 @@ export {
   capGetAlertByIdentifierStatus404Schema,
   capGetAlertByIdentifierStatus422Schema,
 } from "./zod/capGetAlertByIdentifierSchema.js";
+export {
+  capGetAlertDeliveryErrorSchema,
+  capGetAlertDeliveryPathAlertIdSchema,
+  capGetAlertDeliveryPathSchema,
+  capGetAlertDeliveryResponseSchema,
+  capGetAlertDeliveryStatus200Schema,
+  capGetAlertDeliveryStatus401Schema,
+  capGetAlertDeliveryStatus403Schema,
+  capGetAlertDeliveryStatus404Schema,
+  capGetAlertDeliveryStatus422Schema,
+} from "./zod/capGetAlertDeliverySchema.js";
 export {
   capGetAlertDisseminationErrorSchema,
   capGetAlertDisseminationPathAlertIdSchema,
@@ -14544,6 +14601,15 @@ export {
   environmentGetMarineStatus200Schema,
   environmentGetMarineStatus422Schema,
 } from "./zod/environmentGetMarineSchema.js";
+export {
+  environmentGetSpaceWeatherErrorSchema,
+  environmentGetSpaceWeatherQueryHoursSchema,
+  environmentGetSpaceWeatherQueryLimitSchema,
+  environmentGetSpaceWeatherQuerySchema,
+  environmentGetSpaceWeatherResponseSchema,
+  environmentGetSpaceWeatherStatus200Schema,
+  environmentGetSpaceWeatherStatus422Schema,
+} from "./zod/environmentGetSpaceWeatherSchema.js";
 export { environmentSchema } from "./zod/environmentSchema.js";
 export {
   eregisterAcceptRegisterObservationBodySchema,
@@ -21455,6 +21521,8 @@ export { redemptionConfirmedSchema } from "./zod/redemptionConfirmedSchema.js";
 export { redemptionConfirmSchema } from "./zod/redemptionConfirmSchema.js";
 export { redemptionPublicSchema } from "./zod/redemptionPublicSchema.js";
 export { redemptionRequestSchema } from "./zod/redemptionRequestSchema.js";
+export { referenceDaySchema } from "./zod/referenceDaySchema.js";
+export { referenceSummarySchema } from "./zod/referenceSummarySchema.js";
 export { refundCreatePropertiesMethodEnumSchema } from "./zod/refundCreatePropertiesMethodEnumSchema.js";
 export { refundCreateSchema } from "./zod/refundCreateSchema.js";
 export { refundPublicSchema } from "./zod/refundPublicSchema.js";
@@ -22240,6 +22308,9 @@ export { siteSubscribeRequestSchema } from "./zod/siteSubscribeRequestSchema.js"
 export { snoozeRefusalBodySchema } from "./zod/snoozeRefusalBodySchema.js";
 export { socialInsuranceSchemeCreateSchema } from "./zod/socialInsuranceSchemeCreateSchema.js";
 export { socialInsuranceSchemePublicSchema } from "./zod/socialInsuranceSchemePublicSchema.js";
+export { spaceWeatherAlertSchema } from "./zod/spaceWeatherAlertSchema.js";
+export { spaceWeatherResponseSchema } from "./zod/spaceWeatherResponseSchema.js";
+export { spaceWeatherScaleLevelSchema } from "./zod/spaceWeatherScaleLevelSchema.js";
 export { staffAddInputSchema } from "./zod/staffAddInputSchema.js";
 export { staffAddResultSchema } from "./zod/staffAddResultSchema.js";
 export { staffCardSchema } from "./zod/staffCardSchema.js";
@@ -22764,6 +22835,7 @@ export { tafCreateSchema } from "./zod/tafCreateSchema.js";
 export { tafForecastSchema } from "./zod/tafForecastSchema.js";
 export { tafGroupSchema } from "./zod/tafGroupSchema.js";
 export { tafMessageTypeSchema } from "./zod/tafMessageTypeSchema.js";
+export { tafNextWindowSchema } from "./zod/tafNextWindowSchema.js";
 export { tafPageSchema } from "./zod/tafPageSchema.js";
 export { tafPublicSchema } from "./zod/tafPublicSchema.js";
 export { tafStatusSchema } from "./zod/tafStatusSchema.js";

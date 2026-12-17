@@ -61,7 +61,7 @@ export function PayrollStepUpRequired({ what }: { what: string }) {
       <p className="font-medium">Confirm it's you</p>
       <p className="text-muted-foreground" role="alert">
         {what} for the whole organisation needs a current code from your
-        authenticator app. It stays open for a few minutes.
+        authenticator app, or your passkey. It stays open for a few minutes.
       </p>
       <PayrollStepUpForm />
     </section>

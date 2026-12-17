@@ -12,11 +12,20 @@ DOMAIN = Domain(
     ),
     schemas=("forecast_verification",),
     model_modules=("src.forecast_verification.models",),
+    # Its Open-Meteo feed in the staff freshness report (monitoring imports no
+    # forecast_verification code).
+    registrations=("src.forecast_verification.monitoring_feed",),
     jobs=(
         # Scores the last week against approved observations, 06:20 UTC (02:20 Grenada).
         WorkerJob(
             "src.forecast_verification.jobs:score_forecasts",
             cron={"hour": {6}, "minute": {20}},
+        ),
+        # Open-Meteo reference forecast, 22:00 UTC (18:00 Grenada); no-op unless
+        # OPEN_METEO_ENABLED is set (#2426).
+        WorkerJob(
+            "src.forecast_verification.jobs:fetch_reference_forecast",
+            cron={"hour": {22}, "minute": {0}},
         ),
     ),
     permissions=(

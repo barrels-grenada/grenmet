@@ -224,7 +224,6 @@ jobs:
           BILLING_STRIPE_LIVE_ENABLED: ${{ vars.BILLING_STRIPE_LIVE_ENABLED || 'false' }}
           # CAP desk cutover (docs/deployment.md, "CAP desk cutover"). Unset is off;
           # render-env.py refuses anything but true or false.
-          CAP_DESK_CUTOVER: ${{ vars.CAP_DESK_CUTOVER || 'false' }}
           BILLING_CHECKOUT_SUCCESS_URL: ${{ secrets.BILLING_CHECKOUT_SUCCESS_URL || vars.BILLING_CHECKOUT_SUCCESS_URL }}
           BILLING_CHECKOUT_CANCEL_URL: ${{ secrets.BILLING_CHECKOUT_CANCEL_URL || vars.BILLING_CHECKOUT_CANCEL_URL }}
           RESEND_WEBHOOK_SECRET: ${{ secrets.RESEND_WEBHOOK_SECRET }}

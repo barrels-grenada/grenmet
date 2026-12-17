@@ -2,8 +2,8 @@
  * HR setup, regrouped by the job HR is doing (#3791). The old portal page was
  * one tab strip of eleven panels with no order; here the work is a short list
  * in the order a new organisation needs it. Every section is built in this app.
- * The remaining portal-only tools (approval policies, opening-balance import,
- * union coverage) are listed on the Advanced page.
+ * The remaining portal-only tool (the opening-balance CSV import) is listed on
+ * the Advanced page.
  */
 export interface SetupSection {
   description: string;
@@ -85,6 +85,13 @@ export const SETUP_GROUPS: readonly SetupGroup[] = [
         id: "notifications",
         label: "Notifications",
         nativePath: "setup/notifications",
+      },
+      {
+        description:
+          "Whether people may approve their own requests, and who approves each stage.",
+        id: "policies",
+        label: "Approval policies",
+        nativePath: "setup/policies",
       },
     ],
   },

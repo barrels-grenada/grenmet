@@ -26,6 +26,11 @@ export const incidentFormSchema = z.object({
     .transform((v) => v === true || v === "true" || v === "on"),
 });
 
+/** The response-action form on an incident page. Limit mirrors `IncidentTimelineCreate`. */
+export const actionFormSchema = z.object({
+  text: z.string().trim().min(1, "Write the action taken").max(5000),
+});
+
 /** Largest body a write route reads. The biggest valid form is about 50 KB of text. */
 export const MAX_BODY_BYTES = 64 * 1024;
 

@@ -3,6 +3,8 @@ import "server-only";
 import {
   incidentCategoryListSchema,
   incidentDetailSchema,
+  incidentPageSchema,
+  incidentTimelinePublicSchema,
   myMembershipPublicSchema,
   opsLogEntryPublicSchema,
   opsLogListSchema,
@@ -155,6 +157,68 @@ export function openIncident(
   return request(
     "POST",
     `/incidents/org/incidents/${encodeURIComponent(incidentId)}/open`,
+    incidentDetailSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+/** Incidents, newest first (`GET /incidents/org/incidents`), optionally one status. */
+export function listIncidents(
+  accessToken: string,
+  organisationId: string,
+  status?: "draft" | "open" | "closed"
+) {
+  const query = new URLSearchParams({ size: "50" });
+  if (status) query.set("status", status);
+  return get(
+    `/incidents/org/incidents?${query.toString()}`,
+    incidentPageSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+/** One incident with its checks, timeline and notes (`GET /incidents/org/incidents/{id}`). */
+export function getIncident(
+  accessToken: string,
+  organisationId: string,
+  incidentId: string
+) {
+  return get(
+    `/incidents/org/incidents/${encodeURIComponent(incidentId)}`,
+    incidentDetailSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+/** Record a response action on the timeline (`POST .../{id}/timeline`). */
+export function createTimelineEntry(
+  accessToken: string,
+  organisationId: string,
+  incidentId: string,
+  body: { text: string }
+) {
+  return request(
+    "POST",
+    `/incidents/org/incidents/${encodeURIComponent(incidentId)}/timeline`,
+    incidentTimelinePublicSchema,
+    accessToken,
+    organisationId,
+    body
+  );
+}
+
+/** Close an incident (`POST .../{id}/close`); 409 while a required check is open. */
+export function closeIncident(
+  accessToken: string,
+  organisationId: string,
+  incidentId: string
+) {
+  return request(
+    "POST",
+    `/incidents/org/incidents/${encodeURIComponent(incidentId)}/close`,
     incidentDetailSchema,
     accessToken,
     organisationId

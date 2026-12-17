@@ -44,6 +44,13 @@ A duty controller or a supervisor with the screen in the corner of their eye. So
    columns, no forms, header or sign-out, hidden cursor, "Updated HH:MM" always
    shown. Escape or the "Exit wall screen" link returns to the desk view.
 
+4. **Incidents (`/<org>/incidents`, `/<org>/incidents/<id>`):** a list filtered
+   Open (default), Drafts, Closed, then one incident with its checklist and
+   shared timeline. An open incident has two plain forms, "Record an action" and
+   "Close the incident"; a refused close (a required checklist item still open)
+   is worded in the notice, never silent. Same card, border and button tokens as
+   the Now view; no wall variant.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

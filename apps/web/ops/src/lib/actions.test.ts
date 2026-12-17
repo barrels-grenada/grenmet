@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
+  closeIncident: vi.fn(),
   createIncident: vi.fn(),
+  createTimelineEntry: vi.fn(),
+  getIncident: vi.fn(),
+  listIncidents: vi.fn(),
   createLogEntry: vi.fn(),
   listIncidentCategories: vi.fn(),
   listLogs: vi.fn(),
@@ -20,7 +24,14 @@ vi.mock("@/lib/api", () => {
   return { ...api, OpsApiError };
 });
 
-import { addLogEntry, reportIncident } from "@/lib/actions";
+import {
+  addLogEntry,
+  closeIncidentById,
+  loadIncident,
+  loadIncidentList,
+  recordIncidentAction,
+  reportIncident,
+} from "@/lib/actions";
 import { OpsApiError } from "@/lib/api";
 
 const membership = {
@@ -109,5 +120,66 @@ describe("reportIncident", () => {
     api.createIncident.mockRejectedValue(new OpsApiError(403));
     expect((await reportIncident("tok", "gaa", input)).kind).toBe("forbidden");
     expect(api.openIncident).not.toHaveBeenCalled();
+  });
+});
+
+describe("incident screens", () => {
+  it("loads the list for a member and passes the status filter", async () => {
+    api.listIncidents.mockResolvedValue({ data: [], count: 0 });
+    const result = await loadIncidentList("tok", "gaa", "open");
+    expect(result.kind).toBe("ok");
+    expect(api.listIncidents).toHaveBeenCalledWith("tok", "org-1", "open");
+  });
+
+  it("answers not-found, without calling the API, for an organisation the person is not in", async () => {
+    expect((await loadIncidentList("tok", "other")).kind).toBe("not-found");
+    expect((await loadIncident("tok", "other", "i-1")).kind).toBe("not-found");
+    expect(api.listIncidents).not.toHaveBeenCalled();
+    expect(api.getIncident).not.toHaveBeenCalled();
+  });
+
+  it("maps the API refusals on a read", async () => {
+    api.getIncident.mockRejectedValueOnce(new OpsApiError(403));
+    expect((await loadIncident("tok", "gaa", "i-1")).kind).toBe("no-access");
+    api.getIncident.mockRejectedValueOnce(new OpsApiError(404));
+    expect((await loadIncident("tok", "gaa", "i-1")).kind).toBe("not-found");
+    api.getIncident.mockRejectedValueOnce(new OpsApiError(401));
+    expect((await loadIncident("tok", "gaa", "i-1")).kind).toBe("signed-out");
+    api.getIncident.mockRejectedValueOnce(new OpsApiError(500));
+    expect((await loadIncident("tok", "gaa", "i-1")).kind).toBe("unavailable");
+  });
+
+  it("records an action on the timeline", async () => {
+    api.createTimelineEntry.mockResolvedValue({});
+    const result = await recordIncidentAction("tok", "gaa", "i-1", {
+      text: "Fire crew sent",
+    });
+    expect(result.kind).toBe("ok");
+    expect(api.createTimelineEntry).toHaveBeenCalledWith(
+      "tok",
+      "org-1",
+      "i-1",
+      { text: "Fire crew sent" }
+    );
+  });
+
+  it("shows a refused action as forbidden", async () => {
+    api.createTimelineEntry.mockRejectedValue(new OpsApiError(403));
+    expect(
+      (await recordIncidentAction("tok", "gaa", "i-1", { text: "x" })).kind
+    ).toBe("forbidden");
+  });
+
+  it("closes an incident and reports the reference", async () => {
+    api.closeIncident.mockResolvedValue({ reference: "INC-2026-0001" });
+    const result = await closeIncidentById("tok", "gaa", "i-1");
+    expect(result).toEqual({ kind: "ok", message: "INC-2026-0001 is closed." });
+  });
+
+  it("reports a required checklist item still open (409) as a conflict, not a failure", async () => {
+    api.closeIncident.mockRejectedValue(new OpsApiError(409));
+    expect((await closeIncidentById("tok", "gaa", "i-1")).kind).toBe(
+      "conflict"
+    );
   });
 });

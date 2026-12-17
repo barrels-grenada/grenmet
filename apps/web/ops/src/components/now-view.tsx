@@ -265,8 +265,16 @@ export function NowView({
         <p className={`text-muted-foreground ${size.body}`}>
           Updated {formatTime(lastGood.toISOString())}
         </p>
+        {wall ? null : (
+          <a
+            className={`hover:bg-muted ml-auto rounded-md border px-2.5 py-1 ${size.body}`}
+            href={`/${encodeURIComponent(org)}/incidents`}
+          >
+            Incidents
+          </a>
+        )}
         <a
-          className={`hover:bg-muted ml-auto rounded-md border px-2.5 py-1 ${size.body}`}
+          className={`hover:bg-muted ${wall ? "ml-auto" : ""} rounded-md border px-2.5 py-1 ${size.body}`}
           href={href}
         >
           {wall ? "Exit wall screen (Esc)" : "Wall screen"}

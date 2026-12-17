@@ -13,7 +13,16 @@ const WORDS: Record<string, string> = {
   forbidden: "Your role does not allow this. Ask an administrator for access.",
   "no-log": "There is no ops log to write to yet. Ask an administrator.",
   "not-found": "Organisation not found.",
+  conflict:
+    "The incident cannot do that now: it may be closed already, or a required checklist item is not done.",
   failed: "That did not go through. Try again.",
+};
+
+const SUBJECT: Record<string, string> = {
+  entry: "Entry added.",
+  incident: "Incident opened.",
+  action: "Action recorded.",
+  close: "Incident closed.",
 };
 
 export interface Notice {
@@ -26,16 +35,19 @@ export function noticeFrom(
   form: string | undefined
 ): Notice | null {
   if (!(result && Object.hasOwn(WORDS, result))) return null;
-  if (form !== "entry" && form !== "incident") return null;
-  const subject = form === "entry" ? "Entry added." : "Incident opened.";
+  if (!(form && Object.hasOwn(SUBJECT, form))) return null;
+  const subject = SUBJECT[form];
   return {
     good: result === "ok",
-    text: result === "ok" ? subject : (WORDS[result] ?? ""),
+    text: result === "ok" ? (subject ?? "") : (WORDS[result] ?? ""),
   };
 }
 
 /** The cookie value for an outcome: two fixed codes, never free text. */
-export function flashValue(result: string, form: "entry" | "incident") {
+export function flashValue(
+  result: string,
+  form: "entry" | "incident" | "action" | "close"
+) {
   return `${result}.${form}`;
 }
 

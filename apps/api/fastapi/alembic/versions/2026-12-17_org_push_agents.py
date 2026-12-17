@@ -5,7 +5,7 @@ expiry and use) and ``org.push_agent_device`` (hashed device tokens, heartbeat,
 expiry and revocation). No data is seeded.
 
 Revision ID: orgpushagents20261217
-Revises: stepupaction20261231
+Revises: naturalevent20270101
 """
 
 import sqlalchemy as sa
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "orgpushagents20261217"
-down_revision = "stepupaction20261231"
+down_revision = "naturalevent20270101"
 branch_labels = None
 depends_on = None
 

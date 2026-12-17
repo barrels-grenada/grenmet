@@ -11253,6 +11253,7 @@ export { organisationAppPublicSchema } from "./organisationAppPublicSchema.js";
 export { organisationCatalogueSchema } from "./organisationCatalogueSchema.js";
 export { organisationCreateSchema } from "./organisationCreateSchema.js";
 export { organisationKindSchema } from "./organisationKindSchema.js";
+export { organisationPeoplePublicSchema } from "./organisationPeoplePublicSchema.js";
 export { organisationPreviewSchema } from "./organisationPreviewSchema.js";
 export { organisationPublicSchema } from "./organisationPublicSchema.js";
 export { organisationStatusSchema } from "./organisationStatusSchema.js";
@@ -11384,6 +11385,14 @@ export {
   organisationsGetOneStatus404Schema,
   organisationsGetOneStatus422Schema,
 } from "./organisationsGetOneSchema.js";
+export {
+  organisationsGetPeopleReportErrorSchema,
+  organisationsGetPeopleReportResponseSchema,
+  organisationsGetPeopleReportStatus200Schema,
+  organisationsGetPeopleReportStatus401Schema,
+  organisationsGetPeopleReportStatus403Schema,
+  organisationsGetPeopleReportStatus422Schema,
+} from "./organisationsGetPeopleReportSchema.js";
 export {
   organisationsGetPublicSiteErrorSchema,
   organisationsGetPublicSitePathSchema,
@@ -12199,6 +12208,7 @@ export { payrollExportSettingsUpdateSchema } from "./payrollExportSettingsUpdate
 export { paySummaryPublicSchema } from "./paySummaryPublicSchema.js";
 export { payslipPublicSchema } from "./payslipPublicSchema.js";
 export { payslipsPublicSchema } from "./payslipsPublicSchema.js";
+export { peopleReportPublicSchema } from "./peopleReportPublicSchema.js";
 export { permissionCreateSchema } from "./permissionCreateSchema.js";
 export { permissionPublicSchema } from "./permissionPublicSchema.js";
 export { personChipSchema } from "./personChipSchema.js";

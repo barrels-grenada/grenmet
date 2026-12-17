@@ -48,6 +48,7 @@ TWO_STEP_KEYS = {
     # Admin console control plane, were superuser-only (#3424 B4).
     "organisations.platform.read",
     "organisations.platform.manage",
+    "organisations.people_report.read",
     "organisations.sites.manage",
     "organisations.api_keys.read",
     "organisations.api_keys.revoke",
@@ -74,6 +75,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "user.manage": "privileged",
         "organisations.platform.read": "elevated",
         "organisations.platform.manage": "elevated",
+        "organisations.people_report.read": "elevated",
         "organisations.sites.manage": "elevated",
         "organisations.api_keys.read": "elevated",
         "organisations.api_keys.revoke": "elevated",

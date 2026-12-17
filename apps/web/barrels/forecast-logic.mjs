@@ -26,6 +26,8 @@ const WEEKDAYS = [
   "Friday",
   "Saturday",
 ];
+// The tile build_tiles (wxproducts/presentation.py) gives the weather text.
+const WEATHER_TILE = "Weather type";
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
 function weekdayOf(date) {
@@ -44,17 +46,23 @@ export function parseForecast(body) {
   const days = [];
   for (const period of body.periods) {
     if (!(period && typeof period.date === "string")) return null;
-    const first = Array.isArray(period.conditions)
-      ? period.conditions[0]
+    const weather = Array.isArray(period.conditions)
+      ? period.conditions.find((tile) => tile?.label === WEATHER_TILE)
       : null;
+    const summary = weather?.value ?? period.details?.summary ?? "";
     days.push({
       date: period.date,
       weekday: weekdayOf(period.date),
-      summary: first && typeof first.label === "string" ? first.label : "",
+      summary: typeof summary === "string" ? summary : "",
       high: numberOrNull(period.high),
       low: numberOrNull(period.low),
     });
   }
+  // Nothing published yet: five rows of dashes help nobody.
+  if (
+    days.every((day) => !day.summary && day.high === null && day.low === null)
+  )
+    return null;
   return { days };
 }
 
@@ -65,7 +73,7 @@ export function parseAlerts(body) {
   if (!(body && Array.isArray(body.data))) return null;
   const alerts = [];
   for (const item of body.data) {
-    if (item.status !== "Actual" || item.msg_type === "Cancel") continue;
+    if (item?.status !== "Actual" || item.msg_type === "Cancel") continue;
     const info = Array.isArray(item.info) ? item.info[0] : null;
     if (!info) continue;
     const headline = info.headline || info.event;

@@ -17,7 +17,7 @@ const period = (date, overrides = {}) => ({
   date,
   high: 31,
   low: 24,
-  conditions: [{ icon: "sun", value: "sunny", label: "Mostly sunny" }],
+  conditions: [{ icon: "sun", value: "Mostly sunny", label: "Weather type" }],
   ...overrides,
 });
 const forecast = (periods) => ({
@@ -59,10 +59,27 @@ test("parseForecast keeps GMS values exactly and labels the days", () => {
 
 test("parseForecast tolerates missing temperatures and conditions", () => {
   const result = parseForecast(
-    forecast([period("2026-12-17", { high: null, low: null, conditions: [] })])
+    forecast([
+      period("2026-12-17", { high: null, low: null, conditions: [] }),
+      period("2026-12-18"),
+    ])
   );
   assert.equal(result.days[0].summary, "");
   assert.equal(result.days[0].high, null);
+});
+
+test("parseForecast shows nothing when every period is empty", () => {
+  const empty = { high: null, low: null, conditions: [] };
+  assert.equal(
+    parseForecast(
+      forecast([period("2026-12-17", empty), period("2026-12-18", empty)])
+    ),
+    null
+  );
+});
+
+test("parseAlerts skips null items", () => {
+  assert.deepEqual(parseAlerts({ data: [null, alert()] }).length, 1);
 });
 
 test("parseForecast rejects anything that is not a forecast", () => {

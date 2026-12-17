@@ -6,6 +6,7 @@ from xml.etree import ElementTree as ET
 from fastapi import APIRouter, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 
+from src.alert_sources import WeatherSessionDep
 from src.cap import (
     attachments,
     cache,
@@ -71,7 +72,6 @@ from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 from src.rate_limit import limiter
-from src.wxproducts.dependencies import AuthoringSessionDep
 
 router = APIRouter(prefix="/cap", tags=["cap"])
 router.include_router(profile_router)
@@ -165,7 +165,7 @@ async def create_escalation(
     # logged-out request is refused even when the weather database is down.
     current_user: CurrentUser,
     session: SessionDep,
-    weather_session: AuthoringSessionDep,
+    weather_session: WeatherSessionDep,
     payload: CapEscalationCreate,
     response: Response,
 ) -> CapEscalationPublic:

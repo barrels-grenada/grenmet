@@ -24,7 +24,7 @@ export interface PageIssue {
 export interface AllowlistEntry {
   /** Which kinds this entry may silence. */
   kinds: readonly IssueKind[];
-  /** Tested against "<detail> <source>". */
+  /** Tested against the raw source script or request URL only, never the message text. */
   pattern: RegExp;
   /** Why this is known third-party noise, never our own error. */
   reason: string;
@@ -38,7 +38,8 @@ export interface AllowlistEntry {
 export const PAGE_HEALTH_ALLOWLIST: readonly AllowlistEntry[] = [
   {
     kinds: ["console-error"],
-    pattern: /challenges\.cloudflare\.com\/cdn-cgi\/challenge-platform/u,
+    pattern:
+      /^https:\/\/challenges\.cloudflare\.com\/cdn-cgi\/challenge-platform\//u,
     reason:
       "Cloudflare Turnstile's own iframe logs its internal state through console.error (format strings such as '%c%d font-size:0') in headless Chrome; it is not an app error.",
   },
@@ -62,13 +63,51 @@ export function isOwnHost(url: string): boolean {
 function allowed(issue: PageIssue): string | undefined {
   return PAGE_HEALTH_ALLOWLIST.find(
     (entry) =>
-      entry.kinds.includes(issue.kind) &&
-      entry.pattern.test(`${issue.detail} ${issue.source}`)
+      entry.kinds.includes(issue.kind) && entry.pattern.test(issue.source)
   )?.reason;
 }
 
+/** Origin and path only: no query string, fragment or credentials. */
+export function redactUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return `${parsed.origin}${parsed.pathname}`;
+    }
+    return `${parsed.protocol}//[redacted]`;
+  } catch {
+    return url ? "[unparsed url]" : "";
+  }
+}
+
+const URL_IN_TEXT = /https?:\/\/[^\s"'<>)\]]+/giu;
+const SCRUBBERS: readonly RegExp[] = [
+  /\b(?:Bearer|Basic)\s+[\w.~+/=-]+/giu,
+  /\beyJ[\w-]{5,}\.[\w-]{5,}(?:\.[\w-]*)?/gu,
+  /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/gu,
+  /\b[0-9a-f]{24,}\b/giu,
+  /\b[A-Za-z0-9+/_-]{32,}={0,2}/gu,
+];
+
+/** Drops URL queries and fragments, then token-, JWT-, email- and hash-shaped strings. */
+export function scrubText(text: string): string {
+  let out = text.replace(URL_IN_TEXT, (match) => redactUrl(match));
+  for (const pattern of SCRUBBERS) {
+    out = out.replace(pattern, "[redacted]");
+  }
+  return out;
+}
+
+/** Allowlist runs on the raw source; what is kept is redacted. */
 function keep(issue: PageIssue): PageIssue | undefined {
-  return allowed(issue) ? undefined : issue;
+  if (allowed(issue)) {
+    return undefined;
+  }
+  return {
+    ...issue,
+    detail: scrubText(issue.detail).slice(0, MAX),
+    source: scrubText(redactUrl(issue.source)),
+  };
 }
 
 /** Chrome's console line for a response with an error status. */
@@ -95,7 +134,7 @@ export function classifyConsole(
   const kind: IssueKind = CSP_TEXT.test(message.text) ? "csp" : "console-error";
   return keep({
     kind,
-    detail: message.text.slice(0, MAX),
+    detail: message.text,
     source: message.url || message.pageUrl,
   });
 }
@@ -103,7 +142,7 @@ export function classifyConsole(
 export function classifyPageError(message: string, pageUrl: string) {
   return keep({
     kind: "page-error",
-    detail: message.slice(0, MAX),
+    detail: message,
     source: pageUrl,
   });
 }

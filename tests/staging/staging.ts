@@ -150,10 +150,14 @@ export const test = base.extend<
         return;
       }
       const report = formatReport(issues);
-      await testInfo.attach("page-health-report", {
-        body: report,
-        contentType: "text/plain",
-      });
+      // The signed-in project is artifact-free (SIGNED_IN_ARTIFACTS): the
+      // report is redacted, but it is still not attached there.
+      if (testInfo.project.name !== "signed-in") {
+        await testInfo.attach("page-health-report", {
+          body: report,
+          contentType: "text/plain",
+        });
+      }
       // A test that already failed keeps its own error; the report is attached.
       if (testInfo.status === testInfo.expectedStatus) {
         throw new Error(

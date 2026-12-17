@@ -98,10 +98,7 @@ test("every allowlist entry has a reason and never covers our own hosts", () => 
   for (const entry of PAGE_HEALTH_ALLOWLIST) {
     assert.ok(entry.reason.length > 20);
     assert.ok(entry.kinds.length > 0);
-    assert.equal(
-      entry.pattern.test("https://api.staging.barrels.gd/x boom"),
-      false
-    );
+    assert.equal(entry.pattern.test("https://api.staging.barrels.gd/x"), false);
     assert.equal(entry.kinds.includes("page-error"), false);
     assert.equal(entry.kinds.includes("csp"), false);
     assert.equal(entry.kinds.includes("request"), false);
@@ -136,4 +133,69 @@ test("an expected status is not a console error; others still are", () => {
   assert.equal(classifyConsole(message, [404]), undefined);
   assert.equal(classifyConsole(message, [401])?.kind, "console-error");
   assert.equal(classifyConsole(message)?.kind, "console-error");
+});
+
+const JWT =
+  "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnopqrstuv";
+
+test("reports carry no query, fragment, email or token strings", () => {
+  const issues = [
+    classifyConsole({
+      pageUrl:
+        "https://auth.staging.barrels.gd/auth/callback?code=x&state=y#token=abc",
+      url: "https://auth.staging.barrels.gd/auth/callback?code=x&state=y#token=abc",
+      type: "error",
+      text: `Failed https://auth.staging.barrels.gd/auth/callback?code=secretcode&state=y#token=hashtok for jane.doe@example.com Authorization: Bearer abc.def-123 ${JWT} 0123456789abcdef0123456789abcdef`,
+    }),
+    classifyPageError(
+      `boom ${JWT}`,
+      "https://a.staging.barrels.gd/p?email=a@b.co"
+    ),
+    classifyFailedRequest({
+      url: "https://api.staging.barrels.gd/v1/x?code=x#frag",
+      method: "GET",
+      errorText: "net::ERR_FAILED",
+    }),
+    classifyResponse({
+      url: "https://api.staging.barrels.gd/v1/y?state=y",
+      method: "POST",
+      status: 500,
+    }),
+  ];
+  const report = formatReport(issues);
+  for (const leak of [
+    "code=",
+    "state=",
+    "#token",
+    "#frag",
+    "token=",
+    "secretcode",
+    "hashtok",
+    "jane.doe",
+    "@example.com",
+    "Bearer abc",
+    "eyJ",
+    "0123456789abcdef0123",
+    "email=",
+  ]) {
+    assert.equal(report.includes(leak), false, leak);
+  }
+  assert.ok(report.includes("/auth/callback\n"));
+});
+
+test("our own console.error naming the Turnstile URL still fails", () => {
+  const issue = classifyConsole({
+    pageUrl: "https://auth.staging.barrels.gd/",
+    url: "https://auth.staging.barrels.gd/_next/app.js",
+    type: "error",
+    text: "load failed: https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/x",
+  });
+  assert.equal(issue?.kind, "console-error");
+  const spoof = classifyConsole({
+    pageUrl: "https://auth.staging.barrels.gd/",
+    url: "https://evil.example/?u=https://challenges.cloudflare.com/cdn-cgi/challenge-platform/x",
+    type: "error",
+    text: "x",
+  });
+  assert.equal(spoof?.kind, "console-error");
 });

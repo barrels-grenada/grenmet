@@ -3850,7 +3850,7 @@ Adding an outcome code or an optional field is additive; removing one is breakin
 
 Organisation zone only, under `/api/v1/opslog/org/`, acting for `X-Barrels-Organisation`.
 The organisation needs the `opslog` entitlement; each route names one organisation key
-(`opslog.entries.read`, `opslog.entries.write`, `opslog.entries.private`,
+(`opslog.entries.read`, `opslog.entries.write`, `opslog.entries.edit`, `opslog.entries.private`,
 `opslog.settings.manage`; bundles `opslog-writer` and `opslog-supervisor`; owners and
 admins hold all). Another organisation's log, category or entry is 404, and so is a
 private entry for a member without `opslog.entries.private`.

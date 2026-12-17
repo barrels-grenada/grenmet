@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { stepUpRequestPropertiesActionAnyOfEnumSchema } from "./stepUpRequestPropertiesActionAnyOfEnumSchema.js";
 
 /**
  * StepUpRequest
@@ -14,4 +15,11 @@ export const stepUpRequestSchema = z.object({
    * Code
    */
   code: z.string().min(6).max(10),
+  /**
+   * Action
+   * What this step-up approves (#4247). `view_pay` opens only the organisation-wide pay reads; `other_admin` every other high-impact action. Left out, the stamp stays session-wide.
+   */
+  action: z
+    .union([stepUpRequestPropertiesActionAnyOfEnumSchema, z.null().nullable()])
+    .optional(),
 });

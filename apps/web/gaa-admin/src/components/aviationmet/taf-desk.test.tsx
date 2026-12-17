@@ -1,0 +1,525 @@
+import { configureApiClient } from "@barrelsgd/api-client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { TafDesk } from "./taf-desk";
+
+const RE_ROW = /TAF TGPY/u;
+const RE_DENIED = /TAF access needed/u;
+const RE_NEXT = /Next routine TAF/u;
+const RE_SECOND = /another forecaster must check/u;
+const RE_CHECKER = /someone else must issue/u;
+const RE_CHANGED = /changed since you read it/u;
+const RE_LATE = /Issuing now is late/u;
+const RE_VALID_START = /00, 06, 12 or 18Z exactly/u;
+const RE_ACCESS_FAILED = /could not check what you may do/u;
+const RE_REASON = /Give the reason/u;
+const RE_STATUS_DRAFT = /Draft, waiting for a check/u;
+
+const BASE = "http://localhost";
+const API = `${BASE}/api/v1/aviationmet/org`;
+const ORG = {
+  joined_at: "2026-01-01T00:00:00Z",
+  membership_id: "m1",
+  organisation: {
+    id: "org1",
+    kind: "client",
+    name: "GMS",
+    slug: "gms",
+    status: "active",
+  },
+  role: "member",
+  status: "active",
+};
+
+function taf(over: Record<string, unknown> = {}) {
+  return {
+    aerodrome: "TGPY",
+    checked_at: null,
+    checked_by: null,
+    created_at: "2026-12-17T08:00:00Z",
+    delta: null,
+    drafted_by: "alice",
+    forecast: null,
+    id: "t1",
+    issued_at: null,
+    issued_by: null,
+    lead_time_minutes: null,
+    message_type: "TAF",
+    reason: null,
+    revision: 4,
+    status: "draft",
+    supersedes_id: null,
+    text: "TAF TGPY 171200Z 1712/1812 09012KT 9999 SCT020=",
+    valid_from: "2099-12-17T12:00:00Z",
+    valid_to: "2099-12-18T12:00:00Z",
+    ...over,
+  };
+}
+
+function page(data: unknown[]) {
+  return { count: data.length, data, page: 1, size: 50, total_pages: 1 };
+}
+
+const ALL_KEYS = [
+  "aviationmet.tafs.read",
+  "aviationmet.tafs.write",
+  "aviationmet.tafs.check",
+  "aviationmet.tafs.issue",
+  "aviationmet.tafs.amend",
+  "aviationmet.tafs.cancel",
+];
+/** The next routine window from the real clock, so the form's 24 h rule holds. */
+function routineWindow() {
+  const start = new Date();
+  start.setUTCMinutes(0, 0, 0);
+  do {
+    start.setUTCHours(start.getUTCHours() + 1);
+  } while (
+    start.getUTCHours() % 6 !== 0 ||
+    start.getTime() - Date.now() < 3_600_000
+  );
+  const end = new Date(start.getTime() + 24 * 3_600_000);
+  return {
+    from: start.toISOString(),
+    fromInput: start.toISOString().slice(0, 16),
+    to: end.toISOString(),
+    toInput: end.toISOString().slice(0, 16),
+  };
+}
+
+let me = "bob";
+let keys = ALL_KEYS;
+let rows: Record<string, unknown>[] = [];
+let posts: { body: unknown; url: string }[] = [];
+
+const server = setupServer(
+  http.get(`${BASE}/api/v1/aviationmet/org/access/me`, () =>
+    HttpResponse.json({ permission_keys: keys })
+  ),
+  http.get(`${BASE}/api/v1/organisations/mine`, () => HttpResponse.json([ORG])),
+  http.get(`${BASE}/api/v1/auth/users/me`, () =>
+    HttpResponse.json({
+      email: "b@example.test",
+      id: me,
+      is_superuser: false,
+      permission_keys: [],
+      username: "bob",
+    })
+  ),
+  http.get(`${API}/tafs/next-window`, () => {
+    const w = routineWindow();
+    return HttpResponse.json({
+      issue_at: new Date(Date.parse(w.from) - 7_200_000).toISOString(),
+      valid_from: w.from,
+      valid_to: w.to,
+    });
+  }),
+  http.get(`${API}/tafs`, ({ request }) => {
+    const status = new URL(request.url).searchParams.get("status");
+    return HttpResponse.json(
+      page(status ? rows.filter((r) => r.status === status) : rows)
+    );
+  }),
+  http.get(`${API}/tafs/:id`, ({ params }) => {
+    const row = rows.find((r) => r.id === params.id);
+    return row
+      ? HttpResponse.json(row)
+      : HttpResponse.json({ detail: "gone" }, { status: 404 });
+  })
+);
+
+beforeAll(() => {
+  configureApiClient({ baseURL: BASE });
+  server.listen({ onUnhandledRequest: "error" });
+});
+afterEach(() => {
+  server.resetHandlers();
+  cleanup();
+  keys = ALL_KEYS;
+  me = "bob";
+  rows = [];
+  posts = [];
+});
+afterAll(() => server.close());
+
+function record(path: string, reply: () => Response) {
+  return http.post(`${API}/tafs/${path}`, async ({ request }) => {
+    let body: unknown = null;
+    try {
+      body = await request.json();
+    } catch {
+      body = null;
+    }
+    posts.push({ body, url: new URL(request.url).pathname });
+    return reply();
+  });
+}
+
+function renderDesk() {
+  const client = new QueryClient({
+    defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <TafDesk />
+    </QueryClientProvider>
+  );
+}
+
+async function openRow(label: RegExp | string) {
+  const button = await screen.findByRole("button", { name: label });
+  fireEvent.click(button);
+}
+
+describe("TafDesk states", () => {
+  it("shows the next routine window and the empty states", async () => {
+    renderDesk();
+    expect(await screen.findByText("No TAFs in force")).toBeTruthy();
+    expect(screen.getByText("No drafts waiting")).toBeTruthy();
+    expect(screen.getByText(RE_NEXT)).toBeTruthy();
+  });
+
+  it("explains a 403 in words", async () => {
+    server.use(
+      http.get(`${API}/tafs`, () =>
+        HttpResponse.json({ detail: "no" }, { status: 403 })
+      )
+    );
+    renderDesk();
+    expect(await screen.findByText(RE_DENIED)).toBeTruthy();
+  });
+
+  it("hides Draft without the write key, and says when access cannot be read", async () => {
+    keys = ["aviationmet.tafs.read"];
+    renderDesk();
+    await screen.findByText("No TAFs in force");
+    expect(screen.queryByRole("button", { name: "Draft a TAF" })).toBeNull();
+    cleanup();
+    server.use(
+      http.get(`${BASE}/api/v1/aviationmet/org/access/me`, () =>
+        HttpResponse.json({ detail: "x" }, { status: 500 })
+      )
+    );
+    renderDesk();
+    expect(await screen.findByText(RE_ACCESS_FAILED)).toBeTruthy();
+  });
+});
+
+describe("TafDesk check and issue", () => {
+  it("the drafter cannot check their own TAF", async () => {
+    me = "alice";
+    rows = [taf()];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText(RE_SECOND)).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Check" }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+  });
+
+  it("another forecaster checks, sending the revision they read", async () => {
+    rows = [taf()];
+    server.use(
+      record("t1/check", () => HttpResponse.json(taf({ status: "checked" })))
+    );
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(
+      await screen.findByText(RE_STATUS_DRAFT, { selector: "p" })
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]?.body).toEqual({ revision: 4 });
+  });
+
+  it("the checker cannot issue; a third person can, and sees the lead time", async () => {
+    rows = [taf({ checked_by: "bob", status: "checked" })];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText(RE_CHECKER)).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Issue" }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+    cleanup();
+    me = "carol";
+    server.use(
+      record("t1/issue", () => HttpResponse.json(taf({ status: "issued" })))
+    );
+    renderDesk();
+    await openRow(RE_ROW);
+    const issue = await screen.findByRole("button", { name: "Issue" });
+    await waitFor(() =>
+      expect((issue as HTMLButtonElement).disabled).toBe(false)
+    );
+    fireEvent.click(issue);
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]?.url).toBe("/api/v1/aviationmet/org/tafs/t1/issue");
+  });
+
+  it("warns that an issue after the validity start is late", async () => {
+    me = "carol";
+    rows = [
+      taf({
+        checked_by: "bob",
+        status: "checked",
+        valid_from: "2020-12-17T12:00:00Z",
+        valid_to: "2099-12-18T12:00:00Z",
+      }),
+    ];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText(RE_LATE)).toBeTruthy();
+  });
+
+  it("hides Check and Issue without their keys", async () => {
+    keys = ["aviationmet.tafs.read"];
+    rows = [taf()];
+    renderDesk();
+    await openRow(RE_ROW);
+    await screen.findByText(RE_STATUS_DRAFT, { selector: "p" });
+    expect(screen.queryByRole("button", { name: "Check" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Issue" })).toBeNull();
+  });
+
+  it("explains a 409 and offers a reload", async () => {
+    rows = [taf()];
+    server.use(
+      record("t1/check", () =>
+        HttpResponse.json(
+          { detail: "The draft changed since you read it" },
+          { status: 409 }
+        )
+      )
+    );
+    renderDesk();
+    await openRow(RE_ROW);
+    fireEvent.click(await screen.findByRole("button", { name: "Check" }));
+    expect(await screen.findByText(RE_CHANGED)).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Reload this TAF" })
+    ).toBeTruthy();
+  });
+});
+
+describe("TafDesk amend and cancel", () => {
+  it("amends an issued TAF with a reason, then opens the AMD draft", async () => {
+    rows = [taf({ status: "issued" })];
+    server.use(
+      record("t1/amend", () =>
+        HttpResponse.json(
+          taf({
+            id: "t2",
+            message_type: "AMD",
+            supersedes_id: "t1",
+            reason: "Wind changed",
+          }),
+          { status: 201 }
+        )
+      ),
+      http.get(`${API}/tafs/t2`, () =>
+        HttpResponse.json(
+          taf({
+            id: "t2",
+            message_type: "AMD",
+            supersedes_id: "t1",
+            reason: "Wind changed",
+          })
+        )
+      )
+    );
+    renderDesk();
+    await openRow(RE_ROW);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Amend this TAF" })
+    );
+    expect(await screen.findByText(RE_REASON)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Amendment reason"), {
+      target: { value: "Wind changed" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Amend this TAF" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]?.body).toEqual({ reason: "Wind changed" });
+    expect(await screen.findByText("Reason: Wind changed")).toBeTruthy();
+  });
+
+  it("cancels only after the confirm dialog", async () => {
+    rows = [taf({ status: "issued" })];
+    server.use(
+      record("t1/cancel", () =>
+        HttpResponse.json(
+          taf({ id: "t3", message_type: "CNL", status: "issued" }),
+          { status: 201 }
+        )
+      )
+    );
+    renderDesk();
+    await openRow(RE_ROW);
+    fireEvent.change(await screen.findByLabelText("Cancellation reason"), {
+      target: { value: "Issued in error" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel TAF" }));
+    expect(posts).toHaveLength(0);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Confirm cancel" })
+    );
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]?.body).toEqual({ reason: "Issued in error" });
+  });
+
+  it("shows no Amend or Cancel without the keys, nor on an ended or cancelled TAF", async () => {
+    keys = ["aviationmet.tafs.read"];
+    rows = [taf({ status: "issued" })];
+    renderDesk();
+    await openRow(RE_ROW);
+    await screen.findByLabelText("TAF text");
+    expect(screen.queryByRole("button", { name: "Amend this TAF" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel TAF" })).toBeNull();
+    cleanup();
+    keys = ALL_KEYS;
+    rows = [taf({ status: "issued", valid_to: "2020-01-01T00:00:00Z" })];
+    renderDesk();
+    await openRow(RE_ROW);
+    await screen.findByLabelText("TAF text");
+    expect(screen.queryByRole("button", { name: "Cancel TAF" })).toBeNull();
+  });
+});
+
+describe("TafDesk drafting", () => {
+  it("prefills the next routine window and refuses an off-schedule start before sending", async () => {
+    renderDesk();
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
+    const from = (await screen.findByLabelText(
+      "Valid from"
+    )) as HTMLInputElement;
+    await waitFor(() => expect(from.value).toBe(routineWindow().fromInput));
+    expect((screen.getByLabelText("Valid to") as HTMLInputElement).value).toBe(
+      routineWindow().toInput
+    );
+    fireEvent.change(
+      screen.getByLabelText("Wind speed (kt)", { selector: "#base-speed" }),
+      {
+        target: { value: "10" },
+      }
+    );
+    fireEvent.change(
+      screen.getByLabelText("Visibility (m)", { selector: "#base-vis" }),
+      {
+        target: { value: "9999" },
+      }
+    );
+    fireEvent.change(from, { target: { value: "2099-12-17T13:00" } });
+    fireEvent.change(screen.getByLabelText("Valid to"), {
+      target: { value: "2099-12-18T13:00" },
+    });
+    server.use(record("", () => HttpResponse.json(taf(), { status: 201 })));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText(RE_VALID_START)).toBeTruthy();
+    expect(posts).toHaveLength(0);
+  });
+
+  it("saves a valid routine TAF as a draft", async () => {
+    server.use(
+      http.post(`${API}/tafs`, async ({ request }) => {
+        posts.push({ body: await request.json(), url: "create" });
+        return HttpResponse.json(taf(), { status: 201 });
+      })
+    );
+    rows = [];
+    renderDesk();
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
+    const from = (await screen.findByLabelText(
+      "Valid from"
+    )) as HTMLInputElement;
+    await waitFor(() => expect(from.value).toBe(routineWindow().fromInput));
+    fireEvent.change(
+      screen.getByLabelText("Wind speed (kt)", { selector: "#base-speed" }),
+      {
+        target: { value: "10" },
+      }
+    );
+    fireEvent.change(
+      screen.getByLabelText("Visibility (m)", { selector: "#base-vis" }),
+      {
+        target: { value: "9999" },
+      }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]?.body).toMatchObject({
+      aerodrome: "TGPY",
+      valid_from: routineWindow().from.replace(":00Z", ":00.000Z"),
+      valid_to: routineWindow().to.replace(":00Z", ":00.000Z"),
+    });
+  });
+});
+
+describe("TafDesk editing", () => {
+  const forecast = {
+    base: {
+      cavok: false,
+      clouds: [{ amount: "SCT", cloud_type: null, height_ft: 2000 }],
+      gust_kt: null,
+      visibility_m: 9999,
+      weather: [],
+      wind_direction_deg: 90,
+      wind_speed_kt: 12,
+    },
+    changes: [],
+  };
+
+  it("lets the drafter edit a draft, filled from the stored forecast", async () => {
+    me = "alice";
+    rows = [
+      taf({
+        forecast,
+        valid_from: routineWindow().from,
+        valid_to: routineWindow().to,
+      }),
+    ];
+    server.use(
+      http.put(`${API}/tafs/t1`, async ({ request }) => {
+        posts.push({ body: await request.json(), url: "update" });
+        return HttpResponse.json(taf({ forecast }));
+      })
+    );
+    renderDesk();
+    await openRow(RE_ROW);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit draft" }));
+    const speed = (await screen.findByLabelText("Wind speed (kt)", {
+      selector: "#base-speed",
+    })) as HTMLInputElement;
+    expect(speed.value).toBe("12");
+    expect(
+      (
+        screen.getByLabelText("Cloud", {
+          selector: "#base-cloud",
+        }) as HTMLInputElement
+      ).value
+    ).toBe("SCT020");
+    fireEvent.change(speed, { target: { value: "15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]?.body).toMatchObject({
+      forecast: { base: { wind_speed_kt: 15 } },
+    });
+  });
+
+  it("does not offer Edit to someone who did not draft it", async () => {
+    rows = [taf({ forecast })];
+    renderDesk();
+    await openRow(RE_ROW);
+    await screen.findByLabelText("TAF text");
+    expect(screen.queryByRole("button", { name: "Edit draft" })).toBeNull();
+  });
+});

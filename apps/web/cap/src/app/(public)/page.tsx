@@ -28,9 +28,7 @@ export default async function HomePage() {
   const now = new Date();
   const result = await fetchActive();
   const hasData = result.status === "ok" || result.status === "stale";
-  const { actual, exercise } = hasData
-    ? splitActive(result.data, now)
-    : { actual: [], exercise: [] };
+  const { actual } = hasData ? splitActive(result.data, now) : { actual: [] };
 
   return (
     <div className="space-y-6">
@@ -59,17 +57,6 @@ export default async function HomePage() {
             {statusLine(actual)}
           </p>
 
-          {exercise.length > 0 ? (
-            <div
-              className="rounded-gm-card border-gm-border bg-gm-surface text-body-sm border p-3"
-              role="status"
-            >
-              <strong>Exercise or test in progress.</strong> The{" "}
-              {exercise.length} message{exercise.length === 1 ? "" : "s"} marked
-              as exercise or test below are not live warnings.
-            </div>
-          ) : null}
-
           {actual.length === 0 ? (
             <p className="text-body text-gm-text-secondary">
               There are no weather alerts in effect for Grenada, Carriacou and
@@ -84,16 +71,6 @@ export default async function HomePage() {
               ))}
             </ul>
           )}
-
-          {exercise.length > 0 ? (
-            <ul className="space-y-4">
-              {exercise.map((view) => (
-                <li key={view.identifier}>
-                  <AlertCard heading="h2" now={now} view={view} />
-                </li>
-              ))}
-            </ul>
-          ) : null}
         </section>
       ) : null}
 

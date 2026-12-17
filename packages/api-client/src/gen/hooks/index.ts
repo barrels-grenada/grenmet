@@ -2258,6 +2258,12 @@ export {
   eregisterOverrideRegisterObservationBufrMutationOptions,
   useEregisterOverrideRegisterObservationBufr,
 } from "./useEregisterOverrideRegisterObservationBufr.js";
+export type { EregisterPublicClimateIndicesQueryKey } from "./useEregisterPublicClimateIndices.js";
+export {
+  eregisterPublicClimateIndicesQueryKey,
+  eregisterPublicClimateIndicesQueryOptions,
+  useEregisterPublicClimateIndices,
+} from "./useEregisterPublicClimateIndices.js";
 export type { EregisterPublicCurrentConditionsQueryKey } from "./useEregisterPublicCurrentConditions.js";
 export {
   eregisterPublicCurrentConditionsQueryKey,
@@ -4424,6 +4430,11 @@ export {
   notificationsMarkNotificationReadMutationOptions,
   useNotificationsMarkNotificationRead,
 } from "./useNotificationsMarkNotificationRead.js";
+export {
+  notificationsSendNotificationNoticeMutationKey,
+  notificationsSendNotificationNoticeMutationOptions,
+  useNotificationsSendNotificationNotice,
+} from "./useNotificationsSendNotificationNotice.js";
 export {
   notificationsUpdateNotificationPreferencesMutationKey,
   notificationsUpdateNotificationPreferencesMutationOptions,

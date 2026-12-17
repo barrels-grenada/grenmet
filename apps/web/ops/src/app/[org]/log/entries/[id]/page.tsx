@@ -1,0 +1,123 @@
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { Shell } from "@/components/shell";
+import { loadLogEntry } from "@/lib/actions";
+import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
+import { requireSession } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Ops log entry" };
+
+function when(iso: string) {
+  return new Date(iso).toLocaleString("en-GB", {
+    timeZone: "America/Grenada",
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+}
+
+export default async function LogEntryPage({
+  params,
+}: {
+  params: Promise<{ org: string; id: string }>;
+}) {
+  const { org, id } = await params;
+  const here = `/${org}/log/entries/${id}`;
+  const flash = (await cookies()).get(FLASH_COOKIE)?.value;
+  const session = await requireSession(here);
+  const result = await loadLogEntry(session.accessToken, org, id);
+  if (result.kind === "signed-out")
+    redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
+  if (result.kind === "not-found") notFound();
+  const base = `/${encodeURIComponent(org)}`;
+  const notice = noticeFromFlash(flash);
+
+  if (result.kind !== "ok") {
+    return (
+      <Shell email={session.email} title="Ops log entry">
+        <p role="alert">
+          {result.kind === "no-access"
+            ? "The ops log is not switched on for this organisation, or your role does not include it."
+            : "The entry could not be loaded. Try again in a moment."}
+        </p>
+      </Shell>
+    );
+  }
+  const { entry } = result;
+
+  return (
+    <Shell email={session.email} title={`${result.organisationName}, ops log`}>
+      <a
+        className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+        href={`${base}/log`}
+      >
+        Back to the log
+      </a>
+      {notice ? (
+        <p
+          className={`rounded-md border px-4 py-2 text-sm ${notice.good ? "border-primary" : "border-destructive"}`}
+          role={notice.good ? "status" : "alert"}
+        >
+          {notice.text}
+        </p>
+      ) : null}
+      <section
+        aria-label="Entry"
+        className="bg-card space-y-1 rounded-md border p-4"
+      >
+        <p className="whitespace-pre-wrap">{entry.text}</p>
+        <p className="text-muted-foreground text-sm">
+          {when(entry.occurred_at)}, {entry.author_name ?? entry.source}
+          {entry.location ? `, ${entry.location}` : ""}
+          {entry.private ? ", private" : ""}
+          {entry.edited_at ? `, edited ${when(entry.edited_at)}` : ""}
+        </p>
+      </section>
+      <section aria-label="Updates" className="bg-card rounded-md border p-4">
+        <h2 className="mb-2 font-semibold">Updates</h2>
+        {entry.comments.length === 0 ? (
+          <p className="text-muted-foreground text-sm">No updates yet.</p>
+        ) : (
+          <ol className="space-y-1 text-sm">
+            {entry.comments.map((c) => (
+              <li className="flex gap-3" key={c.id}>
+                <span className="text-muted-foreground tabular-nums">
+                  {when(c.created_at)}
+                </span>
+                <span className="whitespace-pre-wrap">
+                  {c.text}
+                  {c.author_name ? ` (${c.author_name})` : ""}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+      <form
+        action={`/api/org/${encodeURIComponent(org)}/log/entries/${encodeURIComponent(id)}/comment`}
+        className="bg-card space-y-2 rounded-md border p-4"
+        method="post"
+      >
+        <h2 className="font-semibold">Add an update</h2>
+        <label className="block text-sm">
+          Update
+          <textarea
+            className="bg-background w-full rounded-md border px-2 py-1.5 text-sm"
+            maxLength={5000}
+            name="text"
+            required
+            rows={3}
+          />
+        </label>
+        <button
+          className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium"
+          type="submit"
+        >
+          Add update
+        </button>
+      </form>
+    </Shell>
+  );
+}

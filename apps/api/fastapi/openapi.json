@@ -43258,6 +43258,121 @@
         }
       }
     },
+    "/api/v1/notifications/notices": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Send a notice to a department or role",
+        "description": "Sends at most ten notices an hour per sender. Puts a short notice in the inbox of everyone in a department, holding a role, or both. Each person's own bell and email choice applies; the sender is not told. Requires notifications.notice.send in the organisation.",
+        "operationId": "notificationsSendNotificationNotice",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeSentPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "No department or role named",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient scope for this organisation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown department or role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Ten notices an hour per sender",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organisations/mine": {
       "get": {
         "tags": [
@@ -61007,7 +61122,7 @@
           "eregister"
         ],
         "summary": "Queue a register observation for WIS2",
-        "description": "Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.observations.publish`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored).",
+        "description": "Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.observations.publish`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored). An observation older than 31 days is refused with 422.",
         "operationId": "eregisterPublishRegisterObservation",
         "security": [
           {
@@ -62105,7 +62220,7 @@
           "eregister"
         ],
         "summary": "Check and recover one missing hour",
-        "description": "Looks in the register for a SYNOP of one station-hour and, when an accepted one exists and no WIS2 file of the hour is queued or sent, queues it for WIS2 through the normal publish path. `outcome` is `queued`, `already_sent` (nothing repeated), `not_accepted`, `nothing_found` or `too_old` (over 7 days back). One check per station at a time: 409 while another is running. Every attempt is audited, refused and busy ones too (entity `eregister_missing_hour`). Needs `eregister.missing_hours.recover`.",
+        "description": "Looks in the register for a SYNOP of one station-hour and, when an accepted one exists and no WIS2 file of the hour is queued or sent, queues it for WIS2 through the normal publish path. `outcome` is `queued`, `already_sent` (nothing repeated), `not_accepted`, `nothing_found` or `too_old` (over 7 days back). One check per station at a time: 409 while another is running. Every attempt is audited, refused and busy ones too (entity `eregister_missing_hour`). An hour too old answers 200 `too_old`, never 422 (only publish refuses by age). Needs `eregister.missing_hours.recover`.",
         "operationId": "eregisterRecoverMissingHour",
         "requestBody": {
           "content": {
@@ -63071,6 +63186,75 @@
                     }
                   ],
                   "title": "Response 429 Eregisterpublicmonthsummary"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Register unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/public/climate-indices": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "MBIA climate indices for one year",
+        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from non-rejected SYNOPs, for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run). Days are UTC dates. Figures are null when not reported, never zero; `*_days` give coverage. Provisional until every contributing reading is accepted. `climate` is null with no readings. Returns 503 when the register is unavailable.",
+        "operationId": "eregisterPublicClimateIndices",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2100,
+              "minimum": 1900,
+              "examples": [
+                2026
+              ],
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClimateIndicesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eregisterpublicclimateindices"
                 }
               }
             }
@@ -126593,6 +126777,188 @@
         ],
         "title": "ClimateDay"
       },
+      "ClimateIndices": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "txx": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Txx"
+          },
+          "txx_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Txx On"
+          },
+          "tnn": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tnn"
+          },
+          "tnn_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tnn On"
+          },
+          "rx1day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rx1Day"
+          },
+          "rx1day_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rx1Day On"
+          },
+          "r10mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "R10Mm"
+          },
+          "cdd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cdd"
+          },
+          "cwd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cwd"
+          },
+          "tx_days": {
+            "type": "integer",
+            "title": "Tx Days"
+          },
+          "tn_days": {
+            "type": "integer",
+            "title": "Tn Days"
+          },
+          "rain_days_reported": {
+            "type": "integer",
+            "title": "Rain Days Reported"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "tx_days",
+          "tn_days",
+          "rain_days_reported"
+        ],
+        "title": "ClimateIndices",
+        "description": "Core ETCCDI / Climpact indices for one period; null when not reported."
+      },
+      "ClimateIndicesResponse": {
+        "properties": {
+          "climate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClimateIndicesYear"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ClimateIndicesResponse"
+      },
+      "ClimateIndicesYear": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "annual": {
+            "$ref": "#/components/schemas/ClimateIndices"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/ClimateIndices"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "year",
+          "annual",
+          "months",
+          "provisional"
+        ],
+        "title": "ClimateIndicesYear"
+      },
       "ClockConflictBody": {
         "properties": {
           "detail": {
@@ -143377,6 +143743,66 @@
         ],
         "title": "NhcSourceCheck"
       },
+      "NoticeCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Id"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "message"
+        ],
+        "title": "NoticeCreate",
+        "description": "A notice to a department, a role, or a role within a department."
+      },
+      "NoticeSentPublic": {
+        "properties": {
+          "recipients": {
+            "type": "integer",
+            "title": "Recipients"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipients"
+        ],
+        "title": "NoticeSentPublic"
+      },
       "NotificationParams": {
         "properties": {
           "remind_after_days": {
@@ -143656,6 +144082,13 @@
             "type": "array",
             "title": "Recipient Roles"
           },
+          "default_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Default Roles"
+          },
           "title_template": {
             "type": "string",
             "title": "Title Template"
@@ -143695,6 +144128,7 @@
           "enabled",
           "email_enabled",
           "recipient_roles",
+          "default_roles",
           "title_template",
           "body_template",
           "default_title_template",
@@ -168286,6 +168720,18 @@
             "maxLength": 10,
             "minLength": 6,
             "title": "Code"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepUpRequestPropertiesActionAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action",
+            "description": "What this step-up approves (#4247). `view_pay` opens only the organisation-wide pay reads; `other_admin` every other high-impact action. Left out, the stamp stays session-wide."
           }
         },
         "type": "object",
@@ -179082,6 +179528,16 @@
                 "type": "null"
               }
             ]
+          },
+          "ecmwf_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -179249,6 +179705,16 @@
             "title": "Csi"
           },
           "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ecmwf_reference": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ReferenceSummary"
@@ -183336,6 +183802,13 @@
           "qfe_offset_hpa",
           "sea_level_offset_hpa",
           "qnh_offset_hpa"
+        ]
+      },
+      "StepUpRequestPropertiesActionAnyOfEnum": {
+        "type": "string",
+        "enum": [
+          "view_pay",
+          "other_admin"
         ]
       },
       "StepUpRequestCreatePropertiesActionEnum": {

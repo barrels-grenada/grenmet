@@ -789,7 +789,16 @@ async def update_setup_policy(
 
     organisation_id = await _policy_organisation_id(session, key)
     await require_setup_organisation(session, current_user, organisation_id)
-    policy = await session.get(ApprovalPolicy, key)
+    # Lock the row and read it fresh: a save running at the same moment must not
+    # leave this one comparing against a value that is about to change (#4233).
+    policy = (
+        await session.execute(
+            select(ApprovalPolicy)
+            .where(ApprovalPolicy.key == key)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
     if policy is None:
         raise AppException("Policy not found", 404)
     flags = {
@@ -798,9 +807,25 @@ async def update_setup_policy(
         "after_self": body.allow_self_approval,
         "after_distinct": body.require_distinct_approvers,
     }
-    await policy_guard.require_to_weaken(
-        session, current_user, token, organisation_id, **flags
-    )
+    try:
+        await policy_guard.require_to_weaken(
+            session, current_user, token, organisation_id, **flags
+        )
+    except AppException as refused:
+        # A refused attempt to weaken the policy is itself worth a record (#4233).
+        # Commit it before the refusal goes out; nothing else was changed.
+        stage_setup_entry(
+            session,
+            actor_id=current_user.id,
+            organisation_id=organisation_id,
+            action="approval.policy.refused",
+            details={
+                **policy_guard.audit_details(key, **flags),
+                "refused_status": refused.status_code,
+            },
+        )
+        await session.commit()
+        raise
     for field, value in body.model_dump().items():
         setattr(policy, field, value)
     session.add(policy)

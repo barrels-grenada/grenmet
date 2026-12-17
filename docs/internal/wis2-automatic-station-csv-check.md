@@ -1,6 +1,8 @@
 # Automatic-station CSV against the wis2box templates (#1313)
 
-**Status:** Working note, 17 Dec 2026. **Owner:** GMS (operational content); maintained by Barrels Grenada.
+**Status:** Working note  
+**Owner:** GMS (operational content); maintained by Barrels Grenada  
+**Last updated:** 2026-12-17
 
 Item 7 of [ADR-0056](../adr/0056-reuse-from-wmo-raf-open-source.md). Pinned by
 `scripts/sutron-collector/tests/test_wis2_template_mapping.py`.

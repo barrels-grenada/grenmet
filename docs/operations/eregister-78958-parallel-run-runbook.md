@@ -74,7 +74,7 @@ Log each check as pass or fail with the date. A fail needs a reason in the log.
 5. **Comparison with the old record.** Run the compare script of
    `eregister-parallel-run-comparison.md` for the day:
    1. Keep the old sheet (CSV) and the export outside the repository.
-   2. Export accepted hours: `GET /api/v1/eregister/export?station_id=78958&format=json&start=<day>&end=<next day>`
+   2. Export accepted hours: `GET /api/v1/eregister/export?station_id=78958&format=json&start=<day>T00:00:00Z&end=<next day>T00:00:00Z`
       (UTC dates), saved as a `.json` file.
    3. From `apps/api/fastapi`, on the host:
       `uv run --frozen --package fast-back python scripts/compare_parallel_run.py --old <sheet.csv> --export <export.json> --report <differences.csv> --start <day>T00:00:00Z --end <next day>T00:00:00Z`
@@ -197,25 +197,24 @@ contact them.
 
 These block or weaken the plan. Each needs its own issue linked to #3041.
 
-1. **Hand email is not gated by the switch.** In #4261 the switch refuses a hand WIS2 send
-   (409, audited) but a sender pressing "Email observation" still emails. During the run
-   the email must not go out; until the switch covers email, senders are told not to press
-   it. Fix: apply the same refusal in the email queue.
+1. **Hand email.** The lead decision is that #4261 refuses hand email as well as hand WIS2
+   sends while the switch is off. Until #4261 merges with that, senders are told not to
+   press "Email observation" during the run; confirm the refusal on the staging rehearsal.
 2. **No GMS Admin control.** The switch is API-only; the flip needs an authenticated call.
-   Acceptable for two operators, a button lowers the risk at cutover.
+   The GMS Admin switch is tracked in #4288.
 3. **Cutover doc step 3 wording.** #4261 edits the plan's section 3, step 3 and says hand
    sends still work; the decision of 17 December (#4228) is that WIS2 hand sends are
    refused. Reconcile on merge.
 4. **Delivery views and monitors with the switch off.** Unsent hours will look undelivered
    in `wmo-deliveries` and may trip the `wis2-sends` freshness window. Not checked on a
    running stack; confirm on the staging rehearsal and mute or annotate the monitor for the
-   run if it alarms.
+   run if it alarms. A "sending off" delivery status is tracked in #4288.
 5. **Comparison is manual.** The old sheet and the export are saved by hand each day; the
    script reads files only. Acceptable for 14 days; a pull from the API would remove the
    export step.
 6. **Hours approved with the switch off are not marked as "deliberately unsent".** The
    missing-hours and delivery views cannot tell record-only from failed, so the reviewer
-   applies check 3 by judgement.
+   applies check 3 by judgement until the status in #4288 exists.
 
 ## 10. Items outside the code
 

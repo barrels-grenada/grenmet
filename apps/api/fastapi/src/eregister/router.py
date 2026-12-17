@@ -805,6 +805,7 @@ async def get_wmo_deliveries(
                 on_time=item.on_time,
                 late=item.late,
                 missing=item.missing,
+                sending_off=item.sending_off,
             )
             for item in figures
         ],

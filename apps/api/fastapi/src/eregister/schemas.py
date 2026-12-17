@@ -639,7 +639,16 @@ class WmoDeliveryDay(BaseModel):
     expected: int = Field(description="Hourly reports (00 to 23 UTC) already due.")
     on_time: int = Field(description="Sent to WIS2 within the on-time window.")
     late: int = Field(description="Sent to WIS2 after the on-time window.")
-    missing: int = Field(description="Due, with no sent record.")
+    missing: int = Field(
+        description="Due, with no sent record and with sending switched on."
+    )
+    sending_off: int = Field(
+        default=0,
+        description=(
+            "Unsent hours while the station's sending switch was off: record only "
+            "by design, so not counted as expected, late or missing."
+        ),
+    )
 
 
 class WmoDeliveries(BaseModel):

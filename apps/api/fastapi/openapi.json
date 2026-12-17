@@ -181119,7 +181119,13 @@
           "missing": {
             "type": "integer",
             "title": "Missing",
-            "description": "Due, with no sent record."
+            "description": "Due, with no sent record and with sending switched on."
+          },
+          "sending_off": {
+            "type": "integer",
+            "title": "Sending Off",
+            "description": "Unsent hours while the station's sending switch was off: record only by design, so not counted as expected, late or missing.",
+            "default": 0
           }
         },
         "type": "object",

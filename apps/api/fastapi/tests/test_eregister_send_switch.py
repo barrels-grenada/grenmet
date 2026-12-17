@@ -416,3 +416,25 @@ async def test_mail_already_sent_is_not_marked_refused_by_the_sweep(
         )
     ).all()
     assert audited == []
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_the_failed_send_sweep_does_not_alert_for_sends_switched_off(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    """Sends retired by the switch are record only by design, not faults (#4288)."""
+    from src.eregister import gms_sweeps
+    from src.notifications.models import Notification
+
+    client, actor = send_client
+    observation = await send_tests.save(client, accepted=True)
+    url = f"/api/v1/eregister/observations/{observation}/email"
+    assert (await client.post(url)).status_code == 202
+    assert (await client.put(URL, json={"enabled": False})).status_code == 200
+    rows = (await db_async.scalars(select(ERegisterSend))).all()
+    assert rows
+    assert {(row.status, row.refused_by_policy) for row in rows} == {("failed", True)}
+
+    assert await gms_sweeps.send_failed(db_async) == 0
+    assert (await db_async.scalars(select(Notification))).all() == []
+    del actor

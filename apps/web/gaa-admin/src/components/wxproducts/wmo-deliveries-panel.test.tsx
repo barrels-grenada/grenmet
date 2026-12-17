@@ -5,8 +5,22 @@ import { WmoDeliveriesPanel } from "@/components/wxproducts/wmo-deliveries-panel
 
 const deliveries: WmoDeliveries = {
   days: [
-    { day: "2026-12-14", expected: 24, late: 1, missing: 2, on_time: 21 },
-    { day: "2026-12-15", expected: 3, late: 0, missing: 0, on_time: 3 },
+    {
+      day: "2026-12-14",
+      expected: 24,
+      late: 1,
+      missing: 2,
+      on_time: 21,
+      sending_off: 0,
+    },
+    {
+      day: "2026-12-15",
+      expected: 3,
+      late: 0,
+      missing: 0,
+      on_time: 3,
+      sending_off: 0,
+    },
   ],
   on_time_minutes: 30,
   source_note: "Counts what eRegister recorded as sent to WIS2.",
@@ -41,6 +55,37 @@ it("prints each day with its counts, newest first, and the window totals", () =>
     "2",
   ]);
   expect(screen.getByTestId("wmo-totals")).toHaveTextContent(TOTALS);
+});
+
+it("shows hours left unsent while sending was off as sending off, not missing", () => {
+  render(
+    <WmoDeliveriesPanel
+      deliveries={{
+        ...deliveries,
+        days: [
+          {
+            day: "2026-12-15",
+            expected: 3,
+            late: 0,
+            missing: 0,
+            on_time: 3,
+            sending_off: 9,
+          },
+        ],
+      }}
+    />
+  );
+  const [, row] = screen.getAllByRole("row");
+  const cells = within(row as HTMLElement)
+    .getAllByRole("cell")
+    .map((cell) => cell.textContent);
+  expect(cells.slice(0, 5)).toEqual(["3", "3", "0", "0", "9"]);
+  expect(
+    screen.getByRole("columnheader", { name: "Sending off" })
+  ).toBeInTheDocument();
+  expect(screen.getByTestId("wmo-totals")).toHaveTextContent(
+    "9 more hours were not sent because sending was switched off."
+  );
 });
 
 it("shows the table with zero days without failing", () => {

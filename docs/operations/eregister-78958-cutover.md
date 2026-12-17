@@ -144,7 +144,7 @@ eRegister, by the observer on duty.
 All true, else log the reason:
 
 - Every hour of the UTC day has an accepted SYNOP (`missing-hours`: none `missing`).
-- Every hour's send is `sent` within 30 minutes (`wmo-deliveries`), or the hour is
+- Every hour's send is `sent` within 30 minutes (`wmo-deliveries`; hours unsent while sending was off show as `sending_off`), or the hour is
   deliberately record-only per #4228.
 - No send is `failed` for a reason other than policy (`GET .../sends`; the failed-send
   duty alert is the backstop).

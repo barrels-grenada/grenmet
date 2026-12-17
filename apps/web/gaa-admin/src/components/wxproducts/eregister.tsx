@@ -6,6 +6,7 @@ import {
   eregisterCreateRegisterObservation,
   eregisterGetStationSettings,
   eregisterListRegisterObservations,
+  eregisterPutStationSending,
   eregisterPutStationSettings,
   eregisterValidateSynopObservation,
   type RegisterObservationRead,
@@ -36,6 +37,10 @@ import {
   failedReason,
   useObservationSends,
 } from "./eregister-send";
+import {
+  type SendingResult,
+  SendingSwitchCard,
+} from "./eregister-sending-switch";
 import { observationTime } from "./eregister-time";
 import {
   PendingSettingsNote,
@@ -268,6 +273,19 @@ export function ERegister() {
     });
     if (result.data) {
       setStationSettings(toSettings(result.data));
+      return "saved";
+    }
+    return result.response?.status === 403 ? "forbidden" : "error";
+  }
+
+  async function setSending(enabled: boolean): Promise<SendingResult> {
+    const result = await eregisterPutStationSending({
+      body: { enabled },
+      path: { station_id: STATION.number },
+      throwOnError: false,
+    });
+    if (result.data) {
+      setSendsOff(result.data.sends_enabled === false);
       return "saved";
     }
     return result.response?.status === 403 ? "forbidden" : "error";
@@ -812,6 +830,14 @@ export function ERegister() {
           observations are recorded only, with no WIS2 file or email. Turn it
           back on when the register becomes the live route.
         </p>
+      ) : null}
+
+      {can("eregister.stations.sending") ? (
+        <SendingSwitchCard
+          onSet={setSending}
+          sendsOff={sendsOff}
+          station={STATION.number}
+        />
       ) : null}
 
       {liveState === "forbidden" ? (

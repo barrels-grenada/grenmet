@@ -1957,6 +1957,57 @@ async def test_a_hand_off_the_gate_refuses_is_marked_as_by_design(
     }
 
 
+@pytest.mark.usefixtures("incoming")
+async def test_acceptance_of_an_hour_past_the_window_skips_wis2_and_audits_it(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, user = send_client
+    observation = await save(client, accepted=True)
+    monkeypatch.setattr(missing_hours, "_now", lambda: OBSERVED + timedelta(days=32))
+    db_async.add(user)
+    async with asynccontextmanager(app.dependency_overrides[get_session])() as register:
+        await sends.dispatch_after_acceptance(
+            session=db_async,
+            register=register,
+            observation_id=UUID(observation),
+            user=user,
+        )
+    logs = (await db_async.scalars(select(ERegisterSend))).all()
+    wis2 = [log for log in logs if log.target == "wis2"]
+    assert [(log.status, log.last_error) for log in wis2] == [
+        ("failed", missing_hours.AGE_REFUSAL)
+    ]
+    assert wis2[0].refused_by_policy is True
+    assert wis2[0].detail == {"refused": True, "policy": True}
+
+
+@pytest.mark.usefixtures("incoming")
+async def test_acceptance_inside_the_window_still_queues_wis2(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, user = send_client
+    observation = await save(client, accepted=True)
+    monkeypatch.setattr(
+        missing_hours, "_now", lambda: OBSERVED + timedelta(days=30, hours=23)
+    )
+    db_async.add(user)
+    async with asynccontextmanager(app.dependency_overrides[get_session])() as register:
+        await sends.dispatch_after_acceptance(
+            session=db_async,
+            register=register,
+            observation_id=UUID(observation),
+            user=user,
+        )
+    logs = (await db_async.scalars(select(ERegisterSend))).all()
+    assert [log.last_error for log in logs if log.target == "wis2"] != [
+        missing_hours.AGE_REFUSAL
+    ]
+
+
 @pytest.mark.usefixtures("recipients")
 async def test_a_pending_correction_holds_the_replaced_retry(
     send_client: tuple[httpx.AsyncClient, User],

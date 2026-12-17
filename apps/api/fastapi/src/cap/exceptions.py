@@ -8,6 +8,11 @@ class CapAlertNotFoundError(NotFoundError):
         super().__init__("CAP alert not found")
 
 
+class CapDeliveryChannelNotFoundError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("CAP delivery channel not found")
+
+
 class CapSnapshotNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("CAP XML not found")

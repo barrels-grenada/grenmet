@@ -1,28 +1,44 @@
-"""Per-channel delivery view of one warning (#907, read-only slice).
+"""Per-channel delivery view of one warning, and a manual retry (#907).
 
 One row per delivery channel for one alert: the public feed, email, browser
 push, webhooks, the social image and WIS2. Status, attempts and times come from
 the ``CapJobEvent`` rows the worker keeps. The last error is only its class
-name, never the provider's message, a URL or a recipient address. Manual
-republish is not part of this slice.
+name, never the provider's message, a URL or a recipient address.
+
+``retry_channel`` makes one FAILED job due again at once, with its attempts
+reset so a job that ran out of attempts runs again. It never queues a second
+job and never touches a queued, running, succeeded or skipped one.
 """
 
 import re
 import uuid
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.auth.policy import require_permission
-from src.cap.exceptions import CapAlertNotFoundError
-from src.cap.models import CapAlert, CapJobEvent, CapJobStatus, CapLifecycleState
+from src.cap.common import _record_audit
+from src.cap.exceptions import (
+    CapAlertNotFoundError,
+    CapDeliveryChannelNotFoundError,
+    CapStateError,
+)
+from src.cap.models import (
+    CapAlert,
+    CapAuditEvent,
+    CapJobEvent,
+    CapJobStatus,
+    CapLifecycleState,
+)
 from src.cap.schemas import (
     CapDeliveryChannelPublic,
     CapDeliveryStatus,
     CapDeliveryViewPublic,
 )
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS
+from src.utils.datetime import utc_now
 
 # (channel key, label, job kind). The public feed has no job: the alert row is
 # the feed entry once it is published.
@@ -46,6 +62,8 @@ _STATUS_WORDS: dict[CapJobStatus, CapDeliveryStatus] = {
     CapJobStatus.FAILED: "failed",
     CapJobStatus.SKIPPED: "skipped",
 }
+#: A job retried by hand cannot be retried again inside this window.
+RETRY_COOLDOWN = timedelta(seconds=60)
 _CLASS_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,79}$")
 
 
@@ -124,3 +142,102 @@ async def get_delivery(
         if item["kind"] == "publish.wis2box"
     )
     return CapDeliveryViewPublic(alert_id=alert_id, channels=channels)
+
+
+async def _retried_recently(
+    *, session: AsyncSession, alert_id: uuid.UUID, job_id: uuid.UUID, since: datetime
+) -> bool:
+    """Whether this job was retried by hand since ``since``, read from the audit log.
+
+    The job's own ``result`` is replaced by every later failure, so the audit
+    trail is the record that survives.
+    """
+    events = await session.scalars(
+        select(CapAuditEvent)
+        .where(
+            CapAuditEvent.alert_id == alert_id,
+            CapAuditEvent.action == "delivery.retry",
+            CapAuditEvent.created_at >= since,
+        )
+        .limit(50)
+    )
+    return any(
+        isinstance(event.payload, dict) and event.payload.get("job_id") == str(job_id)
+        for event in events
+    )
+
+
+async def retry_channel(
+    *,
+    session: AsyncSession,
+    current_user: User,
+    alert_id: uuid.UUID,
+    channel: str,
+) -> CapDeliveryChannelPublic:
+    """Make the newest FAILED job of one channel due now. 409 for any other state."""
+    require_permission(current_user=current_user, permission_key="cap.delivery.retry")
+    spec = next((c for c in JOB_CHANNELS if c[0] == channel), None)
+    if spec is None:
+        raise CapDeliveryChannelNotFoundError()
+    key, label, kind = spec
+    alert = (
+        await session.execute(
+            select(CapAlert).where(CapAlert.id == alert_id).with_for_update()
+        )
+    ).scalar_one_or_none()
+    if alert is None:
+        raise CapAlertNotFoundError()
+    if alert.lifecycle_state != CapLifecycleState.PUBLISHED:
+        # A retry re-sends the original Alert to subscribers and webhooks: never
+        # for a warning that has been cancelled, expired or not yet published.
+        raise CapStateError(
+            "A delivery can only be retried while the warning is published."
+        )
+    job = (
+        await session.execute(
+            select(CapJobEvent)
+            .where(CapJobEvent.alert_id == alert_id, CapJobEvent.kind == kind)
+            .order_by(CapJobEvent.created_at.desc())
+            .limit(1)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if job is None:
+        raise CapStateError(
+            "Nothing was queued for this channel, so there is nothing to retry."
+        )
+    if job.status in (CapJobStatus.QUEUED, CapJobStatus.RUNNING):
+        raise CapStateError("This channel is already waiting to send or sending.")
+    if job.status != CapJobStatus.FAILED:
+        raise CapStateError("Only a failed delivery can be retried.")
+    now = utc_now()
+    if await _retried_recently(
+        session=session, alert_id=alert_id, job_id=job.id, since=now - RETRY_COOLDOWN
+    ):
+        raise CapStateError(
+            "This channel was retried less than a minute ago. Wait, then check its status."
+        )
+    attempts_before = job.attempts
+    job.attempts = 0
+    job.next_retry_at = now
+    job.updated_at = now
+    session.add(job)
+    state = alert.lifecycle_state.value
+    _record_audit(
+        session=session,
+        alert_id=alert.id,
+        actor=current_user,
+        action="delivery.retry",
+        previous_state=state,
+        next_state=state,
+        payload={
+            "channel": key,
+            "job_id": str(job.id),
+            "attempts_before": attempts_before,
+            "last_error_class": error_class(job),
+        },
+    )
+    await session.commit()
+    await session.refresh(job)
+    return _from_job(key=key, label=label, job=job)

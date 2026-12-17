@@ -1018,6 +1018,8 @@ export type { NhcPrefillRequestPropertiesKindEnum } from "./NhcPrefillRequestPro
 export { nhcPrefillRequestPropertiesKindEnum } from "./NhcPrefillRequestPropertiesKindEnum.js";
 export type { NhcPullRequest } from "./NhcPullRequest.js";
 export type { NhcSourceCheck } from "./NhcSourceCheck.js";
+export type { NoticeCreate } from "./NoticeCreate.js";
+export type { NoticeSentPublic } from "./NoticeSentPublic.js";
 export type { NotificationParams } from "./NotificationParams.js";
 export type { NotificationPreferencePublic } from "./NotificationPreferencePublic.js";
 export type { NotificationPreferenceUpdate } from "./NotificationPreferenceUpdate.js";

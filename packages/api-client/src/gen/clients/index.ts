@@ -321,6 +321,7 @@ export { capPublishAlert } from "./capPublishAlert.js";
 export { capRecordAlertDissemination } from "./capRecordAlertDissemination.js";
 export { capRecordAlertPostEventReview } from "./capRecordAlertPostEventReview.js";
 export { capRecordAlertReview } from "./capRecordAlertReview.js";
+export { capRetryAlertDelivery } from "./capRetryAlertDelivery.js";
 export { capRotateWebhookSecret } from "./capRotateWebhookSecret.js";
 export { capSaveHazardProfile } from "./capSaveHazardProfile.js";
 export { capSubmitAlert } from "./capSubmitAlert.js";
@@ -819,6 +820,7 @@ export { notificationsGetNotifications } from "./notificationsGetNotifications.j
 export { notificationsGetUnreadCount } from "./notificationsGetUnreadCount.js";
 export { notificationsMarkAllNotificationsRead } from "./notificationsMarkAllNotificationsRead.js";
 export { notificationsMarkNotificationRead } from "./notificationsMarkNotificationRead.js";
+export { notificationsSendNotificationNotice } from "./notificationsSendNotificationNotice.js";
 export { notificationsUpdateNotificationPreferences } from "./notificationsUpdateNotificationPreferences.js";
 export { notificationsUpdateNotificationSetting } from "./notificationsUpdateNotificationSetting.js";
 export { opslogCreateAttachment } from "./opslogCreateAttachment.js";

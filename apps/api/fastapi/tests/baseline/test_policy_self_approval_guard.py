@@ -17,6 +17,7 @@ from src.audit.models import AuditEntry
 from src.auth.config import auth_settings
 from src.auth.models import RoleAssignmentScope, User
 from src.baseline.models import ApprovalPolicy
+from src.hr.models import Organisation
 from src.hr.workflow.models import (
     WorkflowStepTemplate,
     WorkflowTemplate,
@@ -194,6 +195,112 @@ async def test_an_unchanged_weak_policy_can_be_saved_without_the_key(
     )
 
     assert response.status_code == 200, response.text
+
+
+async def _refusals(db: AsyncSession) -> list[AuditEntry]:
+    return list(
+        (
+            await db.execute(
+                select(AuditEntry).where(
+                    AuditEntry.record_type == "approval.policy.refused"
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+
+async def test_a_key_held_in_another_organisation_does_not_reach_the_policy(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _policy(db_async)
+    db_async.add(Organisation(id="policy_org_b", code="pob", name="Org B"))
+    await db_async.commit()
+    user = await make_user(db_async)
+    setup_role, _ = await make_role_with_permission(db_async, SETUP)
+    guard_role, _ = await make_role_with_permission(db_async, GUARD)
+    await assign_role(
+        db_async,
+        user=user,
+        role=setup_role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="gaa",
+    )
+    await assign_role(
+        db_async,
+        user=user,
+        role=guard_role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="policy_org_b",
+    )
+    headers = await headers_for(db_async, user, mfa=True)
+
+    response = await async_client.put(URL, headers=headers, json=WEAK_SELF)
+
+    # The same 404 as an unknown organisation: the key does not reach this one.
+    assert response.status_code == 404, response.text
+    assert not _step_up_required(response)
+    assert await _flags(db_async) == (False, True)
+    assert len(await _refusals(db_async)) == 1
+
+
+async def test_a_step_up_from_another_session_does_not_count(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _policy(db_async)
+    user = await _holder(db_async, SETUP, GUARD)
+    # Session one stepped up; the request comes from session two, which did not.
+    await headers_for(db_async, user, mfa=True)
+    other = await headers_for(db_async, user, mfa=True, step_up=False)
+
+    response = await async_client.put(URL, headers=other, json=WEAK_SELF)
+
+    assert _step_up_required(response), response.text
+    assert await _flags(db_async) == (False, True)
+
+
+async def test_refused_attempts_to_weaken_are_audited(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _policy(db_async)
+    no_key = await _holder(db_async, SETUP)
+    no_step_up = await _holder(db_async, SETUP, GUARD)
+
+    first = await async_client.put(
+        URL,
+        headers=await headers_for(db_async, no_key, mfa=True),
+        json=WEAK_SELF,
+    )
+    second = await async_client.put(
+        URL,
+        headers=await headers_for(db_async, no_step_up, mfa=True, step_up=False),
+        json=WEAK_DISTINCT,
+    )
+
+    assert first.status_code == 403
+    assert _step_up_required(second)
+    entries = await _refusals(db_async)
+    assert {entry.actor_user_id for entry in entries} == {no_key.id, no_step_up.id}
+    details = {entry.actor_user_id: entry.changes[0]["new"] for entry in entries}
+    assert details[no_key.id]["after"]["allow_self_approval"] is True
+    assert details[no_step_up.id]["after"]["require_distinct_approvers"] is False
+    assert details[no_step_up.id]["refused_status"] == 403
+    assert await _flags(db_async) == (False, True)
+
+
+async def test_a_permitted_or_safe_save_writes_no_refusal(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _policy(db_async, weak=True)
+    user = await _holder(db_async, SETUP)
+
+    response = await async_client.put(
+        URL, headers=await headers_for(db_async, user), json=SAFE
+    )
+
+    assert response.status_code == 200, response.text
+    assert await _refusals(db_async) == []
 
 
 async def test_no_default_role_holds_the_key() -> None:

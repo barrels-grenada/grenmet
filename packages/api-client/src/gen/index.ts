@@ -334,6 +334,7 @@ export { capPublishAlert } from "./clients/capPublishAlert.js";
 export { capRecordAlertDissemination } from "./clients/capRecordAlertDissemination.js";
 export { capRecordAlertPostEventReview } from "./clients/capRecordAlertPostEventReview.js";
 export { capRecordAlertReview } from "./clients/capRecordAlertReview.js";
+export { capRetryAlertDelivery } from "./clients/capRetryAlertDelivery.js";
 export { capRotateWebhookSecret } from "./clients/capRotateWebhookSecret.js";
 export { capSaveHazardProfile } from "./clients/capSaveHazardProfile.js";
 export { capSubmitAlert } from "./clients/capSubmitAlert.js";
@@ -832,6 +833,7 @@ export { notificationsGetNotifications } from "./clients/notificationsGetNotific
 export { notificationsGetUnreadCount } from "./clients/notificationsGetUnreadCount.js";
 export { notificationsMarkAllNotificationsRead } from "./clients/notificationsMarkAllNotificationsRead.js";
 export { notificationsMarkNotificationRead } from "./clients/notificationsMarkNotificationRead.js";
+export { notificationsSendNotificationNotice } from "./clients/notificationsSendNotificationNotice.js";
 export { notificationsUpdateNotificationPreferences } from "./clients/notificationsUpdateNotificationPreferences.js";
 export { notificationsUpdateNotificationSetting } from "./clients/notificationsUpdateNotificationSetting.js";
 export { opslogCreateAttachment } from "./clients/opslogCreateAttachment.js";
@@ -2852,6 +2854,11 @@ export {
   capRecordAlertReviewMutationOptions,
   useCapRecordAlertReview,
 } from "./hooks/useCapRecordAlertReview.js";
+export {
+  capRetryAlertDeliveryMutationKey,
+  capRetryAlertDeliveryMutationOptions,
+  useCapRetryAlertDelivery,
+} from "./hooks/useCapRetryAlertDelivery.js";
 export {
   capRotateWebhookSecretMutationKey,
   capRotateWebhookSecretMutationOptions,
@@ -5548,6 +5555,11 @@ export {
   useNotificationsMarkNotificationRead,
 } from "./hooks/useNotificationsMarkNotificationRead.js";
 export {
+  notificationsSendNotificationNoticeMutationKey,
+  notificationsSendNotificationNoticeMutationOptions,
+  useNotificationsSendNotificationNotice,
+} from "./hooks/useNotificationsSendNotificationNotice.js";
+export {
   notificationsUpdateNotificationPreferencesMutationKey,
   notificationsUpdateNotificationPreferencesMutationOptions,
   useNotificationsUpdateNotificationPreferences,
@@ -8122,6 +8134,8 @@ export type { NhcPrefillRequestPropertiesKindEnum } from "./models/NhcPrefillReq
 export { nhcPrefillRequestPropertiesKindEnum } from "./models/NhcPrefillRequestPropertiesKindEnum.js";
 export type { NhcPullRequest } from "./models/NhcPullRequest.js";
 export type { NhcSourceCheck } from "./models/NhcSourceCheck.js";
+export type { NoticeCreate } from "./models/NoticeCreate.js";
+export type { NoticeSentPublic } from "./models/NoticeSentPublic.js";
 export type { NotificationParams } from "./models/NotificationParams.js";
 export type { NotificationPreferencePublic } from "./models/NotificationPreferencePublic.js";
 export type { NotificationPreferenceUpdate } from "./models/NotificationPreferenceUpdate.js";
@@ -13342,6 +13356,19 @@ export { capReferenceCreateSchema } from "./zod/capReferenceCreateSchema.js";
 export { capReferencePublicSchema } from "./zod/capReferencePublicSchema.js";
 export { capResourceCreateSchema } from "./zod/capResourceCreateSchema.js";
 export { capResourcePublicSchema } from "./zod/capResourcePublicSchema.js";
+export {
+  capRetryAlertDeliveryErrorSchema,
+  capRetryAlertDeliveryPathAlertIdSchema,
+  capRetryAlertDeliveryPathChannelSchema,
+  capRetryAlertDeliveryPathSchema,
+  capRetryAlertDeliveryResponseSchema,
+  capRetryAlertDeliveryStatus200Schema,
+  capRetryAlertDeliveryStatus401Schema,
+  capRetryAlertDeliveryStatus403Schema,
+  capRetryAlertDeliveryStatus404Schema,
+  capRetryAlertDeliveryStatus409Schema,
+  capRetryAlertDeliveryStatus422Schema,
+} from "./zod/capRetryAlertDeliverySchema.js";
 export { capReviewRecordPropertiesOutcomeEnumSchema } from "./zod/capReviewRecordPropertiesOutcomeEnumSchema.js";
 export { capReviewRecordSchema } from "./zod/capReviewRecordSchema.js";
 export {
@@ -19998,6 +20025,8 @@ export { nhcPrefillRequestSchema } from "./zod/nhcPrefillRequestSchema.js";
 export { nhcPrefillSchema } from "./zod/nhcPrefillSchema.js";
 export { nhcPullRequestSchema } from "./zod/nhcPullRequestSchema.js";
 export { nhcSourceCheckSchema } from "./zod/nhcSourceCheckSchema.js";
+export { noticeCreateSchema } from "./zod/noticeCreateSchema.js";
+export { noticeSentPublicSchema } from "./zod/noticeSentPublicSchema.js";
 export { notificationParamsSchema } from "./zod/notificationParamsSchema.js";
 export { notificationPreferencePublicSchema } from "./zod/notificationPreferencePublicSchema.js";
 export { notificationPreferenceUpdateListSchema } from "./zod/notificationPreferenceUpdateListSchema.js";
@@ -20102,6 +20131,20 @@ export {
   notificationsMarkNotificationReadStatus404Schema,
   notificationsMarkNotificationReadStatus422Schema,
 } from "./zod/notificationsMarkNotificationReadSchema.js";
+export {
+  notificationsSendNotificationNoticeBodySchema,
+  notificationsSendNotificationNoticeErrorSchema,
+  notificationsSendNotificationNoticeQueryOrganisationIdSchema,
+  notificationsSendNotificationNoticeQuerySchema,
+  notificationsSendNotificationNoticeResponseSchema,
+  notificationsSendNotificationNoticeStatus201Schema,
+  notificationsSendNotificationNoticeStatus400Schema,
+  notificationsSendNotificationNoticeStatus401Schema,
+  notificationsSendNotificationNoticeStatus403Schema,
+  notificationsSendNotificationNoticeStatus404Schema,
+  notificationsSendNotificationNoticeStatus422Schema,
+  notificationsSendNotificationNoticeStatus429Schema,
+} from "./zod/notificationsSendNotificationNoticeSchema.js";
 export {
   notificationsUpdateNotificationPreferencesBodySchema,
   notificationsUpdateNotificationPreferencesErrorSchema,

@@ -15,6 +15,7 @@ from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.models import User
 from src.notifications import service as notification_service
 from src.organisations import grants
 from src.organisations.models import (
@@ -102,20 +103,39 @@ async def _sweep_organisation(
             .order_by(CaseAction.id)
         )
     ).all()
+    entitled = await grants.entitled_products(session, organisation_id)
+    active_members = set(
+        (
+            await session.scalars(
+                select(Membership.user_id)
+                .join(User, User.id == Membership.user_id)
+                .where(
+                    Membership.organisation_id == organisation_id,
+                    Membership.status == MembershipStatus.ACTIVE.value,
+                    User.is_active.is_(True),
+                )
+            )
+        ).all()
+    )
     approvers: dict[str, set[uuid.UUID]] = {}
     notified = 0
     for action, reference in rows:
+        if action.programme not in entitled:
+            continue
         context = {
             "reference": reference,
             "title": action.title,
             "due": f"{action.due_date:%-d %B %Y}",
         }
         link = f"/cases/{action.programme}/{action.case_id}"
+        owner_ids = (
+            [action.owner_user_id] if action.owner_user_id in active_members else []
+        )
         notified += await notification_service.notify(
             session,
             event_key=case_notifications.ACTION_OVERDUE,
             organisation_id=organisation_id,
-            recipients=[action.owner_user_id],
+            recipients=owner_ids,
             context=context,
             link_path=link,
             entity_type="case_action",
@@ -131,7 +151,8 @@ async def _sweep_organisation(
                 session,
                 event_key=case_notifications.ACTION_OVERDUE_APPROVERS,
                 organisation_id=organisation_id,
-                recipients=approvers[action.programme] - {action.owner_user_id},
+                recipients=(approvers[action.programme] & active_members)
+                - {action.owner_user_id},
                 context=context,
                 link_path=link,
                 entity_type="case_action",

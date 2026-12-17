@@ -15,6 +15,8 @@ from src.organisations.models import (
     Membership,
     MembershipGrant,
     MembershipRole,
+    MembershipStatus,
+    OrganisationApp,
     OrganisationStatus,
     PlatformOrganisation,
     new_grant_id,
@@ -207,3 +209,45 @@ async def test_approvers_never_come_from_another_organisation(
 
     assert await _told(db_async, APPROVER_EVENT, other.manager) == 0
     assert await _told(db_async, OWNER_EVENT, other.owner) == 0
+
+
+async def test_removed_member_and_inactive_user_are_not_reminded(
+    db_async: AsyncSession,
+) -> None:
+    removed, inactive = await _world(db_async), await _world(db_async)
+    await _action(db_async, removed)
+    await _action(db_async, inactive)
+    removed_owner, inactive_owner = removed.owner.id, inactive.owner.id
+    membership = await db_async.scalar(
+        select(Membership).where(
+            Membership.organisation_id == removed.org_id,
+            Membership.user_id == removed_owner,
+        )
+    )
+    assert membership is not None
+    membership.status = MembershipStatus.REMOVED.value
+    user = await db_async.get(User, inactive_owner)
+    assert user is not None
+    user.is_active = False
+    await db_async.commit()
+
+    result = await overdue.remind_overdue_actions(db_async, today=TODAY)
+
+    assert result.notified == 0
+    assert await _told(db_async, OWNER_EVENT, removed_owner) == 0
+    assert await _told(db_async, OWNER_EVENT, inactive_owner) == 0
+
+
+async def test_disabled_product_gets_no_reminders(db_async: AsyncSession) -> None:
+    world = await _world(db_async)
+    await _action(db_async, world, days_overdue=5)
+    app = await db_async.get(OrganisationApp, (world.org_id, "safety"))
+    assert app is not None
+    app.enabled = False
+    await db_async.commit()
+
+    result = await overdue.remind_overdue_actions(db_async, today=TODAY)
+
+    assert result.notified == 0
+    assert await _told(db_async, OWNER_EVENT) == 0
+    assert await _told(db_async, APPROVER_EVENT) == 0

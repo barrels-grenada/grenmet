@@ -49,6 +49,7 @@ superuser bypass.
   too once it is 3 days overdue (``cases.action_overdue_approvers``). One notification per
   action, person and day (dedupe key), so reruns are silent. Done and verified actions,
   closed cases and suspended organisations are skipped; each organisation commits alone.
+- The overdue sweep must filter confidential cases once ADR-0069 decisions 2 and 9 land.
 - Not built yet: confidential cases and reporter protection (grant-only confidential
   keys, ADR-0069 decisions 2 and 9), the hazard register,
   indicators, audits, the other three programmes, operations log posts.

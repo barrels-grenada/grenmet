@@ -71,4 +71,8 @@ export const notificationSettingPublicSchema = z.object({
    * Customised
    */
   customised: z.boolean(),
+  /**
+   * Snoozable
+   */
+  snoozable: z.boolean(),
 });

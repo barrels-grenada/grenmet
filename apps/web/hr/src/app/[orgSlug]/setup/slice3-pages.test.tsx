@@ -96,6 +96,7 @@ const SETTING = {
   default_body_template: "Please look.",
   params: { remind_after_days: 2 },
   customised: false,
+  snoozable: true,
 };
 const PERSON = {
   user_id: "u-1",

@@ -106,6 +106,15 @@ EREGISTER_DECISION_KEYS = (
 )
 EREGISTER_SEND_KEYS = ("eregister.observations.email", "eregister.observations.publish")
 
+WXPRODUCT_ACTION_KEYS = (
+    "wxproducts.products.draft",
+    "wxproducts.products.publish",
+    "wxproducts.products.withdraw",
+    "wxproducts.systems.create",
+    "nhc.pulls.create",
+    "nhc.points.sample",
+)
+
 DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     # Admin console roles (ADR-0070). Granted to nobody on seeding; a superuser
     # grants them as plain role links.
@@ -349,7 +358,15 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             # them from migration wxsystemsplits20261214, only where manage was held.
             "wxproducts.systems.merge",
             "wxproducts.systems.close",
+            # Authoring action keys (#3424 B1), on top of the grade policy.
+            *WXPRODUCT_ACTION_KEYS,
         ),
+    ),
+    # Held by the people who could author before the split (migration
+    # wxproductactions20261217 assigns it); the grade policy is still required.
+    "gms-forecast-author": (
+        "GMS forecast author: drafts, publishes and withdraws weather products, starts tropical systems and runs NHC pulls and point sampling (grade access is also needed)",
+        WXPRODUCT_ACTION_KEYS,
     ),
     "events-member": (
         "Barrels Events member: self-service sign-up grants only this role",
@@ -589,6 +606,8 @@ LATE_BUNDLE_KEYS: tuple[tuple[str, str], ...] = (
     # Automatic value-check limits (#1310): GMS leads only; everyone else needs a grant.
     ("gms-lead", "eregister.qc_limits.read"),
     ("gms-lead", "eregister.qc_limits.set"),
+    # Missing-hour view (#1309): GMS leads only; everyone else needs a grant.
+    ("gms-lead", "eregister.missing_hours.read"),
 )
 
 

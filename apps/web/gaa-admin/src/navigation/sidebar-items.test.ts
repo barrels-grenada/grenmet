@@ -41,6 +41,16 @@ describe("sidebar visibility", () => {
     }
   });
 
+  it("links Organisation settings to /roles (#4203)", () => {
+    const entry = sidebarItems
+      .flatMap((group) => group.items)
+      .find((item) => item.id === "organisation-settings");
+    expect(entry).toMatchObject({
+      title: "Organisation settings",
+      url: "/roles",
+    });
+  });
+
   it("has no CAP entries: warnings are issued in the CAP desk (#2277)", () => {
     const urls = sidebarItems.flatMap((group) =>
       group.items.flatMap((item) => [

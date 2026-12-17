@@ -404,6 +404,7 @@ export { eregisterCreateRegisterObservation } from "./eregisterCreateRegisterObs
 export { eregisterEditStation } from "./eregisterEditStation.js";
 export { eregisterEmailRegisterObservation } from "./eregisterEmailRegisterObservation.js";
 export { eregisterExportRegisterObservations } from "./eregisterExportRegisterObservations.js";
+export { eregisterGetMissingHours } from "./eregisterGetMissingHours.js";
 export { eregisterGetQmsMetrics } from "./eregisterGetQmsMetrics.js";
 export { eregisterGetRegistryStation } from "./eregisterGetRegistryStation.js";
 export { eregisterGetStationSettings } from "./eregisterGetStationSettings.js";

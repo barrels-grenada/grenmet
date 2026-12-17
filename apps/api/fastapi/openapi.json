@@ -2281,7 +2281,7 @@
           "users"
         ],
         "summary": "Update user by ID",
-        "description": "Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names, except that reactivating an account that holds a console role or is a superuser needs a real step-up too. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+        "description": "Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
         "operationId": "authUpdateUser",
         "security": [
           {
@@ -39944,7 +39944,7 @@
           "hr-documents"
         ],
         "summary": "Download an employee document",
-        "description": "Redirect to a short-lived presigned download URL. The access check runs on every request, so the link cannot be shared as a standing grant.",
+        "description": "Redirect to a short-lived presigned download URL that forces an attachment download under a safe file name. The access check runs on every request, so the link cannot be shared as a standing grant, and each download is audited.",
         "operationId": "hrDownloadDocument",
         "security": [
           {
@@ -58850,7 +58850,7 @@
           "wxproducts"
         ],
         "summary": "Save, publish or withdraw a weather product",
-        "description": "Checks live product access and expected revision; commits the product and actor history atomically.",
+        "description": "Checks live product access, the key for the action (`wxproducts.products.draft`, `.publish` or `.withdraw`) and the expected revision; commits the product and actor history atomically.",
         "operationId": "wxproductsSaveProduct",
         "security": [
           {
@@ -59889,7 +59889,7 @@
           "wxproducts"
         ],
         "summary": "Start tracking a tropical system",
-        "description": "Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'.",
+        "description": "Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'. Needs outlook access and `wxproducts.systems.create`.",
         "operationId": "wxproductsCreateTropicalSystem",
         "security": [
           {
@@ -62002,6 +62002,112 @@
           },
           "403": {
             "description": "Missing `eregister.qms.read`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/org/missing-hours": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Missing hours of a station",
+        "description": "For a station and a range of UTC days (`start` to `end`, inclusive, at most 31), each hour the station is expected to report with one status: `sent` to WIS2 on time, `late`, `recorded` in the register but not sent, `missing` or `pending`. From the register and the WIS2 send log only; read-only (re-sending is not part of this view). Needs `eregister.missing_hours.read`.",
+        "operationId": "eregisterGetMissingHours",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First UTC day",
+              "title": "Start"
+            },
+            "description": "First UTC day"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last UTC day, inclusive",
+              "title": "End"
+            },
+            "description": "Last UTC day, inclusive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingHours"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid range or no observer hours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.missing_hours.read`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown station",
             "content": {
               "application/json": {
                 "schema": {
@@ -64192,7 +64298,7 @@
           "wxwatch-nhc"
         ],
         "summary": "Pull latest NHC guidance",
-        "description": "Queue an on-demand collection. Concurrent pulls coalesce; no periodic collection is installed.",
+        "description": "Queue an on-demand collection. Concurrent pulls coalesce; no periodic collection is installed. Needs tropical or marine product access and `nhc.pulls.create`.",
         "operationId": "wxwatchPull",
         "requestBody": {
           "content": {
@@ -64360,7 +64466,7 @@
           "wxwatch-nhc"
         ],
         "summary": "Sample an NHC grid",
-        "description": "Queue nearest native-cell sampling for a selected grid edition; no interpolation or local forecast inference.",
+        "description": "Queue nearest native-cell sampling for a selected grid edition; no interpolation or local forecast inference. Needs tropical or marine product access and `nhc.points.sample`.",
         "operationId": "wxwatchPoint",
         "requestBody": {
           "content": {
@@ -87658,7 +87764,7 @@
           "staff-setup"
         ],
         "summary": "Configure authored product grade access",
-        "description": "Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6).",
+        "description": "Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the console or GMS portal session).",
         "operationId": "hrUpdateProductPolicy",
         "security": [
           {
@@ -88130,7 +88236,7 @@
           "governance"
         ],
         "summary": "Record access review",
-        "description": "Retain or revoke one assignment with a reason and immutable snapshot. Needs the auth.access_reviews.decide key (a superuser holds it). Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6, but never for a console role); retaining does not.",
+        "description": "Retain or revoke one assignment with a reason and immutable snapshot. Needs the auth.access_reviews.decide key (a superuser holds it). Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; admin console session only, a GMS portal session is refused); retaining does not.",
         "operationId": "authRecordAccessReview",
         "security": [
           {
@@ -141939,6 +142045,137 @@
         ],
         "title": "MeteogramUnits"
       },
+      "MissingHour": {
+        "properties": {
+          "hour": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Hour",
+            "description": "Start of the observation hour, UTC."
+          },
+          "status": {
+            "$ref": "#/components/schemas/MissingHourPropertiesStatusEnum"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At",
+            "description": "When it was sent to WIS2, if it was."
+          },
+          "observation_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation State",
+            "description": "Register state of the recorded SYNOP, if any."
+          }
+        },
+        "type": "object",
+        "required": [
+          "hour",
+          "status"
+        ],
+        "title": "MissingHour"
+      },
+      "MissingHours": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start",
+            "description": "First UTC day, inclusive."
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End",
+            "description": "Last UTC day, inclusive."
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "expected_hours_utc": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Expected Hours Utc",
+            "description": "UTC hours of the day the station is expected to report."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/MissingHoursCounts"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/MissingHour"
+            },
+            "type": "array",
+            "title": "Hours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "start",
+          "end",
+          "generated_at",
+          "expected_hours_utc",
+          "counts",
+          "hours"
+        ],
+        "title": "MissingHours"
+      },
+      "MissingHoursCounts": {
+        "properties": {
+          "sent": {
+            "type": "integer",
+            "title": "Sent"
+          },
+          "late": {
+            "type": "integer",
+            "title": "Late"
+          },
+          "recorded": {
+            "type": "integer",
+            "title": "Recorded"
+          },
+          "missing": {
+            "type": "integer",
+            "title": "Missing"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sent",
+          "late",
+          "recorded",
+          "missing",
+          "pending"
+        ],
+        "title": "MissingHoursCounts"
+      },
       "MovementKind": {
         "type": "string",
         "enum": [
@@ -181931,6 +182168,17 @@
           "outlet"
         ],
         "default": "online"
+      },
+      "MissingHourPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "sent",
+          "late",
+          "recorded",
+          "missing",
+          "pending"
+        ],
+        "description": "`sent` to WIS2 on time, `late` (sent after the window), `recorded` in the register but not sent, `missing` (nothing recorded or sent and the window has passed) or `pending` (not due yet)."
       },
       "MyProfilePropertiesIntentsItemsEnum": {
         "type": "string",

@@ -26,7 +26,7 @@ type WxwatchPointResponses = {
 
 /**
  * `POST /api/v1/wxwatch/nhc/points`
- * @description Queue nearest native-cell sampling for a selected grid edition; no interpolation or local forecast inference.
+ * @description Queue nearest native-cell sampling for a selected grid edition; no interpolation or local forecast inference. Needs tropical or marine product access and `nhc.points.sample`.
  * @summary Sample an NHC grid
  */
 export function wxwatchPoint<ThrowOnError extends boolean = true>(

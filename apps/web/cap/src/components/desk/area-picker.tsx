@@ -204,7 +204,7 @@ export function AreaPicker({
                 color:
                   mode === item.value
                     ? "var(--gm-navy)"
-                    : "var(--gm-text-muted)",
+                    : "var(--gm-text-secondary)",
               }}
             >
               {item.label}

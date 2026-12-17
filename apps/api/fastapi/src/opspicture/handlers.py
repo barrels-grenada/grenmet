@@ -176,18 +176,23 @@ async def on_incident(session: AsyncSession, event: IntegrationEvent) -> None:
 
 OPSLOG = "opslog"
 OPSLOG_ENTRY_POSTED = "opslog.entry_posted"
+OPSLOG_ENTRY_UPDATED = "opslog.entry_updated"
 
 
 async def on_opslog_entry(session: AsyncSession, event: IntegrationEvent) -> None:
-    """Keep the ops log section: a posted entry adds an item titled with its text
-    (cut to the picture limit). A private entry, another event, or one with no
-    organisation is ignored. A repeat changes nothing."""
+    """Keep the ops log section. A posted entry adds an item titled with its text
+    (cut to the picture limit); a repeat changes nothing. An update (#4220)
+    replaces the text, the newest event winning, and a private one ends the item
+    so it is no longer shown. A private post, another event, or one with no
+    organisation is ignored."""
     data = event.data.model_dump()
     entry_id = data.get("entry_id")
     organisation_id = event.organisation_id
+    updated = event.name == OPSLOG_ENTRY_UPDATED
+    private = bool(data.get("private"))
     if (
-        event.name != OPSLOG_ENTRY_POSTED
-        or data.get("private")
+        event.name not in (OPSLOG_ENTRY_POSTED, OPSLOG_ENTRY_UPDATED)
+        or (private and not updated)
         or not organisation_id
         or not entry_id
     ):
@@ -196,19 +201,30 @@ async def on_opslog_entry(session: AsyncSession, event: IntegrationEvent) -> Non
             extra={"area": "opspicture"},
         )
         return
-    statement = (
-        pg_insert(PictureItem)
-        .values(
-            organisation_id=organisation_id,
-            section=OPSLOG,
-            source_id=str(entry_id),
-            title=str(data.get("text", ""))[:200],
-            severity="info",
-            occurred_at=_naive(event.occurred_at),
-            valid_until=None,
-            active=True,
-            updated_at=utc_now(),
-        )
-        .on_conflict_do_nothing(index_elements=_KEY)
+    now = utc_now()
+    statement = pg_insert(PictureItem).values(
+        organisation_id=organisation_id,
+        section=OPSLOG,
+        source_id=str(entry_id),
+        title="" if private else str(data.get("text", ""))[:200],
+        severity="info",
+        occurred_at=_naive(event.occurred_at),
+        valid_until=None,
+        active=not private,
+        updated_at=now,
     )
-    await session.execute(statement)
+    if not updated:
+        await session.execute(statement.on_conflict_do_nothing(index_elements=_KEY))
+        return
+    await session.execute(
+        statement.on_conflict_do_update(
+            index_elements=_KEY,
+            set_={
+                "title": statement.excluded.title,
+                "active": statement.excluded.active,
+                "occurred_at": statement.excluded.occurred_at,
+                "updated_at": now,
+            },
+            where=PictureItem.occurred_at <= statement.excluded.occurred_at,
+        )
+    )

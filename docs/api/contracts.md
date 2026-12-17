@@ -1930,7 +1930,7 @@ attachment consumer and its access policy are implemented.
 | `POST /api/v1/hr/documents` | `hr.document.create` for self; filing for another employee also requires scoped `hr.document.manage` |
 | `GET /api/v1/hr/documents` | Own documents by default; explicit employee/department filters can only narrow access |
 | `GET /api/v1/hr/documents/{document_id}` | Same category and scope policy as listing |
-| `GET /api/v1/hr/documents/{document_id}/download` | Rechecks access and audits each download (`download`, ids only); private, no-store 307 redirect (with `X-Content-Type-Options: nosniff`) to a 120-second signed URL that forces `attachment` with an encoded safe filename and the stored type. Uploads are refused (400) when the bytes or file extension do not match the declared type (#2922) |
+| `GET /api/v1/hr/documents/{document_id}/download` | Rechecks access and audits each download (`download`, ids only); private, no-store 307 redirect to a 120-second signed URL; the protection is the signed `attachment` disposition (encoded safe filename) and stored content type, not the `nosniff` header on the redirect itself. Uploads are refused (400) when the bytes or file extension do not match the declared type (#2922) |
 | `PATCH /api/v1/hr/documents/{document_id}` | Subject who uploaded it, or scoped document manager; metadata only |
 | `POST /api/v1/hr/documents/{document_id}/archive` | Same management check; retains both metadata and stored file |
 

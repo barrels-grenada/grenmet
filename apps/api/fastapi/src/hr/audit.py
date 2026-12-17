@@ -408,7 +408,8 @@ def register() -> None:
         EmployeeDocument,
         record_type="employee_document",
         label="Document",
-        exclude=("object_key",),
+        # Title and file name can name a person or a case: keep them out of history.
+        exclude=("object_key", "title", "original_filename"),
         sensitive=("description",),
     )
 

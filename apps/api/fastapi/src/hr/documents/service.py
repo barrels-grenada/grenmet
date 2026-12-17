@@ -116,8 +116,14 @@ def _validate_upload(upload: DocumentUpload) -> None:
                 limit_mb=MAX_DOCUMENT_BYTES // (1024 * 1024)
             )
         )
+
+
+async def _sniff_upload(upload: DocumentUpload) -> None:
+    """Magic-byte and extension checks; zip parsing runs off the event loop."""
     # The declared type and name are claims: the bytes must agree (#2922).
-    if not sniff.matches_content_type(upload.content_type, upload.data):
+    if not await run_in_threadpool(
+        sniff.matches_content_type, upload.content_type, upload.data
+    ):
         raise HRValidationError(
             ERROR_DOCUMENT_CONTENT_MISMATCH.format(content_type=upload.content_type)
         )
@@ -248,6 +254,7 @@ async def create_document(
         raise HRValidationError("Document title cannot be blank")
     payload.title = payload.title.strip()
     _validate_upload(upload)
+    await _sniff_upload(upload)
     _validate_dates(payload.issued_date, payload.expiry_date)
 
     document_id = uuid.uuid4()

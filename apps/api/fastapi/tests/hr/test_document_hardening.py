@@ -22,7 +22,7 @@ from tests.factories import (
     make_user,
 )
 
-PNG = bytes.fromhex("89504E470D0A1A0A") + b"rest"
+PNG = bytes.fromhex("89504E470D0A1A0A") + b"rest" + sniff._PNG_END
 JPEG = b"\xff\xd8\xff\xe0 jfif"
 
 
@@ -69,6 +69,34 @@ def test_sniff_accepts_real_files(content_type: str, data: bytes) -> None:
 )
 def test_sniff_refuses_mismatched_bytes(content_type: str, data: bytes) -> None:
     assert not sniff.matches_content_type(content_type, data)
+
+
+def test_sniff_refuses_pdf_marker_deep_in_the_file_and_png_with_trailer() -> None:
+    assert not sniff.matches_content_type("application/pdf", b"x" * 100 + b"%PDF-1.4")
+    assert not sniff.matches_content_type("image/png", PNG + b"<svg onload=x>")
+
+
+def test_sniff_refuses_corrupt_and_oversized_zips(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    good = _zip("word/document.xml")
+    assert sniff.matches_content_type(sniff.DOCX, good)
+    # Corrupt the central directory header (break its signature).
+    at = good.rfind(b"PK\x01\x02")
+    broken = good[:at] + b"PX" + good[at + 2 :]
+    assert not sniff.matches_content_type(sniff.DOCX, broken)
+    assert not sniff.matches_content_type(sniff.DOCX, good[:-30])
+
+    def unsupported(*_args: object, **_kwargs: object) -> None:
+        raise NotImplementedError("unsupported zip feature")
+
+    monkeypatch.setattr(sniff.zipfile, "ZipFile", unsupported)
+    assert not sniff.matches_content_type(sniff.DOCX, good)
+
+
+def test_sniff_refuses_zip_with_too_many_entries() -> None:
+    many = _zip("word/document.xml", *(f"p/{i}.xml" for i in range(2100)))
+    assert not sniff.matches_content_type(sniff.DOCX, many)
 
 
 def test_extension_must_fit_the_type() -> None:
@@ -155,7 +183,8 @@ async def test_upload_is_audited_without_the_file_name_or_title(
         )
     ).all()
     assert [e.action for e in entries] == ["create"]
-    assert "object_key" not in {c["field"] for c in entries[0].changes}
+    fields = {c["field"] for c in entries[0].changes}
+    assert not fields & {"object_key", "title", "original_filename"}
 
 
 async def test_download_is_attachment_with_safe_name_and_audited(

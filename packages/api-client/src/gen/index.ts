@@ -436,6 +436,7 @@ export { eregisterPublicMonthSummary } from "./clients/eregisterPublicMonthSumma
 export { eregisterPublishRegisterObservation } from "./clients/eregisterPublishRegisterObservation.js";
 export { eregisterPutQcLimits } from "./clients/eregisterPutQcLimits.js";
 export { eregisterPutStationSettings } from "./clients/eregisterPutStationSettings.js";
+export { eregisterRecoverMissingHour } from "./clients/eregisterRecoverMissingHour.js";
 export { eregisterRejectRegisterObservation } from "./clients/eregisterRejectRegisterObservation.js";
 export { eregisterReopenRegisterObservation } from "./clients/eregisterReopenRegisterObservation.js";
 export { eregisterReviewRegisterDay } from "./clients/eregisterReviewRegisterDay.js";
@@ -831,6 +832,7 @@ export { notificationsGetNotifications } from "./clients/notificationsGetNotific
 export { notificationsGetUnreadCount } from "./clients/notificationsGetUnreadCount.js";
 export { notificationsMarkAllNotificationsRead } from "./clients/notificationsMarkAllNotificationsRead.js";
 export { notificationsMarkNotificationRead } from "./clients/notificationsMarkNotificationRead.js";
+export { notificationsSendNotificationNotice } from "./clients/notificationsSendNotificationNotice.js";
 export { notificationsUpdateNotificationPreferences } from "./clients/notificationsUpdateNotificationPreferences.js";
 export { notificationsUpdateNotificationSetting } from "./clients/notificationsUpdateNotificationSetting.js";
 export { opslogCreateAttachment } from "./clients/opslogCreateAttachment.js";
@@ -3408,6 +3410,11 @@ export {
   useEregisterPutStationSettings,
 } from "./hooks/useEregisterPutStationSettings.js";
 export {
+  eregisterRecoverMissingHourMutationKey,
+  eregisterRecoverMissingHourMutationOptions,
+  useEregisterRecoverMissingHour,
+} from "./hooks/useEregisterRecoverMissingHour.js";
+export {
   eregisterRejectRegisterObservationMutationKey,
   eregisterRejectRegisterObservationMutationOptions,
   useEregisterRejectRegisterObservation,
@@ -5541,6 +5548,11 @@ export {
   notificationsMarkNotificationReadMutationOptions,
   useNotificationsMarkNotificationRead,
 } from "./hooks/useNotificationsMarkNotificationRead.js";
+export {
+  notificationsSendNotificationNoticeMutationKey,
+  notificationsSendNotificationNoticeMutationOptions,
+  useNotificationsSendNotificationNotice,
+} from "./hooks/useNotificationsSendNotificationNotice.js";
 export {
   notificationsUpdateNotificationPreferencesMutationKey,
   notificationsUpdateNotificationPreferencesMutationOptions,
@@ -8116,6 +8128,8 @@ export type { NhcPrefillRequestPropertiesKindEnum } from "./models/NhcPrefillReq
 export { nhcPrefillRequestPropertiesKindEnum } from "./models/NhcPrefillRequestPropertiesKindEnum.js";
 export type { NhcPullRequest } from "./models/NhcPullRequest.js";
 export type { NhcSourceCheck } from "./models/NhcSourceCheck.js";
+export type { NoticeCreate } from "./models/NoticeCreate.js";
+export type { NoticeSentPublic } from "./models/NoticeSentPublic.js";
 export type { NotificationParams } from "./models/NotificationParams.js";
 export type { NotificationPreferencePublic } from "./models/NotificationPreferencePublic.js";
 export type { NotificationPreferenceUpdate } from "./models/NotificationPreferenceUpdate.js";
@@ -8464,6 +8478,10 @@ export type { ReceivableRowPublic } from "./models/ReceivableRowPublic.js";
 export type { ReceivablesPublic } from "./models/ReceivablesPublic.js";
 export type { ReceiverAlert } from "./models/ReceiverAlert.js";
 export type { ReceiverAlertResult } from "./models/ReceiverAlertResult.js";
+export type { RecoverHourRequest } from "./models/RecoverHourRequest.js";
+export type { RecoverHourResult } from "./models/RecoverHourResult.js";
+export type { RecoverHourResultPropertiesOutcomeEnum } from "./models/RecoverHourResultPropertiesOutcomeEnum.js";
+export { recoverHourResultPropertiesOutcomeEnum } from "./models/RecoverHourResultPropertiesOutcomeEnum.js";
 export type { RecoveryCodesPublic } from "./models/RecoveryCodesPublic.js";
 export type { RedemptionConfirm } from "./models/RedemptionConfirm.js";
 export type { RedemptionConfirmed } from "./models/RedemptionConfirmed.js";
@@ -8759,6 +8777,8 @@ export type { StepUpRequestCreated } from "./models/StepUpRequestCreated.js";
 export type { StepUpRequestCreatePropertiesActionEnum } from "./models/StepUpRequestCreatePropertiesActionEnum.js";
 export { stepUpRequestCreatePropertiesActionEnum } from "./models/StepUpRequestCreatePropertiesActionEnum.js";
 export type { StepUpRequestInfo } from "./models/StepUpRequestInfo.js";
+export type { StepUpRequestPropertiesActionAnyOfEnum } from "./models/StepUpRequestPropertiesActionAnyOfEnum.js";
+export { stepUpRequestPropertiesActionAnyOfEnum } from "./models/StepUpRequestPropertiesActionAnyOfEnum.js";
 export type { StepUpRequestRef } from "./models/StepUpRequestRef.js";
 export type { StockLevelListPublic } from "./models/StockLevelListPublic.js";
 export type { StockLevelPublic } from "./models/StockLevelPublic.js";
@@ -14924,6 +14944,17 @@ export {
   eregisterPutStationSettingsStatus422Schema,
 } from "./zod/eregisterPutStationSettingsSchema.js";
 export {
+  eregisterRecoverMissingHourBodySchema,
+  eregisterRecoverMissingHourErrorSchema,
+  eregisterRecoverMissingHourResponseSchema,
+  eregisterRecoverMissingHourStatus200Schema,
+  eregisterRecoverMissingHourStatus401Schema,
+  eregisterRecoverMissingHourStatus403Schema,
+  eregisterRecoverMissingHourStatus404Schema,
+  eregisterRecoverMissingHourStatus409Schema,
+  eregisterRecoverMissingHourStatus422Schema,
+} from "./zod/eregisterRecoverMissingHourSchema.js";
+export {
   eregisterRejectRegisterObservationBodySchema,
   eregisterRejectRegisterObservationErrorSchema,
   eregisterRejectRegisterObservationPathObservationIdSchema,
@@ -19975,6 +20006,8 @@ export { nhcPrefillRequestSchema } from "./zod/nhcPrefillRequestSchema.js";
 export { nhcPrefillSchema } from "./zod/nhcPrefillSchema.js";
 export { nhcPullRequestSchema } from "./zod/nhcPullRequestSchema.js";
 export { nhcSourceCheckSchema } from "./zod/nhcSourceCheckSchema.js";
+export { noticeCreateSchema } from "./zod/noticeCreateSchema.js";
+export { noticeSentPublicSchema } from "./zod/noticeSentPublicSchema.js";
 export { notificationParamsSchema } from "./zod/notificationParamsSchema.js";
 export { notificationPreferencePublicSchema } from "./zod/notificationPreferencePublicSchema.js";
 export { notificationPreferenceUpdateListSchema } from "./zod/notificationPreferenceUpdateListSchema.js";
@@ -20079,6 +20112,20 @@ export {
   notificationsMarkNotificationReadStatus404Schema,
   notificationsMarkNotificationReadStatus422Schema,
 } from "./zod/notificationsMarkNotificationReadSchema.js";
+export {
+  notificationsSendNotificationNoticeBodySchema,
+  notificationsSendNotificationNoticeErrorSchema,
+  notificationsSendNotificationNoticeQueryOrganisationIdSchema,
+  notificationsSendNotificationNoticeQuerySchema,
+  notificationsSendNotificationNoticeResponseSchema,
+  notificationsSendNotificationNoticeStatus201Schema,
+  notificationsSendNotificationNoticeStatus400Schema,
+  notificationsSendNotificationNoticeStatus401Schema,
+  notificationsSendNotificationNoticeStatus403Schema,
+  notificationsSendNotificationNoticeStatus404Schema,
+  notificationsSendNotificationNoticeStatus422Schema,
+  notificationsSendNotificationNoticeStatus429Schema,
+} from "./zod/notificationsSendNotificationNoticeSchema.js";
 export {
   notificationsUpdateNotificationPreferencesBodySchema,
   notificationsUpdateNotificationPreferencesErrorSchema,
@@ -21541,6 +21588,9 @@ export { receivableRowPublicSchema } from "./zod/receivableRowPublicSchema.js";
 export { receivablesPublicSchema } from "./zod/receivablesPublicSchema.js";
 export { receiverAlertResultSchema } from "./zod/receiverAlertResultSchema.js";
 export { receiverAlertSchema } from "./zod/receiverAlertSchema.js";
+export { recoverHourRequestSchema } from "./zod/recoverHourRequestSchema.js";
+export { recoverHourResultPropertiesOutcomeEnumSchema } from "./zod/recoverHourResultPropertiesOutcomeEnumSchema.js";
+export { recoverHourResultSchema } from "./zod/recoverHourResultSchema.js";
 export { recoveryCodesPublicSchema } from "./zod/recoveryCodesPublicSchema.js";
 export { redemptionConfirmedSchema } from "./zod/redemptionConfirmedSchema.js";
 export { redemptionConfirmSchema } from "./zod/redemptionConfirmSchema.js";
@@ -22374,6 +22424,7 @@ export { stepUpRequestCreatedSchema } from "./zod/stepUpRequestCreatedSchema.js"
 export { stepUpRequestCreatePropertiesActionEnumSchema } from "./zod/stepUpRequestCreatePropertiesActionEnumSchema.js";
 export { stepUpRequestCreateSchema } from "./zod/stepUpRequestCreateSchema.js";
 export { stepUpRequestInfoSchema } from "./zod/stepUpRequestInfoSchema.js";
+export { stepUpRequestPropertiesActionAnyOfEnumSchema } from "./zod/stepUpRequestPropertiesActionAnyOfEnumSchema.js";
 export { stepUpRequestRefSchema } from "./zod/stepUpRequestRefSchema.js";
 export { stepUpRequestSchema } from "./zod/stepUpRequestSchema.js";
 export { stockLevelListPublicSchema } from "./zod/stockLevelListPublicSchema.js";

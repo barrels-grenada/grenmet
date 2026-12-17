@@ -176,7 +176,13 @@ async def require_step_up(session: AsyncSession, actor: User, token: str) -> Non
     from src.auth import step_up
     from src.dependencies import _token_app
 
-    await step_up.require_step_up(session, actor, token, app_key=_token_app(token))
+    await step_up.require_step_up(
+        session,
+        actor,
+        token,
+        app_key=_token_app(token),
+        action=step_up.ACTION_VIEW_PAY,
+    )
 
 
 async def period_approvers(session: AsyncSession, period: PayPeriod) -> set[uuid.UUID]:

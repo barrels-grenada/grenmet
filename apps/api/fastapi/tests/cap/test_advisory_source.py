@@ -1,0 +1,72 @@
+from datetime import UTC, datetime
+from types import SimpleNamespace
+from typing import cast
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import advisory_sources
+from src.cap import advisory_source, public_queries
+
+SENT = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)
+SESSION = cast("AsyncSession", SimpleNamespace())
+
+
+def _info(language, event, parameters=()):
+    return SimpleNamespace(
+        language=language,
+        event=event,
+        certainty="Likely",
+        severity="Severe",
+        description="d",
+        instruction="i",
+        onset=None,
+        effective=None,
+        expires=None,
+        parameters=[
+            SimpleNamespace(value_name=name, value=value) for name, value in parameters
+        ],
+    )
+
+
+async def test_prefers_the_english_info_and_keeps_the_first_parameter(monkeypatch):
+    alert = SimpleNamespace(
+        identifier="gms-1",
+        sent=SENT,
+        info=[
+            _info("fr", "Pluie"),
+            _info("en-GB", "Heavy rain", [("a", "1"), ("a", "2"), ("b", "3")]),
+        ],
+    )
+
+    async def latest(**_):
+        return SimpleNamespace(data=[alert, SimpleNamespace(info=[])])
+
+    monkeypatch.setattr(public_queries, "public_latest_active", latest)
+    [warning] = await advisory_source.active_warnings(SESSION)
+    assert warning.event == "Heavy rain"
+    assert warning.identifier == "gms-1"
+    assert warning.parameters == {"a": "1", "b": "3"}
+
+
+def test_register_installs_the_source(monkeypatch):
+    monkeypatch.setattr(advisory_sources, "_source", None)
+    advisory_source.register()
+    assert advisory_sources._source is advisory_source.active_warnings
+    advisory_source.register()
+
+
+async def test_no_source_means_no_warnings(monkeypatch):
+    monkeypatch.setattr(advisory_sources, "_source", None)
+    assert await advisory_sources.active_warnings(SESSION) == []
+
+
+def test_a_second_source_is_refused(monkeypatch):
+    monkeypatch.setattr(advisory_sources, "_source", None)
+    advisory_sources.register_source(advisory_source.active_warnings)
+
+    async def other(_):
+        return []
+
+    with pytest.raises(ValueError, match="already"):
+        advisory_sources.register_source(other)

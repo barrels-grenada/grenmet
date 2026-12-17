@@ -178,6 +178,12 @@ const allSidebarItems: NavGroup[] = [
         icon: AlertTriangle,
       },
       {
+        id: "aviation-taf-desk",
+        title: "TAF desk",
+        url: "/wxproducts/taf",
+        icon: FileText,
+      },
+      {
         id: "bulletin-marine",
         title: "Alerts",
         url: "/wxproducts/alerts",

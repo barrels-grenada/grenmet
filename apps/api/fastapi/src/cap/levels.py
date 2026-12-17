@@ -22,11 +22,10 @@ from enum import Enum
 
 from src.cap.models import CapCertainty, CapSeverity, CapUrgency
 from src.cap.schemas import CapNameValue
-from src.sectors import unknown_sectors
+from src.sectors import SECTORS_PARAMETER, unknown_sectors
 
 AWARENESS_PARAMETER = "awareness_level"
 PRODUCT_PARAMETER = "GMS:product"
-SECTORS_PARAMETER = "GMS:sectors"
 OVERRIDE_REASON = "GMS:override-reason"
 
 # Kept on the alert for staff and audit; never written into the published XML,

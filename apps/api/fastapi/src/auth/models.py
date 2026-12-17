@@ -310,6 +310,9 @@ class Session(Base):
     step_up_credential_id: Mapped[uuid.UUID | None] = mapped_column(
         nullable=True, index=True
     )
+    # What the step-up approved (#4247): "view_pay" or "other_admin"; NULL when the
+    # stamp named no action, which stays session-wide. ``require_step_up`` compares it.
+    step_up_action: Mapped[str | None] = mapped_column(String(20), nullable=True)
     # The passkey whose sign-in opened this session, whether or not it gave a stamp, so
     # removing or disabling that passkey ends the session.
     sign_in_credential_id: Mapped[uuid.UUID | None] = mapped_column(

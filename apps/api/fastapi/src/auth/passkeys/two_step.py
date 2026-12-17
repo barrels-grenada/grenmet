@@ -615,6 +615,9 @@ async def redeem_step_up(
     stamp = step_up._now()
     login_session.step_up_verified_at = stamp
     login_session.step_up_credential_id = row.id
+    login_session.step_up_action = step_up.stamp_action(
+        str(request.data.get("action") or step_up.ACTION_OTHER_ADMIN)
+    )
     session.add(login_session)
     await service._audit(session, user, step_up.AUDIT_STEP_UP, row.id)
     await session.commit()

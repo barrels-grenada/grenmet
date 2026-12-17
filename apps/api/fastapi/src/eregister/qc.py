@@ -45,6 +45,7 @@ from . import (
     encodings,
     entries,
     gate,
+    ingest,
     iwxxm,
     metar,
     sends,
@@ -289,6 +290,10 @@ async def transition(
                 str(user.id),
                 app_session=app_session,
             )
+            # Same transaction and the original's row lock: the stored values
+            # follow the reject atomically (#4282); a failure there is contained
+            # in its own savepoint and leaves the values as they were.
+            await ingest.restore_after_reject(register, observation_id)
     except IntegrityError as exc:
         await register.rollback()
         if action not in ("reopen", "reject"):

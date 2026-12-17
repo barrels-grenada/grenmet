@@ -2292,6 +2292,11 @@ export {
   useEregisterPutStationSettings,
 } from "./useEregisterPutStationSettings.js";
 export {
+  eregisterRecoverMissingHourMutationKey,
+  eregisterRecoverMissingHourMutationOptions,
+  useEregisterRecoverMissingHour,
+} from "./useEregisterRecoverMissingHour.js";
+export {
   eregisterRejectRegisterObservationMutationKey,
   eregisterRejectRegisterObservationMutationOptions,
   useEregisterRejectRegisterObservation,
@@ -4425,6 +4430,11 @@ export {
   notificationsMarkNotificationReadMutationOptions,
   useNotificationsMarkNotificationRead,
 } from "./useNotificationsMarkNotificationRead.js";
+export {
+  notificationsSendNotificationNoticeMutationKey,
+  notificationsSendNotificationNoticeMutationOptions,
+  useNotificationsSendNotificationNotice,
+} from "./useNotificationsSendNotificationNotice.js";
 export {
   notificationsUpdateNotificationPreferencesMutationKey,
   notificationsUpdateNotificationPreferencesMutationOptions,

@@ -43258,6 +43258,121 @@
         }
       }
     },
+    "/api/v1/notifications/notices": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Send a notice to a department or role",
+        "description": "Sends at most ten notices an hour per sender. Puts a short notice in the inbox of everyone in a department, holding a role, or both. Each person's own bell and email choice applies; the sender is not told. Requires notifications.notice.send in the organisation.",
+        "operationId": "notificationsSendNotificationNotice",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeSentPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "No department or role named",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient scope for this organisation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown department or role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Ten notices an hour per sender",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organisations/mine": {
       "get": {
         "tags": [
@@ -61007,7 +61122,7 @@
           "eregister"
         ],
         "summary": "Queue a register observation for WIS2",
-        "description": "Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.observations.publish`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored).",
+        "description": "Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.observations.publish`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored). An observation older than 31 days is refused with 422.",
         "operationId": "eregisterPublishRegisterObservation",
         "security": [
           {
@@ -62097,6 +62212,96 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/eregister/org/missing-hours/recover": {
+      "post": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Check and recover one missing hour",
+        "description": "Looks in the register for a SYNOP of one station-hour and, when an accepted one exists and no WIS2 file of the hour is queued or sent, queues it for WIS2 through the normal publish path. `outcome` is `queued`, `already_sent` (nothing repeated), `not_accepted`, `nothing_found` or `too_old` (over 7 days back). One check per station at a time: 409 while another is running. Every attempt is audited, refused and busy ones too (entity `eregister_missing_hour`). An hour too old answers 200 `too_old`, never 422 (only publish refuses by age). Needs `eregister.missing_hours.recover`.",
+        "operationId": "eregisterRecoverMissingHour",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoverHourRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoverHourResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Hour not a valid observer hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.missing_hours.recover`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown station",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A check for this station is running, or WIS2 refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/eregister/org/qc-limits": {
@@ -143538,6 +143743,66 @@
         ],
         "title": "NhcSourceCheck"
       },
+      "NoticeCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Id"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "message"
+        ],
+        "title": "NoticeCreate",
+        "description": "A notice to a department, a role, or a role within a department."
+      },
+      "NoticeSentPublic": {
+        "properties": {
+          "recipients": {
+            "type": "integer",
+            "title": "Recipients"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipients"
+        ],
+        "title": "NoticeSentPublic"
+      },
       "NotificationParams": {
         "properties": {
           "remind_after_days": {
@@ -143817,6 +144082,13 @@
             "type": "array",
             "title": "Recipient Roles"
           },
+          "default_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Default Roles"
+          },
           "title_template": {
             "type": "string",
             "title": "Title Template"
@@ -143856,6 +144128,7 @@
           "enabled",
           "email_enabled",
           "recipient_roles",
+          "default_roles",
           "title_template",
           "body_template",
           "default_title_template",
@@ -156361,6 +156634,90 @@
         ],
         "title": "ReceiverAlertResult"
       },
+      "RecoverHourRequest": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "title": "Station Id"
+          },
+          "hour": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Hour",
+            "description": "Start of the missing UTC hour; whole hour, one of the station's observer hours, not in the future."
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "hour"
+        ],
+        "title": "RecoverHourRequest"
+      },
+      "RecoverHourResult": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "hour": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Hour"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/RecoverHourResultPropertiesOutcomeEnum"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "observation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Id"
+          },
+          "observation_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation State"
+          },
+          "send_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "hour",
+          "outcome",
+          "message"
+        ],
+        "title": "RecoverHourResult"
+      },
       "RecoveryCodesPublic": {
         "properties": {
           "codes": {
@@ -168363,6 +168720,18 @@
             "maxLength": 10,
             "minLength": 6,
             "title": "Code"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepUpRequestPropertiesActionAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action",
+            "description": "What this step-up approves (#4247). `view_pay` opens only the organisation-wide pay reads; `other_admin` every other high-impact action. Left out, the stamp stays session-wide."
           }
         },
         "type": "object",
@@ -179159,6 +179528,16 @@
                 "type": "null"
               }
             ]
+          },
+          "ecmwf_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -179326,6 +179705,16 @@
             "title": "Csi"
           },
           "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ecmwf_reference": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ReferenceSummary"
@@ -183238,6 +183627,17 @@
         ],
         "description": "What numerator and denominator count: hours or uptime checks."
       },
+      "RecoverHourResultPropertiesOutcomeEnum": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "already_sent",
+          "not_accepted",
+          "nothing_found",
+          "too_old"
+        ],
+        "description": "`queued`: an accepted SYNOP was handed to the WIS2 queue. `already_sent`: a WIS2 file of the hour is already queued or sent (nothing repeated). `not_accepted`: a SYNOP exists but is not accepted. `nothing_found`: the register has no SYNOP for the hour. `too_old`: the hour is more than 7 days back and is not recovered here."
+      },
       "RefundCreatePropertiesMethodEnum": {
         "type": "string",
         "enum": [
@@ -183402,6 +183802,13 @@
           "qfe_offset_hpa",
           "sea_level_offset_hpa",
           "qnh_offset_hpa"
+        ]
+      },
+      "StepUpRequestPropertiesActionAnyOfEnum": {
+        "type": "string",
+        "enum": [
+          "view_pay",
+          "other_admin"
         ]
       },
       "StepUpRequestCreatePropertiesActionEnum": {

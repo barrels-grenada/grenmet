@@ -42,6 +42,15 @@ export function warningHref(identifier: string): string {
   return `/alerts/${encodeURIComponent(identifier)}`;
 }
 
+/**
+ * Whether a warning has a page of its own. The public API serves only Actual
+ * alerts by identifier (#4299), so Exercise, Test and System messages shown
+ * on the warnings list as labelled drills have no page to link to.
+ */
+export function hasWarningPage(status: string): boolean {
+  return status === "Actual";
+}
+
 /** The info block the public reads: English first, then authored order. */
 export function primaryInfo(alert: CapAlertPublicView): CapInfoPublic | null {
   const infos = [...(alert.info ?? [])].sort(

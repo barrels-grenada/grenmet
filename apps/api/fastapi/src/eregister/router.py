@@ -23,6 +23,7 @@ from src.utils import export_stream
 from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
+    climate_public,
     crosscheck,
     deliveries,
     derive,
@@ -50,6 +51,7 @@ from .schemas import (
     AwcCrosscheckRead,
     AwcFailureRead,
     BufrOverrideRequest,
+    ClimateIndicesResponse,
     EregisterValidationError,
     MissingHour,
     MissingHours,
@@ -984,9 +986,10 @@ async def get_missing_hours(
         "Looks in the register for a SYNOP of one station-hour and, when an accepted "
         "one exists and no WIS2 file of the hour is queued or sent, queues it for WIS2 "
         "through the normal publish path. `outcome` is `queued`, `already_sent` (nothing "
-        "repeated), `not_accepted` or `nothing_found`. One check per station at a time: "
-        "409 while another is running. Every outcome is audited (entity "
-        "`eregister_missing_hour`). Needs `eregister.missing_hours.recover`."
+        "repeated), `not_accepted`, `nothing_found` or `too_old` (over 7 days back). One check per station at a time: "
+        "409 while another is running. Every attempt is audited, refused and busy ones too (entity "
+        "`eregister_missing_hour`). An hour too old answers 200 `too_old`, never 422 "
+        "(only publish refuses by age). Needs `eregister.missing_hours.recover`."
     ),
     responses={
         **AUTHENTICATED,
@@ -1001,7 +1004,7 @@ async def get_missing_hours(
         },
         422: {
             "model": ApiError,
-            "description": "Hour not a valid observer hour, or older than 31 days",
+            "description": "Hour not a valid observer hour",
         },
     },
 )
@@ -1026,7 +1029,6 @@ async def recover_missing_hour(
         raise AppException("This is not an observer hour of the station", 422)
     if hour > datetime.now(UTC):
         raise AppException("This hour has not started yet", 422)
-    missing_hours.require_within_window(hour)
     result = await recover.check_and_recover(
         session=session,
         register=register,
@@ -1430,6 +1432,50 @@ async def public_month_summary(
         "public, max-age=300, stale-while-revalidate=600"
     )
     return PublicMonthSummaryResponse(summary=summary)
+
+
+@router.get(
+    "/public/climate-indices",
+    response_model=ClimateIndicesResponse,
+    summary="MBIA climate indices for one year",
+    description=(
+        "Anonymous. Core ETCCDI / Climpact indices for station 78958 from "
+        "non-rejected SYNOPs, for one UTC year, per month and for the year: TXx "
+        "and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h "
+        "rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under "
+        "and from 1 mm; a day without a total ends a run). Days are UTC dates. "
+        "Figures are null when not reported, never zero; `*_days` give coverage. "
+        "Provisional until every contributing reading is accepted. `climate` is "
+        "null with no readings. Returns 503 when the register is unavailable."
+    ),
+    responses={
+        429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
+        503: {"description": "Register unavailable"},
+    },
+)
+@limiter.limit("60/minute")
+async def public_climate_indices(
+    request: Request,
+    session: PublicRegisterSession,
+    response: Response,
+    year: Annotated[int, Query(ge=1900, le=2100, examples=[2026])],
+) -> ClimateIndicesResponse | JSONResponse:
+    _ = request
+    unavailable = JSONResponse(
+        {"error": "Climate indices are unavailable"},
+        status_code=503,
+        headers={"Cache-Control": "no-store"},
+    )
+    if session is None:
+        return unavailable
+    try:
+        climate = await climate_public.climate_year(session, year, datetime.now(UTC))
+    except SQLAlchemyError, OSError, TimeoutError:
+        return unavailable
+    response.headers["Cache-Control"] = (
+        "public, max-age=900, stale-while-revalidate=3600"
+    )
+    return ClimateIndicesResponse(climate=climate)
 
 
 @router.get(

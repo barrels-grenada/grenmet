@@ -1,4 +1,4 @@
-"""The Open-Meteo reference feed in the staff freshness report (#2426).
+"""The Open-Meteo and ECMWF reference feeds in the staff freshness report (#2426).
 
 Installed by ``register()`` from the forecast_verification manifest's
 ``registrations`` so monitoring imports no forecast_verification code. On only
@@ -16,7 +16,13 @@ OPEN_METEO = FeedRule(
     timedelta(hours=reference_settings.OPEN_METEO_STALE_AFTER_HOURS),
     lambda: reference_settings.OPEN_METEO_ENABLED,
 )
+ECMWF_IFS = FeedRule(
+    "ecmwf_ifs",
+    timedelta(hours=reference_settings.ECMWF_STALE_AFTER_HOURS),
+    lambda: reference_settings.ECMWF_ENABLED and reference_settings.OPEN_METEO_ENABLED,
+)
 
 
 def register() -> None:
     register_feed(OPEN_METEO)
+    register_feed(ECMWF_IFS)

@@ -430,6 +430,7 @@ export { eregisterListQcLimits } from "./clients/eregisterListQcLimits.js";
 export { eregisterListRegisterObservations } from "./clients/eregisterListRegisterObservations.js";
 export { eregisterListRegistryStations } from "./clients/eregisterListRegistryStations.js";
 export { eregisterOverrideRegisterObservationBufr } from "./clients/eregisterOverrideRegisterObservationBufr.js";
+export { eregisterPublicClimateIndices } from "./clients/eregisterPublicClimateIndices.js";
 export { eregisterPublicCurrentConditions } from "./clients/eregisterPublicCurrentConditions.js";
 export { eregisterPublicMonthSummary } from "./clients/eregisterPublicMonthSummary.js";
 export { eregisterPublishRegisterObservation } from "./clients/eregisterPublishRegisterObservation.js";
@@ -831,6 +832,7 @@ export { notificationsGetNotifications } from "./clients/notificationsGetNotific
 export { notificationsGetUnreadCount } from "./clients/notificationsGetUnreadCount.js";
 export { notificationsMarkAllNotificationsRead } from "./clients/notificationsMarkAllNotificationsRead.js";
 export { notificationsMarkNotificationRead } from "./clients/notificationsMarkNotificationRead.js";
+export { notificationsSendNotificationNotice } from "./clients/notificationsSendNotificationNotice.js";
 export { notificationsUpdateNotificationPreferences } from "./clients/notificationsUpdateNotificationPreferences.js";
 export { notificationsUpdateNotificationSetting } from "./clients/notificationsUpdateNotificationSetting.js";
 export { opslogCreateAttachment } from "./clients/opslogCreateAttachment.js";
@@ -3374,6 +3376,12 @@ export {
   eregisterOverrideRegisterObservationBufrMutationOptions,
   useEregisterOverrideRegisterObservationBufr,
 } from "./hooks/useEregisterOverrideRegisterObservationBufr.js";
+export type { EregisterPublicClimateIndicesQueryKey } from "./hooks/useEregisterPublicClimateIndices.js";
+export {
+  eregisterPublicClimateIndicesQueryKey,
+  eregisterPublicClimateIndicesQueryOptions,
+  useEregisterPublicClimateIndices,
+} from "./hooks/useEregisterPublicClimateIndices.js";
 export type { EregisterPublicCurrentConditionsQueryKey } from "./hooks/useEregisterPublicCurrentConditions.js";
 export {
   eregisterPublicCurrentConditionsQueryKey,
@@ -5541,6 +5549,11 @@ export {
   useNotificationsMarkNotificationRead,
 } from "./hooks/useNotificationsMarkNotificationRead.js";
 export {
+  notificationsSendNotificationNoticeMutationKey,
+  notificationsSendNotificationNoticeMutationOptions,
+  useNotificationsSendNotificationNotice,
+} from "./hooks/useNotificationsSendNotificationNotice.js";
+export {
   notificationsUpdateNotificationPreferencesMutationKey,
   notificationsUpdateNotificationPreferencesMutationOptions,
   useNotificationsUpdateNotificationPreferences,
@@ -7610,6 +7623,9 @@ export { clientErrorApp } from "./models/ClientErrorApp.js";
 export type { ClientErrorReport } from "./models/ClientErrorReport.js";
 export type { ClimateDailyResponse } from "./models/ClimateDailyResponse.js";
 export type { ClimateDay } from "./models/ClimateDay.js";
+export type { ClimateIndices } from "./models/ClimateIndices.js";
+export type { ClimateIndicesResponse } from "./models/ClimateIndicesResponse.js";
+export type { ClimateIndicesYear } from "./models/ClimateIndicesYear.js";
 export type { ClockConflictBody } from "./models/ClockConflictBody.js";
 export type { ClockConflictBodyPropertiesCodeEnum } from "./models/ClockConflictBodyPropertiesCodeEnum.js";
 export { clockConflictBodyPropertiesCodeEnum } from "./models/ClockConflictBodyPropertiesCodeEnum.js";
@@ -8112,6 +8128,8 @@ export type { NhcPrefillRequestPropertiesKindEnum } from "./models/NhcPrefillReq
 export { nhcPrefillRequestPropertiesKindEnum } from "./models/NhcPrefillRequestPropertiesKindEnum.js";
 export type { NhcPullRequest } from "./models/NhcPullRequest.js";
 export type { NhcSourceCheck } from "./models/NhcSourceCheck.js";
+export type { NoticeCreate } from "./models/NoticeCreate.js";
+export type { NoticeSentPublic } from "./models/NoticeSentPublic.js";
 export type { NotificationParams } from "./models/NotificationParams.js";
 export type { NotificationPreferencePublic } from "./models/NotificationPreferencePublic.js";
 export type { NotificationPreferenceUpdate } from "./models/NotificationPreferenceUpdate.js";
@@ -8709,6 +8727,7 @@ export type { SignInSetupIssue } from "./models/SignInSetupIssue.js";
 export type { SiteClientSet } from "./models/SiteClientSet.js";
 export type { SiteContractorSet } from "./models/SiteContractorSet.js";
 export type { SiteSubscribeRequest } from "./models/SiteSubscribeRequest.js";
+export type { SnoozeRefusalBody } from "./models/SnoozeRefusalBody.js";
 export type { SocialInsuranceSchemeCreate } from "./models/SocialInsuranceSchemeCreate.js";
 export type { SocialInsuranceSchemePublic } from "./models/SocialInsuranceSchemePublic.js";
 export type { SpaceWeatherAlert } from "./models/SpaceWeatherAlert.js";
@@ -8758,6 +8777,8 @@ export type { StepUpRequestCreated } from "./models/StepUpRequestCreated.js";
 export type { StepUpRequestCreatePropertiesActionEnum } from "./models/StepUpRequestCreatePropertiesActionEnum.js";
 export { stepUpRequestCreatePropertiesActionEnum } from "./models/StepUpRequestCreatePropertiesActionEnum.js";
 export type { StepUpRequestInfo } from "./models/StepUpRequestInfo.js";
+export type { StepUpRequestPropertiesActionAnyOfEnum } from "./models/StepUpRequestPropertiesActionAnyOfEnum.js";
+export { stepUpRequestPropertiesActionAnyOfEnum } from "./models/StepUpRequestPropertiesActionAnyOfEnum.js";
 export type { StepUpRequestRef } from "./models/StepUpRequestRef.js";
 export type { StockLevelListPublic } from "./models/StockLevelListPublic.js";
 export type { StockLevelPublic } from "./models/StockLevelPublic.js";
@@ -13854,6 +13875,9 @@ export { clientErrorAppSchema } from "./zod/clientErrorAppSchema.js";
 export { clientErrorReportSchema } from "./zod/clientErrorReportSchema.js";
 export { climateDailyResponseSchema } from "./zod/climateDailyResponseSchema.js";
 export { climateDaySchema } from "./zod/climateDaySchema.js";
+export { climateIndicesResponseSchema } from "./zod/climateIndicesResponseSchema.js";
+export { climateIndicesSchema } from "./zod/climateIndicesSchema.js";
+export { climateIndicesYearSchema } from "./zod/climateIndicesYearSchema.js";
 export { clockConflictBodyPropertiesCodeEnumSchema } from "./zod/clockConflictBodyPropertiesCodeEnumSchema.js";
 export { clockConflictBodySchema } from "./zod/clockConflictBodySchema.js";
 export { clockInRequestSchema } from "./zod/clockInRequestSchema.js";
@@ -14855,6 +14879,16 @@ export {
   eregisterOverrideRegisterObservationBufrStatus409Schema,
   eregisterOverrideRegisterObservationBufrStatus422Schema,
 } from "./zod/eregisterOverrideRegisterObservationBufrSchema.js";
+export {
+  eregisterPublicClimateIndicesErrorSchema,
+  eregisterPublicClimateIndicesQuerySchema,
+  eregisterPublicClimateIndicesQueryYearSchema,
+  eregisterPublicClimateIndicesResponseSchema,
+  eregisterPublicClimateIndicesStatus200Schema,
+  eregisterPublicClimateIndicesStatus422Schema,
+  eregisterPublicClimateIndicesStatus429Schema,
+  eregisterPublicClimateIndicesStatus503Schema,
+} from "./zod/eregisterPublicClimateIndicesSchema.js";
 export {
   eregisterPublicCurrentConditionsErrorSchema,
   eregisterPublicCurrentConditionsResponseSchema,
@@ -19972,6 +20006,8 @@ export { nhcPrefillRequestSchema } from "./zod/nhcPrefillRequestSchema.js";
 export { nhcPrefillSchema } from "./zod/nhcPrefillSchema.js";
 export { nhcPullRequestSchema } from "./zod/nhcPullRequestSchema.js";
 export { nhcSourceCheckSchema } from "./zod/nhcSourceCheckSchema.js";
+export { noticeCreateSchema } from "./zod/noticeCreateSchema.js";
+export { noticeSentPublicSchema } from "./zod/noticeSentPublicSchema.js";
 export { notificationParamsSchema } from "./zod/notificationParamsSchema.js";
 export { notificationPreferencePublicSchema } from "./zod/notificationPreferencePublicSchema.js";
 export { notificationPreferenceUpdateListSchema } from "./zod/notificationPreferenceUpdateListSchema.js";
@@ -19993,6 +20029,7 @@ export {
   notificationsCreateNotificationSnoozeStatus401Schema,
   notificationsCreateNotificationSnoozeStatus403Schema,
   notificationsCreateNotificationSnoozeStatus404Schema,
+  notificationsCreateNotificationSnoozeStatus409Schema,
   notificationsCreateNotificationSnoozeStatus422Schema,
 } from "./zod/notificationsCreateNotificationSnoozeSchema.js";
 export {
@@ -20076,6 +20113,20 @@ export {
   notificationsMarkNotificationReadStatus422Schema,
 } from "./zod/notificationsMarkNotificationReadSchema.js";
 export {
+  notificationsSendNotificationNoticeBodySchema,
+  notificationsSendNotificationNoticeErrorSchema,
+  notificationsSendNotificationNoticeQueryOrganisationIdSchema,
+  notificationsSendNotificationNoticeQuerySchema,
+  notificationsSendNotificationNoticeResponseSchema,
+  notificationsSendNotificationNoticeStatus201Schema,
+  notificationsSendNotificationNoticeStatus400Schema,
+  notificationsSendNotificationNoticeStatus401Schema,
+  notificationsSendNotificationNoticeStatus403Schema,
+  notificationsSendNotificationNoticeStatus404Schema,
+  notificationsSendNotificationNoticeStatus422Schema,
+  notificationsSendNotificationNoticeStatus429Schema,
+} from "./zod/notificationsSendNotificationNoticeSchema.js";
+export {
   notificationsUpdateNotificationPreferencesBodySchema,
   notificationsUpdateNotificationPreferencesErrorSchema,
   notificationsUpdateNotificationPreferencesResponseSchema,
@@ -20098,6 +20149,7 @@ export {
   notificationsUpdateNotificationSettingStatus401Schema,
   notificationsUpdateNotificationSettingStatus403Schema,
   notificationsUpdateNotificationSettingStatus404Schema,
+  notificationsUpdateNotificationSettingStatus409Schema,
   notificationsUpdateNotificationSettingStatus422Schema,
 } from "./zod/notificationsUpdateNotificationSettingSchema.js";
 export { observationListSchema } from "./zod/observationListSchema.js";
@@ -22328,6 +22380,7 @@ export { signInSetupIssueSchema } from "./zod/signInSetupIssueSchema.js";
 export { siteClientSetSchema } from "./zod/siteClientSetSchema.js";
 export { siteContractorSetSchema } from "./zod/siteContractorSetSchema.js";
 export { siteSubscribeRequestSchema } from "./zod/siteSubscribeRequestSchema.js";
+export { snoozeRefusalBodySchema } from "./zod/snoozeRefusalBodySchema.js";
 export { socialInsuranceSchemeCreateSchema } from "./zod/socialInsuranceSchemeCreateSchema.js";
 export { socialInsuranceSchemePublicSchema } from "./zod/socialInsuranceSchemePublicSchema.js";
 export { spaceWeatherAlertSchema } from "./zod/spaceWeatherAlertSchema.js";
@@ -22371,6 +22424,7 @@ export { stepUpRequestCreatedSchema } from "./zod/stepUpRequestCreatedSchema.js"
 export { stepUpRequestCreatePropertiesActionEnumSchema } from "./zod/stepUpRequestCreatePropertiesActionEnumSchema.js";
 export { stepUpRequestCreateSchema } from "./zod/stepUpRequestCreateSchema.js";
 export { stepUpRequestInfoSchema } from "./zod/stepUpRequestInfoSchema.js";
+export { stepUpRequestPropertiesActionAnyOfEnumSchema } from "./zod/stepUpRequestPropertiesActionAnyOfEnumSchema.js";
 export { stepUpRequestRefSchema } from "./zod/stepUpRequestRefSchema.js";
 export { stepUpRequestSchema } from "./zod/stepUpRequestSchema.js";
 export { stockLevelListPublicSchema } from "./zod/stockLevelListPublicSchema.js";

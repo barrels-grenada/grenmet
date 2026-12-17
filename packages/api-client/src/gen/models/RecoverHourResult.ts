@@ -12,7 +12,7 @@ export type RecoverHourResult = {
    */
   hour: string;
   /**
-   * @description `queued`: an accepted SYNOP was handed to the WIS2 queue. `already_sent`: a WIS2 file of the hour is already queued or sent (nothing repeated). `not_accepted`: a SYNOP exists but is not accepted. `nothing_found`: the register has no SYNOP for the hour.
+   * @description `queued`: an accepted SYNOP was handed to the WIS2 queue. `already_sent`: a WIS2 file of the hour is already queued or sent (nothing repeated). `not_accepted`: a SYNOP exists but is not accepted. `nothing_found`: the register has no SYNOP for the hour. `too_old`: the hour is more than 7 days back and is not recovered here.
    */
   outcome: RecoverHourResultPropertiesOutcomeEnum;
   message: string;

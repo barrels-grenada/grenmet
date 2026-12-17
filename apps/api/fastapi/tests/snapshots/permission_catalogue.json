@@ -2040,6 +2040,14 @@
       "audit_reads": false,
       "description": "Revoke an organisation's API key in the admin console; needs two-step sign-in"
     },
+    "organisations.people_report.read": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the people report: per organisation counts and account ids of memberships, employment, contacts and legacy role assignments (never names or emails)"
+    },
     "organisations.platform.manage": {
       "binding": "global",
       "entitlement": "organisations",

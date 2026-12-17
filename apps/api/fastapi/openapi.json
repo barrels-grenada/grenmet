@@ -58673,7 +58673,7 @@
           "wxproducts"
         ],
         "summary": "Save, publish or withdraw a weather product",
-        "description": "Checks live product access and expected revision; commits the product and actor history atomically.",
+        "description": "Checks live product access, the key for the action (`wxproducts.products.draft`, `.publish` or `.withdraw`) and the expected revision; commits the product and actor history atomically.",
         "operationId": "wxproductsSaveProduct",
         "security": [
           {
@@ -59712,7 +59712,7 @@
           "wxproducts"
         ],
         "summary": "Start tracking a tropical system",
-        "description": "Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'.",
+        "description": "Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'. Needs outlook access and `wxproducts.systems.create`.",
         "operationId": "wxproductsCreateTropicalSystem",
         "security": [
           {
@@ -64121,7 +64121,7 @@
           "wxwatch-nhc"
         ],
         "summary": "Pull latest NHC guidance",
-        "description": "Queue an on-demand collection. Concurrent pulls coalesce; no periodic collection is installed.",
+        "description": "Queue an on-demand collection. Concurrent pulls coalesce; no periodic collection is installed. Needs tropical or marine product access and `nhc.pulls.create`.",
         "operationId": "wxwatchPull",
         "requestBody": {
           "content": {
@@ -64289,7 +64289,7 @@
           "wxwatch-nhc"
         ],
         "summary": "Sample an NHC grid",
-        "description": "Queue nearest native-cell sampling for a selected grid edition; no interpolation or local forecast inference.",
+        "description": "Queue nearest native-cell sampling for a selected grid edition; no interpolation or local forecast inference. Needs tropical or marine product access and `nhc.points.sample`.",
         "operationId": "wxwatchPoint",
         "requestBody": {
           "content": {

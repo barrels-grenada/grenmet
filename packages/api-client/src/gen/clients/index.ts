@@ -817,6 +817,7 @@ export { notificationsGetNotifications } from "./notificationsGetNotifications.j
 export { notificationsGetUnreadCount } from "./notificationsGetUnreadCount.js";
 export { notificationsMarkAllNotificationsRead } from "./notificationsMarkAllNotificationsRead.js";
 export { notificationsMarkNotificationRead } from "./notificationsMarkNotificationRead.js";
+export { notificationsSendNotificationNotice } from "./notificationsSendNotificationNotice.js";
 export { notificationsUpdateNotificationPreferences } from "./notificationsUpdateNotificationPreferences.js";
 export { notificationsUpdateNotificationSetting } from "./notificationsUpdateNotificationSetting.js";
 export { opslogCreateAttachment } from "./opslogCreateAttachment.js";

@@ -1,0 +1,209 @@
+"""Notices to one department or role of an organisation (#3454)."""
+
+import httpx
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.audit.models import AuditEntry
+from src.auth.models import RoleAssignmentScope, User
+from src.notifications.models import Notification
+from src.staff.models import Organisation
+from tests.factories import (
+    assign_role,
+    make_department,
+    make_employee,
+    make_role_with_permission,
+    make_user,
+)
+from tests.utils.user import user_authentication_headers_async
+
+URL = "/api/v1/notifications/notices?organisation_id=gaa"
+EVENT = "notifications.notice"
+
+
+async def _headers(client: httpx.AsyncClient, user: User) -> dict[str, str]:
+    return await user_authentication_headers_async(
+        client=client, email=user.email, password="password123"
+    )
+
+
+async def _sender(db: AsyncSession) -> User:
+    user = await make_user(db)
+    role, _ = await make_role_with_permission(db, "notifications.notice.send")
+    await assign_role(
+        db, user=user, role=role, scope=RoleAssignmentScope.ALL, organisation_id="gaa"
+    )
+    return user
+
+
+async def _inbox(db: AsyncSession, user: User) -> list[Notification]:
+    return list(
+        (
+            await db.execute(
+                select(Notification).where(
+                    Notification.recipient_user_id == user.id,
+                    Notification.event_key == EVENT,
+                )
+            )
+        ).scalars()
+    )
+
+
+async def test_department_notice_reaches_only_that_department(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    sender = await _sender(db_async)
+    await make_department(db_async, "notice_ops")
+    await make_department(db_async, "notice_fin")
+    inside = await make_user(db_async)
+    outside = await make_user(db_async)
+    await make_employee(db_async, user=inside, department_id="notice_ops")
+    await make_employee(db_async, user=outside, department_id="notice_fin")
+
+    response = await async_client.post(
+        URL,
+        headers=await _headers(async_client, sender),
+        json={
+            "title": "Fire drill",
+            "message": "Assemble at gate 2 at 10:00",
+            "department_id": "notice_ops",
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json() == {"recipients": 1}
+    (told,) = await _inbox(db_async, inside)
+    assert told.title == "Fire drill"
+    assert told.body == "Assemble at gate 2 at 10:00"
+    assert await _inbox(db_async, outside) == []
+
+
+async def test_role_notice_reaches_holders_and_not_the_sender(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    sender = await _sender(db_async)
+    role, _ = await make_role_with_permission(
+        db_async, "roster.view", role_name="notice_duty_officer"
+    )
+    holder = await make_user(db_async)
+    other = await make_user(db_async)
+    await assign_role(
+        db_async,
+        user=holder,
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="gaa",
+    )
+    await assign_role(
+        db_async,
+        user=sender,
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="gaa",
+    )
+
+    response = await async_client.post(
+        URL,
+        headers=await _headers(async_client, sender),
+        json={"title": "Handover", "message": "Read the log", "role": role.name},
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json() == {"recipients": 1}
+    assert len(await _inbox(db_async, holder)) == 1
+    assert await _inbox(db_async, other) == []
+    assert await _inbox(db_async, sender) == []
+
+
+async def test_notice_is_audited(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    sender = await _sender(db_async)
+    await make_department(db_async, "notice_audit")
+
+    response = await async_client.post(
+        URL,
+        headers=await _headers(async_client, sender),
+        json={"title": "Hello", "message": "Body", "department_id": "notice_audit"},
+    )
+
+    assert response.status_code == 201, response.text
+    entries = (
+        (
+            await db_async.execute(
+                select(AuditEntry).where(
+                    AuditEntry.entity_type == "notification_notice",
+                    AuditEntry.actor_user_id == sender.id,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(entries) == 1
+    assert entries[0].organisation_id == "gaa"
+
+
+async def test_sending_needs_the_notice_permission(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    manager = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, "notifications.manage")
+    await assign_role(
+        db_async,
+        user=manager,
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="gaa",
+    )
+    await make_department(db_async, "notice_perm")
+
+    response = await async_client.post(
+        URL,
+        headers=await _headers(async_client, manager),
+        json={"title": "No", "message": "No", "department_id": "notice_perm"},
+    )
+
+    assert response.status_code == 403
+
+
+async def test_notice_needs_a_target_and_known_target(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    sender = await _sender(db_async)
+    headers = await _headers(async_client, sender)
+
+    nothing = await async_client.post(
+        URL, headers=headers, json={"title": "A", "message": "B"}
+    )
+    bad_department = await async_client.post(
+        URL,
+        headers=headers,
+        json={"title": "A", "message": "B", "department_id": "nowhere"},
+    )
+    bad_role = await async_client.post(
+        URL,
+        headers=headers,
+        json={"title": "A", "message": "B", "role": "no-such-role"},
+    )
+
+    assert nothing.status_code == 400
+    assert bad_department.status_code == 404
+    assert bad_role.status_code == 404
+
+
+async def test_department_in_another_organisation_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    sender = await _sender(db_async)
+    db_async.add(Organisation(id="notice-other", code="notice-other", name="Other"))
+    await db_async.commit()
+    await make_department(db_async, "notice_foreign", organisation_id="notice-other")
+
+    response = await async_client.post(
+        URL,
+        headers=await _headers(async_client, sender),
+        json={"title": "A", "message": "B", "department_id": "notice_foreign"},
+    )
+
+    assert response.status_code == 404

@@ -121,3 +121,16 @@ class NotificationSnoozePublic(BaseModel):
 
 class NotificationPreferenceUpdateList(RootModel[list[NotificationPreferenceUpdate]]):
     """The bare JSON array of preference changes (the wire format is unchanged)."""
+
+
+class NoticeCreate(BaseModel):
+    """A notice to a department, a role, or a role within a department."""
+
+    title: str = Field(min_length=1, max_length=120)
+    message: str = Field(min_length=1, max_length=1000)
+    department_id: str | None = Field(default=None, max_length=100)
+    role: str | None = Field(default=None, max_length=100)
+
+
+class NoticeSentPublic(BaseModel):
+    recipients: int

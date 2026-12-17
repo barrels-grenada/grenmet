@@ -986,7 +986,8 @@ async def get_missing_hours(
         "through the normal publish path. `outcome` is `queued`, `already_sent` (nothing "
         "repeated), `not_accepted`, `nothing_found` or `too_old` (over 7 days back). One check per station at a time: "
         "409 while another is running. Every attempt is audited, refused and busy ones too (entity "
-        "`eregister_missing_hour`). Needs `eregister.missing_hours.recover`."
+        "`eregister_missing_hour`). An hour too old answers 200 `too_old`, never 422 "
+        "(only publish refuses by age). Needs `eregister.missing_hours.recover`."
     ),
     responses={
         **AUTHENTICATED,
@@ -1001,7 +1002,7 @@ async def get_missing_hours(
         },
         422: {
             "model": ApiError,
-            "description": "Hour not a valid observer hour, or older than 31 days",
+            "description": "Hour not a valid observer hour",
         },
     },
 )
@@ -1026,7 +1027,6 @@ async def recover_missing_hour(
         raise AppException("This is not an observer hour of the station", 422)
     if hour > datetime.now(UTC):
         raise AppException("This hour has not started yet", 422)
-    missing_hours.require_within_window(hour)
     result = await recover.check_and_recover(
         session=session,
         register=register,

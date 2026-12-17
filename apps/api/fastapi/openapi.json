@@ -62105,7 +62105,7 @@
           "eregister"
         ],
         "summary": "Check and recover one missing hour",
-        "description": "Looks in the register for a SYNOP of one station-hour and, when an accepted one exists and no WIS2 file of the hour is queued or sent, queues it for WIS2 through the normal publish path. `outcome` is `queued`, `already_sent` (nothing repeated), `not_accepted`, `nothing_found` or `too_old` (over 7 days back). One check per station at a time: 409 while another is running. Every attempt is audited, refused and busy ones too (entity `eregister_missing_hour`). Needs `eregister.missing_hours.recover`.",
+        "description": "Looks in the register for a SYNOP of one station-hour and, when an accepted one exists and no WIS2 file of the hour is queued or sent, queues it for WIS2 through the normal publish path. `outcome` is `queued`, `already_sent` (nothing repeated), `not_accepted`, `nothing_found` or `too_old` (over 7 days back). One check per station at a time: 409 while another is running. Every attempt is audited, refused and busy ones too (entity `eregister_missing_hour`). An hour too old answers 200 `too_old`, never 422 (only publish refuses by age). Needs `eregister.missing_hours.recover`.",
         "operationId": "eregisterRecoverMissingHour",
         "requestBody": {
           "content": {
@@ -62129,7 +62129,7 @@
             }
           },
           "422": {
-            "description": "Hour not a valid observer hour, or older than 31 days",
+            "description": "Hour not a valid observer hour",
             "content": {
               "application/json": {
                 "schema": {

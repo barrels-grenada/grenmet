@@ -13,7 +13,7 @@ from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.utils import create_access_token
 from src.database import async_session_factory
-from src.eregister import missing_hours, recover
+from src.eregister import recover
 from src.eregister.models import ERegisterSend
 from src.exceptions import AppException
 from src.main import app
@@ -147,23 +147,6 @@ async def test_the_hour_and_station_are_checked(
         response = await client.post(URL, json=payload)
         assert response.status_code == status, (payload, response.text)
     assert await sends_count(db_async) == 0
-
-
-async def test_an_hour_older_than_31_days_is_refused(
-    send_client: Client,
-    db_async: AsyncSession,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """#4285: recover reaches back no further than the missing-hours window."""
-    client, _ = send_client
-    await send_tests.save(client, accepted=True)
-    monkeypatch.setattr(
-        missing_hours, "_now", lambda: HOUR + timedelta(days=31, minutes=1)
-    )
-    refused = await client.post(URL, json=body())
-    assert refused.status_code == 422, refused.text
-    assert await sends_count(db_async) == 0
-    assert await audit_outcomes(db_async) == []
 
 
 async def test_the_action_needs_its_own_key(

@@ -4047,6 +4047,6 @@ New in this branch, not yet on dev, so no client depends on it. The cancel route
 
 ## eRegister publish age window (#4285)
 
-`POST /api/v1/eregister/observations/{observation_id}/publish` now answers 422 for an observation older than 31 days (the missing-hours window), as `POST /api/v1/eregister/org/missing-hours/recover` already does for its hour. Newer observations behave as before; the request and response shapes are unchanged, only the 422 description is added.
+`POST /api/v1/eregister/observations/{observation_id}/publish` now answers 422 for an observation older than 31 days (the missing-hours window). Newer observations behave as before; the request and response shapes are unchanged, only the 422 description is added.
 
-`POST /api/v1/eregister/org/missing-hours/recover` also answers outcome `too_old` (hour over 7 days back, from #4281), a new enum value; the 31-day 422 above applies first and the stricter 7-day outcome follows.
+`POST /api/v1/eregister/org/missing-hours/recover` also answers outcome `too_old` (hour over 7 days back, from #4281), a new enum value.

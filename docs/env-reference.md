@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-364 variables.
+369 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -338,6 +338,11 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `SUBSCRIPTIONS_CONFIRM_TTL_DAYS` | api: subscriptions | no | no | `7` |
 | `SUBSCRIPTIONS_RESEND_MINUTES` | api: subscriptions | no | no | `10` |
 | `SUBSCRIPTIONS_SITE_URLS` | api: subscriptions | no | no | `{"signal": "http://localhost:3004", "barrels": "http://localhost:4173", "gms-alerts": "http://localhost:3003", "gms-newsletter": "http://localhost:3003"}` |
+| `SWPC_BASE_URL` | api: environmental | no | no | `"https://services.swpc.noaa.gov/products/"` |
+| `SWPC_CONNECT_TIMEOUT_SECONDS` | api: environmental | no | no | `10.0` |
+| `SWPC_ENABLED` | api: environmental | no | no | `false` |
+| `SWPC_READ_TIMEOUT_SECONDS` | api: environmental | no | no | `20.0` |
+| `SWPC_STALE_AFTER_HOURS` | api: environmental | no | no | `1` |
 | `TELEMETRY_ENABLED` | api: operational_metrics | no | no | `false` |
 | `TELEMETRY_ENVIRONMENT` | api: operational_metrics | no | no | `"development"` |
 | `TELEMETRY_REDIS_URL` | api: operational_metrics | no | no | `"redis://localhost:6379/0"` |

@@ -136,6 +136,12 @@ INVENTORY: dict[str, str] = {
         "hour): fixed host, no user input in the URL, redirects never followed, "
         "environment proxies ignored, explicit timeouts (#2430)"
     ),
+    "environmental/swpc_space_weather.py": (
+        "services.swpc.noaa.gov products JSON (SWPC_BASE_URL, two requests every "
+        "15 minutes): fixed host checked against the SWPC prefixes, no user input in "
+        "the URL, redirects never followed, environment proxies ignored, explicit "
+        "timeouts (#2430)"
+    ),
     "subscriptions/newsletter.py": CONFIG,  # NEWSLETTER_POSTS_FEED_URL
     "storage/service.py": CONFIG,  # S3 client: STORAGE_ENDPOINT_URL, server-chosen keys
     "cap/publish/dispatch.py": (

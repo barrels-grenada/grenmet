@@ -391,6 +391,18 @@ returns the stored USGS earthquakes within 500 km of Grenada, newest first
 the USGS flag, not a warning. `available` is false while `USGS_QUAKES_ENABLED` is
 off or no fetch has succeeded yet; a quiet window after a fresh fetch is `available: true` with an empty list. Cached for Cloudflare (`s-maxage` 5 min).
 
+`GET /api/v1/environment/public/space-weather?hours=&limit=` (#2430; `hours` 1 to
+168, default 24; `limit` 1 to 100, default 20) is anonymous and rate-limited (60/min
+per IP). It returns the stored NOAA SWPC scales, each `{scale 0 to 5, text}` or null:
+`geomagnetic` (G), `solar_radiation` (S) and `radio_blackout` (R), with `observed_at`,
+and the SWPC alerts issued in the window (`id`, `product_id`, `issued_at`, `headline`,
+`message`), newest first, plus `provenance` (`status: external`), the NOAA credit in
+`attribution` and `source_url` (clients must show both), `stale` (over 1 h since the
+last fetch) and `is_gms_product: false`. Never a replacement for official warnings.
+`available` is false while `SWPC_ENABLED` is off or no fetch has succeeded yet; a
+fresh fetch with no recent alerts is `available: true` with an empty list. Cached for
+Cloudflare (`s-maxage` 2 min).
+
 `GET /api/v1/almanac/public/astronomy?location=&from=&to=` (`location` is `mbia`
 or `lauriston`; `from`/`to` are Grenada local dates, inclusive, at most 366 days)
 and `GET /api/v1/almanac/public/tides?station=&from=&to=` (`station` is `pric`)

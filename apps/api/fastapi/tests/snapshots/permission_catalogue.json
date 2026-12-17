@@ -136,6 +136,22 @@
       "audit_reads": false,
       "description": "Send the now-open mail to a launched app's notify list"
     },
+    "attendance.punches.approve": {
+      "binding": "global",
+      "entitlement": "attendance",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Approve a pending phone clock punch (split from timesheet.approve, #3424)"
+    },
+    "attendance.punches.reject": {
+      "binding": "global",
+      "entitlement": "attendance",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Reject a pending phone clock punch (split from timesheet.approve, #3424)"
+    },
     "audit.entries.read": {
       "binding": "global",
       "entitlement": "audit",
@@ -2536,6 +2552,22 @@
       "audit_reads": false,
       "description": "Read timesheets across a department"
     },
+    "timesheet.review.reject": {
+      "binding": "global",
+      "entitlement": "timesheet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Reject a timesheet at its approval stage (split from timesheet.approve, #3424)"
+    },
+    "timesheet.review.return": {
+      "binding": "global",
+      "entitlement": "timesheet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Return a timesheet to its author for changes (split from timesheet.approve, #3424)"
+    },
     "timesheet.submit.proxy": {
       "binding": "global",
       "entitlement": "timesheet",
@@ -3042,6 +3074,8 @@
       "keys": [
         "absentee.report.create",
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
@@ -3070,6 +3104,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "timesheet.submit.self",
         "user.accounts.create",
@@ -3086,6 +3122,8 @@
       "keys": [
         "absentee.report.create",
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
@@ -3114,6 +3152,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "timesheet.submit.self",
         "user.accounts.create",
@@ -3284,6 +3324,8 @@
       "description": "HR administrator: full HR + workflow management",
       "keys": [
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "audit.view_sensitive",
         "auth.roles.read",
         "calendar.event.create",
@@ -3319,6 +3361,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "user.accounts.create",
         "user.accounts.deactivate",
@@ -3334,6 +3378,8 @@
     "hr-recorder": {
       "description": "Record approved HR requests; no approval authority unless separately configured",
       "keys": [
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "workflow.instance.action",
         "workflow.instance.view"
       ]
@@ -3342,6 +3388,8 @@
       "description": "Department supervisor: approvals and department reads",
       "keys": [
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
@@ -3356,6 +3404,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "workflow.instance.action",
         "workflow.instance.view"
@@ -3406,6 +3456,8 @@
       "description": "Management: second-tier approval above the department supervisor",
       "keys": [
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
@@ -3420,6 +3472,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "workflow.instance.action",
         "workflow.instance.view"
       ]
@@ -3621,6 +3675,10 @@
     "workflow.instance.view",
     "workflow.instance.action",
     "timesheet.approve",
+    "timesheet.review.reject",
+    "timesheet.review.return",
+    "attendance.punches.approve",
+    "attendance.punches.reject",
     "timesheet.read.department",
     "timesheet.submit.proxy",
     "leave.request.action",

@@ -7,6 +7,10 @@
 - Tests: `tests/test_eregister_persistence.py` (uses `dependency_overrides` for its own session and user).
 - Related: ADR-0003, `docs/data-architecture.md`.
 
+## Encoders (#3003)
+
+- `encoders/` holds `encode`, `bufr`, `iwxxm`, `iwxxm_taf`, `iwxxm_schematron`, `bufr_template/` and `schematron/`: pure, one-way. They take the workbook and decoded values and never import `rules`, `public`, `models`, SQLAlchemy or FastAPI (`tests/test_eregister_encoders_boundary.py`). `encodings.py` runs `rules.validate_synop` once (`decode_row`) and calls them; `code_tables.py` holds the code-table constants (re-exported by `rules` and `public`). The fetched XSD bundle stays at `src/eregister/iwxxm_xsd`, named only by `encoders.IWXXM_XSD_ROOT`. `tests/test_eregister_encoder_golden.py` pins stored TAC, CSV, BUFR `record_sha256` and IWXXM XML.
+
 ## SYNOP register rules
 
 - `rules.py` holds the SYNOP workbook rules (pure functions; no I/O). Observers key coded FM-12 groups as on the paper register; the module validates them and decodes to SI for later BUFR/TAC/IWXXM encoders (`SynopDecoded`).
@@ -51,7 +55,7 @@
 
 - **Freshness feed:** `monitoring_feed.py` (manifest `registrations`) adds the `wis2box_publications` feed (15 min window, on only when a wis2box sink is set) to the staff freshness report through `monitoring.feeds.register_feed`; monitoring imports no eRegister code (#2873).
 
-- `POST /observations/{id}/email` and `/publish` (permissions `eregister.observations.email` and `.publish`) and `GET /observations/{id}/sends`. `sends.py` queues; `encode.py` is pure (FM 12 TAC from the keyed groups; the csv2bufr `Surface-RA-IV-100` CSV from the decoded SI values); `publisher.py` is the ARQ job body (`send_wis2_publications`, every 30 s).
+- `POST /observations/{id}/email` and `/publish` (permissions `eregister.observations.email` and `.publish`) and `GET /observations/{id}/sends`. `sends.py` queues; `encoders/encode.py` is pure (FM 12 TAC from the keyed groups; the csv2bufr `Surface-RA-IV-100` CSV from the decoded SI values); `publisher.py` is the ARQ job body (`send_wis2_publications`, every 30 s).
 - The send log `eregister_send` lives in the application database (observations are in the separate register DB, so no foreign key). Email rows go to the notifications `outbound_email` outbox in the same transaction; the history mirrors their delivery. The WIS2 row stores the CSV and is the durable job (queued, retry with backoff on the row, then sent or failed).
 - Only validated SYNOP (no `error` issues on re-validation), not rejected or superseded; WIS2 publish always requires state `accepted`; email requires it too by default (`EREGISTER_SEND_REQUIRE_ACCEPTED`, default true). Set it false only if validated, unaccepted observations may be emailed, marked provisional. The BUFR check gates both sends (see Encodings). A repeat to the same target is 409 unless the body has `resend: true`.
 - CSV unit rules (template `Surface-RA-IV-100`): visibility in km, cloud cover in oktas, CL/CM/CH as the plain 0-9 code (the template adds 30/20/10), DL/DM/DH 1-8 (template multiplies by 45), precipitation period as negative hours, stationType 1 (manned). `test_wis2_columns_match_the_vendored_template` pins the header to `scripts/wis2-setup/test-data`.

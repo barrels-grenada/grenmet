@@ -22,9 +22,11 @@ from typing import Any
 from defusedxml import ElementTree as safe_et
 from saxonche import PySaxonProcessor
 
+from . import IWXXM_XSD_ROOT
+
 HERE = Path(__file__).resolve().parent
 SKELETON_DIR = HERE / "schematron"
-RULE_DIR = HERE / "iwxxm_xsd" / "2025-2" / "IWXXM" / "rule"
+RULE_DIR = IWXXM_XSD_ROOT / "2025-2" / "IWXXM" / "rule"
 RULES = RULE_DIR / "iwxxm.sch"
 PIPELINE = ("iso_dsdl_include", "iso_abstract_expand", "iso_svrl_for_xslt2")
 SVRL_NAMESPACE = "http://purl.oclc.org/dsdl/svrl"

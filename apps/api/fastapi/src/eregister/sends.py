@@ -28,9 +28,7 @@ from src.notifications.models import OutboundEmail, OutboundEmailStatus
 from src.utils.datetime import utc_now
 
 from . import (
-    bufr,
     corrections,
-    encode,
     encodings,
     entries,
     gate,
@@ -39,6 +37,7 @@ from . import (
     transitions,
 )
 from .config import eregister_settings, wis2box_settings
+from .encoders import bufr, encode
 from .models import (
     STATUS_FAILED,
     STATUS_QUEUED,
@@ -175,7 +174,7 @@ async def encode_bufr_now(
         return failed
     return await encodings.run_encoder(
         "BUFR",
-        bufr.record_for_row,
+        encodings.bufr_record_for_row,
         failed,
         body=data["body"] or {},
         station=station,

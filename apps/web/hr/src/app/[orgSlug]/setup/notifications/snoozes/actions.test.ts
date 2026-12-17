@@ -54,7 +54,12 @@ beforeEach(() => {
     .mockResolvedValue({
       ok: true,
       settings: [
-        { event_key: "leave.pending", label: "Leave waiting" },
+        { event_key: "leave.pending", label: "Leave waiting", snoozable: true },
+        {
+          event_key: "gms.warning_changed",
+          label: "Warning issued",
+          snoozable: false,
+        },
       ] as never,
     });
   vi.mocked(loadNotificationSnoozes)
@@ -108,6 +113,19 @@ describe("createSnoozeAction", () => {
     expect(state).toEqual({
       status: "error",
       message: "This notification is not in this organisation.",
+    });
+    expect(createNotificationSnooze).not.toHaveBeenCalled();
+  });
+
+  it("refuses an urgent event before calling the API", async () => {
+    const state = await createSnoozeAction(
+      "gaa",
+      IDLE,
+      form({ ...FIELDS, event_key: "gms.warning_changed" })
+    );
+    expect(state).toEqual({
+      status: "error",
+      message: "This notification is urgent and cannot be snoozed.",
     });
     expect(createNotificationSnooze).not.toHaveBeenCalled();
   });

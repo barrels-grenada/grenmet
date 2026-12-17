@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import OrganisationPickerPage from "./page";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn() }),
+}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(async () => ({
@@ -11,6 +14,9 @@ vi.mock("@/lib/session", () => ({
     name: null,
     userId: "22222222-2222-4222-8222-222222222222",
   })),
+}));
+vi.mock("@/app/passkey-step-up-actions", () => ({
+  redeemPasskeyStepUpAction: vi.fn(async () => "idle"),
 }));
 vi.mock("@/lib/hr-organisations", () => ({
   loadMyOrganisations: vi.fn(),

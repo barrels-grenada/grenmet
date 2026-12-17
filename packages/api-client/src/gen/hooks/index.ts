@@ -894,6 +894,12 @@ export {
   aviationmetListWarningsQueryOptions,
   useAviationmetListWarnings,
 } from "./useAviationmetListWarnings.js";
+export type { AviationmetNextTafWindowQueryKey } from "./useAviationmetNextTafWindow.js";
+export {
+  aviationmetNextTafWindowQueryKey,
+  aviationmetNextTafWindowQueryOptions,
+  useAviationmetNextTafWindow,
+} from "./useAviationmetNextTafWindow.js";
 export {
   aviationmetUpdateTafMutationKey,
   aviationmetUpdateTafMutationOptions,
@@ -2139,6 +2145,12 @@ export {
   environmentGetMarineQueryOptions,
   useEnvironmentGetMarine,
 } from "./useEnvironmentGetMarine.js";
+export type { EnvironmentGetSpaceWeatherQueryKey } from "./useEnvironmentGetSpaceWeather.js";
+export {
+  environmentGetSpaceWeatherQueryKey,
+  environmentGetSpaceWeatherQueryOptions,
+  useEnvironmentGetSpaceWeather,
+} from "./useEnvironmentGetSpaceWeather.js";
 export {
   eregisterAcceptRegisterObservationMutationKey,
   eregisterAcceptRegisterObservationMutationOptions,
@@ -2273,6 +2285,11 @@ export {
   eregisterPutStationSettingsMutationOptions,
   useEregisterPutStationSettings,
 } from "./useEregisterPutStationSettings.js";
+export {
+  eregisterRecoverMissingHourMutationKey,
+  eregisterRecoverMissingHourMutationOptions,
+  useEregisterRecoverMissingHour,
+} from "./useEregisterRecoverMissingHour.js";
 export {
   eregisterRejectRegisterObservationMutationKey,
   eregisterRejectRegisterObservationMutationOptions,

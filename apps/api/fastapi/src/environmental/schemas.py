@@ -119,3 +119,43 @@ class EarthquakesResponse(BaseModel):
     is_gms_product: Literal[False] = False
     stale: bool = False
     events: list[EarthquakeEvent] = []
+
+
+class SpaceWeatherScaleLevel(BaseModel):
+    scale: int | None = Field(
+        default=None, ge=0, le=5, description="NOAA scale level, 0 (none) to 5"
+    )
+    text: str | None = Field(default=None, description="NOAA word for the level")
+
+
+class SpaceWeatherAlert(BaseModel):
+    id: str
+    product_id: str = Field(description="SWPC product code, e.g. ALTK06")
+    issued_at: UtcDateTime
+    headline: str | None = None
+    message: str
+
+
+class SpaceWeatherResponse(BaseModel):
+    """Current NOAA space-weather scales and recent alerts. Never an official warning."""
+
+    # False when the fetch is switched off or no fetch has succeeded yet; clients
+    # must then show an unavailable state, never sample data.
+    available: bool
+    provenance: Provenance | None = None
+    attribution: str
+    source_url: str = Field(description="SWPC site, for the credit link")
+    # Always false: external data labelled "not a GMS product".
+    is_gms_product: Literal[False] = False
+    stale: bool = False
+    observed_at: UtcDateTime | None = None
+    geomagnetic: SpaceWeatherScaleLevel | None = Field(
+        default=None, description="G scale: geomagnetic storms (GNSS, HF at high lat)"
+    )
+    solar_radiation: SpaceWeatherScaleLevel | None = Field(
+        default=None, description="S scale: solar radiation storms"
+    )
+    radio_blackout: SpaceWeatherScaleLevel | None = Field(
+        default=None, description="R scale: HF radio blackouts"
+    )
+    alerts: list[SpaceWeatherAlert] = []

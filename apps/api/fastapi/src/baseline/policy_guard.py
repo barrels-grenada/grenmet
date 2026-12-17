@@ -3,7 +3,7 @@
 An approval policy decides who may approve leave and other requests. Two flags
 weaken it: letting a requester approve their own request, and letting one person
 approve at several stages. Turning either on is a privilege of its own, so it needs
-``hr.setup.policy.self_approval`` (held organisation-wide, no default role has it)
+``hr.approval_policy.weaken`` (held organisation-wide, no default role has it)
 and a fresh step-up. Turning either back to the safe value, or leaving it as it is,
 needs only the caller's ordinary setup permission.
 """
@@ -16,7 +16,7 @@ from src.auth.policy import require_permission
 from src.baseline import service
 from src.dependencies import _token_app
 
-SELF_APPROVAL_KEY = "hr.setup.policy.self_approval"
+SELF_APPROVAL_KEY = "hr.approval_policy.weaken"
 
 
 def weakens(

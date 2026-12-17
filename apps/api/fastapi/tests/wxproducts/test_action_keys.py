@@ -18,12 +18,15 @@ from alembic.operations import Operations
 from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.attributes import set_committed_value
 
+from src.audit.models import AuditEntry
+from src.auth.access import effective_roles
 from src.auth.config import auth_settings
 from src.auth.models import (
     Permission,
     Role,
+    RoleAssignmentScope,
     RolePermissionLink,
     User,
     UserRoleAssignment,
@@ -39,7 +42,8 @@ from src.auth.policy import require_permission
 from src.auth.utils import create_access_token
 from src.baseline import product_access
 from src.hr.models import Department, EmploymentRecord, Grade, Organisation
-from src.staff.models import StaffCredential
+from src.staff.models import EmploymentStatus, StaffCredential
+from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 from src.wxproducts.dependencies import PRODUCT_ACTION_KEYS, SYSTEM_CREATE_KEY
 from tests.factories import (
@@ -279,6 +283,10 @@ async def _employ(
     ended: bool = False,
     credential: bool = True,
     superuser: bool = False,
+    inactive: bool = False,
+    pending: bool = False,
+    revoked: bool = False,
+    terminated: bool = False,
     link_to: Role | None = None,
 ) -> uuid.UUID:
     """A GMS employee at ``grade_id``; returns the account id."""
@@ -292,10 +300,22 @@ async def _employ(
             grade_id=grade_id,
             employee_number=f"E-{uuid.uuid4().hex[:8]}",
             end_date=local_today() - timedelta(days=1) if ended else None,
+            status=EmploymentStatus.TERMINATED
+            if terminated
+            else EmploymentStatus.ACTIVE,
         )
     )
+    user.is_active = not inactive
+    user.registration_pending = pending
     if credential:
-        db.add(StaffCredential(user_id=user_id, department_id="gms", grade_id=grade_id))
+        db.add(
+            StaffCredential(
+                user_id=user_id,
+                department_id="gms",
+                grade_id=grade_id,
+                revoked_at=utc_now() if revoked else None,
+            )
+        )
     if link_to is not None:
         user.roles = [link_to]
     await db.commit()
@@ -350,6 +370,10 @@ async def test_the_forecast_author_role_is_assigned_to_exactly_todays_authors(
     cadet = await _employ(db_async, "TEST_CADET")
     no_credential = await _employ(db_async, "TEST_SENIOR", credential=False)
     superuser = await _employ(db_async, "TEST_SENIOR", superuser=True)
+    inactive = await _employ(db_async, "TEST_SENIOR", inactive=True)
+    pending = await _employ(db_async, "TEST_SENIOR", pending=True)
+    revoked = await _employ(db_async, "TEST_SENIOR", revoked=True)
+    terminated = await _employ(db_async, "TEST_SENIOR", terminated=True)
 
     connection = await db_async.connection()
     await connection.run_sync(_upgrade, migration)
@@ -360,8 +384,50 @@ async def test_the_forecast_author_role_is_assigned_to_exactly_todays_authors(
     links, assigned = await _holders(db_async, author_id)
     # Authors with only plain links, or no assignment at all, keep their abilities.
     assert links == assigned == {plain_only, nothing_at_all}
-    for refused in (ended, cadet, no_credential, superuser):
+    for refused in (
+        ended,
+        cadet,
+        no_credential,
+        superuser,
+        inactive,
+        pending,
+        revoked,
+        terminated,
+    ):
         assert refused not in links | assigned
+    rows = (
+        (
+            await db_async.execute(
+                select(UserRoleAssignment).where(
+                    UserRoleAssignment.role_id == author_id
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert {row.user_id for row in rows} == {plain_only, nothing_at_all}
+    for row in rows:
+        assert row.scope == RoleAssignmentScope.ALL
+        assert row.organisation_id == "gaa"
+        assert row.department_id is None
+    audited = (
+        (
+            await db_async.execute(
+                select(AuditEntry).where(
+                    AuditEntry.action == "MIGRATION_GRANT",
+                    AuditEntry.record_id.in_([str(row.id) for row in rows]),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(audited) == len(rows)
+    assert {entry.entity_id for entry in audited} == {
+        str(plain_only),
+        str(nothing_at_all),
+    }
     # Nothing shared or default gains a key.
     assert await _held(db_async, staff_id) == staff_before
     assert not set(ACTION_KEYS) & staff_before
@@ -373,6 +439,12 @@ async def test_the_forecast_author_role_is_assigned_to_exactly_todays_authors(
     await connection.run_sync(_upgrade, migration)
     db_async.expire_all()
     assert await _holders(db_async, author_id) == (links, assigned)
+    again = await db_async.scalar(
+        select(func.count())
+        .select_from(AuditEntry)
+        .where(AuditEntry.action == "MIGRATION_GRANT")
+    )
+    assert again == len(rows)
     count = await db_async.scalar(
         select(func.count())
         .select_from(Permission)
@@ -397,9 +469,56 @@ async def test_an_author_given_the_role_passes_the_key_check(
     connection = await db_async.connection()
     await connection.run_sync(_upgrade, migration)
     db_async.expire_all()
-    user = await db_async.get(User, author, options=[selectinload(User.roles)])
+    user = await db_async.get(User, author)
     assert user is not None
-    for role in user.roles:
+    # The roles production resolves for a request, not the raw link.
+    roles = await effective_roles(db_async, user)
+    for role in roles:
         await db_async.refresh(role, attribute_names=["permissions"])
+    set_committed_value(user, "roles", roles)
+    assert "gms-forecast-author" in {role.name for role in roles}
     for key in ACTION_KEYS:
         require_permission(current_user=user, permission_key=key)
+
+
+async def test_rows_for_unknown_kinds_do_not_count_as_a_full_policy(
+    db_async: AsyncSession, migration: ModuleType, gms_grades: None
+) -> None:
+    """A stale row for a retired kind must not hide that a real kind has no row."""
+    assert gms_grades is None
+    if await db_async.get(Grade, "GMS_SENIOR_TECH") is None:
+        db_async.add(
+            Grade(
+                id="GMS_SENIOR_TECH",
+                department_id="gms",
+                code="SENIOR_TECH",
+                label="Senior tech",
+                rank=3,
+            )
+        )
+        await db_async.commit()
+    await db_async.execute(text("DELETE FROM product_access_policy"))
+    for kind in migration.PRODUCT_KINDS[:-1]:
+        await db_async.execute(
+            text(
+                "INSERT INTO product_access_policy (kind, grade_ids) "
+                "VALUES (:kind, CAST('[]' AS json))"
+            ),
+            {"kind": kind},
+        )
+    await db_async.execute(
+        text(
+            "INSERT INTO product_access_policy (kind, grade_ids) "
+            "VALUES ('retired-kind', CAST('[\"TEST_CADET\"]' AS json))"
+        )
+    )
+    await db_async.commit()
+    # 16 rows, yet "tsunami" has none: the default grades apply, the stale row does not.
+    default_author = await _employ(db_async, "GMS_SENIOR_TECH")
+    stale_grade = await _employ(db_async, "TEST_CADET")
+    connection = await db_async.connection()
+    await connection.run_sync(_upgrade, migration)
+    db_async.expire_all()
+    links, _ = await _holders(db_async, await _role_id(db_async, "gms-forecast-author"))
+    assert default_author in links
+    assert stale_grade not in links

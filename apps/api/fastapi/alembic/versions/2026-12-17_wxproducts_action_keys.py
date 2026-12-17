@@ -59,7 +59,24 @@ NEW_KEYS = (
 )
 
 # Mirror of ``baseline.product_access``: a kind with no saved policy row uses these.
-PRODUCT_KIND_COUNT = 16
+PRODUCT_KINDS = (
+    "aviation",
+    "morning",
+    "midday",
+    "evening",
+    "outlook",
+    "marine-forecast",
+    "climate-bulletin",
+    "cyclone",
+    "marine",
+    "flood",
+    "thunderstorm",
+    "wind",
+    "heat",
+    "dust",
+    "coastal",
+    "tsunami",
+)
 DEFAULT_GRADES = ("GMS_MANAGER", "GMS_ASSISTANT_MANAGER", "GMS_SENIOR_TECH")
 GMS_DEPARTMENT_IDS = ("gms", "meteorological_department")
 ROLE_NAME = "gms-forecast-author"
@@ -75,11 +92,13 @@ def _policy_grades(connection: sa.Connection) -> list[str]:
         sa.text("SELECT kind, grade_ids FROM product_access_policy")
     ).all()
     grades: set[str] = set()
-    for _kind, grade_ids in saved:
-        grades.update(
-            json.loads(grade_ids) if isinstance(grade_ids, str) else grade_ids
-        )
-    if len(saved) < PRODUCT_KIND_COUNT:
+    for kind, grade_ids in saved:
+        # A row for a kind that no longer exists decides nothing.
+        if kind in PRODUCT_KINDS:
+            grades.update(
+                json.loads(grade_ids) if isinstance(grade_ids, str) else grade_ids
+            )
+    if not set(PRODUCT_KINDS) <= {kind for kind, _ in saved}:
         grades.update(DEFAULT_GRADES)
     return sorted(grades)
 
@@ -186,25 +205,52 @@ def upgrade() -> None:
         ),
         {"name": ROLE_NAME},
     )
+    # One audit row per grant, written by the system (no actor), like the daily jobs.
     connection.execute(
         sa.text(
             """
-            INSERT INTO user_role_assignment (
-                id, organisation_id, user_id, role_id, scope,
-                effective_from, created_at, updated_at
+            WITH inserted AS (
+                INSERT INTO user_role_assignment (
+                    id, organisation_id, user_id, role_id, scope,
+                    effective_from, created_at, updated_at
+                )
+                SELECT gen_random_uuid(), qualifier.organisation_id,
+                    qualifier.user_id, role.id, 'ALL', NOW(), NOW(), NOW()
+                FROM wx_authors AS qualifier
+                JOIN role ON role.name = :name
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM user_role_assignment AS held
+                    WHERE held.user_id = qualifier.user_id
+                        AND held.role_id = role.id
+                        AND held.organisation_id = qualifier.organisation_id
+                )
+                RETURNING id, user_id, organisation_id
             )
-            SELECT gen_random_uuid(), qualifier.organisation_id, qualifier.user_id,
-                role.id, 'ALL', NOW(), NOW(), NOW()
-            FROM wx_authors AS qualifier
-            JOIN role ON role.name = :name
-            WHERE NOT EXISTS (
-                SELECT 1 FROM user_role_assignment AS held
-                WHERE held.user_id = qualifier.user_id AND held.role_id = role.id
-                    AND held.organisation_id = qualifier.organisation_id
+            INSERT INTO audit_entry (
+                id, entity_type, entity_id, record_type, record_id,
+                organisation_id, action, changes, created_at
             )
+            SELECT gen_random_uuid(), 'employee', CAST(inserted.user_id AS text),
+                'role_assignment', CAST(inserted.id AS text),
+                inserted.organisation_id, 'MIGRATION_GRANT',
+                CAST(:changes AS json), NOW()
+            FROM inserted
             """
         ),
-        {"name": ROLE_NAME},
+        {
+            "name": ROLE_NAME,
+            "changes": json.dumps(
+                [
+                    {
+                        "field": "role",
+                        "old": None,
+                        "new": ROLE_NAME,
+                        "sensitive": False,
+                    },
+                    {"field": "scope", "old": None, "new": "ALL", "sensitive": False},
+                ]
+            ),
+        },
     )
     connection.execute(sa.text("DROP TABLE wx_authors"))
 

@@ -936,8 +936,9 @@ async def test_job_of_an_alert_with_an_open_info_block_is_sent(
 async def test_job_of_an_alert_without_info_block_is_not_skipped(
     db_async: AsyncSession,
 ) -> None:
-    job, _ = await _skip_case(db_async, no_info=True)
-    assert job.status != CapJobStatus.SKIPPED or "expired" not in str(job.result)
+    job, received = await _skip_case(db_async, no_info=True)
+    assert len(received) == 1
+    assert job.status == CapJobStatus.SUCCEEDED
 
 
 @pytest.mark.parametrize(
@@ -948,6 +949,17 @@ async def test_cancel_message_is_always_sent(
 ) -> None:
     job, received = await _skip_case(
         db_async, state=state, expires=[_PAST], msg_type=CapMessageType.CANCEL
+    )
+    assert len(received) == 1
+    assert job.status == CapJobStatus.SUCCEEDED
+
+
+async def test_job_of_an_expired_update_row_is_sent(db_async: AsyncSession) -> None:
+    job, received = await _skip_case(
+        db_async,
+        state=CapLifecycleState.EXPIRED,
+        expires=[_PAST],
+        msg_type=CapMessageType.UPDATE,
     )
     assert len(received) == 1
     assert job.status == CapJobStatus.SUCCEEDED

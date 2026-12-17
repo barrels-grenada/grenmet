@@ -118,18 +118,20 @@ async def _no_longer_in_force(
     A cancelled or expired alert is never resent by a pending job or a retry. An
     Alert whose every info block has ended is treated as expired too, since
     ``expiry.py`` only moves it to EXPIRED on its next run. Cancel messages always go
-    out (a false warning must be withdrawable), and an Update always goes out (its
-    publish already expires the alert it replaces).
+    out (a false warning must be withdrawable), and an Update always goes out, even
+    once ``expiry.py`` has marked it EXPIRED (its publish already expires the alert it
+    replaces). So only an Alert message is ever skipped.
     """
-    if job.kind in ALWAYS_RUN_KINDS or alert.msg_type == CapMessageType.CANCEL:
+    if job.kind in ALWAYS_RUN_KINDS or alert.msg_type in (
+        CapMessageType.CANCEL,
+        CapMessageType.UPDATE,
+    ):
         return None
     if alert.lifecycle_state in (
         CapLifecycleState.CANCELLED,
         CapLifecycleState.EXPIRED,
     ):
         return f"alert is {alert.lifecycle_state.value.lower()}"
-    if alert.msg_type != CapMessageType.ALERT:
-        return None
     has_info = await session.scalar(
         select(CapInfo.id).where(CapInfo.alert_id == alert.id).limit(1)
     )

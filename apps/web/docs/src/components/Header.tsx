@@ -52,7 +52,9 @@ export function Header({
         "fixed inset-x-0 top-0 z-50 flex h-14 items-center justify-between gap-6 px-4 transition sm:px-6 lg:z-30 lg:px-8",
         !catalogue && "lg:left-72 xl:left-80",
         !isInsideMobileNavigation && "backdrop-blur-xs",
-        isInsideMobileNavigation ? "bg-white" : "bg-white/(--bg-opacity-light)"
+        isInsideMobileNavigation
+          ? "bg-background"
+          : "bg-background/(--bg-opacity-light)"
       )}
       ref={ref}
       style={

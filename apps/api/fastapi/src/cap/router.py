@@ -9,6 +9,7 @@ from fastapi.responses import RedirectResponse
 from src.cap import (
     attachments,
     cache,
+    delivery,
     dissemination,
     escalation,
     event_icons,
@@ -31,6 +32,8 @@ from src.cap.schemas import (
     CapAlertUpdate,
     CapAuditEventListPublic,
     CapCatalogsPublic,
+    CapDeliveryChannelPublic,
+    CapDeliveryViewPublic,
     CapDisseminationCreate,
     CapDisseminationEntryPublic,
     CapDisseminationLogPublic,
@@ -377,6 +380,57 @@ async def record_alert_review(
         current_user=current_user,
         alert_id=alert_id,
         payload=payload,
+    )
+
+
+@router.get(
+    "/alerts/{alert_id}/delivery",
+    response_model=CapDeliveryViewPublic,
+    summary="Read a warning's per-channel delivery status",
+    description=(
+        "Each delivery channel of one warning (public feed, email, push, "
+        "webhooks, social image, WIS2) with its status, attempts, last error "
+        "class and times. Never returns provider messages or recipients. "
+        "Requires `cap.alert.read`."
+    ),
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def get_alert_delivery(
+    *, session: SessionDep, current_user: CurrentUser, alert_id: uuid.UUID
+) -> CapDeliveryViewPublic:
+    return await delivery.get_delivery(
+        session=session, current_user=current_user, alert_id=alert_id
+    )
+
+
+@router.post(
+    "/alerts/{alert_id}/delivery/{channel}/retry",
+    response_model=CapDeliveryChannelPublic,
+    summary="Retry a failed delivery channel",
+    description=(
+        "Makes the newest failed job of one channel (email, push, webhooks, "
+        "social) due again at once, with its attempts reset. Refused with 409 "
+        "unless that job failed, so a pending or running job is never doubled. "
+        "Requires `cap.delivery.retry` (elevated: two-step sign-in). Audited."
+    ),
+    responses={
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        409: {"model": ApiError, "description": "The channel did not fail"},
+    },
+)
+async def retry_alert_delivery(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    alert_id: uuid.UUID,
+    channel: str,
+) -> CapDeliveryChannelPublic:
+    return await delivery.retry_channel(
+        session=session,
+        current_user=current_user,
+        alert_id=alert_id,
+        channel=channel,
     )
 
 

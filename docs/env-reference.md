@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-364 variables.
+384 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -130,6 +130,8 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `DEFAULT_RATE_LIMIT_PER_MINUTE` | api: settings | no | no | `1000` |
 | `DOCS_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3002"`; web auth: unset |
 | `DOCS_SSO_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
+| `ECMWF_ENABLED` | api: forecast_verification | no | no | `false` |
+| `ECMWF_STALE_AFTER_HOURS` | api: forecast_verification | no | no | `50` |
 | `EMAILS_FROM_EMAIL` | api: email_config; web: cms | no | no | unset |
 | `EMAILS_FROM_NAME` | api: email_config; web: cms | no | no | api email_config: unset; web cms: `"GMS Content"` |
 | `EMAIL_HASH_PEPPER` | api: settings | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
@@ -141,6 +143,13 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `ENVIRONMENT_FORECAST_HOURS` | api: environmental | no | no | `120` |
 | `ENVIRONMENT_REQUEST_TIMEOUT_SECONDS` | api: environmental | no | no | `600` |
 | `ENVIRONMENT_STALE_AFTER_HOURS` | api: environmental | no | no | `12` |
+| `EONET_BASE_URL` | api: environmental | no | no | `"https://eonet.gsfc.nasa.gov/api/v3/events"` |
+| `EONET_CONNECT_TIMEOUT_SECONDS` | api: environmental | no | no | `10.0` |
+| `EONET_ENABLED` | api: environmental | no | no | `false` |
+| `EONET_LOOKBACK_DAYS` | api: environmental | no | no | `30` |
+| `EONET_RADIUS_KM` | api: environmental | no | no | `1000.0` |
+| `EONET_READ_TIMEOUT_SECONDS` | api: environmental | no | no | `30.0` |
+| `EONET_STALE_AFTER_HOURS` | api: environmental | no | no | `8` |
 | `EREGISTER_DATABASE_URL` | api: eregister | yes | no | hidden (secret) |
 | `EREGISTER_DB_NAME` | api: eregister/migrations/env | no | no | `"eregister"` |
 | `EREGISTER_OBS_RECIPIENTS` | api: eregister | no | no | `""` |
@@ -247,9 +256,15 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `OPENSKY_CLIENT_SECRET` | api: flights | yes | no | hidden (secret) |
 | `OPENSKY_TIMEOUT_SECONDS` | api: flights | no | no | `20.0` |
 | `OPENSKY_TOKEN_URL` | api: flights | no | no | `"https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"` |
+| `OPEN_METEO_BASE_URL` | api: forecast_verification | no | no | `"https://api.open-meteo.com/v1/forecast"` |
+| `OPEN_METEO_CONNECT_TIMEOUT_SECONDS` | api: forecast_verification | no | no | `10.0` |
+| `OPEN_METEO_ENABLED` | api: forecast_verification | no | no | `false` |
+| `OPEN_METEO_READ_TIMEOUT_SECONDS` | api: forecast_verification | no | no | `30.0` |
+| `OPEN_METEO_STALE_AFTER_HOURS` | api: forecast_verification | no | no | `50` |
 | `OPS_APP_URL` | api: auth | no | no | `"http://localhost:3044"` |
 | `OPS_SESSION_COOKIE_NAME` | web: ops | no | no | `"ops_session"` |
 | `OPS_SSO_CLIENT_SECRET` | api: auth; web: ops | yes | no | hidden (secret) |
+| `ORG_PUSH_AGENTS_ENABLED` | api: organisations | no | no | `false` |
 | `ORG_SECRET_ENCRYPTION_KEYS` | api: organisations | yes | no | hidden (secret) |
 | `OUTBOX_ALERT_THRESHOLD` | api: worker | no | no | `0` |
 | `OUTBOX_DEAD_WINDOW_HOURS` | api: worker | no | no | `24` |
@@ -338,6 +353,11 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `SUBSCRIPTIONS_CONFIRM_TTL_DAYS` | api: subscriptions | no | no | `7` |
 | `SUBSCRIPTIONS_RESEND_MINUTES` | api: subscriptions | no | no | `10` |
 | `SUBSCRIPTIONS_SITE_URLS` | api: subscriptions | no | no | `{"signal": "http://localhost:3004", "barrels": "http://localhost:4173", "gms-alerts": "http://localhost:3003", "gms-newsletter": "http://localhost:3003"}` |
+| `SWPC_BASE_URL` | api: environmental | no | no | `"https://services.swpc.noaa.gov/products/"` |
+| `SWPC_CONNECT_TIMEOUT_SECONDS` | api: environmental | no | no | `10.0` |
+| `SWPC_ENABLED` | api: environmental | no | no | `false` |
+| `SWPC_READ_TIMEOUT_SECONDS` | api: environmental | no | no | `20.0` |
+| `SWPC_STALE_AFTER_HOURS` | api: environmental | no | no | `1` |
 | `TELEMETRY_ENABLED` | api: operational_metrics | no | no | `false` |
 | `TELEMETRY_ENVIRONMENT` | api: operational_metrics | no | no | `"development"` |
 | `TELEMETRY_REDIS_URL` | api: operational_metrics | no | no | `"redis://localhost:6379/0"` |

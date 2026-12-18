@@ -101,8 +101,8 @@ describe("severity ordering", () => {
 });
 
 describe("active filtering", () => {
-  it("drops expired alerts and cancel messages, and splits exercises", () => {
-    const { actual, exercise } = splitActive(
+  it("drops expired alerts, cancel messages and non-Actual messages", () => {
+    const { actual } = splitActive(
       [
         alert("live", { expires: "2026-10-18T20:00:00Z" }),
         alert("ended", { expires: "2026-10-18T13:00:00Z" }),
@@ -112,7 +112,6 @@ describe("active filtering", () => {
       NOW
     );
     expect(actual.map((v) => v.identifier)).toEqual(["live"]);
-    expect(exercise.map((v) => v.identifier)).toEqual(["drill"]);
   });
 
   it("treats an alert without an expiry as in force", () => {

@@ -42,7 +42,8 @@ export default async function SetupSnoozesPage({ params }: SnoozesProps) {
       <div className="space-y-8">
         <p className="text-muted-foreground">
           A snoozed notification is not sent to anyone until the snooze ends.
-          You can end it early.
+          You can end it early. A snooze lasts at most 7 days, and urgent
+          notifications, such as warnings, cannot be snoozed.
         </p>
         <section aria-labelledby="active-snoozes" className="space-y-3">
           <h2 className="text-lg font-medium" id="active-snoozes">

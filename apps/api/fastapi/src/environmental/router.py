@@ -12,6 +12,8 @@ from .schemas import (
     ClimateDailyResponse,
     EarthquakesResponse,
     MarineResponse,
+    NaturalEventsResponse,
+    SpaceWeatherResponse,
 )
 
 router = APIRouter(prefix="/environment", tags=["environment"])
@@ -141,6 +143,77 @@ async def get_earthquakes(
     # The list changes a few times a day: let Cloudflare hold it for 5 minutes.
     response.headers["Cache-Control"] = (
         "public, max-age=60, s-maxage=300, stale-while-revalidate=900"
+        if result.available
+        else CACHE_UNAVAILABLE
+    )
+    return result
+
+
+@router.get(
+    "/public/space-weather",
+    response_model=SpaceWeatherResponse,
+    summary="Current NOAA space-weather scales and alerts",
+    description=(
+        "Public. The current NOAA scales for geomagnetic storms (G), solar "
+        "radiation storms (S) and radio blackouts (R), each 0 to 5, and recent "
+        "SWPC alerts, newest first. They matter for HF radio and GNSS. Credit "
+        "NOAA SWPC (see `attribution`); never a GMS product and never a "
+        "replacement for official warnings. `available` is false when the fetch "
+        "is switched off or no fetch has succeeded yet; clients must show an "
+        "unavailable state, never sample data."
+    ),
+)
+@limiter.limit("60/minute")
+async def get_space_weather(
+    *,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    hours: Annotated[int, Query(ge=1, le=168)] = 24,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> SpaceWeatherResponse:
+    _ = request
+    result = await service.get_space_weather(session, hours=hours, limit=limit)
+    # SWPC updates every few minutes: let Cloudflare hold it for 2 minutes.
+    response.headers["Cache-Control"] = (
+        "public, max-age=60, s-maxage=120, stale-while-revalidate=600"
+        if result.available
+        else CACHE_UNAVAILABLE
+    )
+    return result
+
+
+@router.get(
+    "/public/natural-events",
+    response_model=NaturalEventsResponse,
+    summary="Recent natural events (volcanoes, wildfires, storms) near Grenada",
+    description=(
+        "Public. Open and recently closed natural events within 1000 km of Grenada "
+        "(12.1N, 61.7W) from NASA EONET, newest first, optionally one `category` "
+        "(for example `volcanoes`, `wildfires`, `severeStorms`). Credit NASA (see "
+        "`attribution`); never a GMS product and never a replacement for official "
+        "warnings. `available` is false when the fetch is switched off or no fetch "
+        "has succeeded yet; clients must show an unavailable state, never sample "
+        "data."
+    ),
+)
+@limiter.limit("60/minute")
+async def get_natural_events(
+    *,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    days: Annotated[int, Query(ge=1, le=365)] = 30,
+    category: Annotated[str | None, Query(max_length=40, pattern="^[A-Za-z]+$")] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> NaturalEventsResponse:
+    _ = request
+    result = await service.get_natural_events(
+        session, days=days, category=category, limit=limit
+    )
+    # The list changes a few times a day: let Cloudflare hold it for 10 minutes.
+    response.headers["Cache-Control"] = (
+        "public, max-age=60, s-maxage=600, stale-while-revalidate=1800"
         if result.available
         else CACHE_UNAVAILABLE
     )

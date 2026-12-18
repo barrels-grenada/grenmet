@@ -34,6 +34,7 @@ from .models import (
     SuppressionReason,
 )
 from .schemas import (
+    SNOOZE_URGENT,
     NotificationParams,
     NotificationPreferencePublic,
     NotificationPreferenceUpdate,
@@ -43,6 +44,7 @@ from .schemas import (
     NotificationSettingUpdate,
     NotificationSnoozeCreate,
     NotificationSnoozePublic,
+    SnoozeRefused,
     UnreachableRecipientPublic,
     UnreadCountPublic,
 )
@@ -77,10 +79,16 @@ def _effective(
             body=event.body,
             params=dict(event.default_params),
         )
+    # An urgent event is always on and always reaches its default roles, whatever
+    # was saved (#4207); the saved roles only add to them.
+    roles = tuple(row.recipient_roles)
+    if event.urgent:
+        roles = tuple(dict.fromkeys((*event.default_roles, *roles)))
     return EffectiveSetting(
-        enabled=row.enabled,
-        email_enabled=row.email_enabled,
-        roles=tuple(row.recipient_roles),
+        enabled=row.enabled or event.urgent,
+        # notify() emails urgent and email_mutable=False events whatever was saved (#4246).
+        email_enabled=row.email_enabled or event.urgent or not event.email_mutable,
+        roles=roles,
         title=row.title_template or event.title,
         body=row.body_template or event.body,
         params={**event.default_params, **(row.params or {})},
@@ -165,11 +173,17 @@ async def is_snoozed(
     """True while a snooze covers this event for the organisation.
 
     A snooze with no entity covers the whole event; one with an entity covers
-    only that entity.
+    only that entity. An urgent event is never snoozed: a snooze stored before
+    #4207 is ignored.
     """
+    if _is_urgent(event_key):
+        return False
     statement = select(NotificationSnooze.id).where(
         NotificationSnooze.event_key == event_key,
         NotificationSnooze.until > utc_now(),
+        # A snooze stored with a far-off `until` stops applying 7 days after it
+        # was made (#4207).
+        NotificationSnooze.created_at > utc_now() - MAX_SNOOZE,
         NotificationSnooze.organisation_id.is_(None)
         if organisation_id is None
         else (
@@ -323,7 +337,11 @@ async def notify(
         in_bell = event.urgent or (
             choice.bell_enabled if choice is not None else event.default_bell
         )
-        email = setting.email_enabled and wants_email
+        # An urgent event, or one whose email cannot be muted, ignores the
+        # organisation's email switch (the bell alert alone is not enough).
+        email = (
+            setting.email_enabled or event.urgent or not event.email_mutable
+        ) and wants_email
         if not in_bell and not email:
             # Both channels off: nothing to show or send, but remember the item so
             # turning a channel back on does not re-announce it.
@@ -718,12 +736,14 @@ def _setting_public(
         enabled=effective.enabled,
         email_enabled=effective.email_enabled,
         recipient_roles=list(effective.roles),
+        default_roles=list(event.default_roles),
         title_template=effective.title,
         body_template=effective.body,
         default_title_template=event.title,
         default_body_template=event.body,
         params=NotificationParams(**effective.params),
         customised=row is not None,
+        snoozable=not event.urgent,
     )
 
 
@@ -740,6 +760,10 @@ async def update_setting(
         event = events.get(event_key)
     except KeyError:
         raise NotFoundError("Unknown notification") from None
+    if event.urgent and not payload.enabled:
+        raise SnoozeRefused(
+            f"'{event.label}' is urgent and cannot be turned off", SNOOZE_URGENT
+        )
     for template in (payload.title_template, payload.body_template):
         if template:
             error = events.validate_template(template, event.variables)
@@ -770,6 +794,11 @@ async def update_setting(
             NotificationSetting.event_key == event_key,
         )
     )
+    if event.urgent and not payload.recipient_roles and _effective(event, row).roles:
+        raise SnoozeRefused(
+            f"'{event.label}' is urgent and must keep at least one recipient role",
+            SNOOZE_URGENT,
+        )
     if row is None:
         row = NotificationSetting(organisation_id=organisation_id, event_key=event_key)
         session.add(row)
@@ -818,6 +847,10 @@ async def count_stalled_deliveries(
 # ── Snoozes ───────────────────────────────────────────────────────────────────
 
 
+#: The longest a snooze may last; the server shortens a longer one (#4207).
+MAX_SNOOZE = timedelta(days=7)
+
+
 async def create_snooze(
     *,
     session: AsyncSession,
@@ -827,19 +860,25 @@ async def create_snooze(
 ) -> NotificationSnoozePublic:
     organisation_id = await _require_manage(session, actor, organisation_id)
     try:
-        events.get(payload.event_key)
+        event = events.get(payload.event_key)
     except KeyError:
         raise NotFoundError("Unknown notification") from None
     if (payload.entity_type is None) != (payload.entity_id is None):
         raise AppException("Give both entity type and entity id, or neither", 400)
-    if payload.until <= utc_now():
+    if event.urgent:
+        raise SnoozeRefused(
+            f"'{event.label}' is urgent and cannot be snoozed", SNOOZE_URGENT
+        )
+    now = utc_now()
+    if payload.until <= now:
         raise AppException("A snooze must end in the future", 400)
+    until = min(payload.until, now + MAX_SNOOZE)
     row = NotificationSnooze(
         organisation_id=organisation_id,
         event_key=payload.event_key,
         entity_type=payload.entity_type,
         entity_id=payload.entity_id,
-        until=payload.until,
+        until=until,
         reason=payload.reason,
         created_by_user_id=actor.id,
     )
@@ -847,6 +886,13 @@ async def create_snooze(
     await session.commit()
     await session.refresh(row)
     return NotificationSnoozePublic.model_validate(row, from_attributes=True)
+
+
+def _is_urgent(event_key: str) -> bool:
+    try:
+        return events.get(event_key).urgent
+    except KeyError:
+        return False
 
 
 async def list_snoozes(
@@ -868,9 +914,12 @@ async def list_snoozes(
         .scalars()
         .all()
     )
+    # Snoozes stored on an urgent event are ignored when delivering, so they
+    # are not listed as active (#4207).
     return [
         NotificationSnoozePublic.model_validate(row, from_attributes=True)
         for row in rows
+        if not _is_urgent(row.event_key)
     ]
 
 

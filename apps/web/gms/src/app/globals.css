@@ -14,9 +14,6 @@
    outside this app too, so scan it as well or those classes never exist. */
 @source "../../node_modules/@barrelsgd/gms/src";
 
-/* Installed-app (PWA) only, e.g. the bottom tab bar; the website never shows it. */
-@custom-variant standalone (@media (display-mode: standalone));
-
 /* BEGIN BARRELS DESIGN SYSTEM V1 */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -321,6 +318,9 @@
   --height-header: var(--header-height);
 }
 /* END BARRELS DESIGN SYSTEM V1 */
+
+/* Installed-app (PWA) only, e.g. the bottom tab bar; the website never shows it. */
+@custom-variant standalone (@media (display-mode: standalone));
 
 /*
   GMS brand layer — Mini Brand Presentation 2026.

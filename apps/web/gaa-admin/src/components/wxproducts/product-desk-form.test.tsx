@@ -12,6 +12,10 @@ import { GmsCatalogueProvider } from "@/components/cap/gms-catalogue";
 import { gmsCatalogueFixture } from "@/test/cap-gms-catalogue.fixture";
 import { ProductDesk } from "./product-desk";
 
+vi.mock("./eregister-access", () => ({
+  useEregisterCan: () => () => true,
+}));
+
 // Form-level behaviour of the validation summary and the sticky action bar.
 
 const PUBLICATION_CONFIRMATION = /checked the content/u;

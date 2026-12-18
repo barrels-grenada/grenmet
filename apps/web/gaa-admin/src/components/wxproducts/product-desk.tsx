@@ -76,6 +76,7 @@ import { bulletinExample } from "@/lib/wxproducts/bulletin-examples";
 import { visibleProductFields } from "@/lib/wxproducts/visible-fields";
 import { CapForecastPicker } from "./cap-forecast-picker";
 import { ClimateFigures } from "./climate-figures";
+import { useEregisterCan } from "./eregister-access";
 import { ImpactMatrixPanel } from "./impact-matrix-panel";
 import { NhcGuidanceEditor } from "./nhc-guidance-editor";
 import { NhcMarineGuidancePanel } from "./nhc-marine-guidance";
@@ -296,6 +297,7 @@ function ProductEditor({
   );
   const [previewGuidance, setPreviewGuidance] = useState<string | null>(null);
   const [baseline, setBaseline] = useState(() => JSON.stringify(start));
+  const can = useEregisterCan();
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [raiseOpen, setRaiseOpen] = useState(false);
   const canRaise = useCanRaiseToWarning();
@@ -776,7 +778,8 @@ function ProductEditor({
                     className="space-y-4"
                     onSubmit={(event) => {
                       event.preventDefault();
-                      submit(values, "draft");
+                      if (can("wxproducts.products.draft"))
+                        submit(values, "draft");
                     }}
                   >
                     <ProductErrorSummary
@@ -1104,6 +1107,7 @@ function ProductEditor({
                         {isBulletin(kind) && canRaise ? (
                           <>
                             <Button
+                              disabled={!can("wxproducts.products.draft")}
                               onClick={() => setRaiseOpen(true)}
                               type="button"
                               variant="outline"
@@ -1126,6 +1130,7 @@ function ProductEditor({
                         ) : null}
                         {publishedRevision ? (
                           <Button
+                            disabled={!can("wxproducts.products.withdraw")}
                             onClick={() => {
                               if (!changeSummary.trim()) {
                                 fail([
@@ -1204,7 +1209,9 @@ function ProductEditor({
                     }
                   >
                     <Button
-                      disabled={pending || disabled}
+                      disabled={
+                        pending || disabled || !can("wxproducts.products.draft")
+                      }
                       onClick={() => submit(values, "draft")}
                       type="button"
                     >
@@ -1222,7 +1229,10 @@ function ProductEditor({
                       // A current, reviewed preview already passed validation;
                       // a later failed save (say, a network error) must not lock Publish.
                       disabled={
-                        !(previewCurrent && reviewed) || pending || disabled
+                        !(previewCurrent && reviewed) ||
+                        pending ||
+                        disabled ||
+                        !can("wxproducts.products.publish")
                       }
                       onClick={() => {
                         if (preview) submit(preview, "publish");

@@ -26,7 +26,7 @@ type AviationmetCreateTafResponses = {
 
 /**
  * `POST /api/v1/aviationmet/org/tafs`
- * @description Creates a draft from a structured forecast (base group and change groups). Valid for 6 to 30 hours, starting at most 24 hours ahead.
+ * @description Creates a draft from a structured forecast (base group and change groups), starting at most 24 hours ahead. A routine TAF is valid for 24 hours from 00, 06, 12 or 18Z; the check refuses any other period.
  * @summary Draft a TAF
  */
 export function aviationmetCreateTaf<ThrowOnError extends boolean = true>(

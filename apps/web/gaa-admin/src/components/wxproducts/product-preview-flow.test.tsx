@@ -5,6 +5,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { renderWithGmsCatalogue as render } from "@/test/with-gms-catalogue";
 import { ProductDesk } from "./product-desk";
 
+vi.mock("./eregister-access", () => ({
+  useEregisterCan: () => () => true,
+}));
+
 const WEATHER_SUMMARY_LABEL = /Weather forecast/u;
 const PUBLICATION_CONFIRMATION = /I have checked/u;
 

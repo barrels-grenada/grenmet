@@ -488,7 +488,9 @@ async def test_fetch_refuses_a_base_url_off_the_eonet_host() -> None:
 
 @pytest.mark.parametrize("bad", ["EONET\x00_1", "EONET_\ud800"])
 def test_event_id_with_nul_or_lone_surrogate_is_dropped(bad: str) -> None:
-    rows = eonet_events.parse_events(_payload(_event(bad), _event("EONET_OK")), _config())
+    rows = eonet_events.parse_events(
+        _payload(_event(bad), _event("EONET_OK")), _config()
+    )
     assert [r["event_id"] for r in rows] == ["EONET_OK"]
 
 

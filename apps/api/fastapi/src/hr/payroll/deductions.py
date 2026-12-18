@@ -312,7 +312,7 @@ async def provisional_codes(
 
 
 async def pay_summary(
-    session: AsyncSession, actor: User, period_id: uuid.UUID
+    session: AsyncSession, actor: User, period_id: uuid.UUID, *, token: str
 ) -> dict[str, Any]:
     from .service import employee_name
 
@@ -320,6 +320,7 @@ async def pay_summary(
     await access.require_organisation_wide(
         session, actor, period.organisation_id, access.READ_AMOUNTS
     )
+    await access.require_step_up(session, actor, token)
     return await summary_for(session, period, employee_name)
 
 
@@ -645,7 +646,19 @@ async def _require_writer(
     await access.require_mfa(session, actor, token)
 
 
-async def list_tables(session: AsyncSession, actor: User, org: str) -> dict[str, Any]:
+async def list_tables(
+    session: AsyncSession, actor: User, org: str, *, token: str
+) -> dict[str, Any]:
+    await _require_reader(session, actor, org)
+    await access.require_step_up(session, actor, token)
+    return await tables_after_write(session, actor, org)
+
+
+async def tables_after_write(
+    session: AsyncSession, actor: User, org: str
+) -> dict[str, Any]:
+    """The tables, for echoing back what a rates manager just wrote (two-step
+    already checked by the write); a plain read goes through ``list_tables``."""
     await _require_reader(session, actor, org)
     taxes = list(
         (
@@ -890,9 +903,15 @@ async def set_table_state(
 
 
 async def list_employee_deductions(
-    session: AsyncSession, actor: User, org: str, user_id: uuid.UUID | None
+    session: AsyncSession,
+    actor: User,
+    org: str,
+    user_id: uuid.UUID | None,
+    *,
+    token: str,
 ) -> list[EmployeeDeduction]:
     await _require_reader(session, actor, org)
+    await access.require_step_up(session, actor, token)
     statement = select(EmployeeDeduction).where(
         EmployeeDeduction.organisation_id == org
     )

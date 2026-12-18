@@ -24,7 +24,7 @@ async function signOut() {
   try {
     await fetch("/auth/logout", { method: "POST" });
   } finally {
-    window.location.reload();
+    window.location.assign("/");
   }
 }
 

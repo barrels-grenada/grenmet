@@ -13,6 +13,7 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { NotificationSnoozeCreate } from "../models/NotificationSnoozeCreate.js";
 import type { NotificationSnoozePublic } from "../models/NotificationSnoozePublic.js";
+import type { SnoozeRefusalBody } from "../models/SnoozeRefusalBody.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type NotificationsCreateNotificationSnoozeResponses = {
@@ -21,12 +22,13 @@ type NotificationsCreateNotificationSnoozeResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
+  "409": SnoozeRefusalBody;
   "422": ValidationErrorResponse;
 };
 
 /**
  * `POST /api/v1/notifications/snoozes`
- * @description Silence a notification, or one entity of it, until a set time, e.g. during planned work. Requires notifications.manage.
+ * @description Silence a notification, or one entity of it, until a set time (at most 7 days; a later time is shortened to 7 days), e.g. during planned work. Urgent events cannot be snoozed. Requires notifications.manage.
  * @summary Snooze a notification
  */
 export function notificationsCreateNotificationSnooze<

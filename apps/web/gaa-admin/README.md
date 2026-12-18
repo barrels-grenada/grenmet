@@ -1,6 +1,6 @@
 # gaa-admin (`@barrelsgd/web-gaa-admin`)
 
-GMS/GAA staff portal. Port **3001**. Requires `pnpm start` (FastAPI + Postgres).
+GMS Admin (directory `gaa-admin` until the rename). Port **3001**. Requires `pnpm start` (FastAPI + Postgres).
 
 The heaviest app in the monorepo — HR management, staff calendars, charts, and data tables. Sign-in is single sign-on through the auth app (`/signin` → `/auth/start` → `/auth/callback`, ADR-0017); session calls use `@barrelsgd/auth/server`. Tests: Vitest, plus Playwright specs in `e2e/`.
 

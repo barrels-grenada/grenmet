@@ -34,6 +34,16 @@ const nextConfig: NextConfig = {
         source: "/superuser-invite",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
+      // The sign-in Continue link carries a one-time token in its query.
+      {
+        source: "/code/link",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
+      // The newsletter confirmation link carries a one-time token too.
+      {
+        source: "/newsletter/confirm",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
       // The passkey step-up page (#3095) holds a request id in its #fragment.
       {
         source: "/step-up",

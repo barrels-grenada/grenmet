@@ -19,6 +19,7 @@ export {
   buildSharedSignInUrl,
   getRequestOrigin,
   getSafeLocalReturnTo,
+  isSameOrigin,
 } from "./auth-redirect";
 export { isCloudflareWorker } from "./cloudflare-worker";
 export {

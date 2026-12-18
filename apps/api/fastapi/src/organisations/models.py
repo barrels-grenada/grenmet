@@ -341,3 +341,78 @@ class ApiKey(Base):
         ForeignKey("org.api_key.id", ondelete="SET NULL"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+def new_push_agent_pairing_code_id() -> str:
+    return f"pair_{secrets.token_hex(8)}"
+
+
+def new_push_agent_device_id() -> str:
+    return f"dev_{secrets.token_hex(8)}"
+
+
+class PushAgentPairingCode(Base):
+    """A one-time code that pairs one on-site push agent with an organisation (#1314).
+
+    Only the SHA-256 of the code is stored. A code is short-lived (``expires_at``)
+    and single-use (``used_at``, with the device it became in ``device_id``).
+    """
+
+    __tablename__ = "push_agent_pairing_code"
+    __table_args__ = (
+        sa.Index("push_agent_pairing_code_organisation_id_idx", "organisation_id"),
+        {"schema": "org"},
+    )
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    organisation_id: Mapped[str] = mapped_column(
+        ForeignKey("org.organisation.id", ondelete="CASCADE")
+    )
+    label: Mapped[str] = mapped_column(String(120))
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+    device_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class PushAgentDevice(Base):
+    """A paired on-site push agent and its device credential (#1314).
+
+    The token is ``bdt_<8 hex prefix>_<random>``; only its SHA-256 is stored and
+    ``token_prefix`` is the public part shown in lists. A device works until
+    ``expires_at`` or ``revoked_at``. ``last_heartbeat_at`` is written by a
+    conditional update, never through the audited ORM path.
+    """
+
+    __tablename__ = "push_agent_device"
+    __table_args__ = (
+        sa.Index("push_agent_device_organisation_id_idx", "organisation_id"),
+        {"schema": "org"},
+    )
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    organisation_id: Mapped[str] = mapped_column(
+        ForeignKey("org.organisation.id", ondelete="CASCADE")
+    )
+    label: Mapped[str] = mapped_column(String(120))
+    token_prefix: Mapped[str] = mapped_column(String(8))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    pairing_code_id: Mapped[str | None] = mapped_column(
+        ForeignKey("org.push_agent_pairing_code.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    paired_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    agent_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    expires_at: Mapped[datetime]
+    last_heartbeat_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+    revoked_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)

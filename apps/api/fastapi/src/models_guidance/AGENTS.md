@@ -1,6 +1,6 @@
 # models_guidance domain — agent context
 
-**Owner:** Barrels platform, for the GMS Dashboard (`apps/web/gmsdash`). Raw numerical-model point guidance, always labelled "Raw model guidance, not an official GMS forecast". Never present it as a GMS product forecast.
+**Owner:** Barrels platform, for GMS Pro (`apps/web/gmsdash`). Raw numerical-model point guidance, always labelled "Raw model guidance, not an official GMS forecast". Never present it as a GMS product forecast.
 
 - **Sources:** ECMWF open data IFS and AIFS Single (0.25 degrees, `ecmwf-opendata`; licence CC-BY-4.0, attribution is returned with every meteogram and must be shown) and NOAA GFS 0.25 degrees (NOMADS GRIB filter over `httpx`, public domain). `providers.py` holds one fetcher per source behind the `RunFetcher` protocol. ECMWF cannot be sub-setted by area, so runs download in 8-step chunks, are read and deleted; GFS asks NOMADS for a small box per forecast hour. Raw GRIB lives only in a temporary directory.
 - **Cadence:** IFS 3-hourly to 144 h then 6-hourly to 240 h, only the 00/12 UTC cycles (the 06/18 cycles stop at 90 h); AIFS 6-hourly; GFS 3-hourly. `HORIZON_HOURS` (default 240) caps all of them.

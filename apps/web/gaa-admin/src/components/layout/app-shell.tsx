@@ -17,7 +17,7 @@ import { cn } from "@barrelsgd/ui/lib/utils";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { NotificationBell } from "@/components/notifications/notification-bell";
-import { getCapDeskCutoverUrl } from "@/lib/env";
+import { getCapDeskUrl } from "@/lib/env";
 import { CapDeskNavigation } from "@/navigation/cap-desk-navigation";
 import { AppSidebar } from "./app-sidebar";
 import { LayoutControls } from "./layout-controls";
@@ -41,7 +41,7 @@ export async function AppShell({
   ]);
 
   return (
-    <CapDeskNavigation deskUrl={getCapDeskCutoverUrl()}>
+    <CapDeskNavigation deskUrl={getCapDeskUrl()}>
       <SkipLink />
       <SidebarProvider
         defaultOpen={defaultOpen}

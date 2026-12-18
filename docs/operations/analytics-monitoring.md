@@ -189,7 +189,7 @@ recent traffic; it is now excluded by policy. Fresh consent and Realtime accepta
 
 Only exact production catalogue origins collect. Staging deployment verifies that analytics stays off; it is not a collection pilot. `www.barrels.gd` redirects to `barrels.gd`,
 so it uses the destination site's stream. Unassigned previews, API endpoints,
-Auth, GAA Admin and CMS have no browser GA4. Availability and Sentry cover those
+Auth, GMS Admin and CMS have no browser GA4. Availability and Sentry cover those
 operational services. Personal and NISA sites remain outside this repository.
 Deploy the rebuilt Docker sites through staging and production; deploy Barrels
 and Elections through their separate Cloudflare Pages projects before claiming activation.
@@ -339,7 +339,7 @@ The catalogue records each adopted ID in `availability.monitorId` and
 | Kind | Name (`Production · …`) | Target | Check |
 | --- | --- | --- | --- |
 | Monitor | GAA API readiness | `https://api.barrels.gd/api/v1/utils/ready/` | keyword `"status":"ready"` |
-| Monitor | Barrels ID (auth), GAA staff portal, GMS weather, CAP alert hub, CMS, Events, Account health | `https://{auth,gms,weather,cap,cms,events,account}.barrels.gd/api/health` | HTTP 2xx |
+| Monitor | Barrels ID (auth), GMS Admin, GMS weather, CAP alert hub, CMS, Events, Account health | `https://{auth,gms,weather,cap,cms,events,account}.barrels.gd/api/health` | HTTP 2xx |
 | Monitor | Bookings (5279837) | `https://bookings.barrels.gd/babydoll-beauty-bar` (the storefront) | HTTP 2xx |
 | Monitor | Data freshness (5326258) | `https://api.barrels.gd/api/v1/monitoring/admin/freshness/probe` | HTTP 2xx; `Authorization: Bearer` header set by hand (below) |
 | Heartbeat | probe runner | `PROBE_HEARTBEAT_URL` | 5 min + 10 min grace |

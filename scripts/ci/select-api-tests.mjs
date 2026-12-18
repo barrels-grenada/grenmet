@@ -142,6 +142,32 @@ function scanTests({ testsDir, domains, affected, targets, covered }) {
   }
 }
 
+// A selection holding more than this share of the suite's test files runs in
+// the single "selected" leg and outlasts the 20 minute job limit (#3915), so
+// it falls back to the full eight-shard run instead.
+export const MAX_SELECTED_SHARE = 0.4;
+
+const countTests = (path) =>
+  statSync(path).isDirectory()
+    ? pyFiles(path).filter((file) => TEST_FILE.test(file.split("/").pop()))
+        .length
+    : 1;
+
+/** Share of the suite's test files (fuzz entry excluded) the targets cover. */
+function selectedShare(list, apiRoot) {
+  const testsDir = join(apiRoot, "tests");
+  let total = 0;
+  for (const entry of readdirSync(testsDir, { withFileTypes: true })) {
+    if (entry.name.startsWith("__") || entry.name.startsWith("test_api_fuzz"))
+      continue;
+    if (entry.isDirectory() || TEST_FILE.test(entry.name))
+      total += countTests(join(testsDir, entry.name));
+  }
+  let chosen = 0;
+  for (const target of list) chosen += countTests(join(apiRoot, target));
+  return total === 0 ? 1 : chosen / total;
+}
+
 /** The reason the target list cannot be trusted, or "" when it can. */
 function targetListProblem(list, apiRoot) {
   if (list.length === 0 || !list.every((target) => SAFE_TARGET.test(target)))
@@ -157,7 +183,10 @@ function targetListProblem(list, apiRoot) {
  * null when the whole suite must run. `fuzz` says whether the fuzz entry and
  * migration smoke steps should run as well.
  */
-export function selectApiTests(paths, { root } = {}) {
+export function selectApiTests(
+  paths,
+  { root, maxShare = MAX_SELECTED_SHARE } = {}
+) {
   const base = root ?? fileURLToPath(new URL("../../", import.meta.url));
   const apiRoot = join(base, API);
   const srcDir = join(apiRoot, "src");
@@ -189,6 +218,11 @@ export function selectApiTests(paths, { root } = {}) {
   const list = [...targets].sort();
   const problem = targetListProblem(list, apiRoot);
   if (problem) return full(problem);
+  const share = selectedShare(list, apiRoot);
+  if (share > maxShare)
+    return full(
+      `${list.length} targets cover ${Math.round(share * 100)}% of the suite; sharded run instead`
+    );
   return {
     targets: list,
     fuzz: paths.some((path) => FUZZ_PATH.test(path)),

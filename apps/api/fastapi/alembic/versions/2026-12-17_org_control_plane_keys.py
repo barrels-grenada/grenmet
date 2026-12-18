@@ -13,7 +13,7 @@ console-developer roles) opened nothing. After this change a console-admin holde
 use the organisations control plane (list, edit, verify, apps, sites, API key revoke)
 and a console-developer holder can list every organisation's API keys. Member and
 data entry routes stay superuser-only. The roles are granted to nobody on seeding, so
-the widening takes effect only when a superuser grants them. Owner decision pending.
+the widening takes effect only when a superuser grants them. Owner approved on 14 Dec 2026.
 
 Revision ID: orgcontrolplanekeys20261217
 Revises: hrstaffread20261218

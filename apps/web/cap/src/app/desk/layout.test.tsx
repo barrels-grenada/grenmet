@@ -34,6 +34,13 @@ describe("desk navigation touch targets", () => {
     expect(nav.classList.contains("min-w-0")).toBe(true);
   });
 
+  it("gives the desk title link a 44px target", async () => {
+    gate.getDeskGate.mockResolvedValue(staffGate());
+    render(await DeskLayout({ children: null }));
+    const title = screen.getByRole("link", { name: "GMS warning desk" });
+    expect(title.classList.contains("min-h-11")).toBe(true);
+  });
+
   it("gives the Log out button a 44px target", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate());
     render(await DeskLayout({ children: null }));

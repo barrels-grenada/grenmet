@@ -72,7 +72,7 @@ export function AddStaff({
         </label>
         <p className="text-muted-foreground text-sm">
           The person gets the staff role and an email. Other roles are granted
-          in the GAA staff portal for now.
+          in GMS Admin for now.
         </p>
         <div>
           <Button disabled={pending} type="submit">

@@ -25,7 +25,7 @@ type AuthAdminUpdateRoleResponses = {
 
 /**
  * `PATCH /api/v1/auth/admin/roles/{role_id}`
- * @description Rename a role or change its description. Superuser with an authenticator only. Audited as role_update.
+ * @description Rename a role or change its description. Needs auth.roles.update and a recent step-up (a superuser holds it). Audited as role_update.
  * @summary Update a role definition
  */
 export function authAdminUpdateRole<ThrowOnError extends boolean = true>(

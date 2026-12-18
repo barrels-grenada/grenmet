@@ -20,6 +20,14 @@ const blockPattern =
   /\/\* BEGIN BARRELS DESIGN SYSTEM V1 \*\/[\s\S]*?\/\* END BARRELS DESIGN SYSTEM V1 \*\//gu;
 const darkVariantPattern =
   /^\s*@custom-variant\s+dark\s+\([^;]+;\s*(?:\r?\n)?/gmu;
+// A target may keep its own device-following dark variant (#3193: docs has no
+// theme boot, so `.dark` is never set). Any `@custom-variant dark` that is not
+// the class-based default is kept, and the block's class-based one is dropped
+// for that target so the two never compete.
+const localDarkVariantPattern =
+  /^[ \t]*@custom-variant\s+dark\s+\(\s*@media[^;]+;[ \t]*$/mu;
+const blockDarkVariantPattern =
+  /^[ \t]*@custom-variant\s+dark\s+\([^;]+;[ \t]*\r?\n?/mu;
 const gmDeclarationPattern = /^\s*--gm-[a-z0-9-]+\s*:/imu;
 
 // Hoisted regex literal (useTopLevelRegex). `@source` is included so the
@@ -59,7 +67,19 @@ function stripGeneratedBlock(text) {
 // freestanding `.dark { }` CSS rule blocks — those require manual removal and
 // are flagged by the audit script's darkMode category (design-system:audit).
 function stripLocalDarkVariant(text) {
-  return text.replace(darkVariantPattern, "");
+  return text.replace(darkVariantPattern, (match) =>
+    localDarkVariantPattern.test(match) ? match : ""
+  );
+}
+
+function hasLocalDarkVariant(text) {
+  return localDarkVariantPattern.test(text.replace(blockPattern, ""));
+}
+
+function blockFor(text, block) {
+  return hasLocalDarkVariant(text)
+    ? block.replace(blockDarkVariantPattern, "")
+    : block;
 }
 
 function insertAfterTailwindDirectives(text, block) {
@@ -107,7 +127,10 @@ function insertAfterTailwindDirectives(text, block) {
 function syncContent(text, block) {
   const withoutGeneratedBlock = stripGeneratedBlock(text);
   const withoutLocalDarkVariant = stripLocalDarkVariant(withoutGeneratedBlock);
-  return insertAfterTailwindDirectives(withoutLocalDarkVariant, block);
+  return insertAfterTailwindDirectives(
+    withoutLocalDarkVariant,
+    blockFor(withoutLocalDarkVariant, block)
+  );
 }
 
 function validateContent(text, block) {
@@ -117,7 +140,7 @@ function validateContent(text, block) {
     return `expected one generated design-system block, found ${matches.length}`;
   }
 
-  if (normalize(matches[0]) !== normalize(block)) {
+  if (normalize(matches[0]) !== normalize(blockFor(text, block))) {
     return "generated design-system block is not in sync with @barrelsgd/ui";
   }
 

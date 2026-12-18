@@ -651,12 +651,13 @@ const PRODUCTION_ALLOWLIST = [
   "www", "auth", "account", "admin", "api", "bookings", "events", "signal",
   "elections", "commit", "scan", "gms", "weather", "cap", "gmsdash", "cms",
   "docs", "mbia", "babydoll", "adminer", "shop", "bus", "mail", "shopkeeper",
-  "salesbus",
+  "salesbus", "janitor",
 ];
 const STAGING_ALLOWLIST = [
   "auth", "account", "admin", "api", "bookings", "events", "signal", "gms",
   "weather", "cap", "gmsdash", "cms", "docs", "mbia", "scan", "adminer",
-  "shop", "bus", "mail", "shopkeeper", "salesbus", "janitor",
+  "shop", "bus", "mail", "shopkeeper", "salesbus", "janitor", "games",
+  "surface", "wis2box", "barrels", "commit", "elections",
 ];
 const HOST_IN_BRACES = /"([a-z0-9.-]+)"/gu;
 const NO_WRITE = "CALLS \n";
@@ -704,7 +705,7 @@ test("redirect rules: babydoll, then www, then the unknown-hosts catch-all, in t
   );
 });
 
-test("the unknown-hosts allowlist is generated from the one host list: 25 production, 22 staging, janitor on staging only", () => {
+test("the unknown-hosts allowlist is generated from the one host list: 26 production, 28 staging, janitor on both", () => {
   const unknown = redirectRules()[2].expression;
   const inBraces = unknown.slice(unknown.indexOf("not http.host in {"));
   const hosts = [...inBraces.matchAll(HOST_IN_BRACES)].map((match) => match[1]);
@@ -713,9 +714,9 @@ test("the unknown-hosts allowlist is generated from the one host list: 25 produc
     ...STAGING_ALLOWLIST.map((name) => `${name}.staging.barrels.gd`),
   ];
   assert.deepEqual([...hosts].sort(), [...expected].sort());
-  assert.equal(new Set(hosts).size, 47);
+  assert.equal(new Set(hosts).size, 54);
   assert.ok(hosts.includes("janitor.staging.barrels.gd"));
-  assert.equal(hosts.includes("janitor.barrels.gd"), false);
+  assert.ok(hosts.includes("janitor.barrels.gd"));
   for (const gone of ["status", "hr", "developers"]) {
     assert.equal(hosts.includes(`${gone}.barrels.gd`), false, gone);
     assert.equal(hosts.includes(`${gone}.staging.barrels.gd`), false, gone);
@@ -781,6 +782,19 @@ test("a plan from a saved zone needs no token and can never write", () => {
   assert.equal(live.status, 0, live.stderr);
   assert.ok(live.stdout.includes("CALLS GET\n"));
   assert.equal(live.stdout.includes(NO_WRITE), false);
+});
+
+test("account is covered by the never-cache rules in both environments (#2941: staging missed account)", () => {
+  for (const [environment, domain] of [
+    ["staging", "staging.barrels.gd"],
+    ["production", "barrels.gd"],
+  ]) {
+    const rules = cacheRules(environment);
+    for (const suffix of ["default-no-cache", "never-cache-private"]) {
+      const rule = rules.find((item) => item.ref.endsWith(`-${suffix}`));
+      assert.ok(rule.expression.includes(`"account.${domain}"`), `${suffix} ${environment}`);
+    }
+  }
 });
 
 test("/sw.js is never cached on the phone-app hosts, in both environments", () => {
@@ -872,6 +886,6 @@ test("an empty --live-file is refused, with or without --apply, and never reache
 test("the hosts file names the test that keeps it and the docs agreeing", () => {
   const comment = JSON.parse(readFileSync("scripts/production/cloudflare-hosts.json", "utf8"))._comment;
   assert.ok(comment.includes("cloudflare-proxy.test.mjs"));
-  // The allowlist test above pins the 47 hosts; changing the list means changing it and docs/deployment.md together.
+  // The allowlist test above pins the 48 hosts; changing the list means changing it and docs/deployment.md together.
   assert.ok(comment.includes("pins"));
 });

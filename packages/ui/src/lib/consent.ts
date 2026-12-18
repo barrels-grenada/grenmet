@@ -220,3 +220,76 @@ export function effectiveConsent(
 ): ConsentChoice | null {
   return signalled ? "declined" : saved;
 }
+
+/** What a choice covers. One Accept or Decline answers all three. */
+export const CONSENT_PURPOSES = [
+  "analytics",
+  "marketing",
+  "personalisation",
+] as const;
+export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
+
+/** Cloudflare `CF-IPCountry` codes where the popup starts denied: the EU and the UK. */
+export const OPT_IN_COUNTRIES: ReadonlySet<string> = new Set([
+  "AT",
+  "BE",
+  "BG",
+  "HR",
+  "CY",
+  "CZ",
+  "DK",
+  "EE",
+  "FI",
+  "FR",
+  "DE",
+  "GR",
+  "HU",
+  "IE",
+  "IT",
+  "LV",
+  "LT",
+  "LU",
+  "MT",
+  "NL",
+  "PL",
+  "PT",
+  "RO",
+  "SK",
+  "SI",
+  "ES",
+  "SE",
+  "GB",
+]);
+
+const COUNTRY_CODE = /^[A-Z]{2}$/u;
+
+/**
+ * What applies before the person chooses: Accept outside the EU and UK, Decline
+ * inside them. A missing or unreadable country (no Cloudflare header, `XX`,
+ * `T1`) is treated as inside: when we cannot tell, we do not track.
+ */
+export function defaultConsentForCountry(
+  country: string | null | undefined
+): ConsentChoice {
+  const code = (country ?? "").trim().toUpperCase();
+  if (!COUNTRY_CODE.test(code) || code === "XX" || code === "T1")
+    return "declined";
+  return OPT_IN_COUNTRIES.has(code) ? "declined" : "accepted";
+}
+
+/** Every purpose follows the one choice. */
+export function purposeAllowed(
+  _purpose: ConsentPurpose,
+  choice: ConsentChoice | null
+): boolean {
+  return choice === "accepted";
+}
+
+/**
+ * Cookieless counting (no cookie, no identifier, no IP stored) runs whatever
+ * the choice and whatever the browser signal. Only identified linking and GA4
+ * cookies follow the choice.
+ */
+export function cookielessCountingAllowed(): true {
+  return true;
+}

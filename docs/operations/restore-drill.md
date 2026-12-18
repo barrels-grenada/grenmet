@@ -89,8 +89,20 @@ Old plaintext archives (`wis2box-auth`, `mosquitto-config`, `grafana` and the re
 2026-12-11) stay in the bucket for up to 30 days. They may hold credentials: the owner should
 delete those batches or let the 30-day rule rotate them out.
 
-Known gap: Elasticsearch snapshots and MinIO object copies in the weather batch are still
-uploaded unencrypted (weather data, not credentials). A follow-up issue covers them.
+The same old plaintext batches can sit under `staging/weather/`, `staging/objects/` and `staging/sutron/`
+(same 30-day rule), so check the staging prefixes as well as `production/`.
+
+Since #3678 the weather batch's Elasticsearch snapshot and MinIO object copies are also
+archived and encrypted (`elasticsearch.tar.gz.age`, `minio.tar.gz.age`). Decrypt, then untar:
+
+```bash
+age -d -i ~/path/to/age-key.txt -o minio.tar.gz restored-batch/minio.tar.gz.age && tar -xzf minio.tar.gz
+```
+
+An environment with no MinIO objects ships an empty `minio.tar.gz.age`, so the file is always present.
+
+Weather batches from before this change hold plaintext `elasticsearch/` and `minio/`
+trees and fail the freshness check until the next backup runs; they expire after 30 days.
 
 Rotating the key: add the new recipient line to `infra/backups/age-recipients.txt`
 (age encrypts to every line), keep the old key until the last backup made only for it has

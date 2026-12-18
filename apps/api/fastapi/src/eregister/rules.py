@@ -18,6 +18,18 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from . import derive, hourly, metar
+from .code_tables import (
+    FOUR_DIGIT_GROUP as FOUR_DIGIT_GROUP,
+)
+from .code_tables import (
+    THREE_DIGIT_GROUP as THREE_DIGIT_GROUP,
+)
+from .code_tables import (
+    TWO_DIGIT_GROUP as TWO_DIGIT_GROUP,
+)
+from .code_tables import (
+    layer_height_metres as layer_height_metres,
+)
 from .schemas import SynopDecoded, SynopValidationIssue, SynopWorkbook
 
 Severity = Literal["error", "warning"]
@@ -45,13 +57,6 @@ CUMULONIMBUS = 9
 MAX_NON_CB_LAYERS = 3
 MAX_LAYERS = 4
 LAYERS = (1, 2, 3, 4)
-# Group 8NsChshs height code: 00..50 are 30 m steps, 56..80 are 300 m steps (WMO Code table 1677).
-LAYER_HEIGHT_30M_MAX = 50
-LAYER_HEIGHT_300M_MIN = 56
-LAYER_HEIGHT_300M_MAX = 80
-# 81..88: 10 500 m upward in 1500 m steps; 89 is above 21 000 m (lower bound used).
-LAYER_HEIGHT_1500M_MIN = 81
-LAYER_HEIGHT_1500M_MAX = 89
 UNUSED_HEIGHT_CODES = range(51, 56)
 PRECIP_TRACE = 990
 RAIN_24H_TRACE = 9999
@@ -91,10 +96,6 @@ THREE_HOURLY_REPORTS = (3, 9, 15, 21)
 # 12.4.10.1: the first reported layer any amount (index 0), the second (index 1) three
 # oktas or more, the third (index 2) five or more.
 LAYER_MINIMUM_OKTAS = {1: 3, 2: 5}
-# Fixed digit widths of keyed groups: ff/dd/hh, TTT/fff/ppp, snTTT/PPPP/RRRR.
-TWO_DIGIT_GROUP = 2
-THREE_DIGIT_GROUP = 3
-FOUR_DIGIT_GROUP = 4
 MAX_PERCENT = 100
 STATION_ID_DIGITS = 5
 SYNOP_NOON_HOUR = 12
@@ -335,16 +336,6 @@ def _visibility_metres(code: int) -> float:
     if code == VISIBILITY_OVER_70KM_CODE:
         return VISIBILITY_OVER_70KM_M
     return VISIBILITY_90_99[code - 90]
-
-
-def layer_height_metres(code: int) -> float | None:
-    if code <= LAYER_HEIGHT_30M_MAX:
-        return code * 30
-    if LAYER_HEIGHT_300M_MIN <= code <= LAYER_HEIGHT_300M_MAX:
-        return (code - 50) * 300
-    if LAYER_HEIGHT_1500M_MIN <= code <= LAYER_HEIGHT_1500M_MAX:
-        return 10500 + (min(code, 88) - 81) * 1500
-    return None
 
 
 def _to_int(value: str) -> int | None:
@@ -1452,7 +1443,25 @@ def validate_synop(
     *,
     recompute: bool = True,
 ) -> tuple[list[SynopValidationIssue], SynopDecoded]:
-    """Check a workbook and decode it to SI values.
+    """Check a workbook and decode it to SI values (see ``validate_synop_expected``)."""
+    issues, decoded, _ = validate_synop_expected(
+        workbook, amounts, history, limits, recompute=recompute
+    )
+    return issues, decoded
+
+
+def validate_synop_expected(
+    workbook: SynopWorkbook,
+    amounts: derive.PressureSettings | None = None,
+    history: Mapping[int, SynopWorkbook] | None = None,
+    limits: hourly.HourlyLimits | None = None,
+    *,
+    recompute: bool = True,
+) -> tuple[list[SynopValidationIssue], SynopDecoded, metar.Expected | None]:
+    """Check a workbook, decode it to SI values and give the METAR it implies.
+
+    The third value is ``metar.expected`` computed once, for the caller to pass on to
+    ``metar.text``; it is None for a NIL report.
 
     ``history`` maps hours-before (1 and 3) to the saved observation of that hour; when
     given, the hour-to-hour warnings of ``hourly`` are added (``limits`` overrides the
@@ -1578,9 +1587,10 @@ def validate_synop(
                 history.get(1),
             )
         )
-    if not is_nil:
-        c.issues.extend(metar.compare(workbook, decoded))
-    return c.issues, decoded
+    want = None if is_nil else metar.expected(workbook, decoded)
+    if want is not None:
+        c.issues.extend(metar.compare(workbook, decoded, want))
+    return c.issues, decoded, want
 
 
 def check_observation_time(

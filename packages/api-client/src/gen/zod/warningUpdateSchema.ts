@@ -54,6 +54,7 @@ export const warningUpdateSchema = z.object({
     .optional(),
   /**
    * Runway
+   * Runway designator such as 10, 28L or 10/28; stored upper case
    */
   runway: z.union([z.string().min(1).max(10), z.null().nullable()]).optional(),
   /**

@@ -28,9 +28,8 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
     so the person can end this phone's Barrels account session; `shopkeeper.fresh-sign-in`
     (a not-secret flag in `localStorage`) makes the next sign-in send `prompt=login` until a
     sign-in lands, which is the offline fallback.
-  - **Session length:** the API ends a Shop Keeper session 24 hours after sign-in at
-    the latest and after 4 hours unused (`max_session_hours`, `max_idle_minutes` in
-    `src/auth/apps.py`; owner decision on #3630, ADR-0086).
+  - **Session length:** no cap of its own: the everyday rule applies (30 days, 14 days
+    idle; owner decision 15 Dec 2026, #3757, ADR-0086).
 - **Businesses** (`src/components/business-picker.tsx`): `GET /api/v1/commerce/me/organisations`
   (the person's own memberships, with role). The chosen business id is kept in
   `localStorage` under `shopkeeper.business` and reopens on a reload.

@@ -1,12 +1,20 @@
 import type { Metadata } from "next";
-import { RolesManager } from "@/components/roles/roles-manager";
+import { headers } from "next/headers";
+import { GovernancePage } from "@/components/roles/governance-page";
+import { adminConsoleHref } from "@/lib/admin-console-link";
 
 export const metadata: Metadata = {
-  title: "Roles",
+  title: "Governance",
   description:
-    "Manage access roles and the staff assigned to them for the Grenada Meteorological Service",
+    "Organisation, workflow and permission-set settings; roles and access reviews moved to the Barrels admin console",
 };
 
-export default function RolesPage() {
-  return <RolesManager />;
+export default async function RolesPage() {
+  const host = (await headers()).get("host");
+  return (
+    <GovernancePage
+      accessReviewsHref={adminConsoleHref(host, "/access-reviews")}
+      rolesHref={adminConsoleHref(host, "/roles")}
+    />
+  );
 }

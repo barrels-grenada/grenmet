@@ -48,7 +48,7 @@ function problem(status: number) {
 describe("loadPayPeriods", () => {
   it("reads the organisation's periods with the bearer token", async () => {
     const load = await loadPayPeriods("tok-1", ORG_ID);
-    expect(load).toEqual({ ok: true, periods: [] });
+    expect(load).toEqual({ ok: true, periods: [], total: 0 });
     expect(seen[0]?.headers.get("authorization")).toBe("Bearer tok-1");
     expect(
       new URL(seen[0]?.url ?? "").searchParams.get("organisation_id")

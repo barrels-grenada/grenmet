@@ -75,6 +75,33 @@ DOMAIN = Domain(
             "auth.roles.read",
             "List the roles you may assign in the organisation you administer (never roles above your own access)",
         ),
+        # Role definitions (#3424 B3): were superuser-only with step-up. A superuser holds
+        # every global key; granted to nobody by default.
+        PermissionDef(
+            "auth.roles.create",
+            "Create a role definition in the admin console (needs two-step sign-in and a fresh step-up)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "auth.roles.update",
+            "Rename or re-describe a role definition in the admin console (needs two-step sign-in and a fresh step-up)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "auth.roles.delete",
+            "Delete an unused role definition in the admin console (needs two-step sign-in and a fresh step-up)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "auth.access_reviews.decide",
+            "Retain or revoke a staff role assignment in an access review (needs two-step sign-in; revoking also needs a fresh step-up)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "auth.permissions.create",
+            "Define a new permission key in the admin console (needs two-step sign-in and a fresh step-up)",
+            risk="elevated",
+        ),
         # Date of birth (ADR-0085 s5, #3425): global keys, one action each.
         PermissionDef(
             "user.date_of_birth.read",
@@ -114,9 +141,31 @@ DOMAIN = Domain(
             "Revoke an organisation's API key in the admin console; needs two-step sign-in",
             risk="elevated",
         ),
+        # On-site push agents (#1314): one key per action, held by superusers only
+        # until a console role is chosen.
+        PermissionDef(
+            "organisations.push_agents.pair",
+            "Make a one-time pairing code that connects an on-site push agent to an organisation; needs two-step sign-in and a fresh step-up",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "organisations.push_agents.read",
+            "See every organisation's paired on-site push agents and their last heartbeat (never the device token)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "organisations.push_agents.revoke",
+            "Revoke an on-site push agent so its device token stops working at once; needs two-step sign-in and a fresh step-up",
+            risk="elevated",
+        ),
         PermissionDef(
             "organisations.platform.read",
             "See every organisation, its members and apps in the admin console",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "organisations.people_report.read",
+            "Read the people report: per organisation counts and account ids of memberships, employment, contacts and legacy role assignments (never names or emails)",
             risk="elevated",
         ),
         PermissionDef(
@@ -182,7 +231,7 @@ DOMAIN = Domain(
         ),
         PermissionDef("app.signal.access", "Sign in to Grenada Signal"),
         PermissionDef("app.docs.access", "Sign in to GMS Documentation"),
-        PermissionDef("app.gmsdash.access", "Sign in to the GMS Dashboard"),
+        PermissionDef("app.gmsdash.access", "Sign in to GMS Pro"),
         PermissionDef("app.account.access", "Sign in to your Barrels account"),
     ),
 )

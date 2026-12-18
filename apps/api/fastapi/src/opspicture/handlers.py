@@ -25,6 +25,7 @@ INCIDENTS = "incidents"
 _INCIDENT_STEPS = {
     "incidents.incident_opened": True,
     "incidents.incident_closed": False,
+    "incidents.incident_reopened": True,
 }
 #: Step suffix to whether the warning is active afterwards. ``amended`` (#3492) also
 #: ends the superseded item (``supersedes_id``), see ``on_aviationmet_warning``.
@@ -126,8 +127,11 @@ async def on_aviationmet_warning(
 
 
 async def on_incident(session: AsyncSession, event: IntegrationEvent) -> None:
-    """Keep the incidents section: an opening adds the item, a closing ends it.
-    A closing that arrives first stays closed. Anything else is ignored."""
+    """Keep the incidents section: an opening adds the item, a closing ends it, a
+    reopening brings it back. The newest step by event time wins, so a step that
+    arrives late (a closing before its opening, an opening after a later closing)
+    never undoes a newer one; the item's time is that of the step applied.
+    Anything else is ignored."""
     active = _INCIDENT_STEPS.get(event.name)
     data = event.data.model_dump()
     organisation_id = event.organisation_id
@@ -156,30 +160,39 @@ async def on_incident(session: AsyncSession, event: IntegrationEvent) -> None:
         active=active,
         updated_at=now,
     )
-    if active:
-        # An opening never reopens an item a closing already ended.
-        statement = statement.on_conflict_do_nothing(index_elements=_KEY)
-    else:
-        statement = statement.on_conflict_do_update(
-            index_elements=_KEY, set_={"active": False, "updated_at": now}
-        )
+    statement = statement.on_conflict_do_update(
+        index_elements=_KEY,
+        set_={
+            "title": statement.excluded.title,
+            "severity": statement.excluded.severity,
+            "occurred_at": statement.excluded.occurred_at,
+            "active": active,
+            "updated_at": now,
+        },
+        where=PictureItem.occurred_at <= statement.excluded.occurred_at,
+    )
     await session.execute(statement)
 
 
 OPSLOG = "opslog"
 OPSLOG_ENTRY_POSTED = "opslog.entry_posted"
+OPSLOG_ENTRY_UPDATED = "opslog.entry_updated"
 
 
 async def on_opslog_entry(session: AsyncSession, event: IntegrationEvent) -> None:
-    """Keep the ops log section: a posted entry adds an item titled with its text
-    (cut to the picture limit). A private entry, another event, or one with no
-    organisation is ignored. A repeat changes nothing."""
+    """Keep the ops log section. A posted entry adds an item titled with its text
+    (cut to the picture limit); a repeat changes nothing. An update (#4220)
+    replaces the text, the newest event winning, and a private one ends the item
+    so it is no longer shown. A private post, another event, or one with no
+    organisation is ignored."""
     data = event.data.model_dump()
     entry_id = data.get("entry_id")
     organisation_id = event.organisation_id
+    updated = event.name == OPSLOG_ENTRY_UPDATED
+    private = bool(data.get("private"))
     if (
-        event.name != OPSLOG_ENTRY_POSTED
-        or data.get("private")
+        event.name not in (OPSLOG_ENTRY_POSTED, OPSLOG_ENTRY_UPDATED)
+        or (private and not updated)
         or not organisation_id
         or not entry_id
     ):
@@ -188,19 +201,30 @@ async def on_opslog_entry(session: AsyncSession, event: IntegrationEvent) -> Non
             extra={"area": "opspicture"},
         )
         return
-    statement = (
-        pg_insert(PictureItem)
-        .values(
-            organisation_id=organisation_id,
-            section=OPSLOG,
-            source_id=str(entry_id),
-            title=str(data.get("text", ""))[:200],
-            severity="info",
-            occurred_at=_naive(event.occurred_at),
-            valid_until=None,
-            active=True,
-            updated_at=utc_now(),
-        )
-        .on_conflict_do_nothing(index_elements=_KEY)
+    now = utc_now()
+    statement = pg_insert(PictureItem).values(
+        organisation_id=organisation_id,
+        section=OPSLOG,
+        source_id=str(entry_id),
+        title="" if private else str(data.get("text", ""))[:200],
+        severity="info",
+        occurred_at=_naive(event.occurred_at),
+        valid_until=None,
+        active=not private,
+        updated_at=now,
     )
-    await session.execute(statement)
+    if not updated:
+        await session.execute(statement.on_conflict_do_nothing(index_elements=_KEY))
+        return
+    await session.execute(
+        statement.on_conflict_do_update(
+            index_elements=_KEY,
+            set_={
+                "title": statement.excluded.title,
+                "active": statement.excluded.active,
+                "occurred_at": statement.excluded.occurred_at,
+                "updated_at": now,
+            },
+            where=PictureItem.occurred_at <= statement.excluded.occurred_at,
+        )
+    )

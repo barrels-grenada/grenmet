@@ -7,7 +7,7 @@ processes it. Module notes and what is not built yet: `__init__.py`.
 ## Owners and scope
 
 - Product module, tier `high`, schema `aviationmet`, entitlement `aviationmet`.
-- Routes in the `org` zone only (`/aviationmet/org/warnings`; `/aviationmet/org/access/me` lists the caller's own `aviationmet.*` keys for the desk), each behind one
+- Routes in the `org` zone only, with one documented exception (GMS Pro, below) (`/aviationmet/org/warnings`; `/aviationmet/org/access/me` lists the caller's own `aviationmet.*` keys for the desk), each behind one
   `aviationmet.warnings.*` organisation key declared in `register.py`. No
   superuser bypass, no API keys: the product is in `entitlements.NO_API_KEY_PRODUCTS`.
 - Cooperates by eight integration events (`aviationmet.{aerodrome,wind_shear}_warning_{issued,cancelled,expired,amended}`,
@@ -31,7 +31,7 @@ processes it. Module notes and what is not built yet: `__init__.py`.
 - **Amendment** (`POST .../amend`, key `aviationmet.warnings.amend`, held by every
   bundle that holds issue; a test enforces it): only an issued warning that has not
   ended; it creates a draft copy (`supersedes_id`) owned by the caller, one open
-  amendment per warning (409; a partial unique index backs it), kind and aerodrome fixed.
+  amendment per warning (409; a partial unique index backs it), kind and aerodrome fixed; its `valid_from` is the later of the original's and now (the end is kept), so it never starts in the past.
   Check and issue are unchanged (two-person rule). Issuing it locks the amendment, then
   the old warning, marks the old `superseded` and publishes `…_amended` (key
   `<new id>:amend`, `supersedes_id` in the payload) instead of `…_issued`; if the old
@@ -52,8 +52,42 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   and its foreign keys restrict. Test cleanup lifts the trigger in `tests/conftest.py`.
 - **Free text** (`remarks`, `runway`, the cancel reason) is limited to the AFTN character set (no `=`,
   no line breaks, no `NNNN` or `ZCZC`); it flows into the text sent.
+- **Briefing record and SIGMET coordination log** (#4103, `briefing_router.py`,
+  `service_briefing.py`; keys `aviationmet.briefings.{read,write}` and
+  `aviationmet.sigmet_log.{read,write}`): add and read only. Each row is insert
+  only, kept two years (`retain_until`, 731 days after the event); triggers refuse
+  UPDATE, and DELETE until `retain_until`. The event time may not be in the future.
+  `recipient_name` is personal data GMS owns (ADR-0033).
+
+## TAF lifecycle (#4101)
+
+- Table `taf` (`Taf`), one row per message: `TAF`, `AMD` (draft copy with `supersedes_id`
+  and a required `reason`) or `CNL` (born issued, `supersedes_id` names the TAF it withdraws).
+  Routes `/aviationmet/org/tafs` in `taf_router.py`; logic in `service_taf.py`; text in
+  `rendering_taf.py`; bodies in `schemas_taf.py` (structured base and change groups; drafts 6 to 30 h).
+- Keys `aviationmet.tafs.{read,write,check,issue,amend,cancel}`. Same two-person rule as
+  warnings (`transitions.py` `*_taf`; DB refuses `issued_by = checked_by`). Every bundle holding
+  `tafs.issue` also holds `amend` and `cancel`; a bundle holding `check` never holds `issue`
+  (a test enforces both).
+- **Routine validity** (`taf_schedule.py`, owner 16 Dec): the check refuses a TAF that is not valid
+  for exactly 24 h from 00, 06, 12 or 18Z (issue times 22, 04, 10, 16Z, two hours before). An AMD
+  keeps the original's validity end and never starts before it (it starts mid-period, so the start
+  rule does not apply). `GET /aviationmet/org/tafs/next-window` gives the next issue time and validity.
+- Issue records `issued_at` and `lead_time_minutes` (valid start minus issue; negative when late).
+  Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
+  and archives the CNL row. No expiry job, no integration events, no IWXXM yet.
+
+## GMS Pro read (slice 2, owner decision 16 Dec)
+
+- `GET /aviationmet/gmspro/tafs/latest` (`gmspro_router.py`; no zone segment, like the `/models` routes): the only non-`org` route.
+  Gate is `gmspro_access.GmsProReader` (restates the models-guidance rule; ADR-0077 forbids the import) (entitled `gmsdash` organisation
+  member, or GMS staff with `gmsdash.guidance.view`); no `aviationmet.*` key.
+- Returns ISSUED TAFs only: status `issued`, type `TAF` or `AMD` (never CNL, draft, checked,
+  cancelled, superseded, discarded), the current one per aerodrome (valid_to in the future; a newer CNL hides the aerodrome), from the one organisation named by
+  `AVIATIONMET_ISSUER_ORGANISATION_ID` (default `gaa`; empty returns nothing, never another tenant's TAFs). Body `GmsProTaf` carries no user ids or notes; keep it narrow.
+  Warnings, briefings and METAR are not exposed.
 
 ## Tests
 
-`tests/aviationmet/` (transitions, rendering, routes, validity), the cross-tenant
+`tests/aviationmet/` (`test_taf.py`, `test_gmspro_tafs.py`, transitions, rendering, routes, validity), the cross-tenant
 matrix, the state-machine inventory row, `tests/organisations/test_api_keys.py`.

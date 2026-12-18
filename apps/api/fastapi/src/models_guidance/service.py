@@ -256,7 +256,7 @@ async def create_access_request(
     session.add(request)
     await session.flush()
     logger.info(
-        "GMS Dashboard access requested",
+        "GMS Pro access requested",
         extra={"organisation_id": organisation.id, "request_id": str(request.id)},
     )
     return _request_public(request, organisation.name)
@@ -307,7 +307,7 @@ async def decide_access_request(
     await session.flush()
     organisation = await session.get(PlatformOrganisation, request.organisation_id)
     logger.info(
-        "GMS Dashboard access request decided",
+        "GMS Pro access request decided",
         extra={"request_id": str(request.id), "decision": decision.value},
     )
     return _request_public(request, organisation.name if organisation else "")

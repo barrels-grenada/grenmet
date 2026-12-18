@@ -27,8 +27,18 @@ from src.notifications.config import notification_settings
 from src.notifications.models import OutboundEmail, OutboundEmailStatus
 from src.utils.datetime import utc_now
 
-from . import bufr, encode, encodings, entries, gate, rules, stations, transitions
+from . import (
+    corrections,
+    encodings,
+    entries,
+    gate,
+    missing_hours,
+    rules,
+    stations,
+    transitions,
+)
 from .config import eregister_settings, wis2box_settings
+from .encoders import bufr, encode
 from .models import (
     STATUS_FAILED,
     STATUS_QUEUED,
@@ -58,10 +68,19 @@ class SendableObservation:
         row: dict[str, Any],
         workbook: SynopWorkbook,
         decoded: SynopDecoded,
+        correction_sequence: int = 0,
     ) -> None:
         self.row = row
         self.workbook = workbook
         self.decoded = decoded
+        # How many earlier rows this one replaces: 0 for an original, 1 for the
+        # first correction (CCA), 2 for the next (CCB).
+        self.correction_sequence = correction_sequence
+
+    @property
+    def correction_indicator(self) -> str | None:
+        """The BBB indicator of a corrected bulletin (CCA, CCB, ...), if any."""
+        return corrections.bbb_indicator(self.correction_sequence)
 
     @property
     def observed_at(self) -> datetime:
@@ -103,7 +122,12 @@ async def load_sendable(
     workbook = encode.workbook_from_body(data["body"] or {})
     _, decoded = rules.validate_synop(workbook, recompute=False)
     await _require_bufr(session, data)
-    return SendableObservation(data, workbook, decoded)
+    sequence = (
+        len(await gate.ancestors(session, observation_id))
+        if data.get("supersedes_id")
+        else 0
+    )
+    return SendableObservation(data, workbook, decoded, sequence)
 
 
 async def _require_bufr(session: AsyncSession, data: dict[str, Any]) -> None:
@@ -151,7 +175,7 @@ async def encode_bufr_now(
         return failed
     return await encodings.run_encoder(
         "BUFR",
-        bufr.record_for_row,
+        encodings.bufr_record_for_row,
         failed,
         body=data["body"] or {},
         station=station,
@@ -210,6 +234,7 @@ def _to_read(row: ERegisterSend) -> ObservationSend:
         queued_at=row.created_at,
         sent_at=row.sent_at,
         is_correction=bool(row.detail.get("correction")),
+        correction_indicator=row.detail.get("correction_indicator"),
     )
 
 
@@ -222,11 +247,13 @@ def email_content(item: SendableObservation, tac: str) -> tuple[str, str]:
     correction = bool(item.row.get("supersedes_id"))
     observed = item.observed_at.astimezone(UTC)
     subject = (
-        f"{'CORRECTION ' if correction else ''}SYNOP {item.station_id} "
-        f"{observed:%d %b %Y %H%M}Z"
+        f"{corrections.COR_MODIFIER + ' ' if correction else ''}SYNOP "
+        f"{item.station_id} {observed:%d %b %Y %H%M}Z"
     )
-    # CCA marks a corrected report in the bulletin header (WMO-No. 386).
-    tac = f"CCA\n{tac}" if correction else tac
+    # The BBB indicator (CCA, CCB, ...) marks a corrected report in the bulletin
+    # heading (WMO-No. 386).
+    indicator = item.correction_indicator if correction else None
+    tac = f"{indicator}\n{tac}" if indicator else tac
     decoded = item.decoded
     wind = (
         "-"
@@ -301,6 +328,7 @@ async def queue_email(
         detail={
             "email_ids": [str(mail.id) for mail in outbox],
             "correction": bool(item.row.get("supersedes_id")),
+            "correction_indicator": item.correction_indicator,
         },
         created_by=user.id,
     )
@@ -506,7 +534,15 @@ async def queue_wis2(
             )
         raise
     observed = item.observed_at.astimezone(UTC)
-    row = encode.wis2_row(item.workbook, item.decoded, observed, wis2box_settings)
+    # The correction count is also the BUFR update sequence number, so a corrected
+    # file differs from the original even when its values match.
+    row = encode.wis2_row(
+        item.workbook,
+        item.decoded,
+        observed,
+        wis2box_settings,
+        update_sequence=item.correction_sequence if correction else 0,
+    )
     filename = encode.wis2_filename(wis2box_settings, observed)
     key = f"{wis2box_settings.WIS2BOX_TOPIC_HIERARCHY.strip('/')}/{filename}"
     log = ERegisterSend(
@@ -519,9 +555,11 @@ async def queue_wis2(
             "key": key,
             "filename": filename,
             "content": encode.wis2_csv(row),
-            # The Surface-RA-IV-100 CSV has no correction column (see the
-            # conformance doc), so the flag lives here and in the email only.
+            # The CSV carries the correction count as update_sequence_number
+            # (BUFR Section 1); the COR flag and BBB indicator also live here
+            # and in the email.
             "correction": correction,
+            "correction_indicator": item.correction_indicator if correction else None,
         },
         created_by=user.id,
     )
@@ -604,6 +642,7 @@ async def dispatch_after_acceptance(
     Best effort: a hand-off that is refused (hour owned by the automatic source,
     WIS2 or recipients not configured) never undoes the acceptance. It is recorded
     as a failed send with the reason, so the send history explains why nothing went.
+    An hour older than the 31-day window is never sent to WIS2 (refused by policy).
     """
     # A refused hand-off rolls the session back, which expires the user object; keep
     # the id so the failed-send record and the next hand-off do not touch it.
@@ -613,6 +652,9 @@ async def dispatch_after_acceptance(
         try:
             item = await load_sendable(register, observation_id, require_accepted=True)
             if target == TARGET_WIS2:
+                # An hour past the 31-day window is not published (#4291): skip and
+                # record it, as the recover and publish routes refuse it.
+                missing_hours.require_within_window(item.observed_at)
                 await queue_wis2(
                     session=session,
                     register=register,
@@ -646,7 +688,8 @@ async def dispatch_after_acceptance(
                         target,
                         detail,
                         actor_id,
-                        by_policy=isinstance(
+                        by_policy=detail == missing_hours.AGE_REFUSAL
+                        or isinstance(
                             exc, (gate.PublishGateError, SendRefusedByPolicyError)
                         ),
                     )

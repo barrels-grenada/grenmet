@@ -23,7 +23,7 @@ type FeatureListStaleFlagsResponses = {
 
 /**
  * `GET /api/v1/feature-flags/admin/stale`
- * @description Flags past their expires_at or review_by date: the cleanup list. Superuser only.
+ * @description Flags past their expires_at or review_by date: the cleanup list. Superuser holding feature_flags.flags.read.
  * @summary List stale feature flags
  */
 export function featureListStaleFlags<ThrowOnError extends boolean = true>(

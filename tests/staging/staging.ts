@@ -18,6 +18,7 @@ import {
   SLOW_PAINT_DEADLINE_MS,
   scrollsSideways,
 } from "./network-profile";
+import { formatReport, watchContextHealth } from "./page-health";
 import { fillSecret } from "./secret-fill";
 
 /**
@@ -57,15 +58,23 @@ export interface StagingOptions {
    * EVENTS_ACCESS_USE). Off everywhere else, so no other journey carries the token.
    */
   eventsAccess: boolean;
-  /** True only in the journeys that reach the GMS Dashboard. */
-  gmsdashAccess: boolean;
-  /** The Access service token for the GMS Dashboard (#3638); never printed. */
-  gmsdashCloudflareAccess: CloudflareAccessCredentials | undefined;
   /**
    * "slow" throttles the browser to the #2872 baseline (400 ms, 400 kbit/s) and
    * records paint and load times; set per project from NETWORK_PROFILE (#2905).
    */
   networkProfile: NetworkProfileName;
+  /**
+   * HTTP statuses a journey expects the browser to log as "Failed to load
+   * resource" (a spec that asserts a real 404 sets `[404]`). Nothing else is
+   * silenced; the default is none.
+   */
+  pageHealthExpectedStatuses: number[];
+  /**
+   * Opts a spec or describe block out of the page-health check (page-health.ts)
+   * with `test.use({ pageHealthOptOut: "why" })`. The reason is required (an
+   * empty string does not opt out) and is recorded as a test annotation.
+   */
+  pageHealthOptOut: string | undefined;
   /**
    * The Printix rehearsal (#2802): set only when PRINTIX_REHEARSAL=1. The file
    * holds the authenticator secret; never printed.
@@ -112,8 +121,52 @@ function readTimings(page: Page): Promise<PageTimings> {
   });
 }
 
-export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
+export const test = base.extend<
+  StagingOptions & { pageHealth: undefined; slowNetwork: undefined }
+>({
   networkProfile: ["none", { option: true }],
+  pageHealthOptOut: [undefined, { option: true }],
+  pageHealthExpectedStatuses: [[], { option: true }],
+  // Every journey fails on an uncaught page error, a console error, a CSP
+  // violation or a failed or 5xx request to our own hosts (page-health.ts).
+  // The report lists each message and URL; it is also attached to the test.
+  pageHealth: [
+    async (
+      { context, pageHealthOptOut, pageHealthExpectedStatuses },
+      use,
+      testInfo
+    ) => {
+      if (pageHealthOptOut?.trim()) {
+        testInfo.annotations.push({
+          type: "page-health-opt-out",
+          description: pageHealthOptOut,
+        });
+        await use(undefined);
+        return;
+      }
+      const issues = watchContextHealth(context, pageHealthExpectedStatuses);
+      await use(undefined);
+      if (issues.length === 0) {
+        return;
+      }
+      const report = formatReport(issues);
+      // The signed-in project is artifact-free (SIGNED_IN_ARTIFACTS): the
+      // report is redacted, but it is still not attached there.
+      if (testInfo.project.name !== "signed-in") {
+        await testInfo.attach("page-health-report", {
+          body: report,
+          contentType: "text/plain",
+        });
+      }
+      // A test that already failed keeps its own error; the report is attached.
+      if (testInfo.status === testInfo.expectedStatus) {
+        throw new Error(
+          `The page showed ${issues.length} error(s) (page-health.ts):\n${report}`
+        );
+      }
+    },
+    { auto: true },
+  ],
   // Throttles the page and checks the hard faults only (#2905): no sideways
   // scroll, something painted within the deadline. Times are annotations, never
   // a budget. Chromium only (CDP); a no-op when networkProfile is "none".
@@ -156,25 +209,15 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
   basicAuth: [undefined, { option: true }],
   cloudflareAccess: [undefined, { option: true }],
   eventsAccess: [false, { option: true }],
-  gmsdashCloudflareAccess: [undefined, { option: true }],
-  gmsdashAccess: [false, { option: true }],
   // Adds the Access headers to requests for an Access-gated app's origin, and
-  // only in the journeys that opt in (eventsAccess, gmsdashAccess). The request
+  // only in the journeys that opt in (eventsAccess). The request
   // is made with Node's fetch, not a Playwright request, so no Playwright log can
   // hold the headers; see routeAccessRequest for the redirect and error rules.
-  // The GMS Dashboard keeps its Set-Cookie values (the signed-in journey needs
+  // GMS Pro keeps its Set-Cookie values (the signed-in journey needs
   // its session); they are stored on the context, never printed.
   accessHeaders: [
     async (
-      {
-        context,
-        basicAuth,
-        cloudflareAccess,
-        eventsAccess,
-        gmsdashAccess,
-        gmsdashCloudflareAccess,
-        stagingDomain,
-      },
+      { context, basicAuth, cloudflareAccess, eventsAccess, stagingDomain },
       use
     ) => {
       const gated: {
@@ -183,11 +226,6 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
         enabled: boolean;
       }[] = [
         { app: "events", credentials: cloudflareAccess, enabled: eventsAccess },
-        {
-          app: "gmsdash",
-          credentials: gmsdashCloudflareAccess,
-          enabled: gmsdashAccess,
-        },
       ];
       for (const { app, credentials, enabled } of gated) {
         if (
@@ -219,8 +257,7 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
                 domain: stagingDomain,
                 credentials,
                 // The staging basic-auth gate is Traefik's; the Worker has none.
-                basicAuth: app === "events" ? basicAuth : undefined,
-                keepCookies: app === "gmsdash",
+                basicAuth,
               }
             );
             if (decision.kind === "fallback") {

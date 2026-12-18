@@ -1,0 +1,127 @@
+// The shared Barrels header (ADR-0087, ecosystem shell family): logo, wordmark,
+// app grid, then the avatar or a Sign in link. This file is the one place the
+// naming rule and the mark live. It imports nothing, so the static barrels.gd
+// build can load it with Node's type stripping, while the React header
+// (`components/shared-header`) uses the same functions.
+
+export type SharedHeaderBrand =
+  | { readonly kind: "barrels" }
+  | { readonly kind: "account" }
+  | { readonly appName: string; readonly kind: "app" };
+
+export interface HeaderBrandText {
+  /** Shown beside the logo as a small line, or null. */
+  readonly caption: string | null;
+  /** The accessible name of the home link. */
+  readonly label: string;
+  /** The word beside the logo (the lockup already spells "Barrels"). */
+  readonly name: string | null;
+  /** Whether the full "Barrels" lockup is drawn (else the mark only). */
+  readonly showLockup: boolean;
+}
+
+/**
+ * ADR-0087 naming: only barrels.gd and the account say "Barrels" as their own
+ * name; an app shows its own name with a small "from Barrels" line.
+ */
+export function headerBrandText(brand: SharedHeaderBrand): HeaderBrandText {
+  switch (brand.kind) {
+    case "barrels":
+      return { caption: null, label: "Barrels", name: null, showLockup: true };
+    case "account":
+      return {
+        caption: null,
+        label: "Barrels account",
+        name: "account",
+        showLockup: true,
+      };
+    default:
+      return {
+        caption: "from Barrels",
+        label: `${brand.appName}, from Barrels`,
+        name: brand.appName,
+        showLockup: false,
+      };
+  }
+}
+
+/** The Bands mark in a 48 by 48 box: outer bars ink, the middle band blue. */
+export const BRAND_MARK_BARS = [
+  { height: 10, role: "bar", rx: 5, width: 28, x: 10, y: 6 },
+  { height: 10, role: "band", rx: 5, width: 38, x: 5, y: 19 },
+  { height: 10, role: "bar", rx: 5, width: 28, x: 10, y: 32 },
+] as const;
+
+export const SIGN_IN_LABEL = "Sign in";
+
+export interface SharedHeaderAppLink {
+  readonly name: string;
+  readonly url: string;
+}
+
+const ESCAPES: Readonly<Record<string, string>> = {
+  '"': "&quot;",
+  "&": "&amp;",
+  "'": "&#39;",
+  "<": "&lt;",
+  ">": "&gt;",
+};
+const ESCAPABLE = /["&'<>]/gu;
+const escapeHtml = (text: string) =>
+  text.replace(ESCAPABLE, (character) => ESCAPES[character] ?? character);
+
+const GRID_ICON =
+  '<svg aria-hidden="true" class="shared-header-grid-icon" focusable="false" viewBox="0 0 24 24"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z"/></svg>';
+
+function markSvg(): string {
+  const bars = BRAND_MARK_BARS.map(
+    ({ height, role, rx, width, x, y }) =>
+      `<rect class="brand-mark-${role === "band" ? "band" : "bar"}" height="${height}" rx="${rx}" width="${width}" x="${x}" y="${y}"/>`
+  ).join("");
+  return `<svg aria-hidden="true" class="brand-mark" focusable="false" viewBox="0 0 48 48">${bars}</svg>`;
+}
+
+export interface SharedHeaderHtmlOptions {
+  /** Where the app grid links go (live apps with an address). */
+  readonly apps: readonly SharedHeaderAppLink[];
+  readonly brand: SharedHeaderBrand;
+  readonly homeHref: string;
+  /** Extra navigation placed between the brand and the grid, already HTML. */
+  readonly navHtml?: string;
+  readonly signInHref: string;
+}
+
+/**
+ * The same header as plain HTML for static sites (barrels.gd). The grid is a
+ * native `<details>`, so it opens and closes with no script. The signed-out
+ * state only: a static page cannot know who is signed in.
+ */
+export function renderSharedHeaderHtml(
+  options: SharedHeaderHtmlOptions
+): string {
+  const text = headerBrandText(options.brand);
+  const name = text.name
+    ? `<span class="shared-header-name">${escapeHtml(text.name)}</span>`
+    : "";
+  const word = text.showLockup ? '<span class="wordmark">Barrels</span>' : "";
+  const caption = text.caption
+    ? `<span class="shared-header-caption">${escapeHtml(text.caption)}</span>`
+    : "";
+  const links = options.apps
+    .map(
+      ({ name: appName, url }) =>
+        `<li><a href="${escapeHtml(url)}">${escapeHtml(appName)}</a></li>`
+    )
+    .join("");
+  return `<header class="site-header shared-header">
+<a aria-label="${escapeHtml(text.label)}" class="brand shared-header-brand" href="${escapeHtml(options.homeHref)}">${markSvg()}${word}${name}${caption}</a>
+${options.navHtml ?? ""}
+<div class="shared-header-actions">
+<details class="shared-header-grid">
+<summary aria-label="Barrels apps" title="Barrels apps">${GRID_ICON}</summary>
+<ul class="shared-header-grid-list">${links}</ul>
+</details>
+<a class="shared-header-signin" href="${escapeHtml(options.signInHref)}">${SIGN_IN_LABEL}</a>
+</div>
+</header>`;
+}

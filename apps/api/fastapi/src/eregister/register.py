@@ -66,9 +66,33 @@ DOMAIN = Domain(
             "eregister.observations.export",
             "Download register observations as CSV or JSON for a date range (no observer initials)",
         ),
+        PermissionDef(
+            "eregister.qms.read",
+            "Read the GMS quality targets measured from the register (QMS metrics)",
+        ),
+        PermissionDef(
+            "eregister.qc_limits.read",
+            "Read the automatic value-check limits and the values they flagged",
+        ),
+        PermissionDef(
+            "eregister.missing_hours.read",
+            "Read which hours of a station are recorded, sent, late or missing",
+        ),
+        PermissionDef(
+            "eregister.missing_hours.recover",
+            "Check a missing hour of a station and queue its accepted SYNOP for WIS2",
+        ),
+        PermissionDef(
+            "eregister.qc_limits.set",
+            "Set the automatic value-check limits per element and station",
+        ),
     ),
     # Its feed in the staff freshness report (monitoring imports no eRegister code).
-    registrations=("src.eregister.monitoring_feed",),
+    registrations=(
+        "src.eregister.monitoring_feed",
+        # Approved MBIA days for forecast verification (#4102).
+        "src.eregister.verification_source",
+    ),
     # Imported at worker startup so a broken publisher stops the worker early.
     worker_modules=("src.eregister.publisher",),
     jobs=(

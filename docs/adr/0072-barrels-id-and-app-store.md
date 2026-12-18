@@ -8,6 +8,8 @@ failed (Evidence, below). Amends ADR-0016 (a connected-app record sits beside
 the access role), ADR-0057 (the account app's Apps page becomes "Your apps and
 data") and ADR-0031 (domain manifests gain a personal-data entry). Leaves
 ADR-0017, ADR-0033, ADR-0044, ADR-0061, ADR-0065 and ADR-0066 unchanged.
+Amended 15 December 2026 by ADR-0075: analytics identity uses the Barrels user
+ID, not a per-app identifier.
 
 ## Context
 
@@ -288,9 +290,11 @@ Research on 4 December 2026 (sources at the end; numbers are the sources').
    apps and the store directly below. Condition: the weather shown must
    respect ADR-0033. GMS products are GAA's; barrels.gd shows them only as
    the public products GMS already publishes, with attribution and a link to
-   the GMS site, and only once GAA/GMS agree to that use in writing. Until
-   then barrels.gd shows a neutral forecast from an open source, labelled as
-   such, and links to the GMS site for official warnings.
+   the GMS site. GAA/GMS agreed to that use on 17 Dec 2026 (owner, on behalf
+   of GMS; #2552), so barrels.gd now shows the GMS public forecast and active
+   warnings, labelled "Forecast by the Grenada Meteorological Service" with a
+   link to the GMS site. If GMS data cannot be read, the card says so and links
+   to the GMS site; it never substitutes another source.
 
 Still open, with recommended defaults applied unless the owner changes them:
 removing an app keeps data and offers erase per decision 6; the account

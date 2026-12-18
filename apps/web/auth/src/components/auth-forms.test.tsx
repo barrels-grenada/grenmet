@@ -201,7 +201,7 @@ describe("EmailCodeForm (code first)", () => {
     ).toEqual(["https://barrels.gd/terms", "https://barrels.gd/privacy"]);
   });
 
-  it("puts the agreement line right above the button, with no tick box", () => {
+  it("puts the agreement line right above the button, with no agreement tick box", () => {
     const { container } = render(<EmailCodeForm returnTo={null} />);
     const button = screen.getByRole("button", {
       name: "Continue",
@@ -209,7 +209,11 @@ describe("EmailCodeForm (code first)", () => {
     expect(button.previousElementSibling).toBe(
       screen.getByText(BY_SELECTING_AGREE)
     );
-    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+    // The only box is the unticked newsletter choice; continuing is the agreement.
+    const boxes = container.querySelectorAll('input[type="checkbox"]');
+    expect(boxes).toHaveLength(1);
+    expect((boxes[0] as HTMLInputElement).checked).toBe(false);
+    expect(boxes[0]?.getAttribute("name")).toBe("newsletter");
   });
 
   it("asks nothing about terms on the code step", () => {
@@ -223,7 +227,7 @@ describe("EmailCodeForm (code first)", () => {
     render(<EmailCodeForm returnTo={null} />);
     const status = screen.getAllByRole("status")[0];
     expect(status).toHaveTextContent(
-      "We sent a 6-digit code to that address. Enter it here."
+      "We sent a 6-digit code to that address. Enter it here, or tap Continue in the email on this device."
     );
     // The address is shown once, as a chip, with a way back.
     expect(screen.getByTestId("account-chip")).toHaveTextContent(

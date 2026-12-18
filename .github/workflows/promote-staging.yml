@@ -10,7 +10,7 @@ on:
   schedule:
     # Grenada is UTC-4 all year (no daylight saving). Weekday cuts at :17 (off the
     # :00 peak, which GitHub drops) from 08:17 to 17:17 Grenada, 10 a day, so the last
-    # cut has time to deploy and be smoke-tested before production goes out from 21:00 (docs/scrum.md, daily release train). The next hourly slot
+    # cut has time to deploy and be smoke-tested before the next morning's release candidate summary (docs/scrum.md, Release). The next hourly slot
     # is the backup for a dropped one (#2537). Every slot is a safe no-op when dev is
     # not ahead of staging, a staging deploy or smoke is running, or the hold is set;
     # an open PR is updated, never duplicated.

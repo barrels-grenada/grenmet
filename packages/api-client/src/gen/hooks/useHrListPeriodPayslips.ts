@@ -74,7 +74,7 @@ export function hrListPeriodPayslipsQueryOptions(
 
 /**
  * `GET /api/v1/hr/payroll/periods/{period_id}/payslips`
- * @description Needs organisation-wide hr.payroll.read.amounts and a session verified with two-step verification.
+ * @description Needs organisation-wide hr.payroll.read.amounts, a session verified with two-step verification and a fresh step-up (403 code step_up_required).
  * @summary List a period's payslips
  */
 export function useHrListPeriodPayslips<

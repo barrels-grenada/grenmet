@@ -24,7 +24,7 @@ type AuthAdminCreateRoleResponses = {
 
 /**
  * `POST /api/v1/auth/admin/roles`
- * @description Superuser with an authenticator only. Audited as role_create.
+ * @description Needs auth.roles.create and a recent step-up (a superuser holds it). Audited as role_create.
  * @summary Create a role definition
  */
 export function authAdminCreateRole<ThrowOnError extends boolean = true>(

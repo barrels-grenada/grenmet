@@ -38,11 +38,11 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   show (other info blocks, parameters, resources, references are never sent).
   The area picker restores parishes, one circle or one polygon only when it
   would rebuild the same area; anything else is kept as saved. Admin screens
-  (settings, areas, feeds, import, audit) are under `/desk`; GAA Admin's
+  (settings, areas, feeds, import, audit) are under `/desk`; GMS Admin's
   desk keeps working during the parallel run
   (`docs/operations/cap-desk-acceptance.md`).
 - **Webhooks (`/desk/integrations`).** Staff add, rename, retarget, disable and enable CAP webhooks (`cap.webhooks.manage`; the page itself needs `cap.integrations.read`) through server actions in `app/desk/integrations/actions.ts`. The create result shows the signing secret once in `components/desk/webhook-manager.tsx`; no read path returns it.
-- **Hazard profiles (`/desk/profiles`).** Parity with GAA Admin's editor for
+- **Hazard profiles (`/desk/profiles`).** Parity with GMS Admin's editor for
   one slice: save a new draft version (`POST /cap/hazard-profiles/{key}/versions`,
   gated by `cap.library.manage`, `versionDraftCheck` in `lib/desk/profiles.ts`),
   approve a draft (`cap.library.manage` + `cap.alert.approve`, a different
@@ -57,6 +57,7 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   starter wording and impact-matrix rules in `lib/desk/profile-defaults.ts` and
   `lib/desk/profile-matrix.ts`. Starter text is a working draft with no approved
   thresholds; GMS supplies the wording.
+- **Delivery by channel.** The alert page (`/desk/alerts/[id]`) shows `components/desk/alert-delivery.tsx` from `GET /cap/alerts/{id}/delivery` (server read `getAlertDelivery`, no browser call, so `proxy-rules.ts` is unchanged). Read-only; if the read fails the panel says so and the page still loads. A failed job channel shows Retry with `cap.delivery.retry` (server action `app/desk/alerts/[id]/delivery-actions.ts`; the panel never says anything was delivered).
 - Pages and feed routes only validate, proxy to or render FastAPI's public
   endpoints (`/api/cap/latest-active`, `/past`, `/alerts/{id}`,
   `/alerts.geojson`, `/rss.xml`, `/{id}.xml`). No database access, no warning

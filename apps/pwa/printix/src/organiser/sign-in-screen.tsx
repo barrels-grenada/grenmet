@@ -13,7 +13,7 @@ interface SignInScreenProps {
 /**
  * Sign-in for organisers: one button that goes to auth.barrels.gd, where the
  * emailed code and the authenticator code are asked for. Sessions last while
- * this tab is open (and at most 12 hours).
+ * this tab is open.
  */
 export function SignInScreen({ notice, onStart, problem }: SignInScreenProps) {
   const [busy, setBusy] = useState(false);

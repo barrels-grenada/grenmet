@@ -1,0 +1,37 @@
+---
+title: Passkeys, Confirm it is you, a Janitor app and finer permission keys
+summary: Version 1.25.0 adds passkey sign-in, a Confirm it is you step before sensitive settings, Janitor and Salesbus on the Barrels sign-in page, leave requests in Barrels HR and finer permission keys across the platform.
+date: 2026-12-12
+release: 1.25.0
+apps: [account, admin, api, events]
+highlights:
+  - "Passkey sign-in, as a second step and with a security page."
+  - "Confirm it is you before changing sensitive settings."
+  - "The Janitor app gets its Today, Me and problems screens."
+  - "Barrels HR gets leave requests."
+  - "Broad permission keys are split into single-action keys."
+---
+
+Version 1.25.0 carries the work merged after v1.24.0. Its migrations rename
+or split permission keys; existing roles keep their access.
+
+<New>
+<Entry app="account">Added passkey sign-in, passkeys as a second step, passkey security and an offer to add one (#3138, #3229, #3323, #3310, #3378).</Entry>
+<Entry app="account">Added Confirm it is you before sensitive changes, including payment settings (#3158, #3455, #3633).</Entry>
+<Entry>Added the Janitor app with Today, Me and problems screens, and a cleaner API (#2937, #3386, #3441, #3466, #3225, #3219).</Entry>
+<Entry>Added my leave requests (read only), an Advanced settings page and Add staff to Barrels HR (#3714, #3713, #3517).</Entry>
+<Entry app="admin">Split broad keys into single-action keys for accounts, registers, events and others, and added per-organisation webhook keys and keys with step-up for organiser approval (#3707, #3704, #3702, #3610, #3603).</Entry>
+<Entry app="events">Added the Events sign-up agreement line (#3693).</Entry>
+</New>
+
+<Improved>
+<Entry>Moved Salesbus to the Barrels sign-in page with PKCE and thirty-day sessions (#3626, #3617).</Entry>
+<Entry app="api">Ran the weather API as a non-owner database role (#3676).</Entry>
+</Improved>
+
+<Fixed>
+<Entry app="account">Fixed the passkey sign-in ceremony so autofill no longer interferes with the button (#3663).</Entry>
+<Entry app="account">Carried the Confirm it is you stamp across a token refresh (#3677).</Entry>
+<Entry app="events">Required the refund key for an order cancel that refunds (#3507).</Entry>
+<Entry>Refused a department admin's status change of an organisation-wide role holder (#3624).</Entry>
+</Fixed>

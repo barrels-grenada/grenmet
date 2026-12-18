@@ -1,0 +1,222 @@
+"""Request and response bodies for TAFs (#4101, ICAO Annex 3 section 6 and Appendix 5).
+
+The forecast is structured: a base group and up to 12 change groups, each field
+validated, so the text form is written from data and never typed free hand.
+"""
+
+import re
+import uuid
+from datetime import timedelta
+from enum import Enum
+
+from pydantic import Field, field_validator, model_validator
+
+from src.models import BaseModel, UtcDateTime
+
+from .models import TafMessageType, TafStatus
+from .schemas import aftn_text
+
+#: A TAF is valid for 6 to 30 hours (Annex 3 Appendix 5, local agreement).
+MIN_VALIDITY = timedelta(hours=6)
+MAX_VALIDITY = timedelta(hours=30)
+MAX_CHANGE_GROUPS = 12
+#: Present weather as coded (``-TSRA``, ``+SHRA``, ``BR``, ``VCSH``): letters with
+#: an optional intensity sign, never free text.
+_WEATHER = re.compile(r"^[-+]?[A-Z]{2,8}$")
+
+
+class CloudAmount(str, Enum):
+    FEW = "FEW"
+    SCT = "SCT"
+    BKN = "BKN"
+    OVC = "OVC"
+
+
+class CloudType(str, Enum):
+    CB = "CB"
+    TCU = "TCU"
+
+
+class ChangeIndicator(str, Enum):
+    BECMG = "BECMG"
+    TEMPO = "TEMPO"
+    FM = "FM"
+    PROB30 = "PROB30"
+    PROB40 = "PROB40"
+
+
+class CloudLayer(BaseModel):
+    amount: CloudAmount
+    height_ft: int = Field(ge=0, le=100000, description="Base, in multiples of 100")
+    cloud_type: CloudType | None = None
+
+    @field_validator("height_ft")
+    @classmethod
+    def _hundreds(cls, value: int) -> int:
+        if value % 100:
+            raise ValueError("Cloud heights are in multiples of 100 ft")
+        return value
+
+
+class TafGroup(BaseModel):
+    """Conditions: the base forecast, or what a change group says changes."""
+
+    wind_direction_deg: int | None = Field(default=None, ge=0, le=360)
+    wind_speed_kt: int | None = Field(default=None, ge=0, le=250)
+    gust_kt: int | None = Field(default=None, ge=0, le=250)
+    cavok: bool = False
+    visibility_m: int | None = Field(default=None, ge=0, le=9999)
+    weather: list[str] = Field(default_factory=list, max_length=3)
+    clouds: list[CloudLayer] = Field(default_factory=list, max_length=4)
+
+    @field_validator("weather")
+    @classmethod
+    def _weather(cls, value: list[str]) -> list[str]:
+        codes = [code.strip().upper() for code in value]
+        if not all(_WEATHER.fullmatch(code) for code in codes):
+            raise ValueError("Present weather is a coded group such as -TSRA or BR")
+        return codes
+
+    @model_validator(mode="after")
+    def _consistent(self) -> TafGroup:
+        if self.wind_direction_deg is not None and self.wind_speed_kt is None:
+            raise ValueError("A wind direction needs a wind speed")
+        if (
+            self.gust_kt is not None
+            and self.wind_speed_kt is not None
+            and self.gust_kt < self.wind_speed_kt
+        ):
+            raise ValueError("A gust cannot be lighter than the mean wind")
+        if self.cavok and (
+            self.visibility_m is not None or self.weather or self.clouds
+        ):
+            raise ValueError("CAVOK excludes visibility, weather and cloud")
+        return self
+
+
+class TafChange(TafGroup):
+    indicator: ChangeIndicator
+    from_time: UtcDateTime
+    to_time: UtcDateTime | None = None
+
+    @model_validator(mode="after")
+    def _times(self) -> TafChange:
+        if self.indicator is ChangeIndicator.FM:
+            if self.to_time is not None:
+                raise ValueError("FM has a start time only")
+        elif self.to_time is None or self.to_time <= self.from_time:
+            raise ValueError("A change group needs an end time after its start")
+        return self
+
+
+class TafForecast(BaseModel):
+    base: TafGroup
+    changes: list[TafChange] = Field(default_factory=list, max_length=MAX_CHANGE_GROUPS)
+
+    @model_validator(mode="after")
+    def _base_complete(self) -> TafForecast:
+        base = self.base
+        if base.wind_speed_kt is None:
+            raise ValueError("The base forecast needs a wind")
+        if not base.cavok and base.visibility_m is None:
+            raise ValueError("The base forecast needs a visibility or CAVOK")
+        return self
+
+
+class TafFields(BaseModel):
+    """What the forecaster writes; the same fields on create and edit."""
+
+    aerodrome: str = Field(min_length=4, max_length=4, description="ICAO indicator")
+    valid_from: UtcDateTime
+    valid_to: UtcDateTime
+    forecast: TafForecast
+
+    @field_validator("aerodrome")
+    @classmethod
+    def _icao(cls, value: str) -> str:
+        value = value.strip().upper()
+        if not re.fullmatch(r"[A-Z]{4}", value):
+            raise ValueError("The aerodrome is a four-letter ICAO indicator")
+        return value
+
+    @model_validator(mode="after")
+    def _consistent(self) -> TafFields:
+        if self.valid_to - self.valid_from > MAX_VALIDITY:
+            raise ValueError("A TAF is valid for at most 30 hours")
+        for change in self.forecast.changes:
+            end = change.to_time or change.from_time
+            if change.from_time < self.valid_from or end > self.valid_to:
+                raise ValueError("A change group must lie inside the TAF's validity")
+        return self
+
+
+class TafCreate(TafFields):
+    @model_validator(mode="after")
+    def _full_period(self) -> TafCreate:
+        # An amendment covers what remains of its TAF's period, so only a new
+        # TAF has the 6-hour minimum.
+        if self.valid_to - self.valid_from < MIN_VALIDITY:
+            raise ValueError("A TAF is valid for 6 to 30 hours")
+        return self
+
+
+class TafUpdate(TafFields):
+    """A draft is edited by sending it whole again."""
+
+
+class TafCheck(BaseModel):
+    """The check names the revision the checker read; an edit since is a 409."""
+
+    revision: int = Field(ge=1)
+
+
+class TafAmend(BaseModel):
+    reason: str = Field(min_length=1, max_length=300)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason(cls, value: str) -> str:
+        return aftn_text(value, "A reason") or ""
+
+
+class TafCancel(TafAmend):
+    pass
+
+
+class TafPublic(BaseModel):
+    id: str
+    message_type: TafMessageType
+    aerodrome: str
+    valid_from: UtcDateTime
+    valid_to: UtcDateTime
+    forecast: TafForecast | None
+    status: TafStatus
+    supersedes_id: str | None
+    reason: str | None
+    delta: dict[str, list[str]] | None
+    revision: int
+    #: The text form: as issued once issued, otherwise how it would read now.
+    text: str
+    drafted_by: uuid.UUID
+    checked_by: uuid.UUID | None
+    checked_at: UtcDateTime | None
+    issued_by: uuid.UUID | None
+    issued_at: UtcDateTime | None
+    lead_time_minutes: int | None
+    created_at: UtcDateTime
+
+
+class TafNextWindow(BaseModel):
+    """The next routine TAF: issue it by ``issue_at`` for this validity."""
+
+    issue_at: UtcDateTime
+    valid_from: UtcDateTime
+    valid_to: UtcDateTime
+
+
+class TafPage(BaseModel):
+    data: list[TafPublic]
+    count: int
+    page: int
+    size: int
+    total_pages: int

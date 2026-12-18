@@ -1,5 +1,7 @@
 # Weather delivery and recovery
 
+> **marcus100 (owner decision 15 Dec 2026, #4083):** SURFACE and wis2box run on the home server behind a Cloudflare Tunnel instead of a droplet, using the `*.marcus100.yml` profiles and `cloudflared/config.yml.example` in this directory. See [docs/operations/weather-marcus100.md](../../docs/operations/weather-marcus100.md). The droplet text below remains the reference for any droplet-hosted weather stack.
+
 This target runs on a **separate weather droplet in each online environment**. It is not installed on the existing 2 GB staging core host. Nothing in this directory provisions droplets or replaces data volumes. Operator provisioning, actual image builds, a staging deployment, and a restore drill remain mandatory acceptance checks.
 
 ## Host prerequisites
@@ -88,7 +90,7 @@ Mount entries use `source` (absolute existing host directory), `target` (under `
 
 ## Isolated restore acceptance
 
-Download a selected batch's `success.json`, then run `restore-files.py` with a **new** destination directory. It refuses existing destinations and verifies every downloaded artifact's size and SHA-256 (of the age-encrypted objects, #3486); decrypt with `age -d -i <key file>` per [the restore drill](../../docs/operations/restore-drill.md#file-sutron-and-weather-archives-3486). Known gap: the Elasticsearch snapshot and MinIO copies in the weather batch are still unencrypted (#3486 follow-up). This is download verification, not proof that an application can recover.
+Download a selected batch's `success.json`, then run `restore-files.py` with a **new** destination directory. It refuses existing destinations and verifies every downloaded artifact's size and SHA-256 (of the age-encrypted objects, #3486); decrypt with `age -d -i <key file>` per [the restore drill](../../docs/operations/restore-drill.md#file-sutron-and-weather-archives-3486). The Elasticsearch snapshot and MinIO copies are also encrypted (`elasticsearch.tar.gz.age`, `minio.tar.gz.age`, #3678): decrypt and untar them before the restore steps below. This is download verification, not proof that an application can recover.
 
 On an isolated restore host:
 

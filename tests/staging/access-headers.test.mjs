@@ -4,11 +4,11 @@ import { test } from "node:test";
 import {
   accessHeadersFor,
   EVENTS_ACCESS_USE,
-  GMSDASH_ACCESS_USE,
   parseSetCookie,
   routeAccessRequest as routeEventsRequest,
 } from "./access-headers.ts";
 
+const GMSDASH_ACCESS = /ACCESS_USE|gmsdashAccess/u;
 const DOMAIN = "staging.example.test";
 const CREDENTIALS = {
   clientId: "access-test-client-id-01",
@@ -262,35 +262,6 @@ test("the gmsdash origin gets the headers only when the journey names that app",
   }
 });
 
-test("a gmsdash journey records nothing and its redirect to sign-in is not followed", async () => {
-  assert.equal(GMSDASH_ACCESS_USE.gmsdashAccess, true);
-  assert.equal(GMSDASH_ACCESS_USE.trace, "off");
-  assert.equal(GMSDASH_ACCESS_USE.screenshot, "off");
-  assert.equal(GMSDASH_ACCESS_USE.video, "off");
-  const login = `https://auth.${DOMAIN}/signin?next=x`;
-  const stub = fetchStub(
-    () => new Response(null, { status: 307, headers: { location: login } })
-  );
-  const decision = await routeEventsRequest(
-    routed(`https://gmsdash.${DOMAIN}/signin`),
-    {
-      app: "gmsdash",
-      domain: DOMAIN,
-      credentials: CREDENTIALS,
-      keepCookies: true,
-      fetchImpl: stub.fetchImpl,
-    }
-  );
-  assert.equal(stub.calls.length, 1);
-  assert.equal(stub.calls[0].init.redirect, "manual");
-  assert.equal(
-    stub.calls[0].init.headers["CF-Access-Client-Id"],
-    CREDENTIALS.clientId
-  );
-  assert.equal(decision.status, 307);
-  assert.equal(decision.headers.location, login);
-});
-
 test("set-cookie values are returned only when the route keeps cookies", async () => {
   const reply = () => {
     const headers = new Headers();
@@ -360,13 +331,19 @@ test("each Access spec opts in to its own app only, at file level before its des
     readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
   const optingIn = (constant) =>
     specs.filter((name) => read(name).includes(constant));
-  assert.deepEqual(optingIn("EVENTS_ACCESS_USE"), ["products.spec.ts"]);
+  assert.deepEqual(optingIn("EVENTS_ACCESS_USE"), [
+    "events-signed-out.spec.ts",
+    "products.spec.ts",
+  ]);
+  // GMS Pro staging site uses the staging password, not Access (#3638).
   const gmsdashSpecs = specs.filter((name) => name.startsWith("gmsdash-"));
   assert.ok(gmsdashSpecs.length >= 4);
-  assert.deepEqual(optingIn("GMSDASH_ACCESS_USE"), gmsdashSpecs);
+  for (const name of gmsdashSpecs) {
+    assert.doesNotMatch(read(name), GMSDASH_ACCESS, name);
+  }
   for (const [name, constant] of [
+    ["events-signed-out.spec.ts", "EVENTS_ACCESS_USE"],
     ["products.spec.ts", "EVENTS_ACCESS_USE"],
-    ...gmsdashSpecs.map((spec) => [spec, "GMSDASH_ACCESS_USE"]),
   ]) {
     const source = read(name);
     const use = source.indexOf(`test.use(${constant})`);

@@ -5,13 +5,18 @@ import {
   CONSENT_COOKIE_STAGING,
   CONSENT_LOCAL_KEY,
   CONSENT_MAX_AGE_MS,
+  CONSENT_PURPOSES,
   CONSENT_VERSION,
   consentCookie,
   consentScope,
+  cookielessCountingAllowed,
   cookieValues,
+  defaultConsentForCountry,
   effectiveConsent,
+  OPT_IN_COUNTRIES,
   parseConsentCookie,
   parseLocalConsent,
+  purposeAllowed,
   resolveConsent,
   serializeConsent,
   serializeLocalConsent,
@@ -414,5 +419,45 @@ describe("browser signals", () => {
     expect(effectiveConsent("accepted", false)).toBe("accepted");
     expect(effectiveConsent("declined", false)).toBe("declined");
     expect(effectiveConsent(null, false)).toBeNull();
+  });
+});
+
+describe("the starting point by country (#3995)", () => {
+  it.each(["DE", "fr", "GB", "IE", "ES"])("starts denied in %s", (country) => {
+    expect(defaultConsentForCountry(country)).toBe("declined");
+  });
+
+  it.each(["GD", "US", "TT", "jm"])("starts accepted in %s", (country) => {
+    expect(defaultConsentForCountry(country)).toBe("accepted");
+  });
+
+  it.each([null, undefined, "", "XX", "T1", "GBR"])(
+    "starts denied when the country cannot be told (%s)",
+    (country) => {
+      expect(defaultConsentForCountry(country)).toBe("declined");
+    }
+  );
+
+  it("covers all 27 EU members and the UK", () => {
+    expect(OPT_IN_COUNTRIES.size).toBe(28);
+  });
+});
+
+describe("purposes and cookieless counting (#3995)", () => {
+  it("has analytics, marketing and personalisation, all following the one choice", () => {
+    expect(CONSENT_PURPOSES).toEqual([
+      "analytics",
+      "marketing",
+      "personalisation",
+    ]);
+    for (const purpose of CONSENT_PURPOSES) {
+      expect(purposeAllowed(purpose, "accepted")).toBe(true);
+      expect(purposeAllowed(purpose, "declined")).toBe(false);
+      expect(purposeAllowed(purpose, null)).toBe(false);
+    }
+  });
+
+  it("always allows cookieless counting", () => {
+    expect(cookielessCountingAllowed()).toBe(true);
   });
 });

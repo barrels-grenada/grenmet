@@ -105,8 +105,8 @@ in `public/icons/` are placeholders until final Barrels Events Scanner artwork i
   (`docker-compose.deploy.yml`). Steps for a rebuild:
   1. Create Pages project `printix-scanner-staging` through the Cloudflare API (production
      branch `main`).
-  2. `VITE_API_URL=https://api.staging.barrels.gd VITE_AUTH_URL=https://auth.staging.barrels.gd pnpm --filter @barrelsgd/pwa-printix build`,
-     then check `out/_headers` names `https://api.staging.barrels.gd` and not `api.barrels.gd`.
+  2. `STAGING_GATE=1 VITE_API_URL=https://api.staging.barrels.gd VITE_AUTH_URL=https://auth.staging.barrels.gd pnpm --filter @barrelsgd/pwa-printix build`,
+     then check `out/_headers` names `https://api.staging.barrels.gd` and not `api.barrels.gd`, and that `out/_worker.js` exists (the staging password gate, see `docs/deployment.md`). Set secret `STAGING_BASIC_AUTH` on the project.
   3. From `apps/pwa/printix`: `wrangler pages deploy out --project-name printix-scanner-staging
      --branch main`. Add custom domain `scan.staging.barrels.gd` to the project.
   4. The DNS record (already in place): CNAME `scan.staging` to
@@ -201,7 +201,7 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
   return address is cleaned before any request; a return is redeemed only against
   this tab's own attempt (a crafted or pasted code makes no request), and a return
   while signed in is ignored (tests: "a crafted sign-in link"). The scanner stays
-  privileged: app scope, an authenticator checked at sign-in, 12-hour sessions
+  privileged: app scope, an authenticator checked at sign-in, the everyday session rule (#3757)
   and `sessionStorage`. Sign out revokes the session, then (online) opens
   `auth.barrels.gd/signed-out?app=ticketing&device=1`; `printix-organiser.fresh-sign-in`
   (`localStorage`, not a secret, so a new tab sees it too) makes the next sign-in send `prompt=login`.

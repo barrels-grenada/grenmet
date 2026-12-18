@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted (2026-10-22, owner). [ADR-0075](0075-analytics-event-vocabulary-and-daily-counts.md),
-still Proposed, would supersede this record once the owner accepts it.
+Superseded by [ADR-0075](0075-analytics-event-vocabulary-and-daily-counts.md)
+(accepted 15 December 2026). Originally accepted 2026-10-22 (owner).
 
 ## Context
 

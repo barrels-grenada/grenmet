@@ -15,6 +15,7 @@ from src.audit import exports as audit_exports
 from src.auth.policy import require_permission
 from src.dependencies import SessionDep
 from src.exceptions import AppException, NotFoundError
+from src.models import AuthoringError
 from src.openapi_responses import RateLimitedBody
 from src.rate_limit import account_address, limiter
 from src.streaming import release_before_streaming
@@ -24,7 +25,6 @@ from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
     advisories,
-    aviation_rules,
     export,
     forecast,
     forecast_pdf,
@@ -35,6 +35,7 @@ from . import (
     validation,
 )
 from .dependencies import (
+    SYSTEM_CREATE_KEY,
     AdvisorySessionDep,
     AuthorDep,
     AuthoringSessionDep,
@@ -47,15 +48,12 @@ from .observation_service import list_observations
 from .observations import ObservationKind, ObservationList
 from .schemas import (
     AuthoredProducts,
-    AuthoringError,
     AviationDraftList,
     AviationDraftRead,
     AviationDraftWrite,
     AviationHistory,
     AviationKind,
     AviationRevisionRead,
-    AviationValidationRequest,
-    AviationValidationResponse,
     IssuedProducts,
     ProductFeedError,
     ProductHistory,
@@ -70,7 +68,6 @@ from .schemas import (
     PublishedProducts,
     SectorOutlook,
     StoredProduct,
-    StoredProductAdapter,
     TropicalSystemCreate,
     TropicalSystemEntryRead,
     TropicalSystemHistory,
@@ -86,6 +83,9 @@ from .schemas import (
 )
 
 router = APIRouter()
+# The routes after the aviation check (now in ``src/aviation_reports``) go on a
+# second router mounted after it, so the OpenAPI path order stays as it was.
+router_tail = APIRouter()
 logger = logging.getLogger(__name__)
 NO_STORE = {"Cache-Control": "no-store"}
 
@@ -357,9 +357,7 @@ async def load_products(
             limit=limit,
             offset=offset,
         )
-        return AuthoredProducts(
-            products=[StoredProductAdapter.validate_python(row) for row in products]
-        )
+        return AuthoredProducts(products=await service.stored_products(products))
     except SQLAlchemyError, OSError, TimeoutError:
         raise WeatherUnavailable()
 
@@ -369,7 +367,7 @@ async def load_products(
     response_model=StoredProduct,
     status_code=200,
     summary="Save, publish or withdraw a weather product",
-    description="Checks live product access and expected revision; commits the product and actor history atomically.",
+    description="Checks live product access, the key for the action (`wxproducts.products.draft`, `.publish` or `.withdraw`) and the expected revision; commits the product and actor history atomically.",
     tags=["wxproducts"],
     responses={
         401: {"model": AuthoringError, "description": "Sign-in required"},
@@ -390,6 +388,7 @@ async def save_product(
     response.headers.update(NO_STORE)
     body = payload.root
     author.require_kind(body.kind)
+    author.require_action(body.action)
     if body.action != "withdraw":
         body.guidance = await guidance.validate(body.guidance)
     snapshot = (
@@ -401,7 +400,7 @@ async def save_product(
         product = await service.write_product(
             session, body, author.user, advisories=snapshot
         )
-        return StoredProductAdapter.validate_python(product)
+        return (await service.stored_products([product]))[0]
     except SQLAlchemyError, OSError, TimeoutError:
         raise WeatherUnavailable()
 
@@ -486,13 +485,13 @@ async def public_forecast(
     )
 
 
-def aviation_view(row: AviationDraft) -> AviationDraftRead:
+def aviation_view(row: AviationDraft, names: dict[str, str]) -> AviationDraftRead:
     return AviationDraftRead(
         **row.content,
         id=row.id,
         revision=row.revision,
         actor_id=row.actor_id,
-        actor_name=row.actor_name,
+        actor_name=names[row.actor_id],
         updated_at=row.updated_at,
     )
 
@@ -517,7 +516,8 @@ async def load_aviation_drafts(
     author.require_kind("aviation")
     try:
         rows = await service.list_aviation_drafts(session, kind, station)
-        return AviationDraftList(drafts=[aviation_view(row) for row in rows])
+        names = await service.aviation_draft_names(rows)
+        return AviationDraftList(drafts=[aviation_view(row, names) for row in rows])
     except SQLAlchemyError, OSError, TimeoutError:
         raise WeatherUnavailable()
 
@@ -543,50 +543,15 @@ async def save_aviation_draft(
 ) -> AviationDraftRead:
     response.headers.update(NO_STORE)
     author.require_kind("aviation")
+    author.require_action("draft")
     try:
-        return aviation_view(
-            await service.save_aviation_draft(session, body, author.user)
-        )
+        row = await service.save_aviation_draft(session, body, author.user)
+        return aviation_view(row, await service.aviation_draft_names([row]))
     except SQLAlchemyError, OSError, TimeoutError:
         raise WeatherUnavailable()
 
 
-@router.post(
-    "/wxproducts/aviation/drafts/validate",
-    response_model=AviationValidationResponse,
-    tags=["wxproducts"],
-    responses={403: {"model": AuthoringError}},
-    summary="Validate a coded METAR, SPECI or TAF",
-    description=(
-        "Checks the coded text against WMO-No. 306 FM 15/16/51 and ICAO Annex 3 "
-        "coding rules. Findings are advisory: errors are code violations, warnings "
-        "are reporting practice. Nothing is saved, issued or transmitted."
-    ),
-)
-async def validate_aviation_message(
-    *,
-    author: AuthorDep,
-    response: Response,
-    body: AviationValidationRequest,
-) -> AviationValidationResponse:
-    response.headers.update(NO_STORE)
-    author.require_kind("aviation")
-    issues = aviation_rules.validate_aviation(
-        body.kind,
-        body.station,
-        body.message,
-        observed_at=body.observed_at,
-        issued_at=body.issued_at,
-        valid_from=body.valid_from,
-        valid_to=body.valid_to,
-        previous_message=body.previous_message,
-    )
-    return AviationValidationResponse(
-        valid=not any(issue.severity == "error" for issue in issues), issues=issues
-    )
-
-
-@router.get(
+@router_tail.get(
     "/wxproducts/aviation/drafts/{draft_id}/history",
     response_model=AviationHistory,
     tags=["wxproducts"],
@@ -621,7 +586,7 @@ async def load_aviation_history(
         raise WeatherUnavailable()
 
 
-@router.post(
+@router_tail.post(
     "/wxproducts/products/preview",
     response_model=ProductPreview,
     status_code=200,
@@ -653,12 +618,12 @@ async def preview_product(
     )
     return validation.preview(
         body,
-        forecaster=author.user.full_name or author.user.email,
+        forecaster=service.display_name(author.user),
         advisories=snapshot,
     )
 
 
-@router.post(
+@router_tail.post(
     "/wxproducts/products/preview/pdf",
     response_class=Response,
     status_code=200,
@@ -706,7 +671,7 @@ async def preview_product_pdf(
     values = validation.normalize(
         body.kind,
         guidance.compose(body.kind, values_as_dict(body.values), body.guidance),
-        forecaster=author.user.full_name or author.user.email,
+        forecaster=service.display_name(author.user),
         advisories=snapshot,
     )
     sheet = await run_in_threadpool(
@@ -727,7 +692,7 @@ async def preview_product_pdf(
     return response
 
 
-@router.get(
+@router_tail.get(
     "/wxproducts/products/{product_id}/revisions/{revision}/pdf",
     response_class=Response,
     status_code=200,
@@ -805,7 +770,7 @@ def public_identity(
     }
 
 
-@router.get(
+@router_tail.get(
     "/wxproducts/tropical-systems",
     response_model=TropicalSystemList,
     status_code=200,
@@ -835,12 +800,12 @@ async def list_tropical_systems(
     return TropicalSystemList(systems=[system_view(row) for row in rows])
 
 
-@router.post(
+@router_tail.post(
     "/wxproducts/tropical-systems",
     response_model=TropicalSystemRead,
     status_code=status.HTTP_201_CREATED,
     summary="Start tracking a tropical system",
-    description="Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'.",
+    description="Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'. Needs outlook access and `wxproducts.systems.create`.",
     tags=["wxproducts"],
     responses={
         **STAFF_ERRORS,
@@ -857,6 +822,7 @@ async def create_tropical_system(
 ) -> TropicalSystemRead:
     response.headers.update(NO_STORE)
     author.require_kind(tropical_systems.TRACKED_KIND)
+    author.require_key(SYSTEM_CREATE_KEY)
     try:
         system = await tropical_systems.create_system(session, body, author.user)
     except SQLAlchemyError, OSError, TimeoutError:
@@ -864,7 +830,7 @@ async def create_tropical_system(
     return system_view(system)
 
 
-@router.patch(
+@router_tail.patch(
     "/wxproducts/tropical-systems/{system_id}",
     response_model=TropicalSystemRead,
     status_code=200,
@@ -897,7 +863,7 @@ async def update_tropical_system(
     return system_view(system)
 
 
-@router.get(
+@router_tail.get(
     "/wxproducts/tropical-systems/{system_id}/history",
     response_model=TropicalSystemHistory,
     status_code=200,
@@ -931,7 +897,7 @@ async def load_tropical_system_history(
     )
 
 
-@router.get(
+@router_tail.get(
     "/wxproducts/public/tropical-systems",
     response_model=TropicalSystemPublicList,
     status_code=200,
@@ -968,7 +934,7 @@ async def list_public_tropical_systems(
     )
 
 
-@router.get(
+@router_tail.get(
     "/wxproducts/public/tropical-systems/{system_id}",
     response_model=TropicalSystemPublicHistory,
     status_code=200,
@@ -1006,7 +972,7 @@ async def _finished(export_id: UUID, user_id: UUID, rows: int) -> None:
     )
 
 
-@router.get(
+@router_tail.get(
     "/wxproducts/export",
     response_model=None,
     status_code=200,

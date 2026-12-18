@@ -33,6 +33,7 @@ from . import (
     api_keys,
     entitlements,
     members,
+    people_report,
     service,
     sites,
     team,
@@ -74,7 +75,9 @@ from .schemas import (
     OrganisationAdminListPublic,
     OrganisationAdminPublic,
     OrganisationAppPublic,
+    OrganisationPeoplePublic,
     OrganisationSummary,
+    PeopleReportPublic,
     PlatformMemberAdd,
     PlatformMemberRemove,
     PlatformMemberRoleUpdate,
@@ -106,6 +109,9 @@ PlatformManager = Annotated[
 ]
 PlatformManagerStepUp = Annotated[
     User, Depends(require_global_permission_step_up("organisations.platform.manage"))
+]
+PeopleReporter = Annotated[
+    User, Depends(require_global_permission("organisations.people_report.read"))
 ]
 SitesManager = Annotated[
     User, Depends(require_global_permission("organisations.sites.manage"))
@@ -227,6 +233,24 @@ async def list_admin_sites(
 ) -> Any:
     rows = await sites.list_sites(session, organisation_id=organisation_id)
     return PublicSiteListPublic(data=[sites.to_admin(r) for r in rows], count=len(rows))
+
+
+@router.get(
+    "/admin/people-report",
+    response_model=PeopleReportPublic,
+    summary="People report",
+    description=(
+        "Control plane, needs `organisations.people_report.read` (superusers only by "
+        "default). Per organisation: counts and account ids of memberships, employment "
+        "without membership, leavers with an active membership, contact links and "
+        "legacy role assignments (ADR-0088). Never names, emails or contact ids."
+    ),
+    responses={**AUTHENTICATED},
+)
+async def get_people_report(*, session: SessionDep, _admin: PeopleReporter) -> Any:
+    rows = await people_report.build_people_report(session)
+    data = [OrganisationPeoplePublic(**vars(r)) for r in rows]
+    return PeopleReportPublic(data=data, count=len(data))
 
 
 @router.post(
@@ -786,7 +810,7 @@ async def update_one(
     description=(
         "Needs `organisations.platform.manage`. Sets verified_at and records the reason in the "
         "organisation's history. Events shows its organiser as verified and "
-        "notifies its owners. MFA superuser with a fresh step-up (403 `step_up_required`). "
+        "notifies its owners. Needs an MFA session and a fresh step-up (403 `step_up_required`). "
         "409 when already verified or suspended."
     ),
     responses=WRITE_ERRORS,

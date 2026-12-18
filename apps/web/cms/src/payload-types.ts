@@ -223,7 +223,7 @@ export interface LivePost {
   createdAt: string;
 }
 /**
- * CMS access is managed by system administrators in GAA Admin → Users.
+ * CMS access is managed by system administrators in GMS Admin → Users.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".

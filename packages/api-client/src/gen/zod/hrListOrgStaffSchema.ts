@@ -17,6 +17,25 @@ export const hrListOrgStaffQueryOrganisationIdSchema = z
   .max(100);
 
 /**
+ * Limit
+ */
+export const hrListOrgStaffQueryLimitSchema = z
+  .int()
+  .min(1)
+  .max(2000)
+  .optional()
+  .default(1000);
+
+/**
+ * Offset
+ */
+export const hrListOrgStaffQueryOffsetSchema = z
+  .int()
+  .min(0)
+  .optional()
+  .default(0);
+
+/**
  * Response Hrlistorgstaff
  */
 export const hrListOrgStaffStatus200Schema = z.array(staffSetupSchema);
@@ -63,4 +82,6 @@ export const hrListOrgStaffErrorSchema = z.union([
 
 export const hrListOrgStaffQuerySchema = z.object({
   organisation_id: hrListOrgStaffQueryOrganisationIdSchema,
+  limit: hrListOrgStaffQueryLimitSchema,
+  offset: hrListOrgStaffQueryOffsetSchema,
 });

@@ -24,6 +24,8 @@ DOMAIN = Domain(
         "src.bookings.rewards_source",
         "src.bookings.billing_hooks",
         "src.bookings.logins",
+        # Daily booking counts for the analytics rollup (analytics imports no Bookings code).
+        "src.bookings.analytics_source",
     ),
     worker_modules=("src.bookings.outbox_handlers", "src.bookings.reminders"),
     jobs=(

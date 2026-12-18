@@ -31,6 +31,10 @@ const STEP_UP_CODE = "step_up_required";
 export const REACTIVATE_STEP_UP_MESSAGE =
   "Reactivating an account with admin roles needs the admin console with a fresh two-step check.";
 
+/** Shown when a change was refused again right after a good code: it is not retried. */
+export const STEP_UP_AGAIN_MESSAGE =
+  "That change was still refused after the code. Start it again.";
+
 /** True for the API's 403 `step_up_required` refusal (body `code`, or named in detail). */
 export function isStepUpRequired(error: unknown): boolean {
   if (statusOf(error) !== 403 || !error || typeof error !== "object") {

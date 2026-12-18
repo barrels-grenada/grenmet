@@ -1,6 +1,7 @@
 import type { Metadata, Route } from "next";
 import { unstable_noStore as noStore } from "next/cache";
 import { redirect } from "next/navigation";
+import { AgreementLine } from "@/components/agreement-line";
 import { getAppDisplayName } from "@/components/app-directory";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import { EmailCodeForm } from "@/components/EmailCodeForm";
@@ -113,6 +114,22 @@ async function codeFirstHeading(
 }
 
 /**
+ * The code screen's heading. A Barrels app with an icon block is already named
+ * there ("You are signing in to Bookings"), so the heading does not name it a
+ * second time (audit, 15 Dec 2026).
+ */
+async function codeScreenHeading(
+  directoryLabel: string | null,
+  handoffApp: string | null,
+  iconKey: ReturnType<typeof frontDoorKey>
+): Promise<string> {
+  const heading = await codeFirstHeading(directoryLabel, handoffApp);
+  return iconKey && heading.startsWith("Sign in or create an account for ")
+    ? "Sign in or create an account"
+    : heading;
+}
+
+/**
  * This URL is the sign-in form when signed out, and it sends a signed-in visitor
  * to the account app, so the title follows the session cookie. Presence only: no second session
  * exchange here (the page does that once, below).
@@ -213,10 +230,12 @@ function CodeScreen({
 
       <NoticeBanner notice={notice} />
 
-      <EmailCodeForm returnTo={returnTo} />
+      <EmailCodeForm agreement={false} returnTo={returnTo} />
       <PasskeySignIn returnTo={returnTo} />
       <OrDivider />
-      <GoogleSignInLink returnTo={returnTo} />
+      <GoogleSignInLink agreement={false} returnTo={returnTo} />
+      {/* One agreement line for both buttons, not one above each (audit, 15 Dec 2026). */}
+      <AgreementLine />
       <MoreWaysToSignIn
         passwordHref={signInPath("/", {
           app: requestedApp,
@@ -295,7 +314,7 @@ export default async function Home({ searchParams }: PageProps) {
   return (
     <CodeScreen
       {...screen}
-      heading={await codeFirstHeading(appLabel, handoffApp)}
+      heading={await codeScreenHeading(appLabel, handoffApp, iconKey)}
       reauthenticating={reauthenticating}
     />
   );

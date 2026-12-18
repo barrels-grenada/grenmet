@@ -3,7 +3,7 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="cases",
@@ -14,6 +14,13 @@ DOMAIN = Domain(
         "src.cases.audit",
         "src.cases.record_links",
         "src.cases.notifications",
+    ),
+    jobs=(
+        # Overdue corrective action reminders, 11:30 UTC (07:30 Grenada).
+        WorkerJob(
+            "src.cases.jobs:remind_overdue_case_actions",
+            cron={"hour": {11}, "minute": {30}},
+        ),
     ),
     permissions=(
         # Safety programme of the case engine (ADR-0069). Organisation keys; owners

@@ -67,7 +67,7 @@ MAX_VERB = 20
 async def record(
     db: AsyncSession,
     *,
-    actor_id: uuid.UUID,
+    actor_id: uuid.UUID | None,
     action: str,
     entity_type: str,
     entity_id: str,

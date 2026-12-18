@@ -1,9 +1,9 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -23,13 +23,21 @@ from src.utils import export_stream
 from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
+    climate_public,
     crosscheck,
+    deliveries,
     derive,
     entries,
     export,
+    gate,
+    ingest,
     metar,
+    missing_hours,
     public,
     qc,
+    qc_limits,
+    qms,
+    recover,
     registry,
     rules,
     sends,
@@ -37,17 +45,30 @@ from . import (
 )
 from .dependencies import PublicRegisterSession, RegisterSession
 from .schemas import (
+    QC_ELEMENT_PATTERN,
+    STATION_ID_PATTERN,
     AwcCrosscheckList,
     AwcCrosscheckRead,
     AwcFailureRead,
     BufrOverrideRequest,
+    ClimateIndicesResponse,
     EregisterValidationError,
+    MissingHour,
+    MissingHours,
+    MissingHoursCounts,
     ObservationSend,
     ObservationSendList,
     PublicCurrentConditions,
     PublicMonthSummaryResponse,
     QcDecisionBody,
     QcDecisionRequest,
+    QcFlaggedList,
+    QcLimitsList,
+    QcLimitsRead,
+    QcLimitsUpdate,
+    QmsMetrics,
+    RecoverHourRequest,
+    RecoverHourResult,
     RegisterObservationCorrection,
     RegisterObservationCreate,
     RegisterObservationList,
@@ -64,6 +85,8 @@ from .schemas import (
     StationUpdate,
     SynopValidationRequest,
     SynopValidationResponse,
+    WmoDeliveries,
+    WmoDeliveryDay,
 )
 
 router = APIRouter(prefix="/eregister", tags=["eregister"])
@@ -226,14 +249,15 @@ async def list_register_observations(
     "/observations/validate-synop",
     response_model=SynopValidationResponse,
     summary="Validate a SYNOP observation",
-    description="Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). `expected_metar` is the METAR the observation implies; a METAR typed in `metar_text` is compared with it (warnings on that field).",
-    responses={**AUTHENTICATED},
+    description="Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies (with the `COR` modifier when `is_correction` is true); a METAR typed in `metar_text` is compared with it (warnings on that field).",
+    responses={**REGISTER_RESPONSES},
 )
 async def validate_synop_observation(
     body: SynopValidationRequest,
-    _user: BrowserUser,
+    user: BrowserUser,
     register: PublicRegisterSession,
 ) -> SynopValidationResponse:
+    _require_register_access(user)
     # The station's pressure amounts (78958: owner confirmed); none if unknown.
     station = await stations.pressure_for(register, body.workbook.station_id)
     workbook = derive.apply_to_workbook(body.workbook, station)
@@ -245,7 +269,7 @@ async def validate_synop_observation(
             register, body.workbook.station_id, body.observed_at
         )
     )
-    issues, decoded = rules.validate_synop(workbook, station, history)
+    issues, decoded, want = rules.validate_synop_expected(workbook, station, history)
     if body.observed_at is not None:
         issues = [*issues, *rules.check_observation_time(workbook, body.observed_at)]
     valid = all(issue.severity != "error" for issue in issues)
@@ -254,7 +278,19 @@ async def validate_synop_observation(
         issues=issues,
         normalized=workbook,
         decoded=decoded,
-        expected_metar=None if decoded.is_nil_report else metar.text(workbook, decoded),
+        expected_metar=(
+            None
+            if want is None
+            else metar.text(
+                workbook,
+                decoded,
+                aerodrome=await registry.aerodrome_for(
+                    register, body.workbook.station_id
+                ),
+                want=want,
+                correction=body.is_correction,
+            )
+        ),
     )
 
 
@@ -357,6 +393,14 @@ async def correct_register_observation(
         observed_at=saved["observed_at"],
         superseded_id=observation_id,
     )
+    await qc.audit_correction(
+        app_session,
+        user=user,
+        original_id=observation_id,
+        correction=saved,
+        reason=body.reason,
+        sequence=len(await gate.ancestors(session, UUID(str(saved["id"])))),
+    )
     return _read(saved)
 
 
@@ -418,7 +462,8 @@ async def email_register_observation(
         "(ADR-0032) must give the hour to the manual source: 409 when the "
         "schedule gives it to the automatic source, when another observation "
         "holds the hour, or when this one is already queued (WIS2 is never "
-        "repeated; `resend` is ignored)."
+        "repeated; `resend` is ignored). An observation older than 31 days is refused "
+        "with 422."
     ),
     responses=SEND_RESPONSES,
 )
@@ -433,6 +478,7 @@ async def publish_register_observation(
         current_user=user, permission_key="eregister.observations.publish"
     )
     item = await sends.load_sendable(register, observation_id, require_accepted=True)
+    missing_hours.require_within_window(item.observed_at)
     return await sends.queue_wis2(
         session=session,
         register=register,
@@ -487,6 +533,7 @@ async def _decide(
         reason=body.reason if body else None,
     )
     if action == "accept":
+        await ingest.record_accepted(register, observation_id)
         await sends.dispatch_after_acceptance(
             session=session,
             register=register,
@@ -720,6 +767,390 @@ async def list_observation_sends(
     _require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     return ObservationSendList(sends=await sends.list_sends(session, observation_id))
+
+
+SOURCE_NOTE = (
+    "Counts what eRegister recorded as sent to WIS2 (the eRegister send log). "
+    "eRegister is the only publisher of station 78958; a record here is not proof "
+    "that the WMO global system received the report."
+)
+
+
+@router.get(
+    "/wmo-deliveries",
+    response_model=WmoDeliveries,
+    summary="Daily WMO delivery figures for a station",
+    description=(
+        "Per UTC day, how many of the expected hourly SYNOP reports "
+        "(00 to 23 UTC) eRegister recorded as sent to WIS2, on time, late "
+        "or missing, newest day last. Read from the eRegister send log; it does not "
+        "prove the WMO global system received them. Requires `eregister.observe`, "
+        "`eregister.qc` or `eregister.send`."
+    ),
+    responses=REGISTER_RESPONSES,
+)
+async def get_wmo_deliveries(
+    user: BrowserUser,
+    session: SessionDep,
+    response: Response,
+    station_id: Annotated[SqlText, Query(min_length=1, max_length=64)] = "78958",
+    days: Annotated[int, Query(ge=1, le=deliveries.MAX_DAYS)] = deliveries.DEFAULT_DAYS,
+) -> WmoDeliveries:
+    _require_register_access(user)
+    response.headers["Cache-Control"] = "private, no-store"
+    figures = await deliveries.daily_figures(
+        session, station_id=station_id.strip(), now=datetime.now(UTC), days=days
+    )
+    return WmoDeliveries(
+        station_id=station_id.strip(),
+        on_time_minutes=deliveries.ON_TIME_MINUTES,
+        days=[
+            WmoDeliveryDay(
+                day=item.day,
+                expected=item.expected,
+                on_time=item.on_time,
+                late=item.late,
+                missing=item.missing,
+            )
+            for item in figures
+        ],
+        source_note=SOURCE_NOTE,
+    )
+
+
+@router.get(
+    "/org/qms-metrics",
+    response_model=QmsMetrics,
+    summary="GMS quality targets measured from the register",
+    description=(
+        "For a range of UTC days (`start` to `end`, inclusive, at most 366, default "
+        "the last 30), the GMS quality targets with their value: SYNOP of station "
+        "78958 sent on time, and archive completeness of its hourly SYNOP, and website and CAP feed "
+        "availability as the share of passing uptime probes. A target with no record "
+        "or no probe in the range has a null value and its reason, never 100%. Read-only; "
+        "needs `eregister.qms.read`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {"model": ApiError, "description": "Missing `eregister.qms.read`"},
+        422: {"model": ApiError, "description": "Invalid range"},
+    },
+)
+async def get_qms_metrics(
+    user: BrowserUser,
+    session: SessionDep,
+    register: RegisterSession,
+    response: Response,
+    start: Annotated[
+        date | None, Query(ge=qms.EARLIEST_DAY, description="First UTC day")
+    ] = None,
+    end: Annotated[
+        date | None,
+        Query(ge=qms.EARLIEST_DAY, description="Last UTC day, inclusive"),
+    ] = None,
+) -> QmsMetrics:
+    """GMS quality targets for a UTC day range.
+
+    Under ``/org`` for the audience (ADR-0025) but not organisation-scoped: the key
+    is global and there is one GMS register, so there is no ``OrgContext``, like
+    every other eRegister route.
+    """
+    require_permission(current_user=user, permission_key="eregister.qms.read")
+    response.headers["Cache-Control"] = "private, no-store"
+    now = datetime.now(UTC)
+    last = end or now.date()
+    first = start or last - timedelta(days=deliveries.DEFAULT_DAYS - 1)
+    if first > last or (last - first).days + 1 > qms.MAX_DAYS:
+        raise AppException(
+            f"Choose a range of 1 to {qms.MAX_DAYS} days, start before end", 422
+        )
+    if first > now.date():
+        raise AppException("The range starts in the future", 422)
+    last = min(last, now.date())
+    rows = await deliveries.sent_rows(
+        session, station_id=qms.STATION_ID, first=first, last=last
+    )
+    archived = await qms.archived_hours(
+        register, station_id=qms.STATION_ID, first=first, last=last
+    )
+    uptime_figures = await qms.uptime_figures(session, first=first, last=last)
+    return QmsMetrics(
+        station_id=qms.STATION_ID,
+        start=first,
+        end=last,
+        generated_at=now,
+        metrics=[
+            qms.products_on_time(rows, now=now, first=first, last=last),
+            qms.archive_completeness(archived, now=now, first=first, last=last),
+            *qms.uptime_metrics(uptime_figures),
+            *qms.unmeasured_targets(),
+        ],
+    )
+
+
+@router.get(
+    "/org/missing-hours",
+    response_model=MissingHours,
+    summary="Missing hours of a station",
+    description=(
+        "For a station and a range of UTC days (`start` to `end`, inclusive, at most "
+        "31), each hour the station is expected to report with one status: `sent` to "
+        "WIS2 on time, `late`, `recorded` in the register but not sent, `missing` or "
+        "`pending`. From the register and the WIS2 send log only; read-only (re-sending "
+        "is not part of this view). Needs `eregister.missing_hours.read`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {
+            "model": ApiError,
+            "description": "Missing `eregister.missing_hours.read`",
+        },
+        404: {"model": ApiError, "description": "Unknown station"},
+        422: {"model": ApiError, "description": "Invalid range or no observer hours"},
+    },
+)
+async def get_missing_hours(
+    user: BrowserUser,
+    session: SessionDep,
+    register: RegisterSession,
+    response: Response,
+    station_id: Annotated[str, Query(pattern=STATION_ID_PATTERN)],
+    start: Annotated[
+        date, Query(ge=missing_hours.EARLIEST_DAY, description="First UTC day")
+    ],
+    end: Annotated[
+        date,
+        Query(ge=missing_hours.EARLIEST_DAY, description="Last UTC day, inclusive"),
+    ],
+) -> MissingHours:
+    """Per-hour recorded, sent, late or missing view of one station.
+
+    Under ``/org`` for the audience (ADR-0025) but not organisation-scoped: the key
+    is global and there is one GMS register, like every other eRegister route.
+    """
+    require_permission(current_user=user, permission_key="eregister.missing_hours.read")
+    response.headers["Cache-Control"] = "private, no-store"
+    if start > end or (end - start).days + 1 > missing_hours.MAX_DAYS:
+        raise AppException(
+            f"Choose a range of 1 to {missing_hours.MAX_DAYS} days, start before end",
+            422,
+        )
+    station = await registry.get(register, station_id)
+    if station is None:
+        raise StationNotFoundError
+    if not station.manual_hours_utc:
+        raise AppException("This station has no observer hours to check", 422)
+    now = datetime.now(UTC)
+    sent = await deliveries.sent_rows(
+        session, station_id=station_id, first=start, last=end
+    )
+    recorded = await missing_hours.recorded_rows(
+        register, station_id=station_id, first=start, last=end
+    )
+    figures = missing_hours.hour_figures(
+        expected_hours=station.manual_hours_utc,
+        sent=sent,
+        recorded=recorded,
+        now=now,
+        first=start,
+        last=end,
+    )
+    counts = {
+        key: sum(1 for figure in figures if figure.status == key)
+        for key in ("sent", "late", "recorded", "missing", "pending")
+    }
+    return MissingHours(
+        station_id=station_id,
+        start=start,
+        end=end,
+        generated_at=now,
+        expected_hours_utc=sorted(set(station.manual_hours_utc)),
+        counts=MissingHoursCounts(**counts),
+        hours=[
+            MissingHour(
+                hour=figure.hour,
+                status=figure.status,
+                sent_at=figure.sent_at,
+                observation_state=figure.observation_state,
+            )
+            for figure in figures
+        ],
+    )
+
+
+@router.post(
+    "/org/missing-hours/recover",
+    response_model=RecoverHourResult,
+    summary="Check and recover one missing hour",
+    description=(
+        "Looks in the register for a SYNOP of one station-hour and, when an accepted "
+        "one exists and no WIS2 file of the hour is queued or sent, queues it for WIS2 "
+        "through the normal publish path. `outcome` is `queued`, `already_sent` (nothing "
+        "repeated), `not_accepted`, `nothing_found` or `too_old` (over 7 days back). One check per station at a time: "
+        "409 while another is running. Every attempt is audited, refused and busy ones too (entity "
+        "`eregister_missing_hour`). An hour too old answers 200 `too_old`, never 422 "
+        "(only publish refuses by age). Needs `eregister.missing_hours.recover`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {
+            "model": ApiError,
+            "description": "Missing `eregister.missing_hours.recover`",
+        },
+        404: {"model": ApiError, "description": "Unknown station"},
+        409: {
+            "model": ApiError,
+            "description": "A check for this station is running, or WIS2 refused it",
+        },
+        422: {
+            "model": ApiError,
+            "description": "Hour not a valid observer hour",
+        },
+    },
+)
+async def recover_missing_hour(
+    body: RecoverHourRequest,
+    user: BrowserUser,
+    session: SessionDep,
+    register: RegisterSession,
+    response: Response,
+) -> RecoverHourResult:
+    require_permission(
+        current_user=user, permission_key="eregister.missing_hours.recover"
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    station = await registry.get(register, body.station_id)
+    if station is None:
+        raise StationNotFoundError
+    hour = body.hour
+    if (hour.minute, hour.second, hour.microsecond) != (0, 0, 0):
+        raise AppException("The hour must start on the hour", 422)
+    if hour.hour not in station.manual_hours_utc:
+        raise AppException("This is not an observer hour of the station", 422)
+    if hour > datetime.now(UTC):
+        raise AppException("This hour has not started yet", 422)
+    result = await recover.check_and_recover(
+        session=session,
+        register=register,
+        user=user,
+        station_id=body.station_id,
+        hour=hour,
+    )
+    return RecoverHourResult(
+        station_id=body.station_id,
+        hour=hour,
+        outcome=result.outcome,
+        message=result.message,
+        observation_id=result.observation_id,
+        observation_state=result.observation_state,
+        send_id=result.send_id,
+    )
+
+
+@router.get(
+    "/org/qc-limits",
+    response_model=QcLimitsList,
+    summary="Automatic value-check limits",
+    description=(
+        "The thresholds the range, step, stuck and spike checks use, one row per "
+        "element and station (`station_id` null is the default for every station; a "
+        "station row overrides it). With `station_id`, only the defaults and that "
+        "station's rows. A null threshold means that check is off; no row means no "
+        "check. Needs `eregister.qc_limits.read`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {"model": ApiError, "description": "Missing `eregister.qc_limits.read`"},
+    },
+)
+async def list_qc_limits(
+    user: BrowserUser,
+    register: RegisterSession,
+    response: Response,
+    station_id: Annotated[
+        str | None, Query(pattern=STATION_ID_PATTERN, description="Only this station")
+    ] = None,
+) -> QcLimitsList:
+    require_permission(current_user=user, permission_key="eregister.qc_limits.read")
+    response.headers["Cache-Control"] = "private, no-store"
+    return QcLimitsList(
+        limits=await qc_limits.list_limits(register, station_id=station_id)
+    )
+
+
+@router.put(
+    "/org/qc-limits/{element}",
+    response_model=QcLimitsRead,
+    summary="Set the value-check limits of an element",
+    description=(
+        "Replaces all seven thresholds of one element, for one station (`station_id`) "
+        "or, when null, as the default for every station; each key is required and an "
+        "explicit null switches a check off. Refused with 422 when `range_min` is "
+        "above `range_max`, a step or window is not positive or out of bounds, or "
+        "`max_step`/`step_window_minutes` or `spike_window`/`spike_sigma` are not set "
+        "together. Checks only warn: they never block saving or sending. Recorded in "
+        "the change history (entity `eregister_qc_limits`) with the values before and "
+        "after. Needs `eregister.qc_limits.set`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {"model": ApiError, "description": "Missing `eregister.qc_limits.set`"},
+        404: {"model": ApiError, "description": "Unknown station"},
+    },
+)
+async def put_qc_limits(
+    element: Annotated[str, Path(pattern=QC_ELEMENT_PATTERN, max_length=64)],
+    body: QcLimitsUpdate,
+    user: BrowserUser,
+    register: RegisterSession,
+    app_session: SessionDep,
+    response: Response,
+) -> QcLimitsRead:
+    require_permission(current_user=user, permission_key="eregister.qc_limits.set")
+    response.headers["Cache-Control"] = "no-store"
+    if body.station_id is not None and not await qc_limits.station_exists(
+        register, body.station_id
+    ):
+        raise StationNotFoundError()
+    before, after = await qc_limits.set_limits(register, element, body)
+    await qc_limits.record_change(app_session, user=user, before=before, after=after)
+    return after
+
+
+@router.get(
+    "/org/qc-flags",
+    response_model=QcFlaggedList,
+    summary="Station values flagged by the automatic checks",
+    description=(
+        "The newest stored station values (`observations.observations`) that carry "
+        "`qc_flags` (`out_of_range`, `step`, `stuck`, `spike`), newest first, "
+        "optionally for one `station_id` or `element`. Flags only warn. Needs "
+        "`eregister.qc_limits.read`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {"model": ApiError, "description": "Missing `eregister.qc_limits.read`"},
+    },
+)
+async def list_qc_flags(
+    user: BrowserUser,
+    register: RegisterSession,
+    response: Response,
+    station_id: Annotated[
+        str | None, Query(pattern=STATION_ID_PATTERN, description="Only this station")
+    ] = None,
+    element: Annotated[
+        str | None, Query(pattern=QC_ELEMENT_PATTERN, description="Only this element")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> QcFlaggedList:
+    require_permission(current_user=user, permission_key="eregister.qc_limits.read")
+    response.headers["Cache-Control"] = "private, no-store"
+    return QcFlaggedList(
+        observations=await qc_limits.flagged(
+            register, station_id=station_id, element=element, limit=limit
+        )
+    )
 
 
 #: Changing a station or its settings needs ``eregister.stations.manage`` (#3424).
@@ -1001,6 +1432,50 @@ async def public_month_summary(
         "public, max-age=300, stale-while-revalidate=600"
     )
     return PublicMonthSummaryResponse(summary=summary)
+
+
+@router.get(
+    "/public/climate-indices",
+    response_model=ClimateIndicesResponse,
+    summary="MBIA climate indices for one year",
+    description=(
+        "Anonymous. Core ETCCDI / Climpact indices for station 78958 from "
+        "non-rejected SYNOPs, for one UTC year, per month and for the year: TXx "
+        "and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h "
+        "rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under "
+        "and from 1 mm; a day without a total ends a run). Days are UTC dates. "
+        "Figures are null when not reported, never zero; `*_days` give coverage. "
+        "Provisional until every contributing reading is accepted. `climate` is "
+        "null with no readings. Returns 503 when the register is unavailable."
+    ),
+    responses={
+        429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
+        503: {"description": "Register unavailable"},
+    },
+)
+@limiter.limit("60/minute")
+async def public_climate_indices(
+    request: Request,
+    session: PublicRegisterSession,
+    response: Response,
+    year: Annotated[int, Query(ge=1900, le=2100, examples=[2026])],
+) -> ClimateIndicesResponse | JSONResponse:
+    _ = request
+    unavailable = JSONResponse(
+        {"error": "Climate indices are unavailable"},
+        status_code=503,
+        headers={"Cache-Control": "no-store"},
+    )
+    if session is None:
+        return unavailable
+    try:
+        climate = await climate_public.climate_year(session, year, datetime.now(UTC))
+    except SQLAlchemyError, OSError, TimeoutError:
+        return unavailable
+    response.headers["Cache-Control"] = (
+        "public, max-age=900, stale-while-revalidate=3600"
+    )
+    return ClimateIndicesResponse(climate=climate)
 
 
 @router.get(

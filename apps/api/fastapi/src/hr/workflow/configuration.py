@@ -9,8 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.service import stage_setup_entry
 from src.auth.access import require_admin
 from src.auth.models import Role, User
+from src.baseline import policy_guard
 from src.baseline.models import ApprovalPolicy
 from src.exceptions import AppException
+from src.staff.models import Department
 
 from .models import WorkflowStepTemplate, WorkflowTemplate
 from .schemas import (
@@ -76,6 +78,7 @@ async def save(
     actor: User,
     template_id: uuid.UUID,
     body: WorkflowConfigurationInput,
+    token: str,
 ) -> WorkflowConfigurationPublic:
     require_admin(actor)
     await session.execute(text("SELECT pg_advisory_xact_lock(73190506)"))
@@ -111,16 +114,38 @@ async def save(
             )
         )
     template.name = body.name
+    department = await session.get(Department, template.department_id)
     key = f"hr:{template.department_id}:{template.workflow_type.value}"
     policy = await session.get(ApprovalPolicy, key)
+    flags = {
+        "before_self": policy.allow_self_approval if policy else False,
+        "before_distinct": policy.require_distinct_approvers if policy else True,
+        "after_self": body.allow_self_approval,
+        "after_distinct": body.require_distinct_approvers,
+    }
+    organisation_id = department.organisation_id if department else None
+    await policy_guard.require_to_weaken(
+        session, actor, token, organisation_id, **flags
+    )
     if policy is None:
         policy = ApprovalPolicy(key=key)
         session.add(policy)
     policy.allow_self_approval = body.allow_self_approval
     policy.require_distinct_approvers = body.require_distinct_approvers
+    if flags["before_self"] != flags["after_self"] or (
+        flags["before_distinct"] != flags["after_distinct"]
+    ):
+        stage_setup_entry(
+            session,
+            actor_id=actor.id,
+            organisation_id=organisation_id,
+            action="approval.policy",
+            details=policy_guard.audit_details(key, **flags),
+        )
     stage_setup_entry(
         session,
         actor_id=actor.id,
+        organisation_id=department.organisation_id if department else None,
         action="workflow.configure",
         details={
             "template_id": str(template_id),

@@ -1,0 +1,61 @@
+import type { Route } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Shell } from "@/components/shell";
+import { listMyMemberships } from "@/lib/api";
+import { requireSession } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const session = await requireSession("/");
+  let memberships: Awaited<ReturnType<typeof listMyMemberships>> | null = null;
+  try {
+    memberships = await listMyMemberships(session.accessToken);
+  } catch {
+    memberships = null;
+  }
+  const active = (memberships ?? []).filter((m) => m.status === "active");
+  if (active.length === 1 && active[0]) {
+    redirect(`/${active[0].organisation.slug}` as Route);
+  }
+
+  return (
+    <Shell email={session.email} title="Your organisations">
+      <Organisations memberships={memberships === null ? null : active} />
+    </Shell>
+  );
+}
+
+function Organisations({
+  memberships,
+}: {
+  memberships: Awaited<ReturnType<typeof listMyMemberships>> | null;
+}) {
+  if (memberships === null) {
+    return (
+      <p role="alert">
+        Could not load your organisations. Try again in a moment.
+      </p>
+    );
+  }
+  if (memberships.length === 0) {
+    return (
+      <p>No organisation yet. Ask your organisation's owner to add you.</p>
+    );
+  }
+  return (
+    <ul className="space-y-2">
+      {memberships.map((m) => (
+        <li key={m.membership_id}>
+          <Link
+            className="underline underline-offset-4"
+            href={`/${m.organisation.slug}` as Route}
+          >
+            {m.organisation.name}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}

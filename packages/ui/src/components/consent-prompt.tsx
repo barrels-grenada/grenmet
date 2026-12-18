@@ -7,9 +7,9 @@ import {
   browserOptOut,
   OPEN_PRIVACY_CHOICES_EVENT,
   onConsentChange,
-  readConsent,
   readSavedConsent,
   saveConsent,
+  setRegionDefault,
 } from "../lib/consent-store";
 import { Button } from "./ui/button";
 
@@ -55,11 +55,17 @@ function restoreFocus(opener: { current: Element | null }) {
   if (from instanceof HTMLElement && from.isConnected) from.focus();
 }
 
-function status(choice: ConsentChoice | null, optedOut: boolean): string {
+function status(
+  choice: ConsentChoice | null,
+  optedOut: boolean,
+  regionDefault: ConsentChoice | null
+): string {
   if (optedOut)
     return "Your browser asks sites not to track you, so analytics stays off.";
   if (choice === "accepted") return "You accepted analytics.";
   if (choice === "declined") return "You declined analytics.";
+  if (regionDefault === "accepted") return "Analytics is on until you decline.";
+  if (regionDefault === "declined") return "Analytics is off until you accept.";
   return "";
 }
 
@@ -76,7 +82,14 @@ function status(choice: ConsentChoice | null, optedOut: boolean): string {
 export function ConsentPrompt({
   localOnly = false,
   privacyHref,
+  regionDefault = null,
 }: {
+  /**
+   * What applies before the person chooses: "accepted" outside the EU and UK,
+   * "declined" inside (`defaultConsentForCountry` of the `CF-IPCountry`
+   * header, read on the server). The popup still asks everyone.
+   */
+  regionDefault?: ConsentChoice | null;
   /**
    * True on a site that must set no cookie of its own: the choice is written
    * to this site's local key only. A choice made on another Barrels site is
@@ -91,6 +104,34 @@ export function ConsentPrompt({
   const region = useRef<HTMLElement>(null);
   const opener = useRef<Element | null>(null);
   const cancelAsk = useRef<() => void>(null);
+
+  useEffect(() => {
+    setRegionDefault(regionDefault);
+  }, [regionDefault]);
+
+  // While it is open the page keeps room beneath its content, so it never
+  // hides a form button on a phone (the sign-in audit, #3995).
+  useEffect(() => {
+    const node = region.current;
+    if (view === "closed" || !node) return;
+    const phone = window.matchMedia?.("(max-width: 639px)");
+    if (phone && !phone.matches) return;
+    const original = document.body.style.paddingBottom;
+    const base = Number.parseFloat(original) || 0;
+    const reserve = () => {
+      document.body.style.paddingBottom = `${base + node.offsetHeight}px`;
+    };
+    reserve();
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(reserve);
+    observer?.observe(node);
+    return () => {
+      observer?.disconnect();
+      document.body.style.paddingBottom = original;
+    };
+  }, [view]);
 
   // Ask once, after the first interaction or a few seconds. A saved choice or
   // a browser signal (which counts as Decline) means there is nothing to ask.
@@ -135,7 +176,7 @@ export function ConsentPrompt({
       // The person has seen the question: it does not also arrive on a timer.
       cancelAsk.current?.();
       opener.current = document.activeElement;
-      setChoice(readConsent());
+      setChoice(readSavedConsent());
       setOptedOut(browserOptOut());
       setView("reopened");
     };
@@ -177,7 +218,8 @@ export function ConsentPrompt({
   }
 
   if (view === "closed") return null;
-  const note = view === "reopened" ? status(choice, optedOut) : "";
+  const note =
+    view === "reopened" ? status(choice, optedOut, regionDefault) : "";
   // Portalled to the body: a transformed ancestor would trap `fixed`.
   return createPortal(
     <section

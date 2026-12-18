@@ -24,7 +24,7 @@ type AuthCreatePermissionResponses = {
 
 /**
  * `POST /api/v1/auth/permissions`
- * @description Create a permission (superuser only, on an admin console session that stepped up in the last few minutes; otherwise 403 `step_up_required`).
+ * @description Create a permission. Needs auth.permissions.create (a superuser holds it) on an admin console session that stepped up in the last few minutes; otherwise 403 `step_up_required`.
  * @summary Create permission
  */
 export function authCreatePermission<ThrowOnError extends boolean = true>(

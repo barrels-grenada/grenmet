@@ -1,3 +1,9 @@
+import {
+  EventIcon,
+  type EventIconCatalogue,
+  EventIconsCredit,
+  eventIconFor,
+} from "@barrelsgd/gms/components/event-icon";
 import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -8,7 +14,11 @@ import {
   severityLevel,
 } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
-import { formatWarningTime, warningHref } from "@/lib/warning-detail";
+import {
+  formatWarningTime,
+  hasWarningPage,
+  warningHref,
+} from "@/lib/warning-detail";
 import {
   WARNING_LEVEL_SURFACE,
   WARNING_LEVEL_SWATCH,
@@ -20,52 +30,93 @@ import {
  * until when — the same fields in the same order on every card. Colour comes
  * from `severityLevel`, so a card always matches the header pill.
  */
-function AlertCard({ alert }: { alert: PublicAlert }) {
+function AlertCard({
+  alert,
+  icons,
+}: {
+  alert: PublicAlert;
+  icons: EventIconCatalogue | null;
+}) {
+  const icon = eventIconFor(icons, alert.event);
   const level = severityLevel(alert.severity);
   const until = formatWarningTime(alert.expires);
-  return (
-    <li>
-      <Link
-        className="group rounded-gm-card border-gm-border bg-background hover:border-gm-blue-ink focus-visible:border-gm-blue-ink grid grid-cols-[6px_minmax(0,1fr)] overflow-hidden border"
-        href={warningHref(alert.identifier) as Route}
-      >
-        <span aria-hidden="true" className={WARNING_LEVEL_SWATCH[level]} />
-        <span className="flex min-w-0 flex-col gap-2 p-4 lg:p-5">
-          <span
-            className={cn(
-              "text-label leading-label w-fit rounded px-2 py-0.5 font-bold tracking-wider uppercase",
-              WARNING_LEVEL_SURFACE[level]
-            )}
-          >
-            {warningLevelHeading(level)}
+  const linked = hasWarningPage(alert.status);
+  const frame =
+    "rounded-gm-card border-gm-border bg-background grid grid-cols-[6px_minmax(0,1fr)] overflow-hidden border";
+  // A drill never wears a level colour or heading: it is not a live warning.
+  const body = (
+    <>
+      <span
+        aria-hidden="true"
+        className={linked ? WARNING_LEVEL_SWATCH[level] : "bg-gm-border"}
+      />
+      <span className="flex min-w-0 flex-col gap-2 p-4 lg:p-5">
+        <span
+          className={cn(
+            "text-label leading-label w-fit rounded px-2 py-0.5 font-bold tracking-wider uppercase",
+            linked
+              ? WARNING_LEVEL_SURFACE[level]
+              : "border-gm-border text-gm-text-secondary border"
+          )}
+        >
+          {linked
+            ? warningLevelHeading(level)
+            : `${alert.status}: not a live warning`}
+        </span>
+        <span
+          className={cn(
+            "text-gm-heading text-heading-sm leading-heading-sm flex items-center gap-2 font-bold",
+            linked && "group-hover:underline"
+          )}
+        >
+          <EventIcon className="size-6 shrink-0" icon={icon} />
+          {alert.event}
+        </span>
+        <span className="text-body-base leading-body-base">
+          {alert.headline}
+        </span>
+        <span className="text-body leading-body grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          <span className="text-gm-text-secondary font-semibold">Where</span>
+          <span>
+            {alert.areas.length > 0
+              ? alert.areas.join(", ")
+              : "Grenada, Carriacou and Petite Martinique"}
           </span>
-          <span className="text-gm-heading text-heading-sm leading-heading-sm font-bold group-hover:underline">
-            {alert.event}
-          </span>
-          <span className="text-body-base leading-body-base">
-            {alert.headline}
-          </span>
-          <span className="text-body leading-body grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-            <span className="text-gm-text-secondary font-semibold">Where</span>
-            <span>
-              {alert.areas.length > 0
-                ? alert.areas.join(", ")
-                : "Grenada, Carriacou and Petite Martinique"}
-            </span>
-            <span className="text-gm-text-secondary font-semibold">Until</span>
-            <span>{until ?? "Until further notice"}</span>
-          </span>
+          <span className="text-gm-text-secondary font-semibold">Until</span>
+          <span>{until ?? "Until further notice"}</span>
+        </span>
+        {linked ? (
           <span className="text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold">
             Full warning
             <ArrowRightIcon aria-hidden="true" className="size-4" />
           </span>
-        </span>
-      </Link>
+        ) : null}
+      </span>
+    </>
+  );
+  return (
+    <li>
+      {linked ? (
+        <Link
+          className={`group hover:border-gm-blue-ink focus-visible:border-gm-blue-ink ${frame}`}
+          href={warningHref(alert.identifier) as Route}
+        >
+          {body}
+        </Link>
+      ) : (
+        <div className={frame}>{body}</div>
+      )}
     </li>
   );
 }
 
-function GroupCard({ group }: { group: HazardGroup }) {
+function GroupCard({
+  group,
+  icons,
+}: {
+  group: HazardGroup;
+  icons: EventIconCatalogue | null;
+}) {
   return (
     <section aria-label={group.name}>
       <h3 className="text-gm-text-secondary text-label leading-label mb-2 font-bold tracking-wider uppercase">
@@ -73,7 +124,7 @@ function GroupCard({ group }: { group: HazardGroup }) {
       </h3>
       <ul className="flex flex-col gap-3">
         {group.alerts.map((alert) => (
-          <AlertCard alert={alert} key={alert.identifier} />
+          <AlertCard alert={alert} icons={icons} key={alert.identifier} />
         ))}
       </ul>
     </section>
@@ -87,10 +138,13 @@ function GroupCard({ group }: { group: HazardGroup }) {
  */
 export function AlertGroups({
   emptyLabel = "There are no alerts in effect for Grenada, Carriacou or Petite Martinique.",
+  icons = null,
   only,
   result,
 }: {
   emptyLabel?: string;
+  /** OCHA event icons; null (flag off or unread) draws none and no credit. */
+  icons?: EventIconCatalogue | null;
   only?: readonly string[];
   result: AlertsResult;
 }) {
@@ -126,8 +180,18 @@ export function AlertGroups({
       {groups
         .filter((group) => group.alerts.length > 0)
         .map((group) => (
-          <GroupCard group={group} key={group.name} />
+          <GroupCard group={group} icons={icons} key={group.name} />
         ))}
+      <EventIconsCredit
+        catalogue={
+          groups.some((group) =>
+            group.alerts.some((alert) => eventIconFor(icons, alert.event))
+          )
+            ? icons
+            : null
+        }
+        className="text-body-sm text-gm-text-secondary leading-body-sm"
+      />
     </div>
   );
 }

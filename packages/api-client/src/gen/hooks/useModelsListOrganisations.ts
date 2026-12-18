@@ -54,8 +54,8 @@ export function modelsListOrganisationsQueryOptions(
 
 /**
  * `GET /api/v1/models/organisations`
- * @description Active memberships of the signed-in account (GMS Dashboard or account session) with entitlement and the latest access-request status.
- * @summary The caller's organisations and their GMS Dashboard standing
+ * @description Active memberships of the signed-in account (GMS Pro or account session) with entitlement and the latest access-request status.
+ * @summary The caller's organisations and their GMS Pro standing
  */
 export function useModelsListOrganisations<
   TData = ModelsListOrganisationsStatus200,

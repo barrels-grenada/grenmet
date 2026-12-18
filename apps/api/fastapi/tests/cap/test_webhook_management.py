@@ -213,7 +213,9 @@ async def test_disabling_a_webhook_stops_delivery(db_async: AsyncSession) -> Non
         received.append(request)
         return httpx.Response(200)
 
-    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    job = CapJobEvent(
+        id=uuid.uuid4(), kind="publish.webhooks", payload={"event": "published"}
+    )
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         result = await publish_webhooks(session=db_async, job=job, http_client=client)
 
@@ -239,7 +241,9 @@ async def test_delivery_refuses_a_row_that_resolves_to_a_private_address(
         received.append(request)
         return httpx.Response(200)
 
-    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    job = CapJobEvent(
+        id=uuid.uuid4(), kind="publish.webhooks", payload={"event": "published"}
+    )
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(PublishError) as raised:
             await publish_webhooks(session=db_async, job=job, http_client=client)
@@ -290,6 +294,83 @@ async def test_the_route_refuses_a_user_without_the_permission(
     assert response.status_code == 403
 
 
+async def _route_created_id(
+    async_client: httpx.AsyncClient, headers: dict[str, str]
+) -> tuple[str, str]:
+    created = await async_client.post(
+        "/api/v1/cap/webhooks",
+        json={"name": "Partner", "url": HOOK_URL},
+        headers=headers,
+    )
+    assert created.status_code == 201
+    body = created.json()
+    return body["id"], body["signing_secret"]
+
+
+async def test_the_rotate_route_returns_a_new_secret_and_keeps_the_old_one_for_a_while(
+    async_client: httpx.AsyncClient, superuser_token_headers_async: dict[str, str]
+) -> None:
+    webhook_id, first_secret = await _route_created_id(
+        async_client, superuser_token_headers_async
+    )
+
+    rotated = await async_client.post(
+        f"/api/v1/cap/webhooks/{webhook_id}/rotate-secret",
+        json={},
+        headers=superuser_token_headers_async,
+    )
+
+    assert rotated.status_code == 200
+    body = rotated.json()
+    assert body["signing_secret"]
+    assert body["signing_secret"] != first_secret
+    assert body["previous_secret_expires_at"] is not None
+
+
+async def test_the_rotate_route_with_zero_overlap_drops_the_previous_secret(
+    async_client: httpx.AsyncClient, superuser_token_headers_async: dict[str, str]
+) -> None:
+    webhook_id, _ = await _route_created_id(async_client, superuser_token_headers_async)
+
+    rotated = await async_client.post(
+        f"/api/v1/cap/webhooks/{webhook_id}/rotate-secret",
+        json={"overlap_hours": 0},
+        headers=superuser_token_headers_async,
+    )
+
+    assert rotated.status_code == 200
+    assert rotated.json()["signing_secret"]
+    assert rotated.json()["previous_secret_expires_at"] is None
+
+
+async def test_the_rotate_route_refuses_a_user_without_the_permission(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    normal_user_token_headers_async: dict[str, str],
+) -> None:
+    webhook_id, _ = await _route_created_id(async_client, superuser_token_headers_async)
+
+    response = await async_client.post(
+        f"/api/v1/cap/webhooks/{webhook_id}/rotate-secret",
+        json={},
+        headers=normal_user_token_headers_async,
+    )
+
+    assert response.status_code == 403
+
+
+async def test_the_rotate_route_returns_404_for_an_unknown_webhook(
+    async_client: httpx.AsyncClient, superuser_token_headers_async: dict[str, str]
+) -> None:
+    response = await async_client.post(
+        f"/api/v1/cap/webhooks/{uuid.uuid4()}/rotate-secret",
+        json={},
+        headers=superuser_token_headers_async,
+    )
+
+    assert response.status_code == 404
+
+
 def _client_for(
     handler: Callable[[httpx.Request], httpx.Response],
 ) -> httpx.AsyncClient:
@@ -331,7 +412,9 @@ async def test_the_post_goes_to_the_address_that_was_validated(
         "webhook_client_factory",
         lambda: _client_for(handler),
     )
-    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    job = CapJobEvent(
+        id=uuid.uuid4(), kind="publish.webhooks", payload={"event": "published"}
+    )
     result = await publish_webhooks(
         session=db_async, job=job, http_client=_client_for(handler)
     )
@@ -353,7 +436,9 @@ async def test_the_webhook_post_does_not_follow_redirects_or_read_the_environmen
         return _client_for(lambda _r: httpx.Response(302, headers={"Location": "/x"}))
 
     monkeypatch.setattr(publishers, "webhook_client_factory", factory)
-    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    job = CapJobEvent(
+        id=uuid.uuid4(), kind="publish.webhooks", payload={"event": "published"}
+    )
     with pytest.raises(PublishError) as raised:
         await publish_webhooks(
             session=db_async,
@@ -377,7 +462,9 @@ async def test_failure_records_hold_the_class_or_status_never_the_url(
     monkeypatch.setattr(
         publishers, "webhook_client_factory", lambda: _client_for(refuse)
     )
-    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    job = CapJobEvent(
+        id=uuid.uuid4(), kind="publish.webhooks", payload={"event": "published"}
+    )
     with pytest.raises(PublishError) as raised:
         await publish_webhooks(
             session=db_async, job=job, http_client=httpx.AsyncClient()
@@ -398,7 +485,9 @@ async def test_a_5xx_is_recorded_as_its_status(
         "webhook_client_factory",
         lambda: _client_for(lambda _r: httpx.Response(503)),
     )
-    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    job = CapJobEvent(
+        id=uuid.uuid4(), kind="publish.webhooks", payload={"event": "published"}
+    )
     with pytest.raises(PublishError) as raised:
         await publish_webhooks(
             session=db_async, job=job, http_client=httpx.AsyncClient()

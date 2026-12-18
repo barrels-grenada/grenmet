@@ -8,6 +8,7 @@ from src.models import ApiError
 
 from . import clock_service, punch_service
 from .clock_schemas import (
+    ClockConflictBody,
     ClockPunchApproveBody,
     ClockPunchesPublic,
     ClockPunchPendingPublic,
@@ -58,8 +59,12 @@ SITE_ERRORS: dict[int | str, dict[str, Any]] = {
         },
         404: {"model": ApiError, "description": "Clock-in code is not valid"},
         409: {
-            "model": ApiError,
-            "description": "No rostered shift to clock in to at this time",
+            "model": ClockConflictBody,
+            "description": (
+                "Refused, with a stable `code`: no_rostered_shift, "
+                "key_used_at_other_clock_point, clocked_elsewhere_recently or "
+                "clock_punch_conflict"
+            ),
         },
     },
 )
@@ -195,9 +200,14 @@ PUNCH_ERRORS: dict[int | str, dict[str, Any]] = {
     "/clock-punches/pending",
     response_model=ClockPunchesPublic,
     summary="List phone clock punches awaiting approval",
-    description="Pending phone punches the caller may decide. Callers holding timesheet.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live timesheet.approve assignment in the punch's organisation. Never the employee. Approve and reject use the same rule.",
+    description="Pending phone punches the caller may decide. Callers holding attendance.punches.approve or .reject (one key per action) with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live assignment of the review key in the punch's organisation. Never the employee. Approve and reject use the same rule.",
     operation_id="hrListPendingClockPunches",
-    responses={403: {"model": ApiError, "description": "Requires timesheet.approve"}},
+    responses={
+        403: {
+            "model": ApiError,
+            "description": "Requires attendance.punches.approve or attendance.punches.reject",
+        }
+    },
 )
 async def list_pending_clock_punches(
     *,
@@ -230,7 +240,7 @@ async def list_pending_clock_punches(
     "/clock-punches/{punch_id}/approve",
     response_model=ClockPunchPublic,
     summary="Approve a phone clock punch",
-    description="Approving counts the punch as attendance: an arrival creates the attendance record, a departure closes it. Allowed for: callers holding timesheet.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live timesheet.approve assignment in the punch's organisation. Never the employee. Idempotent.",
+    description="Approving counts the punch as attendance: an arrival creates the attendance record, a departure closes it. Allowed for: callers holding attendance.punches.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live assignment of the review key in the punch's organisation. Never the employee. Idempotent.",
     operation_id="hrApproveClockPunch",
     responses=PUNCH_ERRORS,
 )
@@ -253,7 +263,7 @@ async def approve_clock_punch(
     "/clock-punches/{punch_id}/reject",
     response_model=ClockPunchPublic,
     summary="Reject a phone clock punch",
-    description="A rejected punch never becomes attendance. Rejecting an arrival also rejects its pending departure. A reason is required. Same authority as approval.",
+    description="A rejected punch never becomes attendance. Rejecting an arrival also rejects its pending departure. A reason is required. Needs attendance.punches.reject.",
     operation_id="hrRejectClockPunch",
     responses=PUNCH_ERRORS,
 )

@@ -4,6 +4,7 @@
  */
 
 import type { BookingCustomerListItem } from "./BookingCustomerListItem.js";
+import type { BookingRetentionSummary } from "./BookingRetentionSummary.js";
 
 /**
  * @description One page of the business's customers. `total` counts every match so a
@@ -14,4 +15,5 @@ export type BookingCustomerList = {
   limit: number;
   offset: number;
   customers: BookingCustomerListItem[];
+  retention?: BookingRetentionSummary | null;
 };

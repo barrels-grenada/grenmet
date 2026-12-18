@@ -47,7 +47,7 @@ that screen.
   kit's tests too.
 - **Organiser** (`/organiser`, `src/organiser/`): signs in at `auth.barrels.gd`
   with PKCE (ADR-0086, #3753; public client `ticketing`, exact return address
-  `<origin>/organiser`, authenticator checked there, 12-hour cap kept, scope `app`).
+  `<origin>/organiser`, authenticator checked there, everyday session rule, no cap of its own (#3757), scope `app`).
   The return address is scrubbed before any request and only this tab's own attempt
   is redeemed. The access token is in memory
   only, the session token in `sessionStorage` (`printix-organiser.session`), nothing
@@ -57,6 +57,8 @@ that screen.
   rule; gate leads get no event-writing controls. A QR code for a new gate code is
   shown once, held only in component state, and never copied, stored or logged.
   A closed event offers no void, restore, import, new code or close.
+- **Scan link** (`/open#grant=<token>`, `src/scan-job/`, ADR-0076 amendment 2, #4002): the token is read from the fragment once, removed from the address bar and held only in this tab's `sessionStorage` (`printix-scan.pending-grant`) while the person signs in at `/organiser` (the registry's one return address), which sends them back to `/open`. Redeem goes through the generated client and its Zod schema; the verification key stays in memory. 410 (expired or used) and 403 (other organisation or no door role) are the API's own answers and are not split further.
+- **Volunteer link** (`/volunteer#invite=<secret>`, `src/volunteer/`, #4003): no account. The secret is read from the fragment once, removed from the address at once and kept in this origin's `localStorage` (`printix-volunteer.invite`) with a random device id (`printix-volunteer.device`, made once); both go only in headers `X-Scan-Invite`/`X-Scan-Device` to `POST /events/scan-volunteer/open` (generated client and Zod schema). 403 = open on another phone (link kept), 410 = ended (link forgotten), no signal and 429 keep the link and offer Try again. Never in a URL, log, `reportError` or analytics. It only opens the session; ticket list and scan sync for volunteers are not built.
 - **Hosting:** `out/` must contain no `404.html` (Pages would not serve
   `index.html` for `/organiser`). The CSP `connect-src` names `api.barrels.gd`
   only (the build rewrites it from an https `VITE_API_URL`); never upload a

@@ -1,5 +1,5 @@
 {
-  // GMS Dashboard on Cloudflare Workers (ADR-0073 phase 3, #2653). Additive and
+  // GMS Pro on Cloudflare Workers (ADR-0073 phase 3, #2653). Additive and
   // off until the owner deploys it and attaches a domain. Docker stays live.
   // Runbook: docs/operations/gmsdash-on-workers.md
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -36,13 +36,22 @@
     "BARRELS_RUNTIME": "workers",
     "VISITOR_IP_PROXY_HOPS": "1"
   },
-  // Secrets (never in this file): GMSDASH_SSO_CLIENT_SECRET, TRUSTED_WEB_SECRET.
+  // Secrets (never in this file): GMSDASH_SSO_CLIENT_SECRET, TRUSTED_WEB_SECRET;
+  // staging also STAGING_BASIC_AUTH ("user:password").
   "env": {
     "staging": {
       "name": "gmsdash-web-staging",
+      // Staging only: the password gate ("GrenMet staging", Worker secret
+      // STAGING_BASIC_AUTH) runs first on every path, static files included.
+      // Production keeps the plain OpenNext entry above (#3638).
+      "main": "staging-worker.mjs",
       "workers_dev": false,
       "preview_urls": false,
-      "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+      "assets": {
+        "directory": ".open-next/assets",
+        "binding": "ASSETS",
+        "run_worker_first": true
+      },
       "observability": { "enabled": true },
       "services": [
         {

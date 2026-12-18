@@ -34,6 +34,7 @@ from src.cap.models import (
 )
 from src.cap.schemas import CapStatisticsBucket, CapStatisticsPublic
 from src.exceptions import AppValidationError
+from src.utils.csv_cells import safe_cell
 from src.utils.timezones import GRENADA, local_to_utc, local_today
 
 #: Longest period one request may cover ("about ten years"), so the month table stays small.
@@ -358,9 +359,7 @@ async def _parish_counts(
     return buckets
 
 
-def _safe_cell(value: str) -> str:
-    """Stop a spreadsheet reading text such as ``=1+1`` as a formula."""
-    return f"'{value}" if value[:1] in {"=", "+", "-", "@", "\t", "\r"} else value
+_safe_cell = safe_cell
 
 
 def statistics_csv(statistics: CapStatisticsPublic) -> str:

@@ -3,12 +3,24 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { AccessReviewsPanel } from "./access-reviews-panel";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { OrganisationPanel } from "./organisation-panel";
 import { PermissionSetsPanel } from "./permission-sets-panel";
 import { WorkflowPanel } from "./workflow-panel";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
+const MANAGEMENT_SUMMARY = /management · 1 permissions/u;
 const base = "http://localhost";
 const role = {
   id: "role-1",
@@ -74,6 +86,79 @@ function show(component: React.ReactNode) {
   );
 }
 describe("Governance panels", () => {
+  it("asks for the authenticator code when a permission save needs step-up, then retries", async () => {
+    let puts = 0;
+    server.use(
+      http.get(`${base}/api/v1/auth/permissions`, () =>
+        HttpResponse.json({
+          data: [
+            { id: "p-1", key: "workflow.instance.action", description: "Act" },
+          ],
+          count: 1,
+        })
+      ),
+      http.put(`${base}/api/v1/hr/setup/roles/role-1`, () => {
+        puts += 1;
+        return puts === 1
+          ? HttpResponse.json(
+              { detail: "Step-up required", code: "step_up_required" },
+              { status: 403 }
+            )
+          : HttpResponse.json(role);
+      }),
+      http.post(`${base}/api/v1/auth/sessions/me/step-up`, () =>
+        HttpResponse.json({ step_up_verified_at: "2026-12-17T10:00:00Z" })
+      )
+    );
+    show(<PermissionSetsPanel />);
+    fireEvent.click(await screen.findByText(MANAGEMENT_SUMMARY));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save management permissions" })
+    );
+    fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+      target: { value: "123456" },
+    });
+    expect(screen.queryByText("Unable to save permissions.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await screen.findByText("Permissions saved.");
+    expect(puts).toBe(2);
+  });
+
+  it("stops after one retry when the save is refused again after the code", async () => {
+    let puts = 0;
+    server.use(
+      http.get(`${base}/api/v1/auth/permissions`, () =>
+        HttpResponse.json({
+          data: [
+            { id: "p-1", key: "workflow.instance.action", description: "Act" },
+          ],
+          count: 1,
+        })
+      ),
+      http.put(`${base}/api/v1/hr/setup/roles/role-1`, () => {
+        puts += 1;
+        return HttpResponse.json(
+          { detail: "Step-up required", code: "step_up_required" },
+          { status: 403 }
+        );
+      }),
+      http.post(`${base}/api/v1/auth/sessions/me/step-up`, () =>
+        HttpResponse.json({ step_up_verified_at: "2026-12-17T10:00:00Z" })
+      )
+    );
+    show(<PermissionSetsPanel />);
+    fireEvent.click(await screen.findByText(MANAGEMENT_SUMMARY));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save management permissions" })
+    );
+    fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await screen.findByText("Unable to save permissions.");
+    expect(puts).toBe(2);
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  });
   it("saves an explicitly configured non-blocking named recording stage", async () => {
     let saved: unknown;
     server.use(
@@ -105,55 +190,6 @@ describe("Governance panels", () => {
             is_required: false,
           },
         ],
-      })
-    );
-  });
-  it("requires a reason before revoking access", async () => {
-    let saved: unknown;
-    server.use(
-      http.get(`${base}/api/v1/auth/access-reviews`, () =>
-        HttpResponse.json({
-          assignments: [
-            {
-              id: "grant-1",
-              user_id: "user-1",
-              name: "Test Person",
-              role: "management",
-              scope: "DEPARTMENT",
-              department_id: "gms",
-              effective_from: "2026-01-01",
-              effective_to: null,
-              permissions: ["workflow.instance.action"],
-              is_superuser: false,
-            },
-          ],
-          reviews: [],
-          superusers: [],
-        })
-      ),
-      http.post(
-        `${base}/api/v1/auth/access-reviews/grant-1`,
-        async ({ request }) => {
-          saved = await request.json();
-          return HttpResponse.json({ id: "review-1" });
-        }
-      )
-    );
-    show(<AccessReviewsPanel />);
-    const revoke = await screen.findByRole("button", {
-      name: "Revoke",
-      hidden: true,
-    });
-    expect(revoke).toBeDisabled();
-    fireEvent.change(
-      screen.getByLabelText("Review reason for Test Person management"),
-      { target: { value: "No longer required" } }
-    );
-    fireEvent.click(revoke);
-    await waitFor(() =>
-      expect(saved).toEqual({
-        decision: "REVOKE",
-        reason: "No longer required",
       })
     );
   });

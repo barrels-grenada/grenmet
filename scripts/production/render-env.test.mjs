@@ -345,6 +345,9 @@ test("staging and production pass integrations to the intended services", () => 
         api.BILLING_STRIPE_SECRET_KEY
       );
       assert.equal(worker.BILLING_STRIPE_PRICES, api.BILLING_STRIPE_PRICES);
+      // The WIS2 publisher reads each station's sending switch in the register (#4261).
+      assert.ok(api.EREGISTER_DATABASE_URL);
+      assert.equal(worker.EREGISTER_DATABASE_URL, api.EREGISTER_DATABASE_URL);
       assert.equal(
         worker.BILLING_STRIPE_LIVE_ENABLED,
         api.BILLING_STRIPE_LIVE_ENABLED
@@ -1291,6 +1294,10 @@ test("independent secrets must not share a value, and the error never echoes it"
       "MONITORING_PROBE_TOKEN",
     ],
     [
+      { WXWATCH_INGEST_TOKEN: shared, WXWATCH_RECEIVER_TOKEN: shared },
+      "WXWATCH_RECEIVER_TOKEN",
+    ],
+    [
       { PAYLOAD_SECRET: shared, CMS_SSO_CLIENT_SECRET: shared },
       "CMS_SSO_CLIENT_SECRET",
     ],
@@ -1304,6 +1311,10 @@ test("independent secrets must not share a value, and the error never echoes it"
     [
       { PAYSLIP_HMAC_KEYS: `k1:${shared}`, SECRET_KEY: shared },
       "PAYSLIP_HMAC_KEYS",
+    ],
+    [
+      { EVENTS_SCAN_SIGNING_KEY: shared, SECRET_KEY: shared },
+      "EVENTS_SCAN_SIGNING_KEY",
     ],
   ]) {
     const { result } = renderWith(change);
@@ -2083,6 +2094,98 @@ test("PAYSLIP_HMAC_KEYS renders empty by default, validates keyid:secret pairs w
   assert.ok(api.includes(line));
 });
 
+test("EVENTS_SCAN_SIGNING_KEY renders empty by default, needs 32 characters without echoing, comes from a secret and reaches only the API", () => {
+  const unset = render();
+  assert.equal(unset.result.status, 0, unset.result.stderr);
+  assert.equal(
+    GENERATED_LINE(unset.output, "EVENTS_SCAN_SIGNING_KEY"),
+    'EVENTS_SCAN_SIGNING_KEY=""'
+  );
+
+  const value = `scan-fixture-${"x".repeat(32)}`;
+  const set = render({ EVENTS_SCAN_SIGNING_KEY: value });
+  assert.equal(set.result.status, 0, set.result.stderr);
+  assert.equal(
+    GENERATED_LINE(set.output, "EVENTS_SCAN_SIGNING_KEY"),
+    `EVENTS_SCAN_SIGNING_KEY="${value}"`
+  );
+
+  const short = render({ EVENTS_SCAN_SIGNING_KEY: "short-DO-NOT-ECHO" });
+  assert.notEqual(short.result.status, 0);
+  assert.ok(short.result.stderr.includes("EVENTS_SCAN_SIGNING_KEY"));
+  assert.ok(short.result.stderr.includes("at least 32 characters"));
+  assert.equal(short.result.stderr.includes("DO-NOT-ECHO"), false);
+
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  const compose = readFileSync(
+    "infra/docker/docker-compose.deploy.yml",
+    "utf8"
+  );
+  const DOLLAR = "$";
+  assert.ok(
+    workflow.includes(
+      `EVENTS_SCAN_SIGNING_KEY: ${DOLLAR}{{ secrets.EVENTS_SCAN_SIGNING_KEY }}`
+    )
+  );
+  assert.equal(workflow.includes("vars.EVENTS_SCAN_SIGNING_KEY"), false);
+  const line = `EVENTS_SCAN_SIGNING_KEY: ${DOLLAR}{EVENTS_SCAN_SIGNING_KEY:-}`;
+  const lines = compose.split("\n").filter((entry) => entry.includes(line));
+  assert.equal(lines.length, 1);
+  const api = compose.slice(
+    compose.indexOf("\n  api:\n"),
+    compose.indexOf("\n  redis:\n")
+  );
+  assert.ok(api.includes(line));
+});
+
+test("PUBLIC_CLIENT_EMAIL_CODE_ENABLED renders true unless false, refuses other values, comes from a variable and reaches only the API", () => {
+  for (const [value, expected] of [
+    [undefined, "true"],
+    ["", "true"],
+    ["true", "true"],
+    ["false", "false"],
+  ]) {
+    const { result, output } = render({
+      PUBLIC_CLIENT_EMAIL_CODE_ENABLED: value,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "PUBLIC_CLIENT_EMAIL_CODE_ENABLED"),
+      `PUBLIC_CLIENT_EMAIL_CODE_ENABLED="${expected}"`,
+      String(value)
+    );
+  }
+  for (const value of ["yes", "1", "TRUE", "off", " false"]) {
+    const { result } = render({ PUBLIC_CLIENT_EMAIL_CODE_ENABLED: value });
+    assert.notEqual(result.status, 0, value);
+    assert.ok(result.stderr.includes("PUBLIC_CLIENT_EMAIL_CODE_ENABLED"));
+  }
+
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  const compose = readFileSync(
+    "infra/docker/docker-compose.deploy.yml",
+    "utf8"
+  );
+  const DOLLAR = "$";
+  assert.ok(
+    workflow.includes(
+      `PUBLIC_CLIENT_EMAIL_CODE_ENABLED: ${DOLLAR}{{ vars.PUBLIC_CLIENT_EMAIL_CODE_ENABLED }}`
+    )
+  );
+  assert.equal(
+    workflow.includes("secrets.PUBLIC_CLIENT_EMAIL_CODE_ENABLED"),
+    false
+  );
+  const line = `PUBLIC_CLIENT_EMAIL_CODE_ENABLED: ${DOLLAR}{PUBLIC_CLIENT_EMAIL_CODE_ENABLED:-true}`;
+  const lines = compose.split("\n").filter((entry) => entry.includes(line));
+  assert.equal(lines.length, 1);
+  const api = compose.slice(
+    compose.indexOf("\n  api:\n"),
+    compose.indexOf("\n  redis:\n")
+  );
+  assert.ok(api.includes(line));
+});
+
 const POSTGRES_18 = `postgres:18@sha256:${"f".repeat(64)}`;
 const POSTGRES_17 = `postgres:17@sha256:${"a".repeat(64)}`;
 const VOLUME_SWITCH_PASS =
@@ -2404,44 +2507,6 @@ test("deploy.yml passes the WiPay settings from GitHub variables, never from sec
     );
   }
   assert.doesNotMatch(workflow, WIPAY_FROM_SECRETS);
-});
-
-const CAP_DESK_CUTOVER_FROM_VARS =
-  /^\s+CAP_DESK_CUTOVER: \$\{\{ vars\.CAP_DESK_CUTOVER \|\| 'false' \}\}$/mu;
-
-test("deploy.yml passes the CAP desk cutover switch to render-env.py", () => {
-  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
-  assert.match(workflow, CAP_DESK_CUTOVER_FROM_VARS);
-});
-
-test("the CAP desk cutover renders false by default and true when set, in any case", () => {
-  const unset = render();
-  assert.equal(unset.result.status, 0, unset.result.stderr);
-  assert.equal(
-    GENERATED_LINE(unset.output, "CAP_DESK_CUTOVER"),
-    'CAP_DESK_CUTOVER="false"'
-  );
-  for (const value of ["true", "TRUE"]) {
-    const { result, output } = render({ CAP_DESK_CUTOVER: value });
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(
-      GENERATED_LINE(output, "CAP_DESK_CUTOVER"),
-      'CAP_DESK_CUTOVER="true"',
-      value
-    );
-  }
-});
-
-test("the CAP desk cutover refuses anything but true or false, without echoing it", () => {
-  for (const value of ["yes", "1", " true", "DO-NOT-ECHO"]) {
-    const { result } = render({ CAP_DESK_CUTOVER: value });
-    assert.notEqual(result.status, 0, value);
-    assert.ok(
-      result.stderr.includes("CAP_DESK_CUTOVER must be true or false"),
-      result.stderr
-    );
-    assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
-  }
 });
 
 const TURNSTILE_TEST_KEYS = {

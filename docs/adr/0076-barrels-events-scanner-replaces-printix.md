@@ -112,3 +112,164 @@ slice 1 starts, the owner may approve a shorter sunset, recorded on #2851.
 - Cloudflare Pages projects cannot be renamed, so `events-scanner` and
   `events-scanner-staging` are new projects and `scan.barrels.gd` moves to the new
   one; the old project is deleted later. These are owner actions.
+
+## Amendment 1 (14 Dec 2026, #3786, child of #3242): Events owns the one ticket list
+
+Owner decision on #3000 (9 Dec 2026): one ticket list per event, owned by Events;
+the Events Scanner reads and scans it and keeps no list of its own. This reverses
+[ADR-0064](0064-one-ticket-registry-for-all-tickets.md), which made `printix.ticket`
+the registry that Events writes into; ADR-0064 is superseded for the registry
+direction. The design is the architect's of 9 Dec 2026 on #3242, followed here without
+change except where "Differences" says so. The separate `ticketing` product of Option B
+stays: pairings, gate sign-in, scan caps, offline rules, scan log, exports and
+analytics are unchanged and stay in `src/ticketing`. Option A's permission-widening
+objection still holds: Events organisers gain no scanner keys. Slice 5 ("Events
+integration") is replaced by the slices below. This amendment is shape only: no data
+moves, nothing is deleted, no migration.
+
+### Boundary (ADR-0077)
+
+`events` and `ticketing` are both product modules, and ADR-0077 forbids one product
+module importing another (`module_layers.py`, `test_module_boundaries`). So there is no
+`events.door_hooks` imported by `ticketing`. Instead a small platform module
+`src/admissions` defines a `DoorLedger` protocol and a registry; Events registers the
+provider, the same pattern as the rewards reader, and `ticketing` calls the registry.
+Functions: describe, lookup, admit, counts, arrivals, snapshot, references, import,
+list, void, ensure_listing, import_legacy. `admit` takes the row lock and inserts on
+conflict; the loser gets `already_admitted` with the first time and gate. The #2873
+module walls are enforced by ADR-0077's layer test; the `admissions` module must pass
+it. **Creating `src/admissions` (slice 1) is a new platform module and is
+owner-merge.**
+
+Hook outputs carry no buyer personal data: no `user_id`, no order, name, email or phone.
+`lookup`, `snapshot`, `list` and the export rows return ticket id, printed number,
+status, source, tier label and admission time and gate only; barcodes leave only as
+the keyed offline hashes already used today.
+
+### Model (Events side)
+
+- `tickets.source`: `sold`, `comp`, `imported` (`NOT NULL DEFAULT 'sold'`).
+- `tickets.external_code`: the printed barcode, unique per listing where not null.
+- `tickets.printed_number`: nullable, unique per listing where not null.
+- Ticket status gains `void` (an imported ticket the organiser voided; distinct from
+  `cancelled`, which refunds).
+- Tiers gain `kind`. Each import is one zero-total order (`channel='import'`, file hash
+  as idempotency key), so `order_id` and `tier_id` stay NOT NULL.
+- `admissions` gains gate, device and recorded time. Admission stays once per ticket
+  (unique `ticket_id`).
+- `tickets.code` and the `BT1.<code>.<hmac>` QR token are unchanged.
+
+Ticketing keeps its door table (`event`, to be renamed in the schema move) and adds
+`listing_id` and `ledger` (`registry` or `events`), default `registry`. `printix.ticket`
+retires.
+
+### Organisation match
+
+A door and its listing must belong to the same organisation:
+`ticketing.event.organisation_id` must equal the listing's organisation. It is checked
+when the door is mapped to a listing (`ensure_listing` or an admin choice) and again on
+every `DoorLedger` call. If either side is NULL the call is refused. Scanner-only doors
+(NULL organisation) are assigned the Barrels organisation's organiser by an admin before
+mapping, never guessed; admin-made events attach to the Barrels organisation.
+
+### Moving existing tickets (slice 5)
+
+Per door, as an audited admin route with a dry run, rehearsed on staging:
+
+1. `ensure_listing`: an unlisted, not-on-sale Events listing for the door.
+2. Copy: tickets with their **ids**, barcodes (`external_code`), printed numbers, void
+   state and first admission, idempotent on `(listing_id, external_code)`. Old rows are
+   not touched and `printix.ticket` stays frozen until slice 6.
+3. Switch, **in one transaction under the door row lock**: re-copy admissions made since
+   step 2 (the delta, by ticket id), verify counts and barcode sets match, then set
+   `ledger='events'`. Because scans on that door wait on the same row lock, no
+   admission can fall between copy and switch, and a ticket admitted in that gap is
+   carried over, so it cannot be admitted twice.
+4. Rollback per door, in one transaction under the same lock: copy admissions made
+   since the switch back to `printix.ticket`, then set `ledger='registry'`.
+
+Offline: the phone's list is `snapshot`, the same keyed HMAC of the barcode per
+pairing, with the existing 12-character and differs-from-number rules. Sync back
+(`offline-admissions`) goes through `admit`: first writer wins on the unique
+`ticket_id`; a late offline row for a ticket admitted elsewhere (another gate or the
+Events door console) is an `offline_conflict`, as today. Close-time rules, `client_ref`
+idempotency and the phone app's paths, payloads and outcome codes are unchanged (the
+scan result gains optional fields only). Old phone builds keep working.
+
+### Slices and approvals
+
+| # | Slice | Merge |
+| --- | --- | --- |
+| 1 | `admissions` platform module, registry, fake provider, tests | **owner-merge (new module)** |
+| 2 | Events expand migration and provider; race tests | agent |
+| 3 | Ticketing expand migration; scan, offline, summary, export branch on `ledger` | agent |
+| 4 | Import, list, void, create through the hook; Events web client | agent |
+| 5 | Move and switch route; staging rehearsal; **production copy and switch** | **owner approves and runs production, on a release night after the backup gate, after a production count of open doors with unadmitted tickets** |
+| 6 | Drop `printix.ticket`, at least 7 days after every door is switched | owner-approved deletion |
+| 7 | Comp issuance in Events | agent |
+
+The owner's rule of 6 Dec holds: existing Scanner data is kept until slice 6.
+
+### Differences from the 9 Dec design
+
+None in the model, move or boundary. Clarifications added here: the delta re-copy inside
+the switch transaction is spelled out; organisation match is required at mapping and on
+every call; hook outputs carry no personal data; approvals are listed for slices 1, 5
+and 6. Kept from the design on purpose: ticket ids are preserved (so `scan_log`
+references and audit history stay valid), imported voids use a `void` status, and
+Scanner-only doors get an unlisted listing.
+
+## Amendment 2 (15 Dec 2026, owner decision): Scan is a companion tool, not an advertised app
+
+Scan (`scan.barrels.gd`, the former Printix and Events Scanner) is not a catalogue app.
+It is a companion tool that host apps open for a job: Events door check-in now, Shop
+Keeper and Salesbus point of sale later, invoice and receipt capture last. It keeps its
+catalogue record (so the install guardrails and the phone app keep working) but is never
+listed in the launcher grid, the barrels.gd store or any category. A person finds it
+because a host app opened it. This amends nothing in the model, boundary or migration
+slices above.
+
+**This amendment supersedes decision 1 and the title.** People no longer see "Barrels
+Events Scanner" (home screen label "Scanner"); the tool is called **Scan**. The ADR title
+and decision 1 stay as history. The `ticketing` product, its names and the rest of the
+decisions are unchanged.
+
+Stories: #4001 (shared scan engine), #4002 (scan job and grant link), #4003 (volunteer
+invite link), #4004 (offline ticket list and sync).
+
+### Shape
+
+- One separate Scan PWA, plus a shared scanning engine in `packages/pwa-kit`. Host apps
+  do not embed a scanner of their own.
+- A **Scan job** is the unit of work. The host app creates the job (an Events door, a
+  till session, later a capture batch) and opens Scan with a **single-use grant link**.
+  The grant carries no personal data and expires quickly.
+- **Offline first.** The device downloads a signed ticket list for the job, queues scans
+  and syncs later. A ticket scanned on two devices while offline is flagged openly as a
+  possible duplicate, never hidden and never silently admitted twice.
+- **Signed QR tokens** let a ticket be checked on the device with no network (the
+  `BT1.<code>.<hmac>` token stays). Rotating codes come later as a "protected event"
+  option, not in this slice.
+
+### Access tiers
+
+1. **A Barrels account with a role (the default).** Signing in is through the one front
+   door of ADR-0086; the grant link only selects the job.
+2. **A volunteer invite link**, bound to one event and one device. It expires after the
+   event and the organiser can revoke it in one tap. It can only scan and search guests.
+   It can never export the list, message guests or edit the event; the API refuses each
+   of these for a volunteer grant, not just the screens.
+3. **Later: device pairing plus a staff PIN** for shop tills. Out of scope here; the
+   pairing-code model of ADR-0060 is the starting point.
+
+### Consequences
+
+- The app catalogue gains a `companion` flag; companion records are left out of every
+  listing and found only by id. The launcher shows a Scan tile only to people who joined
+  it, never as an advertised app.
+- User-facing copy must not present Scan as a standalone Barrels product ("Download Barrels
+  Scan"); it says what the tool does for the host app ("Open Scan to check guests in").
+  ADR-0087 decision 5 also rules out a "Barrels X" name for it, so the title "Barrels Scan"
+  proposed in #3946 must be reworded to "Scan" (the installed app name and the catalogue
+  display name stay equal, because a guardrail compares them).
+- The Printix catalogue id and the `ticketing` registry key are unchanged (ADR-0072, Consequences, forbids renaming catalogue ids that have notify lists).

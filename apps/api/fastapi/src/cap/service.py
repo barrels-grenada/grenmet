@@ -1838,7 +1838,7 @@ async def ingest_feed(
         await session.commit()
         return {"created": 0, "skipped": 0}
 
-    links = await run_in_threadpool(entry_links, body)
+    links = await run_in_threadpool(entry_links, body, feed.url)
     created = 0
     skipped = 0
     for link in links:

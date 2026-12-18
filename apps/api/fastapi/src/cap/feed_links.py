@@ -8,12 +8,14 @@ no entries, as before.
 
 from __future__ import annotations
 
+from urllib.parse import urljoin
 from xml.etree.ElementTree import Element, ParseError
 
 from defusedxml import ElementTree as safe_et
 from defusedxml.common import DefusedXmlException
 
 _ENTRY_TAGS = frozenset({"item", "entry"})
+_XML_BASE = "{http://www.w3.org/XML/1998/namespace}base"
 
 
 def _local(tag: object) -> str:
@@ -38,16 +40,28 @@ def _entry_link(entry: Element) -> str | None:
     return fallback
 
 
-def entry_links(body: bytes) -> list[str]:
-    """The link of every entry that has one, in document order."""
+def _walk(element: Element, base: str, out: list[str]) -> None:
+    """Collect entry links, resolving each against the nearest ``xml:base``."""
+    base = urljoin(base, element.get(_XML_BASE, ""))
+    if _local(element.tag) in _ENTRY_TAGS:
+        link = _entry_link(element)
+        if link:
+            out.append(urljoin(base, link))
+        return
+    for child in element:
+        _walk(child, base, out)
+
+
+def entry_links(body: bytes, base_url: str = "") -> list[str]:
+    """The absolute link of every entry that has one, in document order.
+
+    Relative links resolve against ``xml:base`` (on the feed or the entry), then
+    against ``base_url``, the address the feed was fetched from.
+    """
     try:
         root = safe_et.fromstring(body, forbid_dtd=True)
     except ParseError, DefusedXmlException, ValueError:
         return []
     links: list[str] = []
-    for element in root.iter():
-        if _local(element.tag) in _ENTRY_TAGS:
-            link = _entry_link(element)
-            if link:
-                links.append(link)
+    _walk(root, base_url, links)
     return links

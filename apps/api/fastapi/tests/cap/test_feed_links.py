@@ -39,3 +39,33 @@ def test_a_dtd_or_entity_refuses_the_whole_feed() -> None:
         b"<rss><channel><item><link>https://peer.test/&a;</link></item></channel></rss>"
     )
     assert entry_links(body) == []
+
+
+def test_relative_links_resolve_against_the_feed_address() -> None:
+    body = (
+        b'<rss version="2.0"><channel>'
+        b"<item><link>/alerts/a.cap</link></item>"
+        b"<item><link>b.cap</link></item>"
+        b"<item><link>https://other.test/c.cap</link></item>"
+        b"</channel></rss>"
+    )
+    assert entry_links(body, "https://peer.test/feeds/cap.rss") == [
+        "https://peer.test/alerts/a.cap",
+        "https://peer.test/feeds/b.cap",
+        "https://other.test/c.cap",
+    ]
+
+
+def test_xml_base_on_the_feed_and_on_an_entry_is_honoured() -> None:
+    body = (
+        b'<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://cdn.test/cap/">'
+        b'<entry><link href="a.cap"/></entry>'
+        b'<entry xml:base="https://deep.test/x/"><link href="b.cap"/></entry>'
+        b'<entry xml:base="sub/"><link href="c.cap"/></entry>'
+        b"</feed>"
+    )
+    assert entry_links(body, "https://peer.test/feed") == [
+        "https://cdn.test/cap/a.cap",
+        "https://deep.test/x/b.cap",
+        "https://cdn.test/cap/sub/c.cap",
+    ]

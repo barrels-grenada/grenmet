@@ -69,4 +69,6 @@ runs:
         IMAGE_SCOPE: ${{ inputs.scope }}
         # Read-only: names the open fix PR when the finding is not this PR's change.
         GH_TOKEN: ${{ github.token }}
+        # Only the image-fix App's own PR is named as the fix (repository variable).
+        IMAGE_FIX_APP_SLUG: ${{ vars.IMAGE_FIX_APP_SLUG }}
       run: node scripts/ci/check-vulnerabilities.mjs trivy-results.json "$IMAGE_SCOPE"

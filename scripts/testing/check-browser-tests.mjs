@@ -16,6 +16,11 @@
 //   journey-tag       a *.spec.ts without a journey tag such as
 //                     { tag: "@journey-sign-in" } (one journey per file)
 //
+//   staging-only     the @staging-only tag of tests/staging specs (a journey that
+//                     cannot run against the local journeys stack, #4367). Not a
+//                     violation: a cap. The count may only shrink, so a new spec
+//                     runs locally (docs/testing.md, "Staging journeys, locally").
+//
 // Existing hits are listed in browser-test-baseline.json and may only shrink:
 // a new hit fails, and so does a hit that was fixed but is still listed (run
 // with --update to lower the baseline). The baseline is also compared with the
@@ -90,6 +95,77 @@ export function quarantineProblem(tag, today = new Date()) {
     return `a quarantine lasts at most ${QUARANTINE_DAYS} days: pick an earlier date`;
   }
   return null;
+}
+
+// The @staging-only tag, counted in tests/staging specs only (the config's
+// grepInvert mentions it too, and is not a spec).
+const STAGING_ONLY_TAG = /@staging-only(?![\w-])/gu;
+const STAGING_SPEC_DIR = "tests/staging/";
+
+/** How many @staging-only tags `text` carries when `name` is a tests/staging spec. */
+export function countStagingOnly(name, text) {
+  if (!(name.startsWith(STAGING_SPEC_DIR) && SPEC.test(name))) return 0;
+  return [...stripComments(text).matchAll(STAGING_ONLY_TAG)].length;
+}
+
+/** The @staging-only tags of the working tree. */
+export function currentStagingOnly(root = REPO) {
+  let total = 0;
+  for (const { name, text } of scannedFiles(root)) {
+    total += countStagingOnly(name, text);
+  }
+  return total;
+}
+
+/** The cap stored in a baseline file's `stagingOnly`, or null when it has none. */
+export function readStagingOnlyCap(file = BASELINE_FILE) {
+  const cap = JSON.parse(readFileSync(file, "utf8")).stagingOnly;
+  return Number.isInteger(cap) ? cap : null;
+}
+
+/** The cap on the merge-base of HEAD and `ref`, or null (none yet, or unresolved). */
+export function baseStagingOnlyCap(ref = "origin/dev", cwd = REPO) {
+  try {
+    const run = (...args) =>
+      execFileSync("git", args, {
+        cwd,
+        encoding: "utf8",
+        stdio: "pipe",
+      }).trim();
+    const mergeBase = run("merge-base", "HEAD", ref);
+    const path = relative(REPO, BASELINE_FILE).split("\\").join("/");
+    const cap = JSON.parse(run("show", `${mergeBase}:${path}`)).stagingOnly;
+    return Number.isInteger(cap) ? cap : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Problems with the @staging-only cap: above it, below it (ratchet down), or raised. */
+export function stagingOnlyProblems(count, cap, baseCap) {
+  const lines = [];
+  if (cap === null) {
+    lines.push(
+      `scripts/testing/browser-test-baseline.json has no "stagingOnly" cap; run node scripts/testing/check-browser-tests.mjs --update`
+    );
+    return lines;
+  }
+  if (count > cap) {
+    lines.push(
+      `tests/staging  ${count} @staging-only tags, the cap is ${cap}: make the journey run on the local journeys stack (STAGING_TARGET=local) instead of tagging it`
+    );
+  }
+  if (count < cap) {
+    lines.push(
+      `tests/staging  ${count} @staging-only tags, the cap still says ${cap}: run node scripts/testing/check-browser-tests.mjs --update to lower it`
+    );
+  }
+  if (baseCap !== null && cap > baseCap) {
+    lines.push(
+      `tests/staging  the @staging-only cap rose from ${baseCap} to ${cap} compared with the merge-base; it may only shrink`
+    );
+  }
+  return lines;
 }
 
 export const RULES = {
@@ -415,13 +491,13 @@ export function baseBaseline(ref = "origin/dev", cwd = REPO) {
   }
 }
 
-export function formatBaseline(found) {
+export function formatBaseline(found, stagingOnly = 0) {
   const counts = countHits(found);
   const files = {};
   for (const file of Object.keys(counts).sort()) {
     files[file] = Object.fromEntries(Object.entries(counts[file]).sort());
   }
-  return `${JSON.stringify({ files }, null, 2)}\n`;
+  return `${JSON.stringify({ files, stagingOnly }, null, 2)}\n`;
 }
 
 function report({ newHits, stale, rises = [], extended = [] }) {
@@ -452,7 +528,7 @@ function report({ newHits, stale, rises = [], extended = [] }) {
 function main(argv) {
   const found = scanRepo();
   if (argv.includes("--update")) {
-    writeFileSync(BASELINE_FILE, formatBaseline(found));
+    writeFileSync(BASELINE_FILE, formatBaseline(found, currentStagingOnly()));
     console.log(`Wrote ${relative(REPO, BASELINE_FILE)}.`);
     return 0;
   }
@@ -470,7 +546,14 @@ function main(argv) {
     currentQuarantineDates(),
     baseTags.tags
   );
-  const lines = report(problems);
+  const lines = [
+    ...report(problems),
+    ...stagingOnlyProblems(
+      currentStagingOnly(),
+      readStagingOnlyCap(),
+      baseStagingOnlyCap()
+    ),
+  ];
   if (lines.length > 0) {
     console.error(`Browser test rules (docs/testing.md):\n${lines.join("\n")}`);
     return 1;

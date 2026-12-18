@@ -6,10 +6,17 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
+
+PUBLISHER = "cap"
 
 DOMAIN = Domain(
     name="cap",
+    events=(
+        EventDef("cap.alert_issued", "src.cap.events:AlertEvent"),
+        EventDef("cap.alert_updated", "src.cap.events:AlertEvent"),
+        EventDef("cap.alert_cancelled", "src.cap.events:AlertEvent"),
+    ),
     mounts=(
         Mount("cap.cap", "src.cap.router:router"),
         Mount("cap.public", "src.cap.router:public_router", versioned=False),

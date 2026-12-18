@@ -15,7 +15,7 @@ from sqlalchemy.orm import selectinload
 
 from src.audit import service as audit_service
 from src.auth.models import Role, RoleAssignmentScope, User
-from src.auth.policy import require_permission
+from src.auth.policy import require_any_permission, require_permission
 from src.exceptions import AppException
 from src.hr import organisations
 from src.hr.models import Department, EmploymentRecord
@@ -33,7 +33,10 @@ from .models import (
 from .schemas import AttendanceSave
 from .service import save_attendance
 
-REVIEW_PERMISSION = "timesheet.approve"
+APPROVE_PERMISSION = "attendance.punches.approve"
+REJECT_PERMISSION = "attendance.punches.reject"
+# Listing shows the punches a holder of either key may decide.
+REVIEW_PERMISSIONS = (APPROVE_PERMISSION, REJECT_PERMISSION)
 
 
 def _aware(value: datetime) -> datetime:
@@ -41,7 +44,7 @@ def _aware(value: datetime) -> datetime:
 
 
 async def _review_scope(
-    session: AsyncSession, actor: User
+    session: AsyncSession, actor: User, permission_keys: tuple[str, ...]
 ) -> tuple[set[str], set[str], set[str]]:
     """(organisations with ALL scope, departments with DEPARTMENT scope, organisations
     where any live assignment carries the review permission) for the actor. SELF
@@ -51,7 +54,7 @@ async def _review_scope(
     role_ids = {
         role.id
         for role in actor.roles
-        if any(p.key.lower() == REVIEW_PERMISSION for p in role.permissions)
+        if any(p.key.lower() in permission_keys for p in role.permissions)
     }
     organisation_ids: set[str] = set()
     department_ids: set[str] = set()
@@ -70,7 +73,11 @@ async def _review_scope(
     return organisation_ids, department_ids, review_organisation_ids
 
 
-async def _reviewable(session: AsyncSession, actor: User) -> ColumnElement[bool]:
+async def _reviewable(
+    session: AsyncSession,
+    actor: User,
+    permission_keys: tuple[str, ...] = REVIEW_PERMISSIONS,
+) -> ColumnElement[bool]:
     """The one rule for who may decide a phone punch (owner decision 2026-10-25),
     shared by the pending list and by approve/reject so that anyone who sees a
     punch can act on it and the reverse.
@@ -92,7 +99,7 @@ async def _reviewable(session: AsyncSession, actor: User) -> ColumnElement[bool]
     if actor.is_superuser:
         return never_own
     organisation_ids, department_ids, review_organisation_ids = await _review_scope(
-        session, actor
+        session, actor, permission_keys
     )
     if not review_organisation_ids:
         return false()
@@ -132,15 +139,20 @@ async def _reviewable(session: AsyncSession, actor: User) -> ColumnElement[bool]
 
 
 async def _require_reviewer(
-    session: AsyncSession, actor: User, punch: ClockPunch
+    session: AsyncSession,
+    actor: User,
+    punch: ClockPunch,
+    permission_key: str = APPROVE_PERMISSION,
 ) -> None:
-    """Refuse unless the shared review rule (``_reviewable``) covers this punch."""
-    require_permission(current_user=actor, permission_key=REVIEW_PERMISSION)
+    """Refuse unless the shared review rule (``_reviewable``) covers this punch for
+    the action's own key (approve or reject)."""
+    require_permission(current_user=actor, permission_key=permission_key)
     if actor.id == punch.user_id:
         raise AppException("You cannot review your own clock punch", 403)
     allowed = await session.scalar(
         select(ClockPunch.id).where(
-            ClockPunch.id == punch.id, await _reviewable(session, actor)
+            ClockPunch.id == punch.id,
+            await _reviewable(session, actor, (permission_key,)),
         )
     )
     if allowed is None:
@@ -251,7 +263,7 @@ async def reject_punch(
     reason: str,
 ) -> ClockPunch:
     punch = await _locked_punch(session, punch_id)
-    await _require_reviewer(session, current_user, punch)
+    await _require_reviewer(session, current_user, punch, REJECT_PERMISSION)
     if punch.status == ClockPunchStatus.REJECTED.value:
         return punch
     if not punch_transitions.can_move(ClockPunchStatus(punch.status), "reject"):
@@ -292,7 +304,9 @@ async def list_pending(
 
     Rows are (punch, employee_name, site_name, shift_date, shift_code).
     """
-    require_permission(current_user=current_user, permission_key=REVIEW_PERMISSION)
+    require_any_permission(
+        current_user=current_user, permission_keys=REVIEW_PERMISSIONS
+    )
     conditions = [ClockPunch.status == ClockPunchStatus.PENDING.value]
     conditions.append(await _reviewable(session, current_user))
     total = await session.scalar(

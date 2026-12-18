@@ -1086,6 +1086,7 @@ export type { OrganisationCatalogue } from "./OrganisationCatalogue.js";
 export type { OrganisationCreate } from "./OrganisationCreate.js";
 export type { OrganisationKind } from "./OrganisationKind.js";
 export { organisationKind } from "./OrganisationKind.js";
+export type { OrganisationPeoplePublic } from "./OrganisationPeoplePublic.js";
 export type { OrganisationPreview } from "./OrganisationPreview.js";
 export type { OrganisationPublic } from "./OrganisationPublic.js";
 export type { OrganisationStatus } from "./OrganisationStatus.js";
@@ -1236,6 +1237,7 @@ export type { PayrollExportSettingsUpdate } from "./PayrollExportSettingsUpdate.
 export type { PaySummaryPublic } from "./PaySummaryPublic.js";
 export type { PayslipPublic } from "./PayslipPublic.js";
 export type { PayslipsPublic } from "./PayslipsPublic.js";
+export type { PeopleReportPublic } from "./PeopleReportPublic.js";
 export type { PermissionCreate } from "./PermissionCreate.js";
 export type { PermissionPublic } from "./PermissionPublic.js";
 export type { PersonChip } from "./PersonChip.js";

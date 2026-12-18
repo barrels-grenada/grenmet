@@ -141,9 +141,9 @@ describe("EarthquakeList", () => {
       "https://earthquake.usgs.gov/earthquakes/eventpage/us1"
     );
     expect(link?.getAttribute("rel")).toContain("noopener");
-    expect(screen.getByText(/US Geological Survey/u)).toBeTruthy();
+    expect(screen.getAllByText(/US Geological Survey/u).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Not a GMS product/u).length).toBeGreaterThan(0);
-    expect(screen.getByText(/not a GMS warning/u)).toBeTruthy();
+    expect(screen.getAllByText(/not a GMS warning/u).length).toBeGreaterThan(0);
   });
 
   it("says a quiet window is quiet, not broken", async () => {

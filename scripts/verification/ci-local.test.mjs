@@ -421,6 +421,8 @@ test("the browser stage removes only its own containers and volumes, and on any 
   assert.ok(browserScript.includes("trap cleanup EXIT"));
   assert.ok(browserScript.includes("docker rm -f -v"));
   assert.ok(browserScript.includes("--tmpfs /data"));
+  // `.Labels` is a string in `docker ps --format`; only `.Label "key"` reads one.
+  assert.ok(browserScript.includes('{{.Label \\"$label_key\\"}}'));
   assert.ok(browserScript.includes('--label "$label_key=$$"'));
   assert.ok(!DOCKER_PRUNE.test(browserScript));
   assert.ok(!UNLABELLED_REMOVE.test(browserScript));

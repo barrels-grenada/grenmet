@@ -56,7 +56,7 @@ remove_stale() {
       docker rm -f -v "$id" >/dev/null 2>&1 || true
     fi
   done < <(docker ps -a --filter "label=$label_key" \
-    --format "{{.ID}} {{index .Labels \"$label_key\"}}" 2>/dev/null || true)
+    --format "{{.ID}} {{.Label \"$label_key\"}}" || true)
 }
 # Registers the name before `docker run`, so a start that fails half-way is still removed.
 start_container() {

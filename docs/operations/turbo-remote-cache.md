@@ -12,9 +12,10 @@ trust model: ADR-0053 (amended 18 Dec 2026, #2615). The Worker is deployed by ha
   (`TURBO_TEAM`). Bodies over 200 MiB are refused.
 - The **read** token may `GET` and `HEAD`; the **write** token may also `PUT`.
 - In CI (`.github/actions/setup-node`, used by the three Turborepo jobs of `ci-web.yml`)
-  the write token goes to pushes on `dev`, `staging` and `main`; the read token goes to
-  `pull_request` and `merge_group`. With `TURBO_API` or the token empty, or the Worker
-  down, Turborepo runs on its local cache and nothing fails.
+  a push (`dev`, `staging`, `main`) gets the write token, a secret of the `turbo-cache`
+  environment; `pull_request`, `merge_group` and `release` runs get the read token from the
+  repository variable `TURBO_CACHE_READ_TOKEN`. With `TURBO_API` or the token empty, or the
+  Worker down, Turborepo runs on its local cache and nothing fails.
 
 ## Owner setup (once)
 
@@ -22,10 +23,12 @@ trust model: ADR-0053 (amended 18 Dec 2026, #2615). The Worker is deployed by ha
 2. From `infra/workers/turbo-cache`: `pnpm exec wrangler deploy`.
 3. Set the two Worker secrets (generate each with `openssl rand -hex 32`):
    `pnpm exec wrangler secret put READ_TOKEN` and `pnpm exec wrangler secret put WRITE_TOKEN`.
-4. Repository variables: `TURBO_API` = the Worker URL (no trailing slash) and
-   `TURBO_TEAM` = any short name (the CI action defaults to `barrels` when unset).
-5. Repository secrets: `TURBO_CACHE_READ_TOKEN` = the read token,
-   `TURBO_CACHE_WRITE_TOKEN` = the write token. `TURBO_REMOTE_CACHE_SIGNATURE_KEY` stays.
+4. Repository variables: `TURBO_API` = the Worker URL (no trailing slash),
+   `TURBO_CACHE_READ_TOKEN` = the read token (a variable, not a secret: it only reads),
+   and `TURBO_TEAM` = any short name (the CI action defaults to `barrels` when unset).
+5. GitHub environment `turbo-cache` (Settings, Environments), with deployment branches
+   limited to `dev`, `staging` and `main`, holding the secret `TURBO_CACHE_WRITE_TOKEN` =
+   the write token. `TURBO_REMOTE_CACHE_SIGNATURE_KEY` stays a repository secret.
 6. Optional: an R2 lifecycle rule that deletes objects after 30 days.
 
 ## Check it works
@@ -36,5 +39,5 @@ already ran shows remote hits too. A `PUT` with the read token returns 403.
 
 ## Rotating a token
 
-Set the new value with `wrangler secret put`, then update the repository secret. Rotating
+Set the new value with `wrangler secret put`, then update the variable or the environment secret. Rotating
 the signing key invalidates existing artifacts and costs one cold run.

@@ -21,8 +21,8 @@ inputs:
   turbo-token:
     description: >-
       Bearer token for the remote cache. The calling workflow passes the write token
-      on trusted events and the read token on pull_request and merge_group; empty
-      means the local cache only.
+      (a secret of the turbo-cache environment) on a push and the read token
+      (vars.TURBO_CACHE_READ_TOKEN) otherwise; empty means the local cache only.
     default: ""
   turbo-cache:
     description: Restore and save Turborepo's local task cache (.turbo/cache)
@@ -78,9 +78,9 @@ runs:
         key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
         restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
 
-    # The caller picks the token: the write token on trusted events, the read token
-    # (GET and HEAD only, enforced by the Worker) on pull_request and merge_group,
-    # so queued or unreviewed code can read the cache but never write it. With no
+    # The caller picks the token: the write token on a push, the read token (GET and
+    # HEAD only, enforced by the Worker) on pull_request, merge_group and release, so
+    # queued or unreviewed code can read the cache but never holds the write token. With no
     # token or URL nothing is exported and Turborepo uses the local cache; an
     # unreachable cache only costs a miss.
     - if: inputs.turbo-remote-cache == 'true' && inputs.turbo-api != '' && inputs.turbo-token != ''

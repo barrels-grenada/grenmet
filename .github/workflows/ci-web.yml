@@ -101,9 +101,11 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    environment: ${{ github.event_name == 'push' && 'turbo-cache' || '' }}
     env:
-      # Remote cache (ADR-0053): trusted events read and write, pull requests and merge groups read only.
-      TURBO_CACHE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
+      # Remote cache (ADR-0053): only a push (dev, staging, main) writes, with the write token that lives in the
+      # turbo-cache environment; every other event reads with the read token, a repository variable.
+      TURBO_CACHE: ${{ github.event_name == 'push' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
       TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -118,7 +120,7 @@ jobs:
           turbo-remote-cache: "true"
           turbo-team: ${{ vars.TURBO_TEAM }}
           turbo-api: ${{ vars.TURBO_API }}
-          turbo-token: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && secrets.TURBO_CACHE_READ_TOKEN || (github.event_name != 'pull_request' && github.event_name != 'merge_group') && secrets.TURBO_CACHE_WRITE_TOKEN || '' }}
+          turbo-token: ${{ github.event_name == 'push' && secrets.TURBO_CACHE_WRITE_TOKEN || vars.TURBO_CACHE_READ_TOKEN }}
 
       - name: Type-check all web apps
         # --affected only on dev PRs; promotion PRs and pushes stay full, like image selection.
@@ -339,9 +341,11 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    environment: ${{ github.event_name == 'push' && 'turbo-cache' || '' }}
     env:
-      # Remote cache (ADR-0053): trusted events read and write, pull requests and merge groups read only.
-      TURBO_CACHE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
+      # Remote cache (ADR-0053): only a push (dev, staging, main) writes, with the write token that lives in the
+      # turbo-cache environment; every other event reads with the read token, a repository variable.
+      TURBO_CACHE: ${{ github.event_name == 'push' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
       TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -356,7 +360,7 @@ jobs:
           turbo-remote-cache: "true"
           turbo-team: ${{ vars.TURBO_TEAM }}
           turbo-api: ${{ vars.TURBO_API }}
-          turbo-token: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && secrets.TURBO_CACHE_READ_TOKEN || (github.event_name != 'pull_request' && github.event_name != 'merge_group') && secrets.TURBO_CACHE_WRITE_TOKEN || '' }}
+          turbo-token: ${{ github.event_name == 'push' && secrets.TURBO_CACHE_WRITE_TOKEN || vars.TURBO_CACHE_READ_TOKEN }}
 
       - name: Run all TypeScript unit tests
         # gaa-admin is the slowest suite and runs sharded in `gaa-admin-tests`
@@ -382,9 +386,11 @@ jobs:
         shard: [1, 2, 3]
     permissions:
       contents: read
+    environment: ${{ github.event_name == 'push' && 'turbo-cache' || '' }}
     env:
-      # Remote cache (ADR-0053): trusted events read and write, pull requests and merge groups read only.
-      TURBO_CACHE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
+      # Remote cache (ADR-0053): only a push (dev, staging, main) writes, with the write token that lives in the
+      # turbo-cache environment; every other event reads with the read token, a repository variable.
+      TURBO_CACHE: ${{ github.event_name == 'push' && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
       TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -399,7 +405,7 @@ jobs:
           turbo-remote-cache: "true"
           turbo-team: ${{ vars.TURBO_TEAM }}
           turbo-api: ${{ vars.TURBO_API }}
-          turbo-token: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && secrets.TURBO_CACHE_READ_TOKEN || (github.event_name != 'pull_request' && github.event_name != 'merge_group') && secrets.TURBO_CACHE_WRITE_TOKEN || '' }}
+          turbo-token: ${{ github.event_name == 'push' && secrets.TURBO_CACHE_WRITE_TOKEN || vars.TURBO_CACHE_READ_TOKEN }}
 
       - name: Run gaa-admin tests (shard ${{ matrix.shard }}/3)
         env:

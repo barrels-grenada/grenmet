@@ -52,7 +52,8 @@ jobs:
         # runs and a disabled workflow stay green.
         if: ${{ inputs.dry_run != true && vars.PROMOTE_STAGING_ENABLED == 'true' && vars.PROMOTE_STAGING_HOLD != 'true' }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          # PROMOTE_STAGING_TOKEN carries actions: read; the job token has none.
+          GH_TOKEN: ${{ secrets.PROMOTE_STAGING_TOKEN }}
           GH_REPO: ${{ github.repository }}
           SMOKE_GATE: ${{ vars.PROMOTE_STAGING_SMOKE_GATE }}
         run: |

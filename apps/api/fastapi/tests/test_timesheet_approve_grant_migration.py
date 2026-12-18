@@ -197,3 +197,99 @@ def test_a_rerun_changes_nothing(
     _upgrade(connection, migration)
     assert _held(connection, roles["stage"]) == {ACTION, KEY}
     assert _held(connection, roles["bystander"]) == {ACTION}
+
+
+def test_a_role_only_on_a_pending_instance_gains_the_key_but_a_finished_one_does_not(
+    world: tuple[Connection, ModuleType, dict[str, uuid.UUID]],
+) -> None:
+    """A role removed from the template while a timesheet is in flight keeps
+    approving it; a role only on a finished instance gains nothing."""
+    connection, migration, roles = world
+    row = connection.execute(
+        text(
+            "SELECT template.id, template.department_id FROM hr.workflow_template "
+            "AS template JOIN hr.workflow_step_template AS step "
+            "ON step.workflow_template_id = template.id "
+            "WHERE step.required_role_id = :role"
+        ),
+        {"role": roles["stage"]},
+    ).one()
+    template_id, dept = row[0], row[1]
+    live_role = _role(connection, ACTION)
+    done_role = _role(connection, ACTION)
+    user_id = uuid.uuid4()
+    live_id, done_id = uuid.uuid4(), uuid.uuid4()
+    connection.execute(
+        text(
+            'INSERT INTO "user" (id, email, username, first_name, last_name, '
+            "is_active, is_superuser, hashed_password, "
+            "email_verification_required, password_setup_pending, "
+            "registration_pending, mfa_recovery_hashes, totp_enabled, "
+            "known_device_keys, created_at, updated_at) VALUES (:id, :email, "
+            ":email, 'M', 'M', true, false, 'x', false, false, false, '[]', "
+            "false, '[]', NOW(), NOW())"
+        ),
+        {"id": user_id, "email": f"mig-{user_id.hex[:8]}@example.test"},
+    )
+    try:
+        for instance_id, status, role_id in (
+            (live_id, "PENDING", live_role),
+            (done_id, "APPROVED", done_role),
+        ):
+            connection.execute(
+                text(
+                    "INSERT INTO hr.workflow_instance (id, workflow_template_id, "
+                    "department_id, workflow_type, entity_type, entity_id, "
+                    "requested_by_user_id, allow_self_approval, "
+                    "require_distinct_approvers, status, current_step_order, "
+                    "created_at, updated_at) VALUES (:id, :t, :dept, "
+                    "CAST('TIMESHEET' AS workflowtype), 'timesheet', "
+                    "gen_random_uuid(), :u, true, false, "
+                    "CAST(:status AS workflowstatus), 1, NOW(), NOW())"
+                ),
+                {
+                    "id": instance_id,
+                    "t": template_id,
+                    "dept": dept,
+                    "u": user_id,
+                    "status": status,
+                },
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO hr.workflow_step_instance (id, "
+                    "workflow_instance_id, step_order, required_role_id, "
+                    "required_scope, is_required, scope_enforced, purpose, label, "
+                    "created_at, updated_at) VALUES (gen_random_uuid(), :i, 1, "
+                    ":role, 'DEPARTMENT', true, true, 'APPROVAL', 'Stage', "
+                    "NOW(), NOW())"
+                ),
+                {"i": instance_id, "role": role_id},
+            )
+        _upgrade(connection, migration)
+        _upgrade(connection, migration)
+        assert _held(connection, live_role) == {ACTION, KEY}
+        assert _held(connection, done_role) == {ACTION}
+    finally:
+        connection.execute(
+            text(
+                "DELETE FROM hr.workflow_step_instance WHERE "
+                "workflow_instance_id IN (:a, :b)"
+            ),
+            {"a": live_id, "b": done_id},
+        )
+        connection.execute(
+            text("DELETE FROM hr.workflow_instance WHERE id IN (:a, :b)"),
+            {"a": live_id, "b": done_id},
+        )
+        connection.execute(text('DELETE FROM "user" WHERE id = :id'), {"id": user_id})
+        for role_id in (live_role, done_role):
+            connection.execute(
+                text("DELETE FROM role_permission WHERE role_id = :id"),
+                {"id": role_id},
+            )
+            connection.execute(
+                text("DELETE FROM audit_entry WHERE entity_id = CAST(:id AS text)"),
+                {"id": role_id},
+            )
+            connection.execute(text("DELETE FROM role WHERE id = :id"), {"id": role_id})

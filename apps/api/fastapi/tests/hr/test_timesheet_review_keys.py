@@ -18,6 +18,7 @@ from src.hr.workflow.models import (
     WorkflowInstance,
     WorkflowStatus,
     WorkflowStepInstance,
+    WorkflowStepTemplate,
     WorkflowType,
 )
 from src.hr.workflow.schemas import (
@@ -30,6 +31,7 @@ from src.hr.workflow.service import (
     create_workflow_template,
 )
 from tests.factories import (
+    _load_user_with_roles,
     assign_role,
     make_department,
     make_employee,
@@ -481,3 +483,96 @@ async def test_a_named_user_cannot_use_the_exception_on_a_parallel_role_step(
     )
     await db_async.refresh(instance)
     assert instance.status == WorkflowStatus.REJECTED
+
+
+async def test_resubmission_after_a_template_change_follows_the_current_stage_roles(
+    db_async: AsyncSession,
+) -> None:
+    # A returned timesheet resubmits as a fresh instance built from the current
+    # template, so a role removed from the template loses reject and the role now
+    # on the template gains it (#4329).
+    instance, old_approver = await _submitted_instance(
+        db_async, "dept_tskey_resubmit", "timesheet.review.return"
+    )
+    instance_id, entity_id = instance.id, instance.entity_id
+    old_approver_id = old_approver.id
+    template_id, owner_id = instance.workflow_template_id, instance.requested_by_user_id
+    await workflow_service.apply_workflow_action(
+        session=db_async,
+        current_user=old_approver,
+        workflow_instance_id=instance.id,
+        action_in=WorkflowActionRequest(
+            action=WorkflowAction.RETURN, comments="fix it"
+        ),
+    )
+    await db_async.refresh(instance)
+    assert instance.status == WorkflowStatus.RETURNED
+
+    new_role, _ = await make_role_with_permission(
+        db_async,
+        "workflow.instance.action",
+        "workflow.instance.view",
+        "timesheet.review.reject",
+    )
+    new_approver = await make_user(db_async)
+    new_role_id, new_approver_id = new_role.id, new_approver.id
+    await assign_role(
+        db_async, user=new_approver, role=new_role, scope=RoleAssignmentScope.ALL
+    )
+    step_template = await db_async.scalar(
+        select(WorkflowStepTemplate).where(
+            WorkflowStepTemplate.workflow_template_id == template_id
+        )
+    )
+    assert step_template is not None
+    step_template.required_role_id = new_role_id
+    db_async.add(step_template)
+    await db_async.flush()
+
+    owner = await _load_user_with_roles(db_async, owner_id)
+    assert owner is not None
+    await submit_timesheet(
+        session=db_async,
+        current_user=owner,
+        timesheet_id=entity_id,
+        submission_mode=SubmissionMode.SELF,
+    )
+    fresh = await db_async.scalar(
+        select(WorkflowInstance)
+        .where(
+            WorkflowInstance.entity_id == entity_id,
+            WorkflowInstance.id != instance_id,
+        )
+        .order_by(WorkflowInstance.created_at.desc())
+    )
+    assert fresh is not None
+    fresh_id = fresh.id
+    assert fresh.status == WorkflowStatus.PENDING
+    step_roles = set(
+        await db_async.scalars(
+            select(WorkflowStepInstance.required_role_id).where(
+                WorkflowStepInstance.workflow_instance_id == fresh_id
+            )
+        )
+    )
+    assert step_roles == {new_role_id}
+
+    old_approver = await _load_user_with_roles(db_async, old_approver_id)
+    new_approver = await _load_user_with_roles(db_async, new_approver_id)
+    with pytest.raises(AppException):
+        await workflow_service.apply_workflow_action(
+            session=db_async,
+            current_user=old_approver,
+            workflow_instance_id=fresh_id,
+            action_in=WorkflowActionRequest(
+                action=WorkflowAction.REJECT, comments="no"
+            ),
+        )
+    await workflow_service.apply_workflow_action(
+        session=db_async,
+        current_user=new_approver,
+        workflow_instance_id=fresh_id,
+        action_in=WorkflowActionRequest(action=WorkflowAction.REJECT, comments="no"),
+    )
+    await db_async.refresh(fresh)
+    assert fresh.status == WorkflowStatus.REJECTED

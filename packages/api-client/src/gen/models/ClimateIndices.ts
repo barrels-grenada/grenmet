@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { ClimateIndicesPropertiesIncompleteItemsEnum } from "./ClimateIndicesPropertiesIncompleteItemsEnum.js";
+
 /**
  * @description Core ETCCDI / Climpact indices for one period; null when not reported.
  */
@@ -27,4 +29,16 @@ export type ClimateIndices = {
   tx_days: number;
   tn_days: number;
   rain_days_reported: number;
+  /**
+   * @description Days in the period with both Tx and Tn (the days TMm uses).
+   */
+  tmm_days: number;
+  /**
+   * @description Days in the whole period (28 to 31 for a month, 365 or 366 for a year).
+   */
+  expected_days: number;
+  /**
+   * @description Variables whose indices are withheld (null) by the ETCCDI missing-data rule: more than 3 missing days in a month, or more than 15 in a year or any month missing. `rain` covers every rainfall index, `tx` TXx, TXge30 and TXge35, `tn` TNn, `tm` TMm. Compare the matching `*_days` with `expected_days`.
+   */
+  incomplete: ClimateIndicesPropertiesIncompleteItemsEnum[];
 };

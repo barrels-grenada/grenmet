@@ -57,6 +57,9 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const requested = readQueryParam(params.app);
   const everywhere = readQueryParam(params.all) === "1";
+  // Only the exact value the this-phone action sends; nothing from the query
+  // string is rendered.
+  const thisPhone = readQueryParam(params.done) === "phone";
   const accountSignedIn = await accountSessionIsLive();
   // A phone app's Sign out (ADR-0086) sends `device=1`: the phone is probably
   // shared, so offer to end this browser's account session, which an app sign-out
@@ -79,7 +82,6 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
         </AuthHeading>
         <div className="flex flex-wrap gap-3">
           <form action={signOutThisDeviceAction}>
-            <input name="returnTo" type="hidden" value="/signed-out?all=1" />
             <button className={BUTTON} type="submit">
               Sign out of Barrels on this phone
             </button>
@@ -88,6 +90,24 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
             Stay signed in
           </a>
         </div>
+      </AuthShell>
+    );
+  }
+
+  // "Sign out of Barrels on this phone" ends this browser's auth session only.
+  // Say what that did not end, so a shared phone is not left trusting it.
+  if (thisPhone && !everywhere && !accountSignedIn) {
+    return (
+      <AuthShell>
+        <AuthHeading title="You're signed out of Barrels on this phone">
+          We ended your Barrels sign-in on this phone. Apps already open on this
+          phone stay signed in until you sign out of them or their session ends,
+          and your other devices are still signed in. To end every session, sign
+          in again and choose Sign out of all apps.
+        </AuthHeading>
+        <a className={BUTTON} href="/">
+          Sign in
+        </a>
       </AuthShell>
     );
   }

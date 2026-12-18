@@ -27,7 +27,7 @@ const ACCOUNT_MENU = /your account menu$/iu;
 const SIGN_OUT_ITEM = /^sign out$/iu;
 const SIGNED_OUT_OF_APP = /^you signed out of /iu;
 const SIGN_OUT_THIS_DEVICE = /^sign out of barrels on this phone$/iu;
-const SIGNED_OUT_OF_ALL = /^you.re signed out of your barrels account$/iu;
+const SIGNED_OUT_THIS_PHONE = /^you.re signed out of barrels on this phone$/iu;
 const SIGN_IN_HEADING = /^sign in/iu;
 
 test.describe("Auth, sign-in and sign-out", {
@@ -90,7 +90,7 @@ test.describe("Auth, sign-in and sign-out", {
     ).toBeVisible();
     await page.getByRole("button", { name: SIGN_OUT_THIS_DEVICE }).click();
     await expect(
-      page.getByRole("heading", { name: SIGNED_OUT_OF_ALL })
+      page.getByRole("heading", { name: SIGNED_OUT_THIS_PHONE })
     ).toBeVisible();
 
     // 4. The protected page no longer opens: it goes back to sign-in.

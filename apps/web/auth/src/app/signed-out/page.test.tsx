@@ -63,6 +63,9 @@ beforeEach(() => {
 const NOTHING_SIGNED_IN = /Nothing on this device/u;
 const ALL_APPS = /all apps/u;
 const MAY_STILL_SHOW = /may still show your name/u;
+const STAYS_SIGNED_IN = /stay signed in until you sign out of them/u;
+const OTHER_DEVICES = /your other devices are still signed in/u;
+const EVERYWHERE = /ended your Barrels sessions everywhere/u;
 const SIGNED_OUT_OF = /^You signed out of /u;
 
 describe("/signed-out", () => {
@@ -78,6 +81,9 @@ describe("/signed-out", () => {
     expect(
       screen.getByRole("button", { name: "Sign out of all apps" })
     ).toBeTruthy();
+    expect(
+      document.querySelector<HTMLInputElement>('input[name="returnTo"]')?.value
+    ).toBe("/signed-out?all=1");
   });
 
   it("names the Barrels staff console and links back to it", async () => {
@@ -109,6 +115,8 @@ describe("/signed-out", () => {
     expect(screen.queryByRole("heading", { name: ALL_APPS })).toBeNull();
     expect(screen.queryByText(NOTHING_SIGNED_IN)).toBeNull();
     expect(screen.getByText(MAY_STILL_SHOW)).toBeTruthy();
+    expect(screen.getByText(EVERYWHERE)).toBeTruthy();
+    expect(screen.queryByText(STAYS_SIGNED_IN)).toBeNull();
     expect(screen.getByRole("link", { name: "Sign in" })).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });
@@ -158,6 +166,43 @@ describe("/signed-out", () => {
     await show({ app: "gaa-admin" });
     expect(screen.queryByText(ALL_APPS)).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("the this-phone landing (done=phone)", () => {
+  it("says what ended and what did not, and never claims everywhere", async () => {
+    readSessionCookie.mockResolvedValue(null);
+    await show({ done: "phone" });
+    expect(
+      screen.getByRole("heading", {
+        name: "You're signed out of Barrels on this phone",
+      })
+    ).toBeTruthy();
+    expect(screen.getByText(STAYS_SIGNED_IN)).toBeTruthy();
+    expect(screen.getByText(OTHER_DEVICES)).toBeTruthy();
+    expect(screen.queryByText(EVERYWHERE)).toBeNull();
+    expect(screen.getByRole("link", { name: "Sign in" })).toBeTruthy();
+  });
+
+  it("ignores any other value of done", async () => {
+    readSessionCookie.mockResolvedValue(null);
+    await show({ done: "<b>hi</b>" });
+    expect(screen.queryByText(STAYS_SIGNED_IN)).toBeNull();
+    expect(screen.queryByText(EVERYWHERE)).toBeNull();
+    expect(screen.queryByText("hi")).toBeNull();
+  });
+
+  it("does not use the this-phone copy when all=1 is also present", async () => {
+    readSessionCookie.mockResolvedValue(null);
+    await show({ all: "1", done: "phone" });
+    expect(screen.getByText(EVERYWHERE)).toBeTruthy();
+    expect(screen.queryByText(STAYS_SIGNED_IN)).toBeNull();
+  });
+
+  it("the this-phone button posts no return target of its own", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    await show({ app: "salesbus", device: "1" });
+    expect(document.querySelector('input[name="returnTo"]')).toBeNull();
   });
 });
 

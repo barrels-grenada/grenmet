@@ -1718,7 +1718,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": true,
-      "description": "View the staff list and staff records of the organisation you administer (names, work email, employee number, department, grade, supervisor, service and probation dates, account status flags)"
+      "description": "View the staff list and staff records of the organisation you administer (names, account email, employee number, department, grade, supervisor, employment type, service, probation and end dates, status, staff card number, service-details notes, account status flags); each read is audited"
     },
     "hr.training.manage": {
       "binding": "global",

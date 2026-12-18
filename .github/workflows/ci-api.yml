@@ -597,6 +597,7 @@ jobs:
       - name: Enforce image vulnerability policy
         uses: ./.github/actions/scan-image
         with:
+          fix-app-slug: ${{ vars.IMAGE_FIX_APP_SLUG }}
           image: test-image:latest
           scope: apps/api/fastapi/Dockerfile.prod#runtime
           name: api

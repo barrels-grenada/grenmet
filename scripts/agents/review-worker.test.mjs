@@ -18,6 +18,7 @@ import { createReviewReceipt } from "./review-receipt.mjs";
 import {
   advisoryReviewCacheKey,
   advisoryReviewCachePath,
+  alertSharedFailures,
   assertReviewStatusApp,
   branchSyncConflictsPath,
   CONTEXTS,
@@ -37,6 +38,7 @@ import {
   reviewStatusAppLogin,
   reviewStatusIntegrationId,
   run,
+  safeCheckName,
   securityRequired,
   services,
   settledPath,
@@ -1696,4 +1698,79 @@ test("only a line-leading hold phrase holds; --pr overrides a hold", () => {
   const held = fake({ labels: [{ name: "hold" }] });
   processPull(588, { explicit: true }, held.api, CI);
   assert.ok(held.calls.includes("claim"));
+});
+
+test("a check failing on 3+ PRs alerts the phone issue once a day", () => {
+  const comments = [];
+  const logs = [];
+  const base = (extra = {}) => ({
+    sharedFailures: () => ["Enforce image vulnerability policy"],
+    alertIssue: () => 2663,
+    recentAlerts: () => "",
+    comment: (issue, body) => comments.push([issue, body]),
+    ...extra,
+  });
+  const now = Date.parse("2026-12-18T12:00:00Z");
+  assert.deepEqual(
+    alertSharedFailures(base(), (l) => logs.push(l), now),
+    ["Enforce image vulnerability policy"]
+  );
+  assert.equal(comments.length, 1);
+  assert.equal(comments[0][0], 2663);
+  assert.ok(
+    comments[0][1].startsWith(
+      "Shared CI failure: Enforce image vulnerability policy"
+    )
+  );
+  // Already alerted in the last 24 hours: silent.
+  assert.deepEqual(
+    alertSharedFailures(
+      base({
+        recentAlerts: (_issue, since) => {
+          assert.equal(since, "2026-12-17T12:00:00.000Z");
+          return "Shared CI failure: Enforce image vulnerability policy";
+        },
+      }),
+      (line) => line,
+      now
+    ),
+    []
+  );
+  assert.equal(comments.length, 1);
+});
+
+test("shared-failure alert: nothing shared, no issue, or an error never throws", () => {
+  const logs = [];
+  const log = (l) => logs.push(l);
+  assert.deepEqual(alertSharedFailures({ sharedFailures: () => [] }, log), []);
+  assert.deepEqual(alertSharedFailures({}, log), []);
+  assert.deepEqual(
+    alertSharedFailures(
+      { sharedFailures: () => ["x"], alertIssue: () => null },
+      log
+    ),
+    []
+  );
+  assert.ok(logs[0].includes("No open factory-landed issue"));
+  assert.deepEqual(
+    alertSharedFailures(
+      {
+        sharedFailures: () => {
+          throw new Error("gh down");
+        },
+      },
+      log
+    ),
+    []
+  );
+  assert.ok(logs[1].includes("gh down"));
+});
+
+test("check names are made inert before they go into a comment", () => {
+  assert.equal(safeCheckName("ci / api (3.14)"), "ci / api (3.14)");
+  assert.equal(
+    safeCheckName("x @team [a](http://e) `rm` <b>"),
+    "x team a(http://e) rm b"
+  );
+  assert.equal(safeCheckName("a".repeat(200)).length, 80);
 });

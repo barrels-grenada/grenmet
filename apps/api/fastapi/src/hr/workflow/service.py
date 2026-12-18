@@ -249,6 +249,52 @@ FORM_BACKED_ENTITY_TYPES = frozenset(
 )
 
 
+TIMESHEET_ACTION_KEYS: dict[WorkflowAction, str] = {
+    WorkflowAction.REJECT: "timesheet.review.reject",
+    WorkflowAction.RETURN: "timesheet.review.return",
+}
+
+
+def _timesheet_review_key(
+    workflow_instance: WorkflowInstance, action: WorkflowAction
+) -> str | None:
+    """The key a reject, return or cancel of a timesheet, attendance or attendance
+    correction review needs, or None."""
+    if workflow_instance.entity_type != "timesheet" and not _is_attendance_review(
+        workflow_instance.entity_type, workflow_instance.workflow_type
+    ):
+        return None
+    if action == WorkflowAction.CANCEL:
+        return TIMESHEET_ACTION_KEYS[WorkflowAction.REJECT]
+    return TIMESHEET_ACTION_KEYS.get(action)
+
+
+def _is_named_assignee_at_current_step(
+    current_user: User,
+    workflow_instance: WorkflowInstance,
+    steps: list[WorkflowStepInstance],
+    step_id: uuid.UUID | None,
+) -> bool:
+    """True when the step being acted on is a still-pending required step at the
+    current order that names this user (``required_user_id``). Named-user stages
+    hold no role to copy keys to. With a ``step_id`` that exact step must name the
+    caller; without one the current order must hold a single pending step."""
+    if workflow_instance.status != WorkflowStatus.PENDING:
+        return False
+    pending = [
+        step
+        for step in steps
+        if step.action is None
+        and step.is_required
+        and step.step_order == workflow_instance.current_step_order
+    ]
+    if step_id is not None:
+        pending = [step for step in pending if step.id == step_id]
+    elif len(pending) != 1:
+        return False
+    return len(pending) == 1 and pending[0].required_user_id == current_user.id
+
+
 async def create_workflow_instance(
     *,
     session: AsyncSession,
@@ -538,6 +584,20 @@ async def apply_workflow_action(
         # Payroll approval needs hr.payroll.approve and a two-step-verified
         # session; only the payroll routes check both, so act there.
         raise HRPermissionDeniedError("Approve or return payroll from the payroll page")
+    review_key = _timesheet_review_key(workflow_instance, action_in.action)
+    if (
+        require_actor_permission
+        and review_key is not None
+        and not _is_named_assignee_at_current_step(
+            current_user, workflow_instance, steps, action_in.step_id
+        )
+    ):
+        # Rejecting, returning or cancelling a timesheet, attendance or attendance
+        # correction review has its own key on top of the step check (cancel
+        # finalizes as a rejection). Approving through this generic route is not
+        # gated by a key here; that gap is tracked in #4329. A user named on the
+        # step being acted on keeps acting at it without the key (#3424, D5).
+        require_permission(current_user=current_user, permission_key=review_key)
 
     if (
         workflow_instance.entity_type == "shift_swap"

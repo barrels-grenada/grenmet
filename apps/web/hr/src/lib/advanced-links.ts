@@ -11,8 +11,7 @@ export interface AdvancedLink {
 
 export const ADVANCED_LINKS: readonly AdvancedLink[] = [
   {
-    description:
-      "Approval policies, opening-balance import, union coverage, roster overrides and notification snoozes.",
+    description: "The opening-balance import and roster overrides.",
     label: "More HR setup tools",
     path: "/hr-setup",
   },
@@ -22,8 +21,8 @@ export const ADVANCED_LINKS: readonly AdvancedLink[] = [
     path: "/hr/payroll",
   },
   {
-    description: "Clock terminal punches and the terminal import.",
-    label: "Terminal punches",
+    description: "Importing a terminal export file.",
+    label: "Terminal export import",
     path: "/hr/terminal",
   },
   {

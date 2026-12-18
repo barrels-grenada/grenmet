@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, host, signInWithPassword, test } from "./staging";
+import { appUrl, expect, host, signInWithPassword, test } from "./staging";
 
 /**
  * Automated WCAG 2.1 A/AA checks (axe-core) on the pages the public and staff
@@ -67,7 +67,10 @@ const ACCESS_HOST = /cloudflareaccess\.com/u;
 const BEHIND_ACCESS = new Set<string>(["admin"]);
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test.describe(`maintained sites (${colorScheme})`, () => {
+  // @staging-only: most of these sites (gmsdash, admin, docs, Signal, MBIA) are not in the journeys stack.
+  test.describe(`maintained sites (${colorScheme})`, {
+    tag: "@staging-only",
+  }, () => {
     for (const [name, app, path] of SITE_PAGES) {
       test(`${name} has no serious or critical axe violations`, async ({
         page,
@@ -78,7 +81,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         const redirectedToAccess = ACCESS_HOST.test(page.url());
         test.skip(
           redirectedToAccess && BEHIND_ACCESS.has(app),
-          `${app} is behind Cloudflare Access here`
+          `${app} is behind Cloudflare Access here (#4343, review by 2027-01-31)`
         );
         expect(
           redirectedToAccess,
@@ -130,7 +133,7 @@ const ACCOUNT_PAGES = [
   ["account apps", "/apps"],
   ["account tickets", "/tickets"],
 ] as const;
-const ACCOUNT_HOST = /account\./u;
+const ACCOUNT_HOST = appUrl("account", { loose: true });
 
 test.describe("signed-in account pages", () => {
   test.describe.configure({ mode: "serial" });
@@ -143,7 +146,7 @@ test.describe("signed-in account pages", () => {
     }) => {
       test.skip(
         !account,
-        "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set"
+        "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set (#4343, review by 2027-01-31)"
       );
       if (!account) return;
       await page.emulateMedia({ colorScheme });

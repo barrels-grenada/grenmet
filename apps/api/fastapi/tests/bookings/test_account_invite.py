@@ -79,7 +79,9 @@ def test_the_api_and_the_web_apps_name_the_same_auth_address() -> None:
         Path(__file__).parents[5] / "infra" / "docker" / "docker-compose.deploy.yml"
     )
     if not compose.exists():
-        pytest.skip("deploy compose file not in this checkout")
+        pytest.skip(
+            "deploy compose file not in this checkout (#4341, review by 2027-01-31)"
+        )
     text = compose.read_text()
     frontend = set(re.findall(r"^\s+AUTH_FRONTEND_URL:\s*(\S+)", text, re.M))
     app = set(re.findall(r"^\s+AUTH_APP_URL:\s*(\S+)", text, re.M))

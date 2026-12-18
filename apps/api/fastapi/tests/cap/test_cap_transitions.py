@@ -253,21 +253,17 @@ async def _run(
     raise AssertionError(f"no runner for {action}")
 
 
+# Actions with no entry point of their own: supersede is a side effect of
+# publishing an Update or Cancel (test_cap_issue_update, test_cap_state_machine)
+# and revert_to_draft happens inside update_alert (the edit test below).
+SIDE_EFFECT_ACTIONS = frozenset({"supersede", "revert_to_draft"})
+
+
 @pytest.mark.parametrize("state", STATES)
-@pytest.mark.parametrize("action", sorted(EXPECTED_FROM))
+@pytest.mark.parametrize("action", sorted(set(EXPECTED_FROM) - SIDE_EFFECT_ACTIONS))
 async def test_service_honours_table_for_every_pair(
     db_async: AsyncSession, state: CapLifecycleState, action: str
 ) -> None:
-    if action == "supersede":
-        pytest.skip(
-            "supersede is a side effect of publishing an Update or Cancel; "
-            "covered by test_cap_issue_update and test_cap_state_machine"
-        )
-    if action == "revert_to_draft":
-        pytest.skip(
-            "revert_to_draft happens inside update_alert, and an edit of a draft "
-            "is allowed with no state change; covered by the edit test below"
-        )
     alert_id, actor = await _seed(db_async, state)
     allowed = state in EXPECTED_FROM[action]
     if allowed:

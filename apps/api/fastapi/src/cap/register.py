@@ -6,10 +6,17 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
+
+PUBLISHER = "cap"
 
 DOMAIN = Domain(
     name="cap",
+    events=(
+        EventDef("cap.alert_issued", "src.cap.events:AlertEvent"),
+        EventDef("cap.alert_updated", "src.cap.events:AlertEvent"),
+        EventDef("cap.alert_cancelled", "src.cap.events:AlertEvent"),
+    ),
     mounts=(
         Mount("cap.cap", "src.cap.router:router"),
         Mount("cap.public", "src.cap.router:public_router", versioned=False),
@@ -80,6 +87,11 @@ DOMAIN = Domain(
         ),
         PermissionDef("cap.alert.read", "Read CAP alerts"),
         PermissionDef(
+            "cap.delivery.retry",
+            "Retry a failed delivery channel of a published CAP warning (#907)",
+            risk="elevated",
+        ),
+        PermissionDef(
             "cap.dissemination.record",
             "Record a channel a CAP warning was disseminated on (#4104)",
         ),
@@ -106,5 +118,9 @@ DOMAIN = Domain(
     # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).
     notification_sweeps=("src.cap.gms_sweeps:run",),
     # The alerts in the daily newsletter (subscriptions imports no CAP code).
-    registrations=("src.cap.newsletter_source",),
+    registrations=(
+        "src.cap.newsletter_source",
+        # The warnings in force for wxproducts advisories (#3249).
+        "src.cap.advisory_source",
+    ),
 )

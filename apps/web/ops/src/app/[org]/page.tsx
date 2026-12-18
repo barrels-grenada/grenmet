@@ -6,6 +6,7 @@ import { Shell } from "@/components/shell";
 import { loadFormChoices } from "@/lib/actions";
 import { loadPicture } from "@/lib/load-picture";
 import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
+import { redactForWall } from "@/lib/picture";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +46,7 @@ export default async function NowPage({
         <NowView
           choices={choices}
           initialNotice={wall ? null : noticeFromFlash(flash)}
-          initialPicture={result.picture}
+          initialPicture={wall ? redactForWall(result.picture) : result.picture}
           org={org}
           wall={wall}
         />

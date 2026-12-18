@@ -3804,6 +3804,9 @@ export {
   capDeletePredefinedAreaStatus409Schema,
   capDeletePredefinedAreaStatus422Schema,
 } from "./capDeletePredefinedAreaSchema.js";
+export { capDeliveryChannelPublicPropertiesStatusEnumSchema } from "./capDeliveryChannelPublicPropertiesStatusEnumSchema.js";
+export { capDeliveryChannelPublicSchema } from "./capDeliveryChannelPublicSchema.js";
+export { capDeliveryViewPublicSchema } from "./capDeliveryViewPublicSchema.js";
 export { capDisseminationCreatePropertiesChannelEnumSchema } from "./capDisseminationCreatePropertiesChannelEnumSchema.js";
 export { capDisseminationCreateSchema } from "./capDisseminationCreateSchema.js";
 export { capDisseminationEntryPublicSchema } from "./capDisseminationEntryPublicSchema.js";
@@ -3909,6 +3912,17 @@ export {
   capGetAlertByIdentifierStatus404Schema,
   capGetAlertByIdentifierStatus422Schema,
 } from "./capGetAlertByIdentifierSchema.js";
+export {
+  capGetAlertDeliveryErrorSchema,
+  capGetAlertDeliveryPathAlertIdSchema,
+  capGetAlertDeliveryPathSchema,
+  capGetAlertDeliveryResponseSchema,
+  capGetAlertDeliveryStatus200Schema,
+  capGetAlertDeliveryStatus401Schema,
+  capGetAlertDeliveryStatus403Schema,
+  capGetAlertDeliveryStatus404Schema,
+  capGetAlertDeliveryStatus422Schema,
+} from "./capGetAlertDeliverySchema.js";
 export {
   capGetAlertDisseminationErrorSchema,
   capGetAlertDisseminationPathAlertIdSchema,
@@ -4213,6 +4227,19 @@ export { capReferenceCreateSchema } from "./capReferenceCreateSchema.js";
 export { capReferencePublicSchema } from "./capReferencePublicSchema.js";
 export { capResourceCreateSchema } from "./capResourceCreateSchema.js";
 export { capResourcePublicSchema } from "./capResourcePublicSchema.js";
+export {
+  capRetryAlertDeliveryErrorSchema,
+  capRetryAlertDeliveryPathAlertIdSchema,
+  capRetryAlertDeliveryPathChannelSchema,
+  capRetryAlertDeliveryPathSchema,
+  capRetryAlertDeliveryResponseSchema,
+  capRetryAlertDeliveryStatus200Schema,
+  capRetryAlertDeliveryStatus401Schema,
+  capRetryAlertDeliveryStatus403Schema,
+  capRetryAlertDeliveryStatus404Schema,
+  capRetryAlertDeliveryStatus409Schema,
+  capRetryAlertDeliveryStatus422Schema,
+} from "./capRetryAlertDeliverySchema.js";
 export { capReviewRecordPropertiesOutcomeEnumSchema } from "./capReviewRecordPropertiesOutcomeEnumSchema.js";
 export { capReviewRecordSchema } from "./capReviewRecordSchema.js";
 export {
@@ -4738,6 +4765,11 @@ export { clientErrorAppSchema } from "./clientErrorAppSchema.js";
 export { clientErrorReportSchema } from "./clientErrorReportSchema.js";
 export { climateDailyResponseSchema } from "./climateDailyResponseSchema.js";
 export { climateDaySchema } from "./climateDaySchema.js";
+export { climateIndicesResponseSchema } from "./climateIndicesResponseSchema.js";
+export { climateIndicesSchema } from "./climateIndicesSchema.js";
+export { climateIndicesYearSchema } from "./climateIndicesYearSchema.js";
+export { clockConflictBodyPropertiesCodeEnumSchema } from "./clockConflictBodyPropertiesCodeEnumSchema.js";
+export { clockConflictBodySchema } from "./clockConflictBodySchema.js";
 export { clockInRequestSchema } from "./clockInRequestSchema.js";
 export { clockPunchApproveBodySchema } from "./clockPunchApproveBodySchema.js";
 export { clockPunchApproveSchema } from "./clockPunchApproveSchema.js";
@@ -5492,6 +5524,25 @@ export {
   environmentGetMarineStatus200Schema,
   environmentGetMarineStatus422Schema,
 } from "./environmentGetMarineSchema.js";
+export {
+  environmentGetNaturalEventsErrorSchema,
+  environmentGetNaturalEventsQueryCategorySchema,
+  environmentGetNaturalEventsQueryDaysSchema,
+  environmentGetNaturalEventsQueryLimitSchema,
+  environmentGetNaturalEventsQuerySchema,
+  environmentGetNaturalEventsResponseSchema,
+  environmentGetNaturalEventsStatus200Schema,
+  environmentGetNaturalEventsStatus422Schema,
+} from "./environmentGetNaturalEventsSchema.js";
+export {
+  environmentGetSpaceWeatherErrorSchema,
+  environmentGetSpaceWeatherQueryHoursSchema,
+  environmentGetSpaceWeatherQueryLimitSchema,
+  environmentGetSpaceWeatherQuerySchema,
+  environmentGetSpaceWeatherResponseSchema,
+  environmentGetSpaceWeatherStatus200Schema,
+  environmentGetSpaceWeatherStatus422Schema,
+} from "./environmentGetSpaceWeatherSchema.js";
 export { environmentSchema } from "./environmentSchema.js";
 export {
   eregisterAcceptRegisterObservationBodySchema,
@@ -5584,6 +5635,19 @@ export {
   eregisterExportRegisterObservationsStatus422Schema,
   eregisterExportRegisterObservationsStatus429Schema,
 } from "./eregisterExportRegisterObservationsSchema.js";
+export {
+  eregisterGetMissingHoursErrorSchema,
+  eregisterGetMissingHoursQueryEndSchema,
+  eregisterGetMissingHoursQuerySchema,
+  eregisterGetMissingHoursQueryStartSchema,
+  eregisterGetMissingHoursQueryStationIdSchema,
+  eregisterGetMissingHoursResponseSchema,
+  eregisterGetMissingHoursStatus200Schema,
+  eregisterGetMissingHoursStatus401Schema,
+  eregisterGetMissingHoursStatus403Schema,
+  eregisterGetMissingHoursStatus404Schema,
+  eregisterGetMissingHoursStatus422Schema,
+} from "./eregisterGetMissingHoursSchema.js";
 export {
   eregisterGetQmsMetricsErrorSchema,
   eregisterGetQmsMetricsQueryEndSchema,
@@ -5716,6 +5780,16 @@ export {
   eregisterOverrideRegisterObservationBufrStatus422Schema,
 } from "./eregisterOverrideRegisterObservationBufrSchema.js";
 export {
+  eregisterPublicClimateIndicesErrorSchema,
+  eregisterPublicClimateIndicesQuerySchema,
+  eregisterPublicClimateIndicesQueryYearSchema,
+  eregisterPublicClimateIndicesResponseSchema,
+  eregisterPublicClimateIndicesStatus200Schema,
+  eregisterPublicClimateIndicesStatus422Schema,
+  eregisterPublicClimateIndicesStatus429Schema,
+  eregisterPublicClimateIndicesStatus503Schema,
+} from "./eregisterPublicClimateIndicesSchema.js";
+export {
   eregisterPublicCurrentConditionsErrorSchema,
   eregisterPublicCurrentConditionsResponseSchema,
   eregisterPublicCurrentConditionsStatus200Schema,
@@ -5769,6 +5843,17 @@ export {
   eregisterPutStationSettingsStatus404Schema,
   eregisterPutStationSettingsStatus422Schema,
 } from "./eregisterPutStationSettingsSchema.js";
+export {
+  eregisterRecoverMissingHourBodySchema,
+  eregisterRecoverMissingHourErrorSchema,
+  eregisterRecoverMissingHourResponseSchema,
+  eregisterRecoverMissingHourStatus200Schema,
+  eregisterRecoverMissingHourStatus401Schema,
+  eregisterRecoverMissingHourStatus403Schema,
+  eregisterRecoverMissingHourStatus404Schema,
+  eregisterRecoverMissingHourStatus409Schema,
+  eregisterRecoverMissingHourStatus422Schema,
+} from "./eregisterRecoverMissingHourSchema.js";
 export {
   eregisterRejectRegisterObservationBodySchema,
   eregisterRejectRegisterObservationErrorSchema,
@@ -10670,6 +10755,10 @@ export { messageSchema } from "./messageSchema.js";
 export { meteogramPublicSchema } from "./meteogramPublicSchema.js";
 export { meteogramSeriesSchema } from "./meteogramSeriesSchema.js";
 export { meteogramUnitsSchema } from "./meteogramUnitsSchema.js";
+export { missingHourPropertiesStatusEnumSchema } from "./missingHourPropertiesStatusEnumSchema.js";
+export { missingHourSchema } from "./missingHourSchema.js";
+export { missingHoursCountsSchema } from "./missingHoursCountsSchema.js";
+export { missingHoursSchema } from "./missingHoursSchema.js";
 export {
   modelsCreateAccessRequestBodySchema,
   modelsCreateAccessRequestErrorSchema,
@@ -10789,6 +10878,8 @@ export { myMembershipPublicSchema } from "./myMembershipPublicSchema.js";
 export { myProfilePropertiesIntentsItemsEnumSchema } from "./myProfilePropertiesIntentsItemsEnumSchema.js";
 export { myProfilePropertiesVisibilityEnumSchema } from "./myProfilePropertiesVisibilityEnumSchema.js";
 export { myProfileSchema } from "./myProfileSchema.js";
+export { naturalEventItemSchema } from "./naturalEventItemSchema.js";
+export { naturalEventsResponseSchema } from "./naturalEventsResponseSchema.js";
 export { networkPublicSchema } from "./networkPublicSchema.js";
 export { newPasswordSchema } from "./newPasswordSchema.js";
 export { newsletterChoiceSchema } from "./newsletterChoiceSchema.js";
@@ -10817,6 +10908,8 @@ export { nhcPrefillRequestSchema } from "./nhcPrefillRequestSchema.js";
 export { nhcPrefillSchema } from "./nhcPrefillSchema.js";
 export { nhcPullRequestSchema } from "./nhcPullRequestSchema.js";
 export { nhcSourceCheckSchema } from "./nhcSourceCheckSchema.js";
+export { noticeCreateSchema } from "./noticeCreateSchema.js";
+export { noticeSentPublicSchema } from "./noticeSentPublicSchema.js";
 export { notificationParamsSchema } from "./notificationParamsSchema.js";
 export { notificationPreferencePublicSchema } from "./notificationPreferencePublicSchema.js";
 export { notificationPreferenceUpdateListSchema } from "./notificationPreferenceUpdateListSchema.js";
@@ -10838,6 +10931,7 @@ export {
   notificationsCreateNotificationSnoozeStatus401Schema,
   notificationsCreateNotificationSnoozeStatus403Schema,
   notificationsCreateNotificationSnoozeStatus404Schema,
+  notificationsCreateNotificationSnoozeStatus409Schema,
   notificationsCreateNotificationSnoozeStatus422Schema,
 } from "./notificationsCreateNotificationSnoozeSchema.js";
 export {
@@ -10921,6 +11015,20 @@ export {
   notificationsMarkNotificationReadStatus422Schema,
 } from "./notificationsMarkNotificationReadSchema.js";
 export {
+  notificationsSendNotificationNoticeBodySchema,
+  notificationsSendNotificationNoticeErrorSchema,
+  notificationsSendNotificationNoticeQueryOrganisationIdSchema,
+  notificationsSendNotificationNoticeQuerySchema,
+  notificationsSendNotificationNoticeResponseSchema,
+  notificationsSendNotificationNoticeStatus201Schema,
+  notificationsSendNotificationNoticeStatus400Schema,
+  notificationsSendNotificationNoticeStatus401Schema,
+  notificationsSendNotificationNoticeStatus403Schema,
+  notificationsSendNotificationNoticeStatus404Schema,
+  notificationsSendNotificationNoticeStatus422Schema,
+  notificationsSendNotificationNoticeStatus429Schema,
+} from "./notificationsSendNotificationNoticeSchema.js";
+export {
   notificationsUpdateNotificationPreferencesBodySchema,
   notificationsUpdateNotificationPreferencesErrorSchema,
   notificationsUpdateNotificationPreferencesResponseSchema,
@@ -10943,6 +11051,7 @@ export {
   notificationsUpdateNotificationSettingStatus401Schema,
   notificationsUpdateNotificationSettingStatus403Schema,
   notificationsUpdateNotificationSettingStatus404Schema,
+  notificationsUpdateNotificationSettingStatus409Schema,
   notificationsUpdateNotificationSettingStatus422Schema,
 } from "./notificationsUpdateNotificationSettingSchema.js";
 export { observationListSchema } from "./observationListSchema.js";
@@ -11225,6 +11334,7 @@ export { organisationAppPublicSchema } from "./organisationAppPublicSchema.js";
 export { organisationCatalogueSchema } from "./organisationCatalogueSchema.js";
 export { organisationCreateSchema } from "./organisationCreateSchema.js";
 export { organisationKindSchema } from "./organisationKindSchema.js";
+export { organisationPeoplePublicSchema } from "./organisationPeoplePublicSchema.js";
 export { organisationPreviewSchema } from "./organisationPreviewSchema.js";
 export { organisationPublicSchema } from "./organisationPublicSchema.js";
 export { organisationStatusSchema } from "./organisationStatusSchema.js";
@@ -11303,6 +11413,16 @@ export {
   organisationsCreateOneStatus422Schema,
 } from "./organisationsCreateOneSchema.js";
 export {
+  organisationsCreatePushAgentPairingCodeBodySchema,
+  organisationsCreatePushAgentPairingCodeErrorSchema,
+  organisationsCreatePushAgentPairingCodeResponseSchema,
+  organisationsCreatePushAgentPairingCodeStatus201Schema,
+  organisationsCreatePushAgentPairingCodeStatus401Schema,
+  organisationsCreatePushAgentPairingCodeStatus403Schema,
+  organisationsCreatePushAgentPairingCodeStatus404Schema,
+  organisationsCreatePushAgentPairingCodeStatus422Schema,
+} from "./organisationsCreatePushAgentPairingCodeSchema.js";
+export {
   organisationsDeleteMemberAdminBodySchema,
   organisationsDeleteMemberAdminErrorSchema,
   organisationsDeleteMemberAdminPathMembershipIdSchema,
@@ -11356,6 +11476,14 @@ export {
   organisationsGetOneStatus404Schema,
   organisationsGetOneStatus422Schema,
 } from "./organisationsGetOneSchema.js";
+export {
+  organisationsGetPeopleReportErrorSchema,
+  organisationsGetPeopleReportResponseSchema,
+  organisationsGetPeopleReportStatus200Schema,
+  organisationsGetPeopleReportStatus401Schema,
+  organisationsGetPeopleReportStatus403Schema,
+  organisationsGetPeopleReportStatus422Schema,
+} from "./organisationsGetPeopleReportSchema.js";
 export {
   organisationsGetPublicSiteErrorSchema,
   organisationsGetPublicSitePathSchema,
@@ -11548,6 +11676,18 @@ export {
   organisationsListOrgSitesStatus422Schema,
 } from "./organisationsListOrgSitesSchema.js";
 export {
+  organisationsListPushAgentDevicesErrorSchema,
+  organisationsListPushAgentDevicesQueryOrganisationIdSchema,
+  organisationsListPushAgentDevicesQueryPageSchema,
+  organisationsListPushAgentDevicesQuerySchema,
+  organisationsListPushAgentDevicesQuerySizeSchema,
+  organisationsListPushAgentDevicesResponseSchema,
+  organisationsListPushAgentDevicesStatus200Schema,
+  organisationsListPushAgentDevicesStatus401Schema,
+  organisationsListPushAgentDevicesStatus403Schema,
+  organisationsListPushAgentDevicesStatus422Schema,
+} from "./organisationsListPushAgentDevicesSchema.js";
+export {
   organisationsListRoleBundlesErrorSchema,
   organisationsListRoleBundlesHeadersSchema,
   organisationsListRoleBundlesHeaderXBarrelsOrganisationSchema,
@@ -11586,6 +11726,30 @@ export {
   organisationsMyTeamCapabilitiesStatus404Schema,
   organisationsMyTeamCapabilitiesStatus422Schema,
 } from "./organisationsMyTeamCapabilitiesSchema.js";
+export {
+  organisationsPairPushAgentBodySchema,
+  organisationsPairPushAgentErrorSchema,
+  organisationsPairPushAgentResponseSchema,
+  organisationsPairPushAgentStatus201Schema,
+  organisationsPairPushAgentStatus401Schema,
+  organisationsPairPushAgentStatus403Schema,
+  organisationsPairPushAgentStatus404Schema,
+  organisationsPairPushAgentStatus409Schema,
+  organisationsPairPushAgentStatus410Schema,
+  organisationsPairPushAgentStatus422Schema,
+  organisationsPairPushAgentStatus429Schema,
+} from "./organisationsPairPushAgentSchema.js";
+export {
+  organisationsPushAgentHeartbeatBodySchema,
+  organisationsPushAgentHeartbeatErrorSchema,
+  organisationsPushAgentHeartbeatResponseSchema,
+  organisationsPushAgentHeartbeatStatus200Schema,
+  organisationsPushAgentHeartbeatStatus401Schema,
+  organisationsPushAgentHeartbeatStatus403Schema,
+  organisationsPushAgentHeartbeatStatus404Schema,
+  organisationsPushAgentHeartbeatStatus422Schema,
+  organisationsPushAgentHeartbeatStatus429Schema,
+} from "./organisationsPushAgentHeartbeatSchema.js";
 export {
   organisationsRevokeAdminApiKeyErrorSchema,
   organisationsRevokeAdminApiKeyPathKeyIdSchema,
@@ -11642,6 +11806,17 @@ export {
   organisationsRevokeOrgApiKeyStatus404Schema,
   organisationsRevokeOrgApiKeyStatus422Schema,
 } from "./organisationsRevokeOrgApiKeySchema.js";
+export {
+  organisationsRevokePushAgentDeviceErrorSchema,
+  organisationsRevokePushAgentDevicePathDeviceIdSchema,
+  organisationsRevokePushAgentDevicePathSchema,
+  organisationsRevokePushAgentDeviceResponseSchema,
+  organisationsRevokePushAgentDeviceStatus200Schema,
+  organisationsRevokePushAgentDeviceStatus401Schema,
+  organisationsRevokePushAgentDeviceStatus403Schema,
+  organisationsRevokePushAgentDeviceStatus404Schema,
+  organisationsRevokePushAgentDeviceStatus422Schema,
+} from "./organisationsRevokePushAgentDeviceSchema.js";
 export {
   organisationsRotateApiKeyBodySchema,
   organisationsRotateApiKeyErrorSchema,
@@ -12171,6 +12346,7 @@ export { payrollExportSettingsUpdateSchema } from "./payrollExportSettingsUpdate
 export { paySummaryPublicSchema } from "./paySummaryPublicSchema.js";
 export { payslipPublicSchema } from "./payslipPublicSchema.js";
 export { payslipsPublicSchema } from "./payslipsPublicSchema.js";
+export { peopleReportPublicSchema } from "./peopleReportPublicSchema.js";
 export { permissionCreateSchema } from "./permissionCreateSchema.js";
 export { permissionPublicSchema } from "./permissionPublicSchema.js";
 export { personChipSchema } from "./personChipSchema.js";
@@ -12337,6 +12513,14 @@ export { publicWarningSchema } from "./publicWarningSchema.js";
 export { publicWarningsSchema } from "./publicWarningsSchema.js";
 export { publishedProductsSchema } from "./publishedProductsSchema.js";
 export { pushAcceptedSchema } from "./pushAcceptedSchema.js";
+export { pushAgentDeviceListPublicSchema } from "./pushAgentDeviceListPublicSchema.js";
+export { pushAgentDevicePublicSchema } from "./pushAgentDevicePublicSchema.js";
+export { pushAgentHeartbeatPublicSchema } from "./pushAgentHeartbeatPublicSchema.js";
+export { pushAgentHeartbeatRequestSchema } from "./pushAgentHeartbeatRequestSchema.js";
+export { pushAgentPairedSchema } from "./pushAgentPairedSchema.js";
+export { pushAgentPairingCodeCreatedSchema } from "./pushAgentPairingCodeCreatedSchema.js";
+export { pushAgentPairingCodeCreateSchema } from "./pushAgentPairingCodeCreateSchema.js";
+export { pushAgentPairingRequestSchema } from "./pushAgentPairingRequestSchema.js";
 export { pushKeysSchema } from "./pushKeysSchema.js";
 export { pushSubscribeRequestSchema } from "./pushSubscribeRequestSchema.js";
 export {
@@ -12381,11 +12565,16 @@ export { receivableRowPublicSchema } from "./receivableRowPublicSchema.js";
 export { receivablesPublicSchema } from "./receivablesPublicSchema.js";
 export { receiverAlertResultSchema } from "./receiverAlertResultSchema.js";
 export { receiverAlertSchema } from "./receiverAlertSchema.js";
+export { recoverHourRequestSchema } from "./recoverHourRequestSchema.js";
+export { recoverHourResultPropertiesOutcomeEnumSchema } from "./recoverHourResultPropertiesOutcomeEnumSchema.js";
+export { recoverHourResultSchema } from "./recoverHourResultSchema.js";
 export { recoveryCodesPublicSchema } from "./recoveryCodesPublicSchema.js";
 export { redemptionConfirmedSchema } from "./redemptionConfirmedSchema.js";
 export { redemptionConfirmSchema } from "./redemptionConfirmSchema.js";
 export { redemptionPublicSchema } from "./redemptionPublicSchema.js";
 export { redemptionRequestSchema } from "./redemptionRequestSchema.js";
+export { referenceDaySchema } from "./referenceDaySchema.js";
+export { referenceSummarySchema } from "./referenceSummarySchema.js";
 export { refundCreatePropertiesMethodEnumSchema } from "./refundCreatePropertiesMethodEnumSchema.js";
 export { refundCreateSchema } from "./refundCreateSchema.js";
 export { refundPublicSchema } from "./refundPublicSchema.js";
@@ -13168,8 +13357,12 @@ export { signInSetupIssueSchema } from "./signInSetupIssueSchema.js";
 export { siteClientSetSchema } from "./siteClientSetSchema.js";
 export { siteContractorSetSchema } from "./siteContractorSetSchema.js";
 export { siteSubscribeRequestSchema } from "./siteSubscribeRequestSchema.js";
+export { snoozeRefusalBodySchema } from "./snoozeRefusalBodySchema.js";
 export { socialInsuranceSchemeCreateSchema } from "./socialInsuranceSchemeCreateSchema.js";
 export { socialInsuranceSchemePublicSchema } from "./socialInsuranceSchemePublicSchema.js";
+export { spaceWeatherAlertSchema } from "./spaceWeatherAlertSchema.js";
+export { spaceWeatherResponseSchema } from "./spaceWeatherResponseSchema.js";
+export { spaceWeatherScaleLevelSchema } from "./spaceWeatherScaleLevelSchema.js";
 export { staffAddInputSchema } from "./staffAddInputSchema.js";
 export { staffAddResultSchema } from "./staffAddResultSchema.js";
 export { staffCardSchema } from "./staffCardSchema.js";
@@ -13208,6 +13401,7 @@ export { stepUpRequestCreatedSchema } from "./stepUpRequestCreatedSchema.js";
 export { stepUpRequestCreatePropertiesActionEnumSchema } from "./stepUpRequestCreatePropertiesActionEnumSchema.js";
 export { stepUpRequestCreateSchema } from "./stepUpRequestCreateSchema.js";
 export { stepUpRequestInfoSchema } from "./stepUpRequestInfoSchema.js";
+export { stepUpRequestPropertiesActionAnyOfEnumSchema } from "./stepUpRequestPropertiesActionAnyOfEnumSchema.js";
 export { stepUpRequestRefSchema } from "./stepUpRequestRefSchema.js";
 export { stepUpRequestSchema } from "./stepUpRequestSchema.js";
 export { stockLevelListPublicSchema } from "./stockLevelListPublicSchema.js";

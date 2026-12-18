@@ -93,6 +93,30 @@
         </search>
       </section>
 
+      <section
+        aria-labelledby="gms-forecast-title"
+        class="section gms-forecast"
+        id="gms-forecast"
+      >
+        <h2 id="gms-forecast-title">Weather in Grenada</h2>
+        <p class="gms-forecast-source">
+          Forecast by the Grenada Meteorological Service.
+          <a href="https://weather.barrels.gd">
+            Official forecast and warnings on the GMS site
+          </a>
+        </p>
+        <p aria-live="polite" data-forecast-alerts-status role="status"></p>
+        <ul class="gms-forecast-alerts" data-forecast-alerts></ul>
+        <p aria-live="polite" data-forecast-status role="status"></p>
+        <ol class="gms-forecast-days" data-forecast-days hidden></ol>
+        <noscript>
+          <p class="form-note">
+            The forecast needs JavaScript here. Open the GMS site above for the
+            official forecast and warnings.
+          </p>
+        </noscript>
+      </section>
+
       <!-- @store -->
 
       <section aria-labelledby="business-title" class="section business">
@@ -175,6 +199,7 @@
     <!-- @include privacy -->
     <script src="/analytics.mjs" type="module"></script>
     <script src="/forms.mjs" type="module"></script>
+    <script src="/forecast.mjs" type="module"></script>
     <script src="/store.mjs" type="module"></script>
   </body>
 </html>

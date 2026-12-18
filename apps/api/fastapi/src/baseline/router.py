@@ -260,13 +260,18 @@ async def read_setup_policies(
     response_model=PolicyPublic,
     summary="Configure approval policy for future submissions",
     status_code=200,
-    description="Configure approval policy for future submissions. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+    description="Configure approval policy for future submissions. Needs hr.setup.manage for the organisation; superusers may act for any organisation. Turning self-approval on, or turning distinct approvers off, also needs hr.approval_policy.weaken for the organisation and a fresh step-up (403 step_up_required); the safe direction needs neither. Every change is audited with the old and new values.",
 )
 async def update_setup_policy(
-    *, session: SessionDep, current_user: HrSetupUser, key: str, body: PolicyInput
+    *,
+    session: SessionDep,
+    current_user: HrSetupUser,
+    token: TokenDep,
+    key: str,
+    body: PolicyInput,
 ) -> ApprovalPolicy:
     return await service.update_setup_policy(
-        session=session, current_user=current_user, key=key, body=body
+        session=session, current_user=current_user, key=key, body=body, token=token
     )
 
 
@@ -418,7 +423,7 @@ async def read_product_policies(
         },
     },
     summary="Configure authored product grade access",
-    description="Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6).",
+    description="Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the console or GMS portal session).",
 )
 async def update_product_policy(
     *,
@@ -428,8 +433,7 @@ async def update_product_policy(
     kind: str,
     body: ProductAccessInput,
 ) -> ProductAccessPublic:
-    # Who may open a product is access configuration (ADR-0070 section 3); the GMS
-    # portal's own session keeps its temporary exemption (#2274).
+    # Who may open a product is access configuration (ADR-0070 section 3).
     await step_up.require_step_up_on_console(session, current_user, token)
     return await product_access.save_policy(session, current_user, kind, body)
 

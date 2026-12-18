@@ -166,6 +166,7 @@ async def confirm(
     # Not a passkey proof: a stamp this proof renews no longer names the passkey that
     # gave the earlier one, so ``step_up.require_step_up`` cannot be satisfied by it.
     login_session.step_up_credential_id = None
+    login_session.step_up_action = None
     session.add(login_session)
     await record_security(session, user, AUDIT_CONFIRMED)
     await session.commit()

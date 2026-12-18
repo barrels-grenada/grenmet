@@ -7,6 +7,21 @@ from src.models import BaseModel, UtcDateTime
 from .models import RainOutcome
 
 
+class ReferenceDay(BaseModel):
+    """What a free global model said for the day, issued the day before.
+
+    Shown beside the published forecast, never in place of it. Errors are against
+    the same approved observation; null when either side is missing."""
+
+    source: str
+    issued_on: date
+    max_c: float | None
+    min_c: float | None
+    precipitation_mm: float | None
+    max_abs_error_c: float | None
+    min_abs_error_c: float | None
+
+
 class VerificationDay(BaseModel):
     """One day: the forecast matched, the approved observation and the errors.
 
@@ -25,6 +40,34 @@ class VerificationDay(BaseModel):
     max_abs_error_c: float | None
     min_abs_error_c: float | None
     rain_outcome: RainOutcome | None
+    #: The reference model for the same day; null when none was stored.
+    reference: ReferenceDay | None = None
+    #: ECMWF IFS for the same day, issued the day before; null when none was stored.
+    ecmwf_reference: ReferenceDay | None = None
+
+
+class ReferenceSummary(BaseModel):
+    """Our forecast and the reference over the same days only.
+
+    Each pair of mean errors covers the days where both forecasts have an error, so
+    the two are comparable. A mean is null when no such day exists."""
+
+    source: str
+    max_compared_days: int
+    published_max_mae_c: float | None
+    reference_max_mae_c: float | None
+    #: Mean of forecast minus observed; positive means the forecast ran warm.
+    published_max_bias_c: float | None = None
+    reference_max_bias_c: float | None = None
+    published_max_rmse_c: float | None = None
+    reference_max_rmse_c: float | None = None
+    min_compared_days: int
+    published_min_mae_c: float | None
+    reference_min_mae_c: float | None
+    published_min_bias_c: float | None = None
+    reference_min_bias_c: float | None = None
+    published_min_rmse_c: float | None = None
+    reference_min_rmse_c: float | None = None
 
 
 class VerificationSummary(BaseModel):
@@ -43,6 +86,10 @@ class VerificationSummary(BaseModel):
     hit_rate: float | None
     false_alarm_ratio: float | None
     csi: float | None
+    #: Null while no reference forecast is stored for the window.
+    reference: ReferenceSummary | None = None
+    #: The same comparison against ECMWF IFS; null while none is stored.
+    ecmwf_reference: ReferenceSummary | None = None
 
 
 class ForecastVerification(BaseModel):

@@ -52,7 +52,6 @@
       "WXWATCH_DB_PASSWORD"
     ],
     "variables": [
-      "CAP_DESK_CUTOVER",
       "CLOUDFLARE_ACCOUNT_ID",
       "CLOUDFLARE_PROXY_ENABLED",
       "CORE_POSTGRES_IMAGE",

@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { referenceSummarySchema } from "./referenceSummarySchema.js";
 
 /**
  * VerificationSummary
@@ -62,4 +63,8 @@ export const verificationSummarySchema = z.object({
    * Csi
    */
   csi: z.union([z.number(), z.null().nullable()]),
+  reference: z.union([referenceSummarySchema, z.null().nullable()]).optional(),
+  ecmwf_reference: z
+    .union([referenceSummarySchema, z.null().nullable()])
+    .optional(),
 });

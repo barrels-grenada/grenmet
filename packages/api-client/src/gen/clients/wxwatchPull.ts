@@ -26,7 +26,7 @@ type WxwatchPullResponses = {
 
 /**
  * `POST /api/v1/wxwatch/nhc/pulls`
- * @description Queue an on-demand collection. Concurrent pulls coalesce; no periodic collection is installed.
+ * @description Queue an on-demand collection. Concurrent pulls coalesce; no periodic collection is installed. Needs tropical or marine product access and `nhc.pulls.create`.
  * @summary Pull latest NHC guidance
  */
 export function wxwatchPull<ThrowOnError extends boolean = true>(

@@ -28,6 +28,8 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 **Editing a deleted account (#2906, #3457).** An account that was deleted (anonymised) cannot be edited: `PATCH /api/v1/auth/users/me`, `PATCH /api/v1/auth/users/me/profile`, `PATCH /api/v1/auth/users/{user_id}` and `PATCH /api/v1/hr/profile/me` answer 409 "That account has been deleted." and change nothing. Every edit takes the account row lock first (after the active superusers when a superuser would be deactivated or demoted), so an edit and a deletion never interleave; the HR save takes it even when it sends no name.
 
+**Write-fuzz input limits (#4156 to #4161).** Bad input answers 4xx, never 500. `POST /api/v1/auth/roles` and `/auth/admin/roles` (also `PATCH`) bound `name` to 100 and `description` to 500 characters; `POST /api/v1/auth/permissions` bounds `key` to 120, `action`, `entity` and `access` to 50 and `description` to 500; `POST`/`PUT /api/v1/hr/rosters/public-holidays` bound `name` to 150, `country_code` to 3 and `source` to 200. NUL is refused in all of them. Over the limit is 422. The limits are enforced by a validator (`bounded_text`), not published as `maxLength`, so the OpenAPI request schema is unchanged and the oasdiff check sees no break. `PATCH /api/v1/auth/users/me`, `PATCH /api/v1/auth/admin/roles/{role_id}` and the `roster_preferences` of `PATCH /api/v1/hr/profile/me` treat an explicit `null` for a required field as "unchanged". `PUT /api/v1/hr/rosters/organisations/{organisation_id}/rule-set` answers 404 for an unknown organisation.
+
 `GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. Role definition reads by ID and all definition mutations remain superuser-only. `POST /api/v1/auth/permissions` needs `auth.permissions.create` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3) and an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
 
 **Confirm it's you (#3083).** `POST /api/v1/auth/users/me/confirm` takes `{password?, email_code?, code?}` and stamps the request's own session (`identity_confirmed_at`, the confirm stamp the account checks read, valid for `AUTH_STEP_UP_MAX_AGE_MINUTES` and answered as `expires_at`; it also writes the ADR-0070 `step_up_verified_at` with no passkey named, which never satisfies an admin step-up on an account with no authenticator) without signing anyone out. Turning two-step on clears every confirm stamp of the account, and the step-up stamp a confirmation wrote, so a proof made without the new factor no longer counts (#3679). A password account sends its password; an account with none sends `email_code` from `POST /auth/users/me/confirm/code` (single use, sign-in mailbox cooldown and hourly cap); an account with two-step on also sends an authenticator `code` (recovery codes are refused). Wrong proofs count on the sign-in and factor lockouts (429 when locked, 5 a minute per account). `DELETE /auth/users/me` accepts a fresh stamp in place of a sign-in under ten minutes old; the 403 `recent_sign_in_required` body is unchanged. A fresh sign-in or stamp (same 403) is also required by `PATCH /auth/users/me` when it changes the email, `PATCH /auth/users/me/password`, `POST /auth/users/me/security/2fa/setup` and `POST /auth/users/me/email-change/code`. `POST .../2fa/disable` and `POST /auth/users/me/security/recovery-codes` need the confirm stamp itself (a recent sign-in alone gets the same 403; a passkey stamp does not count) or, instead of it, the full proof in the body: the password and an authenticator or recovery code (`code` sent; an account with no password also sends `email_code`, the code from `POST /auth/users/me/security/2fa/code`, on both routes), so someone who signed in with a recovery code after losing the app can still turn two-step off or replace the codes. Their old proofs are optional and still checked when sent: `password`, `code` and `email_code` (disable answers 422 for a password or emailed code with no authenticator code), `current_password` (password change). A password or email change keeps the requesting session signed in and ends every other one; `PATCH /auth/users/me/password` answers 400 for an account with no password. **New email:** `POST /auth/users/me/email-change/code` takes `{email}` and mails a 6-digit code to that NEW address (the reply is the same for an address another account uses; nothing is sent then). `PATCH /auth/users/me` with a different `email` needs that code as `email_code` (400 `email_change_proof_required` without it, 400 for a wrong, expired or used code, 409 if the address was taken meanwhile); the old address stays the sign-in and reset address until then, the proven address is marked verified and the old address is told. Sends and changes share 10 attempts an hour per account (429). The per-mailbox code cooldown and hourly cap answer the same 200 as a sent code and send nothing, so they say nothing about a mailbox. A completed change deletes the account's other pending email-change codes. `current_password` is no longer read for an email change. Studio sessions (#3618): an `app="bookings"` token may call `GET /auth/users/me/security`, `POST /auth/users/me/confirm/code` and `POST /auth/users/me/confirm` (`CONFIRM_IDENTITY_APPS`) and no other own-account route; `GET /auth/users/me/security` then returns only `has_password`, `totp_enabled` and `email_verified` (empty `sessions`, zero counts, no google or role flags).
@@ -38,7 +40,7 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 **Two-step setup in one step (#3084).** `POST /api/v1/auth/users/me/security/2fa/activate` answers `{enabled, recovery_codes}`: a correct code enables two-step and returns eight recovery codes, shown once and stored only as hashes (a wrong code returns none, and counts on the factor lockout as before). A session under ten minutes old on an ordinary account is also marked two-step verified. A privileged account keeps the emailed code unless its session was opened by an emailed code under ten minutes ago (ADR-0059 rules 2 and 4).
 
-**Step-up (ADR-0070 step 2).** `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<authenticator code>"}` on a `barrels-admin` session, or on an `hr` or `gaa-admin` session (#3934: Barrels HR and the GMS portal read the whole organisation's pay with it; the stamp is that session's own and never opens the console), that already passed two-step sign-in and answers `{step_up_verified_at, expires_at}`. Recovery codes are refused (400 or 422); wrong codes count on the sign-in factor lockout (429 when locked). Each success and failure is audited (`step_up`, `step_up_failed`). For `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10) after that, these superuser actions are allowed; otherwise they answer 403 with body `{"detail": ..., "code": "step_up_required"}`: feature flag create, change and delete; superuser invitation create and revoke; `POST /organisations/admin/api-keys/{id}/revoke`; site create and update that set a Turnstile secret; `POST /payments/admin/payouts` (global key `payments.payouts.create`, held by superusers; another holder needs an MFA session and a step-up too; the admin reads under `/payments/admin` need `payments.admin.read`); the platform fee route; WiPay live approval; the access rule (ADR-0070, 2 Dec 2026): `PUT /organisations/{id}/apps/{key}`, `PATCH /organisations/{id}` when it sends `status`, `POST /organisations/{id}/verify` and `/unverify`, the member writes under `/organisations/{id}/admin/members`, the two Printix member-access writes (`PUT /printix/admin/organisations/{id}/members/{membership}/access`, `POST /printix/admin/organisations/{id}/members`), and organiser approval (`POST /admin/moderation/organisers/{id}/approve`, which a holder of the global key `events.organisers.approve` also reaches with an MFA session and a fresh step-up, as does a holder of `app_waitlists.app_open.send` for the app-open send; superusers hold both; `PATCH /events/moderation/organisers/{id}`); also `POST /printix/admin/events` when it sends an `organisation_id`, `POST /printix/admin/events/{id}/pairings` and `POST /printix/admin/events/{id}/organisation`, and, for a superuser, `PATCH /auth/users/{id}` beyond names and titles and `DELETE /auth/users/{id}` (delegated `user.manage` holders are never asked on the user routes; the GMS portal's own session is exempt only for a `PATCH` that sends nothing but `is_active`, `cms_access` and names, and `DELETE` always needs a real step-up). Plain organisation edits (name, slug, kind), organisation create and organiser rejection stay ungated. Role definition writes (`/auth/roles` POST, PATCH, DELETE; `PUT /hr/setup/roles/{id}`) and role assignment create, update and revoke ask only superusers. A delegated non-superuser manager (`user.manage`) is never asked. A superuser on the GMS portal's own session (`gaa-admin`) is exempt until ADR-0070 step 6 (#2274), but only for a `PATCH` with no fields beyond `is_active`, `cms_access` and names; `DELETE` always needs a real step-up on a console session, and so does a `PATCH` that sets `is_active: true` on an inactive account holding a console role or being a superuser (assignment or plain link; deactivation leaves them in place, #3453); a superuser on any other app's session or a sid-less token gets 403 `step_up_required`. Clients show a code form, call the step-up route, then repeat the action themselves.
+**Step-up (ADR-0070 step 2).** `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<authenticator code>", "action"?: "view_pay" | "other_admin"}` (#4247: a stamp that names an action opens only the checks of that action, the whole-organisation pay reads being `view_pay`; a passkey step-up stores `view_pay` or, for every other action, `other_admin`; without `action` the stamp stays session-wide) on a `barrels-admin` session, or on an `hr` or `gaa-admin` session (#3934: Barrels HR and the GMS portal read the whole organisation's pay with it; the stamp is that session's own and never opens the console), that already passed two-step sign-in and answers `{step_up_verified_at, expires_at}`. Recovery codes are refused (400 or 422); wrong codes count on the sign-in factor lockout (429 when locked). Each success and failure is audited (`step_up`, `step_up_failed`). For `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10) after that, these superuser actions are allowed; otherwise they answer 403 with body `{"detail": ..., "code": "step_up_required"}`: feature flag create, change and delete; superuser invitation create and revoke; `POST /organisations/admin/api-keys/{id}/revoke`; site create and update that set a Turnstile secret; `POST /payments/admin/payouts` (global key `payments.payouts.create`, held by superusers; another holder needs an MFA session and a step-up too; the admin reads under `/payments/admin` need `payments.admin.read`); the platform fee route; WiPay live approval; the access rule (ADR-0070, 2 Dec 2026): `PUT /organisations/{id}/apps/{key}`, `PATCH /organisations/{id}` when it sends `status`, `POST /organisations/{id}/verify` and `/unverify`, the member writes under `/organisations/{id}/admin/members`, the two Printix member-access writes (`PUT /printix/admin/organisations/{id}/members/{membership}/access`, `POST /printix/admin/organisations/{id}/members`), and organiser approval (`POST /admin/moderation/organisers/{id}/approve`, which a holder of the global key `events.organisers.approve` also reaches with an MFA session and a fresh step-up, as does a holder of `app_waitlists.app_open.send` for the app-open send; superusers hold both; `PATCH /events/moderation/organisers/{id}`); also `POST /printix/admin/events` when it sends an `organisation_id`, `POST /printix/admin/events/{id}/pairings` and `POST /printix/admin/events/{id}/organisation`, and, for a superuser, `PATCH /auth/users/{id}` beyond names and titles and `DELETE /auth/users/{id}` (delegated `user.manage` holders are never asked on the user routes; the GMS portal's own session steps up with its own code (`gaa-admin`, #4203) for a `PATCH` that sends nothing but `is_active`, `cms_access` and names; any other field and `DELETE` need a real step-up on a console session). Plain organisation edits (name, slug, kind), organisation create and organiser rejection stay ungated. Role definition writes (`/auth/roles` POST, PATCH, DELETE; `PUT /hr/setup/roles/{id}`) and role assignment create, update and revoke ask only superusers. A delegated non-superuser manager (`user.manage`) is never asked. A superuser on the GMS portal's own session (`gaa-admin`) is no longer exempt (#4203): it needs a fresh step-up on that session for role, role-assignment and permission-set writes and for a `PATCH` with no fields beyond `is_active`, `cms_access` and names; `DELETE` always needs a real step-up on a console session, and so does a `PATCH` that sets `is_active: true` on an inactive account holding a console role or being a superuser (assignment or plain link; deactivation leaves them in place, #3453); a superuser on any other app's session or a sid-less token gets 403 `step_up_required`. Clients show a code form, call the step-up route, then repeat the action themselves.
 
 Role assignment responses include `authority_assignment_id` (null for explicit grants) and `is_effective`, which list/get calculate from live authority and expiry. Revoking authority disables its dependent grants immediately. See [department authority](../hr/department-authority.md) for scope and audit rules.
 
@@ -390,6 +392,31 @@ returns the stored USGS earthquakes within 500 km of Grenada, newest first
 `is_gms_product: false`. Never a replacement for official warnings; `tsunami` is
 the USGS flag, not a warning. `available` is false while `USGS_QUAKES_ENABLED` is
 off or no fetch has succeeded yet; a quiet window after a fresh fetch is `available: true` with an empty list. Cached for Cloudflare (`s-maxage` 5 min).
+
+`GET /api/v1/environment/public/natural-events?days=&category=&limit=` (#2430;
+`days` 1 to 365, default 30; `category` optional EONET category id such as
+`volcanoes`, `wildfires` or `severeStorms`; `limit` 1 to 200, default 50) is
+anonymous and rate-limited (60/min per IP). It returns the stored NASA EONET events
+within 1000 km of Grenada, newest first (`id`, `title`, `category`,
+`category_title`, `time`, `lat`, `lon`, `distance_km`, `closed_at`,
+`magnitude_value`, `magnitude_unit`, `source_id`, `url`), with `provenance`
+(`status: external`), the NASA credit in `attribution` (clients must show it),
+`stale` (over 8 h since the last fetch) and `is_gms_product: false`. Never a
+replacement for official warnings. `available` is false while `EONET_ENABLED` is
+off or no fetch has succeeded yet; a quiet window after a fresh fetch is
+`available: true` with an empty list. Cached for Cloudflare (`s-maxage` 10 min).
+
+`GET /api/v1/environment/public/space-weather?hours=&limit=` (#2430; `hours` 1 to
+168, default 24; `limit` 1 to 100, default 20) is anonymous and rate-limited (60/min
+per IP). It returns the stored NOAA SWPC scales, each `{scale 0 to 5, text}` or null:
+`geomagnetic` (G), `solar_radiation` (S) and `radio_blackout` (R), with `observed_at`,
+and the SWPC alerts issued in the window (`id`, `product_id`, `issued_at`, `headline`,
+`message`), newest first, plus `provenance` (`status: external`), the NOAA credit in
+`attribution` and `source_url` (clients must show both), `stale` (over 1 h since the
+last fetch) and `is_gms_product: false`. Never a replacement for official warnings.
+`available` is false while `SWPC_ENABLED` is off or no fetch has succeeded yet; a
+fresh fetch with no recent alerts is `available: true` with an empty list. Cached for
+Cloudflare (`s-maxage` 2 min).
 
 `GET /api/v1/almanac/public/astronomy?location=&from=&to=` (`location` is `mbia`
 or `lauriston`; `from`/`to` are Grenada local dates, inclusive, at most 366 days)
@@ -823,6 +850,8 @@ an unverified account clears any earlier password and revokes its sessions
 answers like `email-code/start` (the same generic reply for every address) and
 sends a sign-in code. Its success response changed from 201 UserPublic to 200
 Message (breaking change, #958).
+
+Approval policies (#3905): `PUT /api/v1/hr/setup/policies/{key}` and `PUT /api/v1/hr/setup/workflows/{template_id}` refuse turning `allow_self_approval` on or `require_distinct_approvers` off unless the caller holds `hr.approval_policy.weaken` (organisation-wide, in no default role, implicit for superusers) and has a fresh step-up (403 `step_up_required`). The safe direction needs only `hr.setup.manage`. Each change to either flag is audited (`approval.policy`) with the old and new values.
 
 Public sites registered for single sign-on (`weather`, `mbia`, `signal`, `docs`)
 have no sign-in routes of their own. Since #3081 they join like every
@@ -1289,6 +1318,19 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   `POST /rewards/redemptions/confirm` (`rewards.write`). A key acts on its own
   organisation only (the organisation header is ignored), needs the scope and the
   organisation's entitlement (403), and a revoked or expired key is 401.
+- **On-site push agents** (#1314, slice 1; off until `ORG_PUSH_AGENTS_ENABLED`):
+  admin `POST /organisations/admin/push-agents/pairing-codes` (one-time `bpc_…`
+  code for one organisation, default one hour, at most 48 hours; step-up),
+  `GET /organisations/admin/push-agents` (devices with `last_heartbeat_at`, never
+  the token) and `POST /organisations/admin/push-agents/{device_id}/revoke`
+  (step-up; idempotent). Public `POST /organisations/public/push-agents/pairings`
+  exchanges the code for a device token `bdt_<prefix>_<random>` shown once (only
+  SHA-256 stored; 401 unknown, 409 used, 410 expired, 403 suspended organisation;
+  10 a minute per address) and `POST /organisations/public/push-agents/heartbeats`
+  takes `Authorization: Bearer bdt_…` (one 401 for missing, unknown, expired or
+  revoked, after which the agent stops; 120 a minute per address counted before
+  the token check, 6 a minute per device). While off, everything but list and
+  revoke answers 404.
 - **Membership grants** (ADR-0044 S3, `organisations/team.py`): org-zone routes under
   `/organisations/org`: `GET /role-bundles` (entitled products; `grantable` for the
   caller), `GET`/`POST /members/{membership_id}/grants` (live grants; grant with
@@ -1810,9 +1852,9 @@ worker job `run_gms_notification_sweeps`, each item once (`dedupe_key`).
 | `POST /api/v1/notifications/{id}/read` | Mark own notification read; another person's → 404 |
 | `POST /api/v1/notifications/read-all` | Mark all own notifications read |
 | `GET/PUT /api/v1/notifications/preferences` | Own bell and email choice per event (leave a channel out to keep it). Lists only the events the caller can receive (#2362): each event's `receivers` in `src/notifications/events.py` names the sender's rule (anyone; live employment; live employment in a GMS department; a live role carrying a sender permission or with a configured role name; active organisation membership), plus holders of the event's default or organisation-chosen recipient roles and any event the caller already has a saved choice for; superusers see every event, so a member of the public sees only public events such as tickets. PUT of an event outside the caller's list → 400 like an unknown key, and nothing is saved; approval events (`email_mutable: false`) cannot be muted by email and urgent events (`urgent: true`, `bell_mutable: false`) cannot leave the bell → 400. Items carry `repeat_count` (grouped events fold into one unread notification) and `urgent`; a notification with the bell off is kept only for its email and never listed or counted |
-| `GET /api/v1/notifications/settings?organisation_id=` | `notifications.manage` in the organisation: every event with effective settings, plus staff whose email domain is outside `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` |
-| `PUT /api/v1/notifications/settings/{event_key}?organisation_id=` | `notifications.manage`: on/off, email on/off, extra recipient roles, title/body Jinja templates (validated), timings (`remind_after_days`, `escalate_after_days`, `expiry_days_before`) |
-| `GET/POST /api/v1/notifications/snoozes?organisation_id=` | `notifications.manage`: list active snoozes / silence an event, or one entity of it (`entity_type` + `entity_id` together), until a future `until`; unknown event → 404 |
+| `GET /api/v1/notifications/settings?organisation_id=` | `notifications.manage` in the organisation: every event with effective settings, each with `default_roles` (an urgent event, `snoozable: false`, always tells them, so they show as locked; its `email_enabled` is always true, as is that of an `email_mutable: false` event), plus staff whose email domain is outside `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` |
+| `PUT /api/v1/notifications/settings/{event_key}?organisation_id=` | `notifications.manage`: on/off, email on/off, extra recipient roles, title/body Jinja templates (validated), timings (`remind_after_days`, `escalate_after_days`, `expiry_days_before`); an urgent event cannot be turned off or have its recipient roles emptied (409 `urgent_event_not_snoozable`) |
+| `GET/POST /api/v1/notifications/snoozes?organisation_id=` | `notifications.manage`: list active snoozes / silence an event, or one entity of it (`entity_type` + `entity_id` together), until a future `until` (shortened to 7 days from now); unknown event → 404; urgent event → 409 Conflict with `SnoozeRefusalBody` (`detail`, `code` `urgent_event_not_snoozable`) (settings list marks it `snoozable: false`) |
 | `DELETE /api/v1/notifications/snoozes/{id}?organisation_id=` | `notifications.manage`: end a snooze (204); another organisation's → 404 |
 
 ## HR Contract
@@ -1930,7 +1972,7 @@ attachment consumer and its access policy are implemented.
 | `POST /api/v1/hr/documents` | `hr.document.create` for self; filing for another employee also requires scoped `hr.document.manage` |
 | `GET /api/v1/hr/documents` | Own documents by default; explicit employee/department filters can only narrow access |
 | `GET /api/v1/hr/documents/{document_id}` | Same category and scope policy as listing |
-| `GET /api/v1/hr/documents/{document_id}/download` | Rechecks access; private, no-store 307 redirect to a 120-second signed URL |
+| `GET /api/v1/hr/documents/{document_id}/download` | Rechecks access and audits each download (`download`, ids only); private, no-store 307 redirect to a 120-second signed URL; the protection is the signed `attachment` disposition (encoded safe filename) and stored content type, not the `nosniff` header on the redirect itself. Uploads are refused (400) when the bytes or file extension do not match the declared type (#2922) |
 | `PATCH /api/v1/hr/documents/{document_id}` | Subject who uploaded it, or scoped document manager; metadata only |
 | `POST /api/v1/hr/documents/{document_id}/archive` | Same management check; retains both metadata and stored file |
 
@@ -1974,9 +2016,9 @@ separate as-of column yet.
 | Endpoint | Permission | Purpose |
 | --- | --- | --- |
 | `POST /api/v1/hr/attendance/clock` | `timesheet.submit.self` | Record a PENDING arrival, or departure when a shift is open |
-| `GET /api/v1/hr/attendance/clock-punches/pending` | `timesheet.approve` (named supervisor with a live assignment in the punch's organisation, or department scope) | Pending phone punches the caller may review; never their own |
-| `POST /api/v1/hr/attendance/clock-punches/{punch_id}/approve` | `timesheet.approve` (named supervisor with a live assignment in the punch's organisation, or department scope) | Approve a punch; it then counts as attendance |
-| `POST /api/v1/hr/attendance/clock-punches/{punch_id}/reject` | `timesheet.approve` (named supervisor with a live assignment in the punch's organisation, or department scope) | Reject a punch with a reason; it never counts |
+| `GET /api/v1/hr/attendance/clock-punches/pending` | `attendance.punches.approve` or `.reject` (named supervisor with a live assignment in the punch's organisation, or department scope) | Pending phone punches the caller may review; never their own |
+| `POST /api/v1/hr/attendance/clock-punches/{punch_id}/approve` | `attendance.punches.approve` (named supervisor with a live assignment in the punch's organisation, or department scope) | Approve a punch; it then counts as attendance |
+| `POST /api/v1/hr/attendance/clock-punches/{punch_id}/reject` | `attendance.punches.reject` (named supervisor with a live assignment in the punch's organisation, or department scope) | Reject a punch with a reason; it never counts |
 | `GET /api/v1/hr/attendance/clock-sites` | `roster.manage` in the department scope | List a department's clock points (no tokens) |
 | `POST /api/v1/hr/attendance/clock-sites` | `roster.manage` in the department scope | Create a clock point; the token is returned once |
 | `POST /api/v1/hr/attendance/clock-sites/{site_id}/rotate` | `roster.manage` in the department scope | Replace the token; the old one stops working |
@@ -2001,9 +2043,9 @@ hours and timesheets ignore pending and rejected punches. Approval calls
 it), so roster, revision and the supervisor workflow are those of manual attendance.
 A departure can be approved only after its arrival; rejecting an arrival also
 rejects its pending departure, and the employee may then punch again. Callers
-holding `timesheet.approve` with organisation-wide scope, with department scope for
+holding `attendance.punches.approve` (approve) or `attendance.punches.reject` (reject) with organisation-wide scope, with department scope for
 the punch's department or the employee's current department, or who are the
-employee's named supervisor and hold a live `timesheet.approve` assignment in the
+employee's named supervisor and hold a live assignment of the action's key in the
 punch's organisation, may decide. After a department transfer the employee may
 still record their own attendance for shifts rostered under the old department
 (same organisation only). The employee may also submit that attendance, and propose
@@ -2215,6 +2257,8 @@ CAP feed sources (`POST /api/v1/cap/feeds`, `PATCH /api/v1/cap/feeds/{id}`, perm
 
 An import (`POST /api/v1/cap/alerts/import`, feeds too) is refused only when it is malformed XML or contains a DTD (400). Any other problem is stored: `schema_conformant: false`, with every problem in `schema_error`. An import changed to be storable is flagged the same way and lists each change. `import_source` is `feed` or `manual`. Publishing an imported alert, normally or in an emergency, needs `confirm_imported: true` in the request body (409 without it). Save-time checks (422, naming the value): a `responseType` outside the nine CAP values, a `language` that is not an xs:language tag, a `web` address with spaces, quotes or angle brackets, a character XML cannot carry (vertical tab and form feed become newlines), and a non-finite altitude, ceiling or coordinate. The import body is capped at 5 MB.
 
+CAP XML signing (ADR-0089, #914) is off unless `CAP_SIGNING_CERT` and `CAP_SIGNING_KEY` are set. When on, publish signs the XML and verifies the signature before storing it; a certificate outside its validity dates counts as a failure. A failed normal publish answers 503 (the message begins `The alert was not published: CAP XML signing failed`) and nothing is sent. Emergency publish and cancellation go out unsigned instead: the emergency publish response has `snapshot.signing_failed` (the class of problem), the audit trail gets a `signing_failed` entry and the duty supervisor is notified. `CapAlertPublic` and the public `CapAlertPublicView` carry `signed` and `signing_failed` (booleans), and so does the CAP webhook body (`docs/api/cap-webhooks.md`); the XML never carries a failure marker.
+
 `sent` is the time an alert went out: publish (normal and emergency) stamps it, and so do cancellations. The drafting time is not kept. The CAP settings `wmo_oid` must be a WMO OID of the form `2.49.0.1.<country>.<authority>` (digits and dots only); anything else is a 422.
 
 The public routes (`/api/cap/alerts`, `/alerts/{identifier}`, `/past`, `/latest-active`) return `CapAlertPublicView`, which drops `schema_conformant`, `schema_error`, `import_source`, `created_by_user_id` and `updated_by_user_id` (who created or changed an alert is not public). `note` stays: the CAP XML publishes it too. Staff routes return the full `CapAlertPublic`. `GET /api/v1/cap/alerts/by-identifier/{identifier}` (`cap.alert.read`) is the staff detail lookup by CAP identifier, including drafts and imports. Staff alerts carry `allowed_actions`: the actions their `lifecycle_state` allows (`submit`, `approve`, `publish`, `emergency_publish`, `cancel`, `expire`), from the table in `src/cap/transitions.py`. It depends on the state only, so the permission and approval-policy checks still apply when an action is requested.
@@ -2328,9 +2372,10 @@ Creating a leave request, absentee report, daily status report, shift swap, or t
 Under /api/v1/hr, GET /product-access/me returns the current user's allowed
 product kinds. Superusers can GET /setup/product-access and PUT
 /setup/product-access/{kind} with a grade_ids array. Unknown kinds and inactive
-or non-GMS grades return 400; policy writes require administrator access and a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6). `POST /api/v1/auth/access-reviews/{id}` needs the same step-up when `decision` is `REVOKE` (never exempt for a console role); `RETAIN` does not.
+or non-GMS grades return 400; policy writes require administrator access and a recent step-up (403 `step_up_required`; the console or GMS portal session, #4203). `POST /api/v1/auth/access-reviews/{id}` needs a real step-up on an admin console session when `decision` is `REVOKE` (a GMS portal session is refused whatever the role); `RETAIN` does not.
 An empty policy permits only superusers. Policies use ingested employment grades,
 are evaluated on each request and are audited. CAP permissions remain independent.
+Since #3424 (B1) the grade policy decides which kinds a person may author and each action also needs its own global key, both required (a superuser holds every key): `POST /wxproducts/products` needs `wxproducts.products.draft`, `.publish` or `.withdraw` for the body's `action`, `POST /wxproducts/aviation/drafts` needs `.draft`, `POST /wxproducts/tropical-systems` needs `wxproducts.systems.create`, `POST /wxwatch/nhc/pulls` needs `nhc.pulls.create` and `POST /wxwatch/nhc/points` needs `nhc.points.sample` (403 without the key; reads and previews are unchanged; each route's OpenAPI description names its key). The keys sit in the default role `gms-forecast-author` (and `gms-lead`), which the migration assigned only to people who could author that day, so nobody gained or lost access.
 See [GMS authored products](../operations/gms-products.md) for publication behavior.
 
 
@@ -2774,6 +2819,19 @@ present weather and cloud cover. `status` is `provisional` until the reading is
 reading returns `{"observation": null}`; an unavailable register returns 503.
 
 ### Public month summary
+
+`GET /api/v1/eregister/public/climate-indices?year=YYYY` is anonymous (public zone,
+ADR-0025; the same station 78958 data as `/public/month-summary`), rate limited
+(60/minute per IP) and cached (`public, max-age=900, stale-while-revalidate=3600`;
+503 is `no-store`). `year` is required (1900 to 2100). It returns the core ETCCDI
+indices for the year and each month: TXx and TNn (highest section 3 Tx, lowest Tn;
+spot air temperatures are not used), Rx1day (highest 24 h rainfall), R10mm (days of
+10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day with no total
+or a calendar gap ends a run), with the date of each extreme and the days reported
+(`tx_days`, `tn_days`, `rain_days_reported`) as coverage. Days are UTC dates; a figure
+nothing reported is `null`, never 0. `provisional` is true unless every contributing
+reading is `accepted` or `historical`; `climate` is `null` with no readings. No
+1991-2020 baseline or percentile indices yet (#992).
 
 `GET /api/v1/eregister/public/month-summary[?month=YYYY-MM]` is anonymous, rate
 limited (60/minute per IP) and cached (`public, max-age=300,
@@ -3433,7 +3491,8 @@ Historical reads, summaries and approvals use the timesheet's filing department,
 so transferring an employee does not grant the new department access to old
 records. Employees retain access to their own records, and explicitly named
 reviewers retain access to the current workflow; approvals still require
-`timesheet.approve` and the workflow's stage rules.
+`timesheet.approve`, rejecting needs `timesheet.review.reject` and returning `timesheet.review.return`
+(#3424, D5; cancelling a review finalizes it as a rejection and needs `timesheet.review.reject`; attendance and attendance-correction reviews follow the same keys; a reviewer named on the step being acted on needs none), all with the workflow's stage rules.
 
 Returned leave, absentee, exchange, daily status and parking forms become editable
 drafts while their workflow remains `RETURNED`. Resubmission uses the form's
@@ -3833,7 +3892,7 @@ Adding an outcome code or an optional field is additive; removing one is breakin
 
 Organisation zone only, under `/api/v1/opslog/org/`, acting for `X-Barrels-Organisation`.
 The organisation needs the `opslog` entitlement; each route names one organisation key
-(`opslog.entries.read`, `opslog.entries.write`, `opslog.entries.private`,
+(`opslog.entries.read`, `opslog.entries.write`, `opslog.entries.edit`, `opslog.entries.private`,
 `opslog.settings.manage`; bundles `opslog-writer` and `opslog-supervisor`; owners and
 admins hold all). Another organisation's log, category or entry is 404, and so is a
 private entry for a member without `opslog.entries.private`.
@@ -4027,3 +4086,9 @@ New in this branch, not yet on dev, so no client depends on it. The cancel route
 ## eRegister WMO delivery figures (#1311)
 
 `GET /api/v1/eregister/wmo-deliveries[?station_id=78958&days=30]` is new in this branch, so no client depends on it. It takes an account session (`BrowserUser`, like the other eRegister routes; an app-scoped token is refused) holding `eregister.observe`, `eregister.qc` or `eregister.send`, and is `no-store`. Per UTC day it returns `expected` (every hour already due, 24 for 78958), `on_time` (sent within `on_time_minutes` of the observation hour), `late` and `missing`. A send counts for the observation hour of the report, whenever it left; the figures come from the eRegister send log, not from WMO. The gaa-admin page `/wxproducts/hourly/deliveries` reads it with the session cookie.
+
+## eRegister publish age window (#4285)
+
+`POST /api/v1/eregister/observations/{observation_id}/publish` now answers 422 for an observation older than 31 days (the missing-hours window). Newer observations behave as before; the request and response shapes are unchanged, only the 422 description is added.
+
+`POST /api/v1/eregister/org/missing-hours/recover` also answers outcome `too_old` (hour over 7 days back, from #4281), a new enum value.

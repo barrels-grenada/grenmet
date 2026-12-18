@@ -1578,6 +1578,12 @@ export {
   capGetAlertByIdentifierQueryOptions,
   useCapGetAlertByIdentifier,
 } from "./useCapGetAlertByIdentifier.js";
+export type { CapGetAlertDeliveryQueryKey } from "./useCapGetAlertDelivery.js";
+export {
+  capGetAlertDeliveryQueryKey,
+  capGetAlertDeliveryQueryOptions,
+  useCapGetAlertDelivery,
+} from "./useCapGetAlertDelivery.js";
 export type { CapGetAlertDisseminationQueryKey } from "./useCapGetAlertDissemination.js";
 export {
   capGetAlertDisseminationQueryKey,
@@ -1740,6 +1746,11 @@ export {
   capRecordAlertReviewMutationOptions,
   useCapRecordAlertReview,
 } from "./useCapRecordAlertReview.js";
+export {
+  capRetryAlertDeliveryMutationKey,
+  capRetryAlertDeliveryMutationOptions,
+  useCapRetryAlertDelivery,
+} from "./useCapRetryAlertDelivery.js";
 export {
   capRotateWebhookSecretMutationKey,
   capRotateWebhookSecretMutationOptions,
@@ -2150,6 +2161,18 @@ export {
   environmentGetMarineQueryOptions,
   useEnvironmentGetMarine,
 } from "./useEnvironmentGetMarine.js";
+export type { EnvironmentGetNaturalEventsQueryKey } from "./useEnvironmentGetNaturalEvents.js";
+export {
+  environmentGetNaturalEventsQueryKey,
+  environmentGetNaturalEventsQueryOptions,
+  useEnvironmentGetNaturalEvents,
+} from "./useEnvironmentGetNaturalEvents.js";
+export type { EnvironmentGetSpaceWeatherQueryKey } from "./useEnvironmentGetSpaceWeather.js";
+export {
+  environmentGetSpaceWeatherQueryKey,
+  environmentGetSpaceWeatherQueryOptions,
+  useEnvironmentGetSpaceWeather,
+} from "./useEnvironmentGetSpaceWeather.js";
 export {
   eregisterAcceptRegisterObservationMutationKey,
   eregisterAcceptRegisterObservationMutationOptions,
@@ -2186,6 +2209,12 @@ export {
   eregisterExportRegisterObservationsQueryOptions,
   useEregisterExportRegisterObservations,
 } from "./useEregisterExportRegisterObservations.js";
+export type { EregisterGetMissingHoursQueryKey } from "./useEregisterGetMissingHours.js";
+export {
+  eregisterGetMissingHoursQueryKey,
+  eregisterGetMissingHoursQueryOptions,
+  useEregisterGetMissingHours,
+} from "./useEregisterGetMissingHours.js";
 export type { EregisterGetQmsMetricsQueryKey } from "./useEregisterGetQmsMetrics.js";
 export {
   eregisterGetQmsMetricsQueryKey,
@@ -2251,6 +2280,12 @@ export {
   eregisterOverrideRegisterObservationBufrMutationOptions,
   useEregisterOverrideRegisterObservationBufr,
 } from "./useEregisterOverrideRegisterObservationBufr.js";
+export type { EregisterPublicClimateIndicesQueryKey } from "./useEregisterPublicClimateIndices.js";
+export {
+  eregisterPublicClimateIndicesQueryKey,
+  eregisterPublicClimateIndicesQueryOptions,
+  useEregisterPublicClimateIndices,
+} from "./useEregisterPublicClimateIndices.js";
 export type { EregisterPublicCurrentConditionsQueryKey } from "./useEregisterPublicCurrentConditions.js";
 export {
   eregisterPublicCurrentConditionsQueryKey,
@@ -2278,6 +2313,11 @@ export {
   eregisterPutStationSettingsMutationOptions,
   useEregisterPutStationSettings,
 } from "./useEregisterPutStationSettings.js";
+export {
+  eregisterRecoverMissingHourMutationKey,
+  eregisterRecoverMissingHourMutationOptions,
+  useEregisterRecoverMissingHour,
+} from "./useEregisterRecoverMissingHour.js";
 export {
   eregisterRejectRegisterObservationMutationKey,
   eregisterRejectRegisterObservationMutationOptions,
@@ -4413,6 +4453,11 @@ export {
   useNotificationsMarkNotificationRead,
 } from "./useNotificationsMarkNotificationRead.js";
 export {
+  notificationsSendNotificationNoticeMutationKey,
+  notificationsSendNotificationNoticeMutationOptions,
+  useNotificationsSendNotificationNotice,
+} from "./useNotificationsSendNotificationNotice.js";
+export {
   notificationsUpdateNotificationPreferencesMutationKey,
   notificationsUpdateNotificationPreferencesMutationOptions,
   useNotificationsUpdateNotificationPreferences,
@@ -4534,6 +4579,11 @@ export {
   useOrganisationsCreateOne,
 } from "./useOrganisationsCreateOne.js";
 export {
+  organisationsCreatePushAgentPairingCodeMutationKey,
+  organisationsCreatePushAgentPairingCodeMutationOptions,
+  useOrganisationsCreatePushAgentPairingCode,
+} from "./useOrganisationsCreatePushAgentPairingCode.js";
+export {
   organisationsDeleteMemberMutationKey,
   organisationsDeleteMemberMutationOptions,
   useOrganisationsDeleteMember,
@@ -4555,6 +4605,12 @@ export {
   organisationsGetOneQueryOptions,
   useOrganisationsGetOne,
 } from "./useOrganisationsGetOne.js";
+export type { OrganisationsGetPeopleReportQueryKey } from "./useOrganisationsGetPeopleReport.js";
+export {
+  organisationsGetPeopleReportQueryKey,
+  organisationsGetPeopleReportQueryOptions,
+  useOrganisationsGetPeopleReport,
+} from "./useOrganisationsGetPeopleReport.js";
 export type { OrganisationsGetPublicSiteQueryKey } from "./useOrganisationsGetPublicSite.js";
 export {
   organisationsGetPublicSiteQueryKey,
@@ -4644,6 +4700,12 @@ export {
   organisationsListOrgSitesQueryOptions,
   useOrganisationsListOrgSites,
 } from "./useOrganisationsListOrgSites.js";
+export type { OrganisationsListPushAgentDevicesQueryKey } from "./useOrganisationsListPushAgentDevices.js";
+export {
+  organisationsListPushAgentDevicesQueryKey,
+  organisationsListPushAgentDevicesQueryOptions,
+  useOrganisationsListPushAgentDevices,
+} from "./useOrganisationsListPushAgentDevices.js";
 export type { OrganisationsListRoleBundlesQueryKey } from "./useOrganisationsListRoleBundles.js";
 export {
   organisationsListRoleBundlesQueryKey,
@@ -4662,6 +4724,16 @@ export {
   organisationsMyTeamCapabilitiesQueryOptions,
   useOrganisationsMyTeamCapabilities,
 } from "./useOrganisationsMyTeamCapabilities.js";
+export {
+  organisationsPairPushAgentMutationKey,
+  organisationsPairPushAgentMutationOptions,
+  useOrganisationsPairPushAgent,
+} from "./useOrganisationsPairPushAgent.js";
+export {
+  organisationsPushAgentHeartbeatMutationKey,
+  organisationsPushAgentHeartbeatMutationOptions,
+  useOrganisationsPushAgentHeartbeat,
+} from "./useOrganisationsPushAgentHeartbeat.js";
 export {
   organisationsRevokeAdminApiKeyMutationKey,
   organisationsRevokeAdminApiKeyMutationOptions,
@@ -4682,6 +4754,11 @@ export {
   organisationsRevokeOrgApiKeyMutationOptions,
   useOrganisationsRevokeOrgApiKey,
 } from "./useOrganisationsRevokeOrgApiKey.js";
+export {
+  organisationsRevokePushAgentDeviceMutationKey,
+  organisationsRevokePushAgentDeviceMutationOptions,
+  useOrganisationsRevokePushAgentDevice,
+} from "./useOrganisationsRevokePushAgentDevice.js";
 export {
   organisationsRotateApiKeyMutationKey,
   organisationsRotateApiKeyMutationOptions,

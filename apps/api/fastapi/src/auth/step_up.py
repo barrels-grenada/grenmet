@@ -33,7 +33,6 @@ from src.auth.models import (
 )
 from src.auth.models import Session as LoginSession
 from src.auth.privileged_mfa import require_mfa_session, session_id_from_token
-from src.auth.sessions import is_session_active
 from src.auth.superuser_mfa import has_authenticator
 from src.exceptions import AppException, AuthorizationError
 from src.utils.datetime import utc_now
@@ -47,6 +46,19 @@ STEP_UP_APP_KEY = "barrels-admin"
 #: is them where they read it (#3934). Every console check still asks for
 #: ``barrels-admin`` by name, so a stamp here never opens the console.
 STEP_UP_APP_KEYS = (STEP_UP_APP_KEY, "hr", "gaa-admin")
+#: What a step-up stamp can approve (#4247). Every registered passkey action other than
+#: ``view_pay`` is stored as ``other_admin``.
+ACTION_VIEW_PAY = "view_pay"
+ACTION_OTHER_ADMIN = "other_admin"
+
+
+def stamp_action(action: str | None) -> str | None:
+    """The action a stamp stores for a requested ``action`` key (None stays None)."""
+    if action is None:
+        return None
+    return ACTION_VIEW_PAY if action == ACTION_VIEW_PAY else ACTION_OTHER_ADMIN
+
+
 CONSOLE_ACCESS_KEY = "app.barrels-admin.access"
 CONSOLE_ROLE_PREFIX = "console-"
 AUDIT_STEP_UP = "step_up"
@@ -108,13 +120,20 @@ async def require_step_up(
     user: User,
     token: str,
     app_key: str | None = STEP_UP_APP_KEY,
+    action: str = ACTION_OTHER_ADMIN,
 ) -> LoginSession:
     """Refuse unless this ``app_key`` session passed two-step sign-in and stepped up
     within the window. Returns the session row. ``app_key=None`` means a session that
-    is not scoped to an app (the app a token names is the caller's to pass)."""
+    is not scoped to an app (the app a token names is the caller's to pass).
+
+    ``action`` is what the caller protects (``view_pay`` or ``other_admin``). A stamp
+    that named an action opens only that one (#4247); a stamp that named none keeps its
+    session-wide scope."""
     await require_mfa_session(session, user, token=token, app_key=app_key)
     login_session = await _login_session(session, token)
     if login_session is None or not is_fresh(login_session.step_up_verified_at):
+        raise StepUpRequiredError()
+    if login_session.step_up_action not in (None, action):
         raise StepUpRequiredError()
     # A stamp from a passkey (ADR-0082 decision 6) never stands for a superuser, who
     # steps up with the authenticator app.
@@ -127,9 +146,7 @@ async def require_step_up(
     return login_session
 
 
-#: TEMPORARY (ADR-0070 section 6, removed at rollout step 6, #2274): the GMS portal
-#: (`gaa-admin`) keeps its roles page and permission sets until they move to the admin
-#: console. Its own app sessions skip step-up on role writes. Nothing else does.
+#: The GMS portal's app key: its own session steps up with ``gaa-admin`` as the app.
 GMS_PORTAL_APP_KEY = "gaa-admin"
 
 
@@ -138,30 +155,27 @@ async def require_step_up_on_console(
     user: User,
     token: str,
     *,
-    allow_gms_portal: bool = True,
+    console_only: bool = False,
 ) -> None:
-    """Step-up for a superuser's role writes, except the GMS portal's own session.
+    """Step-up for a superuser's role and access writes.
 
     A delegated non-superuser manager (``user.manage`` or a key split from it) is never asked: those routes
-    keep their permission checks (ADR-0070 section 6). A superuser on any other
-    session, or with a token that has no session (``POST /auth/token``), cannot step
-    up and gets 403 ``step_up_required``. ``allow_gms_portal=False`` removes the
-    portal exception (see ``require_step_up_for_console_roles``).
-    TODO(#2274, ADR-0070 step 6): delete the GMS portal exception."""
+    keep their permission checks (ADR-0070 section 6). A superuser must hold a fresh
+    step-up on the session they act from: ``barrels-admin`` (the console) or
+    ``gaa-admin`` (the GMS portal, whose screens prompt for the code, #4203). A token
+    with no session (``POST /auth/token``) or a session of any other app cannot step
+    up and gets 403 ``step_up_required``. ``console_only=True`` accepts the console
+    session alone (writes that touch console access, see
+    ``require_step_up_for_console_roles``)."""
     if not user.is_superuser:
         return
     login_session = await _login_session(session, token)
-    if (
-        allow_gms_portal
-        and login_session is not None
-        and login_session.app_name == GMS_PORTAL_APP_KEY
-        and login_session.user_id == user.id
-        and is_session_active(login_session)
-    ):
-        return
-    if login_session is None or login_session.app_name != STEP_UP_APP_KEY:
+    allowed = (
+        (STEP_UP_APP_KEY,) if console_only else (STEP_UP_APP_KEY, GMS_PORTAL_APP_KEY)
+    )
+    if login_session is None or login_session.app_name not in allowed:
         raise StepUpRequiredError()
-    await require_step_up(session, user, token)
+    await require_step_up(session, user, token, app_key=login_session.app_name)
 
 
 def is_console_role_name(name: str | None) -> bool:
@@ -227,7 +241,7 @@ async def require_step_up_to_reactivate(
         return
     # An inactive superuser keeps the flag, and the flag admits to the console too.
     if target.is_superuser or await holds_console_role(session, target.id):
-        await require_step_up_on_console(session, actor, token, allow_gms_portal=False)
+        await require_step_up_on_console(session, actor, token, console_only=True)
 
 
 async def require_step_up_for_console_roles(
@@ -239,10 +253,10 @@ async def require_step_up_for_console_roles(
     role_names: Sequence[str | None] = (),
     permission_keys: Sequence[str] = (),
 ) -> None:
-    """Real step-up, with no GMS portal exception, when the write touches console access.
+    """Real step-up, from the console session alone, when the write touches console access.
 
-    The legacy role and role-assignment routes skip step-up for a superuser's own
-    GMS portal session (temporary, #2274). That must not reach the console: a write is
+    The shared role and role-assignment routes accept a superuser's GMS portal step-up
+    (#4203). That must not reach the console: a write is
     protected when it names a ``console-*`` role or one that carries
     ``app.barrels-admin.access``, or sets that key on a role. Call it from the handler
     before the write, with every role the write touches (the new name and key list of
@@ -253,11 +267,15 @@ async def require_step_up_for_console_roles(
         or any([await is_console_role(session, role_id) for role_id in role_ids])
     )
     if protected:
-        await require_step_up_on_console(session, user, token, allow_gms_portal=False)
+        await require_step_up_on_console(session, user, token, console_only=True)
 
 
 async def verify_step_up(
-    session: AsyncSession, user: User, token: str, code: str
+    session: AsyncSession,
+    user: User,
+    token: str,
+    code: str,
+    action: str | None = None,
 ) -> None:
     """Check an authenticator code and stamp the session. Raises on every failure.
 
@@ -283,6 +301,7 @@ async def verify_step_up(
     await factor_lockout.reset(str(user.id))
     login_session.step_up_verified_at = _now()
     login_session.step_up_credential_id = None
+    login_session.step_up_action = stamp_action(action)
     session.add(login_session)
     await record_security(session, user, AUDIT_STEP_UP)
     await session.commit()

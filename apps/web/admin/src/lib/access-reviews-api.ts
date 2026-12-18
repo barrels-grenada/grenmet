@@ -1,0 +1,34 @@
+import "server-only";
+
+import {
+  accessReviewDataSchema,
+  type ReviewInput,
+  reviewPublicSchema,
+} from "@barrelsgd/api-client";
+import { authApiFetch } from "@barrelsgd/auth/server";
+import { getAuthConfig } from "@/lib/auth-config";
+
+// `GET /auth/access-reviews` is superuser-only; `POST /auth/access-reviews/{id}` needs the
+// `auth.access_reviews.decide` key and a fresh step-up to revoke. FastAPI decides all of it.
+
+export function readAccessReviews(accessToken: string) {
+  return authApiFetch(
+    getAuthConfig(),
+    "/auth/access-reviews",
+    accessReviewDataSchema,
+    { accessToken }
+  );
+}
+
+export function recordAccessReview(
+  accessToken: string,
+  assignmentId: string,
+  body: ReviewInput
+) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/auth/access-reviews/${encodeURIComponent(assignmentId)}`,
+    reviewPublicSchema,
+    { accessToken, body, method: "POST" }
+  );
+}

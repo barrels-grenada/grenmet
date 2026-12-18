@@ -228,7 +228,7 @@ export function PdfPreview({
             title={`${title} frame`}
           />
         ) : (
-          <div className="bg-muted text-muted-foreground grid aspect-[210/297] w-full place-items-center rounded-sm border p-4 text-center text-sm">
+          <div className="bg-muted text-foreground grid aspect-[210/297] w-full place-items-center rounded-sm border p-4 text-center text-sm">
             No preview yet
           </div>
         )}

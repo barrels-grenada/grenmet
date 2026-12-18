@@ -234,7 +234,7 @@ async def test_workflow_edits_preserve_instances_and_recording_does_not_block(db
             },
         ],
     )
-    await configuration.save(db_async, admin, template.id, body)
+    await configuration.save(db_async, admin, template.id, body, token="unused")
     old_steps = (
         (
             await db_async.execute(
@@ -325,8 +325,8 @@ async def test_policy_update_audits_the_policy_key(db_async):
     db_async.add(
         ApprovalPolicy(
             key="hr:gms:LEAVE_REQUEST",
-            allow_self_approval=False,
-            require_distinct_approvers=True,
+            allow_self_approval=True,
+            require_distinct_approvers=False,
         )
     )
     await db_async.commit()
@@ -335,11 +335,12 @@ async def test_policy_update_audits_the_policy_key(db_async):
         session=db_async,
         current_user=admin,
         key="hr:gms:LEAVE_REQUEST",
-        body=PolicyInput(allow_self_approval=True, require_distinct_approvers=False),
+        body=PolicyInput(allow_self_approval=False, require_distinct_approvers=True),
+        token="unused",
     )
 
-    assert policy.allow_self_approval is True
-    assert policy.require_distinct_approvers is False
+    assert policy.allow_self_approval is False
+    assert policy.require_distinct_approvers is True
     audit = (
         await db_async.execute(
             select(AuditEntry).where(
@@ -352,7 +353,14 @@ async def test_policy_update_audits_the_policy_key(db_async):
     assert audit.actor_user_id == admin.id
     assert audit.changes[0]["sensitive"] is True
     assert details["key"] == "hr:gms:LEAVE_REQUEST"
-    assert details["allow_self_approval"] is True
+    assert details["before"] == {
+        "allow_self_approval": True,
+        "require_distinct_approvers": False,
+    }
+    assert details["after"] == {
+        "allow_self_approval": False,
+        "require_distinct_approvers": True,
+    }
 
 
 @pytest.mark.asyncio

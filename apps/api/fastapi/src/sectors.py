@@ -6,6 +6,9 @@ and a GMS bulletin in its `sectors` value, both comma-separated. An untagged
 item affects everyone.
 """
 
+# The CAP info parameter that carries a warning's sector keys.
+SECTORS_PARAMETER = "GMS:sectors"
+
 SECTORS: tuple[tuple[str, str], ...] = (
     ("tourism", "Tourism & outdoors"),
     ("marine", "Marine"),

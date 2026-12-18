@@ -1895,6 +1895,18 @@ export {
   aviationmetGetMyAccessStatus422Schema,
 } from "./aviationmetGetMyAccessSchema.js";
 export {
+  aviationmetGetSettingsErrorSchema,
+  aviationmetGetSettingsHeadersSchema,
+  aviationmetGetSettingsHeaderXBarrelsOrganisationSchema,
+  aviationmetGetSettingsResponseSchema,
+  aviationmetGetSettingsStatus200Schema,
+  aviationmetGetSettingsStatus400Schema,
+  aviationmetGetSettingsStatus401Schema,
+  aviationmetGetSettingsStatus403Schema,
+  aviationmetGetSettingsStatus404Schema,
+  aviationmetGetSettingsStatus422Schema,
+} from "./aviationmetGetSettingsSchema.js";
+export {
   aviationmetGetSigmetCoordinationErrorSchema,
   aviationmetGetSigmetCoordinationHeadersSchema,
   aviationmetGetSigmetCoordinationHeaderXBarrelsOrganisationSchema,
@@ -2063,6 +2075,19 @@ export {
   aviationmetNextTafWindowStatus422Schema,
 } from "./aviationmetNextTafWindowSchema.js";
 export {
+  aviationmetUpdateSettingsBodySchema,
+  aviationmetUpdateSettingsErrorSchema,
+  aviationmetUpdateSettingsHeadersSchema,
+  aviationmetUpdateSettingsHeaderXBarrelsOrganisationSchema,
+  aviationmetUpdateSettingsResponseSchema,
+  aviationmetUpdateSettingsStatus200Schema,
+  aviationmetUpdateSettingsStatus400Schema,
+  aviationmetUpdateSettingsStatus401Schema,
+  aviationmetUpdateSettingsStatus403Schema,
+  aviationmetUpdateSettingsStatus404Schema,
+  aviationmetUpdateSettingsStatus422Schema,
+} from "./aviationmetUpdateSettingsSchema.js";
+export {
   aviationmetUpdateTafBodySchema,
   aviationmetUpdateTafErrorSchema,
   aviationmetUpdateTafHeadersSchema,
@@ -2095,6 +2120,8 @@ export {
   aviationmetUpdateWarningStatus422Schema,
 } from "./aviationmetUpdateWarningSchema.js";
 export { aviationRevisionReadSchema } from "./aviationRevisionReadSchema.js";
+export { aviationSettingsPublicSchema } from "./aviationSettingsPublicSchema.js";
+export { aviationSettingsUpdateSchema } from "./aviationSettingsUpdateSchema.js";
 export { aviationValidationRequestSchema } from "./aviationValidationRequestSchema.js";
 export { aviationValidationResponseSchema } from "./aviationValidationResponseSchema.js";
 export { awcCrosscheckListSchema } from "./awcCrosscheckListSchema.js";

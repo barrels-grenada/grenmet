@@ -469,15 +469,17 @@ export interface Reason {
 const ENDED =
   "This TAF's validity has ended, so it can no longer be checked or issued.";
 
+/** `secondPerson` is the organisation setting; unknown reads as on, the stricter view. */
 export function checkRule(
   taf: TafPublic,
   me: string | null,
-  now: Date
+  now: Date,
+  secondPerson = true
 ): Reason {
   if (taf.status !== "draft") return { allowed: false };
   if (new Date(taf.valid_to) <= now) return { allowed: false, reason: ENDED };
   if (me === null) return { allowed: false, reason: "Checking who you are" };
-  if (taf.drafted_by === me) {
+  if (secondPerson && taf.drafted_by === me) {
     return {
       allowed: false,
       reason: "You drafted this TAF, so another forecaster must check it.",
@@ -489,7 +491,8 @@ export function checkRule(
 export function issueRule(
   taf: TafPublic,
   me: string | null,
-  now: Date
+  now: Date,
+  secondPerson = true
 ): Reason {
   if (
     (taf.status === "draft" || taf.status === "checked") &&
@@ -500,15 +503,21 @@ export function issueRule(
   if (taf.status === "draft") {
     return {
       allowed: false,
-      reason: "A second forecaster must check it first.",
+      reason: secondPerson
+        ? "A second forecaster must check it first."
+        : "Check it first.",
     };
   }
   if (taf.status !== "checked") return { allowed: false };
   if (me === null) return { allowed: false, reason: "Checking who you are" };
+  // The database still refuses an issuer who also checked until the contract
+  // migration of #4115 ships, so the desk offers no self-issue even when off.
   if (taf.checked_by === me) {
     return {
       allowed: false,
-      reason: "You checked this TAF, so someone else must issue it.",
+      reason: secondPerson
+        ? "You checked this TAF, so someone else must issue it."
+        : "You checked this TAF. Self-issue is not available yet, so someone else must issue it.",
     };
   }
   return { allowed: true };

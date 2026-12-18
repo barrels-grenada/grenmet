@@ -13,7 +13,12 @@ from src.aviationmet import transitions
 from src.aviationmet.models import Taf, TafStatus
 from src.organisations.role_bundles import ROLE_BUNDLES
 from src.utils.datetime import utc_now
-from tests.aviationmet.test_warning_routes import API, World, _world
+from tests.aviationmet.test_warning_routes import (
+    API,
+    World,
+    _require_review,
+    _world,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -140,6 +145,7 @@ async def test_drafter_cannot_check_their_own_taf(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
+    await _require_review(db_async, world)
     draft = await _draft(async_client, world)
     # The owner holds every key, including check; as drafter they still cannot.
     owned = await async_client.post(TAFS, headers=world.h(world.owner), json=_body())
@@ -158,6 +164,7 @@ async def test_checker_cannot_issue_what_they_checked(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
+    await _require_review(db_async, world)
     draft = await _draft(async_client, world)
     # The owner checks (not the drafter), then tries to issue it too.
     checked = await async_client.post(
@@ -468,7 +475,7 @@ async def test_access_is_refused_without_a_key_or_session(
     assert (await async_client.get(TAFS)).status_code in {401, 403}
 
 
-async def test_database_refuses_checker_as_issuer_and_unsigned_drafts(
+async def test_database_refuses_unsigned_drafts_and_unchecked_issues(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
@@ -483,7 +490,6 @@ async def test_database_refuses_checker_as_issuer_and_unsigned_drafts(
     row = await db_async.scalar(select(Taf).where(Taf.id == draft["id"]))
     assert row is not None
     row.status = TafStatus.ISSUED.value
-    row.checked_by = checker_id
     row.issued_by = checker_id
     with pytest.raises(IntegrityError):
         await db_async.flush()

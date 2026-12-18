@@ -121876,6 +121876,16 @@
               }
             ],
             "title": "Cancellation Reason"
+          },
+          "signed": {
+            "type": "boolean",
+            "title": "Signed",
+            "default": false
+          },
+          "signing_failed": {
+            "type": "boolean",
+            "title": "Signing Failed",
+            "default": false
           }
         },
         "type": "object",
@@ -122073,6 +122083,16 @@
               }
             ],
             "title": "Cancellation Reason"
+          },
+          "signed": {
+            "type": "boolean",
+            "title": "Signed",
+            "default": false
+          },
+          "signing_failed": {
+            "type": "boolean",
+            "title": "Signing Failed",
+            "default": false
           },
           "note": {
             "anyOf": [
@@ -125371,6 +125391,17 @@
               }
             ],
             "title": "Schema Mismatch"
+          },
+          "signing_failed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signing Failed"
           }
         },
         "type": "object",

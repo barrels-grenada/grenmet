@@ -68,16 +68,28 @@ def _role(connection: Connection, *keys: str) -> uuid.UUID:
     return role_id
 
 
-def _step(connection: Connection, template_id: uuid.UUID, role_id: uuid.UUID) -> None:
+def _step(
+    connection: Connection,
+    template_id: uuid.UUID,
+    role_id: uuid.UUID,
+    *,
+    required: bool = True,
+    purpose: str = "APPROVAL",
+) -> None:
     connection.execute(
         text(
             "INSERT INTO hr.workflow_step_template (id, workflow_template_id, "
             "step_order, required_role_id, required_scope, is_required, "
             "scope_enforced, purpose, label, created_at, updated_at) VALUES "
-            "(gen_random_uuid(), :t, 1, :role, 'DEPARTMENT', true, true, "
-            "'APPROVAL', 'Stage', NOW(), NOW())"
+            "(gen_random_uuid(), :t, 1, :role, 'DEPARTMENT', :required, true, "
+            ":purpose, 'Stage', NOW(), NOW())"
         ),
-        {"t": template_id, "role": role_id},
+        {
+            "t": template_id,
+            "role": role_id,
+            "required": required,
+            "purpose": purpose,
+        },
     )
 
 
@@ -123,10 +135,18 @@ async def world(
             "stage_no_action": _role(connection),
             "leave_stage": _role(connection, ACTION),
             "bystander": _role(connection, ACTION),
+            "recorder": _role(connection, ACTION),
         }
         _step(connection, timesheet_id, roles["stage"])
         _step(connection, timesheet_id, roles["stage_already"])
         _step(connection, timesheet_id, roles["stage_no_action"])
+        _step(
+            connection,
+            timesheet_id,
+            roles["recorder"],
+            required=False,
+            purpose="RECORDING",
+        )
         _step(connection, leave_id, roles["leave_stage"])
         try:
             yield connection, target.module, roles
@@ -187,6 +207,8 @@ def test_only_acting_timesheet_stage_roles_gain_the_key(
     assert _held(connection, roles["stage_no_action"]) == set()
     assert _held(connection, roles["leave_stage"]) == {ACTION}
     assert _held(connection, roles["bystander"]) == {ACTION}
+    # The HR recording stage (not required, RECORDING) gains nothing.
+    assert _held(connection, roles["recorder"]) == {ACTION}
 
 
 def test_a_rerun_changes_nothing(

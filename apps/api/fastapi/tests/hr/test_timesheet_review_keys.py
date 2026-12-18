@@ -576,3 +576,92 @@ async def test_resubmission_after_a_template_change_follows_the_current_stage_ro
     )
     await db_async.refresh(fresh)
     assert fresh.status == WorkflowStatus.REJECTED
+
+
+async def test_a_recording_stage_completes_without_timesheet_approve(
+    db_async: AsyncSession,
+) -> None:
+    # The seeded HR recording stage is not required and has the RECORDING purpose;
+    # its role holds the workflow keys but never timesheet.approve (#4329).
+    dept = await make_department(db_async, "dept_tskey_recording")
+    admin = await make_user(db_async, superuser=True)
+    appr_role, _ = await make_role_with_permission(
+        db_async,
+        "workflow.instance.action",
+        "workflow.instance.view",
+        "timesheet.approve",
+    )
+    rec_role, _ = await make_role_with_permission(
+        db_async, "workflow.instance.action", "workflow.instance.view"
+    )
+    approver = await make_user(db_async)
+    recorder = await make_user(db_async)
+    await assign_role(
+        db_async, user=approver, role=appr_role, scope=RoleAssignmentScope.ALL
+    )
+    await assign_role(
+        db_async, user=recorder, role=rec_role, scope=RoleAssignmentScope.ALL
+    )
+    template = await create_workflow_template(
+        session=db_async,
+        current_user=admin,
+        template_in=WorkflowTemplateCreate(
+            department_id=dept.id,
+            workflow_type=WorkflowType.TIMESHEET,
+            name="Timesheet Flow",
+        ),
+    )
+    for order, role, required, purpose in (
+        (1, appr_role, True, "APPROVAL"),
+        (2, rec_role, False, "RECORDING"),
+    ):
+        await create_workflow_step_template(
+            session=db_async,
+            current_user=admin,
+            workflow_template_id=template.id,
+            step_in=WorkflowStepTemplateCreate(
+                step_order=order,
+                required_role_id=role.id,
+                required_scope=RoleAssignmentScope.ALL,
+                is_required=required,
+                purpose=purpose,
+            ),
+        )
+    user = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, "timesheet.submit.self")
+    await assign_role(db_async, user=user, role=role)
+    await make_ready_staff(db_async, user, dept.id)
+    timesheet = await _make_timesheet(db_async, user, dept.id)
+    await submit_timesheet(
+        session=db_async,
+        current_user=user,
+        timesheet_id=timesheet.id,
+        submission_mode=SubmissionMode.SELF,
+    )
+    instance = await db_async.scalar(
+        select(WorkflowInstance).where(WorkflowInstance.entity_id == timesheet.id)
+    )
+    assert instance is not None
+    instance_id = instance.id
+    await workflow_service.apply_workflow_action(
+        session=db_async,
+        current_user=approver,
+        workflow_instance_id=instance_id,
+        action_in=WorkflowActionRequest(action=WorkflowAction.APPROVE),
+    )
+    recorder = await _load_user_with_roles(db_async, recorder.id)
+    await workflow_service.apply_workflow_action(
+        session=db_async,
+        current_user=recorder,
+        workflow_instance_id=instance_id,
+        action_in=WorkflowActionRequest(action=WorkflowAction.APPROVE),
+    )
+    recording = await db_async.scalar(
+        select(WorkflowStepInstance).where(
+            WorkflowStepInstance.workflow_instance_id == instance_id,
+            WorkflowStepInstance.purpose == "RECORDING",
+        )
+    )
+    assert recording is not None
+    await db_async.refresh(recording)
+    assert recording.action == WorkflowAction.APPROVE

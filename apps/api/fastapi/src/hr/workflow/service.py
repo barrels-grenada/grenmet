@@ -253,21 +253,18 @@ TIMESHEET_ACTION_KEYS: dict[WorkflowAction, str] = {
     WorkflowAction.REJECT: "timesheet.review.reject",
     WorkflowAction.RETURN: "timesheet.review.return",
 }
-# Approving a timesheet through the generic route needs the same key the timesheet
-# route checks (#4329). Attendance and correction reviews keep their own approval path.
+# Approving a required APPROVAL-purpose step of a timesheet through the generic route
+# needs the same key the timesheet route checks (#4329). Recording and non-required
+# steps are only marked complete and keep their old rule, as do attendance and
+# correction reviews.
 TIMESHEET_APPROVE_KEY = "timesheet.approve"
 
 
 def _timesheet_review_key(
     workflow_instance: WorkflowInstance, action: WorkflowAction
 ) -> str | None:
-    """The key an approve of a timesheet, or a reject, return or cancel of a
-    timesheet, attendance or attendance correction review, needs, or None."""
-    if (
-        action == WorkflowAction.APPROVE
-        and workflow_instance.entity_type == "timesheet"
-    ):
-        return TIMESHEET_APPROVE_KEY
+    """The key a reject, return or cancel of a timesheet, attendance or attendance
+    correction review needs, or None. Approving is gated on the step acted on."""
     if workflow_instance.entity_type != "timesheet" and not _is_attendance_review(
         workflow_instance.entity_type, workflow_instance.workflow_type
     ):
@@ -600,10 +597,10 @@ async def apply_workflow_action(
             current_user, workflow_instance, steps, action_in.step_id
         )
     ):
-        # Approving a timesheet, or rejecting, returning or cancelling a timesheet,
-        # attendance or attendance correction review, has its own key on top of the
-        # step check (cancel finalizes as a rejection). A user named on the step
-        # being acted on keeps acting at it without the key (#3424, D5, #4329).
+        # Rejecting, returning or cancelling a timesheet, attendance or attendance
+        # correction review has its own key on top of the step check (cancel
+        # finalizes as a rejection). A user named on the step being acted on keeps
+        # acting at it without the key (#3424, D5).
         require_permission(current_user=current_user, permission_key=review_key)
 
     if (
@@ -885,6 +882,22 @@ async def apply_workflow_action(
     if target_step is None:
         raise HRPermissionDeniedError(ERROR_WORKFLOW_PERMISSION_DENIED)
 
+    if (
+        require_actor_permission
+        and action_in.action == WorkflowAction.APPROVE
+        and workflow_instance.entity_type == "timesheet"
+        and target_step.is_required
+        and target_step.purpose == "APPROVAL"
+        and not _is_named_assignee_at_current_step(
+            current_user, workflow_instance, steps, target_step.id
+        )
+    ):
+        # Approving a timesheet's approval stage needs timesheet.approve, as the
+        # timesheet route does (#4329). Recording and non-blocking stages are only
+        # marked complete and keep their old rule.
+        require_permission(
+            current_user=current_user, permission_key=TIMESHEET_APPROVE_KEY
+        )
     if (
         target_step.purpose == "RECORDING" or not target_step.is_required
     ) and action_in.action != WorkflowAction.APPROVE:

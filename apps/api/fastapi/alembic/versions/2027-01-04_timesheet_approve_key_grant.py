@@ -2,8 +2,8 @@
 
 Approving a timesheet through the generic workflow route now needs
 ``timesheet.approve``, as the timesheet route always did. Before, a role named on a
-timesheet approval step (a template step or a step of a pending instance)
-that held ``workflow.instance.action`` but not ``timesheet.approve`` could approve
+required timesheet approval step (a step of an active template or of a pending
+instance; recording and review-only stages are left out) that held ``workflow.instance.action`` but not ``timesheet.approve`` could approve
 there. This copies the key to exactly those roles so nobody loses access on deploy.
 Additive: it never removes a grant, and re-running is harmless. One
 ``MIGRATION_GRANT`` audit row is written per role.
@@ -34,6 +34,9 @@ def upgrade() -> None:
                 JOIN hr.workflow_template AS template
                     ON template.id = step.workflow_template_id
                 WHERE template.workflow_type::text = 'TIMESHEET'
+                    AND template.is_active
+                    AND step.is_required
+                    AND step.purpose = 'APPROVAL'
                     AND step.required_role_id IS NOT NULL
                 UNION
                 SELECT step.required_role_id
@@ -41,6 +44,9 @@ def upgrade() -> None:
                 JOIN hr.workflow_instance AS instance
                     ON instance.id = step.workflow_instance_id
                 WHERE instance.workflow_type::text = 'TIMESHEET'
+                    AND instance.entity_type = 'timesheet'
+                    AND step.is_required
+                    AND step.purpose = 'APPROVAL'
                     AND instance.status::text = 'PENDING'
                     AND step.required_role_id IS NOT NULL
             ),

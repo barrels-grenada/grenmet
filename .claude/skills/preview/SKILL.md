@@ -1,7 +1,7 @@
 ---
 name: preview
 description: "Starts one web app on this machine for a live preview and reports the address to open: checks the environment, starts the local services the app needs, runs the app's dev server and confirms it answers. Use when the user wants to see a change live, says preview, show me, run it locally or open the app, or before a hands-on session on a web app."
-allowed-tools: Bash(.claude/skills/stack-doctor/scripts/check.sh), Bash(pnpm dev:web:*), Bash(pnpm dev:pwa:*), Bash(curl -sI http://localhost:*), Bash(curl -fsS http://localhost:8000/api/v1/utils/health-check/)
+allowed-tools: Bash(.claude/skills/stack-doctor/scripts/check.sh), Bash(pnpm dev:web:*), Bash(pnpm dev:pwa:*)
 ---
 
 # Preview
@@ -46,7 +46,7 @@ Host only: `pnpm start` and `pnpm dev:web:*` never run inside the devcontainer
    the shared database, so it runs only from the main checkout on `dev`
    (`git -C <main checkout> branch --show-current` prints `dev`), never from a
    task worktree. In a task worktree, stop and ask the user to run `pnpm start`
-   in the main checkout, or to say that you may. If `pnpm start` fails because
+   in the main checkout, or to say that you may run it in the main checkout. If `pnpm start` fails because
    an `.env.local` file is missing, stop and report it: never create or edit
    env files. Done when the health check answers; if it does not within two
    minutes of starting, stop and report the output of `docker ps`.

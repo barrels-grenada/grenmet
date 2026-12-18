@@ -163,5 +163,10 @@
     "prompt": "My PR merged; remove the finished worktree and its branch safely.",
     "should_use": ["worktree-cleanup"],
     "should_not_use": ["commit"]
+  },
+  {
+    "prompt": "Show me the GMS dashboard running locally so I can watch the change in the browser.",
+    "should_use": ["preview"],
+    "should_not_use": ["stack-doctor"]
   }
 ]

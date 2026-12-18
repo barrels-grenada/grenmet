@@ -2257,6 +2257,8 @@ CAP feed sources (`GET /api/v1/cap/feeds` needs `cap.feed.read`, `POST /api/v1/c
 
 An import (`POST /api/v1/cap/alerts/import`, feeds too) is refused only when it is malformed XML or contains a DTD (400). Any other problem is stored: `schema_conformant: false`, with every problem in `schema_error`. An import changed to be storable is flagged the same way and lists each change. `import_source` is `feed` or `manual`. Publishing an imported alert, normally or in an emergency, needs `confirm_imported: true` in the request body (409 without it). Save-time checks (422, naming the value): a `responseType` outside the nine CAP values, a `language` that is not an xs:language tag, a `web` address with spaces, quotes or angle brackets, a character XML cannot carry (vertical tab and form feed become newlines), and a non-finite altitude, ceiling or coordinate. The import body is capped at 5 MB.
 
+CAP XML signing (ADR-0089, #914) is off unless `CAP_SIGNING_CERT` and `CAP_SIGNING_KEY` are set. When on, publish signs the XML and verifies the signature before storing it; a certificate outside its validity dates counts as a failure. A failed normal publish answers 503 (the message begins `The alert was not published: CAP XML signing failed`) and nothing is sent. Emergency publish and cancellation go out unsigned instead: the emergency publish response has `snapshot.signing_failed` (the class of problem), the audit trail gets a `signing_failed` entry and the duty supervisor is notified. `CapAlertPublic` and the public `CapAlertPublicView` carry `signed` and `signing_failed` (booleans), and so does the CAP webhook body (`docs/api/cap-webhooks.md`); the XML never carries a failure marker.
+
 `sent` is the time an alert went out: publish (normal and emergency) stamps it, and so do cancellations. The drafting time is not kept. The CAP settings `wmo_oid` must be a WMO OID of the form `2.49.0.1.<country>.<authority>` (digits and dots only); anything else is a 422.
 
 The public routes (`/api/cap/alerts`, `/alerts/{identifier}`, `/past`, `/latest-active`) return `CapAlertPublicView`, which drops `schema_conformant`, `schema_error`, `import_source`, `created_by_user_id` and `updated_by_user_id` (who created or changed an alert is not public). `note` stays: the CAP XML publishes it too. Staff routes return the full `CapAlertPublic`. `GET /api/v1/cap/alerts/by-identifier/{identifier}` (`cap.alert.read`) is the staff detail lookup by CAP identifier, including drafts and imports. Staff alerts carry `allowed_actions`: the actions their `lifecycle_state` allows (`submit`, `approve`, `publish`, `emergency_publish`, `cancel`, `expire`), from the table in `src/cap/transitions.py`. It depends on the state only, so the permission and approval-policy checks still apply when an action is requested.
@@ -3110,6 +3112,12 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   `422`, so `{}` can no longer clear everything). Each change writes a change-history
   entry (`eregister_station_settings`, readable by `eregister.qc` or
   `eregister.send`) with the amounts before and after and the actor.
+- *Send switch (#4228).* `GET .../settings` also returns `sends_enabled` (default `true`).
+  `PUT /api/v1/eregister/stations/{station_id}/sending` with `{"enabled": bool}` (key
+  `eregister.stations.sending`, audited as `eregister_station_settings`; `404` unknown
+  station) turns the WIS2 and email sends queued by `.../accept` off or on. Off, accepting
+  only records the hour, and a hand send (`.../publish`, `.../email`) is refused with `409` and
+  an audit entry (`eregister_send_refused`).
 - *Station registry.* `GET /api/v1/eregister/stations` (list; `include_inactive=false`
   hides retired ones), `POST` (add, `201`), `GET /stations/{station_id}` and
   `PATCH /stations/{station_id}` (edit the keys sent; `station_id` is fixed). A
@@ -4083,7 +4091,7 @@ New in this branch, not yet on dev, so no client depends on it. The cancel route
 
 ## eRegister WMO delivery figures (#1311)
 
-`GET /api/v1/eregister/wmo-deliveries[?station_id=78958&days=30]` is new in this branch, so no client depends on it. It takes an account session (`BrowserUser`, like the other eRegister routes; an app-scoped token is refused) holding `eregister.observe`, `eregister.qc` or `eregister.send`, and is `no-store`. Per UTC day it returns `expected` (every hour already due, 24 for 78958), `on_time` (sent within `on_time_minutes` of the observation hour), `late` and `missing`. A send counts for the observation hour of the report, whenever it left; the figures come from the eRegister send log, not from WMO. The gaa-admin page `/wxproducts/hourly/deliveries` reads it with the session cookie.
+`GET /api/v1/eregister/wmo-deliveries[?station_id=78958&days=30]` is new in this branch, so no client depends on it. It takes an account session (`BrowserUser`, like the other eRegister routes; an app-scoped token is refused) holding `eregister.observe`, `eregister.qc` or `eregister.send`, and is `no-store`. Per UTC day it returns `expected` (every hour already due, 24 for 78958), `on_time` (sent within `on_time_minutes` of the observation hour), `late` and `missing`, plus `sending_off` (#4288): unsent hours inside a period when the station's sending switch was off (read from the `sends_enabled` audit entries), which are record only by design and so are neither `missing` nor in `expected`. The field is additive with default 0. A send counts for the observation hour of the report, whenever it left; the figures come from the eRegister send log, not from WMO. The gaa-admin page `/wxproducts/hourly/deliveries` reads it with the session cookie.
 
 ## eRegister publish age window (#4285)
 

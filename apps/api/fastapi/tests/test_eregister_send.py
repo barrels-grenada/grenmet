@@ -26,6 +26,9 @@ from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.eregister import (
+    database as register_database,
+)
+from src.eregister import (
     derive,
     entries,
     gate,
@@ -251,6 +254,12 @@ async def send_client(
         async with AsyncSession(engine, expire_on_commit=False) as value:
             yield value
 
+    # The publisher opens its own register session; it fails closed without one.
+    monkeypatch.setattr(
+        register_database,
+        "create_session",
+        lambda: AsyncSession(engine, expire_on_commit=False),
+    )
     user = await make_user(db_async, superuser=True)
     app.dependency_overrides[get_session] = register_session
     app.dependency_overrides[get_browser_or_token_user] = lambda: user

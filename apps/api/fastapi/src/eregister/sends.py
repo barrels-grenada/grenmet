@@ -16,6 +16,7 @@ from sqlalchemy import bindparam, func, select, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit import service as audit_service
 from src.auth.models import User
 from src.eregister.exceptions import (
     ObservationNotFoundError,
@@ -297,11 +298,16 @@ def email_content(item: SendableObservation, tac: str) -> tuple[str, str]:
 async def queue_email(
     *,
     session: AsyncSession,
+    register: AsyncSession,
     item: SendableObservation,
     observation_id: UUID,
     user: User,
     resend: bool,
 ) -> ObservationSend:
+    await lock_station_sends(session, item.station_id)
+    if not await stations.sends_enabled(register, item.station_id, lock=True):
+        await _audit_switched_off(session, item, observation_id, user, TARGET_EMAIL)
+        raise SendRefusedByPolicyError(SENDING_OFF_MESSAGE)
     recipients = eregister_settings.recipients
     if not recipients:
         raise AppException("No recipients configured", 409)
@@ -453,9 +459,15 @@ async def release_held_wis2(
     station_id: str,
     observed_at: datetime,
     original_id: UUID,
+    register: AsyncSession,
 ) -> None:
-    """Let a held file go out again because its correction was rejected."""
+    """Let a held file go out again because its correction was rejected.
+
+    A station that is record only (sending switched off) keeps it: the file is
+    retired and audited instead.
+    """
     await lock_wis2_hour(session, station_id, observed_at)
+    off = not await stations.sends_enabled(register, station_id, lock=True)
     held = await session.scalars(
         select(ERegisterSend)
         .where(
@@ -467,13 +479,158 @@ async def release_held_wis2(
         .with_for_update()
     )
     for row in held:
-        if (row.detail or {}).get("held_for_correction"):
+        if (row.detail or {}).get("held_for_correction") and off:
+            retire_row(session, row, None)
+        elif (row.detail or {}).get("held_for_correction"):
             row.next_retry_at = None
             row.last_error = None
             row.detail = {
                 k: v for k, v in row.detail.items() if k != "held_for_correction"
             }
     await session.commit()
+
+
+SENDING_OFF_MESSAGE = (
+    "Sending is switched off for this station: its observations are recorded "
+    "only, with no WIS2 file or email"
+)
+
+
+async def _audit_switched_off(
+    session: AsyncSession,
+    item: SendableObservation,
+    observation_id: UUID,
+    user: User,
+    target: str,
+) -> None:
+    """Audit a send refused because the station's switch is off (#4228)."""
+    audit_service.set_actor(session, user.id)
+    await audit_service.record_change(
+        session,
+        entity_type="eregister_send_refused",
+        entity_id=str(observation_id),
+        record_type="eregister_send_refused",
+        record_id=str(observation_id),
+        action="refused",
+        changes={
+            "station_id": (None, item.station_id),
+            "target": (None, target),
+            "reason": (None, "sends_enabled is off"),
+        },
+    )
+    await session.commit()
+
+
+async def lock_station_sends(session: AsyncSession, station_id: str) -> None:
+    """Serialise queueing with the switch-off sweep for one station.
+
+    Held to the commit of the send row. ``retire_for_switch_off`` takes it after the
+    switch is committed, so a send that saw the switch on has its row committed
+    before the sweep looks, and a later one sees the switch off.
+    """
+    await session.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtextextended(f"eregister-sends:{station_id}", 0)
+            )
+        )
+    )
+
+
+SWITCHED_OFF_ERROR = (
+    "Sending was switched off for this station before this was delivered"
+)
+
+
+def _stage_retired_audit(
+    session: AsyncSession, row: ERegisterSend, actor_id: UUID | None
+) -> None:
+    audit_service.set_actor(session, actor_id)
+    audit_service.stage_entry(
+        session,
+        entity_type="eregister_send_refused",
+        entity_id=str(row.observation_id),
+        record_type="eregister_send_refused",
+        record_id=str(row.observation_id),
+        organisation_id=None,
+        action="refused",
+        changes=[
+            {"field": "station_id", "old": None, "new": row.station_id},
+            {"field": "target", "old": None, "new": row.target},
+            {"field": "reason", "old": None, "new": "sends_enabled is off"},
+        ],
+    )
+
+
+def retire_row(
+    session: AsyncSession, row: ERegisterSend, actor_id: UUID | None
+) -> None:
+    """Stop one queued send because its station is record only; audited.
+
+    The caller commits and holds the row lock.
+    """
+    row.status = STATUS_FAILED
+    row.next_retry_at = None
+    row.last_error = SWITCHED_OFF_ERROR
+    row.refused_by_policy = True
+    row.detail = {
+        **{k: v for k, v in (row.detail or {}).items() if k != "content"},
+        "refused": True,
+        "policy": True,
+    }
+    _stage_retired_audit(session, row, actor_id)
+
+
+async def _skip_undelivered_mail(session: AsyncSession, row: ERegisterSend) -> None:
+    ids = [UUID(value) for value in (row.detail or {}).get("email_ids", [])]
+    if not ids:
+        return
+    mails = await session.scalars(
+        select(OutboundEmail).where(OutboundEmail.id.in_(ids)).with_for_update()
+    )
+    for mail in mails:
+        waiting = mail.status == OutboundEmailStatus.PENDING.value or (
+            mail.status == OutboundEmailStatus.FAILED.value
+            and mail.next_retry_at is not None
+        )
+        if waiting:
+            mail.status = OutboundEmailStatus.SKIPPED.value
+            mail.last_error = SWITCHED_OFF_ERROR
+            mail.next_retry_at = None
+            mail.html = None
+
+
+async def retire_for_switch_off(
+    session: AsyncSession, *, station_id: str, actor_id: UUID | None
+) -> int:
+    """Retire every undelivered WIS2 file and eRegister email of a station.
+
+    Run after the switch-off is committed in the register. Queued, retrying and
+    held WIS2 rows become failed by policy; the outbox mail of queued email sends
+    is skipped (the worker settles only pending mail). One audit row per send.
+    """
+    await lock_station_sends(session, station_id)
+    rows = await session.scalars(
+        select(ERegisterSend)
+        .where(
+            ERegisterSend.station_id == station_id,
+            ERegisterSend.status == STATUS_QUEUED,
+        )
+        .order_by(ERegisterSend.id)
+        .with_for_update()
+    )
+    retired = 0
+    for row in rows:
+        if row.target == TARGET_EMAIL:
+            # Mail that already left is sent, not refused: settle first.
+            await _settle_email(session, row)
+            if row.status != STATUS_QUEUED:
+                continue
+            await _skip_undelivered_mail(session, row)
+        retire_row(session, row, actor_id)
+        retired += 1
+    await session.commit()
+    return retired
 
 
 async def queue_wis2(
@@ -486,6 +643,10 @@ async def queue_wis2(
     resend: bool,
 ) -> ObservationSend:
     del resend  # WIS2 files are never repeated (ADR-0032)
+    await lock_station_sends(session, item.station_id)
+    if not await stations.sends_enabled(register, item.station_id, lock=True):
+        await _audit_switched_off(session, item, observation_id, user, TARGET_WIS2)
+        raise SendRefusedByPolicyError(SENDING_OFF_MESSAGE)
     reason = wis2_unavailable_reason(item)
     if reason:
         if wis2box_settings.sink is None:
@@ -666,6 +827,7 @@ async def dispatch_after_acceptance(
             else:
                 await queue_email(
                     session=session,
+                    register=register,
                     item=item,
                     observation_id=observation_id,
                     user=user,

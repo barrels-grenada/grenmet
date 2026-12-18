@@ -5,7 +5,7 @@ on approval on or off. It gets ``eregister.stations.sending``, copied only from
 holders of ``eregister.stations.manage``. Additive; re-running is harmless.
 
 Revision ID: eregisterstationssending20261217
-Revises: orgpushagents20261217
+Revises: capsigningstatus20270103
 """
 
 import uuid
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "eregisterstationssending20261217"
-down_revision = "orgpushagents20261217"
+down_revision = "capsigningstatus20270103"
 branch_labels = None
 depends_on = None
 

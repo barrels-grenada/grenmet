@@ -11,11 +11,12 @@ import {
 
 const SCOPE = "apps/web/account/Dockerfile#runner";
 const FIX = "https://github.com/o/r/pull/4355";
+const TOKEN_BREAK = /[\s;]+/u;
 
 test("a PR that does not touch the Dockerfile is told the finding is the base image's", () => {
   const note = baseImageNote(SCOPE, ["apps/web/account/src/a.ts"], FIX);
   assert.ok(note.startsWith("base-image finding, not your change"));
-  assert.ok(note.includes(FIX));
+  assert.ok(note.split(TOKEN_BREAK).includes(FIX));
   assert.ok(note.includes("apps/web/account/Dockerfile"));
 });
 

@@ -125,3 +125,4 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 - Tests: `pnpm --filter @barrelsgd/pwa-janitor test`; type check
   `pnpm --filter @barrelsgd/pwa-janitor type-check`. Dev: `pnpm dev:pwa:janitor`
   (host only).
+- Theme: follows the device (light or dark by `prefers-color-scheme`); check both light and dark before you finish (#2506).

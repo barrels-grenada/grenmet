@@ -100,7 +100,7 @@ async def clock(
     "/clock-sites",
     response_model=ClockSitesPublic,
     summary="List clock sites for a department",
-    description="Clock points for a department. Tokens are never returned. Requires roster.manage in the department scope.",
+    description="Clock points for a department. Tokens are never returned. Requires roster.manage and attendance.sites.manage in the department scope.",
     operation_id="hrListClockSites",
     responses=SITE_ERRORS,
 )
@@ -121,7 +121,7 @@ async def list_clock_sites(
     response_model=ClockSiteIssued,
     status_code=status.HTTP_201_CREATED,
     summary="Create a clock site",
-    description="Creates a clock point and returns its token once, for the NFC tag or QR poster. Only a hash is stored. Requires roster.manage in the department scope.",
+    description="Creates a clock point and returns its token once, for the NFC tag or QR poster. Only a hash is stored. Requires roster.manage and attendance.sites.manage in the department scope.",
     operation_id="hrCreateClockSite",
     responses=SITE_ERRORS,
 )
@@ -144,7 +144,7 @@ async def create_clock_site(
     "/clock-sites/{site_id}/rotate",
     response_model=ClockSiteIssued,
     summary="Rotate a clock site token",
-    description="Issues a new token, invalidating the old one, and returns it once. Use when a tag or poster is photographed or lost. Requires roster.manage in the department scope.",
+    description="Issues a new token, invalidating the old one, and returns it once. Use when a tag or poster is photographed or lost. Requires roster.manage and attendance.sites.manage in the department scope.",
     operation_id="hrRotateClockSite",
     responses=SITE_ERRORS,
 )
@@ -164,7 +164,7 @@ async def rotate_clock_site(
     "/clock-sites/{site_id}/active",
     response_model=ClockSitePublic,
     summary="Activate or deactivate a clock site",
-    description="A deactivated site rejects every scan. Requires roster.manage in the department scope.",
+    description="A deactivated site rejects every scan. Requires roster.manage and attendance.sites.manage in the department scope.",
     operation_id="hrSetClockSiteActive",
     responses=SITE_ERRORS,
 )

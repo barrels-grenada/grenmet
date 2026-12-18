@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { climateIndicesPropertiesIncompleteItemsEnumSchema } from "./climateIndicesPropertiesIncompleteItemsEnumSchema.js";
 
 /**
  * ClimateIndices
@@ -51,6 +52,34 @@ export const climateIndicesSchema = z.object({
    */
   cwd: z.union([z.int(), z.null().nullable()]).optional(),
   /**
+   * R20Mm
+   */
+  r20mm: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Prcptot
+   */
+  prcptot: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Sdii
+   */
+  sdii: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Rx5Day
+   */
+  rx5day: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Txge30
+   */
+  txge30: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Txge35
+   */
+  txge35: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Tmm
+   */
+  tmm: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
    * Tx Days
    */
   tx_days: z.int(),
@@ -62,4 +91,19 @@ export const climateIndicesSchema = z.object({
    * Rain Days Reported
    */
   rain_days_reported: z.int(),
+  /**
+   * Tmm Days
+   * Days in the period with both Tx and Tn (the days TMm uses).
+   */
+  tmm_days: z.int(),
+  /**
+   * Expected Days
+   * Days in the whole period (28 to 31 for a month, 365 or 366 for a year).
+   */
+  expected_days: z.int(),
+  /**
+   * Incomplete
+   * Variables whose indices are withheld (null) by the ETCCDI missing-data rule: more than 3 missing days in a month, or more than 15 in a year or any month missing. `rain` covers every rainfall index, `tx` TXx, TXge30 and TXge35, `tn` TNn, `tm` TMm. Compare the matching `*_days` with `expected_days`.
+   */
+  incomplete: z.array(climateIndicesPropertiesIncompleteItemsEnumSchema),
 });

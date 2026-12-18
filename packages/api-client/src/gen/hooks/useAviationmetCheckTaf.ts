@@ -68,7 +68,7 @@ export function aviationmetCheckTafMutationOptions<TContext = unknown>(
 /**
  * `POST /api/v1/aviationmet/org/tafs/{taf_id}/check`
  * @description Send the `revision` you read; an edit since answers 409. The drafter cannot check their own TAF (403).
- * @summary Check a draft TAF (second person)
+ * @summary Check a draft TAF
  */
 export function useAviationmetCheckTaf<TContext>(
   options: {

@@ -29,7 +29,7 @@ from src.organisations import grants
 from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
 
-from . import gmspro_router, rendering, service, taf_router
+from . import gmspro_router, rendering, service, settings_router, taf_router
 from .models import AviationWarning, Transmission, WarningKind, WarningStatus
 from .schemas import (
     AviationAccess,
@@ -226,7 +226,7 @@ async def update_warning(
 @router.post(
     "/org/warnings/{warning_id}/check",
     response_model=WarningDetail,
-    summary="Check a draft (second person)",
+    summary="Check a draft",
     description=(
         "Send the `revision` you read; an edit since answers 409. The drafter "
         "cannot check their own warning (403)."
@@ -348,3 +348,4 @@ async def discard_warning(*, session: SessionDep, org: Writer, warning_id: str) 
 
 router.include_router(taf_router.router)
 router.include_router(gmspro_router.router)
+router.include_router(settings_router.router)

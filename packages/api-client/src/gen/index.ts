@@ -170,6 +170,7 @@ export { aviationmetDiscardTaf } from "./clients/aviationmetDiscardTaf.js";
 export { aviationmetDiscardWarning } from "./clients/aviationmetDiscardWarning.js";
 export { aviationmetGetBriefing } from "./clients/aviationmetGetBriefing.js";
 export { aviationmetGetMyAccess } from "./clients/aviationmetGetMyAccess.js";
+export { aviationmetGetSettings } from "./clients/aviationmetGetSettings.js";
 export { aviationmetGetSigmetCoordination } from "./clients/aviationmetGetSigmetCoordination.js";
 export { aviationmetGetTaf } from "./clients/aviationmetGetTaf.js";
 export { aviationmetGetWarning } from "./clients/aviationmetGetWarning.js";
@@ -181,6 +182,7 @@ export { aviationmetListSigmetCoordination } from "./clients/aviationmetListSigm
 export { aviationmetListTafs } from "./clients/aviationmetListTafs.js";
 export { aviationmetListWarnings } from "./clients/aviationmetListWarnings.js";
 export { aviationmetNextTafWindow } from "./clients/aviationmetNextTafWindow.js";
+export { aviationmetUpdateSettings } from "./clients/aviationmetUpdateSettings.js";
 export { aviationmetUpdateTaf } from "./clients/aviationmetUpdateTaf.js";
 export { aviationmetUpdateWarning } from "./clients/aviationmetUpdateWarning.js";
 export { billingCreateAppSubscriptionCheckout } from "./clients/billingCreateAppSubscriptionCheckout.js";
@@ -437,6 +439,7 @@ export { eregisterPublicCurrentConditions } from "./clients/eregisterPublicCurre
 export { eregisterPublicMonthSummary } from "./clients/eregisterPublicMonthSummary.js";
 export { eregisterPublishRegisterObservation } from "./clients/eregisterPublishRegisterObservation.js";
 export { eregisterPutQcLimits } from "./clients/eregisterPutQcLimits.js";
+export { eregisterPutStationSending } from "./clients/eregisterPutStationSending.js";
 export { eregisterPutStationSettings } from "./clients/eregisterPutStationSettings.js";
 export { eregisterRecoverMissingHour } from "./clients/eregisterRecoverMissingHour.js";
 export { eregisterRejectRegisterObservation } from "./clients/eregisterRejectRegisterObservation.js";
@@ -1962,6 +1965,12 @@ export {
   aviationmetGetMyAccessQueryOptions,
   useAviationmetGetMyAccess,
 } from "./hooks/useAviationmetGetMyAccess.js";
+export type { AviationmetGetSettingsQueryKey } from "./hooks/useAviationmetGetSettings.js";
+export {
+  aviationmetGetSettingsQueryKey,
+  aviationmetGetSettingsQueryOptions,
+  useAviationmetGetSettings,
+} from "./hooks/useAviationmetGetSettings.js";
 export type { AviationmetGetSigmetCoordinationQueryKey } from "./hooks/useAviationmetGetSigmetCoordination.js";
 export {
   aviationmetGetSigmetCoordinationQueryKey,
@@ -2026,6 +2035,11 @@ export {
   aviationmetNextTafWindowQueryOptions,
   useAviationmetNextTafWindow,
 } from "./hooks/useAviationmetNextTafWindow.js";
+export {
+  aviationmetUpdateSettingsMutationKey,
+  aviationmetUpdateSettingsMutationOptions,
+  useAviationmetUpdateSettings,
+} from "./hooks/useAviationmetUpdateSettings.js";
 export {
   aviationmetUpdateTafMutationKey,
   aviationmetUpdateTafMutationOptions,
@@ -3423,6 +3437,11 @@ export {
   eregisterPutQcLimitsMutationOptions,
   useEregisterPutQcLimits,
 } from "./hooks/useEregisterPutQcLimits.js";
+export {
+  eregisterPutStationSendingMutationKey,
+  eregisterPutStationSendingMutationOptions,
+  useEregisterPutStationSending,
+} from "./hooks/useEregisterPutStationSending.js";
 export {
   eregisterPutStationSettingsMutationKey,
   eregisterPutStationSettingsMutationOptions,
@@ -7306,6 +7325,8 @@ export type { AviationIssue } from "./models/AviationIssue.js";
 export type { AviationIssuePropertiesSeverityEnum } from "./models/AviationIssuePropertiesSeverityEnum.js";
 export { aviationIssuePropertiesSeverityEnum } from "./models/AviationIssuePropertiesSeverityEnum.js";
 export type { AviationRevisionRead } from "./models/AviationRevisionRead.js";
+export type { AviationSettingsPublic } from "./models/AviationSettingsPublic.js";
+export type { AviationSettingsUpdate } from "./models/AviationSettingsUpdate.js";
 export type { AviationValidationRequest } from "./models/AviationValidationRequest.js";
 export type { AviationValidationResponse } from "./models/AviationValidationResponse.js";
 export type { AwcCrosscheckList } from "./models/AwcCrosscheckList.js";
@@ -7675,6 +7696,8 @@ export type { ClientErrorReport } from "./models/ClientErrorReport.js";
 export type { ClimateDailyResponse } from "./models/ClimateDailyResponse.js";
 export type { ClimateDay } from "./models/ClimateDay.js";
 export type { ClimateIndices } from "./models/ClimateIndices.js";
+export type { ClimateIndicesPropertiesIncompleteItemsEnum } from "./models/ClimateIndicesPropertiesIncompleteItemsEnum.js";
+export { climateIndicesPropertiesIncompleteItemsEnum } from "./models/ClimateIndicesPropertiesIncompleteItemsEnum.js";
 export type { ClimateIndicesResponse } from "./models/ClimateIndicesResponse.js";
 export type { ClimateIndicesYear } from "./models/ClimateIndicesYear.js";
 export type { ClockConflictBody } from "./models/ClockConflictBody.js";
@@ -8816,6 +8839,7 @@ export type { StationRecord } from "./models/StationRecord.js";
 export type { StationRecordList } from "./models/StationRecordList.js";
 export type { StationRecordPropertiesScheduleEnum } from "./models/StationRecordPropertiesScheduleEnum.js";
 export { stationRecordPropertiesScheduleEnum } from "./models/StationRecordPropertiesScheduleEnum.js";
+export type { StationSendingUpdate } from "./models/StationSendingUpdate.js";
 export type { StationSettings } from "./models/StationSettings.js";
 export type { StationSettingsPropertiesPendingItemsEnum } from "./models/StationSettingsPropertiesPendingItemsEnum.js";
 export { stationSettingsPropertiesPendingItemsEnum } from "./models/StationSettingsPropertiesPendingItemsEnum.js";
@@ -11108,6 +11132,18 @@ export {
   aviationmetGetMyAccessStatus422Schema,
 } from "./zod/aviationmetGetMyAccessSchema.js";
 export {
+  aviationmetGetSettingsErrorSchema,
+  aviationmetGetSettingsHeadersSchema,
+  aviationmetGetSettingsHeaderXBarrelsOrganisationSchema,
+  aviationmetGetSettingsResponseSchema,
+  aviationmetGetSettingsStatus200Schema,
+  aviationmetGetSettingsStatus400Schema,
+  aviationmetGetSettingsStatus401Schema,
+  aviationmetGetSettingsStatus403Schema,
+  aviationmetGetSettingsStatus404Schema,
+  aviationmetGetSettingsStatus422Schema,
+} from "./zod/aviationmetGetSettingsSchema.js";
+export {
   aviationmetGetSigmetCoordinationErrorSchema,
   aviationmetGetSigmetCoordinationHeadersSchema,
   aviationmetGetSigmetCoordinationHeaderXBarrelsOrganisationSchema,
@@ -11276,6 +11312,19 @@ export {
   aviationmetNextTafWindowStatus422Schema,
 } from "./zod/aviationmetNextTafWindowSchema.js";
 export {
+  aviationmetUpdateSettingsBodySchema,
+  aviationmetUpdateSettingsErrorSchema,
+  aviationmetUpdateSettingsHeadersSchema,
+  aviationmetUpdateSettingsHeaderXBarrelsOrganisationSchema,
+  aviationmetUpdateSettingsResponseSchema,
+  aviationmetUpdateSettingsStatus200Schema,
+  aviationmetUpdateSettingsStatus400Schema,
+  aviationmetUpdateSettingsStatus401Schema,
+  aviationmetUpdateSettingsStatus403Schema,
+  aviationmetUpdateSettingsStatus404Schema,
+  aviationmetUpdateSettingsStatus422Schema,
+} from "./zod/aviationmetUpdateSettingsSchema.js";
+export {
   aviationmetUpdateTafBodySchema,
   aviationmetUpdateTafErrorSchema,
   aviationmetUpdateTafHeadersSchema,
@@ -11308,6 +11357,8 @@ export {
   aviationmetUpdateWarningStatus422Schema,
 } from "./zod/aviationmetUpdateWarningSchema.js";
 export { aviationRevisionReadSchema } from "./zod/aviationRevisionReadSchema.js";
+export { aviationSettingsPublicSchema } from "./zod/aviationSettingsPublicSchema.js";
+export { aviationSettingsUpdateSchema } from "./zod/aviationSettingsUpdateSchema.js";
 export { aviationValidationRequestSchema } from "./zod/aviationValidationRequestSchema.js";
 export { aviationValidationResponseSchema } from "./zod/aviationValidationResponseSchema.js";
 export { awcCrosscheckListSchema } from "./zod/awcCrosscheckListSchema.js";
@@ -13951,6 +14002,7 @@ export { clientErrorAppSchema } from "./zod/clientErrorAppSchema.js";
 export { clientErrorReportSchema } from "./zod/clientErrorReportSchema.js";
 export { climateDailyResponseSchema } from "./zod/climateDailyResponseSchema.js";
 export { climateDaySchema } from "./zod/climateDaySchema.js";
+export { climateIndicesPropertiesIncompleteItemsEnumSchema } from "./zod/climateIndicesPropertiesIncompleteItemsEnumSchema.js";
 export { climateIndicesResponseSchema } from "./zod/climateIndicesResponseSchema.js";
 export { climateIndicesSchema } from "./zod/climateIndicesSchema.js";
 export { climateIndicesYearSchema } from "./zod/climateIndicesYearSchema.js";
@@ -15017,6 +15069,18 @@ export {
   eregisterPutQcLimitsStatus404Schema,
   eregisterPutQcLimitsStatus422Schema,
 } from "./zod/eregisterPutQcLimitsSchema.js";
+export {
+  eregisterPutStationSendingBodySchema,
+  eregisterPutStationSendingErrorSchema,
+  eregisterPutStationSendingPathSchema,
+  eregisterPutStationSendingPathStationIdSchema,
+  eregisterPutStationSendingResponseSchema,
+  eregisterPutStationSendingStatus200Schema,
+  eregisterPutStationSendingStatus401Schema,
+  eregisterPutStationSendingStatus403Schema,
+  eregisterPutStationSendingStatus404Schema,
+  eregisterPutStationSendingStatus422Schema,
+} from "./zod/eregisterPutStationSendingSchema.js";
 export {
   eregisterPutStationSettingsBodySchema,
   eregisterPutStationSettingsErrorSchema,
@@ -22566,6 +22630,7 @@ export { stationCreateSchema } from "./zod/stationCreateSchema.js";
 export { stationRecordListSchema } from "./zod/stationRecordListSchema.js";
 export { stationRecordPropertiesScheduleEnumSchema } from "./zod/stationRecordPropertiesScheduleEnumSchema.js";
 export { stationRecordSchema } from "./zod/stationRecordSchema.js";
+export { stationSendingUpdateSchema } from "./zod/stationSendingUpdateSchema.js";
 export { stationSettingsPropertiesPendingItemsEnumSchema } from "./zod/stationSettingsPropertiesPendingItemsEnumSchema.js";
 export { stationSettingsSchema } from "./zod/stationSettingsSchema.js";
 export { stationSettingsUpdateSchema } from "./zod/stationSettingsUpdateSchema.js";

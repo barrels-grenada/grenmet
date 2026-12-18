@@ -41,7 +41,7 @@ The GMS digital system maintains public trust through:
 
 **Audit immutability:** Warning records, CAP snapshots, and audit events are append-only. No official product is deleted as a normal workflow.
 
-**Separation of duties:** No single user can draft, approve, and publish a warning without a second person's involvement. This is enforced at the system level.
+**Separation of duties:** A second person may review a warning or TAF but is never required (owner, 16 Dec 2026). An organisation can turn the rule on in aviation met settings (`aviationmet.settings.manage`); when on, the system refuses the drafter as checker and the checker as issuer. When off, the record still names who drafted, checked and issued.
 
 **Channel consistency:** The same warning content is delivered across website, CAP feed, and social channels simultaneously. Inconsistency between channels is flagged as an incident.
 

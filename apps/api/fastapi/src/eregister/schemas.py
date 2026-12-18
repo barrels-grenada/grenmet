@@ -403,6 +403,13 @@ class StationSettings(BaseModel):
     pending: list[PressureAmount] = Field(
         default_factory=list, description="The amounts that are still empty."
     )
+    sends_enabled: bool = Field(
+        default=True,
+        description=(
+            "Whether approving an observation queues its WIS2 file and email. "
+            "While false, hand WIS2 and email sends are refused too."
+        ),
+    )
     updated_at: UtcDateTime | None = None
     updated_by: str | None = None
 
@@ -414,6 +421,12 @@ class StationSettingsUpdate(BaseModel):
     qfe_offset_hpa: float | None = Field(ge=-20, le=20)
     sea_level_offset_hpa: float | None = Field(ge=-20, le=20)
     qnh_offset_hpa: float | None = Field(ge=-20, le=20)
+
+
+class StationSendingUpdate(BaseModel):
+    """Turn the sends queued on approval on or off for one station."""
+
+    enabled: bool
 
 
 StationSourceKind = Literal["manual", "automatic"]
@@ -595,9 +608,31 @@ class ClimateIndices(BaseModel):
     r10mm: int | None = None
     cdd: int | None = None
     cwd: int | None = None
+    r20mm: int | None = None
+    prcptot: float | None = None
+    sdii: float | None = None
+    rx5day: float | None = None
+    txge30: int | None = None
+    txge35: int | None = None
+    tmm: float | None = None
     tx_days: int
     tn_days: int
     rain_days_reported: int
+    tmm_days: int = Field(
+        description="Days in the period with both Tx and Tn (the days TMm uses)."
+    )
+    expected_days: int = Field(
+        description="Days in the whole period (28 to 31 for a month, 365 or 366 for a year)."
+    )
+    incomplete: list[Literal["rain", "tx", "tn", "tm"]] = Field(
+        description=(
+            "Variables whose indices are withheld (null) by the ETCCDI missing-data "
+            "rule: more than 3 missing days in a month, or more than 15 in a year or "
+            "any month missing. `rain` covers every rainfall index, `tx` TXx, TXge30 "
+            "and TXge35, `tn` TNn, `tm` TMm. Compare the matching `*_days` with "
+            "`expected_days`."
+        )
+    )
 
 
 class ClimateIndicesYear(BaseModel):
@@ -656,7 +691,16 @@ class WmoDeliveryDay(BaseModel):
     expected: int = Field(description="Hourly reports (00 to 23 UTC) already due.")
     on_time: int = Field(description="Sent to WIS2 within the on-time window.")
     late: int = Field(description="Sent to WIS2 after the on-time window.")
-    missing: int = Field(description="Due, with no sent record.")
+    missing: int = Field(
+        description="Due, with no sent record and with sending switched on."
+    )
+    sending_off: int = Field(
+        default=0,
+        description=(
+            "Unsent hours while the station's sending switch was off: record only "
+            "by design, so not counted as expected, late or missing."
+        ),
+    )
 
 
 class WmoDeliveries(BaseModel):

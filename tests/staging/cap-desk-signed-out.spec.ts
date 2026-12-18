@@ -1,6 +1,6 @@
-import { expect, host, test } from "./staging";
+import { appUrl, expect, host, test } from "./staging";
 
-const AUTH_HOST_URL = /^https:\/\/auth\./u;
+const AUTH_HOST_URL = appUrl("auth");
 
 /**
  * Read-only journey (#2902): the permission-denial path of the CAP warning

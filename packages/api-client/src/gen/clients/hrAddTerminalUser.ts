@@ -26,7 +26,7 @@ type HrAddTerminalUserResponses = {
 
 /**
  * `POST /api/v1/hr/attendance/terminal-users`
- * @description One device ID per person and one person per device ID in the department. Only the device's user ID is stored, never biometric data. Requires roster.manage in the department scope.
+ * @description One device ID per person and one person per device ID in the department. Only the device's user ID is stored, never biometric data. Requires roster.manage and attendance.terminals.manage in the department scope.
  * @summary Map a terminal user ID to an employee
  */
 export function hrAddTerminalUser<ThrowOnError extends boolean = true>(

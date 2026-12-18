@@ -38,6 +38,9 @@ function call(path: string, cookie?: string, isProduction = false) {
 
 const STATE_PARAM = /state=[^&]+/u;
 const COOKIE_STATE = /[=][A-Za-z0-9_-]+\./u;
+// The two cookies are minted at slightly different instants, so the expiry
+// second can differ; compare everything except that timestamp.
+const COOKIE_EXPIRES = /Expires=[^;]+/iu;
 
 describe("proxy", () => {
   it("sends visitors without a session to sign-in with a return path", () => {
@@ -73,7 +76,9 @@ describe("proxy", () => {
     const normalise = (value: string | null) =>
       (value ?? "").replace(STATE_PARAM, "state=STATE");
     const normaliseCookie = (value: string | null) =>
-      (value ?? "").replace(COOKIE_STATE, "=STATE.");
+      (value ?? "")
+        .replace(COOKIE_STATE, "=STATE.")
+        .replace(COOKIE_EXPIRES, "Expires=EXPIRES");
     expect(normalise(response.headers.get("location"))).toBe(
       normalise(viaStart.headers.get("location"))
     );

@@ -112,6 +112,7 @@ RESERVED_NAMES: frozenset[str] = frozenset(
         "signal",
         "elections",
         "gmsdash",
+        "gmspro",
         "cap",
         "weather",
         "docs",

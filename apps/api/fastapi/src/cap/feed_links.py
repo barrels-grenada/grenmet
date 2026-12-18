@@ -18,6 +18,8 @@ _ENTRY_TAGS = frozenset({"item", "entry"})
 #: Real Atom and RSS entries sit two or three levels down.
 MAX_FEED_DEPTH = 64
 MAX_BASE_LENGTH = 2048
+#: Entries read per poll; real CAP feeds carry a few dozen.
+MAX_FEED_ENTRIES = 200
 _XML_BASE = "{http://www.w3.org/XML/1998/namespace}base"
 
 
@@ -59,8 +61,9 @@ def _walk(root: Element, base_url: str) -> list[str]:
             continue
         if _local(element.tag) in _ENTRY_TAGS:
             link = _entry_link(element)
-            if link:
-                links.append(urljoin(base, link))
+            resolved = urljoin(base, link) if link else ""
+            if resolved and len(resolved) <= MAX_BASE_LENGTH:
+                links.append(resolved)
             continue
         if depth < MAX_FEED_DEPTH:
             stack.extend((child, base, depth + 1) for child in reversed(element))

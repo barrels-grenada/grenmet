@@ -52,7 +52,7 @@ from src.cap.exceptions import (
     CapStateError,
     CapValidationFailedError,
 )
-from src.cap.feed_links import entry_links
+from src.cap.feed_links import MAX_FEED_ENTRIES, entry_links
 from src.cap.import_coerce import coerce_for_import
 from src.cap.levels import INTERNAL_PARAMETERS
 from src.cap.mapping import (
@@ -1839,6 +1839,12 @@ async def ingest_feed(
         return {"created": 0, "skipped": 0}
 
     links = await run_in_threadpool(entry_links, body, feed.url)
+    if len(links) > MAX_FEED_ENTRIES:
+        logger.warning(
+            "CAP feed has more entries than one poll reads",
+            extra={"feed_id": str(feed.id), "skipped": len(links) - MAX_FEED_ENTRIES},
+        )
+        links = links[:MAX_FEED_ENTRIES]
     created = 0
     skipped = 0
     for link in links:

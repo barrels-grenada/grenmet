@@ -121,3 +121,15 @@ def test_a_long_base_skips_only_its_subtree() -> None:
         + b"</channel></rss>"
     )
     assert entry_links(body) == ["https://peer.test/ok.cap"]
+
+
+def test_a_resolved_link_over_the_length_cap_is_dropped() -> None:
+    body = (
+        b"<rss><channel>"
+        + b"<item><link>https://peer.test/"
+        + b"a" * 3000
+        + b".cap</link></item>"
+        + b"<item><link>https://peer.test/ok.cap</link></item>"
+        + b"</channel></rss>"
+    )
+    assert entry_links(body) == ["https://peer.test/ok.cap"]

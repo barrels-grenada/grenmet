@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEntry
 from src.aviationmet.models import AviationWarning, Taf
 from src.organisations.role_bundles import ROLE_BUNDLES
 from tests.aviationmet.test_taf import TAFS
@@ -128,3 +129,35 @@ async def test_changing_it_needs_its_own_key(
     shown = await async_client.get(SETTINGS, headers=world.h(world.checker))
     assert shown.json()["require_second_person"] is True
     assert shown.json()["updated_by"] == str(world.owner.id)
+
+
+async def test_a_change_is_in_the_organisation_history(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    other = await _world(db_async)
+    assert (await _set(async_client, world, True)).status_code == 200
+    assert (await _set(async_client, world, False)).status_code == 200
+    entries = list(
+        (
+            await db_async.scalars(
+                select(AuditEntry)
+                .where(
+                    AuditEntry.entity_type == "platform_organisation",
+                    AuditEntry.entity_id == world.org_id,
+                    AuditEntry.record_type == "aviationmet_settings",
+                )
+                .order_by(AuditEntry.created_at)
+                .execution_options(populate_existing=True)
+            )
+        ).all()
+    )
+    assert len(entries) >= 2
+    assert all(entry.actor_user_id == world.owner.id for entry in entries)
+    untouched = await db_async.scalar(
+        select(AuditEntry.id).where(
+            AuditEntry.entity_id == other.org_id,
+            AuditEntry.record_type == "aviationmet_settings",
+        )
+    )
+    assert untouched is None

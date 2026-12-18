@@ -9,7 +9,7 @@
 > composer); METAR and SPECI keyed and validated in eRegister, with an IWXXM 2025-2 encoder
 > that stores the XML at acceptance ([eRegister WMO conformance](eregister-wmo-conformance.md));
 > a first IWXXM TAF encoder (`src/eregister/encoders/iwxxm_taf.py`, #1492) that no route calls yet;
-> aerodrome and wind-shear warnings with a two-person check, amendment, and an insert-only
+> aerodrome and wind-shear warnings with an optional second-person check (an organisation setting, off by default), amendment, and an insert-only
 > transmission log in `src/aviationmet` ([ADR-0079](../adr/0079-airport-and-met-ecosystem.md)),
 > with a desk at `/wxproducts/warnings` in gaa-admin; a briefing record and a SIGMET
 > coordination log in `src/aviationmet/service_briefing.py` (#4112, API only, insert-only,
@@ -105,7 +105,7 @@ Aviation MET is not a secondary function. Digital modernisation of these product
 | Action | Owner | Target |
 |---|---|---|
 | TAF drafting and amendment workflow in gaa-admin | DTO / Developer | H2 2026 |
-| Two-person review enforcement in approval workflow | DTO | H2 2026 |
+| Second-person review (optional, an organisation setting; never required, owner 16 Dec 2026) | DTO | Done (#4115) |
 | TAF archive with amendment history | DTO | H2 2026 |
 | Lead time auto-calculation for verification dashboard | DTO | H2 2026 |
 
@@ -123,7 +123,7 @@ Aviation MET is not a secondary function. Digital modernisation of these product
 | Notification | Warning delivered to ATC, GAA operations, airlines, and ground handlers with timestamp |
 | Archive | All aerodrome warnings archived permanently with lifecycle history |
 
-**Current status (2026-12-16):** Partial. `src/aviationmet` has the issue, check, cancel, amend and expiry lifecycle, a two-person rule, and an insert-only transmission log. The gaa-admin desk is at `/wxproducts/warnings`. Still open: thresholds from the SOP, notification recipients and channels, and the ICAO verification.
+**Current status (2026-12-16):** Partial. `src/aviationmet` has the issue, check, cancel, amend and expiry lifecycle, an optional second-person rule (organisation setting, off by default), and an insert-only transmission log. The gaa-admin desk is at `/wxproducts/warnings`. Still open: thresholds from the SOP, notification recipients and channels, and the ICAO verification.
 
 **Gap closure plan:**
 

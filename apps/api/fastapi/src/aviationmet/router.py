@@ -226,7 +226,7 @@ async def update_warning(
 @router.post(
     "/org/warnings/{warning_id}/check",
     response_model=WarningDetail,
-    summary="Check a draft (second person)",
+    summary="Check a draft",
     description=(
         "Send the `revision` you read; an edit since answers 409. The drafter "
         "cannot check their own warning (403)."

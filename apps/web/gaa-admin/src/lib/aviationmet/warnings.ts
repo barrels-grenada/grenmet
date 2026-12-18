@@ -328,17 +328,19 @@ export interface Reason {
 const ENDED =
   "This warning's validity has ended, so it can no longer be checked or issued.";
 
+/** `secondPerson` is the organisation setting; unknown reads as on, the stricter view. */
 export function checkRule(
   warning: WarningPublic,
   me: string | null,
-  now: Date
+  now: Date,
+  secondPerson = true
 ): Reason {
   if (warning.status !== "draft") return { allowed: false };
   if (new Date(warning.valid_to) <= now) {
     return { allowed: false, reason: ENDED };
   }
   if (me === null) return { allowed: false, reason: "Checking who you are" };
-  if (warning.drafted_by === me) {
+  if (secondPerson && warning.drafted_by === me) {
     return {
       allowed: false,
       reason: "You drafted this warning, so another forecaster must check it.",
@@ -350,7 +352,8 @@ export function checkRule(
 export function issueRule(
   warning: WarningPublic,
   me: string | null,
-  now: Date
+  now: Date,
+  secondPerson = true
 ): Reason {
   if (
     (warning.status === "draft" || warning.status === "checked") &&
@@ -361,12 +364,14 @@ export function issueRule(
   if (warning.status === "draft") {
     return {
       allowed: false,
-      reason: "A second forecaster must check it first.",
+      reason: secondPerson
+        ? "A second forecaster must check it first."
+        : "Check it first.",
     };
   }
   if (warning.status !== "checked") return { allowed: false };
   if (me === null) return { allowed: false, reason: "Checking who you are" };
-  if (warning.checked_by === me) {
+  if (secondPerson && warning.checked_by === me) {
     return {
       allowed: false,
       reason: "You checked this warning, so someone else must issue it.",
@@ -386,7 +391,7 @@ export function errorStatus(error: unknown): number | undefined {
 export function actionErrorMessage(error: unknown): string {
   switch (errorStatus(error)) {
     case 403:
-      return "You are not allowed to do that. A second person must check, and the checker cannot issue.";
+      return "You are not allowed to do that. If your organisation requires a second person, someone else must check, and the checker cannot issue.";
     case 404:
       return "This warning no longer exists. Reload the list.";
     case 409:

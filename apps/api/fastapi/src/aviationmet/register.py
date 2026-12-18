@@ -60,7 +60,7 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "aviationmet.warnings.check",
-            "Aviation met: check another person's draft warning (second-person check)",
+            "Aviation met: check a draft warning (another person's when the organisation requires a second person)",
             binding="organisation",
             entitlement=_ENTITLEMENT,
         ),
@@ -96,7 +96,7 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "aviationmet.tafs.check",
-            "Aviation met: check another person's draft TAF (second-person check)",
+            "Aviation met: check a draft TAF (another person's when the organisation requires a second person)",
             binding="organisation",
             entitlement=_ENTITLEMENT,
         ),

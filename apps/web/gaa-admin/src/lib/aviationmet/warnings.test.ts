@@ -230,6 +230,16 @@ describe("second-person rules and status", () => {
     expect(issueRule(checked, "alice", NOW).allowed).toBe(true);
   });
 
+  it("lets the author check and issue when the organisation does not require a second person", () => {
+    const draft = warning({});
+    expect(checkRule(draft, "alice", NOW, false).allowed).toBe(true);
+    expect(issueRule(draft, "alice", NOW, false).reason).toBe(
+      "Check it first."
+    );
+    const checked = warning({ checked_by: "bob", status: "checked" });
+    expect(issueRule(checked, "bob", NOW, false).allowed).toBe(true);
+  });
+
   it("reads an issued warning past its end as Expired and counts down", () => {
     const issued = warning({ status: "issued" });
     expect(statusLabel(issued, NOW)).toBe("In force");

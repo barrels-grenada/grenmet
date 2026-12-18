@@ -1,5 +1,6 @@
 "use server";
 
+import type { Route } from "next";
 import { redirect } from "next/navigation";
 import { reportError } from "@/lib/report-error";
 import { rememberResetReturn, takeResetReturn } from "@/lib/reset-return";
@@ -110,7 +111,7 @@ export async function signInAction(
 }
 
 /** Where "Sign out of Barrels on this phone" lands: its own page, never `all=1`. */
-const SIGNED_OUT_THIS_DEVICE_PATH = "/signed-out?done=phone";
+const SIGNED_OUT_THIS_DEVICE_PATH = "/signed-out?done=phone" as Route;
 const SIGNED_OUT_ALL_PATH = "/signed-out?all=1";
 
 async function endSession({
@@ -118,7 +119,7 @@ async function endSession({
   returnTo,
 }: {
   allSessions: boolean;
-  returnTo: string | null;
+  returnTo: Route | null;
 }): Promise<never> {
   const sessionToken = await readSessionCookie();
   let ended = false;

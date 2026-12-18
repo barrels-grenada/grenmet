@@ -12,7 +12,8 @@ Three parts, one file so the recorder and the checker cannot drift apart:
   CI shards combine by putting their files in one directory.
 * ``compare``, which sets the combined ledger against the operations in
   ``app.openapi()`` and the ratchet allowlist ``endpoint_ledger_allowlist.txt``.
-* A command line: ``python -m tests.endpoint_ledger check|report|write-allowlist``.
+* A command line: ``python -m tests.endpoint_ledger check|report|write-allowlist``;
+  ``check --partial --base-openapi <file>`` is the sound form for a subset of tests.
 
 The allowlist may only shrink. A new route that no test calls fails ``check``, and so
 does a listed operation that is now called (the entry is stale: delete it).
@@ -209,6 +210,66 @@ def compare(
     )
 
 
+@dataclass(frozen=True)
+class PartialComparison:
+    """Verdict on a run of a subset of the tests: only claims a subset can prove."""
+
+    stale: frozenset[Operation]  # allowlisted, and a test that ran called it
+    new_unlisted: frozenset[Operation]  # new since the base, neither called nor listed
+
+    @property
+    def ok(self) -> bool:
+        return not (self.stale or self.new_unlisted)
+
+
+def compare_partial(
+    operations: Iterable[Operation],
+    base_operations: Iterable[Operation],
+    covered: Iterable[Operation],
+    allowlist: Iterable[Operation],
+) -> PartialComparison:
+    """Compare a partial run. An operation merely unhit is not a failure here.
+
+    Stale entries are sound on a subset (a hit is a hit). A new operation (absent
+    from the base schema) must be hit by the tests that ran or be allowlisted; an old
+    operation that was not hit proves nothing, so it is ignored.
+    """
+    ops, base, called, listed = (
+        set(operations),
+        set(base_operations),
+        set(covered),
+        set(allowlist),
+    )
+    new = ops - base
+    return PartialComparison(
+        stale=frozenset(listed & ops & called),
+        new_unlisted=frozenset(new - called - listed),
+    )
+
+
+def render_partial_failures(result: PartialComparison) -> str:
+    lines: list[str] = []
+    sections = (
+        (
+            "Covered now, so delete them from tests/endpoint_ledger_allowlist.txt:",
+            result.stale,
+        ),
+        (
+            "New operations that no test in this run calls. Add a test that calls "
+            "each (any status), do not add them to the allowlist:",
+            result.new_unlisted,
+        ),
+    )
+    for heading, operations in sections:
+        if operations:
+            lines.append(heading)
+            lines.extend(
+                f"  {format_operation(op)}"
+                for op in sorted(operations, key=lambda op: (op[1], op[0]))
+            )
+    return "\n".join(lines)
+
+
 def by_module(operations: Iterable[Operation]) -> dict[str, list[Operation]]:
     grouped: dict[str, list[Operation]] = defaultdict(list)
     for operation in sorted(operations, key=lambda op: (op[1], op[0])):
@@ -292,7 +353,34 @@ def main(argv: list[str] | None = None) -> int:
         "ledger_dir", type=Path, help="directory of ledger-*.json files"
     )
     parser.add_argument("--module", help="report: list one module's operations")
+    parser.add_argument(
+        "--partial",
+        action="store_true",
+        help="check: the ledger comes from a subset of the tests (needs --base-openapi)",
+    )
+    parser.add_argument(
+        "--base-openapi",
+        type=Path,
+        help="check --partial: openapi.json of the base branch (git show origin/dev:...)",
+    )
     args = parser.parse_args(argv)
+
+    if args.partial:
+        if args.command != "check" or args.base_openapi is None:
+            parser.error("--partial applies to check and needs --base-openapi")
+        partial = compare_partial(
+            openapi_operations(_schema()),
+            openapi_operations(json.loads(args.base_openapi.read_text("utf-8"))),
+            load_ledgers(args.ledger_dir),
+            load_allowlist(),
+        )
+        if not partial.ok:
+            _say(render_partial_failures(partial))
+            return 1
+        _say(
+            "endpoint ledger (partial): no stale allowlist entry, no new unlisted route"
+        )
+        return 0
 
     result = compare(
         openapi_operations(_schema()),

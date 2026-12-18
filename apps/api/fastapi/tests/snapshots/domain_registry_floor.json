@@ -7,7 +7,6 @@
   "approval_policy",
   "audit_entry",
   "auth_challenge",
-  "baseline_audit",
   "baseline_step",
   "billing.customer",
   "billing.invoice",

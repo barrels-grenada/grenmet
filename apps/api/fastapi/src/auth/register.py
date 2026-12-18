@@ -147,6 +147,11 @@ DOMAIN = Domain(
             risk="elevated",
         ),
         PermissionDef(
+            "organisations.people_report.read",
+            "Read the people report: per organisation counts and account ids of memberships, employment, contacts and legacy role assignments (never names or emails)",
+            risk="elevated",
+        ),
+        PermissionDef(
             "organisations.sites.manage",
             "Create and edit public sites, including their Turnstile secrets, in the admin console",
             risk="elevated",

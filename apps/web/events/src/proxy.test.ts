@@ -83,8 +83,32 @@ describe("proxy: event pages", () => {
     expect(exists).not.toHaveBeenCalled();
   });
 
-  it("runs only on the event pages", () => {
-    expect(config.matcher).toEqual(["/events/:slug"]);
+  it("runs only on the event pages and the sign-in addresses", () => {
+    expect(config.matcher).toEqual([
+      "/events/:slug",
+      "/sign-in",
+      "/auth/start",
+    ]);
+  });
+
+  it("answers a client fetch of a sign-in address with a plain 200, never a redirect", async () => {
+    for (const [address, headers] of [
+      ["/sign-in?returnTo=%2Fme", { RSC: "1" }],
+      ["/sign-in?returnTo=%2Fme&_rsc=abc", {}],
+      ["/auth/start?returnTo=%2Fme", { RSC: "1" }],
+    ] as const) {
+      const response = await proxy(request(address, headers));
+      expect(response.status, address).toBe(200);
+      expect(response.headers.get("content-type"), address).toContain(
+        "text/plain"
+      );
+      expect(response.headers.get("cache-control"), address).toBe("no-store");
+    }
+  });
+
+  it("lets a browser navigation to sign-in through to the page", async () => {
+    const response = await proxy(request("/sign-in?returnTo=%2Fme"));
+    expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 });
 

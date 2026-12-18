@@ -10,7 +10,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth.models import User
+from src.auth.models import RoleAssignmentScope, User
 from src.events.models import Admission, Listing, Order, Organiser, Ticket
 from src.organisations.models import MembershipRole
 from src.rewards import service
@@ -420,7 +420,7 @@ async def test_admin_endpoints_need_rewards_manage(
 
     delegate = await make_user(db_async)
     role, _ = await make_role_with_permission(db_async, "rewards.manage")
-    await assign_role(db_async, user=delegate, role=role)
+    await assign_role(db_async, user=delegate, role=role, scope=RoleAssignmentScope.ALL)
     await db_async.commit()
     for headers in (headers_for(delegate), superuser_token_headers_async):
         listing = await async_client.get(f"{API}/admin/programs", headers=headers)

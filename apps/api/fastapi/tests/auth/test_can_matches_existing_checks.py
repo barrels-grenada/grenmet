@@ -18,10 +18,10 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import organisation_scope
-from src.auth.access import effective_roles
+from src.auth.access import effective_roles, org_wide_roles
 from src.auth.eligibility import has_effective_permission
 from src.auth.models import RoleAssignmentScope, User
-from src.auth.permissions import PERMISSIONS
+from src.auth.permissions import PERMISSIONS, SCOPE_BOUNDED_KEYS
 from src.auth.policy import (
     AccessScope,
     _active_assignments,
@@ -68,9 +68,16 @@ async def legacy_has_effective_permission(
     if user.is_superuser:
         return True
     wanted = key.strip().lower()
+    # Scoped holders pass an organisation-wide key's check no more (#4255), except for
+    # the keys whose routes bound the action by scope themselves.
+    roles = (
+        await effective_roles(session, user)
+        if wanted in SCOPE_BOUNDED_KEYS
+        else await org_wide_roles(session, user)
+    )
     return any(
         permission.key.lower() == wanted
-        for role in await effective_roles(session, user)
+        for role in roles
         for permission in role.permissions
     )
 

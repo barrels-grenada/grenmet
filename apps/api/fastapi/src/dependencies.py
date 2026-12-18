@@ -400,11 +400,9 @@ async def get_authenticated_user(
         raise AuthorizationError("Your registration is awaiting administrator approval")
     if user.password_setup_pending and user.email_verified_at is None:
         raise AuthorizationError("Finish account activation before continuing")
-    from sqlalchemy.orm.attributes import set_committed_value
+    from src.auth.access import load_effective_roles
 
-    from src.auth.access import effective_roles
-
-    set_committed_value(user, "roles", await effective_roles(session, user))
+    await load_effective_roles(session, user)
     # Attribute this request's audited changes to the signed-in person, and say the
     # sign-in was an account session (app sessions set their own, see organisations).
     from src.audit.service import set_actor, set_actor_session

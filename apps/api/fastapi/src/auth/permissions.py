@@ -63,6 +63,23 @@ TWO_STEP_PERMISSION_KEYS: tuple[str, ...] = tuple(
 )
 
 
+# Keys whose routes bound the action by the assignment's scope themselves (#4255):
+# the staff directory's HR keys (``hr``, ``baseline`` manifests), the stores keys
+# (department-scoped approvers), the account administration keys (``user.*``) and the
+# app access keys (``app.*``, held through the SELF-scope ``account-member`` role). A DEPARTMENT or SELF assignment of one of these
+# passes ``has_permission`` and the route then limits it to the department or the
+# person (``can_act_on_user``, ``require_organisation_permission``, the HR access
+# modules). Every other key is organisation-wide: a scoped assignment of it grants
+# nothing through ``has_permission`` / ``require_permission``. Add a key here only
+# when its route reads the assignment scope.
+SCOPE_BOUNDED_KEYS: frozenset[str] = frozenset(
+    p.key
+    for domain in declared_domains()
+    for p in domain.permissions
+    if domain.name in {"hr", "baseline", "stores"}
+    or (domain.name == "auth" and p.key.startswith(("user.", "app.")))
+)
+
 # The single-action keys split from ``user.manage`` (#3424, D2). Every default role
 # holding ``user.manage`` holds them, and migration usermanagesplits20261212 copies
 # them to every existing role that holds it, so nobody gains or loses access.

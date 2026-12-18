@@ -4738,6 +4738,7 @@ export { clientErrorAppSchema } from "./clientErrorAppSchema.js";
 export { clientErrorReportSchema } from "./clientErrorReportSchema.js";
 export { climateDailyResponseSchema } from "./climateDailyResponseSchema.js";
 export { climateDaySchema } from "./climateDaySchema.js";
+export { climateIndicesPropertiesIncompleteItemsEnumSchema } from "./climateIndicesPropertiesIncompleteItemsEnumSchema.js";
 export { climateIndicesResponseSchema } from "./climateIndicesResponseSchema.js";
 export { climateIndicesSchema } from "./climateIndicesSchema.js";
 export { climateIndicesYearSchema } from "./climateIndicesYearSchema.js";
@@ -5804,6 +5805,18 @@ export {
   eregisterPutQcLimitsStatus404Schema,
   eregisterPutQcLimitsStatus422Schema,
 } from "./eregisterPutQcLimitsSchema.js";
+export {
+  eregisterPutStationSendingBodySchema,
+  eregisterPutStationSendingErrorSchema,
+  eregisterPutStationSendingPathSchema,
+  eregisterPutStationSendingPathStationIdSchema,
+  eregisterPutStationSendingResponseSchema,
+  eregisterPutStationSendingStatus200Schema,
+  eregisterPutStationSendingStatus401Schema,
+  eregisterPutStationSendingStatus403Schema,
+  eregisterPutStationSendingStatus404Schema,
+  eregisterPutStationSendingStatus422Schema,
+} from "./eregisterPutStationSendingSchema.js";
 export {
   eregisterPutStationSettingsBodySchema,
   eregisterPutStationSettingsErrorSchema,
@@ -13353,6 +13366,7 @@ export { stationCreateSchema } from "./stationCreateSchema.js";
 export { stationRecordListSchema } from "./stationRecordListSchema.js";
 export { stationRecordPropertiesScheduleEnumSchema } from "./stationRecordPropertiesScheduleEnumSchema.js";
 export { stationRecordSchema } from "./stationRecordSchema.js";
+export { stationSendingUpdateSchema } from "./stationSendingUpdateSchema.js";
 export { stationSettingsPropertiesPendingItemsEnumSchema } from "./stationSettingsPropertiesPendingItemsEnumSchema.js";
 export { stationSettingsSchema } from "./stationSettingsSchema.js";
 export { stationSettingsUpdateSchema } from "./stationSettingsUpdateSchema.js";

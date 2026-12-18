@@ -129,6 +129,8 @@ def _to_public_from_loaded(
             for i in info_rows
         ],
         xml_url=f"/api/cap/{alert.identifier}.xml",
+        signed=alert.signed,
+        signing_failed=alert.signing_failed,
     )
 
 

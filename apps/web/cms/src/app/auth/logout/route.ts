@@ -5,9 +5,11 @@ import {
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "../../../lib/auth-config";
+import { isSameOrigin } from "../../../lib/request-guards";
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin)
+  // A page on another *.barrels.gd host must not be able to sign a user out,
+  // and a POST with no Origin is refused too.
+  if (!isSameOrigin(request.headers))
     return new Response("Forbidden", { status: 403 });
   const config = getAuthConfig();
   const token = await readSessionCookie(config);

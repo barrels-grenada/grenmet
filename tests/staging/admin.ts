@@ -1,8 +1,13 @@
 import { expect, type Page } from "@playwright/test";
-import { host, type StagingAccount, signInWithPassword } from "./staging";
+import {
+  appUrl,
+  host,
+  type StagingAccount,
+  signInWithPassword,
+} from "./staging";
 
-const AUTH_HOST_URL = /^https:\/\/auth\./u;
-const ADMIN_HOST_URL = /^https:\/\/admin\./u;
+const AUTH_HOST_URL = appUrl("auth");
+const ADMIN_HOST_URL = appUrl("admin");
 
 /**
  * Signs the admin test account into the admin console and opens `path`

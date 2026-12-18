@@ -31,7 +31,12 @@ export const wmoDeliveryDaySchema = z.object({
   late: z.int(),
   /**
    * Missing
-   * Due, with no sent record.
+   * Due, with no sent record and with sending switched on.
    */
   missing: z.int(),
+  /**
+   * Sending Off
+   * Unsent hours while the station's sending switch was off: record only by design, so not counted as expected, late or missing.
+   */
+  sending_off: z.int().optional().default(0),
 });

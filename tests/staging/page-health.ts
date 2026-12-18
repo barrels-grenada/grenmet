@@ -45,7 +45,8 @@ export const PAGE_HEALTH_ALLOWLIST: readonly AllowlistEntry[] = [
   },
 ];
 
-const OWN_HOST = /(?:^|\.)barrels\.gd$/iu;
+// localhost: the local journeys stack (STAGING_TARGET=local).
+const OWN_HOST = /(?:(?:^|\.)barrels\.gd|^localhost)$/iu;
 const CSP_TEXT =
   /content[- ]security[- ]policy|violates the following|^\[report only\]/iu;
 /** A navigation or request cancelled by the page itself is not a failure. */

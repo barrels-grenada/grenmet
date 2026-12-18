@@ -28,7 +28,7 @@ AMOUNTS: tuple[PressureAmount, ...] = (
 )
 _SELECT = text(
     "SELECT station_id, total_correction_hpa, qfe_offset_hpa, sea_level_offset_hpa,"
-    " qnh_offset_hpa, updated_at, settings_updated_by"
+    " qnh_offset_hpa, updated_at, settings_updated_by, sends_enabled"
     " FROM observations.stations WHERE station_id = :station"
 )
 # Fixed column names, written out so no SQL is built from strings.
@@ -41,7 +41,8 @@ _UPDATE = text(
     " qnh_offset_hpa = :qnh_offset_hpa, settings_updated_by = :actor,"
     " updated_at = now() WHERE station_id = :station"
     " RETURNING station_id, total_correction_hpa, qfe_offset_hpa,"
-    " sea_level_offset_hpa, qnh_offset_hpa, updated_at, settings_updated_by"
+    " sea_level_offset_hpa, qnh_offset_hpa, updated_at, settings_updated_by,"
+    " sends_enabled"
 )
 
 
@@ -57,6 +58,7 @@ def _settings(row: dict[str, Any]) -> StationSettings:
         pending=[name for name in AMOUNTS if amounts[name] is None],
         updated_at=row["updated_at"],
         updated_by=row["settings_updated_by"],
+        sends_enabled=row["sends_enabled"],
     )
 
 
@@ -107,7 +109,8 @@ async def update(
         _UPDATE, {"station": station_id, "actor": actor, **data.model_dump()}
     )
     row = result.mappings().first()
-    await register.commit()
+    # Not committed: the caller writes the audit row first, then commits (#4263).
+    await register.flush()
     return before, None if row is None else _settings(dict(row))
 
 
@@ -131,5 +134,73 @@ async def record_change(
         changes={
             name: (getattr(before, name), getattr(after, name)) for name in AMOUNTS
         },
+    )
+    await app_session.commit()
+
+
+_SET_SENDING = text(
+    "UPDATE observations.stations SET sends_enabled = :enabled,"
+    " settings_updated_by = :actor, updated_at = now() WHERE station_id = :station"
+    " RETURNING station_id, total_correction_hpa, qfe_offset_hpa,"
+    " sea_level_offset_hpa, qnh_offset_hpa, updated_at, settings_updated_by,"
+    " sends_enabled"
+)
+
+
+_SENDS_SHARED = text(
+    "SELECT sends_enabled FROM observations.stations"
+    " WHERE station_id = :station FOR SHARE"
+)
+
+
+async def sends_enabled(
+    register: AsyncSession, station_id: str, *, lock: bool = False
+) -> bool:
+    """Whether approval queues sends for the station (true when unknown).
+
+    ``lock`` reads under ``FOR SHARE``: ``set_sending`` takes ``FOR UPDATE`` on the
+    same row, so a send that saw the switch on finishes before the switch changes
+    and one that starts later sees it off (#4261).
+    """
+    if lock:
+        found = await register.scalar(_SENDS_SHARED, {"station": station_id})
+        return True if found is None else bool(found)
+    found_settings = await get(register, station_id)
+    return True if found_settings is None else found_settings.sends_enabled
+
+
+async def set_sending(
+    register: AsyncSession, station_id: str, *, enabled: bool, actor: str
+) -> tuple[StationSettings | None, StationSettings | None]:
+    """Switch the sends on approval. Returns (before, after); None for no station."""
+    await register.execute(_LOCK, {"station": station_id})
+    before = await get(register, station_id)
+    result = await register.execute(
+        _SET_SENDING, {"station": station_id, "actor": actor, "enabled": enabled}
+    )
+    row = result.mappings().first()
+    # Not committed: the caller writes the audit row first, then commits (#4263).
+    await register.flush()
+    return before, None if row is None else _settings(dict(row))
+
+
+async def record_sending_change(
+    app_session: AsyncSession,
+    *,
+    user: User,
+    station_id: str,
+    before: StationSettings,
+    after: StationSettings,
+) -> None:
+    """Audit entry with the switch before and after."""
+    audit_service.set_actor(app_session, user.id)
+    await audit_service.record_change(
+        app_session,
+        entity_type=AUDIT_ENTITY,
+        entity_id=station_id,
+        record_type=AUDIT_ENTITY,
+        record_id=station_id,
+        action="update",
+        changes={"sends_enabled": (before.sends_enabled, after.sends_enabled)},
     )
     await app_session.commit()

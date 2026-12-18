@@ -32,8 +32,9 @@ export function WmoDeliveriesPanel({ deliveries }: Props) {
       late: sum.late + d.late,
       missing: sum.missing + d.missing,
       onTime: sum.onTime + d.on_time,
+      sendingOff: sum.sendingOff + (d.sending_off ?? 0),
     }),
-    { expected: 0, late: 0, missing: 0, onTime: 0 }
+    { expected: 0, late: 0, missing: 0, onTime: 0, sendingOff: 0 }
   );
 
   return (
@@ -44,12 +45,16 @@ export function WmoDeliveriesPanel({ deliveries }: Props) {
       <p className="bg-muted max-w-3xl rounded-md border px-3 py-2 text-sm">
         {deliveries.source_note} Each day expects one report every hour (00 to
         23 UTC). On time means sent within {deliveries.on_time_minutes} minutes
-        of the observation hour. Days run midnight to midnight UTC, newest
-        first.
+        of the observation hour. Hours left unsent while the station's sending
+        switch was off are shown as sending off: record only by design, not late
+        and not missing. Days run midnight to midnight UTC, newest first.
       </p>
       <p className="text-sm" data-testid="wmo-totals">
         Last {days.length} days: {totals.onTime} on time, {totals.late} late,{" "}
         {totals.missing} missing, of {totals.expected} expected.
+        {totals.sendingOff > 0
+          ? ` ${totals.sendingOff} more hours were not sent because sending was switched off.`
+          : null}
       </p>
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full text-sm">
@@ -73,6 +78,9 @@ export function WmoDeliveriesPanel({ deliveries }: Props) {
               <th className="px-3 py-2 text-right" scope="col">
                 Missing
               </th>
+              <th className="px-3 py-2 text-right" scope="col">
+                Sending off
+              </th>
               <th className="px-3 py-2" scope="col">
                 Share
               </th>
@@ -93,6 +101,9 @@ export function WmoDeliveriesPanel({ deliveries }: Props) {
                 <td className="px-3 py-2 text-right tabular-nums">{d.late}</td>
                 <td className="px-3 py-2 text-right tabular-nums">
                   {d.missing}
+                </td>
+                <td className="px-3 py-2 text-right tabular-nums">
+                  {d.sending_off ?? 0}
                 </td>
                 <td className="px-3 py-2">
                   <div

@@ -53,5 +53,13 @@ export type CapAlertPublicView = {
   xml_url?: string | null;
   replaced_by_identifier?: string | null;
   cancellation_reason?: string | null;
+  /**
+   * @default false
+   */
+  signed?: boolean;
+  /**
+   * @default false
+   */
+  signing_failed?: boolean;
   note?: string | null;
 };

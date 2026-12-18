@@ -42,12 +42,14 @@ from src.cap.common import (
     is_plain_http,
 )
 from src.cap.event_term_map import with_event_terms
+from src.cap.events import publish_alert_step
 from src.cap.exceptions import (
     CapAlertNotFoundError,
     CapFeedNotFoundError,
     CapHostRefusedError,
     CapImportError,
     CapNonConformingAlertError,
+    CapSigningFailedError,
     CapStateError,
     CapValidationFailedError,
 )
@@ -115,7 +117,12 @@ from src.cap.schemas import (
     CapSnapshotPublic,
     CapValidationResult,
 )
-from src.cap.sign import is_signing_enabled, sign_xml, signing_key_ref
+from src.cap.sign import (
+    CapSigningError,
+    is_signing_enabled,
+    sign_and_verify,
+    signing_key_ref,
+)
 from src.cap.tasks import enqueue_publish_side_effects
 from src.cap.transitions import (
     CANCELLATION_STATE,
@@ -165,6 +172,42 @@ async def _notify_mismatch_safely(
             "CAP schema-mismatch notification failed; the alert was still sent",
             extra={"action": action, "identifier": alert.identifier},
         )
+
+
+async def _report_signing_failure(
+    *,
+    session: AsyncSession,
+    alert: CapAlert,
+    actor: User,
+    snapshot: CapSnapshot,
+    problem: str,
+    action: str,
+) -> None:
+    """An emergency publish or cancellation went out unsigned: audit and tell duty.
+
+    Writes a ``signing_failed`` audit entry on the alert that went out and notifies
+    the duty supervisor (``gms.cap_format_problem``). Never blocks the send.
+    """
+    _record_audit(
+        session=session,
+        alert_id=alert.id,
+        actor=actor,
+        action="signing_failed",
+        previous_state=None,
+        next_state=None,
+        note=f"Sent unsigned: XML signing failed ({problem}).",
+        payload={
+            "snapshot_id": str(snapshot.id),
+            "signing_failed": problem,
+            "sent_unsigned": True,
+        },
+    )
+    await _notify_mismatch_safely(
+        session=session,
+        alert=alert,
+        problem=f"XML signing failed ({problem}); it was sent unsigned",
+        action=f"{action} unsigned",
+    )
 
 
 __all__ = [
@@ -1020,7 +1063,13 @@ async def _publish(
         alert_id=alert.id,
         allow_mismatch=emergency,
     )
-    snapshot = _snapshot_from_xml(alert=alert, xml=xml)
+    snapshot, signing_failure = _snapshot_from_xml(
+        alert=alert,
+        xml=xml,
+        # A Cancel message withdraws a warning, so like a cancellation it is never
+        # blocked by a signing failure (ADR-0089).
+        allow_unsigned=emergency or alert.msg_type == CapMessageType.CANCEL,
+    )
     session.add(snapshot)
     previous_state = alert.lifecycle_state.value
     now = utc_now()
@@ -1054,12 +1103,25 @@ async def _publish(
         snapshot_id=snapshot.id,
         status=alert.status,
         scope=alert.scope,
+        signed=alert.signed,
+        signing_failed=alert.signing_failed,
     )
     await notify_warning_changed(session=session, alert=alert, actor=current_user)
+    await publish_alert_step(session, public)
     audit_payload: dict[str, object] = {"snapshot_id": str(snapshot.id)}
     if emergency:
         audit_payload["emergency"] = True
         audit_payload["reason"] = emergency_reason
+    if signing_failure is not None:
+        audit_payload["signing_failed"] = signing_failure
+        await _report_signing_failure(
+            session=session,
+            alert=alert,
+            actor=current_user,
+            snapshot=snapshot,
+            problem=signing_failure,
+            action="published",
+        )
     if mismatch is not None:
         audit_payload["schema_mismatch"] = mismatch
         await _notify_mismatch_safely(
@@ -1097,7 +1159,9 @@ async def _publish(
     )
     snapshot_public = CapSnapshotPublic.model_validate(
         snapshot, from_attributes=True
-    ).model_copy(update={"schema_mismatch": mismatch})
+    ).model_copy(
+        update={"schema_mismatch": mismatch, "signing_failed": signing_failure}
+    )
     return await _to_public(session=session, alert=alert), snapshot_public
 
 
@@ -1173,7 +1237,10 @@ async def cancel_alert(
         alert_id=cancellation.id,
         allow_mismatch=True,
     )
-    snapshot = _snapshot_from_xml(alert=cancellation, xml=cancel_xml)
+    # A cancellation is never blocked by a signing failure either (ADR-0089).
+    snapshot, cancel_signing_failure = _snapshot_from_xml(
+        alert=cancellation, xml=cancel_xml, allow_unsigned=True
+    )
     session.add(snapshot)
     previous_state = alert.lifecycle_state.value
     _set_lifecycle(alert, "cancel")
@@ -1188,6 +1255,8 @@ async def cancel_alert(
         snapshot_id=snapshot.id,
         status=cancellation.status,
         scope=cancellation.scope,
+        signed=cancellation.signed,
+        signing_failed=cancellation.signing_failed,
     )
     _record_audit(
         session=session,
@@ -1201,10 +1270,27 @@ async def cancel_alert(
             "snapshot_id": str(snapshot.id),
             "cancellation_identifier": cancellation.identifier,
             **({"schema_mismatch": cancel_mismatch} if cancel_mismatch else {}),
+            **(
+                {"signing_failed": cancel_signing_failure}
+                if cancel_signing_failure
+                else {}
+            ),
         },
     )
+    if cancel_signing_failure is not None:
+        await _report_signing_failure(
+            session=session,
+            alert=cancellation,
+            actor=current_user,
+            snapshot=snapshot,
+            problem=cancel_signing_failure,
+            action="cancelled",
+        )
     await notify_warning_changed(
         session=session, alert=cancellation, actor=current_user, about=alert
+    )
+    await publish_alert_step(
+        session, public_cancel, about=await _to_public(session=session, alert=alert)
     )
     if cancel_mismatch is not None:
         await _notify_mismatch_safely(
@@ -1533,17 +1619,48 @@ async def _info_rows(*, session: AsyncSession, alert_id: uuid.UUID) -> list[CapI
     return list(result.scalars())
 
 
-def _snapshot_from_xml(*, alert: CapAlert, xml: str) -> CapSnapshot:
-    signed_xml = sign_xml(xml)  # no-op unless signing is configured
-    return CapSnapshot(
+def _snapshot_from_xml(
+    *, alert: CapAlert, xml: str, allow_unsigned: bool
+) -> tuple[CapSnapshot, str | None]:
+    """Sign, verify and snapshot the XML; return the snapshot and any signing failure.
+
+    Signing is a no-op unless configured. When it is configured, the signature is
+    verified right after signing and the certificate must be within its dates
+    (ADR-0089). A failure stops a normal publish (``CapSigningFailedError``, 503);
+    emergency publish, cancellation and a published Cancel message
+    (``allow_unsigned``) go out unsigned and
+    the caller audits and reports the returned problem. The outcome is set on the
+    alert (``signed``, ``signing_failed``), never marked inside the XML.
+    """
+    failure: str | None = None
+    try:
+        stored_xml = sign_and_verify(xml)
+    except CapSigningError as exc:
+        failure = str(exc)
+        logger.error(
+            "CAP XML signing failed",
+            extra={
+                "identifier": alert.identifier,
+                "problem": failure,
+                "sent_unsigned": allow_unsigned,
+            },
+        )
+        if not allow_unsigned:
+            raise CapSigningFailedError(failure) from None
+        stored_xml = xml
+    signed = is_signing_enabled() and failure is None
+    alert.signed = signed
+    alert.signing_failed = failure is not None
+    snapshot = CapSnapshot(
         alert_id=alert.id,
         identifier=alert.identifier,
-        xml=signed_xml,
-        content_hash=hashlib.sha256(signed_xml.encode("utf-8")).hexdigest(),
+        xml=stored_xml,
+        content_hash=hashlib.sha256(stored_xml.encode("utf-8")).hexdigest(),
         generated_at=utc_now(),
-        signed_at=utc_now() if is_signing_enabled() else None,
-        signing_key_ref=signing_key_ref(),
+        signed_at=utc_now() if signed else None,
+        signing_key_ref=signing_key_ref() if signed else None,
     )
+    return snapshot, failure
 
 
 # --------------------------------------------------------------------------- #
@@ -1554,7 +1671,7 @@ def _snapshot_from_xml(*, alert: CapAlert, xml: str) -> CapSnapshot:
 async def list_feeds(
     *, session: AsyncSession, current_user: User
 ) -> list[CapFeedImport]:
-    require_permission(current_user=current_user, permission_key="cap.feed.manage")
+    require_permission(current_user=current_user, permission_key="cap.feed.read")
     result = await session.execute(
         select(CapFeedImport).order_by(CapFeedImport.created_at.desc()).limit(100)
     )

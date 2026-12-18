@@ -40,21 +40,25 @@ test.describe("Barrels Events", () => {
     expect(errors).toEqual([]);
   });
 
-  test("a missing event is a real 404 that says so and is not indexed", async ({
-    page,
-    stagingDomain,
-  }) => {
-    const response = await page.goto(
-      host(stagingDomain, "events", "/events/staging-journey-no-such-event")
-    );
-    expect(response?.status()).toBe(404);
-    await expect(
-      page.getByRole("heading", { level: 1, name: NOT_FOUND })
-    ).toBeVisible();
-    await expect(page.locator('head meta[name="robots"]')).toHaveAttribute(
-      "content",
-      NOINDEX
-    );
+  test.describe("expects a 404", () => {
+    test.use({ pageHealthExpectedStatuses: [404] });
+
+    test("a missing event is a real 404 that says so and is not indexed", async ({
+      page,
+      stagingDomain,
+    }) => {
+      const response = await page.goto(
+        host(stagingDomain, "events", "/events/staging-journey-no-such-event")
+      );
+      expect(response?.status()).toBe(404);
+      await expect(
+        page.getByRole("heading", { level: 1, name: NOT_FOUND })
+      ).toBeVisible();
+      await expect(page.locator('head meta[name="robots"]')).toHaveAttribute(
+        "content",
+        NOINDEX
+      );
+    });
   });
 });
 
@@ -72,16 +76,20 @@ test.describe("Barrels Bookings", () => {
     expect(errors).toEqual([]);
   });
 
-  test("a booking page that does not exist is a real 404", async ({
-    page,
-    stagingDomain,
-  }) => {
-    const response = await page.goto(
-      host(stagingDomain, "bookings", "/staging-journey-no-such-studio")
-    );
-    expect(response?.status()).toBe(404);
-    await expect(
-      page.getByRole("heading", { level: 1, name: NOT_FOUND })
-    ).toBeVisible();
+  test.describe("expects a 404", () => {
+    test.use({ pageHealthExpectedStatuses: [404] });
+
+    test("a booking page that does not exist is a real 404", async ({
+      page,
+      stagingDomain,
+    }) => {
+      const response = await page.goto(
+        host(stagingDomain, "bookings", "/staging-journey-no-such-studio")
+      );
+      expect(response?.status()).toBe(404);
+      await expect(
+        page.getByRole("heading", { level: 1, name: NOT_FOUND })
+      ).toBeVisible();
+    });
   });
 });

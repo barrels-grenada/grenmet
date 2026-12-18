@@ -92,7 +92,9 @@ def test_the_drain_fits_the_container_stop_budget() -> None:
     dockerfile = root / "apps/api/fastapi/Dockerfile.prod"
     compose = root / "infra/docker/docker-compose.deploy.yml"
     if not (dockerfile.exists() and compose.exists()):
-        pytest.skip("deploy files are not in this checkout")
+        pytest.skip(
+            "deploy files are not in this checkout (#4341, review by 2027-01-31)"
+        )
     graceful = re.search(
         r'"--timeout-graceful-shutdown",\s*"(\d+)"', dockerfile.read_text()
     )

@@ -50,10 +50,9 @@ export default function RootLayout({
     <html
       className={`${notoSans.variable} h-full`}
       lang="en"
-      style={{ colorScheme: "light" }}
       suppressHydrationWarning
     >
-      <body className="flex min-h-full bg-white antialiased">
+      <body className="bg-background flex min-h-full antialiased">
         {/* First in the page, so the first Tab stop is the skip link (WCAG 2.4.1). */}
         <SkipLink />
         <PostHogProvider app="docs">

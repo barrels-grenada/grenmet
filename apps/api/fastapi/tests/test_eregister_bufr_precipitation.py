@@ -9,7 +9,8 @@ from typing import Any
 
 import pytest
 
-from src.eregister import bufr, derive, encode, rules
+from src.eregister import derive, encodings, rules
+from src.eregister.encoders import bufr, encode
 
 OBSERVED = datetime(2026, 3, 30, 12, 0, tzinfo=UTC)
 STATION_78958 = derive.PressureSettings(
@@ -62,7 +63,7 @@ def test_precipitation_reads_back_from_descriptor_three(
 
 @pytest.mark.parametrize("amount", ["012", "000", "990", "991"])
 def test_precipitation_golden_records_are_valid(amount: str) -> None:
-    record = bufr.record_for_row(
+    record = encodings.bufr_record_for_row(
         body={**CALM, "precip_amount": amount, "precip_period": "1"},
         station=STATION_78958,
         observed_at=OBSERVED,

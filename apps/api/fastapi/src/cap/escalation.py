@@ -5,8 +5,8 @@ forecaster presses "Raise to warning" and this module turns one saved alert
 revision into a CAP draft that links back to it through the three
 ``GMS:source-bulletin-*`` parameters (see ``validation.py``).
 
-Import rule: this module imports ``wxproducts.service`` only, never
-``wxproducts.advisories``, because ``advisories`` imports ``cap.service``.
+Import rule: this module imports ``wxproducts.service`` only. ``wxproducts``
+imports no CAP code: it reads CAP warnings through ``src/advisory_sources.py``.
 
 The wording below (event names, certainty from likelihood, severity from the
 colour) is a first draft. GMS owns warning wording policy and must sign it off.

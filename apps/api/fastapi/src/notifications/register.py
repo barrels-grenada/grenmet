@@ -23,5 +23,9 @@ DOMAIN = Domain(
             "notifications.manage",
             "Configure organisation notifications: on/off, recipients, wording, timings",
         ),
+        PermissionDef(
+            "notifications.notice.send",
+            "Send a notice to a department or role of an organisation",
+        ),
     ),
 )

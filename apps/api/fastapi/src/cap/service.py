@@ -5,7 +5,6 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 
-import feedparser
 import httpx
 import sqlalchemy as sa
 from fastapi.concurrency import run_in_threadpool
@@ -53,6 +52,7 @@ from src.cap.exceptions import (
     CapStateError,
     CapValidationFailedError,
 )
+from src.cap.feed_links import entry_links
 from src.cap.import_coerce import coerce_for_import
 from src.cap.levels import INTERNAL_PARAMETERS
 from src.cap.mapping import (
@@ -1838,13 +1838,10 @@ async def ingest_feed(
         await session.commit()
         return {"created": 0, "skipped": 0}
 
-    parsed = await run_in_threadpool(feedparser.parse, body)
+    links = await run_in_threadpool(entry_links, body)
     created = 0
     skipped = 0
-    for entry in getattr(parsed, "entries", []):
-        link = entry.get("link")
-        if not link:
-            continue
+    for link in links:
         try:
             await import_alert(
                 session=session,

@@ -1,4 +1,5 @@
 import {
+  appUrl,
   expect,
   host,
   signInWithPassword,
@@ -6,8 +7,8 @@ import {
   watchPageErrors,
 } from "./staging";
 
-const AUTH_HOST = /auth\./u;
-const PORTAL_HOST = /gms\./u;
+const AUTH_HOST = appUrl("auth", { loose: true });
+const PORTAL_HOST = appUrl("gms", { loose: true });
 const FORECASTS_HEADING = /^forecasts$/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
 

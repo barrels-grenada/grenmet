@@ -45,7 +45,7 @@ async function voidLiveJourneySales(page: Page): Promise<void> {
     ).toBeVisible();
     const live = page.getByRole("button", { name: LIVE_JOURNEY_SALE });
     if ((await live.count()) === 0) return;
-    const label = (await live.first().innerText()) ?? "";
+    const label = (await live.first().textContent()) ?? "";
     const number = LIVE_JOURNEY_SALE_NUMBER.exec(label)?.[1];
     expect(number).toBeTruthy();
     await live.first().click();
@@ -62,7 +62,8 @@ async function voidLiveJourneySales(page: Page): Promise<void> {
 }
 
 test.describe("Shop Keeper till", {
-  tag: "@journey-shopkeeper-sale",
+  // @staging-only: a phone app on Cloudflare Pages (3043), not in the journeys stack.
+  tag: ["@journey-shopkeeper-sale", "@staging-only"],
 }, () => {
   test("the test account signs in, completes a cash sale and voids it", async ({
     page,

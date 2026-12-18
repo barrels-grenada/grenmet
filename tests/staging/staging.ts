@@ -4,6 +4,7 @@ import {
   type Page,
   type Response,
 } from "@playwright/test";
+import { processEnv } from "../kit/env";
 import { claimTotp } from "../kit/totp";
 import {
   type AccessApp,
@@ -233,8 +234,103 @@ export { expect } from "@playwright/test";
 // The authenticator helpers moved to the shared kit (tests/kit/totp.ts, #3065).
 export { freshTotp } from "../kit/totp";
 
+/**
+ * STAGING_TARGET=local runs the same journeys against the locally built journeys
+ * stack (scripts/verification/e2e-api.sh and the app builds of
+ * .github/workflows/e2e.yml) instead of deployed staging. The staging domain
+ * option is then this name, and every app is a loopback port.
+ */
+export const LOCAL_DOMAIN = "localhost";
+export const IS_LOCAL_TARGET = processEnv.STAGING_TARGET === "local";
+
+/** The loopback port of each app a journey names, from docs/ports.md. */
+const LOCAL_PORTS: Record<string, number> = {
+  auth: 3000,
+  // The staff portal host `gms.` is the gaa-admin app; `weather.` is apps/web/gms.
+  gms: 3001,
+  docs: 3002,
+  weather: 3003,
+  events: 3009,
+  cap: 3010,
+  admin: 3012,
+  gmsdash: 3013,
+  bookings: 3015,
+  hr: 3016,
+  account: 3018,
+  salesbus: 3030,
+  shopkeeper: 3043,
+  scan: 3064,
+};
+
+function localOrigin(app: string): string {
+  const port = LOCAL_PORTS[app];
+  if (port === undefined) {
+    throw new Error(
+      `No local port is mapped for the "${app}" app (docs/ports.md).`
+    );
+  }
+  return `http://${LOCAL_DOMAIN}:${port}`;
+}
+
 export function host(domain: string, app: string, path = "/"): string {
+  if (domain === LOCAL_DOMAIN) {
+    return `${localOrigin(app)}${path}`;
+  }
   return `https://${app}.${domain}${path}`;
+}
+
+/**
+ * True when `url` is on the given app: its host starts with `<app>.` on staging
+ * (or equals `<app>.<domain>` when the domain is passed), its loopback port on
+ * the local target. Use this, never a hostname regex, so a journey asserts the
+ * same on both targets.
+ */
+export function isOnApp(
+  url: string | URL,
+  app: string,
+  domain?: string
+): boolean {
+  const parsed = new URL(url);
+  if (IS_LOCAL_TARGET) {
+    return parsed.origin === localOrigin(app);
+  }
+  return domain === undefined
+    ? parsed.hostname.startsWith(`${app}.`)
+    : parsed.hostname === `${app}.${domain}`;
+}
+
+/** True when the page is now on the given app (see isOnApp). */
+export function onApp(page: Page, app: string): boolean {
+  return isOnApp(page.url(), app);
+}
+
+const REGEX_SPECIALS = /[.*+?^${}()|[\]\\/]/gu;
+
+/**
+ * A pattern for `expect(page).toHaveURL(...)` that matches a URL on the given
+ * app. On staging it is `^https://<app>\.` (the same patterns the specs used);
+ * locally the app's origin.
+ *
+ * - `path`: the URL must continue at this path (staging: after the host).
+ * - `query`: with `path`, the path must be followed by a query string.
+ * - `loose`: staging matches `<app>.` anywhere in the URL, as before.
+ */
+export function appUrl(
+  app: string,
+  options: { path?: string; query?: boolean; loose?: boolean } = {}
+): RegExp {
+  const { path, query = false, loose = false } = options;
+  const tail = path
+    ? `${path.replace(REGEX_SPECIALS, "\\$&")}${query ? "\\?" : "(?:[/?#]|$)"}`
+    : "";
+  if (IS_LOCAL_TARGET) {
+    const origin = localOrigin(app).replace(REGEX_SPECIALS, "\\$&");
+    return new RegExp(`^${origin}${tail || "(?:[/?#]|$)"}`, "u");
+  }
+  if (loose && !path) {
+    return new RegExp(`${app}\\.`, "u");
+  }
+  return new RegExp(`^https://${app}\\.${path ? `[^/]+${tail}` : ""}`, "u");
 }
 
 /**
@@ -355,7 +451,7 @@ const AGREE_BUTTON = /^agree$/iu;
  */
 async function answerAgreeScreen(page: Page): Promise<void> {
   await page.waitForURL(
-    (url) => !url.hostname.startsWith("auth.") || AGREE_PAGE.test(url.href),
+    (url) => !isOnApp(url, "auth") || AGREE_PAGE.test(url.href),
     { timeout: STEP_TIMEOUT_MS }
   );
   if (AGREE_PAGE.test(page.url())) {
@@ -378,10 +474,9 @@ async function enterAuthenticatorCode(
       .waitFor({ state: "visible", timeout: STEP_TIMEOUT_MS })
       .then(() => true),
     page
-      .waitForURL(
-        (url) => !url.hostname.startsWith("auth.") || AGREE_PAGE.test(url.href),
-        { timeout: STEP_TIMEOUT_MS }
-      )
+      .waitForURL((url) => !isOnApp(url, "auth") || AGREE_PAGE.test(url.href), {
+        timeout: STEP_TIMEOUT_MS,
+      })
       .then(() => false),
   ]);
   if (!asked) {
@@ -399,7 +494,7 @@ const AUTHENTICATOR_CODE = /^authenticator code$/iu;
 const VERIFY_AND_SIGN_IN = /^verify and sign in$/iu;
 const STEP_TIMEOUT_MS = 15_000;
 
-const AUTH_HOST_URL = /^https:\/\/auth\./u;
+const AUTH_HOST_URL = appUrl("auth");
 
 /**
  * Opens an app's own sign-in entry (a page that sends a signed-out visitor to
@@ -417,7 +512,7 @@ export async function signInThroughApp(
   await page.goto(host(stagingDomain, app, entryPath));
   await expect(page).toHaveURL(AUTH_HOST_URL);
   await signInWithPassword(page, account);
-  await page.waitForURL((url) => url.hostname === `${app}.${stagingDomain}`, {
+  await page.waitForURL((url) => isOnApp(url, app, stagingDomain), {
     timeout: 30_000,
   });
 }

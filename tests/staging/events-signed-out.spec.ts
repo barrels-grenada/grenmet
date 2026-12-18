@@ -1,5 +1,12 @@
 import { EVENTS_ACCESS_USE } from "./access-headers";
-import { brokenImages, expect, host, test, watchPageErrors } from "./staging";
+import {
+  appUrl,
+  brokenImages,
+  expect,
+  host,
+  test,
+  watchPageErrors,
+} from "./staging";
 
 // Read-only journeys for Barrels Events beyond the home and listing check in
 // products.spec.ts: another public page, and the member and organiser pages
@@ -8,13 +15,14 @@ import { brokenImages, expect, host, test, watchPageErrors } from "./staging";
 // (access-headers.ts) and records no trace, screenshot or video.
 test.use(EVENTS_ACCESS_USE);
 
-const AUTH_HOST_URL = /^https:\/\/auth\./u;
+const AUTH_HOST_URL = appUrl("auth");
 const EVENTS_SIGN_IN = /^sign in to barrels events$/iu;
 const GROUPS = /groups & meetups/iu;
 const PROTECTED_PATHS = ["/dash", "/dash/events", "/me", "/me/tickets"];
 
 test.describe("Barrels Events, signed out", {
-  tag: "@journey-events-signed-out",
+  // @staging-only: the Events site (3009) is not in the journeys stack and sits behind a Cloudflare Access token on staging.
+  tag: ["@journey-events-signed-out", "@staging-only"],
 }, () => {
   test("the groups page renders with no errors or broken pictures", async ({
     page,

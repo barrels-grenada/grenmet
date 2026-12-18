@@ -1,4 +1,6 @@
+import { processEnv } from "../kit/env";
 import {
+  appUrl,
   expect,
   host,
   signInWithPassword,
@@ -6,8 +8,8 @@ import {
   watchPageErrors,
 } from "./staging";
 
-const AUTH_HOST = /auth\./u;
-const PORTAL_HOST = /gms\./u;
+const AUTH_HOST = appUrl("auth", { loose: true });
+const PORTAL_HOST = appUrl("gms", { loose: true });
 const ERROR_BOUNDARY = /something went wrong/iu;
 
 /**
@@ -24,7 +26,7 @@ test("a staff member signs in and reaches the products desk and the register", a
 }) => {
   // The release gate sets STAGING_REQUIRE_ACCOUNT=1: a missing account is a
   // failure there, never a skip that lets an unverified tree pass (#3436).
-  if (!account && process.env.STAGING_REQUIRE_ACCOUNT === "1") {
+  if (!account && processEnv.STAGING_REQUIRE_ACCOUNT === "1") {
     throw new Error(
       "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are required in this run"
     );

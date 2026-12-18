@@ -67,4 +67,6 @@ runs:
       shell: bash
       env:
         IMAGE_SCOPE: ${{ inputs.scope }}
+        # Read-only: names the open fix PR when the finding is not this PR's change.
+        GH_TOKEN: ${{ github.token }}
       run: node scripts/ci/check-vulnerabilities.mjs trivy-results.json "$IMAGE_SCOPE"

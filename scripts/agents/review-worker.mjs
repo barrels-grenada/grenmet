@@ -46,6 +46,7 @@ const SHA = /^[a-f0-9]{40}$/u;
 const APP_BOT_LOGIN = /^[a-z0-9-]+\[bot\]$/u;
 const FACTORY_PATH =
   /^(?:\.(?:claude|codex|agents|github|husky)\/|docs\/agents\/|scripts\/(?:agents|guardrails|verification|ci|production)\/|infra\/github\/)|(?:^|\/)AGENTS\.md$/u;
+const ISSUE_NUMBER = /^[1-9]\d*$/u;
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const COMMAND_TIMEOUT_MS = 60_000;
 // land.mjs waits up to 9 minutes for the merge queue.
@@ -788,6 +789,64 @@ export function services(root = ROOT, spawn = spawnSync, env = process.env) {
         { head, context, state, description, number },
         spawn
       ),
+    // Checks failing on 3+ open PRs (pr-queue.mjs --json `shared`), and the
+    // phone alert on the open factory-landed issue (docs/agents/workflow.md).
+    sharedFailures: () => {
+      const out = command(
+        spawn,
+        process.execPath,
+        [join(root, "scripts", "agents", "pr-queue.mjs"), "--json"],
+        root
+      );
+      const shared = JSON.parse(out).shared;
+      return Array.isArray(shared) ? shared.map(String) : [];
+    },
+    alertIssue: () => {
+      const out = command(
+        spawn,
+        "gh",
+        [
+          "issue",
+          "list",
+          "--repo",
+          REPO,
+          "--state",
+          "open",
+          "--label",
+          "factory-landed",
+          "--limit",
+          "1",
+          "--json",
+          "number",
+          "--jq",
+          ".[0].number // empty",
+        ],
+        root
+      );
+      return ISSUE_NUMBER.test(out) ? Number(out) : null;
+    },
+    recentAlerts: (issue, sinceIso) =>
+      JSON.parse(
+        command(
+          spawn,
+          "gh",
+          [
+            "api",
+            `repos/${REPO}/issues/${issue}/comments?per_page=100&since=${sinceIso}`,
+            "--jq",
+            "[.[].body]",
+          ],
+          root
+        )
+      ).join("\n"),
+    comment: (issue, body) =>
+      command(
+        spawn,
+        "gh",
+        ["issue", "comment", String(issue), "--repo", REPO, "--body-file", "-"],
+        root,
+        body
+      ),
     // The only merge path is land.mjs: it re-runs the review gate, waits for
     // required checks, enqueues into the merge queue and pins the exact head.
     merge: (number, head) => {
@@ -1497,6 +1556,46 @@ function readQueueCaches(root, options, number) {
   return { conflictPath, advisoryCachePath, advisoryReviewCache, settledFile };
 }
 
+const SHARED_ALERT_HOURS = 24;
+const SHARED_ALERT_MARK = "Shared CI failure:";
+
+/**
+ * Alerts the owner's phone (a comment on the open factory-landed issue) when a
+ * check fails on 3+ open PRs at once: one cause, so one person should look,
+ * not each PR's author (image scan, 18 Dec 2026: "Enforce image vulnerability
+ * policy" failed every web PR and nobody was told). One alert per check name
+ * per 24 hours. Returns the names alerted. Never throws: an alert that cannot
+ * be sent is logged and the worker's exit code is unchanged.
+ */
+export function alertSharedFailures(api, log = console.log, now = Date.now()) {
+  try {
+    if (typeof api.sharedFailures !== "function") return [];
+    const shared = api.sharedFailures();
+    if (shared.length === 0) return [];
+    const issue = api.alertIssue();
+    if (!issue) {
+      log(
+        `No open factory-landed issue, so no phone alert for shared failures: ${shared.join(", ")}`
+      );
+      return [];
+    }
+    const since = new Date(now - SHARED_ALERT_HOURS * 3_600_000).toISOString();
+    const recent = api.recentAlerts(issue, since);
+    const fresh = shared.filter(
+      (name) => !recent.includes(`${SHARED_ALERT_MARK} ${name}`)
+    );
+    for (const name of fresh)
+      api.comment(
+        issue,
+        `${SHARED_ALERT_MARK} ${name}\n\nThis check is failing on 3 or more open pull requests, so it is probably one cause and not each PR's change. See \`node scripts/agents/pr-queue.mjs\`.`
+      );
+    return fresh;
+  } catch (error) {
+    log(`Shared-failure alert failed: ${error.message}`);
+    return [];
+  }
+}
+
 export function run(argv, root = ROOT, api = services(root)) {
   const { values, number } = parseWorkerOptions(argv);
   const options = {
@@ -1562,6 +1661,7 @@ export function run(argv, root = ROOT, api = services(root)) {
     );
     if (conflictPath)
       writeBranchSyncConflicts(conflictPath, branchSyncConflicts);
+    if (!options.dryRun && number === undefined) alertSharedFailures(api);
     return errors > 0 ? 1 : 0;
   } finally {
     release();

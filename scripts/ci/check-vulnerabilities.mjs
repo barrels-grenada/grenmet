@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -132,6 +133,74 @@ export function evaluate(report, policy, scope, now = new Date()) {
   }
   return { reported, blocked, excepted };
 }
+const FIX_BRANCH = "agent/image-patch-";
+
+/**
+ * A blocked scan on a pull request is the author's problem only when the PR
+ * changes the image's Dockerfile. Otherwise the finding is in the base image
+ * (an OS package CVE published after the last build) and every PR fails it
+ * until the daily image scan's fix PR lands (18 Dec 2026). Returns the line to
+ * print, or "" when nothing useful is known.
+ *   files: file names of the PR's diff, or null when unknown.
+ *   fixPrUrl: the open agent/image-patch-* PR, or "" when there is none.
+ */
+export function baseImageNote(scope, files, fixPrUrl) {
+  const dockerfile = String(scope).split("#")[0];
+  if (!Array.isArray(files) || files.includes(dockerfile)) return "";
+  const fix = fixPrUrl
+    ? `the open fix PR is ${fixPrUrl}; it lands, then merge dev into your branch`
+    : `no open ${FIX_BRANCH}* PR yet: run the Daily image scan workflow (gh workflow run image-scan-daily.yml) to open one`;
+  return `base-image finding, not your change: this PR does not touch ${dockerfile}; ${fix}.`;
+}
+
+function gh(args) {
+  const r = spawnSync("gh", args, { encoding: "utf8", timeout: 30_000 });
+  return r.status === 0 ? r.stdout : null;
+}
+
+/** Reads the PR diff and the open fix PR from GitHub; every failure is "unknown". */
+function lookupNote(scope, env = process.env, read = gh) {
+  const repo = env.GITHUB_REPOSITORY;
+  if (!(repo && env.GH_TOKEN)) return "";
+  let number = null;
+  if (env.GITHUB_EVENT_NAME === "pull_request" && env.GITHUB_EVENT_PATH) {
+    try {
+      number = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8"))
+        ?.pull_request?.number;
+    } catch {
+      return "";
+    }
+  }
+  if (!Number.isSafeInteger(number)) return "";
+  const listed = read([
+    "api",
+    "--paginate",
+    `repos/${repo}/pulls/${number}/files?per_page=100`,
+    "--jq",
+    ".[].filename",
+  ]);
+  if (listed === null) return "";
+  const open = read([
+    "pr",
+    "list",
+    "--repo",
+    repo,
+    "--state",
+    "open",
+    "--base",
+    "dev",
+    "--json",
+    "url,headRefName",
+    "--jq",
+    `[.[] | select(.headRefName | startswith("${FIX_BRANCH}"))][0].url // ""`,
+  ]);
+  return baseImageNote(
+    scope,
+    listed.split("\n").filter(Boolean),
+    (open ?? "").trim()
+  );
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const [
@@ -145,7 +214,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       scope
     );
     console.log(JSON.stringify(result, null, 2));
-    if (result.blocked.length) process.exitCode = 1;
+    if (result.blocked.length) {
+      process.exitCode = 1;
+      const note = lookupNote(scope);
+      if (note) console.error(note);
+    }
   } catch (error) {
     console.error(`Vulnerability gate failed: ${error.message}`);
     process.exitCode = 1;

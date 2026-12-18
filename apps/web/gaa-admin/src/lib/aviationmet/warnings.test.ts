@@ -230,6 +230,19 @@ describe("second-person rules and status", () => {
     expect(issueRule(checked, "alice", NOW).allowed).toBe(true);
   });
 
+  it("lets the author check but not issue their own check while the database rule stands (setting off)", () => {
+    const draft = warning({});
+    expect(checkRule(draft, "alice", NOW, false).allowed).toBe(true);
+    expect(issueRule(draft, "alice", NOW, false).reason).toBe(
+      "Check it first."
+    );
+    const checked = warning({ checked_by: "bob", status: "checked" });
+    const own = issueRule(checked, "bob", NOW, false);
+    expect(own.allowed).toBe(false);
+    expect(own.reason).toContain("not available yet");
+    expect(issueRule(checked, "carol", NOW, false).allowed).toBe(true);
+  });
+
   it("reads an issued warning past its end as Expired and counts down", () => {
     const issued = warning({ status: "issued" });
     expect(statusLabel(issued, NOW)).toBe("In force");

@@ -240,3 +240,4 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
 
 Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-account-workers.yml`; Docker `web-account` stays the live service until the owner cuts the domain over. Workers observability stays off: an invitation token travels in `/signin?returnTo=`. Runbook: `docs/operations/account-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`; true on workerd's user agent or `BARRELS_RUNTIME=workers`); server code must not use Node APIs workerd lacks.
 
+- Theme: follows the device (light or dark by `prefers-color-scheme`); check both light and dark before you finish (#2506).

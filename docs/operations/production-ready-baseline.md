@@ -6,7 +6,7 @@ Not to be confused with [production-baseline.md](production-baseline.md) (databa
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-15  
 
-Scores every Horizon 1 and maintain app against the 12-point production-ready checklist of Sprint 2 (#2872). Re-score by editing the table and the date; the day-to-day tracker is #2872.
+Scores every Horizon 1 and maintain app against the 12-point production-ready checklist of Sprint 2 (#2872). Re-score by editing the table and the date; #2872 is the closed Sprint 2 record of the baseline. The gaps that remain are tracked in their own issues (#2348 CSP enforcement, #2910 per-app briefs, signers, pilots and access review, #2912 content refresh); the sprint tracking issue in [scrum](../scrum.md) holds the current goal.
 
 Key: **Y** pass, **N** missing, **P** partial, **-** does not apply. Cells marked `*` changed between the 7 Dec and 14 Dec scores.
 

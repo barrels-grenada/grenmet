@@ -82,3 +82,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 <!-- END:nextjs-agent-rules -->
 
 Host cookies (#3133): the Google `google_binding`, `google_challenge`, `google_return` and the reset `auth_reset_return` cookies are `__Host-` in production through `lib/host-cookie.ts` (bare name on http dev). Never read a bare Google cookie: a sibling subdomain could plant it.
+- Theme: follows the device (light or dark by `prefers-color-scheme`); check both light and dark before you finish (#2506).

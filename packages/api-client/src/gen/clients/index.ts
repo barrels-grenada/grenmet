@@ -157,6 +157,7 @@ export { aviationmetDiscardTaf } from "./aviationmetDiscardTaf.js";
 export { aviationmetDiscardWarning } from "./aviationmetDiscardWarning.js";
 export { aviationmetGetBriefing } from "./aviationmetGetBriefing.js";
 export { aviationmetGetMyAccess } from "./aviationmetGetMyAccess.js";
+export { aviationmetGetSettings } from "./aviationmetGetSettings.js";
 export { aviationmetGetSigmetCoordination } from "./aviationmetGetSigmetCoordination.js";
 export { aviationmetGetTaf } from "./aviationmetGetTaf.js";
 export { aviationmetGetWarning } from "./aviationmetGetWarning.js";
@@ -168,6 +169,7 @@ export { aviationmetListSigmetCoordination } from "./aviationmetListSigmetCoordi
 export { aviationmetListTafs } from "./aviationmetListTafs.js";
 export { aviationmetListWarnings } from "./aviationmetListWarnings.js";
 export { aviationmetNextTafWindow } from "./aviationmetNextTafWindow.js";
+export { aviationmetUpdateSettings } from "./aviationmetUpdateSettings.js";
 export { aviationmetUpdateTaf } from "./aviationmetUpdateTaf.js";
 export { aviationmetUpdateWarning } from "./aviationmetUpdateWarning.js";
 export { billingCreateAppSubscriptionCheckout } from "./billingCreateAppSubscriptionCheckout.js";

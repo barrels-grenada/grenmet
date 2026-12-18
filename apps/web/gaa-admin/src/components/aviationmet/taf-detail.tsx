@@ -36,6 +36,7 @@ import {
   validateReason,
 } from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
+import { useSecondPerson } from "./use-second-person";
 import { who } from "./warning-detail";
 
 interface Headers {
@@ -163,11 +164,12 @@ function ReviewControls({
   options: Options;
   taf: TafPublic;
 }) {
+  const secondPerson = useSecondPerson(headers["X-Barrels-Organisation"]);
   const check = useAviationmetCheckTaf();
   const issue = useAviationmetIssueTaf();
   const discard = useAviationmetDiscardTaf();
-  const checkState = checkRule(taf, me, now);
-  const issueState = issueRule(taf, me, now);
+  const checkState = checkRule(taf, me, now, secondPerson);
+  const issueState = issueRule(taf, me, now, secondPerson);
   const path = { taf_id: taf.id };
   const working = check.isPending || issue.isPending || discard.isPending;
   const mine = canEditDraft(taf, me);

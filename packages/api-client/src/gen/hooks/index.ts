@@ -836,6 +836,12 @@ export {
   aviationmetGetMyAccessQueryOptions,
   useAviationmetGetMyAccess,
 } from "./useAviationmetGetMyAccess.js";
+export type { AviationmetGetSettingsQueryKey } from "./useAviationmetGetSettings.js";
+export {
+  aviationmetGetSettingsQueryKey,
+  aviationmetGetSettingsQueryOptions,
+  useAviationmetGetSettings,
+} from "./useAviationmetGetSettings.js";
 export type { AviationmetGetSigmetCoordinationQueryKey } from "./useAviationmetGetSigmetCoordination.js";
 export {
   aviationmetGetSigmetCoordinationQueryKey,
@@ -900,6 +906,11 @@ export {
   aviationmetNextTafWindowQueryOptions,
   useAviationmetNextTafWindow,
 } from "./useAviationmetNextTafWindow.js";
+export {
+  aviationmetUpdateSettingsMutationKey,
+  aviationmetUpdateSettingsMutationOptions,
+  useAviationmetUpdateSettings,
+} from "./useAviationmetUpdateSettings.js";
 export {
   aviationmetUpdateTafMutationKey,
   aviationmetUpdateTafMutationOptions,

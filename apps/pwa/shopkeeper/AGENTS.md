@@ -117,3 +117,4 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
 - Tests: `pnpm --filter @barrelsgd/pwa-shopkeeper test`. Type check:
   `pnpm --filter @barrelsgd/pwa-shopkeeper type-check`. Dev: `pnpm dev:pwa:shopkeeper`
   (host only).
+- Theme: follows the device (light or dark by `prefers-color-scheme`); check both light and dark before you finish (#2506).

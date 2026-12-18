@@ -16,7 +16,7 @@ class WarningConflictError(AppException):
 
 
 class SecondPersonError(AppException):
-    """The check or issue would break the two-person rule (403)."""
+    """The check or issue would break the two-person rule, when the organisation turns it on (403)."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message, status.HTTP_403_FORBIDDEN)

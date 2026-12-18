@@ -137,6 +137,11 @@ export const NAV_SECTIONS: NavSection[] = [
             "/alerts/tsunami",
             "Threat levels, natural signs and what to do"
           ),
+          link(
+            "Earthquakes & natural events",
+            "/alerts/natural-hazards",
+            "Earthquakes, volcanoes and space weather from USGS, NASA and NOAA"
+          ),
         ],
       },
       {

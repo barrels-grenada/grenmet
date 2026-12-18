@@ -470,14 +470,20 @@ async def test_a_second_run_resumes_the_mail_pass_from_the_cursor(
     )
 
     assert first.mail_complete is False
-    assert first.mail_cursor == (org, first_email)
+    assert first.mail_cursor is not None
+    assert first.mail_cursor[0] == org
+    assert first_email not in first.mail_cursor[1]
+    assert last_email not in first.mail_cursor[1]
     assert "mail_cursor" not in first.as_dict()
-    done = await db_async.get(OutboundEmail, first_id)
-    assert done is not None
-    assert done.to_email != first_email
-    pending = await db_async.get(OutboundEmail, last_id)
-    assert pending is not None
-    assert pending.to_email == last_email
+    # Pages are keyed by row id, so which row is first is not fixed: exactly one is done.
+    db_async.expire_all()
+    done_ids = []
+    for row_id, address in ((first_id, first_email), (last_id, last_email)):
+        row = await db_async.get(OutboundEmail, row_id)
+        assert row is not None
+        if row.to_email != address:
+            done_ids.append(row_id)
+    assert len(done_ids) == 1
 
     second = await erasure_backfill.backfill_erased_copies(
         db_async, mail_batch_size=1, mail_cursor=first.mail_cursor
@@ -486,9 +492,10 @@ async def test_a_second_run_resumes_the_mail_pass_from_the_cursor(
     assert second.mail_complete is True
     assert second.mail_addresses == 1
     db_async.expire_all()
-    pending = await db_async.get(OutboundEmail, last_id)
-    assert pending is not None
-    assert pending.to_email != last_email
+    for row_id, address in ((first_id, first_email), (last_id, last_email)):
+        row = await db_async.get(OutboundEmail, row_id)
+        assert row is not None
+        assert row.to_email != address
 
 
 async def test_a_run_to_the_end_of_the_mail_log_is_complete(
@@ -623,6 +630,11 @@ async def test_no_log_or_job_result_carries_the_mail_cursor_or_an_address(
     assert first["mail_complete"] is False
     assert "mail_cursor" not in first
     assert redis.store  # the resume point is kept, but not in the result or logs
+    assert not [
+        v
+        for v in redis.store.values()
+        if any(f in v for f in (first_email, last_email, token))
+    ]
 
     texts = [str(first)]
     for record in caplog.records:

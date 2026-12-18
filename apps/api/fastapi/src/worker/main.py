@@ -403,8 +403,8 @@ async def backfill_erased_contact_copies(ctx: dict[str, Any]) -> dict[str, Any]:
     """One-off (enqueued by hand, not a cron): apply erasure's clearing rules to contacts
     erased before they existed (#2028). Idempotent; counts per table are the result.
     The mail pass stops at a deadline: enqueue the job again until ``mail_complete`` is
-    true. Its resume point holds a recipient address, so it lives in Redis, never in the
-    logs or the job result. See src/contacts/erasure_backfill.py."""
+    true. Its resume point (organisation, mail row id) holds no address; it lives in Redis, not
+    in the logs or the job result. See src/contacts/erasure_backfill.py."""
     import json
 
     from src.contacts import erasure_backfill

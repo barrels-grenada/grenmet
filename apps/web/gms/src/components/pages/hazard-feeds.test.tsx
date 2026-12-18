@@ -156,9 +156,7 @@ describe("EarthquakeList", () => {
       "https://earthquake.usgs.gov/earthquakes/eventpage/us1"
     );
     expect(link?.getAttribute("rel")).toContain("noopener");
-    expect(screen.getAllByText(RX_2).length).toBeGreaterThan(
-      0
-    );
+    expect(screen.getAllByText(RX_2).length).toBeGreaterThan(0);
     expect(screen.getAllByText(RX_3).length).toBeGreaterThan(0);
     expect(screen.getAllByText(RX_4).length).toBeGreaterThan(0);
   });
@@ -169,9 +167,7 @@ describe("EarthquakeList", () => {
       data: quakes({ events: [] }),
     });
     render(await EarthquakeList());
-    expect(screen.getByRole("status").textContent).toMatch(
-      RX_5
-    );
+    expect(screen.getByRole("status").textContent).toMatch(RX_5);
     expect(screen.queryByRole("table")).toBeNull();
   });
 
@@ -199,9 +195,7 @@ describe("NaturalEventList", () => {
     expect(naturalEventRows(natural().events)[0]?.[4]).toBe("Open");
     expect(screen.getAllByText("Kick 'em Jenny").length).toBeGreaterThan(0);
     expect(
-      screen
-        .getAllByRole("link", { name: RX_8 })[0]
-        ?.getAttribute("href")
+      screen.getAllByRole("link", { name: RX_8 })[0]?.getAttribute("href")
     ).toBe("https://eonet.gsfc.nasa.gov/api/v3/events/EONET_1");
     expect(screen.getAllByText(RX_3).length).toBeGreaterThan(0);
   });

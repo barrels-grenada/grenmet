@@ -3,10 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AccountPage } from "@/components/account-page";
 import { errorBoxClass, textLinkClass } from "@/components/form-styles";
-import {
-  type VenueCode,
-  VenueCodeDisplay,
-} from "@/components/org-rewards/venue-code-display";
+import type { VenueCode } from "@/components/org-rewards/venue-code-display";
+import { VenueCodeDisplay } from "@/components/org-rewards/venue-code-display";
 import { listMyOrganisations } from "@/lib/account-organisations";
 import { getVenueQrToken, listVenues } from "@/lib/org-rewards";
 import { classifyFailure, FAILURE_TEXT } from "@/lib/org-rewards-errors";

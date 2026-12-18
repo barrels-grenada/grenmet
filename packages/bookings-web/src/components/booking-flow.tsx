@@ -4,31 +4,23 @@ import type {
   BookingPublicService,
   BookingStorefront,
 } from "@barrelsgd/api-client";
-import {
-  type ComponentType,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import type { ComponentType, ReactNode, RefObject } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addOnTotals,
   amountDueForSelection,
   selectionKey,
 } from "../lib/add-ons";
+import type { SavedDetails } from "../lib/booking-details-store";
 import {
   clearBookingDetails,
   readBookingDetails,
-  type SavedDetails,
   saveBookingDetails,
 } from "../lib/booking-details-store";
+import type { Failure, Outcome } from "../lib/booking-errors";
 import {
   ADD_ONS_GONE_MESSAGE,
   ADD_ONS_TIMES_MESSAGE,
-  type Failure,
-  type Outcome,
   tellsToContact,
 } from "../lib/booking-errors";
 import {
@@ -36,10 +28,8 @@ import {
   businessDepositOf,
   lateFeeLine,
 } from "../lib/booking-extras";
+import type { BookingFields, FieldErrors, FieldKey } from "../lib/booking-form";
 import {
-  type BookingFields,
-  type FieldErrors,
-  type FieldKey,
   fingerprint,
   sameEmail,
   stillWrong,
@@ -60,11 +50,8 @@ import {
   payLaterLine,
   payNowLine,
 } from "../lib/booking-payment";
-import {
-  type BookingRulesInput,
-  cancellationPolicyLine,
-  holdEndsLine,
-} from "../lib/booking-policy";
+import type { BookingRulesInput } from "../lib/booking-policy";
+import { cancellationPolicyLine, holdEndsLine } from "../lib/booking-policy";
 import type {
   Booked,
   BookingFlowActions,
@@ -92,11 +79,8 @@ import { ServiceList } from "./service-list";
 import { SlotPicker } from "./slot-picker";
 import { Turnstile } from "./turnstile";
 import { useAddOns } from "./use-add-ons";
-import {
-  type BookingStep,
-  onPhone,
-  useBookingSteps,
-} from "./use-booking-steps";
+import type { BookingStep } from "./use-booking-steps";
+import { onPhone, useBookingSteps } from "./use-booking-steps";
 import {
   CODE_LENGTH,
   TOKEN_LOADING_MESSAGE,

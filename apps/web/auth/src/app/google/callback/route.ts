@@ -1,12 +1,10 @@
 import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
-import { type NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
-import {
-  classifyGoogleFailure,
-  failureForOutcome,
-  type GoogleSignInFailure,
-} from "@/lib/google-failure";
+import type { GoogleSignInFailure } from "@/lib/google-failure";
+import { classifyGoogleFailure, failureForOutcome } from "@/lib/google-failure";
 import { hostCookieDeletion, hostCookieName } from "@/lib/host-cookie";
 import {
   googleComplete,

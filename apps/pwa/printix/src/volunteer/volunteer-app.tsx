@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { browserLocalStorage } from "@/organiser/session";
 import { ALERT, BUTTON_SECONDARY, NOTE, PAGE } from "@/organiser/styles";
 import { deviceId, forgetInvite, takeInvite } from "@/volunteer/invite";
-import { openVolunteer, type VolunteerProblem } from "@/volunteer/open-api";
+import type { VolunteerProblem } from "@/volunteer/open-api";
+import { openVolunteer } from "@/volunteer/open-api";
 
 type Phase =
   | { readonly kind: "no-link" }

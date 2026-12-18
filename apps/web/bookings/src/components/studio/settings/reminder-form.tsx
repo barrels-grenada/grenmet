@@ -12,7 +12,8 @@ import {
   REMINDER_LEAD_CHOICES,
   REMINDER_LEAD_DEFAULT,
 } from "@/lib/reminder-lead";
-import { IDLE, type ProfileState } from "@/lib/studio-action-state";
+import type { ProfileState } from "@/lib/studio-action-state";
+import { IDLE } from "@/lib/studio-action-state";
 import { useHydrated } from "@/lib/use-hydrated";
 import {
   keepTyped,

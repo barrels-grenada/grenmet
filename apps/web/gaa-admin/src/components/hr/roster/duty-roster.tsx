@@ -1,12 +1,14 @@
 "use client";
 
+import type {
+  RosterAssignmentInput,
+  RosterPeriodStatus,
+  RosterRuleWarningsErrorPublic,
+} from "@barrelsgd/api-client";
 import {
   hrCheckPeriodRulesQueryKey,
   hrGetPeriodQueryKey,
   hrListPeriodsQueryKey,
-  type RosterAssignmentInput,
-  type RosterPeriodStatus,
-  type RosterRuleWarningsErrorPublic,
   rosterPeriodStatus,
   useHrBulkAssignments,
   useHrCreatePeriod,

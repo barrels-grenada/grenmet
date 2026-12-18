@@ -9,12 +9,8 @@ import {
   finishLogoUploadAction,
   startLogoUploadAction,
 } from "@/app/studio/[orgSlug]/settings/actions";
-import {
-  type BrandColourCheck,
-  checkBrandColour,
-  MIN_CONTRAST,
-  NAVY,
-} from "@/lib/brand-colour";
+import type { BrandColourCheck } from "@/lib/brand-colour";
+import { checkBrandColour, MIN_CONTRAST, NAVY } from "@/lib/brand-colour";
 import {
   LOGO_ACCEPT,
   LOGO_MAX_LABEL,

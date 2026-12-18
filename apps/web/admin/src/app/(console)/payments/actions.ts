@@ -3,11 +3,8 @@
 import { isAuthApiError } from "@barrelsgd/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import {
-  type PaymentNoticeCode,
-  parsePayout,
-  paymentNoticeForStatus,
-} from "@/lib/payment-form";
+import type { PaymentNoticeCode } from "@/lib/payment-form";
+import { parsePayout, paymentNoticeForStatus } from "@/lib/payment-form";
 import { createPayout } from "@/lib/payments-api";
 import { clearPayoutDraft, savePayoutDraft } from "@/lib/payout-draft";
 import { reportError } from "@/lib/report-error";

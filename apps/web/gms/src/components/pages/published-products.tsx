@@ -1,8 +1,5 @@
-import {
-  isForecastKind,
-  type ProductKind,
-  productTitle,
-} from "@barrelsgd/gms/products";
+import type { ProductKind } from "@barrelsgd/gms/products";
+import { isForecastKind, productTitle } from "@barrelsgd/gms/products";
 import Link from "next/link";
 import { FreshnessNotice } from "@/components/freshness-notice";
 import { ImportedWatch } from "@/components/pages/imported-watch";

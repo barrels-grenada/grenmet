@@ -1,6 +1,6 @@
 import "server-only";
+import type { CapAlertPublicView } from "@barrelsgd/api-client";
 import {
-  type CapAlertPublicView,
   capAlertListPublicViewSchema,
   capAlertPublicViewSchema,
   publicWarningsSchema,

@@ -1,4 +1,5 @@
-import { APIError, type CollectionBeforeChangeHook, type Field } from "payload";
+import type { CollectionBeforeChangeHook, Field } from "payload";
+import { APIError } from "payload";
 import { canPublish } from "../access";
 import { getEnv } from "../env";
 import { editorialLinksSchema } from "../lib/editorial-links";

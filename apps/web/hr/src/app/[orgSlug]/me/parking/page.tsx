@@ -9,11 +9,8 @@ import {
 } from "@/components/organisation-page";
 import { loadMyParking, PARKING_PAGE_SIZE } from "@/lib/hr-my-parking";
 import { codeLabel, formatRecordDate } from "@/lib/my-record-format";
-import {
-  type ExpiryState,
-  expiryState,
-  grenadaToday,
-} from "@/lib/parking-expiry";
+import type { ExpiryState } from "@/lib/parking-expiry";
+import { expiryState, grenadaToday } from "@/lib/parking-expiry";
 
 export const metadata: Metadata = {
   title: "My parking",

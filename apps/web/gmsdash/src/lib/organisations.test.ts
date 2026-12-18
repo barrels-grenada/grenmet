@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { OrganisationStanding } from "@/lib/organisations";
 import {
   canRequestAccess,
   chooseOrganisation,
   firstParam,
-  type OrganisationStanding,
 } from "@/lib/organisations";
 
 const org = (

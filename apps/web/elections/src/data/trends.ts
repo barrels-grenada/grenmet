@@ -1,4 +1,5 @@
-import { type Data, eventNational, eventResult } from "@/data/events";
+import type { Data } from "@/data/events";
+import { eventNational, eventResult } from "@/data/events";
 import { metricEvidence } from "@/data/evidence";
 import {
   CODES,

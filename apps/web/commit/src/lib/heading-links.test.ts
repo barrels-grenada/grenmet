@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { allPosts } from "../../.content-collections/generated";
-import { type HastNode, rehypeHeadingLinks, slugify } from "./heading-links";
+import type { HastNode } from "./heading-links";
+import { rehypeHeadingLinks, slugify } from "./heading-links";
 
 const text = (value: string): HastNode => ({ type: "text", value });
 const h3 = (...children: HastNode[]): HastNode => ({

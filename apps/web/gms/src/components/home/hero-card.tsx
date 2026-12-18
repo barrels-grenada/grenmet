@@ -3,8 +3,8 @@ import { FreshnessNotice } from "@/components/freshness-notice";
 import { TabLink } from "@/components/home/hero-selection";
 import { Measure, Temperature } from "@/components/measure";
 import { clock12 } from "@/lib/clock";
+import type { CurrentConditions } from "@/lib/current-conditions";
 import {
-  type CurrentConditions,
   isOtherGrenadaDay,
   localDay,
   localTime,
@@ -14,10 +14,8 @@ import type { Condition, ForecastDayData } from "@/lib/forecast-data";
 import { isStale, staleAgeWords, validityNote } from "@/lib/freshness";
 import { isIssued, rainChance } from "@/lib/hero-readings";
 import type { Measure as MeasureValue } from "@/lib/units";
-import {
-  WEATHER_CONDITION_LABEL,
-  type WeatherCondition,
-} from "@/lib/weather-icons";
+import type { WeatherCondition } from "@/lib/weather-icons";
+import { WEATHER_CONDITION_LABEL } from "@/lib/weather-icons";
 
 const byLabel = (tiles: Condition[], label: RegExp) =>
   tiles.find((tile) => label.test(tile.label));

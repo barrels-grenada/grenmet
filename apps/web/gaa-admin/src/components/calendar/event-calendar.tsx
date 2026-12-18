@@ -1,7 +1,7 @@
 "use client";
 
+import type { CalendarEventPublic } from "@barrelsgd/api-client";
 import {
-  type CalendarEventPublic,
   useHrListAssignments,
   useHrListCalendarEvents,
   useHrListHolidays,
@@ -38,9 +38,9 @@ import {
   XIcon,
 } from "lucide-react";
 import * as React from "react";
+import type { CalendarView } from "@/components/calendar/calendar-sources";
 import {
   CALENDAR_VIEWS,
-  type CalendarView,
   needsEvents,
   needsRoster,
   rosterScope,

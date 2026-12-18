@@ -1,6 +1,7 @@
 import type { Route } from "next";
 import Link from "next/link";
-import { type EndedWarning, warningHref } from "@/lib/warning-detail";
+import type { EndedWarning } from "@/lib/warning-detail";
+import { warningHref } from "@/lib/warning-detail";
 
 /**
  * The explicit all-clear: warnings that ended in the last 24 hours, in the

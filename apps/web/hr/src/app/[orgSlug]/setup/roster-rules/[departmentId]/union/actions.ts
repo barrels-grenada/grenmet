@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { loadSetupDepartments } from "@/lib/hr-setup";
+import type { WorkerTypeChoice } from "@/lib/hr-setup-union-coverage";
 import {
   loadUnionCoverage,
   saveUnionCoverage,
-  type WorkerTypeChoice,
 } from "@/lib/hr-setup-union-coverage";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { requireSession } from "@/lib/session";

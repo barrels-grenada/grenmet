@@ -2,19 +2,16 @@
  * Everything the Results atlas draws, in one compact payload served as a
  * static file and loaded in the browser.
  */
+import type { Data } from "@/data/events";
 import {
-  type Data,
   eventDivisions,
   eventNational,
   eventResult,
   eventSource,
   turnoutNote,
 } from "@/data/events";
-import {
-  type EvidenceMetric,
-  type MetricEvidence,
-  metricEvidence,
-} from "@/data/evidence";
+import type { EvidenceMetric, MetricEvidence } from "@/data/evidence";
+import { metricEvidence } from "@/data/evidence";
 import { CODES, EVENTS, getEvent, prevGeneral } from "@/data/model";
 import type {
   CandidateRow,

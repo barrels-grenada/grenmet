@@ -2,10 +2,8 @@ import { buttonVariants } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import type { Metadata } from "next";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
-import {
-  type GoogleSignInFailure,
-  parseGoogleFailure,
-} from "@/lib/google-failure";
+import type { GoogleSignInFailure } from "@/lib/google-failure";
+import { parseGoogleFailure } from "@/lib/google-failure";
 
 export const metadata: Metadata = {
   title: "Google sign-in — Barrels account",

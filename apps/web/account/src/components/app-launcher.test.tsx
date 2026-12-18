@@ -1,10 +1,10 @@
 // The launcher lives in @barrelsgd/ui. Its tests run here because this app
 // already has the jsdom and Testing Library setup; packages/ui has neither.
 import { AppLauncher } from "@barrelsgd/ui/components/app-launcher";
+import type { LauncherUrls } from "@barrelsgd/ui/lib/app-launcher";
 import {
   buildLauncherGroups,
   fallbackLauncherGroups,
-  type LauncherUrls,
 } from "@barrelsgd/ui/lib/app-launcher";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";

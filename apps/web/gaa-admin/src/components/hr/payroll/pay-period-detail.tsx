@@ -1,10 +1,12 @@
 "use client";
 
+import type {
+  PayItemTotal,
+  PayLinePublic,
+  PayPeriodDetail as PayPeriodDetailData,
+  PayRunKind,
+} from "@barrelsgd/api-client";
 import {
-  type PayItemTotal,
-  type PayLinePublic,
-  type PayPeriodDetail as PayPeriodDetailData,
-  type PayRunKind,
   useHrApprovePayPeriod,
   useHrClosePayPeriod,
   useHrComputePayPeriod,

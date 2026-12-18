@@ -15,11 +15,8 @@ import {
 } from "@barrelsgd/theme/lib/layout-utils";
 import { PREFERENCE_DEFAULTS } from "@barrelsgd/theme/lib/preferences-config";
 import { persistPreference } from "@barrelsgd/theme/lib/preferences-storage";
-import {
-  THEME_PRESET_OPTIONS,
-  type ThemeMode,
-  type ThemePreset,
-} from "@barrelsgd/theme/lib/theme";
+import type { ThemeMode, ThemePreset } from "@barrelsgd/theme/lib/theme";
+import { THEME_PRESET_OPTIONS } from "@barrelsgd/theme/lib/theme";
 import { applyThemePreset } from "@barrelsgd/theme/lib/theme-utils";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Label } from "@barrelsgd/ui/components/ui/label";

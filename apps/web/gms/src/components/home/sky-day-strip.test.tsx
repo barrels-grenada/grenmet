@@ -1,12 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { HeroSelectionProvider } from "@/components/home/hero-selection";
+import type { StripDay } from "@/components/home/sky-day-strip";
 import {
   iconY,
   isTonight,
   lineSegments,
   SkyDayStrip,
-  type StripDay,
 } from "@/components/home/sky-day-strip";
 
 const FRIDAY = /Fri/u;

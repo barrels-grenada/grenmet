@@ -12,7 +12,8 @@ import { SELECT_CLASS, SetupMessage } from "@/components/setup-field";
 import { FORM_LEAVE_TYPES } from "@/lib/leave-request-state";
 import { codeLabel } from "@/lib/my-record-format";
 import { EMPLOYMENT_TYPES } from "@/lib/setup-form-parse";
-import { SETUP_FORM_IDLE, type SetupFormState } from "@/lib/setup-form-state";
+import type { SetupFormState } from "@/lib/setup-form-state";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
 function DateField({
   id,

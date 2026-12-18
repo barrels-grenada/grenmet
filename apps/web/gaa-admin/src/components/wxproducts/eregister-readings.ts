@@ -3,14 +3,13 @@
 // "0153"). Display only: the API validates and decodes authoritatively.
 // A reading is "" while the cell is empty and null when the code is not valid.
 
+import type { Computed, StationSettings } from "./eregister-derived";
 import {
-  type Computed,
   humidityFromValues,
   hundredsOfFeet,
   layerHeightMetres,
   qfe,
   qnh,
-  type StationSettings,
   saturationVapourPressure,
 } from "./eregister-derived";
 

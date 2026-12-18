@@ -1,5 +1,6 @@
 import { buttonVariants } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
+import type { LucideIcon } from "lucide-react";
 import {
   CalendarDays,
   CalendarPlus2,
@@ -7,7 +8,6 @@ import {
   Landmark,
   LayoutDashboard,
   LifeBuoy,
-  type LucideIcon,
   ReceiptText,
   ScanLine,
   Settings2,
@@ -16,12 +16,12 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import {
-  type DashNavItem,
-  type DashSection,
-  initialsOf,
-  type ShellEvent,
+import type {
+  DashNavItem,
+  DashSection,
+  ShellEvent,
 } from "@/lib/dash-navigation";
+import { initialsOf } from "@/lib/dash-navigation";
 
 /** Icon per nav section. Kept out of the nav data so that data can cross to Client Components. */
 export const DASH_ICONS: Readonly<Record<DashSection, LucideIcon>> = {

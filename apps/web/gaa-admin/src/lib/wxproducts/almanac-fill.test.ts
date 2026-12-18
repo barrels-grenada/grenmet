@@ -1,5 +1,6 @@
 import type { AstronomyResponse, TidesResponse } from "@barrelsgd/api-client";
-import { type ProductField, productFields } from "@barrelsgd/gms/products";
+import type { ProductField } from "@barrelsgd/gms/products";
+import { productFields } from "@barrelsgd/gms/products";
 import { describe, expect, it } from "vitest";
 import {
   addDays,

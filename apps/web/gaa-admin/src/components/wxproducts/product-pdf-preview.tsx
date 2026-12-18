@@ -1,19 +1,18 @@
 "use client";
+import type { ProductContent } from "@barrelsgd/gms/products";
 import {
   displayProductFields,
   isComposedForecastField,
   isForecastKind,
-  type ProductContent,
   productTitle,
 } from "@barrelsgd/gms/products";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Download } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
+import { useState } from "react";
 import { downloadProductPdfAction } from "@/app/(admin)/wxproducts/product-actions";
-import {
-  ForecastPdfFrame,
-  type PdfPreviewRequest,
-} from "@/components/wxproducts/forecast-pdf-frame";
+import type { PdfPreviewRequest } from "@/components/wxproducts/forecast-pdf-frame";
+import { ForecastPdfFrame } from "@/components/wxproducts/forecast-pdf-frame";
 import { productPdfFilename } from "@/lib/pdf-filename";
 import { productFieldLabel, productFieldValue } from "@/lib/wxproducts/units";
 

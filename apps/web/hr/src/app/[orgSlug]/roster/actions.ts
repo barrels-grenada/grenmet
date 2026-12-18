@@ -3,10 +3,10 @@
 import type { RosterPeriodPublic } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { loadRosterDepartments, loadRosterPeriods } from "@/lib/hr-roster";
+import type { RosterChangeOutcome } from "@/lib/hr-roster-edit";
 import {
   loadRosterPeople,
   moveRosterPeriod,
-  type RosterChangeOutcome,
   saveRosterAssignments,
 } from "@/lib/hr-roster-edit";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";

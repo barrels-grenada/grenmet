@@ -11,11 +11,11 @@ import {
   updateRole,
 } from "@/lib/roles-api";
 import { refusedRoleState, refusedWrite } from "@/lib/roles-errors";
+import type { RoleFormState } from "@/lib/roles-form";
 import {
   isUuid,
   nextRoleState,
   parseRoleFields,
-  type RoleFormState,
   roleNoticeFor,
 } from "@/lib/roles-form";
 import { requireGate } from "@/lib/staff-gate";

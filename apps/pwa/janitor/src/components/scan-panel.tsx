@@ -4,7 +4,8 @@ import { BarcodeCamera } from "@barrelsgd/pwa-kit/components/barcode-camera";
 import { useEffect, useRef, useState } from "react";
 import { SECONDARY_BUTTON } from "@/components/buttons";
 import { labelToken } from "@/lib/label";
-import { type Problem, problemMessage } from "@/lib/problems";
+import type { Problem } from "@/lib/problems";
+import { problemMessage } from "@/lib/problems";
 
 const CAMERA_TEXT = {
   hint: "Hold the area's label inside the frame. The camera is used only to read it.",

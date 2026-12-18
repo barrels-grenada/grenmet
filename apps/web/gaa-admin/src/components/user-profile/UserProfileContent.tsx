@@ -1,9 +1,9 @@
 "use client";
 
+import type { UserProfileUpdateMe } from "@barrelsgd/api-client";
 import {
   hrGetHrProfileMeQueryKey,
   hrGetStaffCardQueryKey,
-  type UserProfileUpdateMe,
   useHrGetHrProfileMe,
   useHrUpdateHrProfileMe,
 } from "@barrelsgd/api-client";

@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
   BookOpen,
@@ -13,7 +14,6 @@ import {
   Gauge,
   House,
   Library,
-  type LucideIcon,
   NotebookPen,
   Package,
   Plane,

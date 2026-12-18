@@ -7,11 +7,11 @@ import { redirect } from "next/navigation";
 import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 import { requireGate } from "@/lib/staff-gate";
+import type { StepUpFormState } from "@/lib/step-up";
 import {
   outcomeForStatus,
   PASSKEY_STEP_UP_ACTION,
   parseStepUpCode,
-  type StepUpFormState,
   stepUpWindowMinutes,
 } from "@/lib/step-up";
 import {

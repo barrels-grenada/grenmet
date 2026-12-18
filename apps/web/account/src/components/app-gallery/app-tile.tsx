@@ -7,11 +7,13 @@ import {
   secondaryButtonClass,
 } from "@/components/form-styles";
 import { StatusBadge } from "@/components/settings-rows";
+import type {
+  GalleryAccountApp,
+  GalleryState,
+  GalleryTile,
+} from "@/lib/app-gallery";
 import {
   describeAccess,
-  type GalleryAccountApp,
-  type GalleryState,
-  type GalleryTile,
   galleryState,
   joinedLine,
   STATE_WORDS,

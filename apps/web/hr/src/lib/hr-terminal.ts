@@ -1,7 +1,13 @@
 import "server-only";
-
+import type {
+  DepartmentMemberPublic,
+  TerminalAttentionOutcome,
+  TerminalPunchesPublic,
+  TerminalReprocessPublic,
+  TerminalUserPublic,
+  TerminalUsersPublic,
+} from "@barrelsgd/api-client";
 import {
-  type DepartmentMemberPublic,
   hrAddTerminalUserBodySchema,
   hrAddTerminalUserStatus201Schema,
   hrListDepartmentMembersStatus200Schema,
@@ -9,11 +15,6 @@ import {
   hrListTerminalUsersStatus200Schema,
   hrReprocessTerminalPunchesBodySchema,
   hrReprocessTerminalPunchesStatus200Schema,
-  type TerminalAttentionOutcome,
-  type TerminalPunchesPublic,
-  type TerminalReprocessPublic,
-  type TerminalUserPublic,
-  type TerminalUsersPublic,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch, authApiFetchResponse } from "@barrelsgd/auth/server";

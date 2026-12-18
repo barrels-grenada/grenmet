@@ -4,7 +4,8 @@ import { cache } from "react";
 import { loadDashboard } from "@/components/hr/dashboard/load-dashboard";
 import { listPublishedProducts } from "@/db/wxproducts/authored-queries";
 import { getImagesByDateAndSynoptic } from "@/db/wxwatch/queries";
-import { type CapPublicAlertList, getLatestActiveAlerts } from "@/lib/cap-api";
+import type { CapPublicAlertList } from "@/lib/cap-api";
+import { getLatestActiveAlerts } from "@/lib/cap-api";
 import { reportError } from "@/lib/report-error";
 import { getTodayUTC } from "@/lib/wxwatch/utils";
 

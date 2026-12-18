@@ -11,7 +11,8 @@ import {
   SetupMessage,
 } from "@/components/setup-field";
 import { SHIFT_CATEGORIES } from "@/lib/setup-form-parse";
-import { SETUP_FORM_IDLE, type SetupFormState } from "@/lib/setup-form-state";
+import type { SetupFormState } from "@/lib/setup-form-state";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
 const CATEGORY_LABEL: Record<(typeof SHIFT_CATEGORIES)[number], string> = {
   HOLIDAY: "Public holiday",

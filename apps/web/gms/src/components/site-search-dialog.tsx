@@ -13,11 +13,8 @@ import { FileTextIcon } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import {
-  buildSearchIndex,
-  type SearchArticle,
-  searchIndex,
-} from "@/lib/search";
+import type { SearchArticle } from "@/lib/search";
+import { buildSearchIndex, searchIndex } from "@/lib/search";
 
 const QUICK_LINKS = [
   "/alerts",

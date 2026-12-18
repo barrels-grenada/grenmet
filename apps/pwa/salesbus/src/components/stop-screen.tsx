@@ -10,12 +10,8 @@ import { formatMoney, moneyText, parseMoney } from "@/lib/money";
 import type { Outcome } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
 import type { ProductChoice } from "@/lib/van-api";
-import {
-  type Built,
-  buildSkipped,
-  buildVisited,
-  type LineEntry,
-} from "@/lib/visit";
+import type { Built, LineEntry } from "@/lib/visit";
+import { buildSkipped, buildVisited } from "@/lib/visit";
 
 interface StopScreenProps {
   readonly label: string;

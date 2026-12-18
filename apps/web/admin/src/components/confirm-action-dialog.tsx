@@ -12,7 +12,8 @@ import {
 } from "@barrelsgd/ui/components/ui/alert-dialog";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
-import { type FormEvent, useState, useTransition } from "react";
+import type { FormEvent } from "react";
+import { useState, useTransition } from "react";
 
 // 44 px touch targets on coarse pointers for every button in the dialog.
 const COARSE_TARGET = "pointer-coarse:min-h-11";

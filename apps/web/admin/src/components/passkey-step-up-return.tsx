@@ -2,11 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { redeemPasskeyStepUpAction } from "@/app/(console)/step-up-actions";
-import {
-  PASSKEY_PENDING_KEY,
-  type StepUpFormState,
-  stepUpMessage,
-} from "@/lib/step-up";
+import type { StepUpFormState } from "@/lib/step-up";
+import { PASSKEY_PENDING_KEY, stepUpMessage } from "@/lib/step-up";
 
 /**
  * Where the auth site sends the person back after a passkey step-up. If this browser

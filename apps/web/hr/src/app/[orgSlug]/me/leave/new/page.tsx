@@ -1,9 +1,7 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
-import {
-  LeaveRequestForm,
-  type SignatureChoice,
-} from "@/components/leave-request-form";
+import type { SignatureChoice } from "@/components/leave-request-form";
+import { LeaveRequestForm } from "@/components/leave-request-form";
 import { NoAccess } from "@/components/no-access";
 import {
   AllOrganisationsLink,
@@ -12,14 +10,13 @@ import {
 } from "@/components/organisation-page";
 import { env } from "@/env";
 import { portalHref } from "@/lib/advanced-links";
-import {
-  type CoApproverLoad,
-  loadCoApproverChoices,
-} from "@/lib/hr-co-approvers";
+import type { CoApproverLoad } from "@/lib/hr-co-approvers";
+import { loadCoApproverChoices } from "@/lib/hr-co-approvers";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { loadMySignature } from "@/lib/hr-my-signature";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { type HrSession, requireSession } from "@/lib/session";
+import type { HrSession } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 
 /** Where the person saves a signature until this app has its own screen. */
 const SIGNATURE_PORTAL_PATH = "/profile?tab=signature";

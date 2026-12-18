@@ -1,9 +1,9 @@
 "use client";
+import type { RoleConfiguration } from "@barrelsgd/api-client";
 import {
   authGetPermissions,
   hrGetRoleConfiguration,
   hrUpdateRoleConfiguration,
-  type RoleConfiguration,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

@@ -2,7 +2,8 @@
 
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
-import { type FormEvent, useState } from "react";
+import type { FormEvent } from "react";
+import { useState } from "react";
 import type { StationSettings } from "./eregister-derived";
 import { PendingSettingsNote, SectionCard } from "./eregister-ui";
 

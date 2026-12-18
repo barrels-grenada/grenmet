@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { PairingStorage } from "@/lib/pairing-store";
 import {
   clearPairingSecret,
   loadPairingSecret,
   PAIRING_STORAGE_KEY,
-  type PairingStorage,
   savePairingSecret,
 } from "@/lib/pairing-store";
 import { ERROR_REPORT_EVENT } from "@/lib/report-error";

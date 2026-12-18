@@ -4,10 +4,8 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
 import { addDepartmentAction } from "@/app/[orgSlug]/setup/departments/actions";
-import {
-  ADD_DEPARTMENT_IDLE,
-  type AddDepartmentState,
-} from "@/lib/add-department-state";
+import type { AddDepartmentState } from "@/lib/add-department-state";
+import { ADD_DEPARTMENT_IDLE } from "@/lib/add-department-state";
 import { DEPARTMENT_NAME_MAX } from "@/lib/setup-sections";
 
 /**

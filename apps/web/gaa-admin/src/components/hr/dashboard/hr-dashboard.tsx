@@ -24,15 +24,14 @@ import { ChevronDown, Plus } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
-import {
-  dashboardData,
-  type MyRequest,
-  type NewRequestItem,
-  newRequestItems,
-  type PersonIn,
-  type PersonOut,
-  type RequestState,
+import type {
+  MyRequest,
+  NewRequestItem,
+  PersonIn,
+  PersonOut,
+  RequestState,
 } from "./dashboard-data";
+import { dashboardData, newRequestItems } from "./dashboard-data";
 
 const requestState: Record<
   RequestState,

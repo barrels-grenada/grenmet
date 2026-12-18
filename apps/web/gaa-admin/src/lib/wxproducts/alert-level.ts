@@ -1,4 +1,5 @@
-import { isBulletin, type ProductKind } from "@barrelsgd/gms/products";
+import type { ProductKind } from "@barrelsgd/gms/products";
+import { isBulletin } from "@barrelsgd/gms/products";
 
 /**
  * GMS alerts are green only (ADR-0051). A draft saved earlier at yellow or

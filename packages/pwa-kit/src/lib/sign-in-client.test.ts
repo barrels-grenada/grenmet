@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
+import type { PendingStorage } from "./sign-in-client";
 import {
   buildContinueUrl,
   createChallenge,
-  type PendingStorage,
   RedeemError,
   readCallback,
   redeemCode,

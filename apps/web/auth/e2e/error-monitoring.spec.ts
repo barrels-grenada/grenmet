@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 // Browser error monitoring loads after the sign-in page is usable (#2718).
 // These run against the page itself and need no API. With the production build

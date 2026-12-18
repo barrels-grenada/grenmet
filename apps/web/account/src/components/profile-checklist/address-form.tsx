@@ -15,11 +15,8 @@ import {
 import Link from "next/link";
 import { useActionState, useId } from "react";
 import { saveAddressAction } from "@/app/profile/actions";
-import {
-  ADDRESS_PURPOSE,
-  type AddressFormState,
-  PARISH_OPTIONS,
-} from "@/lib/profile-form";
+import type { AddressFormState } from "@/lib/profile-form";
+import { ADDRESS_PURPOSE, PARISH_OPTIONS } from "@/lib/profile-form";
 
 interface AddressFormProps {
   /** The stored address, or empty strings. */

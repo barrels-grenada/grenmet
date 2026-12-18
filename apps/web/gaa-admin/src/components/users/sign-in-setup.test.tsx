@@ -1,4 +1,5 @@
-import { configureApiClient, type UserPublic } from "@barrelsgd/api-client";
+import type { UserPublic } from "@barrelsgd/api-client";
+import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   cleanup,

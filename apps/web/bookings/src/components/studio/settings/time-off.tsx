@@ -39,13 +39,10 @@ import {
   saveTimeOffAction,
 } from "@/app/studio/[orgSlug]/settings/actions";
 import { keepValuesOnSubmit } from "@/lib/keep-values";
-import { type ActionState, IDLE } from "@/lib/studio-action-state";
-import {
-  kindLabel,
-  spanLabel,
-  type TimeOffFieldErrors,
-  type TimeOffState,
-} from "@/lib/time-off";
+import type { ActionState } from "@/lib/studio-action-state";
+import { IDLE } from "@/lib/studio-action-state";
+import type { TimeOffFieldErrors, TimeOffState } from "@/lib/time-off";
+import { kindLabel, spanLabel } from "@/lib/time-off";
 import { useHydrated } from "@/lib/use-hydrated";
 import { INPUT, keepTyped, SettingsResult } from "./settings-ui";
 

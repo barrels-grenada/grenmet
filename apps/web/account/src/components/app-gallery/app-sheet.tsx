@@ -1,6 +1,7 @@
 "use client";
 
-import { type MouseEvent, type ReactNode, useRef } from "react";
+import type { MouseEvent, ReactNode } from "react";
+import { useRef } from "react";
 
 interface AppSheetProps {
   /** What the sheet shows: built on the server, forms and all. */

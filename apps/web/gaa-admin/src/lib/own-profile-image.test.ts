@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import type { FetchMyPhoto } from "./own-profile-image";
 import {
-  type FetchMyPhoto,
   ownProfileImageUrl,
   PHOTO_LOOKUP_TIMEOUT_MS,
 } from "./own-profile-image";

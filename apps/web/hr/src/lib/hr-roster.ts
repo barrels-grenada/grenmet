@@ -1,12 +1,13 @@
 import "server-only";
-
+import type {
+  DepartmentPublic,
+  RosterCalendarEntry,
+  RosterPeriodPublic,
+} from "@barrelsgd/api-client";
 import {
-  type DepartmentPublic,
   hrListAssignmentsStatus200Schema,
   hrListDepartmentsStatus200Schema,
   hrListPeriodsStatus200Schema,
-  type RosterCalendarEntry,
-  type RosterPeriodPublic,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";

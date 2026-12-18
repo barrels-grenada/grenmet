@@ -4,7 +4,8 @@ import {
 } from "@barrelsgd/theme/lib/layout";
 import { getPreference } from "@barrelsgd/theme/lib/server-actions";
 import { cookies } from "next/headers";
-import { AdminShellFrame, type AdminShellSlots } from "./admin-shell-frame";
+import type { AdminShellSlots } from "./admin-shell-frame";
+import { AdminShellFrame } from "./admin-shell-frame";
 
 export type { AdminShellSlots } from "./admin-shell-frame";
 export type { AdminBrand, AdminUserSlot } from "./admin-sidebar";

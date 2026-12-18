@@ -13,10 +13,10 @@ import { ProfileVersionDrafter } from "@/components/desk/profile-editor";
 import { getGmsCatalogue, listHazardProfiles } from "@/lib/desk/api";
 import { requireDeskGate } from "@/lib/desk/gate";
 import type { DeskPermissions } from "@/lib/desk/permissions";
+import type { ProfileHistory } from "@/lib/desk/profiles";
 import {
   alertStartCheck,
   groupProfiles,
-  type ProfileHistory,
   versionDraftCheck,
 } from "@/lib/desk/profiles";
 import { reportError } from "@/lib/report-error";

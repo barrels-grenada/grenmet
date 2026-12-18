@@ -1,9 +1,9 @@
 import { ArrowRightIcon, BellIcon } from "lucide-react";
 import Link from "next/link";
+import type { WarningLevel } from "@/lib/warning-level";
 import {
   WARNING_LEVEL_GUIDANCE,
   WARNING_LEVEL_SWATCH,
-  type WarningLevel,
   warningLevelHeading,
 } from "@/lib/warning-level";
 

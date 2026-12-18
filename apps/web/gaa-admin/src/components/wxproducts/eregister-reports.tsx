@@ -18,7 +18,8 @@ import {
 } from "@barrelsgd/ui/components/ui/tabs";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { useState } from "react";
-import { QcBadge, type QcState } from "./eregister-qc";
+import type { QcState } from "./eregister-qc";
+import { QcBadge } from "./eregister-qc";
 import { GRID_CELL, HEAD_ROW, SectionCard } from "./eregister-ui";
 
 export interface ReportRow {

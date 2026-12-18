@@ -1,34 +1,31 @@
 import type { ReactElement } from "react";
 import { render, toPlainText } from "react-email";
+import type { BookingsPriceNoticeProps } from "./bookings-price-notice";
 import {
   BookingsPriceNoticeEmail,
-  type BookingsPriceNoticeProps,
   bookingsPriceNoticeLetter,
   checkBookingsPriceNoticeProps,
 } from "./bookings-price-notice";
-import { CapAlertEmail, type CapAlertEmailProps } from "./cap-alert";
+import type { CapAlertEmailProps } from "./cap-alert";
+import { CapAlertEmail } from "./cap-alert";
 import { CardEmail } from "./card";
 import { cardProps } from "./card-props";
-import { checkLetterProps, LetterEmail, type LetterEmailProps } from "./letter";
-import { NewsletterEmail, type NewsletterEmailProps } from "./newsletter";
-import { NotificationEmail, type NotificationEmailProps } from "./notification";
-import {
-  OrganisationInvitationEmail,
-  type OrganisationInvitationEmailProps,
-} from "./organisation-invitation";
-import {
-  ResetPasswordEmail,
-  type ResetPasswordEmailProps,
-} from "./reset-password";
-import {
-  SubscriptionConfirmEmail,
-  type SubscriptionConfirmEmailProps,
-} from "./subscription-confirm";
-import {
-  SuperuserInvitationEmail,
-  type SuperuserInvitationEmailProps,
-} from "./superuser-invitation";
-import { WelcomeEmail, type WelcomeEmailProps } from "./welcome";
+import type { LetterEmailProps } from "./letter";
+import { checkLetterProps, LetterEmail } from "./letter";
+import type { NewsletterEmailProps } from "./newsletter";
+import { NewsletterEmail } from "./newsletter";
+import type { NotificationEmailProps } from "./notification";
+import { NotificationEmail } from "./notification";
+import type { OrganisationInvitationEmailProps } from "./organisation-invitation";
+import { OrganisationInvitationEmail } from "./organisation-invitation";
+import type { ResetPasswordEmailProps } from "./reset-password";
+import { ResetPasswordEmail } from "./reset-password";
+import type { SubscriptionConfirmEmailProps } from "./subscription-confirm";
+import { SubscriptionConfirmEmail } from "./subscription-confirm";
+import type { SuperuserInvitationEmailProps } from "./superuser-invitation";
+import { SuperuserInvitationEmail } from "./superuser-invitation";
+import type { WelcomeEmailProps } from "./welcome";
+import { WelcomeEmail } from "./welcome";
 
 export type TemplateName =
   | "bookings-price-notice"

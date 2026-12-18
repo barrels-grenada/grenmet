@@ -1,12 +1,13 @@
 import "server-only";
-
+import type {
+  GradeSetup,
+  StaffRecord,
+  StaffSetup,
+} from "@barrelsgd/api-client";
 import {
-  type GradeSetup,
   hrGetOrgStaffRecordStatus200Schema,
   hrGetSetupGradesStatus200Schema,
   hrListOrgStaffStatus200Schema,
-  type StaffRecord,
-  type StaffSetup,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";

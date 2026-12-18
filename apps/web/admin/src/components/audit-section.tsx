@@ -7,7 +7,8 @@ import {
   AuditTable,
 } from "@/components/audit-panels";
 import { listAuditEntries } from "@/lib/audit-api";
-import { type AuditFilters, auditPageHref } from "@/lib/audit-form";
+import type { AuditFilters } from "@/lib/audit-form";
+import { auditPageHref } from "@/lib/audit-form";
 import { reportError } from "@/lib/report-error";
 
 const FORBIDDEN = 403;

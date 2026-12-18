@@ -11,6 +11,7 @@ import { PhotoPicker } from "@/components/photo-picker";
 import { ProblemForm } from "@/components/problem-form";
 import { ScanPanel } from "@/components/scan-panel";
 import { useJobs, WaitingWork } from "@/components/waiting-work";
+import type { TodayData } from "@/lib/cleaner-api";
 import {
   clockIn,
   completeVisit,
@@ -18,13 +19,15 @@ import {
   reportProblem,
   shiftIsOn,
   startVisit,
-  type TodayData,
 } from "@/lib/cleaner-api";
 import { takePendingLabel } from "@/lib/pending-label";
 import { photoDepsFor, queuePhotos } from "@/lib/photo-queue";
-import { indexedDbPhotos, type PhotoStore } from "@/lib/photo-store";
-import { loadPhotoSetup, type PhotoSetup } from "@/lib/photo-upload";
-import { type Problem, problemMessage } from "@/lib/problems";
+import type { PhotoStore } from "@/lib/photo-store";
+import { indexedDbPhotos } from "@/lib/photo-store";
+import type { PhotoSetup } from "@/lib/photo-upload";
+import { loadPhotoSetup } from "@/lib/photo-upload";
+import type { Problem } from "@/lib/problems";
+import { problemMessage } from "@/lib/problems";
 import type { JanitorSession } from "@/lib/session";
 import type { WorkPayload } from "@/lib/work-queue";
 

@@ -1,5 +1,6 @@
 import { llmsTxtResponse } from "@barrelsgd/ui/lib/llms-txt";
-import { type AlertView, toAlertView } from "@/lib/alerts";
+import type { AlertView } from "@/lib/alerts";
+import { toAlertView } from "@/lib/alerts";
 import { fetchActive, fetchPast } from "@/lib/cap-api";
 import { env } from "@/lib/env";
 import { buildLlmsText } from "@/lib/llms-txt";

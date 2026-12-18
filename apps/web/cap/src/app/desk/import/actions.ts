@@ -2,13 +2,11 @@
 
 import { isAuthApiError } from "@barrelsgd/auth";
 import { importAlert } from "@/lib/desk/api";
-import { type DeskError, describeDeskError } from "@/lib/desk/errors";
+import type { DeskError } from "@/lib/desk/errors";
+import { describeDeskError } from "@/lib/desk/errors";
 import { getDeskGate } from "@/lib/desk/gate";
-import {
-  describeImportError,
-  type ImportOutcome,
-  outcomeFromAlert,
-} from "@/lib/desk/import";
+import type { ImportOutcome } from "@/lib/desk/import";
+import { describeImportError, outcomeFromAlert } from "@/lib/desk/import";
 import { importInputSchema } from "@/lib/desk/import-input";
 import { reportError } from "@/lib/report-error";
 

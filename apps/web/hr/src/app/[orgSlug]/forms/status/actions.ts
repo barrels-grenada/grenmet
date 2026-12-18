@@ -1,18 +1,15 @@
 "use server";
 
-import {
-  type PersonnelStatus,
-  personnelStatusSchema,
-} from "@barrelsgd/api-client";
+import type { PersonnelStatus } from "@barrelsgd/api-client";
+import { personnelStatusSchema } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
+import type { DailyStatusState, StatusShift } from "@/lib/daily-status-state";
 import {
   checkDailyStatusAnswers,
   checkStatusPick,
-  type DailyStatusState,
   isStatusShift,
   STATUS_REMARKS_MAX_LENGTH,
   STATUS_TEXT_MAX_LENGTH,
-  type StatusShift,
 } from "@/lib/daily-status-state";
 import { loadStatusStaffing, submitDailyStatus } from "@/lib/hr-daily-status";
 import { loadMyEmployment } from "@/lib/hr-me-employment";

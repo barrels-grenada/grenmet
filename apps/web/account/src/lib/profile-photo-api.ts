@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  type ProfileImagePublic,
-  profileImagePublicSchema,
-} from "@barrelsgd/api-client";
+import type { ProfileImagePublic } from "@barrelsgd/api-client";
+import { profileImagePublicSchema } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { cache } from "react";

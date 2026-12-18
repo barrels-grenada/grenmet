@@ -1,11 +1,11 @@
 // Opening a volunteer link: one call with the invite and device headers, checked
 // against the generated schema. No account. The secret only ever goes in a header.
 
+import type { VolunteerSession } from "@barrelsgd/api-client";
 import {
   configureApiClient,
   eventsOpenScanVolunteer,
   eventsOpenScanVolunteerResponseSchema,
-  type VolunteerSession,
 } from "@barrelsgd/api-client";
 import { reportError } from "@/lib/report-error";
 import { invalidResponse, isHttpError, problemOf } from "@/organiser/errors";

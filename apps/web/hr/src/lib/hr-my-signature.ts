@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  hrGetMySignatureStatus200Schema,
-  type SignaturePublic,
-} from "@barrelsgd/api-client";
+import type { SignaturePublic } from "@barrelsgd/api-client";
+import { hrGetMySignatureStatus200Schema } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";

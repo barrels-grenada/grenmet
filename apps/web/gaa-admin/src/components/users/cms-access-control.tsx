@@ -1,8 +1,8 @@
 "use client";
+import type { UserPublic } from "@barrelsgd/api-client";
 import {
   authGetOnboardingStatusQueryKey,
   authGetUsersQueryKey,
-  type UserPublic,
   useAuthUpdateUser,
 } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";

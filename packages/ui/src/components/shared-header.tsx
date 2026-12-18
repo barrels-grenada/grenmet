@@ -1,8 +1,8 @@
 import { BarrelsLockup } from "@barrelsgd/ui/components/barrels-lockup";
+import type { SharedHeaderBrand } from "@barrelsgd/ui/lib/shared-header";
 import {
   BRAND_MARK_BARS,
   headerBrandText,
-  type SharedHeaderBrand,
   SIGN_IN_LABEL,
 } from "@barrelsgd/ui/lib/shared-header";
 import { cn } from "@barrelsgd/ui/lib/utils";

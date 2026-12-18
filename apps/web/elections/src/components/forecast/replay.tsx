@@ -4,11 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ChartViewport } from "@/components/chart-viewport";
 import { Flag } from "@/components/flag";
 import { MapLevelView } from "@/components/map/map-level-view";
-import {
-  countingOrder,
-  type ReplayInputs,
-  replayEstimate,
-} from "@/data/outlook";
+import type { ReplayInputs } from "@/data/outlook";
+import { countingOrder, replayEstimate } from "@/data/outlook";
 import { partyColor, partyFillIsDark } from "@/data/parties";
 import { fmt, pct } from "@/lib/format";
 

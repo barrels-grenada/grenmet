@@ -22,31 +22,33 @@ import { useRouter } from "next/navigation";
 import { memo, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { useEregisterCan } from "./eregister-access";
+import type {
+  Filters,
+  HourRow,
+  Observation,
+  SourceFilter,
+  StateFilter,
+  WorkbookColumn,
+} from "./eregister-month";
 import {
   cellText,
   columnTitle,
   dayStatus,
   emptyHourText,
-  type Filters,
-  type HourRow,
   isDay,
   monthCounts,
   monthCsv,
   monthRange,
   monthRows,
-  type Observation,
   problemMessages,
   problemsByKey,
   reviewText,
   rowMatches,
-  type SourceFilter,
-  type StateFilter,
   shiftMonth,
   sourceText,
   stateText,
   utcHourLabel,
   WORKBOOK_COLUMNS,
-  type WorkbookColumn,
 } from "./eregister-month";
 
 const STATION_ID = "78958";

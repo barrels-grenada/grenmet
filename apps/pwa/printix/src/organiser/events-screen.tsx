@@ -5,7 +5,8 @@ import type {
 } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { roleLabel } from "@/organiser/choose-organisation";
-import { type Problem, problemMessage } from "@/organiser/errors";
+import type { Problem } from "@/organiser/errors";
+import { problemMessage } from "@/organiser/errors";
 import { formatEventDate } from "@/organiser/format";
 import { EVENTS_PAGE_SIZE, listEvents } from "@/organiser/organiser-api";
 import type { OrganiserSession } from "@/organiser/session";

@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  isAuthApiError,
-  type SessionAccessTokenResponse,
-} from "@barrelsgd/auth";
+import type { SessionAccessTokenResponse } from "@barrelsgd/auth";
+import { isAuthApiError } from "@barrelsgd/auth";
 import {
   exchangeSessionForAccessToken,
   readSessionCookie,

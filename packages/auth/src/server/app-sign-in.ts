@@ -1,12 +1,10 @@
 import "server-only";
 
 import { sessionLoginResponseSchema } from "@barrelsgd/api-client";
-import { type NextRequest, NextResponse } from "next/server";
-import {
-  type AuthConfig,
-  isAuthApiError,
-  type SessionLoginResponse,
-} from "../types";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
+import type { AuthConfig, SessionLoginResponse } from "../types";
+import { isAuthApiError } from "../types";
 import { noticeCookieName } from "./account-routes";
 import { authApiFetch, writeSessionCookieOnResponse } from "./auth-api-fetch";
 import { getRequestOrigin, getSafeLocalReturnTo } from "./auth-redirect";

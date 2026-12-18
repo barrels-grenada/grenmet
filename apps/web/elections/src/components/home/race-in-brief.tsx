@@ -2,12 +2,8 @@ import Link from "next/link";
 import { Flag } from "@/components/flag";
 import { PartyDot } from "@/components/party-chip";
 import { SourceLink } from "@/components/source-link";
-import {
-  candidateNote,
-  currentHouse,
-  PARTY_NOTES,
-  type SeatOutlook,
-} from "@/data/election-2026";
+import type { SeatOutlook } from "@/data/election-2026";
+import { candidateNote, currentHouse, PARTY_NOTES } from "@/data/election-2026";
 import type { NationalResult } from "@/data/model";
 import { partyColor, partyInfo } from "@/data/parties";
 import type { CampaignFile } from "@/data/types";

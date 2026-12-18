@@ -10,12 +10,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TodayTab } from "@/components/today-tab";
 import { JanitorSession, parseLogin } from "@/lib/session";
-import {
-  clearQueuedWork,
-  type WorkPayload,
-  workSender,
-  workStore,
-} from "@/lib/work-queue";
+import type { WorkPayload } from "@/lib/work-queue";
+import { clearQueuedWork, workSender, workStore } from "@/lib/work-queue";
 import {
   countCalls,
   json,

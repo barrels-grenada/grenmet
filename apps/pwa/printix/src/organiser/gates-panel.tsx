@@ -2,10 +2,10 @@ import type {
   TicketingEventAnalytics,
   TicketingGateAnalytics,
 } from "@barrelsgd/api-client";
+import type { PhoneNote } from "@/organiser/analytics-format";
 import {
   agoWords,
   count,
-  type PhoneNote,
   percent,
   phoneNote,
   timeOf,

@@ -10,7 +10,8 @@
 // - Return the submitted values from the server action and use them as
 //   defaultValue: server actions that already echo the input back.
 
-import { type FormEvent, startTransition } from "react";
+import type { FormEvent } from "react";
+import { startTransition } from "react";
 
 export function keepValuesOnSubmit(formAction: (data: FormData) => void) {
   return (event: FormEvent<HTMLFormElement>) => {

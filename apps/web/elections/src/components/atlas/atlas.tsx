@@ -10,16 +10,13 @@ import type {
   AtlasDivision,
   AtlasEvent,
 } from "@/data/atlas";
+import type { Encoded, MapMode, Palette, Rgb } from "@/data/atlas-encode";
 import {
-  type Encoded,
   encode,
   hexToRgb,
-  type MapMode,
   modeAvailable,
   modeLegend,
   PALETTE_KEYS,
-  type Palette,
-  type Rgb,
   rgbCss,
 } from "@/data/atlas-encode";
 import { eventTitle, sideLabel } from "@/data/events";

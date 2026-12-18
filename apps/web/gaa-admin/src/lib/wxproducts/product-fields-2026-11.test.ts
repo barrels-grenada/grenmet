@@ -1,9 +1,9 @@
+import type { ProductKind } from "@barrelsgd/gms/products";
 import {
   displayProductFields,
   emptyProduct,
   fillableFields,
   MARINE_FORECAST_AREA,
-  type ProductKind,
   presentationFields,
   productFields,
   proposeBulletinNumber,

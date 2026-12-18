@@ -1,7 +1,7 @@
 "use client";
 
+import type { TafPublic } from "@barrelsgd/api-client";
 import {
-  type TafPublic,
   useAviationmetAmendTaf,
   useAviationmetCancelTaf,
   useAviationmetCheckTaf,
@@ -22,6 +22,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useState } from "react";
+import type { TafAccess } from "@/lib/aviationmet/taf";
 import {
   amendRule,
   cancelRule,
@@ -31,7 +32,6 @@ import {
   leadTimeText,
   previewLeadMinutes,
   statusLabel,
-  type TafAccess,
   tafActionError,
   validateReason,
 } from "@/lib/aviationmet/taf";

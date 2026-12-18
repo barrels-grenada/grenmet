@@ -1,7 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DataTable, type DataTableColumn } from "./data-table";
+import type { DataTableColumn } from "./data-table";
+import { DataTable } from "./data-table";
 
 const RE_0 = /Name/u;
 

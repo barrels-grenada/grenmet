@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  type BookingClaimableList,
-  bookingClaimableListSchema,
-} from "@barrelsgd/api-client";
+import type { BookingClaimableList } from "@barrelsgd/api-client";
+import { bookingClaimableListSchema } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { MAX_CLAIM } from "@/lib/claim-bookings";

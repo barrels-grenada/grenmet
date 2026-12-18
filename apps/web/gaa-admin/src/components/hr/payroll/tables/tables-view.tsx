@@ -31,7 +31,8 @@ import {
   SocialInsuranceForm,
   TaxTableForm,
 } from "./statutory-forms";
-import { type TableKind, TableStateAction } from "./table-state-action";
+import type { TableKind } from "./table-state-action";
+import { TableStateAction } from "./table-state-action";
 
 export interface TablesData {
   enrolments: PayrollLoad<{ data: EmployeeDeductionPublic[] }>;

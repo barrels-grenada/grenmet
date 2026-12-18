@@ -14,7 +14,8 @@ import {
   SetupMessage,
 } from "@/components/setup-field";
 import { displayRuleValue, RULE_GROUPS } from "@/lib/roster-rule-fields";
-import { SETUP_FORM_IDLE, type SetupFormState } from "@/lib/setup-form-state";
+import type { SetupFormState } from "@/lib/setup-form-state";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
 /**
  * Roster rules for the organisation (`departmentId` empty) or one department.

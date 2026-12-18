@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createScanEngine, type ScanResult } from "./scan-engine";
+import type { ScanResult } from "./scan-engine";
+import { createScanEngine } from "./scan-engine";
 import { createScanQueue } from "./scan-queue";
-import { type ScanTokenFormat, signScanToken } from "./scan-token";
+import type { ScanTokenFormat } from "./scan-token";
+import { signScanToken } from "./scan-token";
 
 const format: ScanTokenFormat = {
   prefix: "BT1",

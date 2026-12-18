@@ -10,12 +10,12 @@ import { PreferredNameForm } from "@/components/profile-checklist/preferred-name
 import { ProfilePhotoPanel } from "@/components/profile-photo/profile-photo-panel";
 import { getMyProfile } from "@/lib/account-profile-api";
 import { getMyUsernameStatus } from "@/lib/account-username-api";
+import type { OnboardingStep } from "@/lib/onboarding";
 import {
   addressValues,
   firstOpenStep,
   nextStep,
   ONBOARDING_STEPS,
-  type OnboardingStep,
   onboardingHref,
   parseStep,
   profilePercent,

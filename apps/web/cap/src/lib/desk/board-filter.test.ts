@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
-import {
-  ALL_STATES,
-  type BoardSection,
-  matchesSearch,
-  visibleSections,
-} from "./board-filter";
+import type { BoardSection } from "./board-filter";
+import { ALL_STATES, matchesSearch, visibleSections } from "./board-filter";
 
 const RAIN = deskAlert({
   id: "aaaaaaaa-2222-4333-8444-555555555555",

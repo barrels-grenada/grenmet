@@ -1,10 +1,7 @@
 import { Ticket } from "lucide-react";
 import type { OrganiserOption } from "@/domain/types";
-import {
-  type DashSection,
-  dashNavigation,
-  type ShellEvent,
-} from "@/lib/dash-navigation";
+import type { DashSection, ShellEvent } from "@/lib/dash-navigation";
+import { dashNavigation } from "@/lib/dash-navigation";
 import { DashMobileMenu } from "./dash-mobile-menu";
 import {
   DashAccountLinks,

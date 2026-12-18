@@ -6,19 +6,14 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  type FormEvent,
-  type ReactNode,
-  useActionState,
-  useId,
-  useState,
-} from "react";
+import type { FormEvent, ReactNode } from "react";
+import { useActionState, useId, useState } from "react";
 import { requestLeaveAction } from "@/app/[orgSlug]/me/leave/actions";
+import type { LeaveRequestState } from "@/lib/leave-request-state";
 import {
   checkLeaveDates,
   FORM_LEAVE_TYPES,
   LEAVE_REQUEST_IDLE,
-  type LeaveRequestState,
   NOTE_MAX_LENGTH,
 } from "@/lib/leave-request-state";
 import { codeLabel } from "@/lib/my-record-format";

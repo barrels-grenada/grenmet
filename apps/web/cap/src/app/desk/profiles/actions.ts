@@ -1,8 +1,7 @@
 "use server";
 
+import type { CapAlertPublic, CapProfilePublic } from "@barrelsgd/api-client";
 import {
-  type CapAlertPublic,
-  type CapProfilePublic,
   capProfileDraftRequestSchema,
   capProfileSaveSchema,
   capSaveHazardProfilePathKeySchema,
@@ -14,7 +13,8 @@ import {
   draftAlertFromHazardProfile,
   saveHazardProfileVersion,
 } from "@/lib/desk/api";
-import { type DeskError, describeDeskError } from "@/lib/desk/errors";
+import type { DeskError } from "@/lib/desk/errors";
+import { describeDeskError } from "@/lib/desk/errors";
 import { getDeskGate } from "@/lib/desk/gate";
 import {
   alertStartPermissionCheck,

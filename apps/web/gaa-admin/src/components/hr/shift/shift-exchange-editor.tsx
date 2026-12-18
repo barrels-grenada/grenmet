@@ -1,8 +1,8 @@
 "use client";
 
+import type { ShiftSwapRequestPublic } from "@barrelsgd/api-client";
 import {
   hrListMyShiftSwapsQueryKey,
-  type ShiftSwapRequestPublic,
   useHrCreateShiftSwap,
   useHrGetHrProfileMe,
   useHrListAssignments,

@@ -1,12 +1,10 @@
 import { DayPanel } from "@/components/home/day-panel";
-import { DayCard, NowCard, type TodayLink } from "@/components/home/hero-card";
+import type { TodayLink } from "@/components/home/hero-card";
+import { DayCard, NowCard } from "@/components/home/hero-card";
 import { ByTab, HeroSelectionProvider } from "@/components/home/hero-selection";
 import { NowPanel } from "@/components/home/now-card";
-import {
-  isTonight,
-  SkyDayStrip,
-  type StripDay,
-} from "@/components/home/sky-day-strip";
+import type { StripDay } from "@/components/home/sky-day-strip";
+import { isTonight, SkyDayStrip } from "@/components/home/sky-day-strip";
 import { UnitsToggle } from "@/components/units-toggle";
 import { clock12 } from "@/lib/clock";
 import {
@@ -20,11 +18,8 @@ import { getForecastDays } from "@/lib/forecast-days";
 import { UNAVAILABLE_SOURCE } from "@/lib/forecast-selection";
 import { isStale } from "@/lib/freshness";
 import { isIssued, skyFromWords } from "@/lib/hero-readings";
-import {
-  defaultLocation,
-  locationHref,
-  type SiteLocation,
-} from "@/lib/locations";
+import type { SiteLocation } from "@/lib/locations";
+import { defaultLocation, locationHref } from "@/lib/locations";
 
 /** "Maurice Bishop International (MBIA)" → "MBIA". */
 const STATION_CODE = /^.*\((.+)\)$/u;

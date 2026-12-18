@@ -1,11 +1,7 @@
 "use client";
 
-import {
-  authGetUsersQueryKey,
-  type RolePublic,
-  type UserPublic,
-  useAuthUpdateUser,
-} from "@barrelsgd/api-client";
+import type { RolePublic, UserPublic } from "@barrelsgd/api-client";
+import { authGetUsersQueryKey, useAuthUpdateUser } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {

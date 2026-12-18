@@ -1,10 +1,5 @@
-import {
-  type APIRequestContext,
-  type BrowserContext,
-  expect,
-  type Page,
-  test,
-} from "@playwright/test";
+import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { newRunId, processEnv } from "../../../../tests/kit";
 import { CAP_ORIGIN, deskContext } from "./desk-session";
 

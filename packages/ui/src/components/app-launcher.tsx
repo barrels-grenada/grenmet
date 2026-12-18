@@ -5,13 +5,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@barrelsgd/ui/components/ui/popover";
-import {
-  LAUNCHER_APPS,
-  type LauncherGroup,
-} from "@barrelsgd/ui/lib/app-launcher";
+import type { LauncherGroup } from "@barrelsgd/ui/lib/app-launcher";
+import { LAUNCHER_APPS } from "@barrelsgd/ui/lib/app-launcher";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { LayoutGrid } from "lucide-react";
-import { type KeyboardEvent, useRef } from "react";
+import type { KeyboardEvent } from "react";
+import { useRef } from "react";
 
 const COLUMNS = 3;
 

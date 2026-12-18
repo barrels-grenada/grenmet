@@ -1,7 +1,5 @@
-import {
-  type AdminNavGroup,
-  filterNavigation,
-} from "@barrelsgd/admin-kit/lib/navigation";
+import type { AdminNavGroup } from "@barrelsgd/admin-kit/lib/navigation";
+import { filterNavigation } from "@barrelsgd/admin-kit/lib/navigation";
 import {
   BookUser,
   CalendarDays,

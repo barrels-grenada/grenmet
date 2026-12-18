@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_FORM, type FormTexts, formFromRow, parseForm } from "./form";
+import type { FormTexts } from "./form";
+import { EMPTY_FORM, formFromRow, parseForm } from "./form";
 
 const base: FormTexts = {
   ...EMPTY_FORM,

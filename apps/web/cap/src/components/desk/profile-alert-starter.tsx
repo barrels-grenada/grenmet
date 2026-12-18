@@ -10,7 +10,8 @@ import { startAlertDraftFromProfileAction } from "@/app/desk/profiles/actions";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import { useGmsCatalogue } from "@/components/desk/gms-catalogue";
 import { WarningLevelPicker } from "@/components/desk/warning-level-picker";
-import { type GmsProduct, needsColour } from "@/lib/desk/cap/cap-levels";
+import type { GmsProduct } from "@/lib/desk/cap/cap-levels";
+import { needsColour } from "@/lib/desk/cap/cap-levels";
 import type { DeskError } from "@/lib/desk/errors";
 import type { DeskCheck } from "@/lib/desk/profiles";
 

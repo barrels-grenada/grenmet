@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChartViewport } from "@/components/chart-viewport";
-import {
-  SwingCalculator,
-  type SwingYear,
-} from "@/components/how-close/swing-calculator";
+import type { SwingYear } from "@/components/how-close/swing-calculator";
+import { SwingCalculator } from "@/components/how-close/swing-calculator";
 import { ringPath } from "@/components/map/flat-map";
 import { LevelMap } from "@/components/map/level-map";
 import { PageHead, Section } from "@/components/section";
+import type { EventDivision } from "@/data/events";
 import {
-  type EventDivision,
   eventDivisions,
   eventNational,
   eventResult,
@@ -18,12 +16,8 @@ import {
 import { data, geo, results } from "@/data/load";
 import { CODES, constituencyName, EVENTS, MAPPED_YEARS } from "@/data/model";
 import { partyColor, partyInfo } from "@/data/parties";
-import {
-  gallagher,
-  type ResultQuality,
-  resultQuality,
-  swingSeat,
-} from "@/data/swing";
+import type { ResultQuality } from "@/data/swing";
+import { gallagher, resultQuality, swingSeat } from "@/data/swing";
 import { fmt, pct } from "@/lib/format";
 
 export const metadata: Metadata = {

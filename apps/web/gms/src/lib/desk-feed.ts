@@ -1,11 +1,11 @@
 import type { PublicPublishedProduct } from "@barrelsgd/api-client";
+import type { ProductKind } from "@barrelsgd/gms/products";
 import {
   ISSUE_TIMES,
   isCurrentProduct,
   isForecastKind,
   isProductKind,
   nextClimateIssue,
-  type ProductKind,
   productTitle,
   withForecastSchedule,
 } from "@barrelsgd/gms/products";

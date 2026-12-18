@@ -11,15 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TodayTab } from "@/components/today-tab";
 import { MAX_WAITING_PHOTOS, memoryPhotos } from "@/lib/photo-store";
 import { JanitorSession, parseLogin } from "@/lib/session";
-import {
-  clearQueuedWork,
-  type WorkPayload,
-  workSender,
-  workStore,
-} from "@/lib/work-queue";
+import type { WorkPayload } from "@/lib/work-queue";
+import { clearQueuedWork, workSender, workStore } from "@/lib/work-queue";
+import type { Handler } from "@/test/janitor-fetch";
 import {
   countCalls,
-  type Handler,
   json,
   loginBody,
   ORIGIN,

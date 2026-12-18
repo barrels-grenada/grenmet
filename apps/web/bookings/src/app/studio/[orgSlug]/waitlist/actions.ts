@@ -10,11 +10,8 @@ import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
 import type { ActionState } from "@/lib/studio-action-state";
 import { findOrganisation, removeWaitlistEntry } from "@/lib/studio-api";
-import {
-  ADMIN_REQUIRED,
-  actionFailure,
-  type StudioFailure,
-} from "@/lib/studio-errors";
+import type { StudioFailure } from "@/lib/studio-errors";
+import { ADMIN_REQUIRED, actionFailure } from "@/lib/studio-errors";
 import { canManageBookings, isUuid } from "@/lib/studio-view";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/u;

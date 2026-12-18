@@ -20,11 +20,8 @@ import {
   getBusinessProfile,
   getBusinessTimezone,
 } from "@/lib/studio-api";
-import {
-  ADMIN_REQUIRED,
-  actionFailure,
-  type StudioFailure,
-} from "@/lib/studio-errors";
+import type { StudioFailure } from "@/lib/studio-errors";
+import { ADMIN_REQUIRED, actionFailure } from "@/lib/studio-errors";
 import {
   bookingHref,
   canManageBookings,
@@ -33,7 +30,8 @@ import {
   isUuid,
   zonedToUtcIso,
 } from "@/lib/studio-view";
-import { type WalkInTime, walkInTimes } from "@/lib/walk-in-times";
+import type { WalkInTime } from "@/lib/walk-in-times";
+import { walkInTimes } from "@/lib/walk-in-times";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/u;
 

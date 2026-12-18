@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 
-import {
-  createPunchOutbox,
-  type PunchOutbox,
-} from "@barrelsgd/pwa-kit/lib/punch-outbox";
+import type { PunchOutbox } from "@barrelsgd/pwa-kit/lib/punch-outbox";
+import { createPunchOutbox } from "@barrelsgd/pwa-kit/lib/punch-outbox";
 import {
   cleanup,
   fireEvent,

@@ -1,8 +1,5 @@
-import {
-  type WarningCreate,
-  type WarningPublic,
-  warningCreateSchema,
-} from "@barrelsgd/api-client";
+import type { WarningCreate, WarningPublic } from "@barrelsgd/api-client";
+import { warningCreateSchema } from "@barrelsgd/api-client";
 
 /**
  * Form rules for aerodrome and wind-shear warnings. They mirror

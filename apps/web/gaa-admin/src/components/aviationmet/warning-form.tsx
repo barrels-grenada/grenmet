@@ -6,16 +6,18 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useState } from "react";
+import type {
+  FieldErrors,
+  WarningFormValues,
+} from "@/lib/aviationmet/warnings";
 import {
   actionErrorMessage,
   EMPTY_FORM,
-  type FieldErrors,
   KINDS,
   PHENOMENA,
   TRENDS,
   toUtcInput,
   validateWarningForm,
-  type WarningFormValues,
 } from "@/lib/aviationmet/warnings";
 
 const SELECT_CLASS =

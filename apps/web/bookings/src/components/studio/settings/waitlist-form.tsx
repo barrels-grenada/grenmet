@@ -3,7 +3,8 @@
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useActionState } from "react";
 import { setWaitlistAction } from "@/app/studio/[orgSlug]/settings/waitlist-actions";
-import { type ActionState, IDLE } from "@/lib/studio-action-state";
+import type { ActionState } from "@/lib/studio-action-state";
+import { IDLE } from "@/lib/studio-action-state";
 import { useHydrated } from "@/lib/use-hydrated";
 import { keepTyped, SettingsCheck, SettingsResult } from "./settings-ui";
 

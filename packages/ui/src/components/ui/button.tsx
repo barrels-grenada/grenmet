@@ -1,6 +1,7 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
-import { cva, type VariantProps } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import * as React from "react";
 
 const buttonVariants = cva(

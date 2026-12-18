@@ -1,4 +1,5 @@
-import { contentHref, type PublishedContent } from "@/lib/cms";
+import type { PublishedContent } from "@/lib/cms";
+import { contentHref } from "@/lib/cms";
 import { photoCredit } from "@/lib/photo-credit";
 
 /** A product update as the desk feed shows it: a headline, its paragraphs and picture. */

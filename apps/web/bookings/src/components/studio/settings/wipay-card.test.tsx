@@ -9,7 +9,8 @@ vi.mock("@/app/studio/[orgSlug]/settings/wipay-actions", () => ({
 }));
 
 import { saveWipayAccountAction } from "@/app/studio/[orgSlug]/settings/wipay-actions";
-import { WipayCard, type WipayCardProps } from "./wipay-card";
+import type { WipayCardProps } from "./wipay-card";
+import { WipayCard } from "./wipay-card";
 
 const SWITCH_OFF = /Take WiPay deposits: off/u;
 const SWITCH_ON = /Take WiPay deposits: on/u;

@@ -1,7 +1,7 @@
 "use client";
 
+import type { TafPublic } from "@barrelsgd/api-client";
 import {
-  type TafPublic,
   useAuthGetUserMe,
   useAviationmetGetMyAccess,
   useAviationmetGetTaf,
@@ -11,13 +11,8 @@ import {
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useEffect, useState } from "react";
-import {
-  sectionOf,
-  statusLabel,
-  type TafAccess,
-  type TafSection,
-  tafAccess,
-} from "@/lib/aviationmet/taf";
+import type { TafAccess, TafSection } from "@/lib/aviationmet/taf";
+import { sectionOf, statusLabel, tafAccess } from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
 import { TafPanel } from "./taf-detail";
 import { TafForm } from "./taf-form";

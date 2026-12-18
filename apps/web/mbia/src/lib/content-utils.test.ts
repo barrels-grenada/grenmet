@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { PageDoc } from "@/lib/content-utils";
 import {
   findPage,
   formatDate,
   newsByDate,
-  type PageDoc,
   pagesInSection,
 } from "@/lib/content-utils";
 

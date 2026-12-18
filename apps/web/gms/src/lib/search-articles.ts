@@ -1,9 +1,6 @@
 import { unstable_cache } from "next/cache";
-import {
-  type ContentResult,
-  contentHref,
-  fetchPublishedContent,
-} from "@/lib/cms";
+import type { ContentResult } from "@/lib/cms";
+import { contentHref, fetchPublishedContent } from "@/lib/cms";
 import type { SearchArticle } from "@/lib/search";
 
 const SECTION_LABEL: Record<string, string> = {

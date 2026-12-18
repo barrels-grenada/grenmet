@@ -2,7 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { type ActionResult, SIGN_IN_REQUIRED } from "@/data/action-result";
+import type { ActionResult } from "@/data/action-result";
+import { SIGN_IN_REQUIRED } from "@/data/action-result";
 import { goToSignIn } from "@/lib/navigation";
 import { reportError } from "@/lib/report-error";
 

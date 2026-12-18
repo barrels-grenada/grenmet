@@ -3,7 +3,8 @@
 import type { SalesbusRoutePublic as Route } from "@barrelsgd/api-client";
 import { useRef, useState } from "react";
 import { FIELD, PRIMARY_BUTTON } from "@/components/notice";
-import { type Problem, problemMessage } from "@/lib/problems";
+import type { Problem } from "@/lib/problems";
+import { problemMessage } from "@/lib/problems";
 
 interface OfficeProps {
   readonly create: (input: {

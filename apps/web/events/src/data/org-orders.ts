@@ -1,12 +1,13 @@
 import "server-only";
-
+import type {
+  OrgAttendee,
+  OrgOrderDetail,
+  OrgOrderRow,
+} from "@barrelsgd/api-client";
 import {
   eventsOrgGetOrder,
   eventsOrgListAttendees,
   eventsOrgListOrders,
-  type OrgAttendee,
-  type OrgOrderDetail,
-  type OrgOrderRow,
   ResponseError,
 } from "@barrelsgd/api-client";
 import { apiOptions } from "@/lib/api";

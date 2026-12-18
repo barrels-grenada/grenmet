@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { MapLevelView } from "@/components/map/map-level-view";
 import { partyColor, partyFillIsDark } from "@/data/parties";
+import type { SwingSeat } from "@/data/swing";
 import {
   governmentAt,
-  type SwingSeat,
   seatsAt,
   swingToFlip,
   tippingPoint,

@@ -1,4 +1,5 @@
-import { type BrowserContext, expect, test } from "@playwright/test";
+import type { BrowserContext } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { processEnv } from "../../../../tests/kit";
 import { freshStorageState } from "./fresh-session";
 import { ACCOUNTS, APPROVER_INDEX, REQUESTER_INDEX } from "./hr-accounts";

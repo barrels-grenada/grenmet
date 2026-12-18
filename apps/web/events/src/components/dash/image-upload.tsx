@@ -5,7 +5,8 @@ import { ImageIcon } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { useMemberAction } from "@/components/community/use-member-action";
-import { finishUpload, startUpload, type UploadPurpose } from "@/data/actions";
+import type { UploadPurpose } from "@/data/actions";
+import { finishUpload, startUpload } from "@/data/actions";
 import { IMAGE_RULES, IMAGE_TYPES, storedImageUrl } from "@/lib/stored-image";
 
 function buttonLabel(pending: boolean, value: string | null): string {

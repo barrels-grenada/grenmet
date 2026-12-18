@@ -398,6 +398,10 @@ approved synthetic event without introducing real user data.
 - [Vitest network mocking](https://vitest.dev/guide/mocking/requests)
 - [Playwright best practices](https://playwright.dev/docs/best-practices)
 
+## Staging journeys, locally
+
+The `tests/staging/` specs also run before merge against the locally built journeys stack (#4367): `STAGING_TARGET=local pnpm exec playwright test -c tests/staging/playwright.config.ts`, after `bash scripts/verification/e2e-api.sh prepare` and serving the apps of `e2e.yml`. The `local` project uses loopback origins (`host()` maps each app to its port in `docs/ports.md`), no basic auth, no Cloudflare Access headers and no authenticator code, signs in as the seeded superuser, and checks the journeys-stack marker instead of the deployed release. Specs written for a real edge or an app the stack does not build carry `@staging-only` with a one-line reason; the local project skips them, and `scripts/testing/check-browser-tests.mjs` caps their count so it can only shrink (`scripts/guardrails/staging-only-cap.test.mjs`, in `test:guardrails`, checks the count against the committed cap; the merge-base ratchet runs only when someone runs `node scripts/testing/check-browser-tests.mjs`, as no workflow calls it yet). Name hosts with `appUrl`, `isOnApp` and `onApp` from `staging.ts`, never a hostname regex. `scripts/guardrails/staging-spec-list.test.mjs` (in `test:guardrails`) lists both targets so a spec that does not load fails in review. Unset, `STAGING_TARGET` changes nothing for the real staging run.
+
 ## Flaky tests
 
 A test that fails at random blocks every agent's merge and invites re-run

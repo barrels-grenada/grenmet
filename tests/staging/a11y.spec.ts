@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, host, signInWithPassword, test } from "./staging";
+import { appUrl, expect, host, signInWithPassword, test } from "./staging";
 
 /**
  * Automated WCAG 2.1 A/AA checks (axe-core) on the pages the public and staff
@@ -67,7 +67,10 @@ const ACCESS_HOST = /cloudflareaccess\.com/u;
 const BEHIND_ACCESS = new Set<string>(["admin"]);
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test.describe(`maintained sites (${colorScheme})`, () => {
+  // @staging-only: most of these sites (gmsdash, admin, docs, Signal, MBIA) are not in the journeys stack.
+  test.describe(`maintained sites (${colorScheme})`, {
+    tag: "@staging-only",
+  }, () => {
     for (const [name, app, path] of SITE_PAGES) {
       test(`${name} has no serious or critical axe violations`, async ({
         page,
@@ -130,7 +133,7 @@ const ACCOUNT_PAGES = [
   ["account apps", "/apps"],
   ["account tickets", "/tickets"],
 ] as const;
-const ACCOUNT_HOST = /account\./u;
+const ACCOUNT_HOST = appUrl("account", { loose: true });
 
 test.describe("signed-in account pages", () => {
   test.describe.configure({ mode: "serial" });

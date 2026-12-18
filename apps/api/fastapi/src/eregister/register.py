@@ -59,6 +59,10 @@ DOMAIN = Domain(
             "Add and edit register stations and change their pressure settings",
         ),
         PermissionDef(
+            "eregister.stations.sending",
+            "Turn the WIS2 and email sends on approval on or off for a station",
+        ),
+        PermissionDef(
             "eregister.days.review",
             "Mark every observation of a station day as reviewed at once",
         ),

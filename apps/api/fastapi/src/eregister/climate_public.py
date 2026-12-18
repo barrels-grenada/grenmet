@@ -14,7 +14,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import public
-from .climate_indices import DailyValue, Indices, compute
+from .climate_indices import (
+    MAX_MISSING_MONTH,
+    MAX_MISSING_YEAR,
+    RX_WINDOW_DAYS,
+    DailyValue,
+    Indices,
+    compute,
+)
 from .code_tables import FOUR_DIGIT_GROUP, THREE_DIGIT_GROUP
 from .schemas import ClimateIndices, ClimateIndicesYear
 
@@ -94,16 +101,18 @@ async def climate_year(
     session: AsyncSession, year: int, now: datetime
 ) -> ClimateIndicesYear | None:
     start = datetime(year, 1, 1, tzinfo=UTC)
+    # Rx5day windows ending in the first days reach into the previous year.
+    fetch_from = start - timedelta(days=RX_WINDOW_DAYS - 1)
     now = now.astimezone(UTC)
     if start > now:
         return None
     # A reading timed in the future is a typo (same guard as the month summary).
     stop = min(datetime(year + 1, 1, 1, tzinfo=UTC), now + timedelta(minutes=15))
     result = await session.execute(
-        _ROWS_SQL, {"station": public.MBIA_STATION, "start": start, "stop": stop}
+        _ROWS_SQL, {"station": public.MBIA_STATION, "start": fetch_from, "stop": stop}
     )
     records = result.mappings().all()
-    if not records:
+    if not any(r["observed_at"] >= start for r in records):
         return None
     days = daily_values(
         [
@@ -115,14 +124,30 @@ async def climate_year(
         ]
     )
     provisional = any(r["state"] not in ("accepted", "historical") for r in records)
-    months = [
-        _read(f"{year:04d}-{m:02d}", compute([d for d in days if d.day.month == m]))
-        for m in range(1, 13)
-    ]
+    months = []
+    for m in range(1, 13):
+        first = date(year, m, 1)
+        last = (date(year + 1, 1, 1) if m == 12 else date(year, m + 1, 1)) - timedelta(
+            days=1
+        )
+        months.append(
+            _read(
+                f"{year:04d}-{m:02d}",
+                compute(days, first, last, max_missing=MAX_MISSING_MONTH),
+            )
+        )
+    withheld = frozenset(v for month in months for v in month.incomplete)
+    annual = compute(
+        days,
+        date(year, 1, 1),
+        date(year, 12, 31),
+        max_missing=MAX_MISSING_YEAR,
+        withheld=withheld,
+    )
     return ClimateIndicesYear(
         station_id=public.MBIA_STATION,
         year=year,
-        annual=_read(f"{year:04d}", compute(days)),
+        annual=_read(f"{year:04d}", annual),
         months=months,
         provisional=provisional,
     )

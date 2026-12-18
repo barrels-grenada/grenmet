@@ -1,6 +1,7 @@
 import {
   expect,
   host,
+  onApp,
   signInWithPassword,
   test,
   watchPageErrors,
@@ -12,7 +13,6 @@ import {
  * with a reason, until STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are set.
  */
 
-const ACCOUNT_HOST = /^account\./u;
 const ERROR_BOUNDARY = /something went wrong/iu;
 const PERSONAL_INFO = /^personal info$/iu;
 const DETAILS = /^details$/iu;
@@ -45,8 +45,8 @@ test("the test account reads its personal info and its security page", {
   // The hostname, not the URL: a sign-in URL can carry the account host in
   // its return-to parameter.
   await expect
-    .poll(() => new URL(page.url()).hostname, { timeout: 30_000 })
-    .toMatch(ACCOUNT_HOST);
+    .poll(() => onApp(page, "account"), { timeout: 30_000 })
+    .toBe(true);
   await expect(
     page.getByRole("heading", { level: 1, name: PERSONAL_INFO })
   ).toBeVisible();

@@ -5,9 +5,14 @@ import {
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig, getSignedOutUrl } from "@/lib/auth-config";
+import { isSameOrigin } from "@/lib/request-guards";
 
 /** Ends this app's session only; the account and other apps stay signed in. */
-export async function POST(): Promise<NextResponse> {
+export async function POST(request: Request): Promise<NextResponse> {
+  // A page on another *.barrels.gd host must not be able to sign a user out.
+  if (!isSameOrigin(request.headers)) {
+    return new NextResponse("Forbidden", { status: 403 });
+  }
   const config = getAuthConfig();
   const sessionToken = await readSessionCookie(config);
 

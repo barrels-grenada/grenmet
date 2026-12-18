@@ -70,7 +70,7 @@ export function hrListClockSitesQueryOptions(
 
 /**
  * `GET /api/v1/hr/attendance/clock-sites`
- * @description Clock points for a department. Tokens are never returned. Requires roster.manage in the department scope.
+ * @description Clock points for a department. Tokens are never returned. Requires roster.manage and attendance.sites.manage in the department scope.
  * @summary List clock sites for a department
  */
 export function useHrListClockSites<

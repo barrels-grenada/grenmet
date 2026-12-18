@@ -19,7 +19,7 @@ import httpx
 
 from .config import EnvironmentalConfig
 from .points import GRENADA_LAT, GRENADA_LON
-from .usgs_quakes import distance_km
+from .usgs_quakes import distance_km, is_clean
 
 logger = logging.getLogger(__name__)
 
@@ -70,13 +70,21 @@ def _number(raw: Any) -> float | None:
 
 def safe_url(raw: Any) -> str | None:
     """The event page URL only when it is on the EONET host, else None."""
-    if isinstance(raw, str) and len(raw) <= 500 and raw.startswith(URL_PREFIX):
+    if (
+        isinstance(raw, str)
+        and len(raw) <= 500
+        and raw.startswith(URL_PREFIX)
+        and is_clean(raw)
+    ):
         return raw
     return None
 
 
 def _text(raw: Any, limit: int) -> str | None:
-    return raw[:limit] if isinstance(raw, str) and raw else None
+    """Text for storage, or None when empty or holding a NUL or lone surrogate."""
+    if not isinstance(raw, str) or not raw or not is_clean(raw):
+        return None
+    return raw[:limit]
 
 
 def _when(raw: Any) -> datetime | None:
@@ -128,6 +136,8 @@ def _event(raw: Any, config: EnvironmentalConfig) -> dict[str, Any] | None:
     title = _text(raw.get("title"), 300)
     categories = raw.get("categories")
     if not isinstance(event_id, str) or not event_id or len(event_id) > 40:
+        return None
+    if not is_clean(event_id):
         return None
     if title is None or not isinstance(categories, list) or not categories:
         return None
@@ -192,6 +202,8 @@ async def fetch_events(
         "bbox": bbox(config.EONET_RADIUS_KM),
         "limit": str(MAX_EVENTS),
     }
+    if not config.EONET_BASE_URL.startswith(URL_PREFIX):
+        raise ProviderError("EONET base URL is not on the EONET host")
     body = bytearray()
     try:
         async with client.stream(

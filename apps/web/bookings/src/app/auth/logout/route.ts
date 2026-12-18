@@ -1,6 +1,7 @@
 import {
   clearSessionCookieOnResponse,
   getRequestOrigin,
+  isSameOrigin,
   logoutSession,
   readSessionCookie,
 } from "@barrelsgd/auth/server";
@@ -14,6 +15,10 @@ import { getAuthConfig } from "@/lib/auth-config";
  * bring them straight back.
  */
 export async function POST(request: Request): Promise<NextResponse> {
+  // A page on another *.barrels.gd host must not be able to sign a user out.
+  if (!isSameOrigin(request.headers)) {
+    return new NextResponse("Forbidden", { status: 403 });
+  }
   const config = getAuthConfig();
   const sessionToken = await readSessionCookie(config);
 

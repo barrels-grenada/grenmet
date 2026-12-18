@@ -7,6 +7,7 @@ export type EregisterActionKey =
   | "eregister.bufr.override"
   | "eregister.days.review"
   | "eregister.stations.manage"
+  | "eregister.stations.sending"
   | "eregister.observations.accept"
   | "eregister.observations.reject"
   | "eregister.observations.reopen"

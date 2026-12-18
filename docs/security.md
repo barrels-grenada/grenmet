@@ -74,12 +74,14 @@ CAP operations rely on permission keys:
 | `cap.alert.cancel` | Cancel a published alert. Privileged MFA applies, like publish |
 | `cap.alert.expire` | Expire a published alert by hand. Privileged MFA applies, like publish |
 | `cap.alert.publish_emergency` | Duty supervisor only: publish without approval with a mandatory reason, always audited as `emergency_publish`. Privileged MFA applies |
-| `cap.settings.manage` | Read and change CAP settings |
+| `cap.settings.read` | Read CAP sender settings (split from settings.manage, #3424) |
+| `cap.settings.manage` | Change CAP settings |
 | `cap.areas.manage` | Create, edit and delete predefined areas (split from settings, #3424) |
 | `cap.integrations.manage` | No route checks it since #3424; its holders still receive send-failure notifications (`notifications/gms.py`) |
 | `cap.integrations.read` | Read integration and job-event state |
 | `cap.webhooks.manage` | Register, change and disable CAP webhooks |
-| `cap.feed.manage` | List, add and change external feed sources |
+| `cap.feed.read` | List external feed sources (split from feed.manage, #3424) |
+| `cap.feed.manage` | Add and change external feed sources |
 | `cap.feed.delete` | Delete an external feed source (split from feed.manage, #3424) |
 
 ## Deployment And Infrastructure

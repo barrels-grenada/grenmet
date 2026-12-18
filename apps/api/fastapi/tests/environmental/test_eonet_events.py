@@ -458,3 +458,54 @@ async def test_duplicate_event_ids_are_stored_once(db_async: AsyncSession) -> No
     await _refresh(db_async, _payload(older, newer))
     row = await db_async.get(NaturalEvent, "EONET_D")
     assert row is not None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "https://evil.example/api/v3/events",
+        "http://eonet.gsfc.nasa.gov/api/v3/events",
+        "https://eonet.gsfc.nasa.gov.evil.example/api/v3/events",
+    ],
+)
+def test_config_refuses_a_base_url_off_the_eonet_host(bad: str) -> None:
+    with pytest.raises(ValueError, match="EONET_BASE_URL"):
+        EnvironmentalConfig(_env_file=None, EONET_BASE_URL=bad)
+
+
+async def test_fetch_refuses_a_base_url_off_the_eonet_host() -> None:
+    config = EnvironmentalConfig.model_construct(
+        EONET_BASE_URL="https://evil.example/events",
+        EONET_RADIUS_KM=1000.0,
+        EONET_LOOKBACK_DAYS=30,
+    )
+    client, seen = _client()
+    async with client:
+        with pytest.raises(eonet_events.ProviderError, match="EONET host"):
+            await eonet_events.fetch_events(client, config)
+    assert seen == []
+
+
+@pytest.mark.parametrize("bad", ["EONET\x00_1", "EONET_\ud800"])
+def test_event_id_with_nul_or_lone_surrogate_is_dropped(bad: str) -> None:
+    rows = eonet_events.parse_events(_payload(_event(bad), _event("EONET_OK")), _config())
+    assert [r["event_id"] for r in rows] == ["EONET_OK"]
+
+
+@pytest.mark.parametrize("bad", ["Kick\x00 em", "Kick \ud800 em"])
+def test_title_with_nul_or_lone_surrogate_drops_the_event(bad: str) -> None:
+    event = _event("EONET_T")
+    event["title"] = bad
+    assert eonet_events.parse_events(_payload(event), _config()) == []
+
+
+@pytest.mark.parametrize("bad", [f"{PAGE}a\x00b", f"{PAGE}a\ud800b"])
+def test_url_with_nul_or_lone_surrogate_is_dropped(bad: str) -> None:
+    rows = eonet_events.parse_events(_payload(_event("EONET_U", link=bad)), _config())
+    assert rows[0]["url"] is None
+
+
+def test_category_text_with_nul_is_cleaned_or_event_dropped() -> None:
+    event = _event("EONET_C")
+    event["categories"] = [{"id": "vol\x00canoes", "title": "V\ud800"}]
+    assert eonet_events.parse_events(_payload(event), _config()) == []

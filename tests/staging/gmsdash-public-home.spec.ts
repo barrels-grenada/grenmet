@@ -6,11 +6,12 @@ import { expect, host, test, watchPageErrors } from "./staging";
  * no page error. Nothing is submitted.
  */
 
-const DASHBOARD_HEADING = /^gms dashboard$/iu;
+const DASHBOARD_HEADING = /^gms pro$/iu;
 const ACCESS_EXPLAINED = /^how access works$/iu;
 
 test.describe("GMS Pro, home", {
-  tag: "@journey-gmsdash-public-home",
+  // @staging-only: gmsdash (3013) is a Cloudflare Worker behind Access on staging, not in the journeys stack.
+  tag: ["@journey-gmsdash-public-home", "@staging-only"],
 }, () => {
   test("a visitor with no account sees the dashboard and how access works", async ({
     page,

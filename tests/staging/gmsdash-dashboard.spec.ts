@@ -12,13 +12,14 @@ import {
  * changed.
  */
 
-const DASHBOARD_HEADING = /^gms dashboard$/iu;
+const DASHBOARD_HEADING = /^gms pro$/iu;
 const ORGANISATIONS_HEADING = /^your organisations$/iu;
 const RAW_GUIDANCE_NOTE = /raw model guidance/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
 
 test.describe("GMS Pro home", {
-  tag: "@journey-gmsdash-dashboard",
+  // @staging-only: gmsdash (3013) is a Cloudflare Worker behind Access on staging, not in the journeys stack.
+  tag: ["@journey-gmsdash-dashboard", "@staging-only"],
 }, () => {
   test("a signed-in member opens the dashboard and sees the organisations section", async ({
     page,
@@ -35,7 +36,7 @@ test.describe("GMS Pro home", {
     }
     test.skip(
       !account,
-      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set"
+      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set (#4343, review by 2027-01-31)"
     );
     if (!account) return;
     const errors = watchPageErrors(page);

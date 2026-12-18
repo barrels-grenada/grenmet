@@ -54,6 +54,16 @@ const actions = vi.hoisted(() => ({
   downloadProductPdfAction: vi.fn(),
 }));
 vi.mock("@/app/(admin)/wxproducts/product-actions", () => actions);
+vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  useAuthGetEffectiveAccess: () => ({
+    data: {
+      is_superuser: false,
+      all_scope_permission_keys: [],
+      permission_keys: [],
+    },
+  }),
+}));
 const picker = vi.hoisted(() => ({ expose: false }));
 // Renders nothing unless a test opts in, so existing tests are unaffected. When
 // exposed it behaves like the real picker: it reports an insert error instead of

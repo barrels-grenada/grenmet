@@ -26,9 +26,7 @@ from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.eregister import (
-    bufr,
     derive,
-    encode,
     entries,
     gate,
     ingest,
@@ -41,6 +39,7 @@ from src.eregister import (
 )
 from src.eregister.config import Wis2boxConfig
 from src.eregister.dependencies import get_session
+from src.eregister.encoders import bufr, encode
 from src.eregister.models import ERegisterSend
 from src.eregister.schemas import EregisterValidationError, SynopWorkbook
 from src.main import app
@@ -907,7 +906,7 @@ async def test_an_iwxxm_encoder_crash_still_accepts_and_is_recorded(
     def crash(**_kwargs: object) -> dict[str, object]:
         raise KeyError("forced IWXXM crash")
 
-    monkeypatch.setattr("src.eregister.iwxxm.record_for_row", crash)
+    monkeypatch.setattr("src.eregister.encoders.iwxxm.record_for_row", crash)
     observation = await save(client, {**FULL_ROW, "present_wx": "51"})
     accepted = await client.post(qc_url(observation, "accept"))
     assert accepted.status_code == 200, accepted.text
@@ -928,7 +927,7 @@ async def test_a_bufr_encoder_crash_still_accepts_and_blocks_only_sends(
     def crash(**_kwargs: object) -> dict[str, object]:
         raise RuntimeError("forced BUFR crash")
 
-    monkeypatch.setattr("src.eregister.bufr.record_for_row", crash)
+    monkeypatch.setattr("src.eregister.encoders.bufr.record_for_row", crash)
     observation = await save(client, {**FULL_ROW, "present_wx": "51"})
     accepted = await client.post(qc_url(observation, "accept"))
     assert accepted.status_code == 200, accepted.text
@@ -968,12 +967,12 @@ async def test_a_failed_encoding_is_encoded_again_at_send(
     def crash(**_kwargs: object) -> dict[str, object]:
         raise RuntimeError("forced BUFR crash")
 
-    monkeypatch.setattr("src.eregister.bufr.record_for_row", crash)
+    monkeypatch.setattr("src.eregister.encoders.bufr.record_for_row", crash)
     observation = await save(client, {**FULL_ROW, "present_wx": "51"})
     accepted = await client.post(qc_url(observation, "accept"))
     assert accepted.status_code == 200, accepted.text
     # Restore only the encoder: the recipients fixture's patch must stay in place.
-    monkeypatch.setattr("src.eregister.bufr.record_for_row", original)
+    monkeypatch.setattr("src.eregister.encoders.bufr.record_for_row", original)
     # The stored record has no message: the send encodes it again (a transient failure
     # does not block) and stores the new record.
     email = await client.post(f"/api/v1/eregister/observations/{observation}/email")
@@ -1957,6 +1956,57 @@ async def test_a_hand_off_the_gate_refuses_is_marked_as_by_design(
     }
 
 
+@pytest.mark.usefixtures("incoming")
+async def test_acceptance_of_an_hour_past_the_window_skips_wis2_and_audits_it(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, user = send_client
+    observation = await save(client, accepted=True)
+    monkeypatch.setattr(missing_hours, "_now", lambda: OBSERVED + timedelta(days=32))
+    db_async.add(user)
+    async with asynccontextmanager(app.dependency_overrides[get_session])() as register:
+        await sends.dispatch_after_acceptance(
+            session=db_async,
+            register=register,
+            observation_id=UUID(observation),
+            user=user,
+        )
+    logs = (await db_async.scalars(select(ERegisterSend))).all()
+    wis2 = [log for log in logs if log.target == "wis2"]
+    assert [(log.status, log.last_error) for log in wis2] == [
+        ("failed", missing_hours.AGE_REFUSAL)
+    ]
+    assert wis2[0].refused_by_policy is True
+    assert wis2[0].detail == {"refused": True, "policy": True}
+
+
+@pytest.mark.usefixtures("incoming")
+async def test_acceptance_inside_the_window_still_queues_wis2(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, user = send_client
+    observation = await save(client, accepted=True)
+    monkeypatch.setattr(
+        missing_hours, "_now", lambda: OBSERVED + timedelta(days=30, hours=23)
+    )
+    db_async.add(user)
+    async with asynccontextmanager(app.dependency_overrides[get_session])() as register:
+        await sends.dispatch_after_acceptance(
+            session=db_async,
+            register=register,
+            observation_id=UUID(observation),
+            user=user,
+        )
+    logs = (await db_async.scalars(select(ERegisterSend))).all()
+    assert [log.last_error for log in logs if log.target == "wis2"] != [
+        missing_hours.AGE_REFUSAL
+    ]
+
+
 @pytest.mark.usefixtures("recipients")
 async def test_a_pending_correction_holds_the_replaced_retry(
     send_client: tuple[httpx.AsyncClient, User],
@@ -2526,7 +2576,7 @@ async def accepted_with_failed_bufr(
     client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> str:
     # The mismatch exists at acceptance, so nothing is queued before the override.
-    monkeypatch.setattr("src.eregister.bufr.record_for_row", mismatched_record)
+    monkeypatch.setattr("src.eregister.encoders.bufr.record_for_row", mismatched_record)
     observation = await save(client, {**FULL_ROW, "present_wx": "51"})
     accepted = await client.post(qc_url(observation, "accept"))
     assert accepted.status_code == 200, accepted.text
@@ -2656,7 +2706,7 @@ async def test_a_failed_encoding_can_be_overridden_too(
     def crash(**_kwargs: object) -> dict[str, object]:
         raise RuntimeError("forced BUFR crash")
 
-    monkeypatch.setattr("src.eregister.bufr.record_for_row", crash)
+    monkeypatch.setattr("src.eregister.encoders.bufr.record_for_row", crash)
     observation = await save(client, {**FULL_ROW, "present_wx": "51"})
     accepted = await client.post(qc_url(observation, "accept"))
     assert accepted.status_code == 200, accepted.text

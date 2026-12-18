@@ -40,18 +40,17 @@ from src.utils.datetime import utc_now
 from src.utils.text import clean_reason
 
 from . import (
-    bufr,
     corrections,
     encodings,
     entries,
     gate,
     ingest,
-    iwxxm,
     metar,
     sends,
     stations,
     transitions,
 )
+from .encoders import bufr, iwxxm
 from .models import STATUS_QUEUED, STATUS_SENT, TARGET_WIS2, ERegisterSend
 from .public import GRENADA_OFFSET
 from .schemas import RegisterObservationRead
@@ -194,7 +193,7 @@ async def _store_encodings(
     else:
         iwxxm_record = await encodings.run_encoder(
             "IWXXM",
-            iwxxm.record_for_row,
+            encodings.iwxxm_record_for_row,
             iwxxm.failed_record(encodings.ENCODER_FAILED),
             body=body,
             station=station,
@@ -204,7 +203,7 @@ async def _store_encodings(
         )
         bufr_record = await encodings.run_encoder(
             "BUFR",
-            bufr.record_for_row,
+            encodings.bufr_record_for_row,
             bufr.failed_record(encodings.ENCODER_FAILED),
             body=body,
             station=station,

@@ -37,6 +37,7 @@ from urllib.parse import urlsplit
 from pydantic import ValidationError
 
 from . import derive, rules
+from .code_tables import layer_height_metres
 from .schemas import SynopValidationIssue, SynopWorkbook
 
 STATION_ID = "78958"
@@ -200,7 +201,7 @@ def height_code(sheet_value: float) -> str:
     metres = round(sheet_value) * HEIGHT_UNIT_M
     best = min(
         LAYER_HEIGHT_CODES,
-        key=lambda code: abs((rules.layer_height_metres(code) or 0) - metres),
+        key=lambda code: abs((layer_height_metres(code) or 0) - metres),
     )
     return f"{best:02d}"
 

@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test";
 import {
+  appUrl,
   expect,
   host,
+  isOnApp,
   type StagingAccount,
   signInWithPassword,
   test,
@@ -15,7 +17,7 @@ import {
  */
 
 const SIGN_IN_BUTTON = /^sign in with barrels$/iu;
-const AUTH_HOST_URL = /^https:\/\/auth\./u;
+const AUTH_HOST_URL = appUrl("auth");
 const CHOOSE_BUSINESS = /^choose a business$/iu;
 
 /**
@@ -31,7 +33,10 @@ export function requireTestAccount(
       "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are required in this run"
     );
   }
-  test.skip(!account, "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set");
+  test.skip(
+    !account,
+    "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set (#4343, review by 2027-01-31)"
+  );
   return account !== undefined;
 }
 
@@ -46,7 +51,7 @@ export async function signInToPwa(
   await page.getByRole("button", { name: SIGN_IN_BUTTON }).click();
   await expect(page).toHaveURL(AUTH_HOST_URL);
   await signInWithPassword(page, account);
-  await page.waitForURL((url) => url.hostname === `${app}.${stagingDomain}`, {
+  await page.waitForURL((url) => isOnApp(url, app, stagingDomain), {
     timeout: 30_000,
   });
 }

@@ -13,12 +13,14 @@ from tests import endpoint_ledger as ledger
 from tests.endpoint_ledger import (
     EndpointRecorder,
     compare,
+    compare_partial,
     load_allowlist,
     load_ledgers,
     module_of,
     openapi_operations,
     render_allowlist,
     render_failures,
+    render_partial_failures,
     render_report,
 )
 
@@ -145,3 +147,47 @@ async def test_recorder_skips_sweep_files(recorder: EndpointRecorder) -> None:
     recorder._current_file = next(iter(ledger.SWEEP_FILES))
     await _call("GET", "/api/v1/utils/health-check/")
     assert recorder.recorded == set()
+
+
+BASE = {("GET", "/api/a/x"), ("GET", "/api/b/y")}
+
+
+def test_partial_fails_on_a_stale_allowlist_entry_that_ran_tests_hit() -> None:
+    result = compare_partial(OPS, OPS, {("GET", "/api/b/y")}, {("GET", "/api/b/y")})
+    assert result.stale == {("GET", "/api/b/y")}
+    assert not result.ok
+    assert "delete them from" in render_partial_failures(result)
+
+
+def test_partial_fails_on_a_new_operation_that_is_neither_hit_nor_listed() -> None:
+    # POST /api/a/x is new (absent from BASE) and no test that ran called it.
+    result = compare_partial(OPS, BASE, {("GET", "/api/a/x")}, set())
+    assert result.new_unlisted == {("POST", "/api/a/x")}
+    assert not result.ok
+    assert "POST /api/a/x" in render_partial_failures(result)
+
+
+def test_partial_accepts_a_new_operation_that_is_hit_or_allowlisted() -> None:
+    new = ("POST", "/api/a/x")
+    assert compare_partial(OPS, BASE, {new}, set()).ok
+    assert compare_partial(OPS, BASE, set(), {new}).ok
+
+
+def test_partial_ignores_old_operations_the_run_did_not_hit() -> None:
+    # Nothing was hit, and the unhit routes are old or allowlisted: no false positive.
+    result = compare_partial(OPS, OPS, set(), {("GET", "/api/b/y")})
+    assert result.ok
+    assert render_partial_failures(result) == ""
+
+
+def test_partial_cli_runs_against_a_base_schema(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    base = tmp_path / "base.json"
+    base.write_text(json.dumps(app.openapi()))
+    # Same schema as the base and an empty ledger: nothing is new, nothing is stale.
+    assert (
+        ledger.main(["check", str(tmp_path), "--partial", "--base-openapi", str(base)])
+        == 0
+    )
+    assert "partial" in capsys.readouterr().out

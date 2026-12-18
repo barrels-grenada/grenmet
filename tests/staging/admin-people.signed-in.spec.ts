@@ -9,7 +9,8 @@ const PEOPLE_HEADING = /^people$/iu;
  * until STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are set.
  */
 test.describe("Admin console, people", {
-  tag: "@journey-admin-people",
+  // @staging-only: the admin console (3012) is not in the journeys stack and sits behind Access on staging.
+  tag: ["@journey-admin-people", "@staging-only"],
 }, () => {
   test("an admin opens the people list", async ({
     page,
@@ -18,7 +19,7 @@ test.describe("Admin console, people", {
   }) => {
     test.skip(
       !adminAccount,
-      "STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are not set"
+      "STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are not set (#4343, review by 2027-01-31)"
     );
     if (!adminAccount) return;
     const errors = watchPageErrors(page);

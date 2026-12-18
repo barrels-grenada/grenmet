@@ -1,6 +1,6 @@
 ---
 name: release
-description: "Drives the release pipeline dev → staging → main → tagged release with CI gating, preparing the staging PR and stopping for the owner before staging, main and production. Use when promoting dev to staging, or when the user asks to release, promote or ship to production."
+description: "Drives the release pipeline dev → staging → main → tagged release with CI gating. Staging promotion is automatic; the skill checks release readiness and stops for the owner before main and production. Use when promoting dev to staging, or when the user asks to release, promote or ship to production."
 allowed-tools: Bash(pnpm *), Bash(turbo run *), Bash(gh *), Bash(git *), Bash(curl *)
 ---
 

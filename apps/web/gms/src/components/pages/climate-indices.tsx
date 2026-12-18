@@ -44,6 +44,10 @@ function count(value: number | null | undefined): string {
   return typeof value === "number" ? String(value) : NOT_REPORTED;
 }
 
+function fixed(value: number | null | undefined): string {
+  return typeof value === "number" ? value.toFixed(1) : NOT_REPORTED;
+}
+
 export function climateIndexRow(
   label: string,
   indices: ClimateIndices
@@ -56,6 +60,13 @@ export function climateIndexRow(
     count(indices.r10mm),
     count(indices.cdd),
     count(indices.cwd),
+    count(indices.r20mm),
+    fixed(indices.prcptot),
+    fixed(indices.sdii),
+    fixed(indices.rx5day),
+    count(indices.txge30),
+    count(indices.txge35),
+    fixed(indices.tmm),
   ];
 }
 
@@ -88,7 +99,7 @@ export function parseYear(
 }
 
 /**
- * Grenada climate indices (TXx, TNn, Rx1day, R10mm, CDD, CWD) from the
+ * Grenada climate indices (13 of the Climpact list that need no baseline period) from the
  * eRegister, per month and for the year (#992). The year picker is a plain GET
  * form, so it works before hydration and with scripts off.
  */
@@ -162,7 +173,12 @@ function Body({ data }: { data: ClimateIndicesYear }) {
         Calculated from the daily register at the airport station. TXx is the
         highest daily maximum and TNn the lowest daily minimum (°C); Rx1day is
         the highest one-day rainfall (mm); R10mm counts days with 10 mm or more;
-        CDD and CWD are the longest runs of dry and wet days. A dash means the
+        CDD and CWD are the longest runs of dry and wet days. R20mm counts days
+        with 20 mm or more. Wet days are days with 1 mm or more: PRCPTOT is the
+        rain total on wet days (mm), SDII the average rain on a wet day (mm),
+        and Rx5day the most rain in five days in a row (mm). TXge30 and TXge35
+        count days with a daily maximum of 30 °C or more and 35 °C or more, and
+        TMm is the average of the daily mean temperature (°C). A dash means the
         figure was not reported, not zero.
       </p>
       {data.provisional && (
@@ -184,8 +200,15 @@ function Body({ data }: { data: ClimateIndicesYear }) {
           "R10mm (days)",
           "CDD (days)",
           "CWD (days)",
+          "R20mm (days)",
+          "PRCPTOT (mm)",
+          "SDII (mm per wet day)",
+          "Rx5day (mm)",
+          "TXge30 (days)",
+          "TXge35 (days)",
+          "TMm (°C)",
         ]}
-        monoColumns={[1, 2, 3, 4, 5, 6]}
+        monoColumns={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]}
         rows={climateIndexRows(data)}
       />
     </>

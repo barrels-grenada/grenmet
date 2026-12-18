@@ -8,6 +8,8 @@ import {
   yearOptions,
 } from "@/components/pages/climate-indices";
 
+const WET_DAY_NOTE = /Wet days are days with 1 mm/u;
+
 const indices = (period: string, over: Partial<ClimateIndices> = {}) => ({
   period,
   txx: 33.14,
@@ -19,6 +21,13 @@ const indices = (period: string, over: Partial<ClimateIndices> = {}) => ({
   r10mm: 2,
   cdd: null,
   cwd: 0,
+  r20mm: 1,
+  prcptot: 123.45,
+  sdii: null,
+  rx5day: 60.2,
+  txge30: 4,
+  txge35: 0,
+  tmm: 27.84,
   tx_days: 30,
   tn_days: 0,
   rain_days_reported: 30,
@@ -51,6 +60,13 @@ describe("climateIndexRows", () => {
       "2",
       "—",
       "0",
+      "1",
+      "123.5",
+      "—",
+      "60.2",
+      "4",
+      "0",
+      "27.8",
     ]);
     expect(rows[1]?.[1]).toBe("—");
     expect(rows.at(-1)?.[0]).toBe("Year 2026");
@@ -73,12 +89,28 @@ describe("ClimateIndicesSection", () => {
     const table = screen.getByRole("table", {
       name: "Climate indices by month, 2026, with the year as the last row",
     });
-    expect(within(table).getAllByRole("columnheader")).toHaveLength(7);
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(14);
     expect(screen.getByLabelText("Year")).toHaveValue("2026");
     expect(
       screen.getByRole("button", { name: "Show year" }).closest("form")
     ).toHaveAttribute("method", "get");
     expect(screen.queryByText("Provisional:")).toBeNull();
+  });
+
+  it("labels the new indices in plain language", () => {
+    ui({ status: "ok", data: year() });
+    for (const header of [
+      "R20mm (days)",
+      "PRCPTOT (mm)",
+      "SDII (mm per wet day)",
+      "Rx5day (mm)",
+      "TXge30 (days)",
+      "TXge35 (days)",
+      "TMm (°C)",
+    ]) {
+      expect(screen.getByRole("columnheader", { name: header })).toBeVisible();
+    }
+    expect(screen.getByText(WET_DAY_NOTE)).toBeVisible();
   });
 
   it("marks a provisional year", () => {

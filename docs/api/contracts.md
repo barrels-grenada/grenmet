@@ -2827,7 +2827,11 @@ ADR-0025; the same station 78958 data as `/public/month-summary`), rate limited
 indices for the year and each month: TXx and TNn (highest section 3 Tx, lowest Tn;
 spot air temperatures are not used), Rx1day (highest 24 h rainfall), R10mm (days of
 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day with no total
-or a calendar gap ends a run), with the date of each extreme and the days reported
+or a calendar gap ends a run), R20mm (days of 20 mm or more), PRCPTOT (rain total on
+wet days, 1 mm or more), SDII (PRCPTOT over the number of wet days; `null` with none),
+Rx5day (highest total over 5 consecutive reported calendar days inside the period; a
+window across New Year counts in neither year), TXge30 and TXge35 (days with Tx of 30
+and 35 degC or more) and TMm (mean of (Tx + Tn) / 2 on days with both), with the date of each extreme and the days reported
 (`tx_days`, `tn_days`, `rain_days_reported`) as coverage. Days are UTC dates; a figure
 nothing reported is `null`, never 0. `provisional` is true unless every contributing
 reading is `accepted` or `historical`; `climate` is `null` with no readings. No

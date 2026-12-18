@@ -17,6 +17,13 @@ export type ClimateIndices = {
   r10mm?: number | null;
   cdd?: number | null;
   cwd?: number | null;
+  r20mm?: number | null;
+  prcptot?: number | null;
+  sdii?: number | null;
+  rx5day?: number | null;
+  txge30?: number | null;
+  txge35?: number | null;
+  tmm?: number | null;
   tx_days: number;
   tn_days: number;
   rain_days_reported: number;

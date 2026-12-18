@@ -595,6 +595,13 @@ class ClimateIndices(BaseModel):
     r10mm: int | None = None
     cdd: int | None = None
     cwd: int | None = None
+    r20mm: int | None = None
+    prcptot: float | None = None
+    sdii: float | None = None
+    rx5day: float | None = None
+    txge30: int | None = None
+    txge35: int | None = None
+    tmm: float | None = None
     tx_days: int
     tn_days: int
     rain_days_reported: int

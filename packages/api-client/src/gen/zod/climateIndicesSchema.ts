@@ -51,6 +51,34 @@ export const climateIndicesSchema = z.object({
    */
   cwd: z.union([z.int(), z.null().nullable()]).optional(),
   /**
+   * R20Mm
+   */
+  r20mm: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Prcptot
+   */
+  prcptot: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Sdii
+   */
+  sdii: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Rx5Day
+   */
+  rx5day: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Txge30
+   */
+  txge30: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Txge35
+   */
+  txge35: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Tmm
+   */
+  tmm: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
    * Tx Days
    */
   tx_days: z.int(),

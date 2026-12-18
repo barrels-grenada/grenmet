@@ -226,9 +226,8 @@ async def _account_by_email(session: AsyncSession, email: str) -> User | None:
     user: User | None = await session.scalar(
         select(User)
         .where(func.lower(User.email) == email.lower())
-        # Two rows that differ only by case must resolve the same way every time:
-        # the oldest verified account first, then the id.
-        .order_by(User.email_verified_at.asc().nulls_last(), User.id)
+        # Addresses are unique ignoring case (#4008): at most one row matches.
+        .order_by(User.id)
         .limit(1)
     )
     return user

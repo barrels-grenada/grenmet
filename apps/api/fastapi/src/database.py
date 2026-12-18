@@ -184,7 +184,7 @@ def init_db(session: Session) -> None:
     from src.auth.schemas import UserCreate
 
     user = session.execute(
-        select(User).where(User.email == settings.FIRST_SUPERUSER)
+        select(User).where(User.email == settings.FIRST_SUPERUSER.lower())
     ).scalar_one_or_none()
     if not user:
         user_in = UserCreate(
@@ -206,7 +206,7 @@ async def init_db_async(session: AsyncSession) -> None:
 
     await seed_organisation_async(session)
     result = await session.execute(
-        select(User).where(User.email == settings.FIRST_SUPERUSER)
+        select(User).where(User.email == settings.FIRST_SUPERUSER.lower())
     )
     user = result.scalars().first()
     if not user:

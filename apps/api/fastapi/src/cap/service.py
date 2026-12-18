@@ -1736,7 +1736,7 @@ async def _system_user(*, session: AsyncSession) -> User | None:
     """The actor for automated ingestion (first superuser; bypasses permissions)."""
     result = await session.execute(
         select(User)
-        .where(User.email == app_config.FIRST_SUPERUSER)
+        .where(User.email == app_config.FIRST_SUPERUSER.lower())
         .options(selectinload(User.roles))
     )
     return result.scalars().first()

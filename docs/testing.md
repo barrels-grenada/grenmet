@@ -194,6 +194,21 @@ names only existing operations. In CI each non-fuzz test shard writes its ledger
 uploads it; the `API Endpoint Ledger` job in `ci-api.yml` merges them and runs `check`
 (#3111), so it runs on every pull request that runs the API suites.
 
+### Partial check
+
+`check` needs the whole suite. After a run of a subset of the tests (a targeted pull
+request), use the sound form, which never fails a route merely because it was not run:
+
+```bash
+git show origin/dev:apps/api/fastapi/openapi.json > /tmp/base-openapi.json
+uv run --frozen --package fast-back python -m tests.endpoint_ledger check /tmp/ledger --partial --base-openapi /tmp/base-openapi.json
+```
+
+It fails on (1) an allowlisted operation that a test in the run called (stale entry:
+delete the line) and (2) an operation in `openapi.json` but not in the base one that no
+test in the run called and the allowlist does not name. The merge-queue `check` stays
+the full gate.
+
 ## CI test sharding
 
 CI splits the two slowest suites into parallel jobs on free runners; sharding

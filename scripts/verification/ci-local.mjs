@@ -11,7 +11,8 @@
 //
 // Each stage's output goes to reports/ci-local/<short-sha>/<stage>.log and the
 // run ends with reports/ci-local/<short-sha>/index.html. Heavy stages run
-// through ~/.local/bin/heavy when it exists. The commands are the repository's
+// through ~/.local/bin/heavy when it exists (run `pnpm ci:local` directly, not
+// under heavy: see nestedHeavyProblem). The commands are the repository's
 // own scripts (changed.mjs, run.mjs, backend.sh, e2e-api.sh, check-coverage.mjs);
 // this file only orders them, times them and writes the report.
 // Documentation: scripts/verification/README.md, docs/testing.md.
@@ -80,8 +81,14 @@ const HOME_STACK_PORTS = [
   { port: 3100, what: "wis2box grafana" },
 ];
 
-// Checks that exist only on GitHub, so a green local run never claims them.
-export const GITHUB_ONLY = [
+// The one table of what a local run does not reproduce. A local PASS is a
+// rehearsal: GitHub CI stays the required gate. The final summary, --list and the
+// HTML report all print this table, and ci-local.test.mjs pins its names, so a gate
+// cannot be dropped from the claim (or added to a stage) without the table changing.
+// Gates that ci:local does run are in STAGES; everything else CI does is here.
+export const NOT_COVERED_HEADING = "Not covered locally (GitHub CI only)";
+export const NOT_COVERED_LOCALLY = [
+  // Checks that exist only on GitHub.
   ["CodeQL", "code scanning needs GitHub's analysis service"],
   [
     "dependency-review",
@@ -94,10 +101,64 @@ export const GITHUB_ONLY = [
   ["staging-smoke", "runs against the deployed staging environment"],
   ["live-contract", "runs against deployed services"],
   ["deploys", "image builds, promotion and releases"],
+  // CI gates that need CI's shards, images or scanners.
+  [
+    "API endpoint ledger",
+    "ci-api.yml endpoint-ledger combines the eight shards' ledgers; one local run is not a shard set",
+  ],
+  [
+    "alembic upgrade head smoke and CMS migration rollback test",
+    "ci-api.yml fuzz shard runs them on its own app database; the browser stage migrates a separate throwaway one",
+  ],
+  [
+    "Trivy filesystem scan",
+    "ci-api.yml security job uses GitHub's scanner and code scanning upload",
+  ],
+  [
+    "Docker image builds and image smoke",
+    "ci-api.yml docker (smoke-image.sh), ci-web.yml container-smoke and weather-images build real images",
+  ],
+  [
+    "core storage integration",
+    "ci-web.yml storage-integration (pnpm verify:storage); not part of a ci:local run",
+  ],
+  [
+    "openapi.json freshness",
+    "ci-api.yml docs regenerates the schema and diffs it against the committed file",
+  ],
+  [
+    "pull-request UI smoke",
+    "e2e.yml reads the pull request's file list through the GitHub API",
+  ],
+  [
+    "SURFACE build and tests",
+    "ci-surface.yml builds the SURFACE image and runs Django's checks and tests in it",
+  ],
 ];
 
 const pnpm = (name, ...args) => ({ name, command: "pnpm", args });
 const node = (name, ...args) => ({ name, command: "node", args });
+
+// `{mergeBase}` in a step's args becomes `git merge-base <--base ref> HEAD` and
+// `{base}` the --base ref, as CI's range checks use the pull request's merge base.
+const MERGE_BASE = "{mergeBase}";
+const BASE_REF = "{base}";
+
+// ci-api.yml test-shard sets no REDIS_URL (the limiter counts in each process) and
+// pins the mail settings; managed.mjs reads this flag to match (VERIFY_CI_ENV).
+const CI_API_ENVIRONMENT = { VERIFY_CI_ENV: "1" };
+
+// ci-web.yml tier-list: the base's module tier list against this tree's. The tree
+// holds the rule's own script, so this is the same comparison, not the trusted-tip one.
+const TIER_LIST_SCRIPT = [
+  "set -euo pipefail",
+  'git rev-parse --verify --quiet "$0^{commit}" >/dev/null || { echo "base ref $0 not found; run git fetch origin" >&2; exit 1; }',
+  'tmp="$(mktemp)"',
+  "trap 'rm -f \"$tmp\"' EXIT",
+  'git cat-file -e "$0:apps/api/fastapi/module-tiers.json" 2>/dev/null || { echo "The base has no module tier list yet."; exit 0; }',
+  'git show "$0:apps/api/fastapi/module-tiers.json" > "$tmp"',
+  'node scripts/guardrails/risk-tier.mjs --compare-tiers "$tmp" apps/api/fastapi/module-tiers.json',
+].join("; ");
 
 function apiLintStep() {
   const { name, command, args, cwd } = apiLintCheck();
@@ -117,6 +178,16 @@ export const STAGES = [
         name: "pnpm lockfile is current",
         command: "pnpm",
         args: ["install", "--frozen-lockfile", "--offline"],
+      },
+      {
+        name: "strict peer dependencies (ci-web: Peer Dependencies)",
+        command: "pnpm",
+        args: [
+          "install",
+          "--frozen-lockfile",
+          "--offline",
+          "--strict-peer-dependencies",
+        ],
       },
       {
         name: "uv lockfile is current",
@@ -142,16 +213,72 @@ export const STAGES = [
     id: "rules",
     title: "Repository rules",
     summary:
-      "guardrails, delivery, verification and docs tests; API client drift and breaking changes",
+      "guardrails (tests and range checks), delivery, verification, monitoring and docs tests, design system, API client drift, build and breaking changes",
     steps: [
       pnpm("guardrail tests", "test:guardrails"),
       pnpm("delivery tests", "test:delivery"),
+      node(
+        "Docker workspace dependencies (ci-web: Repository Guardrails)",
+        "scripts/guardrails/check-docker-workspaces.mjs"
+      ),
       pnpm("verification tests", "test:verification"),
+      {
+        name: "monitoring script tests (ci-web: Repository Guardrails)",
+        command: "python3",
+        args: ["-m", "unittest", "discover"],
+        cwd: "scripts/monitoring",
+      },
+      pnpm(
+        "range guardrails against the base (ci-web: Check pull request range)",
+        "guardrails",
+        "--base",
+        MERGE_BASE,
+        "--head",
+        "HEAD"
+      ),
+      node(
+        "commit trailers (ci-web: Check commit trailers)",
+        "scripts/guardrails/check-commit-trailers.mjs",
+        "--base",
+        MERGE_BASE,
+        "--head",
+        "HEAD"
+      ),
+      {
+        name: "module tier list (ci-web: Module tier list)",
+        command: "bash",
+        args: ["-c", TIER_LIST_SCRIPT, BASE_REF],
+      },
       pnpm("docs tests", "test:docs"),
       pnpm("docs links", "docs:check-links"),
       pnpm("portfolio coverage", "docs:check-portfolio"),
+      pnpm(
+        "design-system drift (ci-web: Repository Drift)",
+        "design-system:check"
+      ),
+      pnpm("design-system contrast", "design-system:contrast"),
       pnpm("regenerate API client", "generate:api-client"),
+      node(
+        "API drift and breaking-change checker tests (ci-api-client)",
+        "--test",
+        "scripts/api/check-api-drift.test.mjs",
+        "scripts/api/check-api-breaking.test.mjs"
+      ),
       pnpm("API client drift (ci-api-client)", "check:drift"),
+      pnpm(
+        "API client type-check (ci-api-client)",
+        "--filter",
+        "@barrelsgd/api-client",
+        "run",
+        "type-check"
+      ),
+      pnpm(
+        "API client build (ci-api-client)",
+        "--filter",
+        "@barrelsgd/api-client",
+        "run",
+        "build"
+      ),
       pnpm("API breaking changes", "check:api-breaking"),
     ],
   },
@@ -165,13 +292,21 @@ export const STAGES = [
     id: "api",
     title: "API tests",
     summary:
-      "full FastAPI suite with coverage on a disposable PostgreSQL and Redis (backend.sh)",
+      "full FastAPI suite with coverage on a disposable PostgreSQL, with CI's API environment (backend.sh), then the collector suites",
     steps: [
-      node(
-        "backend.sh with coverage (disposable stack)",
-        "scripts/verification/run.mjs",
-        "backend"
-      ),
+      {
+        ...node(
+          "backend.sh with coverage (disposable stack, CI's environment)",
+          "scripts/verification/run.mjs",
+          "backend"
+        ),
+        env: CI_API_ENVIRONMENT,
+      },
+      {
+        name: "collector fixture suites (ci-api: Operational Collector Tests)",
+        command: "bash",
+        args: ["scripts/verification/collectors.sh"],
+      },
     ],
   },
   {
@@ -181,13 +316,16 @@ export const STAGES = [
       "Schemathesis fuzz suite (ci-api.yml fuzz shard); slow, so optional",
     optional: true,
     steps: [
-      node(
-        "backend.sh -m fuzz (disposable stack)",
-        "scripts/verification/run.mjs",
-        "backend",
-        "-m",
-        "fuzz"
-      ),
+      {
+        ...node(
+          "backend.sh -m fuzz (disposable stack, CI's environment)",
+          "scripts/verification/run.mjs",
+          "backend",
+          "-m",
+          "fuzz"
+        ),
+        env: CI_API_ENVIRONMENT,
+      },
     ],
   },
   {
@@ -334,6 +472,15 @@ export function formatDuration(ms) {
     : `${seconds}s`;
 }
 
+/** The "Not covered locally" list printed by --list and at the end of every run. */
+export function notCoveredLines() {
+  return [
+    NOT_COVERED_HEADING,
+    "A local pass does not replace GitHub CI, which stays the required gate.",
+    ...NOT_COVERED_LOCALLY.map(([name, why]) => `  - ${name}: ${why}`),
+  ];
+}
+
 /** Text for --list: one block per stage, marking what a run with these options skips. */
 export function describePlan(options, stages = STAGES) {
   const planned = new Set(planStages(options, stages).map((stage) => stage.id));
@@ -350,8 +497,7 @@ export function describePlan(options, stages = STAGES) {
         `     - ${step.name}: ${[step.command, ...step.args].join(" ")}`
       );
   });
-  lines.push("", "Not run locally (GitHub only):");
-  for (const [name, why] of GITHUB_ONLY) lines.push(`  - ${name}: ${why}`);
+  lines.push("", ...notCoveredLines());
   return lines.join("\n");
 }
 
@@ -505,6 +651,30 @@ export function memoryLimits(env) {
   return limits;
 }
 
+// Stages whose steps outlast heavy's default one-hour limit.
+const LONG_STAGES = ["web", "api", "fuzz", "browser", "coverage"];
+
+/**
+ * ci:local wraps each step in `heavy` itself, so every step gets
+ * HEAVY_MAX_SECONDS (3 hours here). When the whole run is already inside a heavy
+ * (HEAVY_INSIDE), each step passes straight through and the outer heavy's limit
+ * covers the run: one hour unless HEAVY_MAX_SECONDS was set when that heavy
+ * started. The limit cannot be raised from inside, so a long plan is refused with
+ * the exact invocation to use. CI_LOCAL_ALLOW_NESTED=1 overrides.
+ * Returns the message, or undefined when the run may start.
+ */
+export function nestedHeavyProblem(env, stageIds, heavyInstalled) {
+  if (!(heavyInstalled && env.HEAVY_INSIDE)) return;
+  if (env.HEAVY_MAX_SECONDS || env.CI_LOCAL_ALLOW_NESTED) return;
+  if (!stageIds.some((id) => LONG_STAGES.includes(id))) return;
+  return [
+    "ci:local is running inside heavy with its default one-hour limit, which would stop a long stage part-way.",
+    "Run it directly (it wraps each step in heavy itself, 3 hours each):  pnpm ci:local",
+    "or start heavy with the longer limit:  HEAVY_MAX_SECONDS=10800 ~/.local/bin/heavy pnpm ci:local",
+    "(CI_LOCAL_ALLOW_NESTED=1 runs anyway under the one-hour limit.)",
+  ].join("\n");
+}
+
 // --- running ---------------------------------------------------------------
 
 function git(args) {
@@ -531,15 +701,39 @@ function stop() {
   }
 }
 
-function runStep(step, log, env) {
+/**
+ * Replaces `{mergeBase}` and `{base}` in a step's args. `mergeBase` is the
+ * merge-base lookup (injected for tests); it returns "" when the ref is unknown.
+ */
+export function resolveArgs(args, base, mergeBase) {
+  let resolved;
+  return args.map((arg) => {
+    if (arg === BASE_REF) return base;
+    if (arg !== MERGE_BASE) return arg;
+    resolved ??= mergeBase(base);
+    return resolved;
+  });
+}
+
+function runStep(step, log, ctx) {
   return new Promise((resolve) => {
-    const { command, args } = wrap(step);
-    log.write(
-      `\n$ ${[step.command, ...step.args].join(" ")}${step.cwd ? `  (in ${step.cwd})` : ""}\n`
+    const args = resolveArgs(step.args, ctx.base, (ref) =>
+      git(["merge-base", ref, "HEAD"])
     );
-    const child = spawn(command, args, {
+    if (args.includes("")) {
+      log.write(
+        `\nNo merge base between ${ctx.base} and HEAD; run \`git fetch origin\` or pass --base <ref>.\n`
+      );
+      resolve(1);
+      return;
+    }
+    const wrapped = wrap({ command: step.command, args });
+    log.write(
+      `\n$ ${[step.command, ...args].join(" ")}${step.cwd ? `  (in ${step.cwd})` : ""}\n`
+    );
+    const child = spawn(wrapped.command, wrapped.args, {
       cwd: join(root, step.cwd ?? ""),
-      env,
+      env: { ...ctx.env, ...step.env },
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -547,7 +741,7 @@ function runStep(step, log, env) {
     child.stdout.pipe(log, { end: false });
     child.stderr.pipe(log, { end: false });
     child.on("error", (error) => {
-      log.write(`could not start ${command}: ${error.message}\n`);
+      log.write(`could not start ${wrapped.command}: ${error.message}\n`);
       resolve(127);
     });
     child.on("close", (code) => {
@@ -593,7 +787,7 @@ async function runStage(stage, ctx) {
     }
     const stepStart = Date.now();
     console.log(`    > ${step.name}`);
-    const code = await runStep(step, log, ctx.env);
+    const code = await runStep(step, log, ctx);
     stepResults.push({
       name: step.name,
       status: code === 0 ? "pass" : "fail",
@@ -677,9 +871,9 @@ export function renderReport({ meta, results, notRun, artifacts }) {
   const links = artifacts.length
     ? `<ul>${artifacts.map((a) => `<li><a href="${escapeHtml(a.href)}">${escapeHtml(a.label)}</a></li>`).join("")}</ul>`
     : "<p>No Playwright or coverage HTML report was found on disk.</p>";
-  const github = GITHUB_ONLY.map(
+  const github = NOT_COVERED_LOCALLY.map(
     ([name, why]) =>
-      `<li><strong>${escapeHtml(name)}</strong>: not run locally (${escapeHtml(why)})</li>`
+      `<li><strong>${escapeHtml(name)}</strong>: ${escapeHtml(why)}</li>`
   ).join("");
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>ci:local ${escapeHtml(meta.shortSha)}: ${headline}</title>
@@ -699,7 +893,8 @@ ${rows}
 ${skipped}
 <h2>Reports</h2>
 ${links}
-<h2>GitHub-only checks (not run locally)</h2>
+<h2>${escapeHtml(NOT_COVERED_HEADING)}</h2>
+<p>A local pass does not replace GitHub CI, which stays the required gate.</p>
 <ul>${github}</ul>
 </body></html>
 `;
@@ -769,6 +964,7 @@ function writeSummary({ dir, shortSha, started, results, notRun }) {
       `${result.status === "pass" ? "PASS" : "FAIL"} ${result.id} (${formatDuration(result.ms)})`
     );
   for (const entry of notRun) console.log(`SKIP ${entry.id}: ${entry.reason}`);
+  console.log(`\n${notCoveredLines().join("\n")}`);
 }
 
 async function main() {
@@ -780,6 +976,12 @@ async function main() {
   }
   const stages = planStages(options);
   if (stages.length === 0) throw new Error("No stage selected");
+  const nested = nestedHeavyProblem(
+    process.env,
+    stages.map((stage) => stage.id),
+    existsSync(HEAVY)
+  );
+  if (nested) throw new Error(nested);
   const shortSha = git(["rev-parse", "--short", "HEAD"]) || "unknown";
   const dir = join(root, "reports/ci-local", shortSha);
   mkdirSync(dir, { recursive: true });
@@ -790,7 +992,12 @@ async function main() {
     TURBO_SCM_BASE: options.base,
     ...memoryLimits(process.env),
   };
-  const ctx = { dir, env, stageIds: stages.map((stage) => stage.id) };
+  const ctx = {
+    dir,
+    env,
+    base: options.base,
+    stageIds: stages.map((stage) => stage.id),
+  };
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   const started = Date.now();

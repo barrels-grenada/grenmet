@@ -3,8 +3,10 @@
 # (journeys job) on this machine. It starts its own disposable PostgreSQL, Redis
 # and Mailpit containers on free ports and its API on a free port, so the host
 # dev stack (`pnpm start`: Postgres :5432, API :8000, Mailpit) is never used or
-# stopped. The containers are removed on exit. scripts/verification/e2e-api.sh
-# still refuses anything but the throwaway database `grenmet_e2e`.
+# stopped. The containers and their volumes are removed on exit, and a run killed
+# outright (SIGKILL) is cleaned up by the next one (label com.grenmet.ci-local-browser).
+# scripts/verification/e2e-api.sh still refuses anything but the throwaway database
+# `grenmet_e2e`.
 #
 #   bash scripts/verification/ci-local-browser.sh
 #
@@ -20,12 +22,48 @@ free_port() {
 }
 mapped_port() { docker port "$1" "$2" | head -n 1 | sed 's/.*://'; }
 
+# The same pinned references the CI jobs and the repository's compose files use,
+# so a local run starts the images CI does (scripts/verification/ci-local.test.mjs
+# compares each digest with its source). PostgreSQL and Mailpit are e2e.yml's
+# service images; PostgreSQL is read from Docker Hub because the workflow's GHCR
+# mirror is not public (same digest). Redis is the pin in apps/api/fastapi/docker-compose.yml:
+# CI installs the distribution's redis-server instead of an image.
+postgres_image="postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553"
+redis_image="redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+mailpit_image="ghcr.io/barrels-grenada/base/axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d"
+
+# Every container this script starts carries this label with its own pid and a
+# name starting with $stack, so cleanup touches only these: never a prune.
+label_key="com.grenmet.ci-local-browser"
 stack="ci-local-browser-$$"
 containers=()
+# -v also removes a container's anonymous volumes (Redis declares /data).
 stop_stack() {
   if ((${#containers[@]} > 0)); then
-    docker rm -f "${containers[@]}" >/dev/null 2>&1 || true
+    docker rm -f -v "${containers[@]}" >/dev/null 2>&1 || true
   fi
+}
+# A run killed with SIGKILL (heavy's -k) cannot clean up. The next run removes
+# containers carrying the label whose owning pid is gone.
+remove_stale() {
+  local line id owner
+  while read -r line; do
+    id="${line%% *}"
+    owner="${line#* }"
+    [[ -n "$id" && "$owner" =~ ^[0-9]+$ ]] || continue
+    if ! kill -0 "$owner" 2>/dev/null; then
+      echo "== removing leftover container $id from an earlier run (pid $owner)"
+      docker rm -f -v "$id" >/dev/null 2>&1 || true
+    fi
+  done < <(docker ps -a --filter "label=$label_key" \
+    --format "{{.ID}} {{index .Labels \"$label_key\"}}" 2>/dev/null || true)
+}
+# Registers the name before `docker run`, so a start that fails half-way is still removed.
+start_container() {
+  local name="$1"
+  shift
+  containers+=("$name")
+  docker run -d --name "$name" --label "$label_key=$$" "$@" >/dev/null
 }
 cleanup() {
   trap - EXIT INT TERM
@@ -37,16 +75,13 @@ cleanup() {
 trap cleanup EXIT
 trap 'cleanup; exit 143' INT TERM
 
+remove_stale
 echo "== disposable PostgreSQL, Redis and Mailpit (free ports, removed on exit)"
-docker run -d --name "$stack-db" -e POSTGRES_USER=app -e POSTGRES_PASSWORD=changethis \
-  -e POSTGRES_DB=grenmet_e2e -p 127.0.0.1::5432 --tmpfs /var/lib/postgresql postgres:18 >/dev/null
-containers+=("$stack-db")
-docker run -d --name "$stack-redis" -p 127.0.0.1::6379 redis:7-alpine >/dev/null
-containers+=("$stack-redis")
-mailpit_image="$(docker inspect grenmet-mailcatcher --format '{{.Config.Image}}' 2>/dev/null || true)"
-docker run -d --name "$stack-mail" -p 127.0.0.1::1025 -p 127.0.0.1::8025 \
-  "${MAILPIT_IMAGE:-${mailpit_image:-axllent/mailpit:v1.35.0}}" >/dev/null
-containers+=("$stack-mail")
+start_container "$stack-db" -e POSTGRES_USER=app -e POSTGRES_PASSWORD=changethis \
+  -e POSTGRES_DB=grenmet_e2e -p 127.0.0.1::5432 --tmpfs /var/lib/postgresql "$postgres_image"
+# --tmpfs /data: Redis keeps nothing on disk, so no anonymous volume is created.
+start_container "$stack-redis" -p 127.0.0.1::6379 --tmpfs /data "$redis_image"
+start_container "$stack-mail" -p 127.0.0.1::1025 -p 127.0.0.1::8025 "$mailpit_image"
 
 POSTGRES_PORT="$(mapped_port "$stack-db" 5432/tcp)"
 redis_port="$(mapped_port "$stack-redis" 6379/tcp)"

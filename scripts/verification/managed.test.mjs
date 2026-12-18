@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { verifyManaged } from "./managed.mjs";
+import { CI_API_MAIL, verifyManaged } from "./managed.mjs";
 
+const LOCAL_REDIS_URL = /^redis:\/\/127\.0\.0\.1:\d+\/0$/u;
 const PROJECT = /^grenmet-verify-[a-f0-9]{32}$/u;
 function harness(failAt, address = "127.0.0.1:15432") {
   const calls = [];
@@ -121,4 +122,40 @@ test("release stops on collector failure before provisioning databases", async (
   });
   assert.ok(h.calls.every((call) => !call.args.includes("up")));
   assert.ok(h.messages.every((message) => !message.startsWith("PASS:")));
+});
+
+test("with VERIFY_CI_ENV the backend run matches ci-api.yml: no Redis, CI's mail settings", async () => {
+  const h = harness();
+  h.options.env = {
+    ...h.options.env,
+    VERIFY_CI_ENV: "1",
+    REDIS_URL: "redis://inherited.example:6379/0",
+  };
+  await verifyManaged("backend", h.options);
+  const up = h.calls.find((c) => c.args.includes("up"));
+  assert.ok(up.args.includes("backend-db"));
+  assert.ok(!up.args.includes("redis"), "no Redis container");
+  assert.ok(
+    !h.calls.some((c) => c.args.includes("port") && c.args.includes("redis"))
+  );
+  const backend = h.calls.find(
+    (c) => c.args[0] === "scripts/verification/backend.sh"
+  );
+  assert.equal("REDIS_URL" in backend.env, false);
+  assert.equal(backend.env.SMTP_HOST, CI_API_MAIL.SMTP_HOST);
+  assert.equal(backend.env.EMAILS_FROM_EMAIL, CI_API_MAIL.EMAILS_FROM_EMAIL);
+  assert.equal(CI_API_MAIL.SMTP_HOST, "smtp.example.invalid");
+  assert.equal(CI_API_MAIL.EMAILS_FROM_EMAIL, "test@example.com");
+  assertCleanup(h);
+});
+
+test("without VERIFY_CI_ENV the backend run keeps its Redis", async () => {
+  const h = harness();
+  await verifyManaged("backend", h.options);
+  const up = h.calls.find((c) => c.args.includes("up"));
+  assert.ok(up.args.includes("redis"));
+  const backend = h.calls.find(
+    (c) => c.args[0] === "scripts/verification/backend.sh"
+  );
+  assert.match(backend.env.REDIS_URL, LOCAL_REDIS_URL);
 });

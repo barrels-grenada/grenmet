@@ -103,14 +103,20 @@ and inherited API keys are stripped. No additional API spending is enabled.
 The Codex model process runs through systemd-run --user in a transient Linux
 filesystem namespace. Its home and Windows-mounted files are hidden; only the
 per-review workspace and temporary Codex home are writable, while the pinned
-source checkout and Node toolchain are read-only. Private temp/devices and a
+source checkout and Node toolchain are read-only. Private temp and a
 private user namespace are enabled, and available Docker/DBus sockets are
 hidden. GitHub CLI credentials and the status App key are not passed to the
 model unit. The temporary Codex home contains only the copied ChatGPT login and
 the strict named permission profile. The unit starts Codex through `env -i` with
 an explicit environment allowlist; it does not inherit variables from the
-systemd user manager. If systemd isolation cannot start, the review fails
-closed. Raw model findings are not written to the service log.
+systemd user manager. `PrivateDevices`, `ProtectKernelModules` and
+`ProtectKernelLogs` are applied when the host supports them: the worker probes
+each once per process with a throwaway `systemd-run --user` unit and omits any
+the user manager refuses (marcus100 on kernel 7.0 and systemd 259.9 fails them
+with exit 218, `Failed to drop capabilities`), naming the omitted property on
+stderr. All other properties are always applied. If a probe cannot run, or
+systemd isolation cannot start, the review fails closed. Failure logs name
+fixed categories only (sandbox unit failed to start, usage limit, and so on). Raw model findings are not written to the service log.
 
 The legacy merge mode publishes `Factory review` and `Factory security review`
 through the dedicated GitHub App with only `statuses:write` permission on this

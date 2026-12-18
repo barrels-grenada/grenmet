@@ -110,7 +110,23 @@ const CODEX_DIAGNOSTIC_CATEGORIES = [
     /connection refused|connect(?:ion)? failed|network unreachable|dns|resolve host/iu,
   ],
   ["sandbox failure", /sandbox|seccomp|namespace/iu],
+  [
+    "sandbox unit failed to start",
+    /status=218|CAPABILITIES|Failed at step|Failed to drop capabilities/iu,
+  ],
+  ["usage limit", /usage limit/iu],
 ];
+
+// Properties that make systemd drop kernel capabilities. Some hosts (marcus100:
+// kernel 7.0, systemd 259.9) refuse them for a user manager with exit 218, so
+// each is probed once and applied only where the host supports it.
+const CAPABILITY_PROPERTIES = [
+  "PrivateDevices=yes",
+  "ProtectKernelModules=yes",
+  "ProtectKernelLogs=yes",
+];
+const CAPABILITY_PROBE_TIMEOUT_MS = 15_000;
+const capabilityProbeCache = new WeakMap();
 
 function isWithin(child, parent) {
   const path = relative(resolve(parent), resolve(child));
@@ -276,6 +292,79 @@ function reviewHostPaths() {
   ];
 }
 
+/**
+ * Pure: keep the capability-dropping properties whose probe passed. Anything
+ * not probed counts as unsupported, and no other property is ever omitted.
+ */
+export function selectCapabilityProperties(results) {
+  const supported = [];
+  const omitted = [];
+  for (const property of CAPABILITY_PROPERTIES) {
+    (results?.[property] === true ? supported : omitted).push(property);
+  }
+  return { supported, omitted };
+}
+
+/**
+ * Probe once per process whether the user manager can apply each capability
+ * property. Returns undefined when a probe cannot run (fail closed).
+ */
+export function probeCapabilityProperties({
+  spawn = spawnSync,
+  timeoutMs = CAPABILITY_PROBE_TIMEOUT_MS,
+  warn = (line) => console.error(line),
+} = {}) {
+  if (capabilityProbeCache.has(spawn)) return capabilityProbeCache.get(spawn);
+  const results = {};
+  for (const property of CAPABILITY_PROPERTIES) {
+    let probe;
+    try {
+      probe = spawn(
+        SYSTEMD_RUN,
+        [
+          "--user",
+          "--wait",
+          "--pipe",
+          "--quiet",
+          "-p",
+          "PrivateUsers=yes",
+          "-p",
+          property,
+          "true",
+        ],
+        {
+          encoding: "utf8",
+          env: systemdClientEnv(),
+          timeout: timeoutMs,
+          maxBuffer: 1024 * 1024,
+        }
+      );
+    } catch {
+      probe = undefined;
+    }
+    // A timeout, signal or spawn error is not "unsupported": fail closed.
+    if (!probe || probe.error || probe.status === null) {
+      console.error(
+        "Review not started: could not probe sandbox support for " +
+          property.split("=")[0] +
+          "."
+      );
+      return;
+    }
+    results[property] = probe.status === 0;
+  }
+  const selection = selectCapabilityProperties(results);
+  if (selection.omitted.length > 0) {
+    warn(
+      "Sandbox hardening omitted (host cannot apply it): " +
+        selection.omitted.map((property) => property.split("=")[0]).join(", ") +
+        "."
+    );
+  }
+  capabilityProbeCache.set(spawn, selection.supported);
+  return selection.supported;
+}
+
 function stopReviewUnit(unitName, spawn, cwd) {
   try {
     spawn(SYSTEMCTL, ["--user", "stop", unitName], {
@@ -310,6 +399,7 @@ export function buildIsolatedCodexArgs({
   hiddenPaths = reviewHostPaths(),
   resolverPath = "/etc/resolv.conf",
   platform = process.platform,
+  capabilityProperties = CAPABILITY_PROPERTIES,
 } = {}) {
   if (platform !== "linux") {
     throw new Error(
@@ -350,15 +440,12 @@ export function buildIsolatedCodexArgs({
     "--property=ProtectSystem=strict",
     "--property=ProtectHome=tmpfs",
     "--property=PrivateTmp=yes",
-    "--property=PrivateDevices=yes",
     "--property=PrivateUsers=yes",
     "--property=ProtectProc=invisible",
     "--property=ProcSubset=pid",
     "--property=NoNewPrivileges=yes",
     "--property=RestrictSUIDSGID=yes",
     "--property=ProtectKernelTunables=yes",
-    "--property=ProtectKernelModules=yes",
-    "--property=ProtectKernelLogs=yes",
     "--property=ProtectControlGroups=yes",
     "--property=LockPersonality=yes",
     // RestrictRealtime=yes breaks Codex workspace routing under WSL systemd.
@@ -366,6 +453,7 @@ export function buildIsolatedCodexArgs({
     "--property=LimitRTPRIO=0",
     `--property=RuntimeMaxSec=${CODEX_TIMEOUT_MS / 1000}s`,
     "--property=TimeoutStopSec=5s",
+    ...capabilityProperties.map((property) => `--property=${property}`),
   ];
   for (const path of writable) {
     args.push(`--property=BindPaths=${path}`);
@@ -802,6 +890,20 @@ export function run(args, deps = {}) {
   }
 }
 
+function reportCodexFailure(codex) {
+  const diagnostics = codexDiagnosticStderr(codex.stderr);
+  console.error(
+    [
+      codex.error
+        ? `could not run codex: ${codex.error.message}`
+        : "codex exited with an error; no findings were produced.",
+      diagnostics ? `Codex stderr diagnostics:\n${diagnostics}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n")
+  );
+}
+
 function runReview({
   root,
   spawn,
@@ -849,6 +951,8 @@ function runReview({
       createHome,
     });
     if (!isolated) return 1;
+    const capabilityProperties = probeCapabilityProperties({ spawn });
+    if (!capabilityProperties) return 1;
     const sandboxUnit =
       "grenmet-codex-review-" +
       process.pid +
@@ -864,6 +968,7 @@ function runReview({
         codexHome: isolated.dir,
         toolchainRoot: reviewToolchainRoot(),
         unitName: sandboxUnit,
+        capabilityProperties,
       }),
       {
         cwd: dir,
@@ -880,17 +985,7 @@ function runReview({
     pin.release();
     pin = undefined;
     if (codex.status !== 0) {
-      const diagnostics = codexDiagnosticStderr(codex.stderr);
-      console.error(
-        [
-          codex.error
-            ? `could not run codex: ${codex.error.message}`
-            : "codex exited with an error; no findings were produced.",
-          diagnostics ? `Codex stderr diagnostics:\n${diagnostics}` : null,
-        ]
-          .filter(Boolean)
-          .join("\n")
-      );
+      reportCodexFailure(codex);
       return codex.status ?? 1;
     }
     if (!existsSync(outFile)) {

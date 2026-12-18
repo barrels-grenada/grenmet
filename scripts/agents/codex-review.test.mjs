@@ -26,10 +26,12 @@ import {
   flag,
   pinHead,
   postBlockers,
+  probeCapabilityProperties,
   reviewConfig,
   reviewRuntimeRoot,
   reviewToolchainRoot,
   run,
+  selectCapabilityProperties,
 } from "./codex-review.mjs";
 import {
   createReviewReceipt,
@@ -513,6 +515,9 @@ function fakeSpawn({
     receiptPath: join(gitDir, "agent-review-receipt.json"),
   };
   const spawn = (cmd, args, options = {}) => {
+    if (cmd === SYSTEMD_RUN && args.at(-1) === "true") {
+      return { status: 0, stderr: "" };
+    }
     calls.push({ args, cmd, options });
     if (
       (cmd === throwOn || (throwOn === "codex" && cmd === SYSTEMD_RUN)) &&
@@ -922,4 +927,116 @@ test("overlapping attempts cannot overwrite a blocking review or accept an in-fl
     "changes_requested"
   );
   assert.equal(existsSync(`${state.receiptPath}.lock`), false);
+});
+
+const CAP_PROPS = [
+  "PrivateDevices=yes",
+  "ProtectKernelModules=yes",
+  "ProtectKernelLogs=yes",
+];
+
+function probeSpawn(unsupported, fail) {
+  const probed = [];
+  const spawn = (cmd, args) => {
+    assert.equal(cmd, SYSTEMD_RUN);
+    const property = args[args.indexOf("-p", args.indexOf("-p") + 1) + 1];
+    probed.push(property);
+    if (fail === "throw") throw new Error("no systemd");
+    if (fail === "timeout") return { status: null, error: new Error("t") };
+    return { status: unsupported.includes(property) ? 218 : 0 };
+  };
+  return { probed, spawn };
+}
+
+test("capability properties are all kept when every probe passes", () => {
+  const { probed, spawn } = probeSpawn([]);
+  const warnings = [];
+  const kept = probeCapabilityProperties({
+    spawn,
+    warn: (line) => warnings.push(line),
+  });
+  assert.deepEqual(kept, CAP_PROPS);
+  assert.deepEqual(probed, CAP_PROPS);
+  assert.deepEqual(warnings, []);
+});
+
+test("unsupported capability properties are omitted with one warning", () => {
+  const { spawn } = probeSpawn([
+    "ProtectKernelModules=yes",
+    "PrivateDevices=yes",
+  ]);
+  const warnings = [];
+  const kept = probeCapabilityProperties({
+    spawn,
+    warn: (line) => warnings.push(line),
+  });
+  assert.deepEqual(kept, ["ProtectKernelLogs=yes"]);
+  assert.equal(warnings.length, 1);
+  assert.ok(warnings[0].includes("PrivateDevices"));
+  assert.ok(warnings[0].includes("ProtectKernelModules"));
+  assert.ok(!warnings[0].includes("ProtectKernelLogs"));
+  assert.deepEqual(
+    selectCapabilityProperties({ "PrivateDevices=yes": true }).omitted,
+    ["ProtectKernelModules=yes", "ProtectKernelLogs=yes"]
+  );
+});
+
+test("a failed probe fails closed", () => {
+  for (const fail of ["throw", "timeout"]) {
+    const { spawn } = probeSpawn([], fail);
+    const originalError = console.error;
+    console.error = () => undefined;
+    try {
+      assert.equal(
+        probeCapabilityProperties({ spawn, warn: () => undefined }),
+        undefined,
+        fail
+      );
+    } finally {
+      console.error = originalError;
+    }
+  }
+});
+
+test("omitted capability properties leave the other hardening in place", () => {
+  const root = mkdtempSync(join(tmpdir(), "codex-review-caps-test-"));
+  const runtime = join(root, "runtime");
+  for (const dir of ["workspace", "pin", "home"])
+    mkdirSync(join(runtime, dir), { recursive: true });
+  try {
+    const args = buildIsolatedCodexArgs({
+      codexArgs: ["exec"],
+      runtimeRoot: runtime,
+      workspaceRoot: join(runtime, "workspace"),
+      pinnedRoot: join(runtime, "pin"),
+      codexHome: join(runtime, "home"),
+      hiddenPaths: [],
+      resolverPath: join(root, "none"),
+      platform: "linux",
+      capabilityProperties: [],
+    });
+    for (const property of CAP_PROPS)
+      assert.ok(!args.includes(`--property=${property}`), property);
+    for (const kept of [
+      "ProtectSystem=strict",
+      "ProtectHome=tmpfs",
+      "PrivateUsers=yes",
+      "ProtectKernelTunables=yes",
+      "NoNewPrivileges=yes",
+    ])
+      assert.ok(args.includes(`--property=${kept}`), kept);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("sandbox start failures and usage limits are named without payloads", () => {
+  const stderr = [
+    "ERROR grenmet-codex-review-1.service: Failed to drop capabilities: Operation not permitted token=SECRET_VALUE",
+    "ERROR You've hit your usage limit SECRET_VALUE",
+  ].join("\n");
+  const out = codexDiagnosticStderr(stderr);
+  assert.ok(out.includes("sandbox unit failed to start"));
+  assert.ok(out.includes("usage limit"));
+  assert.ok(!out.includes("SECRET_VALUE"));
 });

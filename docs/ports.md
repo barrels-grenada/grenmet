@@ -179,18 +179,20 @@ it its own row and remove it from the `unused-planned` router in the same
 change; a host outside the rule's allowlist also joins the allowlist, in both
 environments, before launch.
 
-### Hosted on Cloudflare Pages (production only, no staging)
+### Hosted on Cloudflare Pages (production and staging)
 
 Static sites (ADR-0036 amendment, 2026-10-27). The homepage, Elections and Babydoll moved from Vercel on 15 and 16 November 2026. Each host needs its own DNS
 record pointing at Pages, overriding the DigitalOcean wildcard.
 
-| Site | Production |
-| --- | --- |
-| Barrels company homepage (`apps/web/barrels`) | `barrels.gd` (`www.barrels.gd` redirects with a 301 through a Cloudflare Redirect Rule since 30 Nov 2026; `docs/deployment.md`, "www.barrels.gd redirect") |
-| elections (`apps/web/elections`, dev port 3007) | `elections.barrels.gd` |
-| babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project |
-| commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` |
-| games (`apps/web/games`, dev port 3045; Barrels Games, Barrels Bingo first; #4336) | `games.barrels.gd`, staging `games.staging.barrels.gd` (Pages projects `barrels-games`, `barrels-games-staging`; not created yet, see the PR that added the app) |
+Owner decision, 18 Dec 2026 (#4360): every site has a staging host. Staging projects use the production branch `staging`, have branch previews off, and sit behind Cloudflare Access.
+
+| Site | Production | Staging (Pages project) |
+| --- | --- | --- |
+| Barrels company homepage (`apps/web/barrels`) | `barrels.gd` (`www.barrels.gd` redirects with a 301 through a Cloudflare Redirect Rule since 30 Nov 2026; `docs/deployment.md`, "www.barrels.gd redirect") | `barrels.staging.barrels.gd` (`barrels-site-staging`) |
+| elections (`apps/web/elections`, dev port 3007) | `elections.barrels.gd` | `elections.staging.barrels.gd` (`elections-site-staging`) |
+| babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project | none |
+| commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` | `commit.staging.barrels.gd` (`commit-site-staging`) |
+| games (`apps/web/games`, dev port 3045; Barrels Games, Barrels Bingo first; #4336) | `games.barrels.gd` (Pages project `barrels-games`; not created yet, see the PR that added the app) | `games.staging.barrels.gd` (`barrels-games-staging`; not created yet) |
 
 The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md` (`scan.staging.barrels.gd` also answered 200 on 30 Nov 2026). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are on Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`; live on 9 Dec 2026). Janitor (`apps/pwa/janitor`, dev port 3061; `barrels-janitor`, `barrels-janitor-staging`) is set up the same way and is live on both environments (staging 11 Dec 2026, production 15 Dec 2026). Settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 

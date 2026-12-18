@@ -134,6 +134,7 @@ export function evaluate(report, policy, scope, now = new Date()) {
   return { reported, blocked, excepted };
 }
 const FIX_BRANCH = "agent/image-patch-";
+const APP_SLUG = /^[A-Za-z0-9-]+$/u;
 
 /**
  * A blocked scan on a pull request is the author's problem only when the PR
@@ -153,13 +154,28 @@ export function baseImageNote(scope, files, fixPrUrl) {
   return `base-image finding, not your change: this PR does not touch ${dockerfile}; ${fix}.`;
 }
 
+/**
+ * True only when every blocked finding sits in a Trivy OS-package result
+ * (Class "os-pkgs"). Language-package findings (lockfiles) are the PR's own.
+ */
+export function onlyOsFindings(report, blocked) {
+  if (!blocked.length) return false;
+  const classes = new Map(
+    (report?.Results ?? []).map((result) => [result.Target, result.Class])
+  );
+  return blocked.every((item) => classes.get(item.target) === "os-pkgs");
+}
+
+const fixPrFilter = (slug) =>
+  `[.[] | select(.isCrossRepository == false and .author.login == "app/${slug}" and (.headRefName | test("^agent/image-patch-[0-9]{4}-[0-9]{2}-[0-9]{2}$"))) | .url] | first // ""`;
+
 function gh(args) {
   const r = spawnSync("gh", args, { encoding: "utf8", timeout: 30_000 });
   return r.status === 0 ? r.stdout : null;
 }
 
 /** Reads the PR diff and the open fix PR from GitHub; every failure is "unknown". */
-function lookupNote(scope, env = process.env, read = gh) {
+export function lookupNote(scope, env = process.env, read = gh) {
   const repo = env.GITHUB_REPOSITORY;
   if (!(repo && env.GH_TOKEN)) return "";
   let number = null;
@@ -180,20 +196,25 @@ function lookupNote(scope, env = process.env, read = gh) {
     ".[].filename",
   ]);
   if (listed === null) return "";
-  const open = read([
-    "pr",
-    "list",
-    "--repo",
-    repo,
-    "--state",
-    "open",
-    "--base",
-    "dev",
-    "--json",
-    "url,headRefName",
-    "--jq",
-    `[.[] | select(.headRefName | startswith("${FIX_BRANCH}"))][0].url // ""`,
-  ]);
+  const slug = (env.IMAGE_FIX_APP_SLUG ?? "").trim();
+  // Same filter as image-scan-daily.yml: same-repo, image-fix App, dated branch.
+  // Without the App slug no PR can be verified, so none is named.
+  const open = APP_SLUG.test(slug)
+    ? read([
+        "pr",
+        "list",
+        "--repo",
+        repo,
+        "--state",
+        "open",
+        "--base",
+        "dev",
+        "--json",
+        "url,headRefName,isCrossRepository,author",
+        "--jq",
+        fixPrFilter(slug),
+      ])
+    : "";
   return baseImageNote(
     scope,
     listed.split("\n").filter(Boolean),
@@ -208,15 +229,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       scope,
       policyPath = ".github/security/vulnerability-exceptions.json",
     ] = process.argv.slice(2);
+    const report = JSON.parse(readFileSync(reportPath, "utf8"));
     const result = evaluate(
-      JSON.parse(readFileSync(reportPath, "utf8")),
+      report,
       JSON.parse(readFileSync(policyPath, "utf8")),
       scope
     );
     console.log(JSON.stringify(result, null, 2));
     if (result.blocked.length) {
       process.exitCode = 1;
-      const note = lookupNote(scope);
+      const note = onlyOsFindings(report, result.blocked)
+        ? lookupNote(scope)
+        : "";
       if (note) console.error(note);
     }
   } catch (error) {

@@ -38,6 +38,7 @@ import {
   reviewStatusAppLogin,
   reviewStatusIntegrationId,
   run,
+  safeCheckName,
   securityRequired,
   services,
   settledPath,
@@ -1763,4 +1764,13 @@ test("shared-failure alert: nothing shared, no issue, or an error never throws",
     []
   );
   assert.ok(logs[1].includes("gh down"));
+});
+
+test("check names are made inert before they go into a comment", () => {
+  assert.equal(safeCheckName("ci / api (3.14)"), "ci / api (3.14)");
+  assert.equal(
+    safeCheckName("x @team [a](http://e) `rm` <b>"),
+    "x team a(http://e) rm b"
+  );
+  assert.equal(safeCheckName("a".repeat(200)).length, 80);
 });

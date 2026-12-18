@@ -511,6 +511,13 @@ export function reviewStatusAppLogin(
   return login;
 }
 
+/** Check names come from workflow files; keep them inert in a comment. */
+export function safeCheckName(name) {
+  return String(name)
+    .replace(/[^\w .\-/()#:+]/gu, "")
+    .slice(0, 80);
+}
+
 export function ciBlockers(checks, required) {
   return required.filter((name) => {
     // Only the newest run of a check counts: a rerun or a cancelled duplicate
@@ -1065,7 +1072,7 @@ export function processPull(number, options, api, requiredCi) {
   if (blockedCi.length)
     return {
       outcome: "waiting",
-      reason: `CI is not green: ${blockedCi.join(", ")}`,
+      reason: `CI is not green: ${blockedCi.map(safeCheckName).join(", ")}`,
     };
   if (options.dryRun)
     return {

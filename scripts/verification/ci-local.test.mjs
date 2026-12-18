@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  CI_RUN_ENVIRONMENT,
   describePlan,
   formatDuration,
   judgePort,
@@ -343,6 +344,11 @@ test("the api and fuzz stages run with CI's API environment", () => {
       `${id} must match ci-api.yml`
     );
   }
+});
+
+test("every step runs in UTC like GitHub's runners", () => {
+  assert.equal(CI_RUN_ENVIRONMENT.TZ, "UTC");
+  assert.equal(CI_RUN_ENVIRONMENT.CI_LOCAL, "1");
 });
 
 // --- heavy's limit ----------------------------------------------------------

@@ -10,13 +10,18 @@ const SERVICES = {
 // ci-api.yml's test-shard job sets no REDIS_URL, so the rate limiter and lockout
 // count in each pytest process's memory, and pins these mail settings. With
 // VERIFY_CI_ENV=1 (set by `pnpm ci:local` for the api and fuzz stages) the backend
-// run matches that: no Redis container, no REDIS_URL, the same mail settings. A
+// run matches that: no Redis container, no REDIS_URL, the same mail settings, UTC. A
 // shared Redis database across the xdist workers made step-up and per-account
 // limiter tests fail locally that pass in CI.
 export const CI_API_MAIL = {
   SMTP_HOST: "smtp.example.invalid",
   EMAILS_FROM_EMAIL: "test@example.com",
 };
+// GitHub's runners are UTC. Run on a host in another zone (marcus100 and MARCUS200
+// are UTC-4), nine step-up tests (hr payroll, baseline self-approval guard) fail
+// with 403 step_up_required, so the CI-matching run pins UTC (checked 18 Dec 2026:
+// 9 failed in the host zone, 25 passed with TZ=UTC).
+export const CI_API_TIMEZONE = "UTC";
 
 /** Test services to start: the CI-matching backend run needs no Redis. */
 export function servicesFor(mode, env) {
@@ -49,7 +54,7 @@ export function backendEnvironment(env, { postgresPort, redisPort }) {
     PROJECT_NAME: "Disposable verification",
   };
   if (redisPort === undefined) {
-    Object.assign(merged, CI_API_MAIL);
+    Object.assign(merged, CI_API_MAIL, { TZ: CI_API_TIMEZONE });
   } else merged.REDIS_URL = `redis://127.0.0.1:${redisPort}/0`;
   return merged;
 }

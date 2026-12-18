@@ -136,6 +136,10 @@ export const NOT_COVERED_LOCALLY = [
   ],
 ];
 
+// Every step runs in GitHub's time zone: some step-up tests fail with 403
+// step_up_required in a host zone such as UTC-4 (see managed.mjs).
+export const CI_RUN_ENVIRONMENT = { CI_LOCAL: "1", TZ: "UTC" };
+
 const pnpm = (name, ...args) => ({ name, command: "pnpm", args });
 const node = (name, ...args) => ({ name, command: "node", args });
 
@@ -987,7 +991,7 @@ async function main() {
   mkdirSync(dir, { recursive: true });
   const env = {
     ...process.env,
-    CI_LOCAL: "1",
+    ...CI_RUN_ENVIRONMENT,
     CI_LOCAL_LOG_DIR: dir,
     TURBO_SCM_BASE: options.base,
     ...memoryLimits(process.env),

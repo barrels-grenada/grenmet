@@ -100,7 +100,7 @@ monitoring and docs tests, the range guardrails, commit trailers, Docker workspa
 and module tier list checks against `--base`, design-system drift and contrast,
 client drift, type-check and build, breaking-change check), `web` (`pnpm test`),
 `api` (the full FastAPI suite with coverage on a disposable PostgreSQL, with CI's API
-environment: no `REDIS_URL`, the same mail settings; then the collector suites),
+environment: no `REDIS_URL`, the same mail settings, UTC like GitHub's runners; then the collector suites),
 `fuzz` (optional), `browser` (its own disposable PostgreSQL, Redis and Mailpit at
 CI's pinned image digests, `e2e-api.sh prepare`, the app builds and each Playwright
 suite) and `coverage` (the floors). It stops at the first failure; `--keep-going`

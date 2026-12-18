@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CI_API_MAIL, verifyManaged } from "./managed.mjs";
+import { CI_API_MAIL, CI_API_TIMEZONE, verifyManaged } from "./managed.mjs";
 
 const LOCAL_REDIS_URL = /^redis:\/\/127\.0\.0\.1:\d+\/0$/u;
 const PROJECT = /^grenmet-verify-[a-f0-9]{32}$/u;
@@ -128,6 +128,7 @@ test("with VERIFY_CI_ENV the backend run matches ci-api.yml: no Redis, CI's mail
   const h = harness();
   h.options.env = {
     ...h.options.env,
+    TZ: "America/La_Paz",
     VERIFY_CI_ENV: "1",
     REDIS_URL: "redis://inherited.example:6379/0",
   };
@@ -144,6 +145,8 @@ test("with VERIFY_CI_ENV the backend run matches ci-api.yml: no Redis, CI's mail
   assert.equal("REDIS_URL" in backend.env, false);
   assert.equal(backend.env.SMTP_HOST, CI_API_MAIL.SMTP_HOST);
   assert.equal(backend.env.EMAILS_FROM_EMAIL, CI_API_MAIL.EMAILS_FROM_EMAIL);
+  assert.equal(backend.env.TZ, "UTC", "GitHub's runners are UTC");
+  assert.equal(CI_API_TIMEZONE, "UTC");
   assert.equal(CI_API_MAIL.SMTP_HOST, "smtp.example.invalid");
   assert.equal(CI_API_MAIL.EMAILS_FROM_EMAIL, "test@example.com");
   assertCleanup(h);

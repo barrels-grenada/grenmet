@@ -1,6 +1,13 @@
-import { expect, host, test, watchPageErrors } from "./staging";
+import {
+  appUrl,
+  expect,
+  host,
+  isOnApp,
+  test,
+  watchPageErrors,
+} from "./staging";
 
-const AUTH_HOST_URL = /^https:\/\/auth\./u;
+const AUTH_HOST_URL = appUrl("auth");
 const HR_SIGN_IN = /^sign in to barrels hr$/iu;
 const PROTECTED_PATHS = [
   "/",
@@ -16,7 +23,8 @@ const PROTECTED_PATHS = [
  * (docs/ports.md); the journey then skips, with that reason, instead of failing.
  */
 test.describe("Barrels HR, signed out", {
-  tag: "@journey-hr-signed-out",
+  // @staging-only: HR (3016) is not in the journeys stack and is only an edge redirect on staging.
+  tag: ["@journey-hr-signed-out", "@staging-only"],
 }, () => {
   for (const path of PROTECTED_PATHS) {
     test(`${path} sends a signed-out visitor to sign-in`, async ({
@@ -27,7 +35,7 @@ test.describe("Barrels HR, signed out", {
       await page.goto(host(stagingDomain, "hr", path));
       const landed = new URL(page.url());
       test.skip(
-        !(landed.hostname.startsWith("hr.") || AUTH_HOST_URL.test(page.url())),
+        !(isOnApp(landed, "hr") || AUTH_HOST_URL.test(page.url())),
         `hr.${stagingDomain} is not deployed yet (the edge sent the visit to ${landed.hostname})`
       );
       await expect(page).toHaveURL(AUTH_HOST_URL);

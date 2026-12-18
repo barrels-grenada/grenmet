@@ -19,7 +19,8 @@ const BOOKINGS_HOME = /book any appointment/iu;
 const NOT_FOUND = /not found/iu;
 const NOINDEX = /noindex/iu;
 
-test.describe("Barrels Events", () => {
+// @staging-only: the Events site (3009) is not in the journeys stack and sits behind Access on staging.
+test.describe("Barrels Events", { tag: "@staging-only" }, () => {
   test("the home and listing pages render with no errors or broken pictures", async ({
     page,
     stagingDomain,

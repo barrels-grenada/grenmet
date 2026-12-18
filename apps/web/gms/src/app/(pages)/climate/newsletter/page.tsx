@@ -2,32 +2,30 @@ import { PageHeader } from "@/components/page-header";
 import { LinkList } from "@/components/pages/link-list";
 import { NewsletterSignup } from "@/components/pages/newsletter-signup";
 import { PageSection } from "@/components/pages/page-section";
-import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
 import { Prose } from "@/components/pages/prose";
 
 export const metadata = {
-  title: "Climate newsletter",
+  title: "GMS Weather Brief",
   description:
-    "The Grenada Meteorological Service climate newsletter — what it covers and how to receive it.",
+    "The GMS Weather Brief from the Grenada Meteorological Service: what it covers and how to receive it.",
 };
 
 export default function NewsletterPage() {
   return (
     <>
       <PageHeader
-        description="Climate conditions, outlooks and what they mean for Grenada."
-        title="Climate newsletter"
+        description="A short daily email: weather alerts in effect, the forecast and posts from the desk."
+        title="GMS Weather Brief"
       />
-      <PlaceholderNotice product="The newsletter archive on this page" />
       <PageSection heading="What each issue covers">
         <Prose
           paragraphs={[
-            "How the past month's rainfall and temperature compared with normal, station by station. The outlook for the coming months. Drought and water supply status across the tri-island state. A short piece on one aspect of Grenada's climate in more depth.",
-            "The audience is people who make decisions on a seasonal horizon — growers, water managers, planners, and anyone whose business follows the wet and dry seasons.",
+            "The GMS Weather Brief is a short daily email from the Grenada Meteorological Service. Each issue lists the weather alerts in effect, then a two-day forecast summary, then recent posts from the desk.",
+            "It is sent only on days with news. In hurricane season it keeps to one forecast line and the most important posts. Alerts and forecasts come from the same official products as this website.",
           ]}
         />
       </PageSection>
-      <PageSection heading="Recent issues">
+      <PageSection heading="More climate information">
         <LinkList
           links={[
             {

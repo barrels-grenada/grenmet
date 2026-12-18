@@ -629,9 +629,9 @@ export const NAV_SECTIONS: NavSection[] = [
             "Reports, bulletins and studies"
           ),
           coming(
-            "Climate newsletter",
+            "GMS Weather Brief",
             "/climate/newsletter",
-            "Monthly conditions and outlooks"
+            "Daily alerts, forecast and posts by email"
           ),
           link(
             "Request data",

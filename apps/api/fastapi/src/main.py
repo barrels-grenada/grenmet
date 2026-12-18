@@ -32,7 +32,6 @@ from src.config import settings
 from src.domain_manifest import resolve_router
 from src.domains import ordered_mounts
 from src.eregister import database as eregister_database
-from src.eregister.encoders.iwxxm import preload_schema_in_background
 from src.exceptions import (
     AppException,
     app_exception_handler,
@@ -40,6 +39,7 @@ from src.exceptions import (
     query_timeout_handler,
     request_validation_exception_handler,
 )
+from src.iwxxm.document import preload_schema_in_background
 from src.janitorial import database as janitorial_database
 from src.logging_config import configure_logging
 from src.models import ValidationErrorResponse

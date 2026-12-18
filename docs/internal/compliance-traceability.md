@@ -130,7 +130,7 @@
 | Standard | Requirement | GMS implication | Digital feature | Owner | Status |
 |---|---|---|---|---|---|
 | BUFR (Binary Universal Form for Representation) | Standard format for meteorological observations | SURFACE WMO CSV → wis2box csv2bufr; BUFR records in wxproducts schema | Observations lead | Partial | Sandbox csv2bufr conversion verified; production and global-exchange evidence pending |
-| IWXXM (ICAO Weather Information Exchange Model) | XML/GML format for aviation MET products | IWXXM 2025-2 METAR and SPECI encoder (`src/eregister/iwxxm.py`, stored at acceptance) and a first TAF encoder (`src/eregister/iwxxm_taf.py`, #1492; no route or worker calls it yet). XSD-checked, then Schematron (SaxonC, #4098); no transmission | Aviation MET lead | Partial | XSD check results on the stored record; encoder tests |
+| IWXXM (ICAO Weather Information Exchange Model) | XML/GML format for aviation MET products | IWXXM 2025-2 METAR and SPECI encoder (`src/eregister/encoders/iwxxm.py` on the shared `src/iwxxm` module, stored at acceptance) and a TAF encoder (`src/iwxxm/taf.py`, #1492) that serves issued aviationmet TAFs at `GET /aviationmet/org/tafs/{id}/iwxxm` (#4101). XSD-checked, then Schematron (SaxonC, #4098); no transmission | Aviation MET lead | Partial | XSD check results on the stored record; encoder tests |
 | GeoJSON | Geospatial product dissemination | CAP GeoJSON endpoint active | DTO | Implemented | `/api/cap/alerts.geojson` |
 | RSS 2.0 | Syndicated alert feed | CAP RSS feed active | DTO | Implemented | `/api/cap/rss.xml` |
 | JSON / REST API | Machine-readable data access | FastAPI public endpoints | DTO | Partial | API contracts doc |

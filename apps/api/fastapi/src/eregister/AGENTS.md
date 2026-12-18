@@ -9,7 +9,7 @@
 
 ## Encoders (#3003)
 
-- `encoders/` holds `encode`, `bufr`, `iwxxm`, `iwxxm_taf`, `iwxxm_schematron`, `bufr_template/` and `schematron/`: pure, one-way. They take the workbook and decoded values and never import `rules`, `public`, `models`, SQLAlchemy or FastAPI (`tests/test_eregister_encoders_boundary.py`). `encodings.py` runs `rules.validate_synop` once (`decode_row`) and calls them; `code_tables.py` holds the code-table constants (re-exported by `rules` and `public`). The fetched XSD bundle stays at `src/eregister/iwxxm_xsd`, named only by `encoders.IWXXM_XSD_ROOT`. `tests/test_eregister_encoder_golden.py` pins stored TAC, CSV, BUFR `record_sha256` and IWXXM XML.
+- `encoders/` holds `encode`, `bufr`, `iwxxm` (the METAR/SPECI builder from the SYNOP workbook) and `bufr_template/`: pure, one-way. They take the workbook and decoded values and never import `rules`, `public`, `models`, SQLAlchemy or FastAPI (`tests/test_eregister_encoders_boundary.py`). `encodings.py` runs `rules.validate_synop` once (`decode_row`) and calls them; `code_tables.py` holds the code-table constants (re-exported by `rules` and `public`). The shared IWXXM document helpers, XSD and Schematron check, TAF encoder, aerodrome reference and the fetched XSD bundle are the platform module `src/iwxxm` (#4101, `src/iwxxm/AGENTS.md`); eregister imports it, never the reverse. `tests/test_eregister_encoder_golden.py` pins stored TAC, CSV, BUFR `record_sha256` and IWXXM XML.
 
 ## SYNOP register rules
 
@@ -70,8 +70,8 @@
 - `qc._store_encodings` builds both in the same register transaction as the acceptance and stores them on the row; nothing is sent there. An encoder failure is kept in the record's `errors` and never blocks acceptance.
 - BUFR (`bufr.py`, template `Surface-RA-IV-100`, column `bufr`): the wis2box CSV (`encode.wis2_row`) is converted with `csv2bufr`, the message is decoded with ecCodes, and each element is compared with the observation's decoded SI values (not with the CSV). The record (`template`, `base64`, `checks`, `valid`, `errors`) is valid only when every element matches. `sends.load_sendable` refuses WIS2 and email while it is not valid (409).
 - Reviewer override: `POST /observations/{id}/bufr-override` (requires `eregister.bufr.override`; the observer of the observation, or of any observation it corrects, is refused; a reason of 10 to 500 characters). It lets a failed check send for that exact record only: the stored `record_sha256` must match the record's digest, so any re-encoding or correction ends it. It never changes the message or its validity.
-- IWXXM 2025-2 METAR/SPECI (`iwxxm.py`, checked against the XSD bundle and then the WMO Schematron rules through SaxonC-HE in `iwxxm_schematron.py`, column `iwxxm`; `schematron` is `passed`, `failed` or `not_run`) is built the same way. It is stored for the record and never gates sends.
-- IWXXM TAF (`iwxxm_taf.py`, #1492): TAF text to IWXXM 2025-2 through the same builders and `stored_record` as METAR; pure, not yet wired to a route or column (the aviation met module record, ADR-0079, will feed `Taf`). Tests `tests/test_eregister_iwxxm_taf.py`.
+- IWXXM 2025-2 METAR/SPECI (`encoders/iwxxm.py`, checked against the XSD bundle and then the WMO Schematron rules through SaxonC-HE in `src/iwxxm/schematron_check.py`, column `iwxxm`; `schematron` is `passed`, `failed` or `not_run`) is built the same way. It is stored for the record and never gates sends.
+- IWXXM TAF (`src/iwxxm/taf.py`, #1492): TAF text to IWXXM 2025-2; not used by eregister, it serves aviationmet's issued TAFs. Tests `tests/test_iwxxm_taf.py`.
 
 ## QC (accept, reject, reopen)
 

@@ -5,14 +5,19 @@ the issued TAF once it is issued) or CNL (withdraws an issued TAF). Every status
 write is in ``transitions.py``; the row lock taken here settles concurrent moves.
 """
 
+import logging
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import UTC, datetime
+from typing import Any
 
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.exceptions import AppValidationError
+from src.iwxxm import document as iwxxm_document
+from src.iwxxm import taf as iwxxm_taf
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 
@@ -79,6 +84,11 @@ def delta_against(old: Taf, new: Taf) -> dict[str, list[str]]:
         if new.forecast.get(part) != old.forecast.get(part):
             changed.append(part)
     return {"changed": changed}
+
+
+logger = logging.getLogger(__name__)
+
+IWXXM_ENCODER_FAILED = "The IWXXM encoder failed (see the API log)"
 
 
 def text_of(taf: Taf) -> str:
@@ -347,3 +357,40 @@ async def latest_issued_for_gmspro(session: AsyncSession) -> Sequence[Taf]:
     )
     rows = (await session.scalars(query)).all()
     return [taf for taf in rows if taf.message_type != cnl]
+
+
+def iwxxm_source_text(taf: Taf) -> str:
+    """The issued text as the IWXXM encoder reads it.
+
+    The desk writes a cancellation as ``TAF CNL <icao> ...``; Annex 3 Appendix 5 and the
+    encoder read ``TAF AMD <icao> ... CNL``, so only that header word is mapped.
+    """
+    text = taf.issued_text or ""
+    if taf.message_type == TafMessageType.CANCELLATION.value:
+        return text.replace("TAF CNL ", "TAF AMD ", 1)
+    return text
+
+
+async def iwxxm_record(
+    session: AsyncSession, *, organisation_id: str, taf_id: str
+) -> tuple[Taf, dict[str, Any]]:
+    """The IWXXM 2025-2 document of an issued TAF, AMD or CNL, built from the text as issued.
+
+    A draft or checked message has no issued text and no document (409). The result is
+    the platform module's stored record (``valid`` is null when the schema bundle is not
+    installed); an encoder failure is logged and returned as an invalid record, never a 500.
+    Nothing is stored or sent.
+    """
+    taf = await get_taf(session, organisation_id=organisation_id, taf_id=taf_id)
+    if taf.issued_text is None or taf.issued_at is None:
+        raise WarningConflictError("Only an issued TAF has an IWXXM document")
+    try:
+        record = await run_in_threadpool(
+            iwxxm_taf.record_for_taf,
+            text=iwxxm_source_text(taf),
+            issued_at=taf.issued_at.replace(tzinfo=UTC),
+        )
+    except Exception:
+        logger.exception("aviationmet TAF %s IWXXM encoder failed", taf.id)
+        record = iwxxm_document.failed_record(IWXXM_ENCODER_FAILED)
+    return taf, record

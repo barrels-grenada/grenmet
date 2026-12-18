@@ -53,7 +53,9 @@ const REQUIRE_STEP = /Require the staging secrets/u;
 const REQUIRE_ACCOUNT_ENV = /STAGING_REQUIRE_ACCOUNT: "1"/u;
 const STAGING_ROLES_FLAG = /--require-roles member,staff/u;
 const PRODUCTION_ROLES_FLAG = /--require-roles member \\/u;
-const SPEC_THROWS = /STAGING_REQUIRE_ACCOUNT === "1"[\s\S]*throw new Error/u;
+const SPEC_THROWS = /!account && requireAccount\)[\s\S]*throw new Error/u;
+const CONFIG_REQUIRE_ACCOUNT =
+  /requireAccount: process\.env\.STAGING_REQUIRE_ACCOUNT === "1"/u;
 const IF_LINE = /^\s*if:\s*(.+)$/mu;
 const PUSH_EVENT = /github\.event\.workflow_run\.event == 'push'/u;
 const RUN_SUCCESS = /workflow_run\.conclusion == 'success'/u;
@@ -203,6 +205,13 @@ test("the release gate fails closed on empty staging secrets", () => {
     "utf8"
   );
   assert.match(spec, SPEC_THROWS);
+  // The spec reads the requireAccount fixture; the config must derive it from
+  // the release gate's STAGING_REQUIRE_ACCOUNT=1.
+  const config = readFileSync(
+    new URL("../../tests/staging/playwright.config.ts", import.meta.url),
+    "utf8"
+  );
+  assert.match(config, CONFIG_REQUIRE_ACCOUNT);
 });
 
 test("smokeshow only reaches its secret from a push run", () => {

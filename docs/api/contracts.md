@@ -393,6 +393,19 @@ returns the stored USGS earthquakes within 500 km of Grenada, newest first
 the USGS flag, not a warning. `available` is false while `USGS_QUAKES_ENABLED` is
 off or no fetch has succeeded yet; a quiet window after a fresh fetch is `available: true` with an empty list. Cached for Cloudflare (`s-maxage` 5 min).
 
+`GET /api/v1/environment/public/natural-events?days=&category=&limit=` (#2430;
+`days` 1 to 365, default 30; `category` optional EONET category id such as
+`volcanoes`, `wildfires` or `severeStorms`; `limit` 1 to 200, default 50) is
+anonymous and rate-limited (60/min per IP). It returns the stored NASA EONET events
+within 1000 km of Grenada, newest first (`id`, `title`, `category`,
+`category_title`, `time`, `lat`, `lon`, `distance_km`, `closed_at`,
+`magnitude_value`, `magnitude_unit`, `source_id`, `url`), with `provenance`
+(`status: external`), the NASA credit in `attribution` (clients must show it),
+`stale` (over 8 h since the last fetch) and `is_gms_product: false`. Never a
+replacement for official warnings. `available` is false while `EONET_ENABLED` is
+off or no fetch has succeeded yet; a quiet window after a fresh fetch is
+`available: true` with an empty list. Cached for Cloudflare (`s-maxage` 10 min).
+
 `GET /api/v1/environment/public/space-weather?hours=&limit=` (#2430; `hours` 1 to
 168, default 24; `limit` 1 to 100, default 20) is anonymous and rate-limited (60/min
 per IP). It returns the stored NOAA SWPC scales, each `{scale 0 to 5, text}` or null:
@@ -1305,6 +1318,19 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   `POST /rewards/redemptions/confirm` (`rewards.write`). A key acts on its own
   organisation only (the organisation header is ignored), needs the scope and the
   organisation's entitlement (403), and a revoked or expired key is 401.
+- **On-site push agents** (#1314, slice 1; off until `ORG_PUSH_AGENTS_ENABLED`):
+  admin `POST /organisations/admin/push-agents/pairing-codes` (one-time `bpc_…`
+  code for one organisation, default one hour, at most 48 hours; step-up),
+  `GET /organisations/admin/push-agents` (devices with `last_heartbeat_at`, never
+  the token) and `POST /organisations/admin/push-agents/{device_id}/revoke`
+  (step-up; idempotent). Public `POST /organisations/public/push-agents/pairings`
+  exchanges the code for a device token `bdt_<prefix>_<random>` shown once (only
+  SHA-256 stored; 401 unknown, 409 used, 410 expired, 403 suspended organisation;
+  10 a minute per address) and `POST /organisations/public/push-agents/heartbeats`
+  takes `Authorization: Bearer bdt_…` (one 401 for missing, unknown, expired or
+  revoked, after which the agent stops; 120 a minute per address counted before
+  the token check, 6 a minute per device). While off, everything but list and
+  revoke answers 404.
 - **Membership grants** (ADR-0044 S3, `organisations/team.py`): org-zone routes under
   `/organisations/org`: `GET /role-bundles` (entitled products; `grantable` for the
   caller), `GET`/`POST /members/{membership_id}/grants` (live grants; grant with
@@ -1990,9 +2016,9 @@ separate as-of column yet.
 | Endpoint | Permission | Purpose |
 | --- | --- | --- |
 | `POST /api/v1/hr/attendance/clock` | `timesheet.submit.self` | Record a PENDING arrival, or departure when a shift is open |
-| `GET /api/v1/hr/attendance/clock-punches/pending` | `timesheet.approve` (named supervisor with a live assignment in the punch's organisation, or department scope) | Pending phone punches the caller may review; never their own |
-| `POST /api/v1/hr/attendance/clock-punches/{punch_id}/approve` | `timesheet.approve` (named supervisor with a live assignment in the punch's organisation, or department scope) | Approve a punch; it then counts as attendance |
-| `POST /api/v1/hr/attendance/clock-punches/{punch_id}/reject` | `timesheet.approve` (named supervisor with a live assignment in the punch's organisation, or department scope) | Reject a punch with a reason; it never counts |
+| `GET /api/v1/hr/attendance/clock-punches/pending` | `attendance.punches.approve` or `.reject` (named supervisor with a live assignment in the punch's organisation, or department scope) | Pending phone punches the caller may review; never their own |
+| `POST /api/v1/hr/attendance/clock-punches/{punch_id}/approve` | `attendance.punches.approve` (named supervisor with a live assignment in the punch's organisation, or department scope) | Approve a punch; it then counts as attendance |
+| `POST /api/v1/hr/attendance/clock-punches/{punch_id}/reject` | `attendance.punches.reject` (named supervisor with a live assignment in the punch's organisation, or department scope) | Reject a punch with a reason; it never counts |
 | `GET /api/v1/hr/attendance/clock-sites` | `roster.manage` in the department scope | List a department's clock points (no tokens) |
 | `POST /api/v1/hr/attendance/clock-sites` | `roster.manage` in the department scope | Create a clock point; the token is returned once |
 | `POST /api/v1/hr/attendance/clock-sites/{site_id}/rotate` | `roster.manage` in the department scope | Replace the token; the old one stops working |
@@ -2017,9 +2043,9 @@ hours and timesheets ignore pending and rejected punches. Approval calls
 it), so roster, revision and the supervisor workflow are those of manual attendance.
 A departure can be approved only after its arrival; rejecting an arrival also
 rejects its pending departure, and the employee may then punch again. Callers
-holding `timesheet.approve` with organisation-wide scope, with department scope for
+holding `attendance.punches.approve` (approve) or `attendance.punches.reject` (reject) with organisation-wide scope, with department scope for
 the punch's department or the employee's current department, or who are the
-employee's named supervisor and hold a live `timesheet.approve` assignment in the
+employee's named supervisor and hold a live assignment of the action's key in the
 punch's organisation, may decide. After a department transfer the employee may
 still record their own attendance for shifts rostered under the old department
 (same organisation only). The employee may also submit that attendance, and propose
@@ -3465,7 +3491,8 @@ Historical reads, summaries and approvals use the timesheet's filing department,
 so transferring an employee does not grant the new department access to old
 records. Employees retain access to their own records, and explicitly named
 reviewers retain access to the current workflow; approvals still require
-`timesheet.approve` and the workflow's stage rules.
+`timesheet.approve`, rejecting needs `timesheet.review.reject` and returning `timesheet.review.return`
+(#3424, D5; cancelling a review finalizes it as a rejection and needs `timesheet.review.reject`; attendance and attendance-correction reviews follow the same keys; a reviewer named on the step being acted on needs none), all with the workflow's stage rules.
 
 Returned leave, absentee, exchange, daily status and parking forms become editable
 drafts while their workflow remains `RETURNED`. Resubmission uses the form's

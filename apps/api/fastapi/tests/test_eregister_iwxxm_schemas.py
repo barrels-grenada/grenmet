@@ -14,7 +14,8 @@ from typing import Any
 import pytest
 
 from scripts import fetch_iwxxm_schemas
-from src.eregister import derive, iwxxm
+from src.eregister import derive, encodings
+from src.eregister.encoders import iwxxm
 
 OBSERVED = datetime(2026, 3, 30, 12, 0, tzinfo=UTC)
 STATION_78958 = derive.PressureSettings(
@@ -45,7 +46,7 @@ BODY: dict[str, Any] = {
 
 
 def encode(**changes: Any) -> dict[str, Any]:
-    return iwxxm.record_for_row(
+    return encodings.iwxxm_record_for_row(
         body={**BODY, **changes},
         station=STATION_78958,
         observed_at=OBSERVED,

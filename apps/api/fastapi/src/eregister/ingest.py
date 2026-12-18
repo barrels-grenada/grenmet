@@ -20,7 +20,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import encode, rules, store
+from . import rules, store
+from .encoders import encode
 from .gate import SOURCE_MANUAL
 from .schemas import SynopDecoded
 

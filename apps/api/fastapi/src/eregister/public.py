@@ -16,7 +16,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import derive
-from .rules import FOUR_DIGIT_GROUP, HUMIDITY_SIGN, MAX_PERCENT, THREE_DIGIT_GROUP
+from .code_tables import FOUR_DIGIT_GROUP, RAIN_PERIOD_HOURS, THREE_DIGIT_GROUP
+from .rules import HUMIDITY_SIGN, MAX_PERCENT
 from .schemas import PressureTrend, PublicMonthSummary, PublicObservation
 
 MBIA_STATION = "78958"
@@ -38,18 +39,6 @@ COMPASS = [
     "NW",
     "NNW",
 ]
-# WMO code table 4019 (tR): hours covered by the section 1 precipitation group.
-RAIN_PERIOD_HOURS = {
-    "1": 6,
-    "2": 12,
-    "3": 18,
-    "4": 24,
-    "5": 1,
-    "6": 2,
-    "7": 3,
-    "8": 9,
-    "9": 15,
-}
 # WMO code table 1600 (h): lowest cloud base band in metres; None is open-ended.
 CLOUD_BASE_M: dict[int, tuple[int, int | None]] = {
     0: (0, 50),

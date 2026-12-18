@@ -264,3 +264,62 @@ class GrantCascadeTooLargeError(AppException):
             "smaller changes, or review the roles first.",
             status.HTTP_409_CONFLICT,
         )
+
+
+# ── On-site push agents (#1314) ──────────────────────────────────────────────────
+
+
+class PushAgentsOffError(AppException):
+    """The push agent routes answer 404 while ``ORG_PUSH_AGENTS_ENABLED`` is off."""
+
+    def __init__(self) -> None:
+        super().__init__("Not found", status.HTTP_404_NOT_FOUND)
+
+
+class PairingCodeInvalidError(AppException):
+    """Malformed or unknown code: one message, so a guess learns nothing."""
+
+    def __init__(self) -> None:
+        super().__init__("Pairing code not recognised", status.HTTP_401_UNAUTHORIZED)
+
+
+class PairingCodeUsedError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "This pairing code has already been used. Ask for a new code.",
+            status.HTTP_409_CONFLICT,
+        )
+
+
+class PairingCodeExpiredError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "This pairing code has expired. Ask for a new code.", status.HTTP_410_GONE
+        )
+
+
+class DeviceTokenInvalidError(AppException):
+    """Missing, malformed, unknown, expired or revoked device token: one message.
+
+    The agent stops on 401 and waits to be paired again."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Invalid, expired or revoked device token",
+            status.HTTP_401_UNAUTHORIZED,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+class PushAgentRateLimitedError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "Too many requests",
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": "60"},
+        )
+
+
+class PushAgentDeviceNotFoundError(AppException):
+    def __init__(self) -> None:
+        super().__init__("Device not found", status.HTTP_404_NOT_FOUND)

@@ -1,5 +1,5 @@
 {
-  "_comment": "One host list for the Cloudflare edge rules (scripts/production/cloudflare-redirect-rules.py, cloudflare-cache-rules.py). The allowlist of the 'Unbuilt and unknown hosts' redirect rule is PUBLIC_HOSTS + PRIVATE_HOSTS of cloudflare_rulesets.py (the Traefik routers) plus the names below, for each environment. Hosts here are served somewhere other than the droplet's routers (Pages, Workers, a client domain). Add a host when its app launches. cloudflare-proxy.test.mjs pins the resulting 26 production and 22 staging names, so a change here fails that test until it is updated together with the record in docs/deployment.md ('Unbuilt and unknown hosts').",
+  "_comment": "One host list for the Cloudflare edge rules (scripts/production/cloudflare-redirect-rules.py, cloudflare-cache-rules.py). The allowlist of the 'Unbuilt and unknown hosts' redirect rule is PUBLIC_HOSTS + PRIVATE_HOSTS of cloudflare_rulesets.py (the Traefik routers) plus the names below, for each environment. Hosts here are served somewhere other than the droplet's routers (Pages, Workers, a client domain). Add a host when its app launches. cloudflare-proxy.test.mjs pins the resulting 26 production and 28 staging names, so a change here fails that test until it is updated together with the record in docs/deployment.md ('Unbuilt and unknown hosts').",
   "extraProduction": [
     "www",
     "elections",
@@ -11,6 +11,12 @@
     "janitor"
   ],
   "extraStaging": [
+    "games",
+    "surface",
+    "wis2box",
+    "barrels",
+    "commit",
+    "elections",
     "scan",
     "shopkeeper",
     "salesbus",

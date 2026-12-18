@@ -22,6 +22,8 @@ from .models import (
     OrganisationApp,
     PlatformOrganisation,
     PublicSite,
+    PushAgentDevice,
+    PushAgentPairingCode,
 )
 
 _MANAGER_ROLES = (MembershipRole.OWNER.value, MembershipRole.ADMIN.value)
@@ -92,4 +94,20 @@ def register() -> None:
         entity_id_attr="organisation_id",
         exclude=("key_hash", "last_used_at"),
         label="API key",
+    )
+    registry.track(
+        PushAgentPairingCode,
+        record_type="organisation_push_agent_pairing_code",
+        entity_type="platform_organisation",
+        entity_id_attr="organisation_id",
+        exclude=("code_hash",),
+        label="Push agent pairing code",
+    )
+    registry.track(
+        PushAgentDevice,
+        record_type="organisation_push_agent_device",
+        entity_type="platform_organisation",
+        entity_id_attr="organisation_id",
+        exclude=("token_hash", "last_heartbeat_at"),
+        label="Push agent device",
     )

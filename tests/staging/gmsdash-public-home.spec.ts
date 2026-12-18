@@ -6,7 +6,7 @@ import { expect, host, test, watchPageErrors } from "./staging";
  * no page error. Nothing is submitted.
  */
 
-const DASHBOARD_HEADING = /^gms dashboard$/iu;
+const DASHBOARD_HEADING = /^gms pro$/iu;
 const ACCESS_EXPLAINED = /^how access works$/iu;
 
 test.describe("GMS Pro, home", {

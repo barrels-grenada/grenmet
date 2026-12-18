@@ -206,6 +206,8 @@ export function NotificationSnoozes({
   const remove = useNotificationsDeleteNotificationSnooze();
   const [creating, setCreating] = useState(false);
   const labels = new Map(events.map((e) => [e.event_key, e.label]));
+  // Urgent events can never be snoozed (#4207); keep them out of the picker.
+  const snoozable = events.filter((e) => e.snoozable);
 
   function refresh() {
     return queryClient.invalidateQueries({
@@ -250,11 +252,12 @@ export function NotificationSnoozes({
           <h3 className="text-lg font-medium">Snoozes</h3>
           <p className="text-muted-foreground text-sm">
             Silence a notification for a while, for example during planned
-            maintenance. Snoozed notifications are not sent to anyone.
+            maintenance, for up to 7 days. Snoozed notifications are not sent to
+            anyone. Urgent notifications, such as warnings, cannot be snoozed.
           </p>
         </div>
         <Button
-          disabled={events.length === 0}
+          disabled={snoozable.length === 0}
           onClick={() => setCreating(true)}
           type="button"
           variant="outline"
@@ -325,7 +328,7 @@ export function NotificationSnoozes({
       ) : null}
       {creating ? (
         <SnoozeDialog
-          events={events}
+          events={snoozable}
           onClose={() => setCreating(false)}
           onCreate={createSnooze}
           saving={create.isPending}

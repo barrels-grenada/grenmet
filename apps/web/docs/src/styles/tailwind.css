@@ -14,7 +14,6 @@
 @source "../../node_modules/@barrelsgd/gms/src";
 
 /* BEGIN BARRELS DESIGN SYSTEM V1 */
-@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
@@ -317,6 +316,54 @@
   --height-header: var(--header-height);
 }
 /* END BARRELS DESIGN SYSTEM V1 */
+
+/* Docs follows the device (#3193): no theme boot sets a `.dark` class, so the
+   sync keeps this variant and drops the block's class-based one. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+/* Dark palette — first pass (V1 was light-only). Tune as desired.
+   Follows the device setting (prefers-color-scheme); docs has no theme boot
+   and nothing sets a `.dark` class (#3193). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b1020;
+    --foreground: #e6eaf2;
+    --card: #11182b;
+    --card-foreground: #e6eaf2;
+    --popover: #11182b;
+    --popover-foreground: #e6eaf2;
+    --primary: #39a9f5;
+    --primary-foreground: #07111f;
+    --secondary: #1b2336;
+    --secondary-foreground: #e6eaf2;
+    --muted: #1b2336;
+    --muted-foreground: #9aa4b8;
+    --accent: #16324a;
+    --accent-foreground: #e6eaf2;
+    --destructive: #ff5a5f;
+    --destructive-foreground: #ffffff;
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: #39a9f5;
+
+    --chart-1: #39a9f5;
+    --chart-2: #2478f2;
+    --chart-3: #7aa7ff;
+    --chart-4: #ff981e;
+    --chart-5: #34c77b;
+
+    --sidebar: #0e1424;
+    --sidebar-foreground: #e6eaf2;
+    --sidebar-primary: #39a9f5;
+    --sidebar-primary-foreground: #07111f;
+    --sidebar-accent: #16324a;
+    --sidebar-accent-foreground: #e6eaf2;
+    --sidebar-border: oklch(1 0 0 / 8%);
+    --sidebar-ring: #39a9f5;
+
+    color-scheme: dark;
+  }
+}
 
 /*
   GMS brand layer — Mini Brand Presentation 2026.

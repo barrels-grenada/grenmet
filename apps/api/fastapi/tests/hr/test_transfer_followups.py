@@ -195,7 +195,12 @@ async def test_cross_organisation_employment_record_leaks_nothing(
     )
     db_async.add(foreign)
     await db_async.commit()
-    review, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    review, _ = await make_role_with_permission(
+        db_async,
+        "timesheet.approve",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
+    )
     named = await make_user(db_async)
     await make_employee(db_async, user=named, department_id=foreign.id)
     await assign_role(

@@ -253,13 +253,21 @@ TIMESHEET_ACTION_KEYS: dict[WorkflowAction, str] = {
     WorkflowAction.REJECT: "timesheet.review.reject",
     WorkflowAction.RETURN: "timesheet.review.return",
 }
+# Approving a timesheet through the generic route needs the same key the timesheet
+# route checks (#4329). Attendance and correction reviews keep their own approval path.
+TIMESHEET_APPROVE_KEY = "timesheet.approve"
 
 
 def _timesheet_review_key(
     workflow_instance: WorkflowInstance, action: WorkflowAction
 ) -> str | None:
-    """The key a reject, return or cancel of a timesheet, attendance or attendance
-    correction review needs, or None."""
+    """The key an approve of a timesheet, or a reject, return or cancel of a
+    timesheet, attendance or attendance correction review, needs, or None."""
+    if (
+        action == WorkflowAction.APPROVE
+        and workflow_instance.entity_type == "timesheet"
+    ):
+        return TIMESHEET_APPROVE_KEY
     if workflow_instance.entity_type != "timesheet" and not _is_attendance_review(
         workflow_instance.entity_type, workflow_instance.workflow_type
     ):
@@ -592,11 +600,10 @@ async def apply_workflow_action(
             current_user, workflow_instance, steps, action_in.step_id
         )
     ):
-        # Rejecting, returning or cancelling a timesheet, attendance or attendance
-        # correction review has its own key on top of the step check (cancel
-        # finalizes as a rejection). Approving through this generic route is not
-        # gated by a key here; that gap is tracked in #4329. A user named on the
-        # step being acted on keeps acting at it without the key (#3424, D5).
+        # Approving a timesheet, or rejecting, returning or cancelling a timesheet,
+        # attendance or attendance correction review, has its own key on top of the
+        # step check (cancel finalizes as a rejection). A user named on the step
+        # being acted on keeps acting at it without the key (#3424, D5, #4329).
         require_permission(current_user=current_user, permission_key=review_key)
 
     if (

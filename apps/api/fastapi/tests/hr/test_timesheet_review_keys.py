@@ -1,5 +1,6 @@
 """One key per review action: timesheet reject and return, phone punch approve and
-reject (#3424, D5). Approving a timesheet stays on ``timesheet.approve``."""
+reject (#3424, D5). Approving a timesheet needs ``timesheet.approve`` on the timesheet
+route and on the generic workflow route alike (#4329)."""
 
 import pytest
 from sqlalchemy import select
@@ -9,8 +10,8 @@ from src.auth.models import RoleAssignmentScope, User
 from src.auth.permissions import DEFAULT_ROLES, TIMESHEET_REVIEW_SPLIT_KEYS
 from src.exceptions import AppException, AuthorizationError
 from src.hr.attendance import punch_service
-from src.hr.timesheet.models import SubmissionMode
-from src.hr.timesheet.service import submit_timesheet
+from src.hr.timesheet.models import SubmissionMode, TimesheetStatus
+from src.hr.timesheet.service import approve_timesheet, submit_timesheet
 from src.hr.workflow import service as workflow_service
 from src.hr.workflow.models import (
     WorkflowAction,
@@ -178,6 +179,89 @@ async def test_the_key_holder_can_reject_or_return(
     )
     await db_async.refresh(instance)
     assert instance.status == status
+
+
+async def test_generic_route_approve_needs_timesheet_approve(
+    db_async: AsyncSession,
+) -> None:
+    # The step is theirs and they hold the review keys, but not timesheet.approve.
+    instance, supervisor = await _submitted_instance(
+        db_async,
+        "dept_tskey_approve_no",
+        "timesheet.review.reject",
+        "timesheet.review.return",
+    )
+    with pytest.raises(AuthorizationError):
+        await workflow_service.apply_workflow_action(
+            session=db_async,
+            current_user=supervisor,
+            workflow_instance_id=instance.id,
+            action_in=WorkflowActionRequest(action=WorkflowAction.APPROVE),
+        )
+    await db_async.refresh(instance)
+    assert instance.status == WorkflowStatus.PENDING
+
+
+async def test_generic_route_approve_works_with_timesheet_approve(
+    db_async: AsyncSession,
+) -> None:
+    instance, supervisor = await _submitted_instance(
+        db_async, "dept_tskey_approve_ok", "timesheet.approve"
+    )
+    await workflow_service.apply_workflow_action(
+        session=db_async,
+        current_user=supervisor,
+        workflow_instance_id=instance.id,
+        action_in=WorkflowActionRequest(action=WorkflowAction.APPROVE),
+    )
+    await db_async.refresh(instance)
+    assert instance.status == WorkflowStatus.APPROVED
+
+
+async def test_a_named_user_stage_approver_approves_without_the_key(
+    db_async: AsyncSession,
+) -> None:
+    instance, assignee = await _submitted_instance(
+        db_async, "dept_tskey_approve_named", named_user=True
+    )
+    await workflow_service.apply_workflow_action(
+        session=db_async,
+        current_user=assignee,
+        workflow_instance_id=instance.id,
+        action_in=WorkflowActionRequest(action=WorkflowAction.APPROVE),
+    )
+    await db_async.refresh(instance)
+    assert instance.status == WorkflowStatus.APPROVED
+
+
+async def test_timesheet_route_approve_needs_timesheet_approve(
+    db_async: AsyncSession,
+) -> None:
+    instance, supervisor = await _submitted_instance(
+        db_async, "dept_tskey_route_no", "timesheet.review.reject"
+    )
+    with pytest.raises(AuthorizationError):
+        await approve_timesheet(
+            session=db_async,
+            current_user=supervisor,
+            timesheet_id=instance.entity_id,
+        )
+    await db_async.refresh(instance)
+    assert instance.status == WorkflowStatus.PENDING
+
+
+async def test_timesheet_route_approve_works_with_timesheet_approve(
+    db_async: AsyncSession,
+) -> None:
+    instance, supervisor = await _submitted_instance(
+        db_async, "dept_tskey_route_ok", "timesheet.approve"
+    )
+    timesheet = await approve_timesheet(
+        session=db_async,
+        current_user=supervisor,
+        timesheet_id=instance.entity_id,
+    )
+    assert timesheet.status == TimesheetStatus.APPROVED
 
 
 async def test_a_stage_approver_cannot_cancel_a_timesheet_without_the_reject_key(

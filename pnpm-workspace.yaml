@@ -191,7 +191,7 @@ catalog:
   # 9 Dec 2026. Exact versions, each at least two weeks old when added, except
   # 1.20.20 and its @opennextjs/aws 4.2.2 (both 4 Dec 2026): the owner approved it on 10 Dec 2026 as an exception
   # to the age rule because it fixes #3415 (Next 16.5 500s on 1.20.18).
-  "@opennextjs/cloudflare": "1.21.0"
+  "@opennextjs/cloudflare": "1.20.20"
   wrangler: "4.173.1"
 
   # Passkeys (ADR-0082): browser side of WebAuthn

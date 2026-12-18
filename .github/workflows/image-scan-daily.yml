@@ -15,6 +15,9 @@ name: Daily image scan
 # commit to that PR instead of opening a second one, then comments on the open
 # `factory-landed` issue so the owner's phone gets an alert before the next
 # staging cut (issue #2622).
+# Every red run alerts the owner's phone the same way (the `alert` job below):
+# a scan that failed with no fix PR (staging or latest only, an npm finding, a
+# scanner error) used to end red with nobody told (17 Dec 2026).
 # Findings in language packages (npm, Python) need a person: the job fails and
 # lists them. A staging or latest tag that is blocked while dev is clean is
 # fixed by the next promotion, so it opens no PR.
@@ -30,7 +33,9 @@ name: Daily image scan
 # red until then. GitHub runs schedules only from the default branch (main).
 on:
   schedule:
-    - cron: "47 4 * * *"
+    # Four times a day (04:47, 10:47, 16:47, 22:47 UTC): a CVE published in the
+    # morning no longer blocks every PR until the next day's scan.
+    - cron: "47 4,10,16,22 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -299,6 +304,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    outputs:
+      alerted: ${{ steps.push.outputs.alerted }}
     steps:
       - name: Validate the fix job's outputs
         id: check
@@ -360,6 +367,7 @@ jobs:
           permission-issues: write
       # Only git and gh run here; no script from the repository.
       - name: Push the branch and open the pull request
+        id: push
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           BRANCH: ${{ steps.check.outputs.branch }}
@@ -387,6 +395,41 @@ jobs:
           if [ -n "$issue" ]; then
             printf 'Daily image scan: fixable high or critical OS package vulnerabilities in the dev images. Fix PR: %s\n' "$url" > "$RUNNER_TEMP/alert.md"
             gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/alert.md"
+            echo "alerted=true" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::No open factory-landed issue, so no phone alert was sent for ${url}."
           fi
+
+  # The phone alert for every red run the publish job did not already report
+  # (it alerts when it opens or updates a fix PR). Runs gh only, with no
+  # checkout and no repository script; the text is built from job results.
+  alert:
+    name: Alert the owner
+    needs: [targets, scan, fix, publish]
+    if: ${{ always() && needs.publish.outputs.alerted != 'true' && (needs.targets.result != 'success' || needs.scan.result != 'success' || needs.fix.result == 'failure' || needs.publish.result == 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Comment on the factory-landed issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TARGETS: ${{ needs.targets.result }}
+          SCAN: ${{ needs.scan.result }}
+          FIX: ${{ needs.fix.result }}
+          PUBLISH: ${{ needs.publish.result }}
+        run: |
+          {
+            echo "Daily image scan is red: ${RUN_URL}"
+            echo
+            echo "List images: ${TARGETS}; scans: ${SCAN}; patch-date fix: ${FIX}; fix PR: ${PUBLISH}."
+            echo "No fix PR was opened or updated by this run. An open fix PR, if any, is on a branch named agent/image-patch-DATE. Every web and API PR fails the image policy until the base image is fixed."
+          } > "$RUNNER_TEMP/alert.md"
+          issue=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label factory-landed --limit 1 --json number --jq '.[0].number // ""')
+          if [ -z "$issue" ]; then
+            echo "::warning::No open factory-landed issue, so no phone alert was sent for ${RUN_URL}."
+            exit 0
+          fi
+          gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/alert.md"

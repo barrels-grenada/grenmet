@@ -6,6 +6,7 @@ import type {
 import { describe, expect, it } from "vitest";
 import {
   formatWarningTime,
+  hasWarningPage,
   recentlyEnded,
   toWarningDetail,
   warningHref,
@@ -69,6 +70,15 @@ describe("warningHref", () => {
     expect(warningHref("urn:oid:2.49.0.1")).toBe(
       "/alerts/urn%3Aoid%3A2.49.0.1"
     );
+  });
+});
+
+describe("hasWarningPage", () => {
+  it("only Actual warnings have a page; drills do not", () => {
+    expect(hasWarningPage("Actual")).toBe(true);
+    for (const status of ["Exercise", "Test", "System", "Draft"]) {
+      expect(hasWarningPage(status)).toBe(false);
+    }
   });
 });
 

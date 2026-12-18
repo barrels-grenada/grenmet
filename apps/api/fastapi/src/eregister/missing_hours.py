@@ -24,12 +24,34 @@ from typing import Final, Literal
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.exceptions import AppException
+
 from . import deliveries
 
 MAX_DAYS: Final = 31
 EARLIEST_DAY: Final = date(2000, 1, 1)
 #: Register states that are a live record of the hour.
 LIVE_STATES: Final = ("draft", "qc_pending", "accepted", "historical")
+
+AGE_REFUSAL: Final = (
+    f"Only the last {MAX_DAYS} days can be sent or recovered; this hour is older."
+)
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def require_within_window(hour: datetime, *, now: datetime | None = None) -> None:
+    """Refuse (422) an hour older than the ``MAX_DAYS`` window (#4285).
+
+    The missing-hours view stops at 31 days, so recover and a WIS2 publish do too: a
+    permission to send must not reach back across the archive. A naive time is UTC.
+    """
+    moment = hour if hour.tzinfo else hour.replace(tzinfo=UTC)
+    if moment < (now or _now()) - timedelta(days=MAX_DAYS):
+        raise AppException(AGE_REFUSAL, 422)
+
 
 HourStatus = Literal["sent", "late", "recorded", "missing", "pending"]
 

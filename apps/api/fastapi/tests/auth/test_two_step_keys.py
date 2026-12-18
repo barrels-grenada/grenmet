@@ -52,12 +52,16 @@ TWO_STEP_KEYS = {
     "organisations.sites.manage",
     "organisations.api_keys.read",
     "organisations.api_keys.revoke",
+    "organisations.push_agents.pair",
+    "organisations.push_agents.read",
+    "organisations.push_agents.revoke",
     # Role definition writes, were superuser-only (#3424 B3).
     "auth.roles.create",
     "auth.roles.update",
     "auth.roles.delete",
     "auth.permissions.create",
     "auth.access_reviews.decide",
+    "cap.delivery.retry",  # elevated for #907 (retry a failed CAP channel)
 }
 
 
@@ -79,6 +83,9 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "organisations.sites.manage": "elevated",
         "organisations.api_keys.read": "elevated",
         "organisations.api_keys.revoke": "elevated",
+        "organisations.push_agents.pair": "elevated",
+        "organisations.push_agents.read": "elevated",
+        "organisations.push_agents.revoke": "elevated",
         "auth.roles.create": "elevated",
         "auth.roles.update": "elevated",
         "auth.roles.delete": "elevated",
@@ -109,6 +116,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "user.roles.assign": "privileged",
         "user.sign_in_setup.issue": "privileged",
         "hr.departments.manage": "privileged",
+        "cap.delivery.retry": "elevated",
     }
 
 

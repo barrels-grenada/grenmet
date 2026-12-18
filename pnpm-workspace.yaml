@@ -167,7 +167,7 @@ catalog:
   ultracite: "8.2.1"
   husky: "^9.1.7"
   knip: "^6.56.0"
-  lint-staged: 17.7.0
+  lint-staged: 17.6.2
 
   # MDX — content-collections stack (docs, signal)
   "@content-collections/core": "^0.15.5"
@@ -212,7 +212,7 @@ catalog:
   "@testing-library/user-event": "^14.6.15"
   "@testing-library/jest-dom": "^8.0.0"
   "@testing-library/dom": ^10.4.2
-  jsdom: ^31.3.0
+  jsdom: ^31.0.1
   "@playwright/test": "^1.66.0"
   # Accessibility checks in the staging journeys (owner approved, 11 Nov 2026).
   "@axe-core/playwright": "^4.14.1"

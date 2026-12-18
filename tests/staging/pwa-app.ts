@@ -31,7 +31,10 @@ export function requireTestAccount(
       "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are required in this run"
     );
   }
-  test.skip(!account, "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set");
+  test.skip(
+    !account,
+    "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set (#4343, review by 2027-01-31)"
+  );
   return account !== undefined;
 }
 

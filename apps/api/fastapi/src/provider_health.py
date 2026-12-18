@@ -26,6 +26,7 @@ PROVIDERS = frozenset(
     {
         "copernicus",
         "ecmwf_ifs",
+        "nasa_eonet",
         "nasa_power",
         "nhc",
         "open_meteo",

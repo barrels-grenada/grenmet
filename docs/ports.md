@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-17
 
 Canonical port map for the monorepo. **This file is the single source of truth** —
 when a port changes, update it here first, then propagate to the locations listed
@@ -346,6 +346,33 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 SURFACE originally shipped on 8080 and 5432; both were remapped to coexist with
 Adminer and grenmet-postgres.
 
+### Reserved on marcus100 (SURFACE and wis2box stacks)
+
+The always-on home server marcus100 (`docs/operations/weather-marcus100.md`) runs
+the SURFACE and wis2box Compose stacks next to the agent worktrees and their
+test databases. These host ports are published on `127.0.0.1` there (from
+`docker ps`, 17 Dec 2026) and are **reserved**: nothing else in this repository
+starts a dev server, container or test database on them. The tunnel names in
+"Planned host changes and new hosts" connect to the first four.
+
+| Port | Bound by | Stack |
+| --- | --- | --- |
+| 8081 | nginx, `surface-marcus100-nginx-1` (container port 80) | SURFACE web |
+| 8082 | `wis2box-marcus100-web-proxy-1` (container port 80) | wis2box web proxy |
+| 8083 | `wis2box-marcus100-web-proxy-1` (container port 81) | wis2box web proxy: second listener |
+| 9000 | `wis2box-marcus100-minio-1` | wis2box S3 (`wis2box-incoming`) |
+| 3100 | `wis2box-marcus100-grafana-1` (container port 3000) | wis2box monitoring |
+
+All other ports of those stacks (Postgres, Redis, Elasticsearch, Prometheus,
+MQTT and so on) stay on the Compose networks and are not published. The table
+under "Vendored ops apps" describes the older layout on a developer machine;
+on marcus100 this section is the record. The disposable API test database
+(`scripts/agents/test-db.sh`, `127.0.0.1:5433`) is ours and is the only thing
+that uses 5433 there: SURFACE's database is not published on marcus100. Before
+adding a host port for a new dev service, run
+`docker ps --format '{{.Names}} {{.Ports}}'` and `ss -ltn` and pick one outside
+this list.
+
 ### Vendored exceptions inside Barrels ranges
 
 Vendored software keeps its own ports. A vendored port that falls inside a
@@ -355,6 +382,8 @@ Barrels range must be listed here, or `check-ports.mjs` fails.
 | --- | --- | --- |
 | 8001 | wis2box mqtt metrics collector | `8000–8019` (Barrels Python services) |
 | 8081 | SURFACE web (nginx) | `8080–8099` (ops tools) |
+| 8082 | wis2box web proxy (marcus100) | `8080–8099` (ops tools) |
+| 8083 | wis2box web proxy, second listener (marcus100) | `8080–8099` (ops tools) |
 | 8022 | wis2box minio sftp | `8020–8079` (free) |
 
 ## Where each web-app port lives

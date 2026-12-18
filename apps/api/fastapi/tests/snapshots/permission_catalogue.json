@@ -2096,6 +2096,30 @@
       "audit_reads": false,
       "description": "See every organisation, its members and apps in the admin console"
     },
+    "organisations.push_agents.pair": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Make a one-time pairing code that connects an on-site push agent to an organisation; needs two-step sign-in and a fresh step-up"
+    },
+    "organisations.push_agents.read": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See every organisation's paired on-site push agents and their last heartbeat (never the device token)"
+    },
+    "organisations.push_agents.revoke": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Revoke an on-site push agent so its device token stops working at once; needs two-step sign-in and a fresh step-up"
+    },
     "organisations.sites.manage": {
       "binding": "global",
       "entitlement": "organisations",

@@ -116,9 +116,7 @@ describe("/signed-out", () => {
   it("does not say everything is signed out when all=1 but the account session is live", async () => {
     readSessionCookie.mockResolvedValue("account-session");
     await show({ all: "1", app: "account" });
-    expect(
-      screen.queryByRole("heading", { name: ALL_APPS })
-    ).toBeNull();
+    expect(screen.queryByRole("heading", { name: ALL_APPS })).toBeNull();
     expect(screen.queryByText(NOTHING_SIGNED_IN)).toBeNull();
     expect(
       screen.getByRole("button", { name: "Sign out of all apps" })

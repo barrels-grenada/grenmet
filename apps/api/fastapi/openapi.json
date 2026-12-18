@@ -63989,7 +63989,7 @@
           "eregister"
         ],
         "summary": "MBIA climate indices for one year",
-        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from non-rejected SYNOPs, for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run). Days are UTC dates. Figures are null when not reported, never zero; `*_days` give coverage. Provisional until every contributing reading is accepted. `climate` is null with no readings. Returns 503 when the register is unavailable.",
+        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from non-rejected SYNOPs, for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run), R20mm, PRCPTOT, SDII, Rx5day (5-day windows ending in the period, so a window may start in the previous month or year), TXge30, TXge35 and TMm. Days are UTC dates. Figures are null when not reported, never zero. The ETCCDI missing-data rule applies to every index: a month with more than 3 missing days of the variable, or a year with more than 15 or any such month, is null and the variable is listed in `incomplete`; `*_days` and `expected_days` give coverage, so the current year reads incomplete, not low. Provisional until every contributing reading is accepted. `climate` is null with no readings. Returns 503 when the register is unavailable.",
         "operationId": "eregisterPublicClimateIndices",
         "parameters": [
           {
@@ -127703,6 +127703,83 @@
             ],
             "title": "Cwd"
           },
+          "r20mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "R20Mm"
+          },
+          "prcptot": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prcptot"
+          },
+          "sdii": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdii"
+          },
+          "rx5day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rx5Day"
+          },
+          "txge30": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Txge30"
+          },
+          "txge35": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Txge35"
+          },
+          "tmm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmm"
+          },
           "tx_days": {
             "type": "integer",
             "title": "Tx Days"
@@ -127714,6 +127791,24 @@
           "rain_days_reported": {
             "type": "integer",
             "title": "Rain Days Reported"
+          },
+          "tmm_days": {
+            "type": "integer",
+            "title": "Tmm Days",
+            "description": "Days in the period with both Tx and Tn (the days TMm uses)."
+          },
+          "expected_days": {
+            "type": "integer",
+            "title": "Expected Days",
+            "description": "Days in the whole period (28 to 31 for a month, 365 or 366 for a year)."
+          },
+          "incomplete": {
+            "items": {
+              "$ref": "#/components/schemas/ClimateIndicesPropertiesIncompleteItemsEnum"
+            },
+            "type": "array",
+            "title": "Incomplete",
+            "description": "Variables whose indices are withheld (null) by the ETCCDI missing-data rule: more than 3 missing days in a month, or more than 15 in a year or any month missing. `rain` covers every rainfall index, `tx` TXx, TXge30 and TXge35, `tn` TNn, `tm` TMm. Compare the matching `*_days` with `expected_days`."
           }
         },
         "type": "object",
@@ -127721,7 +127816,10 @@
           "period",
           "tx_days",
           "tn_days",
-          "rain_days_reported"
+          "rain_days_reported",
+          "tmm_days",
+          "expected_days",
+          "incomplete"
         ],
         "title": "ClimateIndices",
         "description": "Core ETCCDI / Climpact indices for one period; null when not reported."
@@ -184464,6 +184562,15 @@
         "enum": [
           "open",
           "resolved"
+        ]
+      },
+      "ClimateIndicesPropertiesIncompleteItemsEnum": {
+        "type": "string",
+        "enum": [
+          "rain",
+          "tx",
+          "tn",
+          "tm"
         ]
       },
       "ClockConflictBodyPropertiesCodeEnum": {

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { formatReport, watchContextHealth } from "./page-health";
 import {
   CONSOLE_ERROR_ALLOWLIST,
   SITES,
@@ -104,6 +105,8 @@ for (const site of SITES) {
       try {
         const page = fresh ? await fresh.newPage() : stagingPage;
         const errors = collectConsoleErrors(page);
+        // The fresh context is outside the page-health fixture: watch it too.
+        const health = fresh ? watchContextHealth(fresh) : [];
         if (fresh) {
           await blockAnalytics(page);
         }
@@ -119,6 +122,7 @@ for (const site of SITES) {
           })
           .toBe(true);
         expect(errors, `${site.name}: console errors`).toEqual([]);
+        expect(formatReport(health), `${site.name}: page health`).toBe("");
       } finally {
         await fresh?.close();
       }

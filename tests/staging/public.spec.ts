@@ -70,15 +70,19 @@ test.describe("public weather site", () => {
     expect(await response.text()).toContain('<rss version="2.0"');
   });
 
-  test("an unknown page is a real 404 page", async ({
-    page,
-    stagingDomain,
-  }) => {
-    const response = await page.goto(
-      host(stagingDomain, "weather", "/journey-missing-page")
-    );
-    expect(response?.status()).toBe(404);
-    await expect(page.getByText(NOT_FOUND).first()).toBeVisible();
+  test.describe("expects a 404", () => {
+    test.use({ pageHealthExpectedStatuses: [404] });
+
+    test("an unknown page is a real 404 page", async ({
+      page,
+      stagingDomain,
+    }) => {
+      const response = await page.goto(
+        host(stagingDomain, "weather", "/journey-missing-page")
+      );
+      expect(response?.status()).toBe(404);
+      await expect(page.getByText(NOT_FOUND).first()).toBeVisible();
+    });
   });
 });
 

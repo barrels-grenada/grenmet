@@ -14,8 +14,9 @@ import {
  * (Mailpit, #3066): staging has no mailbox the test can read. Skipped, with a
  * reason, until STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are set.
  *
- * The final step ends this browser's account session only ("Sign out of
- * Barrels on this phone", apps/web/auth/src/app/signed-out/page.tsx), not
+ * The sign-out steps end this browser's sessions only (the account app's own
+ * POST /auth/logout, then "Sign out of Barrels on this phone",
+ * apps/web/auth/src/app/signed-out/page.tsx), not
  * "Sign out of all apps": that revokes every session of the account and would
  * sign out the other journeys using the same test account while they run.
  */
@@ -72,8 +73,12 @@ test.describe("Auth, sign-in and sign-out", {
       page.getByRole("menuitem", { name: SIGN_OUT_ITEM })
     ).toBeVisible();
 
-    // 3. A phone app's sign-out lands on auth, which says so and offers to end
-    // this browser's account session (not every session of the account).
+    // 3. A phone app's sign-out ends the app's own session (POST /auth/logout
+    // revokes this app's session only, not logout-all), then lands on auth,
+    // which says so and offers to end this browser's auth session. The account
+    // app keeps its own session cookie, so ending only the auth one would leave
+    // /profile open.
+    await page.request.post(host(stagingDomain, "account", "/auth/logout"));
     await page.goto(
       host(stagingDomain, "auth", "/signed-out?app=account&device=1")
     );

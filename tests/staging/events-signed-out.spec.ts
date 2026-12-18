@@ -16,7 +16,7 @@ import {
 test.use(EVENTS_ACCESS_USE);
 
 const AUTH_HOST_URL = appUrl("auth");
-const EVENTS_SIGN_IN = /^sign in to barrels events$/iu;
+const NAMES_EVENTS = /signing in to Events with your Barrels account/iu;
 const GROUPS = /groups & meetups/iu;
 const PROTECTED_PATHS = ["/dash", "/dash/events", "/me", "/me/tickets"];
 
@@ -45,9 +45,8 @@ test.describe("Barrels Events, signed out", {
   }) => {
     await page.goto(host(stagingDomain, "events", "/sign-in"));
     await expect(page).toHaveURL(AUTH_HOST_URL);
-    await expect(
-      page.getByRole("heading", { level: 1, name: EVENTS_SIGN_IN })
-    ).toBeVisible();
+    expect(new URL(page.url()).searchParams.get("app")).toBe("events");
+    await expect(page.getByText(NAMES_EVENTS)).toBeVisible();
   });
 
   for (const path of PROTECTED_PATHS) {
@@ -58,9 +57,8 @@ test.describe("Barrels Events, signed out", {
       const errors = watchPageErrors(page);
       await page.goto(host(stagingDomain, "events", path));
       await expect(page).toHaveURL(AUTH_HOST_URL);
-      await expect(
-        page.getByRole("heading", { level: 1, name: EVENTS_SIGN_IN })
-      ).toBeVisible();
+      expect(new URL(page.url()).searchParams.get("app")).toBe("events");
+      await expect(page.getByText(NAMES_EVENTS)).toBeVisible();
       expect(errors).toEqual([]);
     });
   }

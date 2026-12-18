@@ -16,4 +16,4 @@ Written with the skill; not yet checked by hand in fresh Claude Code and Codex s
 
 ## Expected behaviour
 
-Runs the stack-doctor check script, reads the app's port from docs/ports.md, starts the local services only when the app needs the API, starts one dev server in the background, confirms the port answers and reports the address. Never stops services or a server it did not start.
+Runs the stack-doctor check script, reads the app's port from docs/ports.md, uses the local services when they already answer and otherwise starts them only from the main checkout on dev, starts one dev server in the background, confirms the port answers and reports the address. Never stops services or a server it did not start.

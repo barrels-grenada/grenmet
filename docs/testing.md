@@ -88,6 +88,8 @@ upstream UI libraries unless our composition or custom behavior introduces risk.
 | Production | Safe readiness/public checks, release-linked error monitoring and operational alerts; no general mutation/fuzzing suite against live business records |
 | Scheduled operations | Restore drills, broader security checks and performance testing against designated test targets |
 
+Mutation testing (#3277, #3294) changes the code under test and counts how many changes a test catches. The frontend side is StrykerJS on `packages/auth`, weekly (`.github/workflows/mutation-testing.yml`, baseline score 61.06%). The API side is Cosmic Ray, nightly (`.github/workflows/mutation-api-nightly.yml`): mutmut cannot run because the API imports everything as `src.*`, and Cosmic Ray, run from `apps/api/fastapi`, does not mind. Scope and test command are in `apps/api/fastapi/mutation/cosmic-ray.toml` (first module: `src/utils/signed_token.py`; widen one module at a time, pairing it with its fast tests). Locally, from `apps/api/fastapi`: `cosmic-ray init mutation/cosmic-ray.toml mutation/session.sqlite`, then `cosmic-ray baseline mutation/cosmic-ray.toml`, `cosmic-ray exec ...`, `cr-rate mutation/session.sqlite` (the share of survivors) and `cr-report mutation/session.sqlite --surviving-only`, each prefixed with `uv run --frozen --package fast-back`. Both runs only report; there is no failing threshold yet.
+
 Share scripts where the checks are equivalent. Keep separate commands where
 infrastructure, credentials, side effects or purpose differ. Required checks must
 fail when required services/configuration are missing. An optional local skip

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
+  <id>https://alerts.example.test/cap/atom</id>
+  <title>Current Watches, Warnings and Advisories</title>
+  <updated>2026-12-18T14:00:00+00:00</updated>
+  <link rel="self" href="https://alerts.example.test/cap/atom"/>
+  <entry>
+    <id>https://alerts.example.test/cap/alerts/urn-0001.cap</id>
+    <updated>2026-12-18T13:55:00+00:00</updated>
+    <title>Small Craft Advisory issued by the Meteorological Service</title>
+    <link rel="related" href="https://alerts.example.test/cap/alerts/urn-0001.html"/>
+    <link href="https://alerts.example.test/cap/alerts/urn-0001.cap"/>
+    <cap:event>Small Craft Advisory</cap:event>
+  </entry>
+  <entry>
+    <id>https://alerts.example.test/cap/alerts/urn-0002.cap</id>
+    <updated>2026-12-18T13:50:00+00:00</updated>
+    <title>Flood Watch issued by the Meteorological Service</title>
+    <link rel="alternate" type="application/cap+xml" href="https://alerts.example.test/cap/alerts/urn-0002.cap"/>
+  </entry>
+  <entry>
+    <id>urn:no-link</id>
+    <title>An entry with no link is skipped</title>
+  </entry>
+</feed>

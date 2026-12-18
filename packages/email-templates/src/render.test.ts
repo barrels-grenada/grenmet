@@ -15,7 +15,7 @@ const base = {
   forecastLines: ["2026-10-28: high 31 °C, low 24 °C"],
   headline: "Today's update",
   hurricaneMode: false,
-  listName: "GMS climate newsletter",
+  listName: "GMS Weather Brief",
   posts: [],
   projectName: "Barrels Grenada",
   unsubscribeLink:
@@ -27,9 +27,9 @@ describe("newsletter template", () => {
     const { html, subject } = await renderTemplate("newsletter", base);
     expect(html).toContain("2026-10-28: high 31 °C, low 24 °C");
     expect(html).toContain(base.unsubscribeLink);
-    expect(html).toContain("GMS climate newsletter");
+    expect(html).toContain("GMS Weather Brief");
     expect(html).not.toContain("Weather alerts in effect");
-    expect(subject).toBe("GMS climate newsletter: Today's update");
+    expect(subject).toBe("GMS Weather Brief: Today's update");
   });
 
   it("links to the preferences page when one is given", async () => {

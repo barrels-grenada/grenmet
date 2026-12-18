@@ -15,7 +15,7 @@ MAILING_LISTS: dict[str, MailingList] = {
     # Fan-out target for published CAP alerts (src/cap/publish/email_channel.py).
     "gms-alerts": MailingList(key="gms-alerts", name="GMS weather alerts"),
     # Daily climate digest (src/worker/newsletter_digest.py, 07:30 Grenada time).
-    "gms-newsletter": MailingList(key="gms-newsletter", name="GMS climate newsletter"),
+    "gms-newsletter": MailingList(key="gms-newsletter", name="GMS Weather Brief"),
 }
 # The notify-me list of each coming-soon Barrels app is added by src/app_waitlists
 # (``list_hooks.add_mailing_lists``).

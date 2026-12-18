@@ -33,10 +33,10 @@ export default function PrivacyPage() {
           ]}
         />
       </PageSection>
-      <PageSection heading="Climate newsletter by email">
+      <PageSection heading="GMS Weather Brief by email">
         <Prose
           paragraphs={[
-            "If you sign up for the daily climate newsletter, we keep your email address and the time you confirmed it, so we can prove you agreed. We send it only to confirmed addresses, once a day and only on days with news. Each email has a link that opens a page where you confirm stopping that list. Unsubscribing removes your address; we keep only a keyed fingerprint of it as proof of consent. We do not track whether you open or click the newsletter.",
+            "If you sign up for the GMS Weather Brief, we keep your email address and the time you confirmed it, so we can prove you agreed. We send it only to confirmed addresses, once a day and only on days with news. Each email has a link that opens a page where you confirm stopping that list. Unsubscribing removes your address; we keep only a keyed fingerprint of it as proof of consent. We do not track whether you open or click the GMS Weather Brief.",
           ]}
         />
       </PageSection>

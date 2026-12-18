@@ -766,7 +766,7 @@ function ProductEditor({
                   {isBulletin(kind) && revision > 0 ? (
                     <WarningRaisedNote key={raisedKey} productId={id} />
                   ) : null}
-                  {isAboveGreen(kind, values.level) ? (
+                  {isAboveGreen(kind, values.level, values.notice) ? (
                     <p
                       className="border-destructive rounded-lg border p-3 text-sm"
                       role="alert"

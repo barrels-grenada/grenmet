@@ -60,7 +60,12 @@ async def test_require_permission_does_not_raise_for_superuser(
 async def test_permission_key_case_insensitive(db_async: AsyncSession) -> None:
     """Permission lookup is case-insensitive."""
     user = await make_user(db_async)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(
+        db_async,
+        "timesheet.approve",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
+    )
     await assign_role(db_async, user=user, role=role)
 
     assert has_permission(current_user=user, permission_key="TIMESHEET.APPROVE") is True

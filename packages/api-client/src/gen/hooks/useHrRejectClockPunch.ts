@@ -59,7 +59,7 @@ export function hrRejectClockPunchMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/hr/attendance/clock-punches/{punch_id}/reject`
- * @description A rejected punch never becomes attendance. Rejecting an arrival also rejects its pending departure. A reason is required. Same authority as approval.
+ * @description A rejected punch never becomes attendance. Rejecting an arrival also rejects its pending departure. A reason is required. Needs attendance.punches.reject.
  * @summary Reject a phone clock punch
  */
 export function useHrRejectClockPunch<TContext>(

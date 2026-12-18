@@ -191,8 +191,10 @@ live required checks; a raw `gh pr merge` has no such wait. The hook allows
   above. The gate cannot check it for other PRs, so the lead must.
 - The review-gate record is a PR comment from a separate reviewer agent in this
   format: `**Fresh-context review**`, `Reviewer: <code-reviewer|security-reviewer>`,
-  `Head: <40-char sha>`, the findings, then `Verdict: ...`. The lead never
-  writes its own review record.
+  `Head: <40-char sha>`, the findings, then `Verdict: ...`. Reviewer briefs are
+  read-only, so the lead posts the reviewer's report as that comment, unchanged,
+  with a last line saying the lead posted it (owner, 18 Dec 2026). The lead
+  never writes or edits the content of a review record.
 - The risk tier comes from paths and is broader than the label. For example
   `apps/web/hr` and `opspicture` come out `risk:high`, so they need the `risk:high`
   security review set in [roles.md](roles.md).

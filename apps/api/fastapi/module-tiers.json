@@ -20,6 +20,7 @@
   "feature_flags": "high",
   "feedback": "high",
   "flights": "high",
+  "iwxxm": "high",
   "forecast_verification": "high",
   "hr": "high",
   "incidents": "high",

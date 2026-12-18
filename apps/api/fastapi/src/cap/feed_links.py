@@ -40,16 +40,24 @@ def _entry_link(entry: Element) -> str | None:
     return fallback
 
 
-def _walk(element: Element, base: str, out: list[str]) -> None:
-    """Collect entry links, resolving each against the nearest ``xml:base``."""
-    base = urljoin(base, element.get(_XML_BASE, ""))
-    if _local(element.tag) in _ENTRY_TAGS:
-        link = _entry_link(element)
-        if link:
-            out.append(urljoin(base, link))
-        return
-    for child in element:
-        _walk(child, base, out)
+def _walk(root: Element, base_url: str) -> list[str]:
+    """Entry links in document order, each against the nearest ``xml:base``.
+
+    An explicit stack, not recursion: a feed nested thousands of levels deep
+    must not raise RecursionError.
+    """
+    links: list[str] = []
+    stack: list[tuple[Element, str]] = [(root, base_url)]
+    while stack:
+        element, inherited = stack.pop()
+        base = urljoin(inherited, element.get(_XML_BASE, ""))
+        if _local(element.tag) in _ENTRY_TAGS:
+            link = _entry_link(element)
+            if link:
+                links.append(urljoin(base, link))
+            continue
+        stack.extend((child, base) for child in reversed(element))
+    return links
 
 
 def entry_links(body: bytes, base_url: str = "") -> list[str]:
@@ -62,6 +70,4 @@ def entry_links(body: bytes, base_url: str = "") -> list[str]:
         root = safe_et.fromstring(body, forbid_dtd=True)
     except ParseError, DefusedXmlException, ValueError:
         return []
-    links: list[str] = []
-    _walk(root, base_url, links)
-    return links
+    return _walk(root, base_url)

@@ -69,3 +69,15 @@ def test_xml_base_on_the_feed_and_on_an_entry_is_honoured() -> None:
         "https://deep.test/x/b.cap",
         "https://cdn.test/cap/sub/c.cap",
     ]
+
+
+def test_a_deeply_nested_feed_returns_cleanly() -> None:
+    depth = 2000
+    body = (
+        b"<rss>"
+        + b"<g>" * depth
+        + b"<item><link>https://peer.test/deep.cap</link></item>"
+        + b"</g>" * depth
+        + b"</rss>"
+    )
+    assert entry_links(body) == ["https://peer.test/deep.cap"]

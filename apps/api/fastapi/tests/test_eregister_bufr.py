@@ -12,7 +12,8 @@ from typing import Any
 
 import pytest
 
-from src.eregister import bufr, derive, encode, rules
+from src.eregister import derive, encodings, rules
+from src.eregister.encoders import bufr, encode
 
 OBSERVED = datetime(2026, 3, 30, 12, 0, tzinfo=UTC)
 # Owner-confirmed 78958 pressure amounts (eregister AGENTS: QFE +0.3, sea level +1.0, QNH +0.1).
@@ -87,7 +88,7 @@ def convert(body: dict[str, Any]) -> tuple[bytes, dict[str, Any]]:
 
 @pytest.mark.parametrize("name", sorted(GOLDEN))
 def test_golden_synop_round_trips_through_bufr(name: str) -> None:
-    record = bufr.record_for_row(
+    record = encodings.bufr_record_for_row(
         body=GOLDEN[name], station=STATION_78958, observed_at=OBSERVED
     )
     assert record["template"] == "Surface-RA-IV-100"
@@ -196,7 +197,9 @@ def test_a_failed_conversion_yields_an_invalid_record_not_an_exception(
         raise bufr.ConversionError("csv2bufr could not convert the row: forced")
 
     monkeypatch.setattr(bufr, "to_bufr", refuse)
-    record = bufr.record_for_row(body=CALM, station=STATION_78958, observed_at=OBSERVED)
+    record = encodings.bufr_record_for_row(
+        body=CALM, station=STATION_78958, observed_at=OBSERVED
+    )
     assert record["valid"] is False
     assert record["base64"] is None
     assert record["checks"] == []

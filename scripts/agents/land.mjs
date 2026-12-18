@@ -22,6 +22,13 @@
 // touches an owner-merge path, never arms auto-merge and never merges into
 // anything but dev. Every GitHub call goes through `gh`.
 //
+// Before the merge command it also reads (a) the PR timeline: a PR whose newest
+// queue event is `removed_from_merge_queue` prints `EJECTED` with the failed
+// merge-group run and jobs and is BLOCKED, and (b) the merge result with dev
+// (`git merge-tree --write-tree`, merge-result.mjs): more than one Alembic
+// head, or dev and the PR both changing generated files, is BLOCKED and names
+// merge-dev.mjs as the fix.
+//
 // Exit codes: 0 READY (or MERGED), 1 BLOCKED or a refused merge or a failed
 //             gate, 2 usage or GitHub read error, 3 OWNER-MERGE, 4 WAIT,
 //             5 a merge was tried and is not confirmed.
@@ -42,15 +49,17 @@ import {
   findUnfinishedRequiredCheck,
   lookupHeadChecks,
   lookupLiveRequiredChecks,
-  requiredCheckNames,
   lookupMergeFiles,
   missingReviewLines,
+  requiredCheckNames,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { riskTier } from "../guardrails/risk-tier.mjs";
 import { baseChangeProblem } from "../lib/base-change.mjs";
 import { newestChecks, startOf } from "../lib/newest-checks.mjs";
+import { describeEjection, readEjection } from "../lib/queue-ejection.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
+import { mergeResultProblem } from "./merge-result.mjs";
 import { requiredContexts } from "./pr-queue.mjs";
 import {
   checkRiskTier,
@@ -93,6 +102,7 @@ const GH_MAX_BUFFER = 64 * 1024 * 1024;
 // until it has; ask again a few times before reporting that.
 const MERGE_STATE_RETRIES = 3;
 const MERGE_STATE_PAUSE_MS = 2000;
+const FAILED_MARK = /\(failed\)/u;
 const FULL_SHA = /^[0-9a-f]{40}$/iu;
 const PR_NUMBER = /^[1-9]\d*$/u;
 const REPO_SLUG = /^[\w.-]+\/[\w.-]+$/u;
@@ -771,6 +781,7 @@ export function render(report) {
     ...reviewLines(report.review),
     ...commentLines(report.comments),
     ...pathLines(report.paths),
+    ...(report.queue ? [row("Queue", report.queue)] : []),
     ...(report.also.length > 0 ? [row("Also", report.also.join("; "))] : []),
     report.verdict,
   ]
@@ -927,11 +938,11 @@ function settleChecks(report, gh, wait) {
     const unreadableChecks =
       unreadable === true ||
       (problem !== undefined &&
-        (!Array.isArray(checks) || !Array.isArray(required)));
+        !(Array.isArray(checks) && Array.isArray(required)));
     const edited =
       poll < SETTLE_GRACE_POLLS &&
       Date.parse(pr.updatedAt) > newestRequiredStart(required, checks);
-    const failed = problem !== undefined && /\(failed\)/u.test(problem);
+    const failed = problem !== undefined && FAILED_MARK.test(problem);
     if (problem === undefined && !edited) return null;
     if (unreadableChecks || failed || poll >= SETTLE_MAX_POLLS)
       return {
@@ -1208,10 +1219,46 @@ function settledState(pull, options, gh) {
   return null;
 }
 
+const defaultMergeCheck = (report, options) =>
+  mergeResultProblem({ head: report.head, number: options.number });
+
+/** Turns a READY report into BLOCKED with the reason; the merge then refuses. */
+function blockReport(report, text) {
+  report.verdictKind = "BLOCKED";
+  report.exitCode = EXIT.BLOCKED;
+  report.verdict = oneLine(text);
+}
+
+/**
+ * Two reads on top of the verdict, both before any merge command: was the PR
+ * thrown out of the merge queue (EJECTED, #4361), and would the merge result
+ * with dev be broken (two Alembic heads, stale generated files). The first
+ * is shown on every open PR; the second runs only for a PR that is READY.
+ */
+function queueChecks(report, options, gh, { ejection, mergeCheck }) {
+  if (report.state !== "OPEN" || report.base !== BASE) return;
+  const ejected = ejection(gh, options.repo, options.number);
+  if (ejected) {
+    const text = describeEjection(ejected);
+    report.queue = `EJECTED: ${text}`;
+    if (report.verdictKind === "READY")
+      blockReport(
+        report,
+        `EJECTED: ${text}; read the run, fix, push, run land again`
+      );
+    else report.also = [...report.also, `EJECTED: ${text}`];
+  }
+  if (report.verdictKind !== "READY") return;
+  const problem = mergeCheck(report, options);
+  if (problem) blockReport(report, `BLOCKED: ${problem}`);
+}
+
 export function run(
   argv,
   {
     gh = defaultGh,
+    ejection = readEjection,
+    mergeCheck = defaultMergeCheck,
     log = console.log,
     wait = pause,
     find = findBlockedPattern,
@@ -1236,6 +1283,7 @@ export function run(
     find,
     repo: options.repo,
   });
+  queueChecks(report, options, gh, { ejection, mergeCheck });
   const ready = report.verdictKind === "READY";
   const gateResult =
     options.gate || (options.merge && ready)

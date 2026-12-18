@@ -92,8 +92,12 @@ async def upsert_observation(
     source: str,
     value: float | None,
     unit: str | None = None,
+    commit: bool = True,
 ) -> None:
     """Insert or update by ``(station, element, valid_time_utc, source)``.
+
+    ``commit=False`` leaves the write in the caller's transaction (the reject
+    restore, #4282), so it commits or rolls back together with the caller's work.
 
     The automatic checks (``obs_qc``) run first and their flags are stored in
     ``qc_flags``; they never block the write.
@@ -131,4 +135,5 @@ async def upsert_observation(
             "flags": flags,
         },
     )
-    await register.commit()
+    if commit:
+        await register.commit()

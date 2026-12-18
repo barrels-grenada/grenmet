@@ -87,9 +87,7 @@ GET /api/v1/hr/training-records
 POST /api/v1/hr/training-records
 POST /api/v1/hr/training-records/{record_id}/archive
 POST /api/v1/hr/workflows/instances
-GET /api/v1/incidents/org/categories
 PATCH /api/v1/janitorial/sections/{section_id}
 PATCH /api/v1/janitorial/shift-patterns/{pattern_id}
 POST /api/v1/notifications/read-all
-PUT /api/v1/notifications/settings/{event_key}
 GET /api/v1/wxwatch/nhc/source-checks

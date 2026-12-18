@@ -69,7 +69,7 @@ export function hrListPendingClockPunchesQueryOptions(
 
 /**
  * `GET /api/v1/hr/attendance/clock-punches/pending`
- * @description Pending phone punches the caller may decide. Callers holding timesheet.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live timesheet.approve assignment in the punch's organisation. Never the employee. Approve and reject use the same rule.
+ * @description Pending phone punches the caller may decide. Callers holding attendance.punches.approve or .reject (one key per action) with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live assignment of the review key in the punch's organisation. Never the employee. Approve and reject use the same rule.
  * @summary List phone clock punches awaiting approval
  */
 export function useHrListPendingClockPunches<

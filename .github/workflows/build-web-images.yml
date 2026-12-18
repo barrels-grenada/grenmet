@@ -176,6 +176,7 @@ jobs:
       - name: Enforce image vulnerability policy before publishing
         uses: ./.github/actions/scan-image
         with:
+          fix-app-slug: ${{ vars.IMAGE_FIX_APP_SLUG }}
           image: ghcr.io/${{ steps.ctx.outputs.owner }}/barrelsgd-${{ matrix.image }}:${{ steps.ctx.outputs.local_tag }}
           scope: ${{ matrix.path }}/Dockerfile#${{ matrix.target || 'runner' }}
           name: ${{ matrix.image }}

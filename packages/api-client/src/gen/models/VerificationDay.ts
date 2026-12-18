@@ -31,4 +31,5 @@ export type VerificationDay = {
   min_abs_error_c: number | null;
   rain_outcome: RainOutcome | null;
   reference?: ReferenceDay | null;
+  ecmwf_reference?: ReferenceDay | null;
 };

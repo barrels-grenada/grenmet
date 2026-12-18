@@ -57,6 +57,9 @@ const CLOUDFLARE_CHALLENGES = /challenges\.cloudflare\.com/iu;
 const NOT_FOUND_TITLE = /<h1>Page not found<\/h1>/u;
 const COMING_SOON_LINE =
   /Coming soon \(no public site yet\): .*Barrels Business/u;
+const FORECAST_CARD = /<section[^>]*id="gms-forecast"[\s\S]*?<\/section>/u;
+const GMS_LINK = /href="https:\/\/weather\.barrels\.gd"/u;
+const NOSCRIPT_TAG = /<noscript>/u;
 const BABYDOLL_NAME = /babydoll/iu;
 const CONTACT_FIELD = /"(telephone|email|address)"/u;
 const TITLE_TAG = /<title>([^<]+)<\/title>/u;
@@ -3201,4 +3204,19 @@ test("the subprocessor list covers every third party the site loads", () => {
     "DigitalOcean",
   ])
     assert.ok(listed.includes(name), `${name} listed`);
+});
+
+test("the home page shows the GMS forecast card, attributed and linked", () => {
+  const html = read("index.html");
+  const card = html.match(FORECAST_CARD);
+  assert.ok(card, "forecast card present");
+  assert.ok(
+    card[0].includes("Forecast by the Grenada Meteorological Service"),
+    "attribution is in the static HTML, so it shows with scripts off"
+  );
+  assert.match(card[0], GMS_LINK);
+  assert.match(card[0], NOSCRIPT_TAG);
+  assert.ok(html.includes('src="/forecast.mjs"'));
+  assert.ok(existsSync(new URL("./dist/forecast.mjs", import.meta.url)));
+  assert.ok(existsSync(new URL("./dist/forecast-logic.mjs", import.meta.url)));
 });

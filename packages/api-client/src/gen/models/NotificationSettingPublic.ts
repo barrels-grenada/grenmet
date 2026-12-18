@@ -15,6 +15,7 @@ export type NotificationSettingPublic = {
   enabled: boolean;
   email_enabled: boolean;
   recipient_roles: string[];
+  default_roles: string[];
   title_template: string;
   body_template: string;
   default_title_template: string;
@@ -24,4 +25,5 @@ export type NotificationSettingPublic = {
    */
   params: NotificationParams;
   customised: boolean;
+  snoozable: boolean;
 };

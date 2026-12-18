@@ -117,6 +117,12 @@ const COMMENT_LINE =
   /- review-bot\[bot\] apps\/web\/gms\/src\/app\/page\.tsx:12 _Potential issue_ \| _Major_$/mu;
 const REPO_RULE = /owner\/name/u;
 
+const RE_CHECKS_NOT_PASSED = /required checks have not passed/u;
+const RE_NOT_STARTED = /\(not started\)/u;
+const RE_FAILED = /\(failed\)/u;
+const RE_ARMED = /armed for auto-merge/u;
+const RE_BRAND_NEW = /Brand New Gate \(not started\)/u;
+const RE_UNREADABLE = /could not be read from GitHub/u;
 const PAGE = 100;
 const GATE_NOT_RUN = "Gate: not run (run review-gate before merging)";
 const GATE_PASS = /^Gate: PASS \(review-gate exit 0\)$/mu;
@@ -376,8 +382,13 @@ function land(argv, scenario = {}) {
   const waits = [];
   const gates = [];
   const cleanups = [];
+  const mergeChecks = [];
   const exitCode = run(argv, {
     find: scenario.find,
+    mergeCheck: (report, options) => {
+      mergeChecks.push([report.head, options.number]);
+      return scenario.mergeProblem ?? "";
+    },
     gate: (number, head) => {
       gates.push([number, head]);
       if (scenario.gateThrows) throw new Error("gh api failed");
@@ -405,6 +416,7 @@ function land(argv, scenario = {}) {
     cleanups,
     exitCode,
     gates,
+    mergeChecks,
     merges,
     text: out.join("\n"),
     waits,
@@ -658,12 +670,12 @@ test("--merge refuses while a required check has not passed on the head, and mer
     headChecks: [pending, ...others],
   });
   assert.equal(exitCode, EXIT.BLOCKED);
-  assert.match(text, /required checks have not passed/u);
+  assert.match(text, RE_CHECKS_NOT_PASSED);
   assert.match(text, new RegExp(`${first} \\(pending\\)`, "u"));
   assert.deepEqual(merges, []);
   const missing = land(["7", "--merge"], { headChecks: others });
   assert.equal(missing.exitCode, EXIT.BLOCKED);
-  assert.match(missing.text, /\(not started\)/u);
+  assert.match(missing.text, RE_NOT_STARTED);
 });
 
 test("--merge cleans the merged worktree only after MERGED, and a throw keeps the exit", () => {
@@ -1518,7 +1530,7 @@ test("--merge refuses when the re-triggered run fails, and merges nothing", () =
     ],
   });
   assert.equal(exitCode, EXIT.BLOCKED);
-  assert.match(text, /\(failed\)/u);
+  assert.match(text, RE_FAILED);
   assert.deepEqual(merges, []);
 });
 
@@ -1527,7 +1539,7 @@ test("--merge refuses and disarms a PR that is already armed for auto-merge", ()
     armedBefore: true,
   });
   assert.equal(exitCode, EXIT.BLOCKED);
-  assert.match(text, /armed for auto-merge/u);
+  assert.match(text, RE_ARMED);
   assert.deepEqual(merges, []);
   assert.ok(calls.some((call) => call.includes("--disable-auto")));
 });
@@ -1537,7 +1549,7 @@ test("--merge also requires checks that only GitHub's live rule lists", () => {
     liveRequired: [...requiredCheckNames(), "Brand New Gate"],
   });
   assert.equal(exitCode, EXIT.BLOCKED);
-  assert.match(text, /Brand New Gate \(not started\)/u);
+  assert.match(text, RE_BRAND_NEW);
   assert.deepEqual(merges, []);
 });
 
@@ -1546,7 +1558,7 @@ test("--merge refuses when the live required checks cannot be read", () => {
     liveRequired: null,
   });
   assert.equal(exitCode, EXIT.BLOCKED);
-  assert.match(text, /could not be read from GitHub/u);
+  assert.match(text, RE_UNREADABLE);
   assert.deepEqual(merges, []);
 });
 
@@ -1557,4 +1569,78 @@ test("--merge waits the whole grace for an edit's run, then relies on the final 
   assert.equal(exitCode, EXIT.READY);
   assert.equal(waits.length, 8, "eight polls of grace, no longer");
   assert.equal(merges.length, 1);
+});
+
+// Pre-queue merge result and visible ejections (#4361).
+const RE_QUEUE_ROW =
+  /^Queue: +EJECTED: removed from the merge queue at 2026-12-18T09:05:00Z; failed merge-group run https:\/\/github\.com\/o\/r\/actions\/runs\/99/mu;
+const RE_EJECTED_VERDICT =
+  /^EJECTED: removed from the merge queue.*read the run, fix, push/mu;
+const REMOVED = (at) => ({ created_at: at, event: "removed_from_merge_queue" });
+const ADDED = (at) => ({ created_at: at, event: "added_to_merge_queue" });
+const GROUP_RUN = (extra = {}) => ({
+  conclusion: "failure",
+  created_at: "2026-12-18T09:00:00Z",
+  event: "merge_group",
+  head_branch: "gh-readonly-queue/dev/pr-7-abc",
+  html_url: "https://github.com/o/r/actions/runs/99",
+  id: 99,
+  name: "CI",
+  ...extra,
+});
+
+test("a merge result problem makes a READY PR BLOCKED and --merge never merges", () => {
+  const problem =
+    "the merge result with dev has more than one Alembic head (x); run node scripts/agents/merge-dev.mjs on the branch and push";
+  const result = land(["7", "--merge"], { mergeProblem: problem });
+  assert.equal(result.exitCode, 1);
+  assert.ok(result.text.includes(`BLOCKED: ${problem}`));
+  assert.ok(result.text.includes("merge-dev.mjs"));
+  assert.equal(result.merges.length, 0);
+  assert.deepEqual(result.mergeChecks, [[HEAD, 7]]);
+});
+
+test("a clean merge result leaves READY alone and the check runs once per READY PR", () => {
+  const result = land(["7"]);
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.mergeChecks.length, 1);
+});
+
+test("the merge result is not computed for a PR that is not READY", () => {
+  const result = land(["7"], {
+    checks: [check("CI Success", "fail")],
+    mergeProblem: "unused",
+  });
+  assert.equal(result.mergeChecks.length, 0);
+});
+
+test("EJECTED: the newest queue event is a removal; the failed run and jobs are printed", () => {
+  const result = land(["7", "--merge"], {
+    runs: [GROUP_RUN()],
+    timeline: [ADDED("2026-12-18T08:00:00Z"), REMOVED("2026-12-18T09:05:00Z")],
+  });
+  assert.equal(result.exitCode, 1);
+  assert.match(result.text, RE_QUEUE_ROW);
+  assert.match(result.text, RE_EJECTED_VERDICT);
+  assert.equal(result.merges.length, 0);
+  assert.equal(result.mergeChecks.length, 0);
+});
+
+test("a removal followed by a new queue entry or a new commit is not EJECTED", () => {
+  for (const timeline of [
+    [REMOVED("2026-12-18T09:05:00Z"), ADDED("2026-12-18T09:30:00Z")],
+    [
+      REMOVED("2026-12-18T09:05:00Z"),
+      { committer: { date: "2026-12-18T09:20:00Z" }, event: "committed" },
+    ],
+  ]) {
+    const result = land(["7"], { runs: [GROUP_RUN()], timeline });
+    assert.equal(result.exitCode, 0);
+    assert.ok(!result.text.includes("EJECTED"));
+  }
+});
+
+test("an unreadable timeline does not invent an ejection", () => {
+  const result = land(["7"], { timelineFails: true });
+  assert.ok(!result.text.includes("EJECTED"));
 });

@@ -1,0 +1,290 @@
+"""On-site push agents: pairing, heartbeat and revocation (#1314, ADR-0056 item 8).
+
+A small program on a client's own computer (first use: the airport clock-in
+terminals) pairs once with a one-time code, receives a device token and then only
+calls outward over HTTPS. Ideas from https://github.com/wmo-raf/adl-agent (no
+licence: ideas only, no code copied).
+
+- **Pairing code:** ``bpc_<random>``, made by a platform administrator for one
+  organisation, shown once, stored as SHA-256. Short-lived (default one hour, at
+  most 48 hours) and single-use. The exchange locks the code row, so of two
+  concurrent exchanges exactly one gets a device.
+- **Device token:** ``bdt_<8 hex prefix>_<32 random bytes, urlsafe>``, returned once
+  by the exchange, stored as SHA-256 (the ADR-0029 key shape). It expires after a
+  year (ADR-0080: new keys need an expiry) and stops at once when revoked; nothing
+  is cached, so revocation takes effect on the next call.
+- **Heartbeat:** a conditional ``UPDATE`` of ``last_heartbeat_at`` (no audit noise).
+
+Functions flush but never commit; the caller owns the transaction.
+"""
+
+import hashlib
+import hmac
+import logging
+import secrets
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.audit import service as audit_service
+from src.auth.models import User
+from src.utils.datetime import utc_now
+
+from .config import organisations_settings
+from .exceptions import (
+    DeviceTokenInvalidError,
+    OrganisationNotFoundError,
+    OrganisationSuspendedError,
+    PairingCodeExpiredError,
+    PairingCodeInvalidError,
+    PairingCodeUsedError,
+    PushAgentDeviceNotFoundError,
+    PushAgentsOffError,
+)
+from .models import (
+    OrganisationStatus,
+    PlatformOrganisation,
+    PushAgentDevice,
+    PushAgentPairingCode,
+    new_push_agent_device_id,
+    new_push_agent_pairing_code_id,
+)
+
+logger = logging.getLogger(__name__)
+
+CODE_PREFIX = "bpc_"
+TOKEN_PREFIX = "bdt_"
+TOKEN_PREFIX_LENGTH = 8
+MAX_SECRET_LENGTH = 128
+DEVICE_LIFETIME = timedelta(days=365)
+HEARTBEAT_INTERVAL_SECONDS = 300
+
+
+def hash_secret(secret: str) -> str:
+    return hashlib.sha256(secret.encode()).hexdigest()
+
+
+def require_enabled() -> None:
+    """404 while the feature is off, so a dark feature looks absent."""
+    if not organisations_settings.ORG_PUSH_AGENTS_ENABLED:
+        raise PushAgentsOffError()
+
+
+def looks_like_code(value: str) -> bool:
+    return (
+        value.startswith(CODE_PREFIX)
+        and len(value) <= MAX_SECRET_LENGTH
+        and len(value) > len(CODE_PREFIX)
+    )
+
+
+def looks_like_token(value: str) -> bool:
+    """Cheap shape check so JWTs, API keys and junk never reach the database."""
+    if not value.startswith(TOKEN_PREFIX) or len(value) > MAX_SECRET_LENGTH:
+        return False
+    parts = value.split("_", 2)
+    return len(parts) == 3 and len(parts[1]) == TOKEN_PREFIX_LENGTH and bool(parts[2])
+
+
+@dataclass(frozen=True)
+class NewToken:
+    token: str
+    prefix: str
+    token_hash: str
+
+
+def new_token() -> NewToken:
+    prefix = secrets.token_hex(TOKEN_PREFIX_LENGTH // 2)
+    token = f"{TOKEN_PREFIX}{prefix}_{secrets.token_urlsafe(32)}"
+    return NewToken(token=token, prefix=prefix, token_hash=hash_secret(token))
+
+
+async def create_pairing_code(
+    session: AsyncSession,
+    actor: User,
+    *,
+    organisation_id: str,
+    label: str,
+    expires_in_minutes: int,
+) -> tuple[PushAgentPairingCode, str]:
+    """Issue a code for an active organisation; returns the row and the one-time code."""
+    organisation = await session.get(PlatformOrganisation, organisation_id)
+    if organisation is None:
+        raise OrganisationNotFoundError()
+    if organisation.status != OrganisationStatus.ACTIVE.value:
+        raise OrganisationSuspendedError()
+    audit_service.set_actor(session, actor.id)
+    code = f"{CODE_PREFIX}{secrets.token_urlsafe(24)}"
+    row = PushAgentPairingCode(
+        id=new_push_agent_pairing_code_id(),
+        organisation_id=organisation_id,
+        label=label,
+        code_hash=hash_secret(code),
+        created_by_user_id=actor.id,
+        expires_at=utc_now() + timedelta(minutes=expires_in_minutes),
+    )
+    session.add(row)
+    await session.flush()
+    logger.info(
+        "Push agent pairing code created",
+        extra={"organisation_id": organisation_id, "target_id": row.id},
+    )
+    return row, code
+
+
+async def pair(
+    session: AsyncSession, *, code: str, agent_version: str | None
+) -> tuple[PushAgentDevice, str]:
+    """Spend a pairing code and create the device; returns the row and its token.
+
+    Order: an unknown or malformed code is 401; a used code 409; an expired code
+    410; a suspended organisation 403 (the code is not spent)."""
+    if not looks_like_code(code):
+        raise PairingCodeInvalidError()
+    digest = hash_secret(code)
+    row = (
+        await session.execute(
+            select(PushAgentPairingCode, PlatformOrganisation)
+            .join(
+                PlatformOrganisation,
+                PlatformOrganisation.id == PushAgentPairingCode.organisation_id,
+            )
+            .where(PushAgentPairingCode.code_hash == digest)
+            .with_for_update(of=PushAgentPairingCode)
+        )
+    ).first()
+    if row is None:
+        raise PairingCodeInvalidError()
+    pairing, organisation = row
+    if not hmac.compare_digest(pairing.code_hash, digest):
+        raise PairingCodeInvalidError()
+    if pairing.used_at is not None:
+        raise PairingCodeUsedError()
+    now = utc_now()
+    if pairing.expires_at <= now:
+        raise PairingCodeExpiredError()
+    if organisation.status != OrganisationStatus.ACTIVE.value:
+        raise OrganisationSuspendedError()
+
+    audit_service.set_actor(session, None)
+    token = new_token()
+    device = PushAgentDevice(
+        id=new_push_agent_device_id(),
+        organisation_id=pairing.organisation_id,
+        label=pairing.label,
+        token_prefix=token.prefix,
+        token_hash=token.token_hash,
+        pairing_code_id=pairing.id,
+        paired_by_user_id=pairing.created_by_user_id,
+        agent_version=agent_version,
+        expires_at=now + DEVICE_LIFETIME,
+        created_at=now,
+    )
+    session.add(device)
+    pairing.used_at = now
+    pairing.device_id = device.id
+    await session.flush()
+    logger.info(
+        "Push agent paired",
+        extra={"organisation_id": device.organisation_id, "target_id": device.id},
+    )
+    return device, token.token
+
+
+def _active(device: PushAgentDevice, now: datetime) -> bool:
+    return device.revoked_at is None and device.expires_at > now
+
+
+async def authenticate(session: AsyncSession, token: str | None) -> PushAgentDevice:
+    """The device behind a presented token, or 401 (403 for a suspended organisation)."""
+    if not token or not looks_like_token(token):
+        raise DeviceTokenInvalidError()
+    digest = hash_secret(token)
+    row = (
+        await session.execute(
+            select(PushAgentDevice, PlatformOrganisation.status)
+            .join(
+                PlatformOrganisation,
+                PlatformOrganisation.id == PushAgentDevice.organisation_id,
+            )
+            .where(PushAgentDevice.token_hash == digest)
+        )
+    ).first()
+    if row is None:
+        raise DeviceTokenInvalidError()
+    device: PushAgentDevice = row[0]
+    organisation_status: str = row[1]
+    if not hmac.compare_digest(device.token_hash, digest) or not _active(
+        device, utc_now()
+    ):
+        raise DeviceTokenInvalidError()
+    if organisation_status != OrganisationStatus.ACTIVE.value:
+        raise OrganisationSuspendedError()
+    return device
+
+
+async def record_heartbeat(
+    session: AsyncSession, device: PushAgentDevice, *, agent_version: str | None
+) -> datetime:
+    """Stamp the heartbeat with one conditional ``UPDATE``.
+
+    The ``revoked_at IS NULL`` condition means a revocation committed after the
+    token was checked still wins: such a heartbeat writes nothing and is refused."""
+    now = utc_now()
+    values: dict[str, object] = {"last_heartbeat_at": now}
+    if agent_version is not None:
+        values["agent_version"] = agent_version
+    result = await session.execute(
+        update(PushAgentDevice)
+        .where(
+            PushAgentDevice.id == device.id,
+            PushAgentDevice.revoked_at.is_(None),
+            PushAgentDevice.expires_at > now,
+        )
+        .values(**values)
+    )
+    if not getattr(result, "rowcount", 0):
+        raise DeviceTokenInvalidError()
+    return now
+
+
+async def list_devices(
+    session: AsyncSession, *, organisation_id: str | None, skip: int, limit: int
+) -> tuple[list[PushAgentDevice], int]:
+    filters = []
+    if organisation_id is not None:
+        filters.append(PushAgentDevice.organisation_id == organisation_id)
+    total = await session.scalar(
+        select(func.count()).select_from(PushAgentDevice).where(*filters)
+    )
+    rows = await session.scalars(
+        select(PushAgentDevice)
+        .where(*filters)
+        .order_by(PushAgentDevice.created_at.desc(), PushAgentDevice.id)
+        .offset(skip)
+        .limit(limit)
+    )
+    return list(rows), total or 0
+
+
+async def revoke_device(
+    session: AsyncSession, actor: User, *, device_id: str
+) -> PushAgentDevice:
+    """Revoke now. Idempotent: a revoked device keeps its first ``revoked_at``."""
+    device = await session.scalar(
+        select(PushAgentDevice).where(PushAgentDevice.id == device_id).with_for_update()
+    )
+    if device is None:
+        raise PushAgentDeviceNotFoundError()
+    if device.revoked_at is None:
+        audit_service.set_actor(session, actor.id)
+        device.revoked_at = utc_now()
+        device.revoked_by_user_id = actor.id
+        await session.flush()
+        logger.info(
+            "Push agent revoked",
+            extra={"organisation_id": device.organisation_id, "target_id": device.id},
+        )
+    return device

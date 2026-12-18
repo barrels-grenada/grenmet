@@ -10,6 +10,7 @@ import { Layer, type MapRef, Source } from "react-map-gl/maplibre";
 import { CapMap } from "@/components/cap/cap-map";
 import { reportError } from "@/lib/report-error";
 import { nhcAssetUrl, nhcRequest } from "@/lib/wxproducts/nhc-api";
+import { useEregisterCan } from "./eregister-access";
 
 function displayValue(value: unknown) {
   if (value == null) return "Unknown";
@@ -129,6 +130,7 @@ export function NhcContentView({
   content: NhcContent;
   onPointReady?: (job: NhcJob) => void;
 }) {
+  const can = useEregisterCan();
   const [latitude, setLatitude] = useState("12.05");
   const [longitude, setLongitude] = useState("-61.75");
   const [job, setJob] = useState<NhcJob | null>(null);
@@ -255,6 +257,7 @@ export function NhcContentView({
             <Button
               disabled={
                 busy ||
+                !can("nhc.points.sample") ||
                 !latitude ||
                 !longitude ||
                 Boolean(job && ["queued", "running"].includes(job.status))

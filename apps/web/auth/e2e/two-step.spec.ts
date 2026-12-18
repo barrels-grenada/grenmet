@@ -22,7 +22,7 @@ test("a two-step account signs in with its password and an authenticator code", 
 }, async ({ page }) => {
   test.skip(
     !twoStepAccount?.totpSecret,
-    "no account in the pool has a TOTP secret"
+    "no account in the pool has a TOTP secret (#4344, review by 2027-01-31)"
   );
   if (!twoStepAccount?.totpSecret) return;
   await requireJourneyApi();

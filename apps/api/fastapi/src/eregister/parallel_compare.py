@@ -1,0 +1,265 @@
+"""Hour-by-hour comparison of the 78958 parallel run (#4227).
+
+During the two-week run each hour is recorded twice: the old way (the monthly hourly
+sheet, "CL1", saved as CSV) and in eRegister (``GET /api/v1/eregister/export``, JSON).
+This module lines the two up per UTC hour and lists every difference as one line:
+hour, element, both values and a reason. Pure functions: no I/O and no database;
+``scripts/compare_parallel_run.py`` reads the files and writes the report.
+
+Only elements both records hold are compared (the sheet has no rainfall, gust,
+extremes or tendency). Coded elements must match exactly after leading zeros are
+ignored; the sheet's own calculated dew point and humidity may differ from the
+register's formula by the same tolerance the importer uses.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta, timezone
+from typing import Any
+
+from . import cl1_import
+
+#: Coded elements compared exactly.
+EXACT_ELEMENTS = (
+    "wind_indicator",
+    "wind_dir",
+    "wind_speed",
+    "visibility",
+    "total_cloud",
+    "air_temp",
+    "wet_bulb",
+    "msl_pressure",
+    "present_wx",
+    "past_wx_1",
+    "past_wx_2",
+    "low_cloud_amount",
+    "low_cloud_type",
+    "mid_cloud_type",
+    "high_cloud_type",
+    "s3_layer1_amount",
+    "s3_layer1_form",
+    "s3_layer1_height",
+    "s3_layer2_amount",
+    "s3_layer2_form",
+    "s3_layer2_height",
+    "s3_layer3_amount",
+    "s3_layer3_form",
+    "s3_layer3_height",
+    "s3_layer4_amount",
+    "s3_layer4_form",
+    "s3_layer4_height",
+)
+#: Calculated elements with the largest gap still counted as the same observation
+#: (dew point in tenths of a degree, humidity in percent).
+TOLERANCES = {
+    "dew_point": round(cl1_import.DEW_POINT_TOLERANCE_C * 10),
+    "relative_humidity": cl1_import.HUMIDITY_TOLERANCE_PERCENT,
+}
+ELEMENTS = (*EXACT_ELEMENTS, *TOLERANCES)
+
+ONLY_OLD = "recorded in the old system, not accepted in eRegister"
+ONLY_NEW = "accepted in eRegister, not recorded in the old system"
+DIFFERENT = "values differ"
+DUPLICATE = "more than one record for this hour (first one used)"
+BLANK_OLD = "old record has no value"
+BLANK_NEW = "eRegister has no value"
+
+
+@dataclass(frozen=True)
+class Difference:
+    hour: datetime
+    element: str
+    old: str
+    eregister: str
+    reason: str
+
+    def as_row(self) -> list[str]:
+        return [
+            self.hour.strftime("%Y-%m-%dT%H:%MZ"),
+            self.element,
+            self.old,
+            self.eregister,
+            self.reason,
+        ]
+
+
+REPORT_HEADER = ["hour_utc", "element", "old_system", "eregister", "reason"]
+
+
+@dataclass(frozen=True)
+class Comparison:
+    differences: list[Difference]
+    hours_compared: int
+    hours_matching: int
+
+
+def _clean(value: object) -> str:
+    return "" if value is None else str(value).strip()
+
+
+def _normal(value: str) -> str:
+    """Leading zeros and a trailing ``.0`` do not make a different value."""
+    text = value.removesuffix(".0")
+    stripped = text.lstrip("0")
+    return stripped or ("0" if text else "")
+
+
+def _number(value: str) -> float | None:
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def _fields(row: Mapping[str, Any]) -> Mapping[str, Any]:
+    fields = row.get("fields")
+    if not isinstance(fields, Mapping):
+        return {}
+    nested = fields.get("workbook")
+    return nested if isinstance(nested, Mapping) else fields
+
+
+def _hour(value: object) -> datetime | None:
+    if isinstance(value, datetime):
+        moment = value
+    else:
+        try:
+            moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+
+
+def old_hours(
+    sheet: str,
+    utc_offset_hours: int = cl1_import.UTC_OFFSET_HOURS,
+    duplicates: list[datetime] | None = None,
+) -> tuple[dict[datetime, dict[str, str]], list[str]]:
+    """The old record by UTC hour, and a line for every sheet row that cannot be read.
+
+    A short row raises ``Cl1FormatError``. An hour with two rows keeps the first and is
+    appended to ``duplicates``.
+
+    A row of zeros (hour not observed) is neither: it is absent from the hours.
+    """
+    zone = timezone(timedelta(hours=-utc_offset_hours))
+    hours: dict[datetime, dict[str, str]] = {}
+    unreadable: list[str] = []
+    for number, cells in cl1_import.read_sheet(sheet):
+        if len(cells) < cl1_import.MIN_COLUMNS:
+            raise cl1_import.Cl1FormatError(
+                f"Sheet row {number} has {len(cells)} columns; "
+                f"expected {cl1_import.MIN_COLUMNS}."
+            )
+        report = cl1_import.convert_row(number, cells, zone)
+        if report.observed_at in hours and duplicates is not None:
+            duplicates.append(report.observed_at)
+        elif report.workbook is not None and report.observed_at is not None:
+            hours[report.observed_at] = {
+                k: _clean(v) for k, v in report.workbook.model_dump().items()
+            }
+        elif report.status in ("unreadable", "blocked"):
+            unreadable.append(f"sheet row {number}")
+    return hours, unreadable
+
+
+def new_hours(
+    rows: Sequence[Mapping[str, Any]],
+    duplicates: list[datetime] | None = None,
+    station: str = cl1_import.STATION_ID,
+) -> dict[datetime, dict[str, str]]:
+    """eRegister's accepted SYNOP rows (the export) by UTC hour.
+
+    A row of another station raises ``ValueError``. An hour with two rows keeps the
+    first and is appended to ``duplicates``.
+    """
+    hours: dict[datetime, dict[str, str]] = {}
+    for row in rows:
+        if _clean(row.get("station_id", station)) != station:
+            raise ValueError(
+                f"The export holds station {row.get('station_id')!r}; "
+                f"export station_id={station} only."
+            )
+        if row.get("kind", "SYNOP") != "SYNOP":
+            continue
+        hour = _hour(row.get("observed_at"))
+        if hour in hours and duplicates is not None:
+            duplicates.append(hour)
+        elif hour is not None:
+            hours[hour] = {k: _clean(v) for k, v in _fields(row).items()}
+    return hours
+
+
+def _element_difference(
+    hour: datetime, element: str, old: str, new: str
+) -> Difference | None:
+    if not old and not new:
+        return None
+    if not old:
+        return Difference(hour, element, old, new, BLANK_OLD)
+    if not new:
+        return Difference(hour, element, old, new, BLANK_NEW)
+    tolerance = TOLERANCES.get(element)
+    if tolerance is not None:
+        a, b = _number(old), _number(new)
+        if a is not None and b is not None and abs(a - b) <= tolerance:
+            return None
+    elif _normal(old) == _normal(new):
+        return None
+    return Difference(hour, element, old, new, DIFFERENT)
+
+
+def compare(
+    old: Mapping[datetime, Mapping[str, str]],
+    new: Mapping[datetime, Mapping[str, str]],
+    *,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    old_duplicates: Sequence[datetime] = (),
+    new_duplicates: Sequence[datetime] = (),
+) -> Comparison:
+    """Differences for every hour in either record, oldest first.
+
+    ``start`` and ``end`` (UTC, end exclusive) limit both sides, so a sheet that holds
+    the whole month can be compared with one day's export.
+    """
+
+    def inside(hour: datetime) -> bool:
+        return (start is None or hour >= start) and (end is None or hour < end)
+
+    differences: list[Difference] = [
+        Difference(
+            hour,
+            "-",
+            "duplicate" if side == "old" else "",
+            "duplicate" if side == "new" else "",
+            DUPLICATE,
+        )
+        for side, found in (("old", old_duplicates), ("new", new_duplicates))
+        for hour in sorted(set(found))
+        if inside(hour)
+    ]
+    hours = sorted(h for h in set(old) | set(new) if inside(h))
+    matching = 0
+    flagged = {d.hour for d in differences}
+    for hour in hours:
+        before = len(differences)
+        if hour not in new:
+            differences.append(Difference(hour, "-", "recorded", "", ONLY_OLD))
+        elif hour not in old:
+            differences.append(Difference(hour, "-", "", "accepted", ONLY_NEW))
+        else:
+            for element in ELEMENTS:
+                found = _element_difference(
+                    hour,
+                    element,
+                    old[hour].get(element, ""),
+                    new[hour].get(element, ""),
+                )
+                if found is not None:
+                    differences.append(found)
+        if len(differences) == before and hour not in flagged:
+            matching += 1
+    return Comparison(differences, len(hours), matching)

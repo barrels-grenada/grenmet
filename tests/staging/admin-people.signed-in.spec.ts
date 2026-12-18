@@ -19,7 +19,7 @@ test.describe("Admin console, people", {
   }) => {
     test.skip(
       !adminAccount,
-      "STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are not set"
+      "STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are not set (#4343, review by 2027-01-31)"
     );
     if (!adminAccount) return;
     const errors = watchPageErrors(page);

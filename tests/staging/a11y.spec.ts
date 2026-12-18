@@ -81,7 +81,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         const redirectedToAccess = ACCESS_HOST.test(page.url());
         test.skip(
           redirectedToAccess && BEHIND_ACCESS.has(app),
-          `${app} is behind Cloudflare Access here`
+          `${app} is behind Cloudflare Access here (#4343, review by 2027-01-31)`
         );
         expect(
           redirectedToAccess,
@@ -146,7 +146,7 @@ test.describe("signed-in account pages", () => {
     }) => {
       test.skip(
         !account,
-        "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set"
+        "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set (#4343, review by 2027-01-31)"
       );
       if (!account) return;
       await page.emulateMedia({ colorScheme });

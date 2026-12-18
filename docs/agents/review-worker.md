@@ -110,13 +110,16 @@ model unit. The temporary Codex home contains only the copied ChatGPT login and
 the strict named permission profile. The unit starts Codex through `env -i` with
 an explicit environment allowlist; it does not inherit variables from the
 systemd user manager. `PrivateDevices`, `ProtectKernelModules` and
-`ProtectKernelLogs` are applied when the host supports them: the worker probes
-each once per process with a throwaway `systemd-run --user` unit and omits any
-the user manager refuses (marcus100 on kernel 7.0 and systemd 259.9 fails them
-with exit 218, `Failed to drop capabilities`), naming the omitted property on
-stderr. All other properties are always applied. If a probe cannot run, or
-systemd isolation cannot start, the review fails closed. Failure logs name
-fixed categories only (sandbox unit failed to start, usage limit, and so on). Raw model findings are not written to the service log.
+`ProtectKernelLogs` are applied when the host supports them. Once per process
+the worker runs a control probe (a collected throwaway `systemd-run --user`
+unit with only `PrivateUsers=yes`) that must exit 0, then one probe per
+property. Exit 0 means supported; exit 218 (`Failed to drop capabilities`, seen
+on marcus100 with kernel 7.0 and systemd 259.9) means unsupported, so the
+property is omitted and named on stderr. Any other status, error, timeout or
+signal fails closed and no review starts. All other properties are always
+applied. If systemd isolation cannot start, the review fails closed. Failure
+logs name fixed categories only (sandbox unit failed to start, taken from exit
+status 218 of the wrapper, usage limit, and so on). Raw model findings are not written to the service log.
 
 The legacy merge mode publishes `Factory review` and `Factory security review`
 through the dedicated GitHub App with only `statuses:write` permission on this

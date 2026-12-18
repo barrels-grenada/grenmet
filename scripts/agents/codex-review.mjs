@@ -112,7 +112,7 @@ const CODEX_DIAGNOSTIC_CATEGORIES = [
   ["sandbox failure", /sandbox|seccomp|namespace/iu],
   [
     "sandbox unit failed to start",
-    /status=218|CAPABILITIES|Failed at step|Failed to drop capabilities/iu,
+    /status=218\/CAPABILITIES|Failed at step CAPABILITIES|Failed to drop capabilities: Operation not permitted/iu,
   ],
   ["usage limit", /usage limit/iu],
 ];
@@ -126,6 +126,8 @@ const CAPABILITY_PROPERTIES = [
   "ProtectKernelLogs=yes",
 ];
 const CAPABILITY_PROBE_TIMEOUT_MS = 15_000;
+// systemd exit status for a CAPABILITIES step failure.
+const CAPABILITY_UNSUPPORTED_STATUS = 218;
 const capabilityProbeCache = new WeakMap();
 
 function isWithin(child, parent) {
@@ -305,9 +307,49 @@ export function selectCapabilityProperties(results) {
   return { supported, omitted };
 }
 
+function runCapabilityProbe(property, { spawn, timeoutMs, control = false }) {
+  let probe;
+  try {
+    probe = spawn(
+      SYSTEMD_RUN,
+      [
+        "--user",
+        "--wait",
+        "--pipe",
+        "--collect",
+        "--quiet",
+        "-p",
+        "PrivateUsers=yes",
+        ...(control ? [] : ["-p", property]),
+        "true",
+      ],
+      {
+        encoding: "utf8",
+        env: systemdClientEnv(),
+        timeout: timeoutMs,
+        maxBuffer: 1024 * 1024,
+      }
+    );
+  } catch {
+    probe = undefined;
+  }
+  if (!probe || probe.error || typeof probe.status !== "number") {
+    throw new Error(
+      `Sandbox probe for ${property.split("=")[0]} could not run.`
+    );
+  }
+  if (control && probe.status !== 0) {
+    throw new Error(
+      `Sandbox control probe failed with status ${probe.status}.`
+    );
+  }
+  return probe.status;
+}
+
 /**
  * Probe once per process whether the user manager can apply each capability
- * property. Returns undefined when a probe cannot run (fail closed).
+ * property. Throws when any probe fails other than with the 218 status that
+ * means the host cannot apply the property (fail closed).
  */
 export function probeCapabilityProperties({
   spawn = spawnSync,
@@ -315,43 +357,18 @@ export function probeCapabilityProperties({
   warn = (line) => console.error(line),
 } = {}) {
   if (capabilityProbeCache.has(spawn)) return capabilityProbeCache.get(spawn);
+  runCapabilityProbe("PrivateUsers=yes", { spawn, timeoutMs, control: true });
   const results = {};
   for (const property of CAPABILITY_PROPERTIES) {
-    let probe;
-    try {
-      probe = spawn(
-        SYSTEMD_RUN,
-        [
-          "--user",
-          "--wait",
-          "--pipe",
-          "--quiet",
-          "-p",
-          "PrivateUsers=yes",
-          "-p",
-          property,
-          "true",
-        ],
-        {
-          encoding: "utf8",
-          env: systemdClientEnv(),
-          timeout: timeoutMs,
-          maxBuffer: 1024 * 1024,
-        }
+    const status = runCapabilityProbe(property, { spawn, timeoutMs });
+    // Only 218 (cannot drop capabilities) means "unsupported"; any other
+    // failure may be a bus or start-limit problem and must not drop hardening.
+    if (status !== 0 && status !== CAPABILITY_UNSUPPORTED_STATUS) {
+      throw new Error(
+        `Sandbox probe for ${property.split("=")[0]} failed with status ${status}.`
       );
-    } catch {
-      probe = undefined;
     }
-    // A timeout, signal or spawn error is not "unsupported": fail closed.
-    if (!probe || probe.error || probe.status === null) {
-      console.error(
-        "Review not started: could not probe sandbox support for " +
-          property.split("=")[0] +
-          "."
-      );
-      return;
-    }
-    results[property] = probe.status === 0;
+    results[property] = status === 0;
   }
   const selection = selectCapabilityProperties(results);
   if (selection.omitted.length > 0) {
@@ -890,8 +907,23 @@ export function run(args, deps = {}) {
   }
 }
 
+function sandboxCapabilities(spawn) {
+  try {
+    return probeCapabilityProperties({ spawn });
+  } catch (error) {
+    console.error(`Review not started: ${error.message}`);
+  }
+}
+
 function reportCodexFailure(codex) {
-  const diagnostics = codexDiagnosticStderr(codex.stderr);
+  const diagnostics = [
+    codex.status === CAPABILITY_UNSUPPORTED_STATUS && !codex.error
+      ? "sandbox unit failed to start"
+      : null,
+    codexDiagnosticStderr(codex.stderr),
+  ]
+    .filter(Boolean)
+    .join(", ");
   console.error(
     [
       codex.error
@@ -951,7 +983,7 @@ function runReview({
       createHome,
     });
     if (!isolated) return 1;
-    const capabilityProperties = probeCapabilityProperties({ spawn });
+    const capabilityProperties = sandboxCapabilities(spawn);
     if (!capabilityProperties) return 1;
     const sandboxUnit =
       "grenmet-codex-review-" +

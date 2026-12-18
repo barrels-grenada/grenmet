@@ -929,20 +929,27 @@ test("overlapping attempts cannot overwrite a blocking review or accept an in-fl
   assert.equal(existsSync(`${state.receiptPath}.lock`), false);
 });
 
+const PROBE_ERROR = /probe/u;
 const CAP_PROPS = [
   "PrivateDevices=yes",
   "ProtectKernelModules=yes",
   "ProtectKernelLogs=yes",
 ];
 
-function probeSpawn(unsupported, fail) {
+function probeSpawn(unsupported, fail = {}) {
   const probed = [];
   const spawn = (cmd, args) => {
     assert.equal(cmd, SYSTEMD_RUN);
-    const property = args[args.indexOf("-p", args.indexOf("-p") + 1) + 1];
-    probed.push(property);
-    if (fail === "throw") throw new Error("no systemd");
-    if (fail === "timeout") return { status: null, error: new Error("t") };
+    assert.ok(args.includes("--collect"));
+    const flags = args.filter((_, index) => args[index - 1] === "-p");
+    const property = flags[1];
+    probed.push(property ?? "control");
+    if (fail.throws) throw new Error("no systemd");
+    if (fail.timeout) return { status: null, error: new Error("t") };
+    if (fail.control && !property) return { status: 1 };
+    if (fail.status && property === fail.property) {
+      return { status: fail.status };
+    }
     return { status: unsupported.includes(property) ? 218 : 0 };
   };
   return { probed, spawn };
@@ -956,7 +963,7 @@ test("capability properties are all kept when every probe passes", () => {
     warn: (line) => warnings.push(line),
   });
   assert.deepEqual(kept, CAP_PROPS);
-  assert.deepEqual(probed, CAP_PROPS);
+  assert.deepEqual(probed, ["control", ...CAP_PROPS]);
   assert.deepEqual(warnings, []);
 });
 
@@ -981,21 +988,36 @@ test("unsupported capability properties are omitted with one warning", () => {
   );
 });
 
-test("a failed probe fails closed", () => {
-  for (const fail of ["throw", "timeout"]) {
+test("a probe that cannot run or fails other than 218 throws", () => {
+  const cases = [
+    { throws: true },
+    { timeout: true },
+    { control: true },
+    { status: 1, property: "ProtectKernelLogs=yes" },
+    { status: 127, property: "PrivateDevices=yes" },
+  ];
+  for (const fail of cases) {
     const { spawn } = probeSpawn([], fail);
-    const originalError = console.error;
-    console.error = () => undefined;
-    try {
-      assert.equal(
-        probeCapabilityProperties({ spawn, warn: () => undefined }),
-        undefined,
-        fail
-      );
-    } finally {
-      console.error = originalError;
-    }
+    assert.throws(
+      () => probeCapabilityProperties({ spawn, warn: () => undefined }),
+      PROBE_ERROR,
+      JSON.stringify(fail)
+    );
   }
+});
+
+test("status 218 from the sandbox run is reported as a start failure", () => {
+  const { spawn } = fakeSpawn({ codexStatus: 218, codexStderr: "" });
+  const { code, errors } = runQuiet([], { collect: gather(), spawn });
+  assert.equal(code, 218);
+  assert.ok(errors.join("\n").includes("sandbox unit failed to start"));
+});
+
+test("a Codex error that mentions capabilities is not a sandbox start failure", () => {
+  const out = codexDiagnosticStderr(
+    "ERROR the model lacks capabilities for this task"
+  );
+  assert.ok(!out.includes("sandbox unit failed to start"));
 });
 
 test("omitted capability properties leave the other hardening in place", () => {

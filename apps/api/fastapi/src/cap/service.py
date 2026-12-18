@@ -1063,7 +1063,11 @@ async def _publish(
         allow_mismatch=emergency,
     )
     snapshot, signing_failure = _snapshot_from_xml(
-        alert=alert, xml=xml, allow_unsigned=emergency
+        alert=alert,
+        xml=xml,
+        # A Cancel message withdraws a warning, so like a cancellation it is never
+        # blocked by a signing failure (ADR-0089).
+        allow_unsigned=emergency or alert.msg_type == CapMessageType.CANCEL,
     )
     session.add(snapshot)
     previous_state = alert.lifecycle_state.value
@@ -1618,7 +1622,8 @@ def _snapshot_from_xml(
     Signing is a no-op unless configured. When it is configured, the signature is
     verified right after signing and the certificate must be within its dates
     (ADR-0089). A failure stops a normal publish (``CapSigningFailedError``, 503);
-    emergency publish and cancellation (``allow_unsigned``) go out unsigned and
+    emergency publish, cancellation and a published Cancel message
+    (``allow_unsigned``) go out unsigned and
     the caller audits and reports the returned problem. The outcome is set on the
     alert (``signed``, ``signing_failed``), never marked inside the XML.
     """

@@ -28,6 +28,9 @@ from src.cap.models import (
 )
 from src.cap.schemas import CapAlertAction, CapEmergencyPublish, CapPublishAction
 from src.cap.xsd import first_schema_error
+from tests.cap.test_cap_cancel_expire_keys import (
+    _published_original_and_cancel_draft,
+)
 from tests.cap.test_cap_state_machine import _create_alert_for_test, _publish_approved
 from tests.factories import make_user
 
@@ -349,6 +352,44 @@ async def test_cancellation_goes_out_unsigned_when_signing_fails(
     payload = await _webhook_payload(db_async, cancellation.id)
     assert payload["signed"] is False
     assert payload["signing_failed"] is True
+
+
+@pytest.mark.usefixtures("db_async")
+async def test_normally_published_cancel_message_goes_out_unsigned_when_signing_fails(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    notices: list[dict[str, Any]],
+) -> None:
+    # A Cancel message withdraws a warning, so a signing failure never blocks it
+    # (ADR-0089), even through the normal publish route.
+    _valid(monkeypatch)
+    _original, draft = await _published_original_and_cancel_draft(db_async)
+    draft_id = draft.id
+    # The key breaks between issue and cancel: the Cancel message still goes out.
+    monkeypatch.setattr(sign, "verify_xml", lambda _xml: False)
+    user = await make_user(db_async, superuser=True)
+
+    published, _ = await _publish_approved(
+        session=db_async,
+        current_user=user,
+        alert_id=draft_id,
+        payload=CapPublishAction(),
+    )
+
+    assert published.lifecycle_state == CapLifecycleState.PUBLISHED
+    assert published.signed is False
+    assert published.signing_failed is True
+    stored = (
+        await db_async.execute(
+            select(CapSnapshot).where(CapSnapshot.alert_id == draft_id)
+        )
+    ).scalar_one()
+    assert "Signature" not in stored.xml
+    audit = await _audit(db_async, draft_id, "signing_failed")
+    assert audit.payload["signing_failed"] == "signature did not verify"
+    publish_audit = await _audit(db_async, draft_id, "publish")
+    assert publish_audit.payload["signing_failed"] == "signature did not verify"
+    assert [n["action"] for n in notices] == ["published unsigned"]
 
 
 @pytest.mark.usefixtures("db_async")

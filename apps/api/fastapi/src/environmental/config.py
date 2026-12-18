@@ -1,6 +1,6 @@
 """Environmental-data settings. Decoupled from global Settings."""
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -75,6 +75,13 @@ class EnvironmentalConfig(BaseSettings):
     SWPC_READ_TIMEOUT_SECONDS: float = Field(default=20.0, gt=0, le=120)
     # The job runs every 15 minutes; stale after this many hours since the last fetch.
     SWPC_STALE_AFTER_HOURS: int = Field(default=1, ge=1)
+
+    @field_validator("EONET_BASE_URL")
+    @classmethod
+    def _eonet_host(cls, value: str) -> str:
+        if not value.startswith("https://eonet.gsfc.nasa.gov/"):
+            raise ValueError("EONET_BASE_URL must be on https://eonet.gsfc.nasa.gov/")
+        return value
 
     @property
     def marine_enabled(self) -> bool:

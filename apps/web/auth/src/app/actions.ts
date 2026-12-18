@@ -111,6 +111,7 @@ export async function signInAction(
 
 /** Where "Sign out of Barrels on this phone" lands: its own page, never `all=1`. */
 const SIGNED_OUT_THIS_DEVICE_PATH = "/signed-out?done=phone";
+const SIGNED_OUT_ALL_PATH = "/signed-out?all=1";
 
 async function endSession({
   allSessions,
@@ -120,6 +121,7 @@ async function endSession({
   returnTo: string | null;
 }): Promise<never> {
   const sessionToken = await readSessionCookie();
+  let ended = false;
 
   if (sessionToken) {
     try {
@@ -128,6 +130,7 @@ async function endSession({
       } else {
         await logoutSession(sessionToken);
       }
+      ended = true;
     } catch {
       // Clearing the local cookie still signs the browser out even if the upstream
       // session is already gone.
@@ -135,7 +138,10 @@ async function endSession({
   }
 
   await clearSessionCookie();
-  redirect(returnTo ?? "/");
+  // Only a confirmed end of every session may land on the page that says so;
+  // otherwise the plain signed-out page tells the truth (this browser only).
+  const claimsAll = allSessions && !ended && returnTo === SIGNED_OUT_ALL_PATH;
+  redirect(claimsAll ? "/signed-out" : (returnTo ?? "/"));
 }
 
 /** Signing out of the Barrels account signs out of every app (ADR-0017). */

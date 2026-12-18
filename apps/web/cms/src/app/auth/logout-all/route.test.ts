@@ -39,6 +39,33 @@ describe("POST /auth/logout-all", () => {
     );
   });
 
+  const sameOriginPost = () =>
+    POST(
+      new Request("https://cms.barrels.test/auth/logout-all", {
+        headers: { origin: "https://cms.barrels.test" },
+        method: "POST",
+      })
+    );
+
+  it("does not claim every session ended when the API call fails", async () => {
+    readSessionCookie.mockResolvedValue("cms-session");
+    logoutAllSessions.mockRejectedValue(new Error("down"));
+    const response = await sameOriginPost();
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(
+      "https://auth.barrels.test/signed-out"
+    );
+  });
+
+  it("does not claim every session ended when there is no session cookie", async () => {
+    readSessionCookie.mockResolvedValue(null);
+    const response = await sameOriginPost();
+    expect(logoutAllSessions).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toBe(
+      "https://auth.barrels.test/signed-out"
+    );
+  });
+
   it.each([
     ["a foreign Origin", { origin: "https://evil.test" }],
     ["no Origin", {}],

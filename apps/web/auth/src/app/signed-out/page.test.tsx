@@ -61,7 +61,11 @@ beforeEach(() => {
 });
 
 const NOTHING_SIGNED_IN = /Nothing on this device/u;
-const ALL_APPS = /all apps/u;
+// A claim that every app is closed; the "choose Sign out of all apps" hint is fine.
+const ALL_APPS = /(?<!Sign out of )all apps/u;
+const NOT_ENDED = /ended your Barrels sessions/u;
+const MAY_STILL_BE_SIGNED_IN = /may still be signed in/u;
+const CHOOSE_SIGN_OUT_ALL = /choose Sign out of all apps/u;
 const MAY_STILL_SHOW = /may still show your name/u;
 const STAYS_SIGNED_IN = /stay signed in until you sign out of them/u;
 const OTHER_DEVICES = /your other devices are still signed in/u;
@@ -144,6 +148,10 @@ describe("/signed-out", () => {
     expect(
       screen.getByRole("heading", { name: "You're signed out" })
     ).toBeTruthy();
+    // The landing after an all-apps sign-out that did not reach the API.
+    expect(screen.queryByText(NOT_ENDED)).toBeNull();
+    expect(screen.getByText(MAY_STILL_BE_SIGNED_IN)).toBeTruthy();
+    expect(screen.getByText(CHOOSE_SIGN_OUT_ALL)).toBeTruthy();
   });
 
   it("sizes every button and link to at least 44 px", async () => {

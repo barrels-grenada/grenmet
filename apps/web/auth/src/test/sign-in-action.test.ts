@@ -40,6 +40,8 @@ import {
   signInMfaRequired,
   signInServiceDown,
   signInSuccess,
+  signOutAllFailure,
+  signOutAllSuccess,
   signOutSuccess,
 } from "./handlers";
 import { server } from "./msw-server";
@@ -184,10 +186,24 @@ describe("signOutAction", () => {
   });
 
   it("lands on the everywhere page when the form asks for it", async () => {
-    server.use(signOutSuccess);
+    server.use(signOutAllSuccess);
     mockCookiesGet.mockReturnValueOnce({ value: "tok_test" });
     await signOutAction(makeFormData({ returnTo: "/signed-out?all=1" }));
     expect(mockRedirect).toHaveBeenCalledWith("/signed-out?all=1");
+  });
+
+  it("does not claim every session ended when the API call fails", async () => {
+    server.use(signOutAllFailure);
+    mockCookiesGet.mockReturnValueOnce({ value: "tok_test" });
+    await signOutAction(makeFormData({ returnTo: "/signed-out?all=1" }));
+    expect(mockCookiesSet).toHaveBeenCalledOnce();
+    expect(mockRedirect).toHaveBeenCalledWith("/signed-out");
+  });
+
+  it("does not claim every session ended when there is no session cookie", async () => {
+    mockCookiesGet.mockReturnValueOnce(undefined);
+    await signOutAction(makeFormData({ returnTo: "/signed-out?all=1" }));
+    expect(mockRedirect).toHaveBeenCalledWith("/signed-out");
   });
 });
 

@@ -142,7 +142,9 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
               : "You're signed out"
           }
         >
-          Your Barrels account is not signed in on this browser.
+          Your Barrels account is not signed in on this browser. Other devices
+          or apps may still be signed in. To end every session, sign in again
+          and choose Sign out of all apps.
         </AuthHeading>
         <a className={BUTTON} href="/">
           Sign in

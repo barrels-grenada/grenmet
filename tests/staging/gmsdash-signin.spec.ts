@@ -16,7 +16,7 @@ test.describe("GMS Pro, sign-in entry", {
     page,
     stagingDomain,
   }) => {
-    await page.goto(host(stagingDomain, "gmsdash", "/signin"));
+    await page.goto(host(stagingDomain, "gmspro", "/signin"));
     await expect(page).toHaveURL(AUTH_HOST_URL);
   });
 });

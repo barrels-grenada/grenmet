@@ -41,9 +41,9 @@ test.describe("GMS Pro home", {
     if (!account) return;
     const errors = watchPageErrors(page);
 
-    await signInThroughApp(page, account, stagingDomain, "gmsdash", "/signin");
+    await signInThroughApp(page, account, stagingDomain, "gmspro", "/signin");
 
-    const response = await page.goto(host(stagingDomain, "gmsdash", "/"));
+    const response = await page.goto(host(stagingDomain, "gmspro", "/"));
     expect(response?.status()).toBeLessThan(400);
     await expect(
       page.getByRole("heading", { level: 1, name: DASHBOARD_HEADING })

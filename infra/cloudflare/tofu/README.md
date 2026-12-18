@@ -10,12 +10,12 @@ slices.
 | Path | What |
 | --- | --- |
 | `modules/web-host` | One host: Workers custom domain (`target`) and an optional Access application with an allow policy. `target` is `none` or `worker` for now |
-| `staging` | `gmsdash.staging.barrels.gd` (Worker `gmsdash-web-staging`, no Access: it has its own password gate, #3638) and `gms.staging.barrels.gd` (Worker `gaa-admin-web-staging`, Access) |
+| `staging` | `gmspro.staging.barrels.gd` and the old `gmsdash.staging.barrels.gd` (both Worker `gmsdash-web-staging`, no Access: it has its own password gate, #3638) and `gms.staging.barrels.gd` (Worker `gaa-admin-web-staging`, Access) |
 
 `weather.staging.barrels.gd` is left out: weather stays on Docker (decision of
 11 Dec 2026, `docs/operations/gms-on-workers.md`). Both targets default to
 `none`, so merging this changes nothing; a cutover PR sets
-`gmsdash_target = "worker"` and a rollback PR sets it back.
+`gmspro_target = "worker"` (and `gmsdash_target` for the old host while it redirects, #4264) and a rollback PR sets it back.
 
 ## Secrets
 

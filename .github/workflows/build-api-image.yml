@@ -104,6 +104,7 @@ jobs:
       - name: Enforce image vulnerability policy before publishing
         uses: ./.github/actions/scan-image
         with:
+          fix-app-slug: ${{ vars.IMAGE_FIX_APP_SLUG }}
           image: ghcr.io/${{ steps.ctx.outputs.repository }}:${{ steps.ctx.outputs.local_tag }}
           scope: apps/api/fastapi/Dockerfile.prod#runtime
           name: api

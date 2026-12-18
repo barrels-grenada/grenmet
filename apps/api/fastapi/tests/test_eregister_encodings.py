@@ -4,7 +4,8 @@ from typing import Any
 
 import pytest
 
-from src.eregister import encodings, iwxxm
+from src.eregister import encodings
+from src.eregister.encoders import iwxxm
 
 FAILED = {"valid": False, "errors": ["failed"]}
 

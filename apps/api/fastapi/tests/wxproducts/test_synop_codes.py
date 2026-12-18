@@ -26,7 +26,9 @@ def _ts_block(source: str, name: str) -> str:
 
 def test_tables_match_the_web_definitions():
     if not PRODUCTS.exists():
-        pytest.skip("monorepo packages not mounted (API-only container)")
+        pytest.skip(
+            "monorepo packages not mounted (API-only container, #4341, review by 2027-01-31)"
+        )
     source = PRODUCTS.read_text()
     oktas = re.findall(
         r'"?([A-Za-z ]+)"?: \[(\d+), (\d+)\]', _ts_block(source, "CONDITION_OKTAS")
@@ -42,7 +44,9 @@ def test_tables_match_the_web_definitions():
 
 def test_weather_phenomena_match_the_shared_table():
     if not WEATHER_TYPES.exists():
-        pytest.skip("monorepo packages not mounted (API-only container)")
+        pytest.skip(
+            "monorepo packages not mounted (API-only container, #4341, review by 2027-01-31)"
+        )
     source = WEATHER_TYPES.read_text()
     groups = {
         "CONVECTIVE": ("isolated", "scattered", "numerous"),

@@ -331,14 +331,20 @@ test("each Access spec opts in to its own app only, at file level before its des
     readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
   const optingIn = (constant) =>
     specs.filter((name) => read(name).includes(constant));
-  assert.deepEqual(optingIn("EVENTS_ACCESS_USE"), ["products.spec.ts"]);
+  assert.deepEqual(optingIn("EVENTS_ACCESS_USE"), [
+    "events-signed-out.spec.ts",
+    "products.spec.ts",
+  ]);
   // GMS Pro staging site uses the staging password, not Access (#3638).
   const gmsdashSpecs = specs.filter((name) => name.startsWith("gmsdash-"));
   assert.ok(gmsdashSpecs.length >= 4);
   for (const name of gmsdashSpecs) {
     assert.doesNotMatch(read(name), GMSDASH_ACCESS, name);
   }
-  for (const [name, constant] of [["products.spec.ts", "EVENTS_ACCESS_USE"]]) {
+  for (const [name, constant] of [
+    ["events-signed-out.spec.ts", "EVENTS_ACCESS_USE"],
+    ["products.spec.ts", "EVENTS_ACCESS_USE"],
+  ]) {
     const source = read(name);
     const use = source.indexOf(`test.use(${constant})`);
     assert.ok(use >= 0, `${name} sets the options`);

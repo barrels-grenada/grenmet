@@ -370,7 +370,7 @@ def test_a_typed_humidity_cell_wins_over_the_group() -> None:
 
 def test_sign_9_group_goes_into_the_message_unchanged() -> None:
     # FM 12 group 2 9UUU is valid as keyed; the TAC encoder passes it through.
-    from src.eregister import encode
+    from src.eregister.encoders import encode
 
     workbook = SynopWorkbook.model_validate({**PAPER_ROW, "dew_point": "9075"})
     assert " 29075 " in f" {encode.synop_tac(workbook)} "

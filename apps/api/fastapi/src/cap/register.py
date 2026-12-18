@@ -87,6 +87,11 @@ DOMAIN = Domain(
         ),
         PermissionDef("cap.alert.read", "Read CAP alerts"),
         PermissionDef(
+            "cap.delivery.retry",
+            "Retry a failed delivery channel of a published CAP warning (#907)",
+            risk="elevated",
+        ),
+        PermissionDef(
             "cap.dissemination.record",
             "Record a channel a CAP warning was disseminated on (#4104)",
         ),

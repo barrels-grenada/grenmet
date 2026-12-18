@@ -56,7 +56,9 @@ ITEM = {
 
 def test_palette_mirrors_design_tokens():
     if not FOUNDATION.exists():
-        pytest.skip("monorepo design tokens not mounted (API-only container)")
+        pytest.skip(
+            "monorepo design tokens not mounted (API-only container, #4341, review by 2027-01-31)"
+        )
     css = FOUNDATION.read_text()
     for name, hex_value in forecast_pdf.PALETTE.items():
         match = re.search(rf"--gm-{name}:\s*(#[0-9a-fA-F]{{6}})", css)

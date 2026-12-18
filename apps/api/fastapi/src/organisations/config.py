@@ -18,6 +18,10 @@ class OrganisationsConfig(BaseSettings):
     # never reuse AUTH_TOTP_ENCRYPTION_KEYS. Unset: such secrets cannot be saved.
     ORG_SECRET_ENCRYPTION_KEYS: list[str] = []
 
+    # On-site push agents (#1314): while off, creating a pairing code, pairing and
+    # heartbeats answer 404. Listing and revoking devices always work.
+    ORG_PUSH_AGENTS_ENABLED: bool = False
+
     @model_validator(mode="after")
     def _check_keys(self) -> OrganisationsConfig:
         validate_keys(self.ORG_SECRET_ENCRYPTION_KEYS, "ORG_SECRET_ENCRYPTION_KEYS")

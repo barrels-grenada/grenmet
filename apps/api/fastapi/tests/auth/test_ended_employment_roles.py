@@ -223,7 +223,12 @@ async def test_holder_with_no_employment_record_keeps_self_role(
     db_async: AsyncSession,
 ) -> None:
     user = await make_user(db_async)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(
+        db_async,
+        "timesheet.approve",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
+    )
     own = await assign_role(db_async, user=user, role=role)
     assert own.id in await _live_ids(db_async, user.id)
 
@@ -240,7 +245,12 @@ async def test_ending_in_one_organisation_leaves_another_organisation_alone(
         await db_async.commit()
     user = await make_user(db_async)
     record = await make_employee(db_async, user=user, department_id=department.id)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(
+        db_async,
+        "timesheet.approve",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
+    )
     here = await assign_role(db_async, user=user, role=role)
     elsewhere = await assign_role(
         db_async, user=user, role=role, organisation_id="ended_roles_org"
@@ -340,7 +350,12 @@ async def test_inactive_to_terminated_ends_roles_granted_while_inactive(
     user = await make_user(db_async)
     await make_employee(db_async, user=user, department_id=department.id)
     await _end(db_async, superuser, user, EmploymentStatus.INACTIVE)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(
+        db_async,
+        "timesheet.approve",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
+    )
     late = await assign_role(db_async, user=user, role=role)
 
     await _end(db_async, superuser, user, EmploymentStatus.TERMINATED)

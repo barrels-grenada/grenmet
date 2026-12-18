@@ -1,8 +1,10 @@
 import uuid
+from typing import Literal
 
 from pydantic import Field, RootModel
 
-from src.models import BaseModel, UtcDateTime
+from src.exceptions import AppException
+from src.models import ApiError, BaseModel, UtcDateTime
 
 
 class NotificationPublic(BaseModel):
@@ -67,6 +69,8 @@ class NotificationSettingPublic(BaseModel):
     enabled: bool
     email_enabled: bool
     recipient_roles: list[str]
+    # An urgent event (snoozable false) always tells its default roles: they cannot be removed.
+    default_roles: list[str]
     title_template: str
     body_template: str
     default_title_template: str
@@ -74,6 +78,8 @@ class NotificationSettingPublic(BaseModel):
     params: NotificationParams
     # True once HR has saved this event for the organisation.
     customised: bool
+    # False for an urgent event: it cannot be snoozed (#4207).
+    snoozable: bool
 
 
 class NotificationSettingUpdate(BaseModel):
@@ -109,6 +115,26 @@ class NotificationSnoozeCreate(BaseModel):
     reason: str = Field(default="", max_length=300)
 
 
+SnoozeRefusalCode = Literal["urgent_event_not_snoozable"]
+SNOOZE_URGENT: SnoozeRefusalCode = "urgent_event_not_snoozable"
+
+
+class SnoozeRefusalBody(ApiError):
+    """The 409 body of an urgent-event refusal: the readable ``detail`` plus a code."""
+
+    code: SnoozeRefusalCode = Field(
+        description="Stable reason. Match on this, never on detail."
+    )
+
+
+class SnoozeRefused(AppException):
+    """A refused snooze (409 Conflict) that carries a stable machine code beside ``detail``."""
+
+    def __init__(self, message: str, code: SnoozeRefusalCode) -> None:
+        super().__init__(message, 409)
+        self.extra["code"] = code
+
+
 class NotificationSnoozePublic(BaseModel):
     id: uuid.UUID
     event_key: str
@@ -121,3 +147,16 @@ class NotificationSnoozePublic(BaseModel):
 
 class NotificationPreferenceUpdateList(RootModel[list[NotificationPreferenceUpdate]]):
     """The bare JSON array of preference changes (the wire format is unchanged)."""
+
+
+class NoticeCreate(BaseModel):
+    """A notice to a department, a role, or a role within a department."""
+
+    title: str = Field(min_length=1, max_length=120)
+    message: str = Field(min_length=1, max_length=1000)
+    department_id: str | None = Field(default=None, max_length=100)
+    role: str | None = Field(default=None, max_length=100)
+
+
+class NoticeSentPublic(BaseModel):
+    recipients: int

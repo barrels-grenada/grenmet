@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 import pytest
 from defusedxml import ElementTree as safe_et
 
-from src.eregister import iwxxm, iwxxm_taf
+from src.eregister.encoders import iwxxm, iwxxm_taf
 from tests.iwxxm_support import require_schemas
 
 NS = {"i": iwxxm.IWXXM_NAMESPACE, "g": iwxxm.GML_NAMESPACE}

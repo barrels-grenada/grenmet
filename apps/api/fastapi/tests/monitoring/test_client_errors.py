@@ -15,6 +15,7 @@ from typing import Any
 
 import httpx
 import pytest
+import redis as redis_sync
 
 from src.monitoring import forward_budget, service
 from src.monitoring.config import monitoring_settings
@@ -48,6 +49,17 @@ REQUEST_BLOCK = {
     "url": "https://scan.example.test/api?token=abc",
     "headers": {"x": "y"},
 }
+
+
+def _redis_answers(url: str) -> bool:
+    """True when a Redis server answers a ping on ``url`` (a set but dead URL skips)."""
+    client = redis_sync.Redis.from_url(url, socket_connect_timeout=1, socket_timeout=1)
+    try:
+        return bool(client.ping())
+    except redis_sync.RedisError:
+        return False
+    finally:
+        client.close()
 
 
 class _FakeScope:
@@ -327,7 +339,7 @@ async def test_without_sentry_the_report_is_accepted_and_logs_no_input(
 
 
 @pytest.mark.asyncio
-@pytest.mark.usefixtures("sentry", "limits_on")
+@pytest.mark.usefixtures("sentry", "memory_limiter", "limits_on")
 async def test_rate_limit_answers_429_after_thirty_a_minute(
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -412,8 +424,10 @@ async def test_the_hourly_count_is_shared_and_stops_at_the_cap(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     url = os.environ.get("REDIS_URL")
-    if not url:
-        pytest.skip("needs a Redis server (REDIS_URL)")
+    if not url or not _redis_answers(url):
+        pytest.skip(
+            "needs a reachable Redis server (REDIS_URL) (#4341, review by 2027-01-31)"
+        )
     monkeypatch.setattr(forward_budget, "_client", None)
     monkeypatch.setattr(redis_config, "REDIS_URL", url)
     monkeypatch.setattr(monitoring_settings, "CLIENT_ERROR_FORWARD_PER_HOUR", 2)

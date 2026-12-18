@@ -8,6 +8,7 @@ import {
   type CapWebhookCreate,
   type CapWebhookUpdate,
   capAlertPublicSchema,
+  capDeliveryChannelPublicSchema,
   capFeedImportPublicSchema,
   capPredefinedAreaPublicSchema,
   capSettingsPublicSchema,
@@ -119,6 +120,20 @@ export function duplicateCapAlert(accessToken: string, alertId: string) {
     getAuthConfig(),
     `/cap/alerts/${encodeURIComponent(alertId)}/duplicate`,
     capAlertPublicSchema,
+    { accessToken, cache: "no-store", method: "POST" }
+  );
+}
+
+/** Retry one failed delivery channel of an alert. `channel` is checked by the caller. */
+export function retryCapDelivery(
+  accessToken: string,
+  alertId: string,
+  channel: string
+) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/cap/alerts/${alertId}/delivery/${channel}/retry`,
+    capDeliveryChannelPublicSchema,
     { accessToken, cache: "no-store", method: "POST" }
   );
 }

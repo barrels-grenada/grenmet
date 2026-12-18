@@ -16,6 +16,12 @@ inputs:
       builds) or remote (the registry; log in first for private images).
     required: false
     default: docker
+  fix-app-slug:
+    description: >-
+      Slug of the image-fix App (repository variable IMAGE_FIX_APP_SLUG); only
+      that App's own PR is named as the open fix.
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -70,5 +76,5 @@ runs:
         # Read-only: names the open fix PR when the finding is not this PR's change.
         GH_TOKEN: ${{ github.token }}
         # Only the image-fix App's own PR is named as the fix (repository variable).
-        IMAGE_FIX_APP_SLUG: ${{ vars.IMAGE_FIX_APP_SLUG }}
+        IMAGE_FIX_APP_SLUG: ${{ inputs.fix-app-slug }}
       run: node scripts/ci/check-vulnerabilities.mjs trivy-results.json "$IMAGE_SCOPE"

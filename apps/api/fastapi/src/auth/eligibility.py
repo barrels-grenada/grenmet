@@ -81,6 +81,8 @@ async def is_eligible_for_app(
         return user.cms_access in {"writer", "publisher"}
     from src.auth.access import effective_roles
 
+    # App access is granted at SELF scope by design (``account-member``, ``events-member``
+    # and the default assignment scope), so scoped roles count here (#4255).
     roles = await effective_roles(session, user)
     key = f"app.{app_key}.access"
     return any(

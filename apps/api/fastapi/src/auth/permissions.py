@@ -64,20 +64,89 @@ TWO_STEP_PERMISSION_KEYS: tuple[str, ...] = tuple(
 
 
 # Keys whose routes bound the action by the assignment's scope themselves (#4255):
-# the staff directory's HR keys (``hr``, ``baseline`` manifests), the stores keys
-# (department-scoped approvers), the account administration keys (``user.*``) and the
-# app access keys (``app.*``, held through the SELF-scope ``account-member`` role). A DEPARTMENT or SELF assignment of one of these
-# passes ``has_permission`` and the route then limits it to the department or the
-# person (``can_act_on_user``, ``require_organisation_permission``, the HR access
-# modules). Every other key is organisation-wide: a scoped assignment of it grants
-# nothing through ``has_permission`` / ``require_permission``. Add a key here only
-# when its route reads the assignment scope.
+# a DEPARTMENT or SELF assignment of one of these passes ``has_permission`` and the
+# route then limits it to the department, the organisation or the person
+# (``permitted_departments``, ``require_organisation_permission``,
+# ``can_act_on_user``, the HR access modules, ``require_setup_organisation``,
+# ``require_organisation_wide``, stores ``scoped_departments``). Every other key is
+# organisation-wide: a scoped assignment of it grants nothing through
+# ``has_permission`` / ``require_permission`` / ``can``. An explicit list on purpose:
+# ``tests/auth/test_scoped_grants_strict.py`` pins it, so a new entry is a deliberate
+# edit that must show its route reads the scope. Platform-wide keys (``user.read.all``,
+# ``user.username.change``, ``user.date_of_birth.*``, ``user.support.manage``,
+# ``hr.organisations.create``, ``app.*.access`` but ``account``, ``stores.view``)
+# are not listed. ``app.account.access`` is held through the SELF ``account-member`` role.
 SCOPE_BOUNDED_KEYS: frozenset[str] = frozenset(
-    p.key
-    for domain in declared_domains()
-    for p in domain.permissions
-    if domain.name in {"hr", "baseline", "stores"}
-    or (domain.name == "auth" and p.key.startswith(("user.", "app.")))
+    {
+        "absentee.report.create",
+        "absentee.report.read.department",
+        "app.account.access",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
+        "attendance.sites.manage",
+        "attendance.terminals.manage",
+        "calendar.event.create",
+        "calendar.manage",
+        "calendar.view",
+        "hr.approval_policy.weaken",
+        "hr.catalogue.apply",
+        "hr.departments.manage",
+        "hr.document.create",
+        "hr.document.manage",
+        "hr.document.read.department",
+        "hr.document.read.restricted",
+        "hr.employment.end",
+        "hr.employment.grade",
+        "hr.employment.manage",
+        "hr.employment.transfer",
+        "hr.payroll.approve",
+        "hr.payroll.export",
+        "hr.payroll.prepare",
+        "hr.payroll.rates.manage",
+        "hr.payroll.read.amounts",
+        "hr.payroll.read.department",
+        "hr.payroll.read.self",
+        "hr.payroll.tables.confirm",
+        "hr.setup.manage",
+        "hr.staff.approve_registration",
+        "hr.staff.offboard",
+        "hr.staff.read",
+        "hr.training.manage",
+        "hr.training.read.department",
+        "leave.request.action",
+        "leave.request.create.self",
+        "parking.permit.create",
+        "parking.permit.issue",
+        "parking.permit.read.department",
+        "roster.import",
+        "roster.manage",
+        "roster.period.close",
+        "roster.period.publish",
+        "roster.rules.manage",
+        "roster.view",
+        "shift_swap.request.action",
+        "shift_swap.request.create.self",
+        "status.report.create",
+        "status.report.read",
+        "stores.approve",
+        "stores.manage",
+        "stores.request",
+        "timesheet.approve",
+        "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
+        "timesheet.submit.proxy",
+        "timesheet.submit.self",
+        "user.accounts.create",
+        "user.accounts.deactivate",
+        "user.manage",
+        "user.roles.assign",
+        "user.sign_in_setup.issue",
+        "workflow.instance.action",
+        "workflow.instance.view",
+        "workflow.template.manage",
+        "workflow.template.view",
+    }
 )
 
 # The single-action keys split from ``user.manage`` (#3424, D2). Every default role

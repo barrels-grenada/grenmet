@@ -47,7 +47,18 @@ async def staff(
     user = await make_user(db)
     await make_employee(db, user=user, department_id=department_id)
     if keys:
-        role, _ = await make_role_with_permission(db, *keys)
+        # stores.view is organisation-wide stock, so never a scoped grant (#4255).
+        view_role, _ = await make_role_with_permission(db, "stores.view")
+        await assign_role(
+            db,
+            user=user,
+            role=view_role,
+            scope=RoleAssignmentScope.ALL,
+            organisation_id=organisation_id,
+        )
+        role, _ = await make_role_with_permission(
+            db, *(key for key in keys if key != "stores.view")
+        )
         await assign_role(
             db,
             user=user,

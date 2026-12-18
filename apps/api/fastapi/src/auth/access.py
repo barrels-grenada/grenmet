@@ -116,6 +116,25 @@ async def org_wide_roles(session: AsyncSession, user: User) -> list[Role]:
     return [r for r in await effective_roles(session, user) if r.id not in excluded]
 
 
+async def org_wide_permission_keys(session: AsyncSession, user: User) -> set[str]:
+    """Lower-case keys the user holds organisation-wide (#4255): every key of the
+    ALL or never-scoped roles, plus the scope-bounded keys of any effective role."""
+    from src.auth.permissions import SCOPE_BOUNDED_KEYS
+
+    keys = {
+        p.key.lower()
+        for role in await org_wide_roles(session, user)
+        for p in role.permissions
+    }
+    keys |= {
+        p.key.lower()
+        for role in await effective_roles(session, user)
+        for p in role.permissions
+        if p.key.lower() in SCOPE_BOUNDED_KEYS
+    }
+    return keys
+
+
 async def load_effective_roles(session: AsyncSession, user: User) -> list[Role]:
     """Put the effective roles on ``user.roles`` and remember which are scoped-only,
     so ``has_permission`` refuses them for organisation-wide keys (#4255)."""

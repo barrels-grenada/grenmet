@@ -498,7 +498,7 @@ async def receivable_events(
     catalogue = events.all_events()
     if user.is_superuser:
         return catalogue
-    from src.auth.access import effective_roles
+    from src.auth.access import effective_roles, org_wide_permission_keys
     from src.organisations.models import Membership, MembershipStatus
     from src.staff.models import EmploymentRecord, live_employment_clause
     from src.utils.timezones import local_today
@@ -515,7 +515,7 @@ async def receivable_events(
     )
     roles = await effective_roles(session, user)
     role_names = {role.name for role in roles}
-    keys = {permission.key.lower() for role in roles for permission in role.permissions}
+    keys = await org_wide_permission_keys(session, user)
     member = (
         await session.scalar(
             select(Membership.id)

@@ -149,14 +149,9 @@ class AppDefinition:
             session, self.access_flag, user_id=user.id
         ):
             return False
-        from src.auth.access import effective_roles
+        from src.auth.access import org_wide_permission_keys
 
-        wanted = self.access_key.lower()
-        return any(
-            permission.key.lower() == wanted
-            for role in await effective_roles(session, user)
-            for permission in role.permissions
-        )
+        return self.access_key.lower() in await org_wide_permission_keys(session, user)
 
     def authenticator_required_of(self, user: User) -> bool:
         """Whether this person must have an enrolled authenticator to use the app.

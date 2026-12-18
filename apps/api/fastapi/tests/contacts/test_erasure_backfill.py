@@ -234,7 +234,17 @@ async def test_a_second_run_changes_nothing(
     second = await erasure_backfill.backfill_erased_copies(db_async)
 
     assert first.contacts == 1
-    assert second.as_dict() == erasure_backfill.BackfillResult().as_dict()
+    assert second.mail_complete is True
+    # Nothing was changed; only the walk's own position (cursor, complete) differs.
+    assert {
+        key: value
+        for key, value in second.as_dict().items()
+        if key not in {"mail_cursor", "mail_complete"}
+    } == {
+        key: value
+        for key, value in erasure_backfill.BackfillResult().as_dict().items()
+        if key not in {"mail_cursor", "mail_complete"}
+    }
     assert await _copy_count(db_async) == 0
 
 
@@ -381,6 +391,8 @@ def test_the_result_names_every_table_it_reports() -> None:
         "mail_addresses",
         "mail_rows",
         "contacts_remaining",
+        "mail_cursor",
+        "mail_complete",
     }
 
 
@@ -432,6 +444,61 @@ async def test_mail_is_walked_page_by_page_past_addresses_that_match_nothing(
     ).all()
     assert sorted(row.to_email for row in rows) == sorted(bystanders)
     assert result.mail_addresses == 1
+
+
+async def test_a_second_run_resumes_the_mail_pass_from_the_cursor(
+    db_async: AsyncSession,
+) -> None:
+    """A run that hits its deadline returns the cursor of the last page done and says the
+    mail pass is not complete; a run given that cursor skips the pages before it."""
+    org = await _org(db_async)
+    token = _token()
+    first_email = f"m-a-{token}@example.com"
+    last_email = f"m-z-{token}@example.com"
+    phone = _phone()
+    for address in (first_email, last_email):
+        erased = await _contact(db_async, org, address, "Gone", phone)
+        await contacts_service.erase_contact(db_async, erased)
+    await db_async.commit()
+    first_sent = _sent_row(org, first_email, name="Gone", phone=phone)
+    last_sent = _sent_row(org, last_email, name="Gone", phone=phone)
+    db_async.add_all([first_sent, last_sent])
+    await db_async.commit()
+    first_id, last_id = first_sent.id, last_sent.id
+
+    # An already expired deadline: one page is done, then the run stops.
+    first = await erasure_backfill.backfill_erased_copies(
+        db_async, mail_batch_size=1, mail_deadline_seconds=0
+    )
+
+    assert first.mail_complete is False
+    assert first.mail_cursor == (org, first_email)
+    assert first.as_dict()["mail_cursor"] == [org, first_email]
+    done = await db_async.get(OutboundEmail, first_id)
+    assert done is not None
+    assert done.to_email != first_email
+    pending = await db_async.get(OutboundEmail, last_id)
+    assert pending is not None
+    assert pending.to_email == last_email
+
+    second = await erasure_backfill.backfill_erased_copies(
+        db_async, mail_batch_size=1, mail_cursor=first.mail_cursor
+    )
+
+    assert second.mail_complete is True
+    assert second.mail_addresses == 1
+    db_async.expire_all()
+    pending = await db_async.get(OutboundEmail, last_id)
+    assert pending is not None
+    assert pending.to_email != last_email
+
+
+async def test_a_run_to_the_end_of_the_mail_log_is_complete(
+    db_async: AsyncSession,
+) -> None:
+    result = await erasure_backfill.backfill_erased_copies(db_async)
+
+    assert result.mail_complete is True
 
 
 #: Every table whose rows carry an erase hook. A new hook must add its table here AND

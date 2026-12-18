@@ -395,15 +395,20 @@ async def purge_expired_data(ctx: dict[str, Any]) -> int:
     return result.total
 
 
-async def backfill_erased_contact_copies(ctx: dict[str, Any]) -> dict[str, int]:
+async def backfill_erased_contact_copies(
+    ctx: dict[str, Any], mail_cursor: list[str] | None = None
+) -> dict[str, Any]:
     """One-off (enqueued by hand, not a cron): apply erasure's clearing rules to contacts
     erased before they existed (#2028). Idempotent; counts per table are the result.
-    See src/contacts/erasure_backfill.py."""
+    The mail pass stops at a deadline: re-enqueue with the returned ``mail_cursor``
+    until ``mail_complete`` is true. See src/contacts/erasure_backfill.py."""
     from src.contacts import erasure_backfill
     from src.database import async_session_factory
 
     async with async_session_factory() as session:
-        result = await erasure_backfill.backfill_erased_copies(session)
+        result = await erasure_backfill.backfill_erased_copies(
+            session, mail_cursor=mail_cursor
+        )
     logger.info(
         "backfill_erased_contact_copies job_id=%s counts=%s",
         ctx.get("job_id", ""),

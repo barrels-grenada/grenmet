@@ -29,9 +29,15 @@ Run once by enqueueing the worker job ``backfill_erased_contact_copies``. Each b
 commits on its own, so a crash leaves whole batches done and the rest for the next run.
 
 The worker gives a job 300 seconds and no retry. The mail pass cost grows with the
-number of log pages, so a large mail log can time out part way through. That is safe:
-committed pages stay done and the job is idempotent. Re-enqueue it until a run logs
-``contacts_remaining`` 0. On a first run, a "matched no mail" warning points at the pepper; on a rerun it is expected.
+number of log pages, so a large mail log cannot be walked in one run. The mail pass
+therefore stops on its own at a deadline (``MAIL_DEADLINE_SECONDS``, below the job
+limit) after committing a page, and the result carries ``mail_cursor``, the last page
+key done. Enqueue the job again with that cursor as its ``mail_cursor`` argument (a
+list of two strings, organisation then address) and the mail pass resumes after it.
+Re-enqueue until a run logs ``mail_complete`` true: ``contacts_remaining`` covers the
+copy pass only, never the mail pass. A rerun with no cursor is safe too (idempotent),
+it just walks the pages again. On a first run, a "matched no mail" warning points at
+the pepper; on a rerun it is expected.
 
 Read ``mail_rows`` for what was purged. ``mail_addresses`` counts matched (organisation,
 address) pairs even when a matched pair had nothing left to clear.
@@ -41,6 +47,8 @@ request, and the log lines above are its record.
 """
 
 import logging
+import time
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -70,6 +78,9 @@ logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 100
 MAIL_BATCH_SIZE = 500
+#: The mail pass stops after the page that crosses this many seconds, well under the
+#: worker's 300 s job limit, so the run returns its cursor instead of being cancelled.
+MAIL_DEADLINE_SECONDS = 240.0
 
 
 class ErasureBackfillError(RuntimeError):
@@ -93,8 +104,14 @@ class BackfillResult:
     #: Erased contacts still holding a copy when the run ended (a locked contact is
     #: skipped and counted here; a rerun clears it).
     contacts_remaining: int = 0
+    #: Key of the last mail page committed, ``(organisation, address)``; pass it back as
+    #: ``mail_cursor`` to resume. None until a page is done.
+    mail_cursor: tuple[str, str] | None = None
+    #: True when the mail pass reached the end of the log; False when the deadline
+    #: stopped it first (re-enqueue with ``mail_cursor``).
+    mail_complete: bool = False
 
-    def as_dict(self) -> dict[str, int]:
+    def as_dict(self) -> dict[str, Any]:
         """Flat counts for the log: every registered copy check, zero when untouched."""
         copies = {
             check.name: self.copy_rows.get(check.name, 0)
@@ -106,6 +123,8 @@ class BackfillResult:
             "mail_addresses": self.mail_addresses,
             "mail_rows": self.mail_rows,
             "contacts_remaining": self.contacts_remaining,
+            "mail_cursor": list(self.mail_cursor) if self.mail_cursor else None,
+            "mail_complete": self.mail_complete,
         }
 
 
@@ -232,6 +251,9 @@ async def backfill_erased_copies(
     *,
     batch_size: int = BATCH_SIZE,
     mail_batch_size: int = MAIL_BATCH_SIZE,
+    mail_cursor: Sequence[str] | None = None,
+    mail_deadline_seconds: float = MAIL_DEADLINE_SECONDS,
+    clock: Callable[[], float] = time.monotonic,
 ) -> BackfillResult:
     """Apply erasure's clearing rules to every erased contact still holding a copy, then
     purge the mail of erased addresses. Commits per batch; a rerun changes nothing it
@@ -242,6 +264,9 @@ async def backfill_erased_copies(
         raise ErasureBackfillError(
             "no copy check is registered: import src.database before running the backfill"
         )
+    if mail_cursor is not None and len(mail_cursor) != 2:
+        raise ValueError("mail_cursor is [organisation_id, address]")
+    started = clock()
     result = BackfillResult()
     while await _clear_contact_batch(session, batch_size=batch_size, result=result):
         pass
@@ -253,20 +278,36 @@ async def backfill_erased_copies(
         )
         or 0
     )
-    after: tuple[str, str] | None = None
+    after: tuple[str, str] | None = (
+        (mail_cursor[0], mail_cursor[1]) if mail_cursor else None
+    )
+    result.mail_cursor = after
     while True:
         last = await _purge_mail_batch(
             session, after=after, batch_size=mail_batch_size, result=result
         )
         if last is None:
+            result.mail_complete = True
             break
         after = last
+        result.mail_cursor = last
+        if clock() - started >= mail_deadline_seconds:
+            break
+    if not result.mail_complete:
+        logger.warning(
+            "Erased-contact backfill mail pass stopped at its deadline: re-enqueue with mail_cursor",
+            extra=result.as_dict(),
+        )
     if result.contacts_remaining:
         logger.warning(
             "Erased-contact backfill left contacts with copies (locked; rerun)",
             extra=result.as_dict(),
         )
-    if result.mail_addresses == 0 and await _has_mail_tombstones(session):
+    if (
+        result.mail_complete
+        and result.mail_addresses == 0
+        and await _has_mail_tombstones(session)
+    ):
         # Zeros look like success. A rotated pepper, or a mail log that no longer holds
         # the addresses, matches nothing, so say so: this is the failure to look for.
         logger.warning(

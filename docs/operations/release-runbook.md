@@ -121,7 +121,7 @@ to the API and web workflows, and `e2e.yml`, `codeql.yml` and
 | `apps/api/**` | API suite (3 shards, fuzz, coverage floor, API documentation, Ruff/mypy, Trivy), core storage integration, API breaking changes, CodeQL Python; `src/**` and `openapi.json` also web tests and browser journeys |
 | `packages/api-client/**`, `openapi.json` | API suite, storage, API breaking changes, web tests, browser journeys |
 | `docs/api/**`, `docs/ports.md` | API suite and storage |
-| `packages/gms/**`, `apps/web/{bookings,hr}/src/app/**`, `apps/web/gaa-admin/drizzle/**` and two fixtures the API tests read | the above web rules plus the API suite |
+| `packages/gms/**`, `apps/web/{bookings,hr}/src/app/**` and two fixtures the API tests read | the above web rules plus the API suite |
 | `surface/**` | SURFACE job only |
 | `.github/**`, `scripts/ci/**`, `infra/github/**`, `infra/docker/**`, root `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `biome.jsonc`, any `tsconfig*.json`, `Dockerfile*`, `package.json`, `pyproject.toml`, `uv.lock` | everything |
 | any other path (including other `scripts/**`), an empty or unreadable change list, more than 2000 files | everything |

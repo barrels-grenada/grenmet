@@ -30,6 +30,10 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
   store; measured 9 Dec 2026 on the new laptop: 14 s, 8 cores) and run that package's
   tests (`heavy turbo run test --filter=@barrelsgd/<package>`). A diff of only `.mjs` scripts needs no install to run its `node --test` files (through `heavy`), but the push hook runs `pnpm exec biome check` on every pushed file, so install before pushing or the push is refused ("Command biome not found"). CI finding a failure a round
   later is the cost of skipping it (#3128, #3134). Drop `--offline` if the store is cold.
+- Install a worktree with `pnpm -C <absolute worktree path> install`, never
+  `cd <dir> && pnpm install` in a command that may be moved to the background:
+  the `cd` is lost and the install runs in the wrong checkout yet reports
+  success. Confirm `<worktree>/node_modules` exists afterwards.
 - API work also needs
   `uv sync --frozen --package fast-back --package gms-ingest`, web type-checks
   `pnpm turbo run build --filter=@barrelsgd/api-client`. Installs share pnpm's
@@ -392,8 +396,10 @@ most 10 lines to the log (branch, head SHA, PR, done, next, open decisions).
 
 ## Model routing and session cap
 
-- Builders and code reviews run on Sonnet, security reviews on Opus, docs and
-  reading tasks on Haiku. Fable runs the lead session and the `architect` role
+- Builders and code reviews run on Sonnet, security reviews on Opus, web work
+  (`web-engineer`, `qa-engineer`) and reading tasks on Haiku, as the table in
+  [roles.md](roles.md) sets; `size:S` mechanical fixes such as doc fixes may
+  also run on Haiku at `low`. Fable runs the lead session and the `architect` role
   as a test (owner, 18 Dec 2026); Fable reviews stay off ([roles.md](roles.md)).
 - A lead or builder hands off to a fresh session after about 400k tokens (the
   Switchboard token column): write the hand-back or `SESSION_LOG.md` entry first.

@@ -10,7 +10,8 @@ from typing import Any
 import pytest
 from pymetdecoder import synop
 
-from src.eregister import encode, rules
+from src.eregister import rules
+from src.eregister.encoders import encode
 from src.eregister.schemas import SynopDecoded
 from tests.test_eregister_send import workbook
 

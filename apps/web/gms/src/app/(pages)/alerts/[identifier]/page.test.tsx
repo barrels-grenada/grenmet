@@ -2,6 +2,7 @@ import type { CapAlertPublicView } from "@barrelsgd/api-client";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchPublicAlert } from "@/lib/cap";
+import { fetchEventIcons } from "@/lib/event-icons";
 import WarningPage from "./page";
 
 vi.mock("@/lib/cap", async () => ({
@@ -10,6 +11,7 @@ vi.mock("@/lib/cap", async () => ({
   )),
   fetchPublicAlert: vi.fn(),
 }));
+vi.mock("@/lib/event-icons", () => ({ fetchEventIcons: vi.fn() }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("not found");
@@ -63,6 +65,7 @@ async function renderPage() {
 
 beforeEach(() => {
   vi.mocked(fetchPublicAlert).mockReset();
+  vi.mocked(fetchEventIcons).mockResolvedValue(null);
 });
 
 describe("weather site warning page", () => {
@@ -104,6 +107,43 @@ describe("weather site warning page", () => {
     });
     await renderPage();
     expect(screen.getByText("Severity not stated")).toBeInTheDocument();
+  });
+
+  it("draws the OCHA event icon before the title and credits OCHA when icons are on", async () => {
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert(),
+      status: "ok",
+    });
+    vi.mocked(fetchEventIcons).mockResolvedValue({
+      credit: "Source: OCHA",
+      credit_url: "https://brand.unocha.org/d/xEPytAUjC3sH/icons",
+      enabled: true,
+      items: [
+        {
+          event: "high wind",
+          icon: {
+            shapes: [{ attributes: { d: "M0 0h4v4z" }, tag: "path" }],
+            view_box: "0 0 48 48",
+          },
+        },
+      ],
+    });
+    await renderPage();
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("link", { name: "Source: OCHA" })).toBeVisible();
+  });
+
+  it("shows no icon and no credit when icons are off", async () => {
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert(),
+      status: "ok",
+    });
+    await renderPage();
+    expect(
+      screen.getByRole("heading", { level: 1 }).querySelector("svg")
+    ).toBeNull();
+    expect(screen.queryByRole("link", { name: "Source: OCHA" })).toBeNull();
   });
 });
 

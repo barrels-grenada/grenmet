@@ -20,8 +20,9 @@ interface PageProps {
 }
 
 const APP_KEY = /^[a-z][a-z0-9-]{1,30}$/u;
+// min-h-11 = 44 px, the tap target in this app's AGENTS.md.
 const BUTTON =
-  "rounded-lg border border-border px-3 py-1.5 font-medium text-foreground text-sm transition hover:bg-muted";
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-4 py-2 font-medium text-foreground text-sm transition hover:bg-muted";
 
 function appName(requested: string | null): string {
   const id = findRequestedApp(requested);
@@ -91,11 +92,34 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
     );
   }
 
-  if (everywhere || !accountSignedIn) {
+  // "All apps" is said only when that is true: a sign-out of everything
+  // (`all=1`). An app's own sign-out also lands here once the account session is
+  // gone, and then only that app (and this browser's account) was ended.
+  if (everywhere && !accountSignedIn) {
     return (
       <AuthShell>
         <AuthHeading title="You're signed out of all apps">
           Nothing on this device is signed in to your Barrels account.
+        </AuthHeading>
+        <a className={BUTTON} href="/">
+          Sign in
+        </a>
+      </AuthShell>
+    );
+  }
+
+  if (!accountSignedIn) {
+    const known = findRequestedApp(requested);
+    return (
+      <AuthShell>
+        <AuthHeading
+          title={
+            known
+              ? `You signed out of ${appName(requested)}`
+              : "You're signed out"
+          }
+        >
+          Your Barrels account is not signed in on this browser.
         </AuthHeading>
         <a className={BUTTON} href="/">
           Sign in

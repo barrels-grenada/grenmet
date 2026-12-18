@@ -54,6 +54,7 @@ from . import (
     waitlist_hooks,
 )
 from .config import bookings_settings
+from .events import reschedule_note
 from .exceptions import BookingConflictError, BookingNotFoundError
 from .models import (
     ACTIVE_STATUSES,
@@ -1663,7 +1664,7 @@ async def reschedule_booking(
         booking,
         current,
         current,
-        note=f"Rescheduled from {previous:%Y-%m-%dT%H:%MZ} by customer",
+        note=reschedule_note(previous, "customer"),
     )
     # Keyed to this move's own history row, not to the new start time: moving
     # 10:00 to 11:00 and back to 10:00 must notify three times, and keys built

@@ -4,10 +4,38 @@ from typing import Literal
 
 from pydantic import Field, RootModel
 
-from src.models import BaseModel, UtcDateTime
+from src.exceptions import AppException
+from src.models import ApiError, BaseModel, UtcDateTime
 
 from .models import ClockPunchKind, ClockPunchStatus
 from .schemas import AttendanceShiftPublic
+
+ClockConflictCode = Literal[
+    "no_rostered_shift",
+    "key_used_at_other_clock_point",
+    "clocked_elsewhere_recently",
+    "clock_punch_conflict",
+]
+CLOCK_NO_SHIFT: ClockConflictCode = "no_rostered_shift"
+CLOCK_KEY_OTHER_POINT: ClockConflictCode = "key_used_at_other_clock_point"
+CLOCK_ELSEWHERE_RECENTLY: ClockConflictCode = "clocked_elsewhere_recently"
+CLOCK_PUNCH_CONFLICT: ClockConflictCode = "clock_punch_conflict"
+
+
+class ClockConflictBody(ApiError):
+    """A 409 from the clock route: the readable ``detail`` plus a stable code."""
+
+    code: ClockConflictCode = Field(
+        description="Stable reason. Match on this, never on detail."
+    )
+
+
+class ClockConflict(AppException):
+    """A refused punch (409) that carries a stable machine code beside ``detail``."""
+
+    def __init__(self, message: str, code: ClockConflictCode) -> None:
+        super().__init__(message, 409)
+        self.extra["code"] = code
 
 
 class ClockSiteCreate(BaseModel):

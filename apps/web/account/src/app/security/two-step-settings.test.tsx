@@ -42,6 +42,11 @@ function typeInto(label: string, value: string) {
 describe("TwoStepSettings", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("provides the layout API expected by one-time-code inputs in jsdom", () => {
+    expect(document.elementFromPoint).toBeTypeOf("function");
+    expect(document.elementFromPoint(0, 0)).toBeNull();
+  });
+
   it("is one step: scan, one code, then the recovery codes", async () => {
     vi.mocked(beginMfa).mockResolvedValue(
       ok({

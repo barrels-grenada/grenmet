@@ -1,15 +1,15 @@
 import { expect, host, test, watchPageErrors } from "./staging";
 
 /**
- * Read-only journey (#2902): the GMS Dashboard home page for a visitor with no
+ * Read-only journey (#2902): GMS Pro home page for a visitor with no
  * account. It shows the dashboard heading and the access explanation, and throws
  * no page error. Nothing is submitted.
  */
 
-const DASHBOARD_HEADING = /^gms dashboard$/iu;
+const DASHBOARD_HEADING = /^gms pro$/iu;
 const ACCESS_EXPLAINED = /^how access works$/iu;
 
-test.describe("GMS Dashboard, home", {
+test.describe("GMS Pro, home", {
   tag: "@journey-gmsdash-public-home",
 }, () => {
   test("a visitor with no account sees the dashboard and how access works", async ({

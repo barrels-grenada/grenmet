@@ -19,7 +19,11 @@ function post(accept: string) {
   return POST(
     new Request("http://web-admin:3001/auth/logout", {
       method: "POST",
-      headers: { accept },
+      headers: {
+        accept,
+        host: "admin.barrels.test",
+        origin: "https://admin.barrels.test",
+      },
     })
   );
 }
@@ -51,5 +55,22 @@ describe("logout", () => {
     readSessionCookie.mockResolvedValue(null);
     const response = await post("*/*");
     expect(await response.json()).toEqual({ ok: true });
+  });
+
+  it("refuses a cross-origin or origin-less POST and keeps the session", async () => {
+    readSessionCookie.mockResolvedValue("admin-session");
+    logoutSession.mockClear();
+    for (const origin of ["https://evil.barrels.test", null]) {
+      const headers = new Headers({ host: "admin.barrels.test" });
+      if (origin) headers.set("origin", origin);
+      const response = await POST(
+        new Request("http://web-admin:3001/auth/logout", {
+          method: "POST",
+          headers,
+        })
+      );
+      expect(response.status).toBe(403);
+    }
+    expect(logoutSession).not.toHaveBeenCalled();
   });
 });

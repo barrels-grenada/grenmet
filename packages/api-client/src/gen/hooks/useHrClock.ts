@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrClock } from "../clients/hrClock.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ClockConflictBody } from "../models/ClockConflictBody.js";
 import type { ClockRequest } from "../models/ClockRequest.js";
 import type { ClockResult } from "../models/ClockResult.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -42,7 +43,7 @@ export function hrClockMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | ClockConflictBody
       | ValidationErrorResponse
     >,
     HrClockOptions,
@@ -69,7 +70,7 @@ export function useHrClock<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | ClockConflictBody
         | ValidationErrorResponse
       >,
       HrClockOptions,
@@ -100,7 +101,7 @@ export function useHrClock<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | ClockConflictBody
       | ValidationErrorResponse
     >,
     HrClockOptions,
@@ -114,7 +115,7 @@ export function useHrClock<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | ClockConflictBody
       | ValidationErrorResponse
     >,
     HrClockOptions,
@@ -133,7 +134,7 @@ export function useHrClock<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | ClockConflictBody
       | ValidationErrorResponse
     >,
     HrClockOptions,

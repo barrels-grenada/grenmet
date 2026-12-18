@@ -30,6 +30,7 @@ import httpx
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.routing import APIRoute, iter_route_contexts
+from pydantic import SecretStr
 from sqlalchemy import Table, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -52,6 +53,9 @@ from src.config import settings
 from src.contacts import service as contacts_service
 from src.database import async_session_factory
 from src.events import dependencies as events_deps
+from src.events.config import events_settings
+from src.events.models import ScanJob
+from src.events.service import scan_jobs, scan_volunteers
 from src.feature_flags import service as flags
 from src.feature_flags.models import FeatureFlag
 from src.hr.models import Organisation
@@ -205,6 +209,13 @@ ALLOWED: dict[tuple[str, str], str] = {
         "/auth/apps/{app}/me",
     ): "the parameter is an app name, not a record; the answer is the caller's own "
     "identity in that app",
+    (
+        "PUT",
+        "/eregister/org/qc-limits/{element}",
+    ): "the eRegister is one GMS register in a separate database with no "
+    "organisations (the key is global, no OrgContext); the parameter is an element "
+    "name, not a record, and the write is gated by eregister.qc_limits.set alone "
+    "(tests/test_eregister_qc_limits.py::test_each_action_needs_its_own_key)",
     (
         "POST",
         "/janitorial/me/visits/{visit_id}/complete",
@@ -456,6 +467,46 @@ async def events_listing(w: World) -> Params:
     shop = await _shop(w.db, w.events, apps=APPS)
     _use_tenant_org(w, shop)
     return {"listing_id": str(shop.listing_id)}
+
+
+async def events_scan_invite(w: World) -> Params:
+    shop = await _shop(w.db, w.events, apps=APPS)
+    _use_tenant_org(w, shop)
+    async with w.events() as events:
+        job = await scan_jobs.create_job(
+            events,
+            organisation_id=shop.organisation_id,
+            listing_id=shop.listing_id,
+            actor_id=shop.owner.id,
+        )
+    async with w.events() as events:
+        invite = await scan_volunteers.create_invite(
+            events,
+            organisation_id=shop.organisation_id,
+            listing_id=shop.listing_id,
+            job_id=job.job_id,
+            actor_id=shop.owner.id,
+        )
+    return {
+        "listing_id": str(shop.listing_id),
+        "job_id": str(job.job_id),
+        "invite_id": str(invite.invite_id),
+    }
+
+
+async def events_scan_job(w: World) -> Params:
+    shop = await _shop(w.db, w.events, apps=APPS)
+    _use_tenant_org(w, shop)
+    async with w.events() as events:
+        job = ScanJob(
+            listing_id=shop.listing_id,
+            organisation_id=shop.organisation_id,
+            created_by=shop.owner.id,
+        )
+        events.add(job)
+        await events.commit()
+        job_id = job.id
+    return {"listing_id": str(shop.listing_id), "job_id": str(job_id)}
 
 
 async def events_order(w: World) -> Params:
@@ -1061,6 +1112,40 @@ async def aviationmet_draft(w: World) -> Params:
     return {"warning_id": warning["id"]}
 
 
+async def aviationmet_briefing(w: World) -> Params:
+    """A briefing record of A."""
+    made = await _made(
+        w,
+        "/aviationmet/org/briefings",
+        {
+            "recipient_type": "pilot",
+            "recipient_name": "Captain Example",
+            "channel": "phone",
+            "briefed_at": (datetime.now(UTC) - timedelta(minutes=5)).isoformat(),
+            "summary": "Thunderstorms after 1800Z.",
+        },
+    )
+    return {"briefing_id": made["id"]}
+
+
+async def aviationmet_coordination(w: World) -> Params:
+    """A SIGMET coordination entry of A."""
+    made = await _made(
+        w,
+        "/aviationmet/org/sigmet-coordination",
+        {
+            "fir": "TTZP",
+            "sigmet_ref": "SIGMET 3",
+            "counterpart": "Piarco ACC",
+            "direction": "outbound",
+            "channel": "phone",
+            "coordinated_at": (datetime.now(UTC) - timedelta(minutes=5)).isoformat(),
+            "note": "Coordinated area and validity.",
+        },
+    )
+    return {"coordination_id": made["id"]}
+
+
 async def aviationmet_owned_draft(w: World) -> Params:
     """A draft warning of A drafted by A's owner, who alone may edit it."""
     warning = await _made(w, "/aviationmet/org/warnings", _warning_body())
@@ -1086,6 +1171,51 @@ async def aviationmet_checked(w: World) -> Params:
         {"revision": 1},
         by=checker,
     )
+    return params
+
+
+def _taf_body() -> dict[str, Any]:
+    # A routine TAF starts at 00, 06, 12 or 18Z (the check refuses any other hour).
+    soon = datetime.now(UTC) + timedelta(minutes=1)
+    start = soon.replace(hour=soon.hour // 6 * 6, minute=0, second=0, microsecond=0)
+    if start < soon:
+        start += timedelta(hours=6)
+    return {
+        "aerodrome": "TGPY",
+        "valid_from": start.isoformat(),
+        "valid_to": (start + timedelta(hours=24)).isoformat(),
+        "forecast": {"base": {"wind_speed_kt": 10, "visibility_m": 9999}},
+    }
+
+
+async def taf_draft(w: World) -> Params:
+    """A draft TAF of A, drafted by a forecaster (not the owner who acts on it)."""
+    forecaster = await _member_with(w, w.a, "aviationmet-forecaster")
+    taf = await _made(w, "/aviationmet/org/tafs", _taf_body(), by=forecaster)
+    return {"taf_id": taf["id"]}
+
+
+async def taf_owned_draft(w: World) -> Params:
+    """A draft TAF of A drafted by A's owner, who alone may edit or discard it."""
+    taf = await _made(w, "/aviationmet/org/tafs", _taf_body())
+    return {"taf_id": taf["id"]}
+
+
+async def taf_checked(w: World) -> Params:
+    params = await taf_draft(w)
+    checker = await _member_with(w, w.a, "aviationmet-checker")
+    await _made(
+        w,
+        f"/aviationmet/org/tafs/{params['taf_id']}/check",
+        {"revision": 1},
+        by=checker,
+    )
+    return params
+
+
+async def taf_issued(w: World) -> Params:
+    params = await taf_checked(w)
+    await _made(w, f"/aviationmet/org/tafs/{params['taf_id']}/issue")
     return params
 
 
@@ -1249,6 +1379,7 @@ CS = "/commerce/org/sales/{sale_id}"
 PE = "/ticketing/org/events/{event_id}"
 IN = "/incidents/org/incidents/{incident_id}"
 AW = "/aviationmet/org/warnings/{warning_id}"
+AT = "/aviationmet/org/tafs/{taf_id}"
 OE = "/opslog/org/entries/{entry_id}"
 OL = "/opslog/org/logs/{log_id}"
 SC = "/cases/org/{programme}/cases/{case_id}"
@@ -1363,11 +1494,36 @@ CASES: list[Case] = [
         control_ok=False,
     ),
     Case("GET", f"{EO}/events/{{listing_id}}/attendees", events_listing),
+    Case("GET", f"{EO}/events/{{listing_id}}/scan-log", events_listing),
     Case(
         "POST",
         f"{EO}/events/{{listing_id}}/cancel",
         events_listing,
         {"confirm": True},
+    ),
+    Case("POST", f"{EO}/events/{{listing_id}}/scan-jobs", events_listing),
+    Case("GET", f"{EO}/events/{{listing_id}}/scan-volunteer-invites", events_listing),
+    Case(
+        "POST",
+        f"{EO}/events/{{listing_id}}/scan-jobs/{{job_id}}/volunteer-invites",
+        events_scan_invite,
+    ),
+    Case(
+        "POST",
+        f"{EO}/events/{{listing_id}}/scan-volunteer-invites/{{invite_id}}/revoke",
+        events_scan_invite,
+    ),
+    Case(
+        "POST",
+        f"{EO}/events/{{listing_id}}/scan-jobs/{{job_id}}/end",
+        events_scan_job,
+    ),
+    Case("POST", "/events/me/scan-jobs/{job_id}/ticket-list", events_scan_job),
+    Case(
+        "POST",
+        "/events/me/scan-jobs/{job_id}/scans",
+        events_scan_job,
+        {"scans": []},
     ),
     Case("GET", f"{EO}/events/{{listing_id}}/orders", events_listing),
     Case("GET", f"{EO}/orders/{{order_id}}", events_order),
@@ -1565,6 +1721,19 @@ CASES: list[Case] = [
     Case("POST", f"{AW}/cancel", aviationmet_issued),
     Case("POST", f"{AW}/amend", aviationmet_issued),
     Case("POST", f"{AW}/discard", aviationmet_owned_draft),
+    Case("GET", AT, taf_draft),
+    Case("PUT", AT, taf_owned_draft, lambda _params: _taf_body()),
+    Case("POST", f"{AT}/check", taf_draft, {"revision": 1}),
+    Case("POST", f"{AT}/issue", taf_checked),
+    Case("POST", f"{AT}/amend", taf_issued, {"reason": "Matrix amendment"}),
+    Case("POST", f"{AT}/cancel", taf_issued, {"reason": "Matrix cancellation"}),
+    Case("POST", f"{AT}/discard", taf_owned_draft),
+    Case("GET", "/aviationmet/org/briefings/{briefing_id}", aviationmet_briefing),
+    Case(
+        "GET",
+        "/aviationmet/org/sigmet-coordination/{coordination_id}",
+        aviationmet_coordination,
+    ),
     # incidents
     Case(
         "PATCH",
@@ -1785,6 +1954,9 @@ def test_no_domain_is_exempt() -> None:
 @pytest.fixture
 def world_setup(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(limiter, "enabled", False)
+    monkeypatch.setattr(
+        events_settings, "SCAN_SIGNING_KEY", SecretStr("matrix-scan-signing-key-01")
+    )
     flags.clear_cache()
     yield monkeypatch
     flags.clear_cache()

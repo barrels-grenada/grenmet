@@ -93,6 +93,11 @@ DOMAIN = Domain(
             risk="elevated",
         ),
         PermissionDef(
+            "auth.access_reviews.decide",
+            "Retain or revoke a staff role assignment in an access review (needs two-step sign-in; revoking also needs a fresh step-up)",
+            risk="elevated",
+        ),
+        PermissionDef(
             "auth.permissions.create",
             "Define a new permission key in the admin console (needs two-step sign-in and a fresh step-up)",
             risk="elevated",
@@ -139,6 +144,11 @@ DOMAIN = Domain(
         PermissionDef(
             "organisations.platform.read",
             "See every organisation, its members and apps in the admin console",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "organisations.people_report.read",
+            "Read the people report: per organisation counts and account ids of memberships, employment, contacts and legacy role assignments (never names or emails)",
             risk="elevated",
         ),
         PermissionDef(
@@ -204,7 +214,7 @@ DOMAIN = Domain(
         ),
         PermissionDef("app.signal.access", "Sign in to Grenada Signal"),
         PermissionDef("app.docs.access", "Sign in to GMS Documentation"),
-        PermissionDef("app.gmsdash.access", "Sign in to the GMS Dashboard"),
+        PermissionDef("app.gmsdash.access", "Sign in to GMS Pro"),
         PermissionDef("app.account.access", "Sign in to your Barrels account"),
     ),
 )

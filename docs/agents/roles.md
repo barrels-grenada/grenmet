@@ -54,12 +54,12 @@ Raise the tier, never lower it, by passing `model` or `effort` when the orchestr
 - `risk:high` work (auth, money, migrations, security headers): pass both `model: opus` and `effort: high` to the building role; one without the other is not enough. Its security review is spawned with `model: opus` and `effort: high`, like every security review (owner, 12 Dec 2026).
 - The failure budget in `AGENTS.md` still counts every attempt on the same error, whatever the tier: at most two. When the first attempt fails, the second may run one tier up (Haiku → Sonnet → Opus, `medium` → `high`). After the second failure, stop and report to the owner; a Fable diagnosis is allowed once the budget has tripped, and escalating never buys extra attempts.
 - Mechanical work with a `size:S` label (renames, doc fixes, dependency bumps, log reading) may run on Haiku at `low`, never when the issue is also `risk:high`.
-- The orchestrating session runs on Opus at medium effort; Fable is in rotation for the hardest calls.
+- The orchestrating session runs on Fable at medium effort, as a measured test (owner, 18 Dec 2026); fall back to Opus when the weekly token budget is tight.
 - Repository searches use the Explore agent with `model: haiku`, passed explicitly, never a general-purpose agent.
 
 Record the model each run used in its run record ([run-records.md](run-records.md)) and the effort. Then the routing is judged by cost per merged PR and first-pass review rate rather than preference.
 
-**Measured rotation.** The Fable security review of every `risk:high` PR and the Fable second review of one PR in five are paused until Sprint 3 planning on 15 Dec 2026, when Fable is revisited with token figures; the approved token budget plan of 12 Dec has no Fable (owner, 12 Dec 2026). Until then every security review, `risk:high` included, runs on Opus at high effort, and code review stays on Sonnet. Review records do not yet carry findings (only `pr`, `accepted`, `review_minutes`), so write what each review caught, and which model, in that review's PR comment; compare from those comments after 20 samples or 2 weeks.
+**Measured rotation.** Fable is back in use for the orchestrating session and the `architect` role as a test of the factory (owner, 18 Dec 2026). The Fable security review of every `risk:high` PR and the Fable second review of one PR in five stay off (owner, 12 Dec 2026) until the test gives token figures. Every security review, `risk:high` included, runs on Opus at high effort, and code review stays on Sonnet. Review records do not yet carry findings (only `pr`, `accepted`, `review_minutes`), so write what each review caught, and which model, in that review's PR comment; compare from those comments after 20 samples or 2 weeks.
 
 ### Hand-back format
 
@@ -78,7 +78,7 @@ request → planner (spec, slices)
         → api-engineer / web-engineer (make them pass, API first)
         → code-reviewer + security-reviewer on every PR
         → /commit (gates) → PR → CI + fresh-context review
-        → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging on its schedule (workflow.md → Staging and production) → owner approves the nightly production release
+        → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging on its schedule (workflow.md → Staging and production) → owner approves the daily production release (morning summary, `docs/scrum.md` → Release)
 ```
 
 Use it for work that spans roles. A small fix needs one role or none. Name the

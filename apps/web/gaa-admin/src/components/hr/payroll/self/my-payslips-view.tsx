@@ -20,7 +20,8 @@ export function MyPayslipsView({
   if (
     !canReadSelf ||
     data.state === "forbidden" ||
-    data.state === "not_found"
+    data.state === "not_found" ||
+    data.state === "step_up" // own pay never asks for it
   ) {
     return <PayrollNoAccess what="your payslips" />;
   }

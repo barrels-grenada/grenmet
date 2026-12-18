@@ -85,6 +85,16 @@ async def _find_or_create(
             .with_for_update()
         )
     ).first()
+    if body.expected_user_id is not None and (
+        user is None or user.id != body.expected_user_id
+    ):
+        # The person's address changed since the list loaded: another account (or
+        # none) sits at this email. Refuse before any write.
+        raise AppException(
+            "This person's details have changed since the page loaded. "
+            "Reload and try again.",
+            409,
+        )
     if user is None:
         user = await app_service._create_member(
             session, email=email, first_name=body.first_name, last_name=body.last_name

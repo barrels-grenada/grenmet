@@ -64,7 +64,7 @@ export function AvatarMenu({ email, name, photoSrc }: AvatarMenuProps) {
           <ThemeMenuItems />
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <form action="/auth/logout" method="post">
+        <form action="/auth/logout-all" method="post">
           <DropdownMenuItem
             nativeButton
             onClick={(event) =>
@@ -73,7 +73,7 @@ export function AvatarMenu({ email, name, photoSrc }: AvatarMenuProps) {
             render={<button type="button" />}
           >
             <LogOut aria-hidden="true" />
-            Sign out of this app
+            Sign out
           </DropdownMenuItem>
         </form>
       </DropdownMenuContent>

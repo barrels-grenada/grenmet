@@ -38,7 +38,7 @@ import {
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useQueryClient } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { toast } from "sonner";
 import { NotificationSnoozes } from "./notification-snoozes";
 
@@ -53,7 +53,8 @@ function toUpdate(
   patch: Partial<NotificationSettingUpdate> = {}
 ): NotificationSettingUpdate {
   return {
-    enabled: setting.enabled,
+    // An urgent notification is always on; never send it as off (#4207).
+    enabled: setting.enabled || !setting.snoozable,
     email_enabled: setting.email_enabled,
     recipient_roles: setting.recipient_roles,
     title_template: setting.title_template,
@@ -83,7 +84,12 @@ function EditDialog({
 }) {
   const [title, setTitle] = useState(setting.title_template);
   const [body, setBody] = useState(setting.body_template);
-  const [roles, setRoles] = useState(setting.recipient_roles.join(", "));
+  const lockedRoles = setting.snoozable ? [] : setting.default_roles;
+  const [roles, setRoles] = useState(
+    setting.recipient_roles
+      .filter((role) => !lockedRoles.includes(role))
+      .join(", ")
+  );
   const paramKeys = (
     Object.keys(setting.params) as (keyof NotificationParams)[]
   ).filter(
@@ -117,7 +123,7 @@ function EditDialog({
       toUpdate(setting, {
         title_template: title,
         body_template: body,
-        recipient_roles: splitList(roles),
+        recipient_roles: [...lockedRoles, ...splitList(roles)],
         params: parsed,
       })
     );
@@ -167,6 +173,9 @@ function EditDialog({
                 value={roles}
               />
               <FieldDescription>
+                {lockedRoles.length > 0
+                  ? `Always notified: ${lockedRoles.join(", ")}. `
+                  : ""}
                 Comma-separated role names. Holders are notified within the
                 department or organisation their role covers.
               </FieldDescription>
@@ -332,29 +341,60 @@ export function NotificationSettings({
                 </TableCell>
                 <TableCell className="min-w-40 text-sm whitespace-normal">
                   {setting.audience}
-                  {setting.recipient_roles.length > 0
-                    ? ` · roles: ${setting.recipient_roles.join(", ")}`
-                    : ""}
+                  {setting.recipient_roles.length > 0 ? (
+                    <>
+                      {" · roles: "}
+                      {setting.recipient_roles.map((role, index) => (
+                        <Fragment key={role}>
+                          {index > 0 ? ", " : ""}
+                          <span>
+                            {!setting.snoozable &&
+                            setting.default_roles.includes(role)
+                              ? `${role} (locked)`
+                              : role}
+                          </span>
+                        </Fragment>
+                      ))}
+                    </>
+                  ) : null}
                 </TableCell>
                 <TableCell>
                   <Switch
                     aria-label={`${setting.label} on`}
                     checked={setting.enabled}
-                    disabled={update.isPending}
+                    disabled={update.isPending || !setting.snoozable}
                     onCheckedChange={(checked) =>
                       toggle(setting, { enabled: checked })
                     }
                   />
+                  {setting.snoozable ? null : (
+                    <p className="text-muted-foreground mt-1 max-w-32 text-xs whitespace-normal">
+                      Urgent: always on.
+                    </p>
+                  )}
                 </TableCell>
                 <TableCell>
-                  <Switch
-                    aria-label={`${setting.label} by email`}
-                    checked={setting.email_enabled}
-                    disabled={update.isPending || !setting.enabled}
-                    onCheckedChange={(checked) =>
-                      toggle(setting, { email_enabled: checked })
-                    }
-                  />
+                  {setting.snoozable && setting.email_mutable ? (
+                    <Switch
+                      aria-label={`${setting.label} by email`}
+                      checked={setting.email_enabled}
+                      disabled={update.isPending || !setting.enabled}
+                      onCheckedChange={(checked) =>
+                        toggle(setting, { email_enabled: checked })
+                      }
+                    />
+                  ) : (
+                    <div className="flex flex-col items-start gap-1">
+                      <Switch
+                        aria-label={`${setting.label} by email`}
+                        checked
+                        disabled
+                      />
+                      <span className="text-muted-foreground text-xs">
+                        Always emailed
+                      </span>
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className="text-right">
                   <Button

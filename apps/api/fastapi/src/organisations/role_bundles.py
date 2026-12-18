@@ -75,6 +75,7 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "events.door.scan",
                 "events.tickets.sell",
                 "events.settlement.view",
+                "events.scans.audit",
             }
         ),
         "events-refunds": frozenset({"events.refunds.issue", "events.orders.cancel"}),
@@ -117,11 +118,14 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         "ticketing-gate-lead": frozenset({"ticketing.gates.manage"}),
         # Operations log (ADR-0067). Writers keep the log; supervisors also see
         # private entries and set up logs and categories.
-        "opslog-writer": frozenset({"opslog.entries.read", "opslog.entries.write"}),
+        "opslog-writer": frozenset(
+            {"opslog.entries.read", "opslog.entries.write", "opslog.entries.edit"}
+        ),
         "opslog-supervisor": frozenset(
             {
                 "opslog.entries.read",
                 "opslog.entries.write",
+                "opslog.entries.edit",
                 "opslog.entries.private",
                 "opslog.settings.manage",
             }
@@ -151,10 +155,26 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "aviationmet.warnings.issue",
                 "aviationmet.warnings.cancel",
                 "aviationmet.warnings.amend",
+                "aviationmet.tafs.read",
+                "aviationmet.tafs.write",
+                "aviationmet.tafs.issue",
+                "aviationmet.tafs.cancel",
+                "aviationmet.tafs.amend",
+                "aviationmet.briefings.read",
+                "aviationmet.briefings.write",
+                "aviationmet.sigmet_log.read",
+                "aviationmet.sigmet_log.write",
             }
         ),
         "aviationmet-checker": frozenset(
-            {"aviationmet.warnings.read", "aviationmet.warnings.check"}
+            {
+                "aviationmet.warnings.read",
+                "aviationmet.warnings.check",
+                "aviationmet.tafs.read",
+                "aviationmet.tafs.check",
+                "aviationmet.briefings.read",
+                "aviationmet.sigmet_log.read",
+            }
         ),
         # Ops picture (ADR-0079). Readers see the organisation's current picture.
         "opspicture-reader": frozenset({"opspicture.read"}),
@@ -430,7 +450,7 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "opslog-writer": (
             "Log keeper",
-            "Read the operations logs, write entries and add updates.",
+            "Read the operations logs, write entries, edit your own and add updates.",
         ),
         "opslog-supervisor": (
             "Log supervisor",
@@ -446,11 +466,11 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "aviationmet-forecaster": (
             "Met forecaster",
-            "Draft, edit, issue and cancel aerodrome and wind-shear warnings.",
+            "Draft, edit, issue and cancel aerodrome and wind-shear warnings, and draft, issue, amend and cancel TAFs.",
         ),
         "aviationmet-checker": (
             "Met checker",
-            "Read warnings and give the second-person check on another person's draft.",
+            "Read warnings and TAFs and give the second-person check on another person's draft.",
         ),
         "opspicture-reader": (
             "Ops picture reader",

@@ -28,6 +28,12 @@ export const stationCreateSchema = z.object({
       z.null().nullable(),
     ])
     .optional(),
+  /**
+   * Aerodrome Icao
+   */
+  aerodrome_icao: z
+    .union([z.string().regex(/^[A-Z]{4}$/), z.null().nullable()])
+    .optional(),
   source_kind: stationCreatePropertiesSourceKindEnumSchema,
   /**
    * Manual Hours Utc

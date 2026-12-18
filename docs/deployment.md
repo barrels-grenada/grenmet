@@ -147,11 +147,11 @@ Go into each environment and add the following secrets. Staging and production u
 | `WXPRODUCTS_DB_PASSWORD`   | wxproducts DB user password           | Generate with the command above                                |
 | `JANITORIAL_DB_PASSWORD` | Janitorial database password | Generate a separate random value |
 | `TRANSPORT_DB_PASSWORD` | Transport database password | Generate a separate random value |
-| `GAA_ADMIN_SSO_CLIENT_SECRET` | GAA Admin single sign-on secret    | `openssl rand -base64 32` (different per environment and per app)   |
+| `GAA_ADMIN_SSO_CLIENT_SECRET` | GMS Admin single sign-on secret    | `openssl rand -base64 32` (different per environment and per app)   |
 | `CAP_SSO_CLIENT_SECRET` | CAP warning desk single sign-on secret (`cap.${BASE_DOMAIN}/desk`; empty keeps its sign-in off, public alert pages unaffected) | `openssl rand -base64 32` (different per environment and per app) |
 | `BARRELS_ADMIN_SSO_CLIENT_SECRET` | Barrels staff console single sign-on secret (empty keeps its sign-in off; superusers only) | `openssl rand -base64 32` (different per environment and per app) |
 | `CMS_SSO_CLIENT_SECRET`    | CMS single sign-on secret             | `openssl rand -base64 32` (different per environment and per app)   |
-| `GMSDASH_SSO_CLIENT_SECRET` | GMS Dashboard single sign-on secret (optional; empty keeps sign-in off) | `openssl rand -base64 32` (different per environment and per app) |
+| `GMSDASH_SSO_CLIENT_SECRET` | GMS Pro single sign-on secret (optional; empty keeps sign-in off) | `openssl rand -base64 32` (different per environment and per app) |
 | `BOOKINGS_SSO_CLIENT_SECRET` | Bookings single sign-on secret (optional; empty keeps sign-in off; the API must register `bookings` first) | `openssl rand -base64 32` (different per environment and per app) |
 | `ACCOUNT_SSO_CLIENT_SECRET` | Account single sign-on secret (optional; empty keeps sign-in off; the API must register `account` first). Compose passes it to `api` and `web-account`; `render-env.py` and `deploy.yml` carry it (PR #1360). Account sign-in was reported live on production in a 2 Dec 2026 audit (not re-verified); that the secret is set on each host is unconfirmed, since agents cannot read it. The API and `web-account` must get the same value. | `openssl rand -base64 32` (different per environment and per app) |
 | `EVENTS_SSO_CLIENT_SECRET` | Events single sign-on secret (required for anyone to sign in) | `openssl rand -base64 32` (different per environment)        |
@@ -779,7 +779,7 @@ answers 200 with its app and a `connect-src` naming its own API.
 | `barrels-salesbus-staging` | `staging` | `apps/pwa/salesbus/out` | `https://api.staging.barrels.gd` | https://salesbus.staging.barrels.gd | Live, 200 (9 Dec 2026) |
 | `barrels-salesbus` | `main` | `apps/pwa/salesbus/out` | `https://api.barrels.gd` | https://salesbus.barrels.gd | Live, 200 (9 Dec 2026) |
 | `barrels-janitor-staging` | `staging` | `apps/pwa/janitor/out` | `https://api.staging.barrels.gd` | https://janitor.staging.barrels.gd | Live, 200 (11 Dec 2026) |
-| `barrels-janitor` | `main` | `apps/pwa/janitor/out` | `https://api.barrels.gd` | https://janitor.barrels.gd | Not live: 302 to barrels.gd |
+| `barrels-janitor` | `main` | `apps/pwa/janitor/out` | `https://api.barrels.gd` | https://janitor.barrels.gd | Live, 200 (15 Dec 2026); no cleaning organisation on production yet (waits for the pilot) |
 
 When a host goes live, write `Live` at the start of its Status cell and set that
 environment's `deployment` to `unverified` in `packages/ui/src/lib/service-catalogue.json`
@@ -911,38 +911,17 @@ Rollback: roll the project back to an earlier deployment in the Pages dashboard.
 host down, remove its custom domain from the Pages project and the host from the redirect
 allowlist; the name then redirects to the homepage again.
 
-## CAP desk cutover
+## CAP desk cutover (done)
 
-The CAP warning desk runs at `cap.<domain>/desk` (ADR-0054). The GMS/GAA staff
-portal (`gms.<domain>`) still serves its own `/cap/*` pages until the cutover
-switch is on. With it on, those pages answer HTTP 307 to the desk, and the
-portal's CAP links go straight to the desk.
+The CAP warning desk runs at `cap.<domain>/desk` (ADR-0054) and is the only
+place warnings are issued. The cutover was confirmed on 16 Dec 2026 and the
+GMS/GAA portal's own `/cap` pages are gone (#2277). Every `https://gms.<domain>/cap`
+URL, with its query string, answers HTTP 307 to the matching page on
+`cap.<domain>/desk` (`apps/web/gaa-admin/src/lib/cap-desk-paths.ts`), so old
+bookmarks still work. The destination is `CAP_DESK_URL`, set by Compose.
 
-The switch is the `CAP_DESK_CUTOVER` variable (`true` or `false`). Set it under
-**Settings → Environments → \<environment\> → Environment variables**, not as a
-secret. Unset means `false`. The gaa-admin container reads it at deploy time, so
-a change takes effect on the next deploy of that environment; it is not a live
-toggle.
-
-Turn it on in this order:
-
-1. **Staging.** Set `CAP_DESK_CUTOVER` to `true` on the `staging` environment,
-   then deploy staging. Check that `/cap` on `gms.staging.<domain>` answers 307 to
-   `cap.staging.<domain>/desk`. The staging gate needs its basic-auth credentials,
-   so pass them to `curl -u`. Then check that a staff user reaches the desk board,
-   opens an alert, an area and the settings, and that the sidebar CAP links open
-   the desk with no redirect.
-2. **Production.** After the staging check passes, set `CAP_DESK_CUTOVER` to
-   `true` on the `production` environment and deploy with the release (Part 4).
-   Check that `https://gms.<domain>/cap` answers 307 to `https://cap.<domain>/desk`.
-
-To roll back, set `CAP_DESK_CUTOVER` to `false` on the affected environment
-and deploy that environment again. Do not delete the variable: the daily
-environment settings check expects it in both environments. The portal's own CAP pages return.
-Nothing is lost, because the switch only changes routing.
-
-Removing the portal's CAP pages is a separate follow-up. It waits until the
-cutover has run in production.
+The redirect is always on and there is no rollback switch (the former
+`CAP_DESK_CUTOVER` variable was removed in #4182).
 
 ## Manual deploy (fallback — no CI)
 
@@ -1039,10 +1018,10 @@ the end of this section after a host change.
 | Elections Grenada (`apps/web/elections`) | 3007 | https://elections.barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages | Live: 200 |
 | Commit, the engineering blog (`apps/web/commit`) | 3019 | https://commit.barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages | Live: 200 |
 | Printix ticket scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`) | Live: 200; staging 200 from Pages |
-| GMS/GAA staff portal (`apps/web/gaa-admin`) | 3001 | https://gms.barrels.gd | https://gms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 307 to `/signin`; staging 401 |
+| GMS Admin (`apps/web/gaa-admin`) | 3001 | https://gms.barrels.gd | https://gms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 307 to `/signin`; staging 401 |
 | Public weather site (`apps/web/gms`) | 3003 | https://weather.barrels.gd | https://weather.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Public CAP alert hub (`apps/web/cap`) | 3010 | https://cap.barrels.gd | https://cap.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
-| GMS Dashboard (`apps/web/gmsdash`) | 3013 | https://gmsdash.barrels.gd | https://gmsdash.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
+| GMS Pro (`apps/web/gmsdash`) | 3013 | https://gmsdash.barrels.gd | https://gmsdash.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Payload CMS for GMS editorial content (`apps/web/cms`) | 3006 | https://cms.barrels.gd | https://cms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Docs (`apps/web/docs`, Barrels documentation only; GMS documents are at `gms.barrels.gd/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | Barrels Grenada | DigitalOcean | Live: 200; staging 401 |
 | MBIA airport site (`apps/web/mbia`) | 3005 | https://mbia.barrels.gd | https://mbia.staging.barrels.gd | GAA (client) | DigitalOcean | Live: 200; staging 401 |
@@ -1056,7 +1035,7 @@ the end of this section after a host change.
 | Reserved mail name, no app | — | https://mail.barrels.gd (reserved) | https://mail.staging.barrels.gd (reserved) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
 | Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd | https://shopkeeper.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Salesbus van-sales PWA (`apps/pwa/salesbus`, ADR-0063) | 3030 | https://salesbus.barrels.gd | https://salesbus.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-salesbus`, `barrels-salesbus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
-| Janitor PWA (`apps/pwa/janitor`, ADR-0079) | 3061 | https://janitor.barrels.gd (not live) | https://janitor.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-janitor`, `barrels-janitor-staging`), staging project live, production project not created ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on staging, 11 Dec 2026; production 302 to barrels.gd (Cloudflare rule) until Janitor reaches main |
+| Janitor PWA (`apps/pwa/janitor`, ADR-0079) | 3061 | https://janitor.barrels.gd | https://janitor.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-janitor`, `barrels-janitor-staging`), both projects live ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on staging (11 Dec 2026) and production (15 Dec 2026; CSP names https://api.barrels.gd) |
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
 | Any other `*.barrels.gd` or `*.staging.barrels.gd` name, including the retired ones | — | None | None | — | Cloudflare Redirect Rule in the `barrels.gd` zone, ahead of the DigitalOcean wildcard | 302 to barrels.gd (Cloudflare rule); only `/.well-known/` paths reach the origin |
 
@@ -1073,7 +1052,7 @@ that router on 8 Dec 2026: `status.barrels.gd` is a DNS-only CNAME to Better
 Stack, and `status.staging.barrels.gd` has no router or certificate on the
 origin, so the Redirect Rule below sends it to the homepage (it left the
 allowlist on 11 Dec 2026, #3054).
-`hr`, `shopkeeper`, `salesbus`, `janitor`, `developers`, the retired names and
+`hr`, `developers`, the retired names and
 any other name under the wildcard never reach the origin: since 30 Nov 2026 a Cloudflare
 Redirect Rule answers them with a 302 to `https://barrels.gd/` at the edge
 ([Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts)). Before the rule they
@@ -1137,10 +1116,10 @@ those files (the test pins the list), then re-run the script.
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist, 47 hosts (11 Dec 2026).** Production (25): `www`, `auth`, `account`, `admin`,
+- **Allowlist, 48 hosts (15 Dec 2026).** Production (26): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`. Staging (22, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`. Staging (22, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
   `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`. `admin.barrels.gd` is listed and stays
@@ -1148,12 +1127,10 @@ those files (the test pins the list), then re-run the script.
   `status.staging.barrels.gd` left the list on 11 Dec 2026 (the production record is
   a DNS-only CNAME to Better Stack, so the rule never sees it; the staging name now
   gets the edge 302 to the homepage, #3054). `janitor.staging.barrels.gd` joined it the
-  same day, when Janitor went live on staging (#3301).
-- **To add at launch (issues #2697 and #2891), not in the rule yet:**
-  `janitor.barrels.gd`, **when Janitor reaches `main`** and its production Pages project and
-  custom domain exist (until then it is redirected)
-  ([launch steps](#launch-steps-owner)).
-- **Redirected:** everything else, for example `hr`, `janitor.barrels.gd` (until Janitor reaches `main`),
+  same day, when Janitor went live on staging (#3301). `janitor.barrels.gd` joined on
+  15 Dec 2026: Janitor is on `main` (v1.26.1) and `barrels-janitor.pages.dev` answers 200
+  (#3301). The live rule was updated on 15 Dec 2026 and `janitor.barrels.gd` answers 200.
+- **Redirected:** everything else, for example `hr`,
   `developers`, the retired names (`gmsadmin`, `gaa-admin`, `wxwatch`,
   `wxproducts`, `hurricane`, `spice`, `sales`, `proxy`, `grenmet`) and any
   unknown name, on both environments.
@@ -1211,7 +1188,7 @@ MBIA's flight board shows labelled sample rows until the API reports live ones
 
 Done (owner decision 2026-10-21). `admin.*` is the Barrels staff and superuser
 console (`apps/web/admin`, ADR-0039, compose service `web-admin`, Traefik labels
-`web-barrels-admin`) and `gms.*` is the GMS/GAA staff portal (`apps/web/gaa-admin`,
+`web-barrels-admin`) and `gms.*` is GMS Admin (`apps/web/gaa-admin`,
 compose service `web-gmsadmin`, labels `web-gms-portal`); `apps/web/gms` is still the
 public weather site at `weather.*`. `gmsadmin.*` is no longer served. The portal is
 listed before the console in `scripts/ci/release-scope.mjs`, `check-release-scope.mjs
@@ -1271,6 +1248,18 @@ retirement. Historical releases retain their own committed Compose definitions.
 The two staging legacy containers (`web-hurricaneplan`, `web-spicewx`) were stopped
 this way on 8 September 2026; whether any host still holds them is a live fact, so
 run the inventory above before acting.
+
+Removed from compose on 2026-12-15: the `web-hurricaneplan` and `web-spicewx`
+services (and their dormant weather.gd cutover lines) no longer exist in
+`infra/docker/docker-compose.prod.yml` or `docker-compose.staging.yml`, and the
+retired hosts are gone from the example `BACKEND_CORS_ORIGINS`. This changes the
+files only. Containers already running on a host are not touched until someone
+acts: the owner must stop them using the retirement sequence above (inventory
+first, no blanket `--remove-orphans`). Be aware that the deploy's own final
+`up --remove-orphans` (see above) would also remove them on the next deploy of
+that environment, so do the inventory and data review before that deploy.
+`scripts/production/inventory.py` keeps flagging them as legacy until they are
+stopped; drop that entry afterwards.
 
 Retained recovery images:
 

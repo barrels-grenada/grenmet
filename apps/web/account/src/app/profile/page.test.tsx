@@ -47,7 +47,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const API = "http://localhost:8000/api/v1";
-const STAFF_NOTE = /managed in GAA Admin/u;
+const STAFF_NOTE = /managed in GMS Admin/u;
 const PROFILE = {
   email: "kezia@example.com",
   first_name: "Kezia",
@@ -335,7 +335,7 @@ describe("PersonalInfoPage", () => {
     );
   });
 
-  it("shows approved staff neither the GAA Admin note nor the request", async () => {
+  it("shows approved staff neither the GMS Admin note nor the request", async () => {
     serve({
       user: HttpResponse.json({ ...USER, registration_pending: false }),
     });
@@ -343,7 +343,7 @@ describe("PersonalInfoPage", () => {
     render(await PersonalInfoPage());
 
     expect(screen.queryByText(STAFF_NOTE)).toBeNull();
-    expect(screen.queryByRole("link", { name: "Open GAA Admin" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open GMS Admin" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Staff access" })).toBeNull();
   });
 });

@@ -17,7 +17,7 @@ from src.auth.utils import decode_access_token
 from src.exceptions import AuthorizationError
 
 # Stable machine-readable suffix of the 403 detail (the detail still starts with
-# "Set up two-step verification", which GAA Admin and the auth app match to send
+# "Set up two-step verification", which GMS Admin and the auth app match to send
 # the person to account security) for a privileged account that
 # has not enrolled an authenticator. Account security stays reachable to enrol.
 ENROLMENT_REQUIRED_CODE = "mfa_enrolment_required"

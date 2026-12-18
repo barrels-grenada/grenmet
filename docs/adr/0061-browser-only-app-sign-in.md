@@ -81,7 +81,7 @@ What already exists and is reused:
    run one at a time, so a lost or doubled refresh does not sign the person out. Nothing goes in `localStorage`, IndexedDB, a
    service worker cache or a URL.
 3. **Session length:** a new per-app field caps how long a session of that app may
-   last, counted from the **original sign-in**. Printix: **12 hours**. Today a
+   last, counted from the **original sign-in**. Printix was **12 hours**; since 15 Dec 2026 (#3757, ADR-0086) it has no per-app value: ordinary Scanner users get the everyday 30 days, and only a privileged person gets 12 hours. Today a
    refresh starts a fresh 30-day session, so the original sign-in time must be
    carried through every refresh; this changes a shared routine and is tested for
    every app. Apps without a cap keep today's behaviour.
@@ -97,7 +97,7 @@ What already exists and is reused:
 7. One-time steps that need the account site (accepting an invitation, adding an
    authenticator) stay on the Barrels account site, `account.barrels.gd`
    (ADR-0057; owner accepted this for Printix before December).
-   (Note, 24 Nov 2026 (fact check; the decision is not changed): Today both are on the sign-in site: the Security page `auth.barrels.gd/security` (`apps/web/auth/src/app/security`) and the invitation link `auth.barrels.gd/organisations/accept`; ADR-0057 step 2 has not moved them to `account.barrels.gd`.)
+   (Note, 15 Dec 2026, #3757: the Security page now lives at `account.barrels.gd/security`; `auth.barrels.gd/security` only redirects there (`legacy-account-redirect`). The invitation link `auth.barrels.gd/organisations/accept` is unchanged. The decision is not changed.)
 8. The app's address is on the API's CORS allow-list (`BACKEND_CORS_ORIGINS`).
 
 ## Consequences

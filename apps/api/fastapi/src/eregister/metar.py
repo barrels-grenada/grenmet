@@ -28,10 +28,11 @@ import re
 from dataclasses import dataclass
 from math import floor
 
+from .corrections import COR_MODIFIER
 from .schemas import SynopDecoded, SynopValidationIssue, SynopWorkbook
 
-# Grenada (Maurice Bishop International). No per-station aerodrome setting exists in the
-# register config yet (only the observation row carries one), so the identifier is fixed.
+# Grenada (Maurice Bishop International): the identifier of a station with no aerodrome
+# set in the station registry (78958 is seeded with it, migration eregister_0010).
 ICAO = "TGPY"
 FIELD = "metar_text"
 KNOTS_PER_MS = 1.943_84
@@ -344,14 +345,27 @@ def _choice(tokens: frozenset[str] | None) -> str:
     return "M00" if "M00" in tokens else min(tokens)
 
 
-def text(workbook: SynopWorkbook, decoded: SynopDecoded) -> str | None:
-    """The METAR the observation implies, for the observer to copy and edit."""
-    want = expected(workbook, decoded)
+def text(
+    workbook: SynopWorkbook,
+    decoded: SynopDecoded,
+    *,
+    aerodrome: str | None = None,
+    want: Expected | None = None,
+    correction: bool = False,
+) -> str | None:
+    """The METAR the observation implies, for the observer to copy and edit.
+
+    ``aerodrome`` is the station's ICAO indicator (default ``ICAO``); ``want`` is an
+    already computed ``expected`` for the same workbook and decoded values;
+    ``correction`` adds the ``COR`` modifier of a corrected report.
+    """
+    want = want or expected(workbook, decoded)
     day = (workbook.day or "").strip().rjust(2, "0")
     hour = (workbook.time_utc or "").strip().rjust(2, "0")
     if not (day.isdigit() and hour.isdigit() and want.wind):
         return None
-    parts = [f"METAR {ICAO} {day}{hour}00Z", want.wind]
+    kind = f"METAR {COR_MODIFIER}" if correction else "METAR"
+    parts = [f"{kind} {aerodrome or ICAO} {day}{hour}00Z", want.wind]
     parts.append(f"{want.visibility[0]:04d}" if want.visibility else "////")
     if want.obscured is not None:
         parts.append(f"VV{want.obscured[-1]:03d}" if want.obscured else "VV///")
@@ -597,14 +611,17 @@ def _main_body(tokens: list[str]) -> list[str]:
 
 
 def compare(
-    workbook: SynopWorkbook, decoded: SynopDecoded
+    workbook: SynopWorkbook, decoded: SynopDecoded, want: Expected | None = None
 ) -> list[SynopValidationIssue]:
-    """Warnings for every element of the typed METAR that disagrees with the observation."""
+    """Warnings for every element of the typed METAR that disagrees with the observation.
+
+    ``want`` is an already computed ``expected`` for the same workbook and decoded values.
+    """
     typed_text = (workbook.metar_text or "").strip().upper()
     if not typed_text:
         return []
     tokens = _main_body([t for t in re.split(r"[\s=]+", typed_text) if t])
-    want = expected(workbook, decoded)
+    want = want or expected(workbook, decoded)
     cavok = "CAVOK" in tokens
     return [
         *_wind_issues(want, tokens),

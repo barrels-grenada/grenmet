@@ -3,15 +3,37 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
+from src.domain_manifest import (
+    Domain,
+    EventConsumer,
+    EventDef,
+    Mount,
+    PermissionDef,
+    WorkerJob,
+)
 
 PUBLISHER = "opslog"
 ENTRY_POSTED = f"{PUBLISHER}.entry_posted"
+ENTRY_UPDATED = f"{PUBLISHER}.entry_updated"
+
+#: The aviationmet warning steps that write an automatic entry (``warning_handlers``).
+_WARNING_EVENTS = tuple(
+    f"aviationmet.{noun}_{step}"
+    for noun in ("aerodrome_warning", "wind_shear_warning")
+    for step in ("issued", "amended", "cancelled")
+)
 
 DOMAIN = Domain(
     name="opslog",
     mounts=(Mount("opslog.org", "src.opslog.router:router"),),
-    events=(EventDef(ENTRY_POSTED, "src.opslog.events:OpsLogEntryEvent"),),
+    events=(
+        EventDef(ENTRY_POSTED, "src.opslog.events:OpsLogEntryEvent"),
+        EventDef(ENTRY_UPDATED, "src.opslog.events:OpsLogEntryEvent"),
+    ),
+    consumes=tuple(
+        EventConsumer(event, "src.opslog.warning_handlers:on_aviationmet_warning")
+        for event in _WARNING_EVENTS
+    ),
     schemas=("opslog",),
     model_modules=("src.opslog.models",),
     registrations=("src.opslog.audit", "src.opslog.summary"),
@@ -48,7 +70,13 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "opslog.entries.write",
-            "Operations log: write entries, edit your own under the log's rule and add comments",
+            "Operations log: write entries and add comments",
+            binding="organisation",
+            entitlement="opslog",
+        ),
+        PermissionDef(
+            "opslog.entries.edit",
+            "Operations log: edit your own entries under the log's rule (split from write, #3424)",
             binding="organisation",
             entitlement="opslog",
         ),

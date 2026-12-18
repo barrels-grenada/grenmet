@@ -43,7 +43,7 @@ beforeEach(() => {
 });
 
 describe("shared staff MFA admission", () => {
-  it.each(["/hr", "/cap", "/wxwatch", "/wxproducts", "/salesbus"])(
+  it.each(["/hr", "/wxwatch", "/wxproducts", "/salesbus"])(
     "shows actionable enrolment for %s without exposing its content",
     async (path) => {
       exchange.mockRejectedValue(

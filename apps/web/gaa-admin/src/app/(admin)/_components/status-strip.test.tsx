@@ -5,11 +5,8 @@ const loadAlerts = vi.fn();
 const loadProducts = vi.fn();
 const loadImagery = vi.fn();
 const loadHr = vi.fn();
-const cutover = vi.hoisted(() => ({
-  deskUrl: undefined as string | undefined,
-}));
 vi.mock("@/lib/env", () => ({
-  getCapDeskCutoverUrl: () => cutover.deskUrl,
+  getCapDeskUrl: () => "https://cap.test/desk",
 }));
 
 vi.mock("./home-loaders", () => ({
@@ -29,7 +26,6 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-09-09T14:00:00Z"));
 });
 afterEach(() => {
-  cutover.deskUrl = undefined;
   vi.useRealTimers();
 });
 
@@ -65,20 +61,6 @@ describe("StatusStrip", () => {
       screen.getByText("Today's product types in the live feed")
     ).toBeInTheDocument();
     expect(screen.queryByText("Pending")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: ACTIVE_CAP_ALERTS })
-    ).toHaveAttribute("href", "/cap");
-  });
-
-  it("links the CAP status tile directly to the desk when cutover is on", async () => {
-    cutover.deskUrl = "https://cap.test/desk";
-    loadAlerts.mockResolvedValue(ok({ count: 0, data: [] }));
-    loadProducts.mockResolvedValue(ok([]));
-    loadImagery.mockResolvedValue(ok([]));
-    loadHr.mockResolvedValue(ok({ approvals: [], open_requests: 0 }));
-
-    await renderStrip();
-
     expect(
       screen.getByRole("link", { name: ACTIVE_CAP_ALERTS })
     ).toHaveAttribute("href", "https://cap.test/desk");

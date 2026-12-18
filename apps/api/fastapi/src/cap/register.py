@@ -79,6 +79,19 @@ DOMAIN = Domain(
             risk="elevated",
         ),
         PermissionDef("cap.alert.read", "Read CAP alerts"),
+        PermissionDef(
+            "cap.delivery.retry",
+            "Retry a failed delivery channel of a published CAP warning (#907)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "cap.dissemination.record",
+            "Record a channel a CAP warning was disseminated on (#4104)",
+        ),
+        PermissionDef(
+            "cap.postevent.record",
+            "Add a post-event review note to a closed CAP warning (#4104)",
+        ),
         # CAP — administration
         PermissionDef("cap.integrations.manage", "Manage CAP integrations"),
         PermissionDef("cap.integrations.read", "Read the CAP integrations status page"),
@@ -98,5 +111,9 @@ DOMAIN = Domain(
     # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).
     notification_sweeps=("src.cap.gms_sweeps:run",),
     # The alerts in the daily newsletter (subscriptions imports no CAP code).
-    registrations=("src.cap.newsletter_source",),
+    registrations=(
+        "src.cap.newsletter_source",
+        # The warnings in force for wxproducts advisories (#3249).
+        "src.cap.advisory_source",
+    ),
 )

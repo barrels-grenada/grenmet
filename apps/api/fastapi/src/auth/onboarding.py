@@ -381,7 +381,7 @@ async def status(
         apps=[
             AppAccessStatus(
                 app="gaa-admin",
-                label="GAA Admin",
+                label="GMS Admin",
                 available=service.is_staff_eligible(user)
                 and AccessBlocker.MFA_ENROLMENT not in staff,
                 requires_mfa_sign_in=requires_mfa,

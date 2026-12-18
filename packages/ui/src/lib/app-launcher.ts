@@ -59,8 +59,10 @@ export const LAUNCHER_APPS = {
   printix: {
     colour: "bg-success text-success-foreground",
     icon: ScanLine,
-    label: "Printix",
-    staff: false,
+    // Scan is a companion tool, never advertised: only people who joined it
+    // see a tile (ADR-0076 amendment, 15 Dec 2026).
+    label: "Scan",
+    staff: true,
   },
   weather: {
     colour: "bg-info-soft text-info-soft-foreground",
@@ -95,13 +97,13 @@ export const LAUNCHER_APPS = {
   "gaa-admin": {
     colour: "bg-primary text-primary-foreground",
     icon: Briefcase,
-    label: "GAA Admin",
+    label: "GMS Admin",
     staff: true,
   },
   gmsdash: {
     colour: "bg-info text-info-foreground",
     icon: LayoutDashboard,
-    label: "GMS",
+    label: "GMS Pro",
     staff: true,
   },
   cms: {

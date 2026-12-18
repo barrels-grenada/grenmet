@@ -58,6 +58,8 @@ dependencies = [
     "limits>=5.8.0,<6.0.0",
     # Passkeys (ADR-0082): server side of WebAuthn registration and sign-in.
     "webauthn>=3.0.1,<4.0.0",
+    # IWXXM Schematron (XSLT 2.0 engine; free Home Edition, no licence key).
+    "saxonche>=13.1.1,<14.0.0",
 ]
 
 [dependency-groups]
@@ -96,6 +98,7 @@ exclude = ["venv", ".venv", "alembic"]
 # Third-party libraries that ship no type information (or, for gms_ingest, no
 # py.typed marker). Importing them is fine; state it once instead of per import.
 module = [
+    "saxonche.*",
     "asyncpg.*",
     "boto3",
     "cdsapi.*",
@@ -242,6 +245,7 @@ markers = [
     "unit: no database required",
     "integration: requires Postgres",
     "real_step_up: keep the real step-up gate (ADR-0070); tests/conftest.py opens it by default",
+    "real_terms_gate: keep the real terms-acceptance gate on the handoff (#3661); tests/conftest.py opens it by default",
     "real_payment_confirmation: keep the real \"Confirm it's you\" check on Bookings payment fields and the WiPay account (tests/conftest.py opens it by default)",
     "mfa_step_up_gate: open only the step-up stamp check; keep the MFA session check (tests/conftest.py)",
     "allow_network: let this test reach real hosts (default: only the test database, Redis and loopback; #2603)",

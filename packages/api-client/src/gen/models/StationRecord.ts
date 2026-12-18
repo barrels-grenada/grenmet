@@ -16,6 +16,10 @@ export type StationRecord = {
    * @description WIGOS identifier, for example 0-20000-0-78958.
    */
   wigos_id?: string | null;
+  /**
+   * @description ICAO location indicator of the station's aerodrome, used in the METAR the register builds; null uses the default TGPY.
+   */
+  aerodrome_icao?: string | null;
   source_kind: StationCreatePropertiesSourceKindEnum;
   /**
    * @description Derived publish schedule: `manual` (all 24 hours), `hybrid` (some hours) or `automatic`.

@@ -7,7 +7,13 @@ from src.rate_limit import limiter
 
 from . import service
 from .points import PointId, get_point
-from .schemas import AirResponse, MarineResponse
+from .schemas import (
+    AirResponse,
+    ClimateDailyResponse,
+    EarthquakesResponse,
+    MarineResponse,
+    SpaceWeatherResponse,
+)
 
 router = APIRouter(prefix="/environment", tags=["environment"])
 
@@ -69,5 +75,108 @@ async def get_air(
     result = await service.get_air(session, get_point(point))
     response.headers["Cache-Control"] = (
         CACHE_AVAILABLE if result.available else CACHE_UNAVAILABLE
+    )
+    return result
+
+
+@router.get(
+    "/public/climate-daily",
+    response_model=ClimateDailyResponse,
+    summary="NASA POWER daily rainfall and solar series for a Grenada point",
+    description=(
+        "Public. Daily corrected precipitation (mm) and all-sky surface solar "
+        "irradiance (kWh/m2) from NASA POWER, a satellite and model estimate for "
+        "a grid cell, not a station record. Credit NASA POWER (see `attribution`); "
+        "never a GMS product. The newest `days` stored days, oldest first. "
+        "`available` is false when the fetch is switched off or nothing has been "
+        "stored; clients must show an unavailable state, never sample data."
+    ),
+)
+@limiter.limit("60/minute")
+async def get_climate_daily(
+    *,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    point: Annotated[PointId, Query()],
+    days: Annotated[int, Query(ge=1, le=366)] = 30,
+) -> ClimateDailyResponse:
+    _ = request
+    result = await service.get_climate_daily(session, get_point(point), days=days)
+    # The series changes once a day: let Cloudflare hold it for 6 hours.
+    response.headers["Cache-Control"] = (
+        "public, max-age=900, s-maxage=21600, stale-while-revalidate=86400"
+        if result.available
+        else CACHE_UNAVAILABLE
+    )
+    return result
+
+
+@router.get(
+    "/public/earthquakes",
+    response_model=EarthquakesResponse,
+    summary="Recent earthquakes within 500 km of Grenada",
+    description=(
+        "Public. Earthquakes of magnitude 4 and above within 500 km of Grenada "
+        "(12.1N, 61.7W) from the USGS Earthquake Hazards Program, newest first. "
+        "Credit USGS (see `attribution`); never a GMS product and never a "
+        "replacement for official warnings. `available` is false when the fetch "
+        "is switched off or no fetch has succeeded yet; clients must show an unavailable "
+        "state, never sample data."
+    ),
+)
+@limiter.limit("60/minute")
+async def get_earthquakes(
+    *,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    days: Annotated[int, Query(ge=1, le=365)] = 30,
+    min_magnitude: Annotated[float, Query(ge=0, le=10)] = 4.0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> EarthquakesResponse:
+    _ = request
+    result = await service.get_earthquakes(
+        session, days=days, min_magnitude=min_magnitude, limit=limit
+    )
+    # The list changes a few times a day: let Cloudflare hold it for 5 minutes.
+    response.headers["Cache-Control"] = (
+        "public, max-age=60, s-maxage=300, stale-while-revalidate=900"
+        if result.available
+        else CACHE_UNAVAILABLE
+    )
+    return result
+
+
+@router.get(
+    "/public/space-weather",
+    response_model=SpaceWeatherResponse,
+    summary="Current NOAA space-weather scales and alerts",
+    description=(
+        "Public. The current NOAA scales for geomagnetic storms (G), solar "
+        "radiation storms (S) and radio blackouts (R), each 0 to 5, and recent "
+        "SWPC alerts, newest first. They matter for HF radio and GNSS. Credit "
+        "NOAA SWPC (see `attribution`); never a GMS product and never a "
+        "replacement for official warnings. `available` is false when the fetch "
+        "is switched off or no fetch has succeeded yet; clients must show an "
+        "unavailable state, never sample data."
+    ),
+)
+@limiter.limit("60/minute")
+async def get_space_weather(
+    *,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    hours: Annotated[int, Query(ge=1, le=168)] = 24,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> SpaceWeatherResponse:
+    _ = request
+    result = await service.get_space_weather(session, hours=hours, limit=limit)
+    # SWPC updates every few minutes: let Cloudflare hold it for 2 minutes.
+    response.headers["Cache-Control"] = (
+        "public, max-age=60, s-maxage=120, stale-while-revalidate=600"
+        if result.available
+        else CACHE_UNAVAILABLE
     )
     return result

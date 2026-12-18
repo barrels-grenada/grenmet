@@ -76,7 +76,7 @@ export function hrDownloadDocumentQueryOptions(
 
 /**
  * `GET /api/v1/hr/documents/{document_id}/download`
- * @description Redirect to a short-lived presigned download URL. The access check runs on every request, so the link cannot be shared as a standing grant.
+ * @description Redirect to a short-lived presigned download URL that forces an attachment download under a safe file name. The access check runs on every request, so the link cannot be shared as a standing grant, and each download is audited.
  * @summary Download an employee document
  */
 export function useHrDownloadDocument<

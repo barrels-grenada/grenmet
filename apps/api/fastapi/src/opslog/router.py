@@ -4,7 +4,8 @@ Acts for the organisation named in ``X-Barrels-Organisation``; the organisation
 needs the ``opslog`` entitlement and the caller the key each route names:
 
 - ``opslog.entries.read``: list logs, categories and entries, read an entry;
-- ``opslog.entries.write``: write an entry, edit your own, add a comment;
+- ``opslog.entries.write``: write an entry, add a comment or a photo;
+- ``opslog.entries.edit``: edit your own entry (its own key since #3424);
 - ``opslog.entries.private``: see and write private entries (others get 404);
 - ``opslog.settings.manage``: create and change logs and categories.
 
@@ -56,6 +57,9 @@ OpsLogReader = Annotated[
 ]
 OpsLogWriter = Annotated[
     OrgContext, Depends(require_org_permission("opslog.entries.write"))
+]
+OpsLogEditor = Annotated[
+    OrgContext, Depends(require_org_permission("opslog.entries.edit"))
 ]
 OpsLogManager = Annotated[
     OrgContext, Depends(require_org_permission("opslog.settings.manage"))
@@ -397,7 +401,7 @@ async def get_entry(*, session: SessionDep, org: OpsLogReader, entry_id: str) ->
     response_model=OpsLogEntryPublic,
     summary="Edit your log entry",
     description=(
-        "Only in an `open` log, only by the author, and only inside the log's edit "
+        "Needs `opslog.entries.edit`. Only in an `open` log, only by the author, and only inside the log's edit "
         "window. Automatic entries cannot be edited. Every change is kept in the "
         "organisation's history with the earlier text."
     ),
@@ -407,7 +411,7 @@ async def get_entry(*, session: SessionDep, org: OpsLogReader, entry_id: str) ->
 async def update_entry(
     *,
     session: SessionDep,
-    org: OpsLogWriter,
+    org: OpsLogEditor,
     entry_id: str,
     payload: OpsLogEntryUpdate,
 ) -> Any:

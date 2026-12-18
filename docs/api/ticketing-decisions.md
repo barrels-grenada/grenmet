@@ -201,8 +201,8 @@ Run from `apps/api/fastapi`: `../../../scripts/agents/api-env.sh uv run --frozen
   `organisation_id`; `get_event` filters in SQL when it is given. The admin routes pass
   `None`, which means no filter, and their behaviour is unchanged.
 - **Sign-in safeguards (ADR-0061): on.** The `ticketing` app is registered with
-  `max_session_hours=12`, `require_authenticator=True` and `privileged_members=True`, so a
-  Printix session lasts at most 12 hours from its original sign-in, a person without an
+  `require_authenticator=True` and `privileged_members=True`, so a
+  Printix session follows the everyday rule (#3757; a privileged person keeps 12 hours), a person without an
   authenticator cannot sign in (403, body `code` `authenticator_required`), and a
   `ticketing-member` holder follows the privileged enrolment rules (emailed code for the first
   authenticator; a new enrolment ends their other sessions). Tests:

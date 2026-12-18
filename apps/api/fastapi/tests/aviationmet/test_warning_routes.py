@@ -455,6 +455,29 @@ async def test_permitted_free_text_and_runway_are_kept(
     assert made.json()["runway"] == "10/28L"
 
 
+async def test_lowercase_runway_suffix_is_stored_and_rendered_uppercase(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    made = await _draft(
+        async_client,
+        world,
+        kind="wind_shear",
+        phenomenon="wind_shear",
+        runway="10l",
+    )
+    assert made["runway"] == "10L"
+    url = f"{API}/warnings/{made['id']}"
+    checked = await async_client.post(
+        f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
+    )
+    assert checked.status_code == 200, checked.text
+    issued = await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
+    assert issued.status_code == 200, issued.text
+    assert issued.json()["runway"] == "10L"
+    assert "RWY 10L" in issued.json()["text"]
+
+
 async def test_transmission_log_is_append_only_in_the_database(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

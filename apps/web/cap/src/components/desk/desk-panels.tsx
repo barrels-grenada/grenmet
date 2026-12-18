@@ -36,7 +36,7 @@ export function DeskUnavailable({ what }: { what: string }) {
       <h1 className="text-2xl font-semibold">{what} could not be loaded</h1>
       <p className="text-muted-foreground">
         The warning service did not answer. Reload the page. If a warning must
-        go out now, use the CAP desk in GAA Admin.
+        go out now, use the CAP desk in GMS Admin.
       </p>
     </section>
   );

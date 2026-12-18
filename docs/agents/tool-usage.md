@@ -47,6 +47,17 @@ Claude Code cloud containers ship a toolchain older than the repo's pins. `scrip
 | `uv sync --package fast-back` misses `gms-ingest` | syncs both packages |
 | no Postgres or Redis for API tests | starts both on `localhost`, creates the `app` role and database; Redis runs with `--dir /tmp --save ""` so no `dump.rdb` lands in the repo |
 
+### GitHub as the App `barrels-factory` (local sessions)
+
+Agents use `scripts/agents/gh-as-app <gh arguments>` for PRs, comments, issue
+claims and merges into `dev`, so GitHub sees the App, not the owner (ADR-0084).
+It runs `gh` with a cached one-hour installation token from
+`node scripts/agents/app-token.mjs` (key and ids in `~/.config/grenmet-factory/`,
+cache in `~/.cache/grenmet-factory/`, both mode 0600). With no key it warns and
+falls back to the owner's `gh` login. Rollback: `GRENMET_FACTORY_APP=off`, or
+delete the cache or the key. Key rotation and the full rule:
+[workflow.md](workflow.md). Never print or copy the key or a token.
+
 ### GitHub from a cloud session
 
 `gh pr` and `gh issue` are blocked in the cloud sandbox (they use GraphQL);

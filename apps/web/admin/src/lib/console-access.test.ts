@@ -12,6 +12,13 @@ describe("accessForPath", () => {
     );
   });
 
+  it("keeps access reviews superuser-only, like the API read", () => {
+    expect(accessForPath("/access-reviews")).toBe("superuser");
+    expect(canOpen(holder("auth.access_reviews.decide"), "superuser")).toBe(
+      false
+    );
+  });
+
   it("leaves the overview open and does not match prefix lookalikes", () => {
     expect(accessForPath("/")).toBe("any");
     expect(accessForPath("/invoices-old")).toBe("any");

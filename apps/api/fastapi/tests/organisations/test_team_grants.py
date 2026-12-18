@@ -744,16 +744,19 @@ async def test_team_me_capabilities(
         "role": "owner",
         "managed_products": ["events"],
         "is_admin_or_owner": True,
+        "can_scan_doors": True,
     }
     assert await me(lead) == {
         "role": "member",
         "managed_products": ["events"],
         "is_admin_or_owner": False,
+        "can_scan_doors": False,
     }
     assert await me(other) == {
         "role": "member",
         "managed_products": [],
         "is_admin_or_owner": False,
+        "can_scan_doors": False,
     }
 
 

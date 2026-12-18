@@ -32,6 +32,7 @@ KERNEL_PACKAGES: frozenset[str] = frozenset({"utils"})
 # only when several unrelated products need it and it knows no product.
 PLATFORM_MODULES: frozenset[str] = frozenset(
     {
+        "analytics",
         "audit",
         "auth",
         "baseline",
@@ -70,11 +71,13 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
     {
         "almanac",
         "app_waitlists",
+        "aviation_reports",
         "aviationmet",
         "bookings",
         "cap",
         "eregister",
         "events",
+        "forecast_verification",
         "hr",
         "incidents",
         "janitorial",

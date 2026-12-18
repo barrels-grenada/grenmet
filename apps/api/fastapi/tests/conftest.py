@@ -274,6 +274,8 @@ _APPEND_ONLY = (
     ("commerce.sale", "sale_append_only"),
     ("commerce.sale_line", "sale_line_append_only"),
     ("aviationmet.transmission", "transmission_append_only"),
+    ("aviationmet.briefing", "briefing_retained"),
+    ("aviationmet.sigmet_coordination", "sigmet_coordination_retained"),
 )
 _clear_sql: str | None = None
 
@@ -485,6 +487,23 @@ def _open_payment_confirmation(
     monkeypatch.setattr(
         "src.payments.confirmation.require_merchant_account_confirmation", confirmed
     )
+
+
+@pytest.fixture(autouse=True)
+def _open_handoff_terms_gate(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Most handoff tests build accounts with no terms row; open the terms gate
+    (#3661) for them. A test of the gate carries ``@pytest.mark.real_terms_gate``
+    (``tests/auth/test_handoff_terms_gate.py``)."""
+    if request.node.get_closest_marker("real_terms_gate"):
+        return
+    from src.auth import app_service
+
+    async def _open(*_: object, **__: object) -> None:
+        return None
+
+    monkeypatch.setattr(app_service, "_require_current_terms", _open)
 
 
 @pytest.fixture(autouse=True)

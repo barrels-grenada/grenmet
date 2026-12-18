@@ -12,7 +12,8 @@ from typing import Any
 
 import pytest
 
-from src.eregister import bufr, derive, encode, rules
+from src.eregister import derive, encodings, rules
+from src.eregister.encoders import bufr, encode
 
 OBSERVED = datetime(2026, 3, 30, 12, 0, tzinfo=UTC)
 # Owner-confirmed 78958 pressure amounts (eregister AGENTS: QFE +0.3, sea level +1.0, QNH +0.1).
@@ -87,7 +88,7 @@ def convert(body: dict[str, Any]) -> tuple[bytes, dict[str, Any]]:
 
 @pytest.mark.parametrize("name", sorted(GOLDEN))
 def test_golden_synop_round_trips_through_bufr(name: str) -> None:
-    record = bufr.record_for_row(
+    record = encodings.bufr_record_for_row(
         body=GOLDEN[name], station=STATION_78958, observed_at=OBSERVED
     )
     assert record["template"] == "Surface-RA-IV-100"
@@ -100,6 +101,39 @@ def test_golden_synop_round_trips_through_bufr(name: str) -> None:
     assert checks["station_pressure_pa"]["ok"] is True
     assert checks["msl_pressure_pa"]["ok"] is True
     assert all(check["ok"] for check in record["checks"])
+
+
+@pytest.mark.parametrize("sequence", [0, 1, 2, 26])
+def test_update_sequence_number_is_the_correction_count(sequence: int) -> None:
+    """BUFR Section 1 carries 0 for an original and the CCA/CCB count after (#4107)."""
+    workbook, decoded = workbook_and_decoded(GOLDEN["calm_clear"])
+    row = encode.wis2_row(
+        workbook, decoded, OBSERVED, bufr.wis2box_settings, update_sequence=sequence
+    )
+    assert row["update_sequence_number"] == str(sequence)
+    values = bufr.decode(bufr.to_bufr(encode.wis2_csv(row)))
+    assert values["update_sequence"] == sequence
+
+
+def test_a_correction_with_equal_values_still_changes_the_message() -> None:
+    """wis2box publishes an update only when the bytes differ (see the conformance doc)."""
+    workbook, decoded = workbook_and_decoded(GOLDEN["calm_clear"])
+
+    def message(sequence: int) -> bytes:
+        row = encode.wis2_row(
+            workbook, decoded, OBSERVED, bufr.wis2box_settings, update_sequence=sequence
+        )
+        return bufr.to_bufr(encode.wis2_csv(row))
+
+    assert message(0) != message(1)
+
+
+def test_update_sequence_number_stops_at_one_octet() -> None:
+    workbook, decoded = workbook_and_decoded(GOLDEN["calm_clear"])
+    row = encode.wis2_row(
+        workbook, decoded, OBSERVED, bufr.wis2box_settings, update_sequence=999
+    )
+    assert row["update_sequence_number"] == "255"
 
 
 def test_round_trip_reads_back_the_observation_values() -> None:
@@ -163,7 +197,9 @@ def test_a_failed_conversion_yields_an_invalid_record_not_an_exception(
         raise bufr.ConversionError("csv2bufr could not convert the row: forced")
 
     monkeypatch.setattr(bufr, "to_bufr", refuse)
-    record = bufr.record_for_row(body=CALM, station=STATION_78958, observed_at=OBSERVED)
+    record = encodings.bufr_record_for_row(
+        body=CALM, station=STATION_78958, observed_at=OBSERVED
+    )
     assert record["valid"] is False
     assert record["base64"] is None
     assert record["checks"] == []

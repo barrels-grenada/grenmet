@@ -6,14 +6,21 @@ import {
   SiteHeader,
 } from "@/components/site/site-chrome";
 import { getViewer } from "@/data/viewer";
+import { getSession } from "@/lib/session";
 
 export default async function PublicLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const viewer = await getViewer();
+  const session = await getSession();
+  // The opaque Barrels user ID only (#3999); null when signed out.
+  const analytics = {
+    privacyHref: "/privacy",
+    userId: session?.userId ?? null,
+  };
 
   return (
-    <PostHogProvider app="events" privacyHref="/privacy">
+    <PostHogProvider app="events" {...analytics}>
       <SiteHeader viewer={viewer} />
       {/* The wrapper gives the footer room above a fixed phone buy bar. */}
       <div className={BUY_BAR_SPACE_CLASS}>

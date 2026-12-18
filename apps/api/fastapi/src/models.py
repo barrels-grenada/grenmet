@@ -50,6 +50,11 @@ class ApiError(BaseModel):
     detail: str
 
 
+# Error body of the GMS authoring routes (wxproducts, aviation_reports).
+class AuthoringError(BaseModel):
+    detail: str | list[dict[str, Any]]
+
+
 class ErrorMessage(BaseModel):
     """Error envelope keyed ``error`` rather than ``detail``; the rate limiter answers 429 with it."""
 

@@ -2,8 +2,10 @@
 
 import httpx
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEntry
 from src.dependencies import get_current_user
 from src.hr.documents import service
 from src.main import app
@@ -73,6 +75,17 @@ async def test_document_http_flow(
     assert downloaded.status_code == 307
     assert downloaded.headers["cache-control"] == "private, no-store"
     assert downloaded.headers["location"].startswith("https://storage.example.test/")
+    assert downloaded.headers["x-content-type-options"] == "nosniff"
+    actions = {
+        entry.action: entry.actor_user_id
+        for entry in (
+            await db_async.scalars(
+                select(AuditEntry).where(AuditEntry.entity_id == document_id)
+            )
+        ).all()
+    }
+    assert set(actions) == {"create", "download"}
+    assert actions["download"] == user.id
     rejected = await async_client.post(
         "/api/v1/hr/documents",
         data={**data, "category": "MEDICAL"},

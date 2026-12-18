@@ -48,6 +48,7 @@ TWO_STEP_KEYS = {
     # Admin console control plane, were superuser-only (#3424 B4).
     "organisations.platform.read",
     "organisations.platform.manage",
+    "organisations.people_report.read",
     "organisations.sites.manage",
     "organisations.api_keys.read",
     "organisations.api_keys.revoke",
@@ -56,6 +57,8 @@ TWO_STEP_KEYS = {
     "auth.roles.update",
     "auth.roles.delete",
     "auth.permissions.create",
+    "auth.access_reviews.decide",
+    "cap.delivery.retry",  # elevated for #907 (retry a failed CAP channel)
 }
 
 
@@ -73,6 +76,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "user.manage": "privileged",
         "organisations.platform.read": "elevated",
         "organisations.platform.manage": "elevated",
+        "organisations.people_report.read": "elevated",
         "organisations.sites.manage": "elevated",
         "organisations.api_keys.read": "elevated",
         "organisations.api_keys.revoke": "elevated",
@@ -80,6 +84,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "auth.roles.update": "elevated",
         "auth.roles.delete": "elevated",
         "auth.permissions.create": "elevated",
+        "auth.access_reviews.decide": "elevated",
         "app.barrels-admin.access": "privileged",
         "cap.alert.approve": "elevated",
         "cap.alert.review": "elevated",
@@ -105,6 +110,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "user.roles.assign": "privileged",
         "user.sign_in_setup.issue": "privileged",
         "hr.departments.manage": "privileged",
+        "cap.delivery.retry": "elevated",
     }
 
 

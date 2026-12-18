@@ -31,9 +31,9 @@ commits on its own, so a crash leaves whole batches done and the rest for the ne
 The worker gives a job 300 seconds and no retry. The mail pass cost grows with the
 number of log pages, so a large mail log cannot be walked in one run. The mail pass
 therefore stops on its own at a deadline (``MAIL_DEADLINE_SECONDS``, below the job
-limit) after committing a page, and the result carries ``mail_cursor``, the last page
-key done. Enqueue the job again with that cursor as its ``mail_cursor`` argument (a
-list of two strings, organisation then address) and the mail pass resumes after it.
+limit) after committing a page. The last page key done is ``BackfillResult.mail_cursor``
+(organisation, address): it holds an address, so it is never logged or returned by the
+job. The worker job keeps it in Redis (seven days) and the next run resumes after it.
 Re-enqueue until a run logs ``mail_complete`` true: ``contacts_remaining`` covers the
 copy pass only, never the mail pass. A rerun with no cursor is safe too (idempotent),
 it just walks the pages again. On a first run, a "matched no mail" warning points at
@@ -105,14 +105,16 @@ class BackfillResult:
     #: skipped and counted here; a rerun clears it).
     contacts_remaining: int = 0
     #: Key of the last mail page committed, ``(organisation, address)``; pass it back as
-    #: ``mail_cursor`` to resume. None until a page is done.
+    #: ``mail_cursor`` to resume. None until a page is done. It holds a recipient
+    #: address, so it stays in memory: ``as_dict`` leaves it out, and nothing may log it.
     mail_cursor: tuple[str, str] | None = None
     #: True when the mail pass reached the end of the log; False when the deadline
     #: stopped it first (re-enqueue with ``mail_cursor``).
     mail_complete: bool = False
 
     def as_dict(self) -> dict[str, Any]:
-        """Flat counts for the log: every registered copy check, zero when untouched."""
+        """Flat counts for logs and the job result: every registered copy check, zero
+        when untouched. Never the mail cursor: it holds a recipient address."""
         copies = {
             check.name: self.copy_rows.get(check.name, 0)
             for check in references.copy_checks()
@@ -123,7 +125,6 @@ class BackfillResult:
             "mail_addresses": self.mail_addresses,
             "mail_rows": self.mail_rows,
             "contacts_remaining": self.contacts_remaining,
-            "mail_cursor": list(self.mail_cursor) if self.mail_cursor else None,
             "mail_complete": self.mail_complete,
         }
 
@@ -295,7 +296,7 @@ async def backfill_erased_copies(
             break
     if not result.mail_complete:
         logger.warning(
-            "Erased-contact backfill mail pass stopped at its deadline: re-enqueue with mail_cursor",
+            "Erased-contact backfill mail pass stopped at its deadline: re-enqueue the job to resume",
             extra=result.as_dict(),
         )
     if result.contacts_remaining:

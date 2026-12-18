@@ -138,6 +138,7 @@ finish() {
       docker rm -f "$(<"$pending")" >/dev/null 2>&1
     done
     echo "::error::Core delivery failed in phase '$current_phase' (last completed: $completed_phase) for revision $GITHUB_SHA"
+    echo "If the db container was recreated, worker and nhc-worker were stopped first and may still be stopped because a later phase failed; check them and start them again."
     # The production pipeline reads this step output to tell a failed external
     # acceptance (smoke) from any other failure before it rolls back (issue #2338).
     printf 'failed_phase=%s\n' "${current_phase:-none}" >> "${GITHUB_OUTPUT:-/dev/null}"

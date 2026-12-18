@@ -9,6 +9,7 @@ an earlier erasure left. Assertions read the database.
 import logging
 import uuid
 from collections.abc import Iterator
+from typing import Any
 
 import httpx
 import pytest
@@ -235,15 +236,13 @@ async def test_a_second_run_changes_nothing(
 
     assert first.contacts == 1
     assert second.mail_complete is True
-    # Nothing was changed; only the walk's own position (cursor, complete) differs.
+    # Nothing was changed; only the walk's own position (complete) differs.
     assert {
-        key: value
-        for key, value in second.as_dict().items()
-        if key not in {"mail_cursor", "mail_complete"}
+        key: value for key, value in second.as_dict().items() if key != "mail_complete"
     } == {
         key: value
         for key, value in erasure_backfill.BackfillResult().as_dict().items()
-        if key not in {"mail_cursor", "mail_complete"}
+        if key != "mail_complete"
     }
     assert await _copy_count(db_async) == 0
 
@@ -391,7 +390,6 @@ def test_the_result_names_every_table_it_reports() -> None:
         "mail_addresses",
         "mail_rows",
         "contacts_remaining",
-        "mail_cursor",
         "mail_complete",
     }
 
@@ -473,7 +471,7 @@ async def test_a_second_run_resumes_the_mail_pass_from_the_cursor(
 
     assert first.mail_complete is False
     assert first.mail_cursor == (org, first_email)
-    assert first.as_dict()["mail_cursor"] == [org, first_email]
+    assert "mail_cursor" not in first.as_dict()
     done = await db_async.get(OutboundEmail, first_id)
     assert done is not None
     assert done.to_email != first_email
@@ -562,3 +560,86 @@ async def test_a_contact_locked_by_another_session_is_left_and_reported(
     rerun = await erasure_backfill.backfill_erased_copies(db_async)
     assert rerun.contacts == 1
     assert rerun.contacts_remaining == 0
+
+
+class _FakeRedis:
+    def __init__(self) -> None:
+        self.store: dict[str, str] = {}
+        self.ttls: dict[str, int | None] = {}
+
+    async def get(self, key: str) -> str | None:
+        return self.store.get(key)
+
+    async def set(self, key: str, value: str, ex: int | None = None) -> None:
+        self.store[key] = value
+        self.ttls[key] = ex
+
+    async def delete(self, key: str) -> None:
+        self.store.pop(key, None)
+
+
+async def test_no_log_or_job_result_carries_the_mail_cursor_or_an_address(
+    db_async: AsyncSession,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cursor holds a recipient address: it stays out of every log record and out of
+    the stored job result, and the worker resumes from Redis instead."""
+    from src.worker import main as worker_main
+
+    org = await _org(db_async)
+    token = _token()
+    first_email = f"m-a-{token}@example.com"
+    last_email = f"m-z-{token}@example.com"
+    phone = _phone()
+    for address in (first_email, last_email):
+        erased = await _contact(db_async, org, address, "Gone", phone)
+        await contacts_service.erase_contact(db_async, erased)
+    await db_async.commit()
+    db_async.add_all(
+        [
+            _sent_row(org, first_email, name="Gone", phone=phone),
+            _sent_row(org, last_email, name="Gone", phone=phone),
+        ]
+    )
+    await db_async.commit()
+
+    real = erasure_backfill.backfill_erased_copies
+    deadline = {"seconds": 0.0}
+
+    async def _tuned(session: AsyncSession, **kwargs: Any) -> Any:
+        return await real(
+            session,
+            mail_batch_size=1,
+            mail_deadline_seconds=deadline["seconds"],
+            **kwargs,
+        )
+
+    monkeypatch.setattr(erasure_backfill, "backfill_erased_copies", _tuned)
+    redis = _FakeRedis()
+    ctx = {"redis": redis, "job_id": "job-log-test"}
+    with caplog.at_level(logging.DEBUG):
+        first = await worker_main.backfill_erased_contact_copies(ctx)
+    assert first["mail_complete"] is False
+    assert "mail_cursor" not in first
+    assert redis.store  # the resume point is kept, but not in the result or logs
+
+    texts = [str(first)]
+    for record in caplog.records:
+        texts.append(record.getMessage())
+        texts.append(str(record.__dict__))
+    assert not [
+        t for t in texts if any(f in t for f in (first_email, last_email, token))
+    ]
+
+    caplog.clear()
+    deadline["seconds"] = 3600.0
+    with caplog.at_level(logging.DEBUG):
+        second = await worker_main.backfill_erased_contact_copies(ctx)
+    assert second["mail_complete"] is True
+    assert redis.store == {}
+    assert not [
+        r
+        for r in caplog.records
+        if any(f in r.getMessage() + str(r.__dict__) for f in (first_email, last_email))
+    ]

@@ -1655,6 +1655,7 @@ export type { StationRecord } from "./StationRecord.js";
 export type { StationRecordList } from "./StationRecordList.js";
 export type { StationRecordPropertiesScheduleEnum } from "./StationRecordPropertiesScheduleEnum.js";
 export { stationRecordPropertiesScheduleEnum } from "./StationRecordPropertiesScheduleEnum.js";
+export type { StationSendingUpdate } from "./StationSendingUpdate.js";
 export type { StationSettings } from "./StationSettings.js";
 export type { StationSettingsPropertiesPendingItemsEnum } from "./StationSettingsPropertiesPendingItemsEnum.js";
 export { stationSettingsPropertiesPendingItemsEnum } from "./StationSettingsPropertiesPendingItemsEnum.js";

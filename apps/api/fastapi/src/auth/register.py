@@ -141,9 +141,31 @@ DOMAIN = Domain(
             "Revoke an organisation's API key in the admin console; needs two-step sign-in",
             risk="elevated",
         ),
+        # On-site push agents (#1314): one key per action, held by superusers only
+        # until a console role is chosen.
+        PermissionDef(
+            "organisations.push_agents.pair",
+            "Make a one-time pairing code that connects an on-site push agent to an organisation; needs two-step sign-in and a fresh step-up",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "organisations.push_agents.read",
+            "See every organisation's paired on-site push agents and their last heartbeat (never the device token)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "organisations.push_agents.revoke",
+            "Revoke an on-site push agent so its device token stops working at once; needs two-step sign-in and a fresh step-up",
+            risk="elevated",
+        ),
         PermissionDef(
             "organisations.platform.read",
             "See every organisation, its members and apps in the admin console",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "organisations.people_report.read",
+            "Read the people report: per organisation counts and account ids of memberships, employment, contacts and legacy role assignments (never names or emails)",
             risk="elevated",
         ),
         PermissionDef(

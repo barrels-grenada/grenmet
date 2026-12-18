@@ -157,7 +157,11 @@ export function PunchApprovals() {
   const canReview =
     accessQuery.isError ||
     accessQuery.data?.is_superuser === true ||
-    accessQuery.data?.permission_keys.includes("timesheet.approve") === true;
+    accessQuery.data?.permission_keys.some(
+      (key) =>
+        key === "attendance.punches.approve" ||
+        key === "attendance.punches.reject"
+    ) === true;
   const accessKnown = !accessQuery.isLoading;
   const listQuery = useHrListPendingClockPunches(
     { query },

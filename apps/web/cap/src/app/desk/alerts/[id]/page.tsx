@@ -84,7 +84,14 @@ export default async function DeskAlertPage({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
         <div className="space-y-6">
           <SavedAlert alert={alert} />
-          <AlertDelivery channels={delivery ? delivery.channels : null} />
+          <AlertDelivery
+            alertId={alert.id}
+            canRetry={
+              gate.permissions.deliveryRetry &&
+              alert.lifecycle_state === "PUBLISHED"
+            }
+            channels={delivery ? delivery.channels : null}
+          />
           <AlertAuditTrail
             alertId={alert.id}
             events={audit ? audit.data : null}

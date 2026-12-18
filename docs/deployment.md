@@ -11,7 +11,7 @@
 This monorepo uses GitHub Actions with self-hosted runners to deploy the Docker stack
 (`infra/docker/docker-compose.deploy.yml`) to staging and production. Each environment
 runs on its own dedicated Digital Ocean droplet.
-The static sites (Barrels homepage, Babydoll, Elections, `commit.barrels.gd`) are on Cloudflare Pages ([ADR-0036](adr/0036-hosting-split.md) amendment), with `main` as the production branch; Elections has [its own deployment guide](web/elections-deployment.md). The phone apps on Pages are listed in the [domain table](#canonical-app-domains).
+The static sites (Barrels homepage, Babydoll, Elections, `commit.barrels.gd`) are on Cloudflare Pages ([ADR-0036](adr/0036-hosting-split.md) amendment), with `main` as the production branch and, since 18 Dec 2026, a `staging` project each for the homepage, Commit and Elections (note below the domain table); Elections has [its own deployment guide](web/elections-deployment.md). The phone apps on Pages are listed in the [domain table](#canonical-app-domains).
 
 Under [ADR-0073](adr/0073-web-front-ends-on-cloudflare.md) the Next.js front ends are moving to Cloudflare Workers. `deploy-<app>-workers.yml` builds and deploys `gms`, `gmsdash`, `events`, `bookings` and `account` as Workers (staging when the `staging` branch moves, production for a published release). Those workflows never switch a custom domain: that is an owner step in each app's runbook (`operations/<app>-on-workers.md`), and the Docker service keeps serving until then. Which hosts have switched is a live fact; check the runbook, not this guide.
 
@@ -1006,7 +1006,7 @@ the end of this section after a host change.
 
 | App | Local port | Production | Staging | Owner | Hosting | Status, 30 Nov 2026 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Barrels company homepage (`apps/web/barrels`) | Static | https://barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages (`barrels`) | Live: 200 |
+| Barrels company homepage (`apps/web/barrels`) | Static | https://barrels.gd | https://barrels.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels`; staging `barrels-site-staging`, branch `staging`, behind Cloudflare Access) | Live: 200 |
 | Homepage alias | Static | https://www.barrels.gd | None | Barrels | Cloudflare Redirect Rule in the `barrels.gd` zone | 301 to the apex since 30 Nov 2026 ([how it is configured](#wwwbarrelsgd-redirect)) |
 | Barrels ID sign-in (`apps/web/auth`) | 3000 | https://auth.barrels.gd | https://auth.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
 | Barrels account (`apps/web/account`) | 3018 | https://account.barrels.gd | https://account.staging.barrels.gd | Barrels | DigitalOcean | Live: 307 to `/signin`; staging 401 |
@@ -1015,8 +1015,8 @@ the end of this section after a host change.
 | Barrels Bookings (`apps/web/bookings`) | 3015 | https://bookings.barrels.gd | https://bookings.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
 | Barrels Events (`apps/web/events`) | 3009 | https://events.barrels.gd | https://events.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
 | Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | DigitalOcean; static export ready for Cloudflare Pages (`barrels-signal`, not created, [settings](#signal-static-export-cloudflare-pages)) | Live: 200; staging 401 |
-| Elections Grenada (`apps/web/elections`) | 3007 | https://elections.barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages | Live: 200 |
-| Commit, the engineering blog (`apps/web/commit`) | 3019 | https://commit.barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages | Live: 200 |
+| Elections Grenada (`apps/web/elections`) | 3007 | https://elections.barrels.gd | https://elections.staging.barrels.gd | Barrels | Cloudflare Pages (staging `elections-site-staging`, branch `staging`, behind Cloudflare Access) | Live: 200 |
+| Commit, the engineering blog (`apps/web/commit`) | 3019 | https://commit.barrels.gd | https://commit.staging.barrels.gd | Barrels | Cloudflare Pages (staging `commit-site-staging`, branch `staging`, behind Cloudflare Access) | Live: 200 |
 | Printix ticket scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`) | Live: 200; staging 200 from Pages |
 | GMS Admin (`apps/web/gaa-admin`) | 3001 | https://gms.barrels.gd | https://gms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 307 to `/signin`; staging 401 |
 | Public weather site (`apps/web/gms`) | 3003 | https://weather.barrels.gd | https://weather.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
@@ -1116,13 +1116,14 @@ those files (the test pins the list), then re-run the script.
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist, 50 hosts (17 Dec 2026).** Production (27): `www`, `auth`, `account`, `admin`,
+- **Allowlist, 56 hosts (18 Dec 2026).** Production (27): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`. Staging (23, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`. Staging (29, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`. `admin.barrels.gd` is listed and stays
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `surface`, `wis2box`,
+  `barrels`, `commit`, `elections`. `admin.barrels.gd` is listed and stays
   behind Cloudflare Access, which answers before the app. `status.barrels.gd` and
   `status.staging.barrels.gd` left the list on 11 Dec 2026 (the production record is
   a DNS-only CNAME to Better Stack, so the rule never sees it; the staging name now
@@ -1130,6 +1131,14 @@ those files (the test pins the list), then re-run the script.
   same day, when Janitor went live on staging (#3301). `janitor.barrels.gd` joined on
   15 Dec 2026: Janitor is on `main` (v1.26.1) and `barrels-janitor.pages.dev` answers 200
   (#3301). The live rule was updated on 15 Dec 2026 and `janitor.barrels.gd` answers 200.
+- **Every site has a staging host (owner decision, 18 Dec 2026, #4360).** `barrels`,
+  `commit` and `elections` staging are Pages projects `barrels-site-staging`,
+  `commit-site-staging` and `elections-site-staging` (production branch `staging`,
+  branch previews off), each behind Cloudflare Access. `games` (Pages projects and DNS
+  exist) and `surface` and `wis2box` (home server, Cloudflare Tunnel) joined the staging
+  list. `games.barrels.gd` is not on the production list: the games app is not on `dev`
+  yet (PR #4338); add it when it lands. After a change here the owner runs
+  `python3 scripts/production/cloudflare-redirect-rules.py`, then `--apply`.
 - **Redirected:** everything else, for example `hr`,
   `developers`, the retired names (`gmsadmin`, `gaa-admin`, `wxwatch`,
   `wxproducts`, `hurricane`, `spice`, `sales`, `proxy`, `grenmet`) and any

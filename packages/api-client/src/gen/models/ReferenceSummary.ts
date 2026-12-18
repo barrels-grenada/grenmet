@@ -13,7 +13,15 @@ export type ReferenceSummary = {
   max_compared_days: number;
   published_max_mae_c: number | null;
   reference_max_mae_c: number | null;
+  published_max_bias_c?: number | null;
+  reference_max_bias_c?: number | null;
+  published_max_rmse_c?: number | null;
+  reference_max_rmse_c?: number | null;
   min_compared_days: number;
   published_min_mae_c: number | null;
   reference_min_mae_c: number | null;
+  published_min_bias_c?: number | null;
+  reference_min_bias_c?: number | null;
+  published_min_rmse_c?: number | null;
+  reference_min_rmse_c?: number | null;
 };

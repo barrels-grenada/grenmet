@@ -469,6 +469,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${FASTAPI_DB_USER:?FASTAPI_DB_USER required}
       POSTGRES_PASSWORD: ${FASTAPI_DB_PASSWORD:?FASTAPI_DB_PASSWORD required}
+      # The WIS2 publisher reads each station's sending switch in the register (#4261).
+      EREGISTER_DATABASE_URL: ${EREGISTER_DATABASE_URL:?EREGISTER_DATABASE_URL required}
       # Main pool per worker process (docs/env.md connection budget).
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
       DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}

@@ -81,16 +81,32 @@ test("no compose line other than the redirect still names gmsdash.* as a host", 
   assert.deepEqual(hits, []);
 });
 
+/** Every string value in a parsed JSON document that is an https URL, as a URL. */
+function urlsIn(value) {
+  if (typeof value === "string") {
+    return URL.canParse(value) && value.startsWith("https://")
+      ? [new URL(value)]
+      : [];
+  }
+  if (value && typeof value === "object") {
+    return Object.values(value).flatMap(urlsIn);
+  }
+  return [];
+}
+
+/** Hostnames compared exactly: never a substring of the URL text. */
+function hostnamesIn(path) {
+  return new Set(urlsIn(JSON.parse(read(path))).map((url) => url.hostname));
+}
+
 test("staging smoke, the service catalogue and the edge host list use the new host", () => {
-  const smoke = read("scripts/ops/staging-smoke.checks.json");
-  assert.ok(smoke.includes("https://gmspro.staging.barrels.gd/api/health"));
-  assert.ok(!smoke.includes("gmsdash.staging.barrels.gd"));
-  const catalogue = read("packages/ui/src/lib/service-catalogue.json");
-  assert.ok(catalogue.includes('"origin": "https://gmspro.barrels.gd"'));
-  assert.ok(
-    catalogue.includes('"origin": "https://gmspro.staging.barrels.gd"')
-  );
-  assert.ok(!catalogue.includes("gmsdash.barrels.gd"));
+  const smoke = hostnamesIn("scripts/ops/staging-smoke.checks.json");
+  assert.ok(smoke.has("gmspro.staging.barrels.gd"));
+  assert.ok(!smoke.has("gmsdash.staging.barrels.gd"));
+  const catalogue = hostnamesIn("packages/ui/src/lib/service-catalogue.json");
+  assert.ok(catalogue.has("gmspro.barrels.gd"));
+  assert.ok(catalogue.has("gmspro.staging.barrels.gd"));
+  assert.ok(!catalogue.has("gmsdash.barrels.gd"));
   assert.match(
     read("scripts/production/cloudflare_rulesets.py"),
     PUBLIC_HOSTS_LINE

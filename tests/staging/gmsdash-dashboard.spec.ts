@@ -12,7 +12,7 @@ import {
  * changed.
  */
 
-const DASHBOARD_HEADING = /^gms dashboard$/iu;
+const DASHBOARD_HEADING = /^gms pro$/iu;
 const ORGANISATIONS_HEADING = /^your organisations$/iu;
 const RAW_GUIDANCE_NOTE = /raw model guidance/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
@@ -35,7 +35,7 @@ test.describe("GMS Pro home", {
     }
     test.skip(
       !account,
-      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set"
+      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set (#4343, review by 2027-01-31)"
     );
     if (!account) return;
     const errors = watchPageErrors(page);

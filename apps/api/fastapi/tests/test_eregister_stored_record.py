@@ -9,8 +9,9 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from src.eregister import derive, encode, rules
+from src.eregister import derive, rules
 from src.eregister.config import Wis2boxConfig
+from src.eregister.encoders import encode
 from src.eregister.schemas import StationSettingsUpdate
 
 from .test_eregister_validation import PAPER_ROW

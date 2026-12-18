@@ -16,8 +16,9 @@ from alembic import command
 from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
-from src.eregister import encode, rules
+from src.eregister import rules
 from src.eregister.dependencies import get_public_session, get_session
+from src.eregister.encoders import encode
 from src.eregister.schemas import SynopWorkbook
 from src.main import app
 from tests.factories import make_user

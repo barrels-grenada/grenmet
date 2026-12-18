@@ -23,6 +23,12 @@ export default async function WmoDeliveriesPage() {
       >
         Back to the register
       </Link>
+      <Link
+        className="ml-4 text-sm underline underline-offset-4"
+        href="/wxproducts/hourly/missing"
+      >
+        Missing hours and recovery
+      </Link>
       <WmoDeliveriesPanel deliveries={deliveries} />
     </div>
   );

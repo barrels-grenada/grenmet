@@ -26,6 +26,7 @@ const ALL_PUBLISH_KEYS = Object.values(PUBLISH_KEYS);
 
 // Feed reads against real Postgres: the where clauses are not checked by the
 // unit tests, which use a fake payload. Trial content lives in an isolated schema.
+// Skipped without a test database: #4344, review by 2027-01-31.
 describe.skipIf(!testDatabaseUrl)("newsletter feed in Postgres", () => {
   let payload: Payload;
   let editor: User;

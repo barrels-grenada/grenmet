@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-17
 
 Canonical port map for the monorepo. **This file is the single source of truth** —
 when a port changes, update it here first, then propagate to the locations listed
@@ -179,17 +179,19 @@ it its own row and remove it from the `unused-planned` router in the same
 change; a host outside the rule's allowlist also joins the allowlist, in both
 environments, before launch.
 
-### Hosted on Cloudflare Pages (production only, no staging)
+### Hosted on Cloudflare Pages (production and staging)
 
 Static sites (ADR-0036 amendment, 2026-10-27). The homepage, Elections and Babydoll moved from Vercel on 15 and 16 November 2026. Each host needs its own DNS
 record pointing at Pages, overriding the DigitalOcean wildcard.
 
-| Site | Production |
-| --- | --- |
-| Barrels company homepage (`apps/web/barrels`) | `barrels.gd` (`www.barrels.gd` redirects with a 301 through a Cloudflare Redirect Rule since 30 Nov 2026; `docs/deployment.md`, "www.barrels.gd redirect") |
-| elections (`apps/web/elections`, dev port 3007) | `elections.barrels.gd` |
-| babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project |
-| commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` |
+Owner decision, 18 Dec 2026 (#4360): every site has a staging host. Staging projects use the production branch `staging`, have branch previews off, and sit behind Cloudflare Access.
+
+| Site | Production | Staging (Pages project) |
+| --- | --- | --- |
+| Barrels company homepage (`apps/web/barrels`) | `barrels.gd` (`www.barrels.gd` redirects with a 301 through a Cloudflare Redirect Rule since 30 Nov 2026; `docs/deployment.md`, "www.barrels.gd redirect") | `barrels.staging.barrels.gd` (`barrels-site-staging`) |
+| elections (`apps/web/elections`, dev port 3007) | `elections.barrels.gd` | `elections.staging.barrels.gd` (`elections-site-staging`) |
+| babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project | none |
+| commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` | `commit.staging.barrels.gd` (`commit-site-staging`) |
 
 The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md` (`scan.staging.barrels.gd` also answered 200 on 30 Nov 2026). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are on Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`; live on 9 Dec 2026). Janitor (`apps/pwa/janitor`, dev port 3061; `barrels-janitor`, `barrels-janitor-staging`) is set up the same way and is live on both environments (staging 11 Dec 2026, production 15 Dec 2026). Settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 
@@ -343,6 +345,33 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 SURFACE originally shipped on 8080 and 5432; both were remapped to coexist with
 Adminer and grenmet-postgres.
 
+### Reserved on marcus100 (SURFACE and wis2box stacks)
+
+The always-on home server marcus100 (`docs/operations/weather-marcus100.md`) runs
+the SURFACE and wis2box Compose stacks next to the agent worktrees and their
+test databases. These host ports are published on `127.0.0.1` there (from
+`docker ps`, 17 Dec 2026) and are **reserved**: nothing else in this repository
+starts a dev server, container or test database on them. The tunnel names in
+"Planned host changes and new hosts" connect to the first four.
+
+| Port | Bound by | Stack |
+| --- | --- | --- |
+| 8081 | nginx, `surface-marcus100-nginx-1` (container port 80) | SURFACE web |
+| 8082 | `wis2box-marcus100-web-proxy-1` (container port 80) | wis2box web proxy |
+| 8083 | `wis2box-marcus100-web-proxy-1` (container port 81) | wis2box web proxy: second listener |
+| 9000 | `wis2box-marcus100-minio-1` | wis2box S3 (`wis2box-incoming`) |
+| 3100 | `wis2box-marcus100-grafana-1` (container port 3000) | wis2box monitoring |
+
+All other ports of those stacks (Postgres, Redis, Elasticsearch, Prometheus,
+MQTT and so on) stay on the Compose networks and are not published. The table
+under "Vendored ops apps" describes the older layout on a developer machine;
+on marcus100 this section is the record. The disposable API test database
+(`scripts/agents/test-db.sh`, `127.0.0.1:5433`) is ours and is the only thing
+that uses 5433 there: SURFACE's database is not published on marcus100. Before
+adding a host port for a new dev service, run
+`docker ps --format '{{.Names}} {{.Ports}}'` and `ss -ltn` and pick one outside
+this list.
+
 ### Vendored exceptions inside Barrels ranges
 
 Vendored software keeps its own ports. A vendored port that falls inside a
@@ -352,6 +381,8 @@ Barrels range must be listed here, or `check-ports.mjs` fails.
 | --- | --- | --- |
 | 8001 | wis2box mqtt metrics collector | `8000–8019` (Barrels Python services) |
 | 8081 | SURFACE web (nginx) | `8080–8099` (ops tools) |
+| 8082 | wis2box web proxy (marcus100) | `8080–8099` (ops tools) |
+| 8083 | wis2box web proxy, second listener (marcus100) | `8080–8099` (ops tools) |
 | 8022 | wis2box minio sftp | `8020–8079` (free) |
 
 ## Where each web-app port lives

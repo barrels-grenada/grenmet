@@ -19,7 +19,7 @@ Idempotent: a clean name is left alone. Downgrade does nothing: the invisible
 characters were never wanted.
 
 Revision ID: cleanusernamecf20270104
-Revises: attendancekeysplits20270103
+Revises: aviationmetsettings20261225
 """
 
 import sqlalchemy as sa
@@ -27,7 +27,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "cleanusernamecf20270104"
-down_revision = "attendancekeysplits20270103"
+down_revision = "aviationmetsettings20261225"
 branch_labels = None
 depends_on = None
 

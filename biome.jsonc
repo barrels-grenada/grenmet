@@ -247,15 +247,12 @@
     {
       // "content-collections" is a tsconfig path to generated code, not a
       // package; runtime-role loads pg from gaa-admin's manifest on purpose.
-      // Keep this list to the files that do that so real undeclared imports
-      // still fail.
+      // The globs cover only the apps that have a content-collections alias
+      // (docs, mbia, signal), so real undeclared imports elsewhere still fail.
       "includes": [
-        "apps/web/docs/src/app/layout.tsx",
-        "apps/web/docs/src/app/*/page.tsx",
-        "apps/web/docs/src/app/sitemap.ts",
-        "apps/web/mbia/src/app/*/*/page.tsx",
-        "apps/web/mbia/src/lib/content.ts",
-        "apps/web/signal/src/lib/content.ts",
+        "apps/web/docs/src/**",
+        "apps/web/mbia/src/**",
+        "apps/web/signal/src/**",
         "scripts/production/runtime-role.integration.test.mjs"
       ],
       "linter": {

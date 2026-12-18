@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   sends: vi.fn(),
   list: vi.fn(),
   settings: vi.fn(),
+  putSending: vi.fn(),
   validate: vi.fn(),
 }));
 
@@ -34,6 +35,7 @@ vi.mock("@barrelsgd/api-client", () => ({
   eregisterCorrectRegisterObservation: mocks.correct,
   eregisterGetStationSettings: mocks.settings,
   eregisterPutStationSettings: vi.fn(),
+  eregisterPutStationSending: mocks.putSending,
   useAuthGetEffectiveAccess: () => mocks.access(),
 }));
 vi.mock("@barrelsgd/auth", () => ({
@@ -176,6 +178,108 @@ it("shows no pending note for 78958, whose amounts are all set", async () => {
     expect(screen.getByText("No saved observations yet")).toBeTruthy()
   );
   expect(screen.queryByTestId("pending-settings-note")).toBeNull();
+});
+
+it("warns when the station's sending switch is off (#4263)", async () => {
+  mocks.list.mockResolvedValue({
+    data: { observations: [] },
+    error: undefined,
+  });
+  mocks.settings.mockResolvedValue({
+    data: {
+      pending: [],
+      qfe_offset_hpa: 0.3,
+      qnh_offset_hpa: 0.1,
+      sea_level_offset_hpa: 1,
+      sends_enabled: false,
+      station_id: "78958",
+      total_correction_hpa: 0,
+    },
+  });
+  render(<ERegister />);
+
+  const banner = await screen.findByTestId("sends-off-banner");
+  expect(banner.getAttribute("role")).toBe("alert");
+  expect(banner.textContent).toContain("Sending is switched off");
+});
+
+it("shows the sending switch only to an account with the sending key", async () => {
+  mocks.list.mockResolvedValue({
+    data: { observations: [] },
+    error: undefined,
+  });
+  mocks.access.mockReturnValue({
+    data: {
+      is_superuser: false,
+      permission_keys: ["eregister.observe", "eregister.stations.manage"],
+    },
+  });
+  const { unmount } = render(<ERegister />);
+  await waitFor(() =>
+    expect(screen.getByText("No saved observations yet")).toBeTruthy()
+  );
+  expect(screen.queryByTestId("sending-state")).toBeNull();
+  unmount();
+
+  mocks.access.mockReturnValue({
+    data: {
+      is_superuser: false,
+      permission_keys: ["eregister.observe", "eregister.stations.sending"],
+    },
+  });
+  render(<ERegister />);
+  expect(await screen.findByTestId("sending-state")).toBeTruthy();
+});
+
+it("turns sending off through the generated client after the confirm dialog", async () => {
+  mocks.list.mockResolvedValue({
+    data: { observations: [] },
+    error: undefined,
+  });
+  mocks.putSending.mockResolvedValue({
+    data: { sends_enabled: false, station_id: "78958", pending: [] },
+  });
+  render(<ERegister />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Turn sending off" })
+  );
+  expect(mocks.putSending).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
+
+  await waitFor(() =>
+    expect(mocks.putSending).toHaveBeenCalledWith({
+      body: { enabled: false },
+      path: { station_id: "78958" },
+      throwOnError: false,
+    })
+  );
+  expect(await screen.findByTestId("sends-off-banner")).toBeTruthy();
+});
+
+it("shows no sending warning while the switch is on", async () => {
+  mocks.list.mockResolvedValue({
+    data: { observations: [] },
+    error: undefined,
+  });
+  mocks.settings.mockResolvedValue({
+    data: {
+      pending: [],
+      qfe_offset_hpa: 0.3,
+      qnh_offset_hpa: 0.1,
+      sea_level_offset_hpa: 1,
+      sends_enabled: true,
+      station_id: "78958",
+      total_correction_hpa: 0,
+    },
+  });
+  render(<ERegister />);
+
+  await waitFor(() => expect(mocks.settings).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(screen.getByText("No saved observations yet")).toBeTruthy()
+  );
+  expect(screen.queryByTestId("sends-off-banner")).toBeNull();
 });
 
 it("sends the observation time with the check and drops the checked METAR when a value changes", async () => {

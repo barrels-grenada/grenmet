@@ -1671,7 +1671,7 @@ def _snapshot_from_xml(
 async def list_feeds(
     *, session: AsyncSession, current_user: User
 ) -> list[CapFeedImport]:
-    require_permission(current_user=current_user, permission_key="cap.feed.manage")
+    require_permission(current_user=current_user, permission_key="cap.feed.read")
     result = await session.execute(
         select(CapFeedImport).order_by(CapFeedImport.created_at.desc()).limit(100)
     )

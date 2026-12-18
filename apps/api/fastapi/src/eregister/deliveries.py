@@ -11,6 +11,10 @@ for Tx/Tn and rainfall, a different rule. A report is on time when it was sent w
 its observation hour (an assumption: no WMO or owner deadline is recorded in the
 repository), late when sent after that, missing when nothing was sent by then. An
 hour whose deadline has not passed yet is pending and is not expected yet.
+
+An hour with no sent record that falls in a period when the station's sending switch
+was off (#4261) is ``sending_off``: record only by design, so it is neither missing
+nor expected (#4288). The periods come from the audit entries of the switch.
 """
 
 from collections.abc import Iterable
@@ -19,6 +23,8 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.audit.models import AuditEntry
 
 from .models import STATUS_SENT, TARGET_WIS2, ERegisterSend
 
@@ -35,6 +41,11 @@ class DayFigures:
     on_time: int
     late: int
     missing: int
+    sending_off: int = 0
+
+
+# (switched off at, switched on again at or None while still off), both aware UTC.
+OffPeriod = tuple[datetime, datetime | None]
 
 
 def _utc(moment: datetime) -> datetime:
@@ -65,6 +76,7 @@ def summarise(
     *,
     now: datetime,
     days: int = DEFAULT_DAYS,
+    off_periods: Iterable[OffPeriod] = (),
 ) -> list[DayFigures]:
     """Per UTC day, oldest first, ending with the day of ``now``.
 
@@ -72,7 +84,11 @@ def summarise(
     """
     now = now.astimezone(UTC)
     return summarise_range(
-        rows, now=now, first=now.date() - timedelta(days=days - 1), last=now.date()
+        rows,
+        now=now,
+        first=now.date() - timedelta(days=days - 1),
+        last=now.date(),
+        off_periods=off_periods,
     )
 
 
@@ -82,16 +98,18 @@ def summarise_range(
     now: datetime,
     first: date,
     last: date,
+    off_periods: Iterable[OffPeriod] = (),
 ) -> list[DayFigures]:
     """Per UTC day from ``first`` to ``last`` inclusive, oldest first."""
     now = now.astimezone(UTC)
+    periods = [(_utc(off), None if on is None else _utc(on)) for off, on in off_periods]
     sent = _sent_at_by_hour(rows)
     grace = timedelta(minutes=ON_TIME_MINUTES)
     result: list[DayFigures] = []
     for offset in range((last - first).days + 1):
         day = first + timedelta(days=offset)
         start = datetime.combine(day, time(0), tzinfo=UTC)
-        on_time = late = missing = 0
+        on_time = late = missing = sending_off = 0
         for hour in EXPECTED_HOURS_UTC:
             valid = start + timedelta(hours=hour)
             when = sent.get(valid)
@@ -101,7 +119,13 @@ def summarise_range(
                 else:
                     late += 1
             elif valid + grace <= now:
-                missing += 1
+                if any(
+                    off <= valid + grace and (on is None or valid < on)
+                    for off, on in periods
+                ):
+                    sending_off += 1
+                else:
+                    missing += 1
         result.append(
             DayFigures(
                 day=day,
@@ -109,6 +133,7 @@ def summarise_range(
                 on_time=on_time,
                 late=late,
                 missing=missing,
+                sending_off=sending_off,
             )
         )
     return result
@@ -135,6 +160,36 @@ async def sent_rows(
     return [(observed, sent) for observed, sent in result.all() if sent is not None]
 
 
+async def off_periods(
+    session: AsyncSession, *, station_id: str, until: datetime
+) -> list[OffPeriod]:
+    """When the station's sending switch was off, from its audit entries."""
+    rows = await session.scalars(
+        select(AuditEntry)
+        .where(
+            AuditEntry.entity_type == "eregister_station_settings",
+            AuditEntry.entity_id == station_id,
+            AuditEntry.created_at <= until.astimezone(UTC).replace(tzinfo=None),
+        )
+        .order_by(AuditEntry.created_at, AuditEntry.id)
+    )
+    periods: list[OffPeriod] = []
+    off_at: datetime | None = None
+    for entry in rows:
+        for change in entry.changes:
+            if change.get("field") != "sends_enabled":
+                continue
+            when = _utc(entry.created_at)
+            if change.get("new") is False and off_at is None:
+                off_at = when
+            elif change.get("new") is True and off_at is not None:
+                periods.append((off_at, when))
+                off_at = None
+    if off_at is not None:
+        periods.append((off_at, None))
+    return periods
+
+
 async def daily_figures(
     session: AsyncSession,
     *,
@@ -145,4 +200,5 @@ async def daily_figures(
     now = now.astimezone(UTC)
     first = now.date() - timedelta(days=days - 1)
     rows = await sent_rows(session, station_id=station_id, first=first, last=now.date())
-    return summarise(rows, now=now, days=days)
+    periods = await off_periods(session, station_id=station_id, until=now)
+    return summarise(rows, now=now, days=days, off_periods=periods)

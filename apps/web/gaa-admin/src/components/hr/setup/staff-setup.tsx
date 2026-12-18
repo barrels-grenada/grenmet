@@ -90,6 +90,7 @@ function StaffEditor({
           <AddStaffForm
             defaultGradeId={staff.grade_id}
             email={staff.email}
+            expectedUserId={staff.user_id}
             grades={grades}
             onDone={(result) => {
               onAdded(result.message);

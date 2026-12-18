@@ -16,13 +16,10 @@
     "notifications <-> subscriptions"
   ],
   "product imports another product": [
-    "cap/escalation.py -> wxproducts",
-    "cap/router.py -> wxproducts",
     "nhc/importer.py -> wxwatch",
     "nhc/router.py -> wxproducts",
     "nhc/router.py -> wxwatch",
     "nhc/worker.py -> wxwatch",
-    "wxproducts/advisories.py -> cap",
     "wxproducts/forecast_pdf.py -> nhc",
     "wxproducts/guidance.py -> nhc",
     "wxproducts/guidance.py -> wxwatch",

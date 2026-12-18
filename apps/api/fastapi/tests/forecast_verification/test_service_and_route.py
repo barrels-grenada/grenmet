@@ -1,0 +1,283 @@
+"""Nightly scoring and the organisation read route (#4102)."""
+
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from uuid import uuid4
+
+import httpx
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import verification_sources
+from src.auth.models import User
+from src.forecast_verification import jobs, service
+from src.forecast_verification.models import DailyScore
+from src.organisations.models import MembershipRole, PlatformOrganisation
+from src.verification_sources import ForecastDay, ObservedDay
+from tests.factories import make_user
+from tests.organisations.support import headers_for, make_org
+
+pytestmark = pytest.mark.asyncio
+
+URL = "/api/v1/forecast-verification/org/mbia"
+TODAY = date(2026, 12, 15)
+PRODUCT = uuid4()
+
+
+def _forecast(
+    day: date, max_c: str, min_c: str, rain: bool | None, revision: int = 1
+) -> ForecastDay:
+    return ForecastDay(
+        day=day,
+        product_id=str(PRODUCT),
+        revision=revision,
+        published_at=datetime(day.year, day.month, day.day, tzinfo=UTC)
+        - timedelta(hours=3),
+        max_c=Decimal(max_c),
+        min_c=Decimal(min_c),
+        rain_expected=rain,
+    )
+
+
+class Sources:
+    """Stand-in sources, the way wxproducts and eRegister register theirs."""
+
+    def __init__(self) -> None:
+        self.forecasts: list[ForecastDay] = []
+        self.observed: list[ObservedDay] = []
+        self.asked: list[tuple[str, date, date]] = []
+
+    async def forecast_days(self, first: date, last: date) -> list[ForecastDay]:
+        self.asked.append(("forecast", first, last))
+        return [f for f in self.forecasts if first <= f.day <= last]
+
+    async def observed_days(
+        self, station: str, first: date, last: date
+    ) -> list[ObservedDay]:
+        self.asked.append((station, first, last))
+        return [o for o in self.observed if first <= o.day <= last]
+
+
+@pytest.fixture
+def sources(monkeypatch: pytest.MonkeyPatch) -> Sources:
+    fake = Sources()
+    monkeypatch.setattr(verification_sources, "_forecasts", fake.forecast_days)
+    monkeypatch.setattr(verification_sources, "_observations", fake.observed_days)
+    return fake
+
+
+def _obs(
+    day: date, max_c: str | None, min_c: str | None, rain: str | None
+) -> ObservedDay:
+    return ObservedDay(
+        day=day,
+        max_c=None if max_c is None else Decimal(max_c),
+        min_c=None if min_c is None else Decimal(min_c),
+        rain_mm=None if rain is None else Decimal(rain),
+    )
+
+
+async def _stored(db: AsyncSession) -> dict[date, DailyScore]:
+    rows = (await db.execute(select(DailyScore))).scalars().all()
+    return {row.day: row for row in rows}
+
+
+async def test_scoring_stores_errors_and_leaves_unobserved_days_open(
+    db_async: AsyncSession, sources: Sources
+) -> None:
+    d1, d2, d3 = (TODAY - timedelta(days=n) for n in (1, 2, 3))
+    sources.forecasts = [
+        _forecast(d1, "31", "24", True),
+        _forecast(d2, "30", "25", False),
+        _forecast(d3, "31", "24", True),
+    ]
+    sources.observed = [
+        _obs(d1, "30.5", "24.9", "0"),  # rain called, none fell: false alarm
+        _obs(d2, "30", None, "3.0"),  # rain missed; no minimum recorded
+    ]  # d3: nothing approved yet
+    written = await service.score_recent(db_async, today=TODAY)
+    await db_async.commit()
+    assert written == 3
+    # Today is left out, the week before it is read.
+    assert ("78958", TODAY - timedelta(days=7), TODAY - timedelta(days=1)) in (
+        sources.asked
+    )
+    stored = await _stored(db_async)
+    assert stored[d1].max_abs_error_c == Decimal("0.5")
+    assert stored[d1].min_abs_error_c == Decimal("0.9")
+    assert stored[d1].rain_outcome == "false_alarm"
+    assert stored[d2].max_abs_error_c == Decimal("0.0")
+    assert stored[d2].min_abs_error_c is None
+    assert stored[d2].rain_outcome == "miss"
+    # A day with no approved observation is stored unscored, never as zero error.
+    assert stored[d3].observed_max_c is None
+    assert stored[d3].max_abs_error_c is None
+    assert stored[d3].rain_outcome is None
+
+
+async def test_a_rerun_fills_in_a_late_approval_and_adds_no_rows(
+    db_async: AsyncSession, sources: Sources
+) -> None:
+    day = TODAY - timedelta(days=1)
+    sources.forecasts = [_forecast(day, "31", "24", True)]
+    await service.score_recent(db_async, today=TODAY)
+    await db_async.commit()
+    assert (await _stored(db_async))[day].max_abs_error_c is None
+    sources.observed = [_obs(day, "29", "23", "5")]
+    await service.score_recent(db_async, today=TODAY)
+    await db_async.commit()
+    stored = await _stored(db_async)
+    assert len(stored) == 1
+    assert stored[day].max_abs_error_c == Decimal("2.0")
+    assert stored[day].rain_outcome == "hit"
+
+
+async def test_no_registered_source_writes_nothing(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(verification_sources, "_forecasts", None)
+    assert await service.score_recent(db_async, today=TODAY) == 0
+    assert await _stored(db_async) == {}
+
+
+async def test_the_job_scores_through_the_session_factory(
+    db_async: AsyncSession, sources: Sources
+) -> None:
+    yesterday = service.grenada_today() - timedelta(days=1)
+    sources.forecasts = [_forecast(yesterday, "31", "24", False)]
+    sources.observed = [_obs(yesterday, "31", "24", "0")]
+    assert await jobs.score_forecasts({}) == 1
+    db_async.expire_all()
+    assert (await _stored(db_async))[yesterday].rain_outcome == "correct_negative"
+
+
+async def _org(
+    db: AsyncSession, *, apps: tuple[str, ...] = ("gaa-admin",)
+) -> tuple[PlatformOrganisation, User, User]:
+    owner = await make_user(db)
+    member = await make_user(db)
+    org = await make_org(
+        db,
+        f"Met {uuid4().hex[:6]}",
+        members=((owner, MembershipRole.OWNER), (member, MembershipRole.MEMBER)),
+        apps=apps,
+    )
+    return org, owner, member
+
+
+@pytest.fixture
+def today(monkeypatch: pytest.MonkeyPatch) -> date:
+    monkeypatch.setattr(service, "grenada_today", lambda: TODAY)
+    return TODAY
+
+
+async def _seed(db: AsyncSession, sources: Sources) -> list[date]:
+    days = [TODAY - timedelta(days=n) for n in (1, 2, 3, 4)]
+    sources.forecasts = [
+        _forecast(days[0], "31", "24", True),  # hit
+        _forecast(days[1], "31", "24", True),  # false alarm
+        _forecast(days[2], "31", "24", False),  # miss
+        _forecast(days[3], "31", "24", False),  # not yet approved
+    ]
+    sources.observed = [
+        _obs(days[0], "30", "24", "2"),
+        _obs(days[1], "32", "26", "0"),
+        _obs(days[2], "31", None, "1"),
+    ]
+    await service.score_recent(db, today=TODAY)
+    await db.commit()
+    return days
+
+
+@pytest.mark.usefixtures("today")
+async def test_the_route_returns_days_and_a_summary(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    sources: Sources,
+) -> None:
+    days = await _seed(db_async, sources)
+    org, owner, _ = await _org(db_async)
+    response = await async_client.get(URL, headers=headers_for(owner, org.id))
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["station_id"] == "78958"
+    assert "national" in body["basis"]
+    assert (body["start"], body["end"]) == (
+        (TODAY - timedelta(days=30)).isoformat(),
+        (TODAY - timedelta(days=1)).isoformat(),
+    )
+    assert [d["day"] for d in body["days"]] == [d.isoformat() for d in days]
+    first = body["days"][0]
+    assert first["rain_outcome"] == "hit"
+    assert first["max_abs_error_c"] == 1.0
+    assert body["days"][3]["rain_outcome"] is None
+    summary = body["summary"]
+    assert summary["days_with_forecast"] == 4
+    assert summary["max_scored_days"] == 3
+    assert summary["max_mae_c"] == pytest.approx(0.667)
+    assert summary["min_scored_days"] == 2
+    assert summary["min_mae_c"] == pytest.approx(1.0)
+    assert (summary["hits"], summary["misses"], summary["false_alarms"]) == (1, 1, 1)
+    assert summary["correct_negatives"] == 0
+    assert summary["hit_rate"] == 0.5
+    assert summary["false_alarm_ratio"] == 0.5
+    assert summary["csi"] == pytest.approx(0.333)
+
+
+@pytest.mark.usefixtures("today")
+async def test_the_window_limits_the_days(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    sources: Sources,
+) -> None:
+    await _seed(db_async, sources)
+    org, owner, _ = await _org(db_async)
+    headers = headers_for(owner, org.id)
+    short = await async_client.get(URL, params={"days": 2}, headers=headers)
+    assert [d["day"] for d in short.json()["days"]] == [
+        (TODAY - timedelta(days=1)).isoformat(),
+        (TODAY - timedelta(days=2)).isoformat(),
+    ]
+    assert short.json()["summary"]["hits"] == 1
+    for bad in (0, service.MAX_DAYS + 1):
+        refused = await async_client.get(URL, params={"days": bad}, headers=headers)
+        assert refused.status_code == 422
+
+
+@pytest.mark.usefixtures("today")
+async def test_an_empty_window_has_null_rates(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    org, owner, _ = await _org(db_async)
+    response = await async_client.get(URL, headers=headers_for(owner, org.id))
+    assert response.status_code == 200, response.text
+    summary = response.json()["summary"]
+    assert response.json()["days"] == []
+    assert summary["days_with_forecast"] == 0
+    assert summary["max_mae_c"] is None
+    assert summary["hit_rate"] is None
+    assert summary["false_alarm_ratio"] is None
+    assert summary["csi"] is None
+
+
+@pytest.mark.usefixtures("today")
+async def test_access_needs_the_entitlement_and_the_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    org, owner, member = await _org(db_async)
+    # A plain member holds no verification key.
+    assert (
+        await async_client.get(URL, headers=headers_for(member, org.id))
+    ).status_code == 403
+    # An organisation without the gaa-admin entitlement is refused, owner or not.
+    bare, bare_owner, _ = await _org(db_async, apps=())
+    assert (
+        await async_client.get(URL, headers=headers_for(bare_owner, bare.id))
+    ).status_code == 403
+    # No sign-in.
+    assert (await async_client.get(URL)).status_code == 401
+    # Barrels staff are not a bypass.
+    assert (
+        await async_client.get(URL, headers=headers_for(owner, bare.id))
+    ).status_code in {403, 404}

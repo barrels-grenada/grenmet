@@ -84,7 +84,9 @@ async def _scoped_manager(
     user = await make_user(db)
     if employed:
         await make_employee(db, user=user, department_id=dept)
-    manage, _ = await make_role_with_permission(db, "roster.manage")
+    manage, _ = await make_role_with_permission(
+        db, "roster.manage", "attendance.terminals.manage"
+    )
     await assign_role(
         db,
         user=user,

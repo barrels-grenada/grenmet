@@ -65,7 +65,7 @@ export function modelsCreateAccessRequestMutationOptions<TContext = unknown>(
 /**
  * `POST /api/v1/models/access-requests`
  * @description Admins and owners of the organisation named in `X-Barrels-Organisation`. Staff with `gmsdash.access.review` decide the request.
- * @summary Ask GMS to enable the GMS Dashboard for the organisation
+ * @summary Ask GMS to enable GMS Pro for the organisation
  */
 export function useModelsCreateAccessRequest<TContext>(
   options: {

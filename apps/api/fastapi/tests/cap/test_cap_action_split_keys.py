@@ -19,7 +19,12 @@ from src.cap.schemas import (
     CapReviewRecord,
     CapWebhookUpdate,
 )
-from src.cap.service import delete_feed, import_alert, record_review
+from src.cap.service import (
+    delete_feed,
+    import_alert,
+    list_feeds,
+    record_review,
+)
 from src.exceptions import AppException
 from tests.factories import assign_role, make_role_with_permission, make_user
 
@@ -41,6 +46,8 @@ SPLITS = {
     "cap.integrations.read": ("cap.integrations.manage", {"cap-admin"}),
     "cap.webhooks.manage": ("cap.integrations.manage", {"cap-admin"}),
     "cap.feed.delete": ("cap.feed.manage", {"cap-admin"}),
+    "cap.settings.read": ("cap.settings.manage", {"cap-admin"}),
+    "cap.feed.read": ("cap.feed.manage", {"cap-admin"}),
 }
 
 
@@ -106,6 +113,10 @@ async def _call(action: str, db: AsyncSession, user: Any) -> object:
         "cap.feed.delete": lambda: delete_feed(
             session=db, current_user=user, feed_id=missing
         ),
+        "cap.settings.read": lambda: admin_lists.read_settings(
+            session=db, current_user=user
+        ),
+        "cap.feed.read": lambda: list_feeds(session=db, current_user=user),
     }
     return await calls[action]()
 
@@ -119,6 +130,8 @@ async def _call(action: str, db: AsyncSession, user: Any) -> object:
         "cap.integrations.read",
         "cap.webhooks.manage",
         "cap.feed.delete",
+        "cap.settings.read",
+        "cap.feed.read",
     ],
 )
 async def test_the_old_key_alone_is_refused_and_the_new_key_alone_passes(

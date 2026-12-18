@@ -91,12 +91,16 @@ _CAP_SWITCH = _switch("an integration is active or paused by a CAP administrator
 
 #: ``<models file>:<Model>.<column>`` -> the decision for that column.
 INVENTORY: dict[str, Decision] = {
+    "src/monitoring/models.py:UptimeCheck.status": _attribute(
+        "the HTTP status code a probe received, not a lifecycle state"
+    ),
     "src/almanac/models.py:TidePrediction.status": _attribute(
         "the source agency's label for a tide prediction"
     ),
     "src/aviationmet/models.py:AviationWarning.status": _table(
         "src/aviationmet/transitions.py"
     ),
+    "src/aviationmet/models.py:Taf.status": _table("src/aviationmet/transitions.py"),
     "src/billing/models.py:Invoice.status": _table("src/billing/transitions.py"),
     "src/billing/models.py:AppSubscription.status": _table(
         "src/billing/app_subscription_transitions.py"
@@ -273,6 +277,7 @@ STATUS_WRITERS: dict[str, str] = {
     "src/content_distribution/service.py": "delivery lifecycle (IN_PLACE)",
     "src/eregister/cl1_import.py": "an import report object, not a stored row",
     "src/eregister/daily_import.py": "an import report object, not a stored row",
+    "src/eregister/encoders/iwxxm_taf.py": "the TAF status of a parsed message (NORMAL, AMENDMENT), not a stored row",
     "src/eregister/publisher.py": "send lifecycle (IN_PLACE)",
     "src/eregister/sends.py": "send lifecycle (IN_PLACE)",
     "src/events/service/moderation.py": "report and suggestion labels (SWITCH)",
@@ -290,7 +295,7 @@ STATUS_WRITERS: dict[str, str] = {
     "src/ticketing/e2e_seed.py": "journey test seed: resets one fixture row, not a lifecycle",
     "src/transport/timetable/service.py": "trip confirmation (ATTRIBUTE)",
     "src/webhooks_out/service.py": "endpoint status (SWITCH)",
-    "src/wxproducts/aviation_rules.py": "a parser's position in a message, not stored",
+    "src/aviation_reports/aviation_rules.py": "a parser's position in a message, not stored",
 }
 
 

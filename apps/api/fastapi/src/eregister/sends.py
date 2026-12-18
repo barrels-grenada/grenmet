@@ -16,6 +16,7 @@ from sqlalchemy import bindparam, func, select, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit import service as audit_service
 from src.auth.models import User
 from src.eregister.exceptions import (
     ObservationNotFoundError,
@@ -27,8 +28,18 @@ from src.notifications.config import notification_settings
 from src.notifications.models import OutboundEmail, OutboundEmailStatus
 from src.utils.datetime import utc_now
 
-from . import bufr, encode, encodings, entries, gate, rules, stations, transitions
+from . import (
+    corrections,
+    encodings,
+    entries,
+    gate,
+    missing_hours,
+    rules,
+    stations,
+    transitions,
+)
 from .config import eregister_settings, wis2box_settings
+from .encoders import bufr, encode
 from .models import (
     STATUS_FAILED,
     STATUS_QUEUED,
@@ -58,10 +69,19 @@ class SendableObservation:
         row: dict[str, Any],
         workbook: SynopWorkbook,
         decoded: SynopDecoded,
+        correction_sequence: int = 0,
     ) -> None:
         self.row = row
         self.workbook = workbook
         self.decoded = decoded
+        # How many earlier rows this one replaces: 0 for an original, 1 for the
+        # first correction (CCA), 2 for the next (CCB).
+        self.correction_sequence = correction_sequence
+
+    @property
+    def correction_indicator(self) -> str | None:
+        """The BBB indicator of a corrected bulletin (CCA, CCB, ...), if any."""
+        return corrections.bbb_indicator(self.correction_sequence)
 
     @property
     def observed_at(self) -> datetime:
@@ -103,7 +123,12 @@ async def load_sendable(
     workbook = encode.workbook_from_body(data["body"] or {})
     _, decoded = rules.validate_synop(workbook, recompute=False)
     await _require_bufr(session, data)
-    return SendableObservation(data, workbook, decoded)
+    sequence = (
+        len(await gate.ancestors(session, observation_id))
+        if data.get("supersedes_id")
+        else 0
+    )
+    return SendableObservation(data, workbook, decoded, sequence)
 
 
 async def _require_bufr(session: AsyncSession, data: dict[str, Any]) -> None:
@@ -151,7 +176,7 @@ async def encode_bufr_now(
         return failed
     return await encodings.run_encoder(
         "BUFR",
-        bufr.record_for_row,
+        encodings.bufr_record_for_row,
         failed,
         body=data["body"] or {},
         station=station,
@@ -210,6 +235,7 @@ def _to_read(row: ERegisterSend) -> ObservationSend:
         queued_at=row.created_at,
         sent_at=row.sent_at,
         is_correction=bool(row.detail.get("correction")),
+        correction_indicator=row.detail.get("correction_indicator"),
     )
 
 
@@ -222,11 +248,13 @@ def email_content(item: SendableObservation, tac: str) -> tuple[str, str]:
     correction = bool(item.row.get("supersedes_id"))
     observed = item.observed_at.astimezone(UTC)
     subject = (
-        f"{'CORRECTION ' if correction else ''}SYNOP {item.station_id} "
-        f"{observed:%d %b %Y %H%M}Z"
+        f"{corrections.COR_MODIFIER + ' ' if correction else ''}SYNOP "
+        f"{item.station_id} {observed:%d %b %Y %H%M}Z"
     )
-    # CCA marks a corrected report in the bulletin header (WMO-No. 386).
-    tac = f"CCA\n{tac}" if correction else tac
+    # The BBB indicator (CCA, CCB, ...) marks a corrected report in the bulletin
+    # heading (WMO-No. 386).
+    indicator = item.correction_indicator if correction else None
+    tac = f"{indicator}\n{tac}" if indicator else tac
     decoded = item.decoded
     wind = (
         "-"
@@ -270,11 +298,16 @@ def email_content(item: SendableObservation, tac: str) -> tuple[str, str]:
 async def queue_email(
     *,
     session: AsyncSession,
+    register: AsyncSession,
     item: SendableObservation,
     observation_id: UUID,
     user: User,
     resend: bool,
 ) -> ObservationSend:
+    await lock_station_sends(session, item.station_id)
+    if not await stations.sends_enabled(register, item.station_id, lock=True):
+        await _audit_switched_off(session, item, observation_id, user, TARGET_EMAIL)
+        raise SendRefusedByPolicyError(SENDING_OFF_MESSAGE)
     recipients = eregister_settings.recipients
     if not recipients:
         raise AppException("No recipients configured", 409)
@@ -301,6 +334,7 @@ async def queue_email(
         detail={
             "email_ids": [str(mail.id) for mail in outbox],
             "correction": bool(item.row.get("supersedes_id")),
+            "correction_indicator": item.correction_indicator,
         },
         created_by=user.id,
     )
@@ -425,9 +459,15 @@ async def release_held_wis2(
     station_id: str,
     observed_at: datetime,
     original_id: UUID,
+    register: AsyncSession,
 ) -> None:
-    """Let a held file go out again because its correction was rejected."""
+    """Let a held file go out again because its correction was rejected.
+
+    A station that is record only (sending switched off) keeps it: the file is
+    retired and audited instead.
+    """
     await lock_wis2_hour(session, station_id, observed_at)
+    off = not await stations.sends_enabled(register, station_id, lock=True)
     held = await session.scalars(
         select(ERegisterSend)
         .where(
@@ -439,13 +479,158 @@ async def release_held_wis2(
         .with_for_update()
     )
     for row in held:
-        if (row.detail or {}).get("held_for_correction"):
+        if (row.detail or {}).get("held_for_correction") and off:
+            retire_row(session, row, None)
+        elif (row.detail or {}).get("held_for_correction"):
             row.next_retry_at = None
             row.last_error = None
             row.detail = {
                 k: v for k, v in row.detail.items() if k != "held_for_correction"
             }
     await session.commit()
+
+
+SENDING_OFF_MESSAGE = (
+    "Sending is switched off for this station: its observations are recorded "
+    "only, with no WIS2 file or email"
+)
+
+
+async def _audit_switched_off(
+    session: AsyncSession,
+    item: SendableObservation,
+    observation_id: UUID,
+    user: User,
+    target: str,
+) -> None:
+    """Audit a send refused because the station's switch is off (#4228)."""
+    audit_service.set_actor(session, user.id)
+    await audit_service.record_change(
+        session,
+        entity_type="eregister_send_refused",
+        entity_id=str(observation_id),
+        record_type="eregister_send_refused",
+        record_id=str(observation_id),
+        action="refused",
+        changes={
+            "station_id": (None, item.station_id),
+            "target": (None, target),
+            "reason": (None, "sends_enabled is off"),
+        },
+    )
+    await session.commit()
+
+
+async def lock_station_sends(session: AsyncSession, station_id: str) -> None:
+    """Serialise queueing with the switch-off sweep for one station.
+
+    Held to the commit of the send row. ``retire_for_switch_off`` takes it after the
+    switch is committed, so a send that saw the switch on has its row committed
+    before the sweep looks, and a later one sees the switch off.
+    """
+    await session.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtextextended(f"eregister-sends:{station_id}", 0)
+            )
+        )
+    )
+
+
+SWITCHED_OFF_ERROR = (
+    "Sending was switched off for this station before this was delivered"
+)
+
+
+def _stage_retired_audit(
+    session: AsyncSession, row: ERegisterSend, actor_id: UUID | None
+) -> None:
+    audit_service.set_actor(session, actor_id)
+    audit_service.stage_entry(
+        session,
+        entity_type="eregister_send_refused",
+        entity_id=str(row.observation_id),
+        record_type="eregister_send_refused",
+        record_id=str(row.observation_id),
+        organisation_id=None,
+        action="refused",
+        changes=[
+            {"field": "station_id", "old": None, "new": row.station_id},
+            {"field": "target", "old": None, "new": row.target},
+            {"field": "reason", "old": None, "new": "sends_enabled is off"},
+        ],
+    )
+
+
+def retire_row(
+    session: AsyncSession, row: ERegisterSend, actor_id: UUID | None
+) -> None:
+    """Stop one queued send because its station is record only; audited.
+
+    The caller commits and holds the row lock.
+    """
+    row.status = STATUS_FAILED
+    row.next_retry_at = None
+    row.last_error = SWITCHED_OFF_ERROR
+    row.refused_by_policy = True
+    row.detail = {
+        **{k: v for k, v in (row.detail or {}).items() if k != "content"},
+        "refused": True,
+        "policy": True,
+    }
+    _stage_retired_audit(session, row, actor_id)
+
+
+async def _skip_undelivered_mail(session: AsyncSession, row: ERegisterSend) -> None:
+    ids = [UUID(value) for value in (row.detail or {}).get("email_ids", [])]
+    if not ids:
+        return
+    mails = await session.scalars(
+        select(OutboundEmail).where(OutboundEmail.id.in_(ids)).with_for_update()
+    )
+    for mail in mails:
+        waiting = mail.status == OutboundEmailStatus.PENDING.value or (
+            mail.status == OutboundEmailStatus.FAILED.value
+            and mail.next_retry_at is not None
+        )
+        if waiting:
+            mail.status = OutboundEmailStatus.SKIPPED.value
+            mail.last_error = SWITCHED_OFF_ERROR
+            mail.next_retry_at = None
+            mail.html = None
+
+
+async def retire_for_switch_off(
+    session: AsyncSession, *, station_id: str, actor_id: UUID | None
+) -> int:
+    """Retire every undelivered WIS2 file and eRegister email of a station.
+
+    Run after the switch-off is committed in the register. Queued, retrying and
+    held WIS2 rows become failed by policy; the outbox mail of queued email sends
+    is skipped (the worker settles only pending mail). One audit row per send.
+    """
+    await lock_station_sends(session, station_id)
+    rows = await session.scalars(
+        select(ERegisterSend)
+        .where(
+            ERegisterSend.station_id == station_id,
+            ERegisterSend.status == STATUS_QUEUED,
+        )
+        .order_by(ERegisterSend.id)
+        .with_for_update()
+    )
+    retired = 0
+    for row in rows:
+        if row.target == TARGET_EMAIL:
+            # Mail that already left is sent, not refused: settle first.
+            await _settle_email(session, row)
+            if row.status != STATUS_QUEUED:
+                continue
+            await _skip_undelivered_mail(session, row)
+        retire_row(session, row, actor_id)
+        retired += 1
+    await session.commit()
+    return retired
 
 
 async def queue_wis2(
@@ -458,6 +643,10 @@ async def queue_wis2(
     resend: bool,
 ) -> ObservationSend:
     del resend  # WIS2 files are never repeated (ADR-0032)
+    await lock_station_sends(session, item.station_id)
+    if not await stations.sends_enabled(register, item.station_id, lock=True):
+        await _audit_switched_off(session, item, observation_id, user, TARGET_WIS2)
+        raise SendRefusedByPolicyError(SENDING_OFF_MESSAGE)
     reason = wis2_unavailable_reason(item)
     if reason:
         if wis2box_settings.sink is None:
@@ -506,7 +695,15 @@ async def queue_wis2(
             )
         raise
     observed = item.observed_at.astimezone(UTC)
-    row = encode.wis2_row(item.workbook, item.decoded, observed, wis2box_settings)
+    # The correction count is also the BUFR update sequence number, so a corrected
+    # file differs from the original even when its values match.
+    row = encode.wis2_row(
+        item.workbook,
+        item.decoded,
+        observed,
+        wis2box_settings,
+        update_sequence=item.correction_sequence if correction else 0,
+    )
     filename = encode.wis2_filename(wis2box_settings, observed)
     key = f"{wis2box_settings.WIS2BOX_TOPIC_HIERARCHY.strip('/')}/{filename}"
     log = ERegisterSend(
@@ -519,9 +716,11 @@ async def queue_wis2(
             "key": key,
             "filename": filename,
             "content": encode.wis2_csv(row),
-            # The Surface-RA-IV-100 CSV has no correction column (see the
-            # conformance doc), so the flag lives here and in the email only.
+            # The CSV carries the correction count as update_sequence_number
+            # (BUFR Section 1); the COR flag and BBB indicator also live here
+            # and in the email.
             "correction": correction,
+            "correction_indicator": item.correction_indicator if correction else None,
         },
         created_by=user.id,
     )
@@ -604,6 +803,7 @@ async def dispatch_after_acceptance(
     Best effort: a hand-off that is refused (hour owned by the automatic source,
     WIS2 or recipients not configured) never undoes the acceptance. It is recorded
     as a failed send with the reason, so the send history explains why nothing went.
+    An hour older than the 31-day window is never sent to WIS2 (refused by policy).
     """
     # A refused hand-off rolls the session back, which expires the user object; keep
     # the id so the failed-send record and the next hand-off do not touch it.
@@ -613,6 +813,9 @@ async def dispatch_after_acceptance(
         try:
             item = await load_sendable(register, observation_id, require_accepted=True)
             if target == TARGET_WIS2:
+                # An hour past the 31-day window is not published (#4291): skip and
+                # record it, as the recover and publish routes refuse it.
+                missing_hours.require_within_window(item.observed_at)
                 await queue_wis2(
                     session=session,
                     register=register,
@@ -624,6 +827,7 @@ async def dispatch_after_acceptance(
             else:
                 await queue_email(
                     session=session,
+                    register=register,
                     item=item,
                     observation_id=observation_id,
                     user=user,
@@ -646,7 +850,8 @@ async def dispatch_after_acceptance(
                         target,
                         detail,
                         actor_id,
-                        by_policy=isinstance(
+                        by_policy=detail == missing_hours.AGE_REFUSAL
+                        or isinstance(
                             exc, (gate.PublishGateError, SendRefusedByPolicyError)
                         ),
                     )

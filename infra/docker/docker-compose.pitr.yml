@@ -1,0 +1,51 @@
+# Point-in-time recovery overlay (#2195, docs/operations/pitr.md).
+# DISABLED BY DEFAULT: nothing loads this file. docker-compose.deploy.yml, the
+# deploy workflow and scripts/production/core.sh are unchanged, so the running
+# database is not touched until the owner approves the image and an operator adds
+# this file by hand:
+#   docker compose --env-file <env>.env --env-file <runtime secrets file> \
+#     -f docker-compose.deploy.yml -f docker-compose.pitr.yml -p <project> up -d db
+#
+# Never enable this overlay on an older copy of a volume (a restored or swapped
+# one) without a NEW PITR_WALG_GENERATION: it would write into the old archive.
+#
+# Needs PITR_POSTGRES_IMAGE: the reviewed PostgreSQL 18 image plus the WAL-G
+# binary (a new image; proposed in the PR, not built here). Compose refuses to
+# start without it, so the overlay cannot half-apply.
+#
+# Secrets (the R2 key pair of the host token) come from the runtime secrets file
+# the deploy writes, like every other secret; this file names the variables only.
+
+services:
+  db:
+    image: ${PITR_POSTGRES_IMAGE:?Set the reviewed PostgreSQL 18 + WAL-G image (docs/operations/pitr.md)}
+    # Drills and restores must NOT use this overlay: they keep archive_mode off
+    # and use the read-only token (docs/operations/pitr.md).
+    # archive_timeout bounds the loss on a quiet database to 5 minutes.
+    command:
+      - postgres
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=300
+      - -c
+      - archive_command=/opt/grenmet/pitr/walg-archive.sh %p
+    environment:
+      # Base prefix only; pitr-env.sh appends the generation and the cluster's system identifier.
+      PITR_WALG_GENERATION: ${PITR_WALG_GENERATION:?archive generation, g1 first; raise after any restore or volume swap}
+      PITR_WALG_S3_PREFIX: ${PITR_WALG_S3_PREFIX:?s3://<bucket>/<environment>/pitr}
+      AWS_ENDPOINT: ${PITR_R2_ENDPOINT:?https://<account id>.r2.cloudflarestorage.com}
+      AWS_REGION: auto
+      AWS_S3_FORCE_PATH_STYLE: "true"
+      AWS_ACCESS_KEY_ID: ${PITR_R2_ACCESS_KEY_ID:?R2 access key id}
+      AWS_SECRET_ACCESS_KEY: ${PITR_R2_SECRET_ACCESS_KEY:?R2 secret access key}
+      # PUBLIC PGP key only: enough for wal-push and backup-push. The private key
+      # never goes on this host; restores and drills supply it themselves.
+      WALG_PGP_KEY: ${PITR_WALG_PGP_PUBLIC_KEY:?armored public key, newlines as \\n}
+      WALG_COMPRESSION_METHOD: zstd
+      PGUSER: ${POSTGRES_USER}
+      PGDATABASE: ${POSTGRES_DB}
+    volumes:
+      - ${CORE_DB_SCRIPTS_DIR:-../postgres}/pitr/walg-archive.sh:/opt/grenmet/pitr/walg-archive.sh:ro
+      - ${CORE_DB_SCRIPTS_DIR:-../postgres}/pitr/pitr-env.sh:/opt/grenmet/pitr/pitr-env.sh:ro
+      - ${CORE_DB_SCRIPTS_DIR:-../postgres}/pitr/pitr-health.sh:/opt/grenmet/pitr/pitr-health.sh:ro

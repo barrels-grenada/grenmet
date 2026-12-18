@@ -26,7 +26,7 @@ Preserve any additional custom hosts in your own list. CMS uses its own host-onl
 
 These database credentials match the local Compose defaults. Use your configured CMS credentials if overridden. Keep the same secret across restarts to retain sessions. From the devcontainer, use `host.docker.internal` instead of `localhost` for database checks; run the development server on the host.
 
-`cms:setup-db` is idempotent and works with an existing volume. Fresh volumes initialize this database automatically. It never resets existing databases or changes existing role passwords. Sign in through the existing auth app using your FastAPI account. Payload has no local passwords or signup. CMS access is explicitly granted by system administrators in **GAA Admin → Users → Manage → CMS access**. Select an existing Barrels account and save No access, Writer, or Publisher. Employment and department do not determine access.
+`cms:setup-db` is idempotent and works with an existing volume. Fresh volumes initialize this database automatically. It never resets existing databases or changes existing role passwords. Sign in through the existing auth app using your FastAPI account. Payload has no local passwords or signup. CMS access is explicitly granted by system administrators in **GMS Admin → Users → Manage → CMS access**. Select an existing Barrels account and save No access, Writer, or Publisher. Employment and department do not determine access.
 
 - **Writer:** create and edit own unpublished content and submit it for review.
 - **Publisher:** manage and publish all editorial collections, media and homepage settings. Publishing still requires the review step.
@@ -94,4 +94,4 @@ Database integration tests create and remove an isolated randomly named schema i
 
 ### CMS sign-in says access is missing
 
-CMS requires an active account with a usable sign-in method and an explicit Writer/Publisher grant (or superuser status). A verified email satisfies the identity gate. Administrator-approved staff whose email verification is not required may also enter without an operational inbox; this does not mark their email verified. Public accounts still require email verification. In GAA Admin, open Users → Manage roles & access to see the actual blockers or issue an activation link. Never mark an email verified directly in the database.
+CMS requires an active account with a usable sign-in method and an explicit Writer/Publisher grant (or superuser status). A verified email satisfies the identity gate. Administrator-approved staff whose email verification is not required may also enter without an operational inbox; this does not mark their email verified. Public accounts still require email verification. In GMS Admin, open Users → Manage roles & access to see the actual blockers or issue an activation link. Never mark an email verified directly in the database.

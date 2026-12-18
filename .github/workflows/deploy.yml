@@ -157,6 +157,7 @@ jobs:
           FIRST_SUPERUSER: ${{ secrets.FIRST_SUPERUSER }}
           FIRST_SUPERUSER_PASSWORD: ${{ secrets.FIRST_SUPERUSER_PASSWORD }}
           WXWATCH_INGEST_TOKEN: ${{ secrets.WXWATCH_INGEST_TOKEN }}
+          WXWATCH_RECEIVER_TOKEN: ${{ secrets.WXWATCH_RECEIVER_TOKEN }}
           MONITORING_PROBE_TOKEN: ${{ secrets.MONITORING_PROBE_TOKEN }}
           WXWATCH_DB_PASSWORD: ${{ secrets.WXWATCH_DB_PASSWORD }}
           WXPRODUCTS_DB_PASSWORD: ${{ secrets.WXPRODUCTS_DB_PASSWORD }}
@@ -221,9 +222,6 @@ jobs:
           # Live money switch for app subscriptions (ADR-0065 "Going live"). Unset is off;
           # render-env.py refuses true outside production or without an sk_live_ key.
           BILLING_STRIPE_LIVE_ENABLED: ${{ vars.BILLING_STRIPE_LIVE_ENABLED || 'false' }}
-          # CAP desk cutover (docs/deployment.md, "CAP desk cutover"). Unset is off;
-          # render-env.py refuses anything but true or false.
-          CAP_DESK_CUTOVER: ${{ vars.CAP_DESK_CUTOVER || 'false' }}
           BILLING_CHECKOUT_SUCCESS_URL: ${{ secrets.BILLING_CHECKOUT_SUCCESS_URL || vars.BILLING_CHECKOUT_SUCCESS_URL }}
           BILLING_CHECKOUT_CANCEL_URL: ${{ secrets.BILLING_CHECKOUT_CANCEL_URL || vars.BILLING_CHECKOUT_CANCEL_URL }}
           RESEND_WEBHOOK_SECRET: ${{ secrets.RESEND_WEBHOOK_SECRET }}
@@ -253,6 +251,8 @@ jobs:
           WIS2BOX_S3_BUCKET: ${{ vars.WIS2BOX_S3_BUCKET }}
           WIS2BOX_TOPIC_HIERARCHY: ${{ vars.WIS2BOX_TOPIC_HIERARCHY }}
           FLIGHTS_OPENSKY_ENABLED: ${{ vars.FLIGHTS_OPENSKY_ENABLED }}
+          MODELS_GUIDANCE_ENABLED: ${{ vars.MODELS_GUIDANCE_ENABLED }}
+          NASA_POWER_ENABLED: ${{ vars.NASA_POWER_ENABLED }}
           WIS2BOX_S3_ACCESS_KEY_ID: ${{ secrets.WIS2BOX_S3_ACCESS_KEY_ID }}
           WIS2BOX_S3_SECRET_ACCESS_KEY: ${{ secrets.WIS2BOX_S3_SECRET_ACCESS_KEY }}
           OPENSKY_CLIENT_ID: ${{ secrets.OPENSKY_CLIENT_ID }}

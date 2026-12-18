@@ -6,10 +6,17 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
+
+PUBLISHER = "cap"
 
 DOMAIN = Domain(
     name="cap",
+    events=(
+        EventDef("cap.alert_issued", "src.cap.events:AlertEvent"),
+        EventDef("cap.alert_updated", "src.cap.events:AlertEvent"),
+        EventDef("cap.alert_cancelled", "src.cap.events:AlertEvent"),
+    ),
     mounts=(
         Mount("cap.cap", "src.cap.router:router"),
         Mount("cap.public", "src.cap.router:public_router", versioned=False),
@@ -79,12 +86,26 @@ DOMAIN = Domain(
             risk="elevated",
         ),
         PermissionDef("cap.alert.read", "Read CAP alerts"),
+        PermissionDef(
+            "cap.delivery.retry",
+            "Retry a failed delivery channel of a published CAP warning (#907)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "cap.dissemination.record",
+            "Record a channel a CAP warning was disseminated on (#4104)",
+        ),
+        PermissionDef(
+            "cap.postevent.record",
+            "Add a post-event review note to a closed CAP warning (#4104)",
+        ),
         # CAP — administration
         PermissionDef("cap.integrations.manage", "Manage CAP integrations"),
         PermissionDef("cap.integrations.read", "Read the CAP integrations status page"),
         PermissionDef(
             "cap.webhooks.manage", "Register, change and disable CAP webhooks"
         ),
+        PermissionDef("cap.settings.read", "Read CAP sender settings"),
         PermissionDef("cap.settings.manage", "Manage CAP settings"),
         PermissionDef("cap.areas.manage", "Manage the saved CAP predefined areas"),
         PermissionDef(
@@ -92,11 +113,16 @@ DOMAIN = Domain(
             "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval needs a different reviewer holding cap.library.manage and cap.alert.approve",
             risk="elevated",
         ),
+        PermissionDef("cap.feed.read", "List external CAP feed sources"),
         PermissionDef("cap.feed.manage", "Manage external CAP feed sources"),
         PermissionDef("cap.feed.delete", "Delete an external CAP feed source"),
     ),
     # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).
     notification_sweeps=("src.cap.gms_sweeps:run",),
     # The alerts in the daily newsletter (subscriptions imports no CAP code).
-    registrations=("src.cap.newsletter_source",),
+    registrations=(
+        "src.cap.newsletter_source",
+        # The warnings in force for wxproducts advisories (#3249).
+        "src.cap.advisory_source",
+    ),
 )

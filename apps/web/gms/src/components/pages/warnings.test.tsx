@@ -1,3 +1,4 @@
+import type { EventIconCatalogue } from "@barrelsgd/gms/components/event-icon";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AlertGroups } from "@/components/pages/alert-groups";
@@ -30,7 +31,48 @@ const GALE: PublicAlert = {
   status: "Actual",
 };
 
+const ICONS: EventIconCatalogue = {
+  credit: "Source: OCHA",
+  credit_url: "https://brand.unocha.org/d/xEPytAUjC3sH/icons",
+  enabled: true,
+  items: [
+    {
+      event: "gale warning",
+      icon: {
+        shapes: [{ attributes: { d: "M0 0h4v4z" }, tag: "path" }],
+        view_box: "0 0 48 48",
+      },
+    },
+  ],
+};
+
 describe("AlertGroups", () => {
+  it("draws the event icon beside the event, hidden from assistive technology, with the OCHA credit", () => {
+    const { container } = render(
+      <AlertGroups icons={ICONS} result={result([GALE])} />
+    );
+    const icon = container.querySelector("svg[viewBox='0 0 48 48']");
+    expect(icon).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("link", { name: "Source: OCHA" })).toBeVisible();
+    expect(screen.getByText("Gale Warning")).toBeVisible();
+  });
+
+  it("shows no icon and no credit when the icons are off", () => {
+    const { container } = render(<AlertGroups result={result([GALE])} />);
+    expect(container.querySelector("svg[viewBox='0 0 48 48']")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Source: OCHA" })).toBeNull();
+  });
+
+  it("omits the credit when no listed warning has an icon", () => {
+    render(
+      <AlertGroups
+        icons={{ ...ICONS, items: [{ event: "gale warning", icon: null }] }}
+        result={result([GALE])}
+      />
+    );
+    expect(screen.queryByRole("link", { name: "Source: OCHA" })).toBeNull();
+  });
+
   it("states each warning's level in words, matching the header pill", () => {
     render(<AlertGroups result={result([GALE])} />);
     // Severe is Orange "Be prepared" everywhere (severityLevel), never red.

@@ -102,6 +102,7 @@
       "/api/cap/active-map",
       "/api/cap/alerts",
       "/api/cap/alerts.geojson",
+      "/api/cap/event-icons",
       "/api/cap/latest-active",
       "/api/cap/past",
       "/api/cap/rss.xml",
@@ -129,7 +130,10 @@
       "/api/v1/auth/users/me/security/2fa",
       "/api/v1/auth/users/me/terms",
       "/api/v1/auth/users/me/username",
+      "/api/v1/aviationmet/gmspro/tafs/latest",
       "/api/v1/aviationmet/org/access/me",
+      "/api/v1/aviationmet/org/tafs",
+      "/api/v1/aviationmet/org/tafs/next-window",
       "/api/v1/aviationmet/org/warnings",
       "/api/v1/billing/customers",
       "/api/v1/billing/invoices",
@@ -177,11 +181,18 @@
       "/api/v1/content-distribution/admin/posts",
       "/api/v1/environment/air",
       "/api/v1/environment/marine",
+      "/api/v1/environment/public/earthquakes",
+      "/api/v1/environment/public/natural-events",
+      "/api/v1/environment/public/space-weather",
       "/api/v1/eregister/awc-crosscheck",
       "/api/v1/eregister/observations",
+      "/api/v1/eregister/org/qc-flags",
+      "/api/v1/eregister/org/qc-limits",
+      "/api/v1/eregister/org/qms-metrics",
       "/api/v1/eregister/public/current",
       "/api/v1/eregister/public/month-summary",
       "/api/v1/eregister/stations",
+      "/api/v1/eregister/wmo-deliveries",
       "/api/v1/events/admin/events",
       "/api/v1/events/admin/organisers",
       "/api/v1/events/groups",
@@ -274,6 +285,7 @@
       "/api/v1/opspicture/org/picture",
       "/api/v1/organisations",
       "/api/v1/organisations/admin/api-keys",
+      "/api/v1/organisations/admin/push-agents",
       "/api/v1/organisations/admin/sites",
       "/api/v1/organisations/current",
       "/api/v1/organisations/mine",
@@ -411,6 +423,10 @@
     },
     "skip": [
       {
+        "path": "/api/v1/organisations/admin/people-report",
+        "reason": "reads every membership, employment, contact and role assignment row for an ADR-0088 audit; run on demand, not nightly"
+      },
+      {
         "path": "/api/v1/monitoring/admin/freshness/probe",
         "reason": "takes its own probe secret and is rate limited; Better Stack checks it"
       },
@@ -433,6 +449,18 @@
       {
         "path": "/api/v1/payments/org/connect",
         "reason": "reads Stripe and stores the answer (rate limited per member)"
+      },
+      {
+        "path": "/api/v1/forecast-verification/org/mbia",
+        "reason": "needs an organisation with the gaa-admin entitlement and the gaa-admin.forecast-verification.read key; the sweep's role accounts hold neither (#4102)"
+      },
+      {
+        "path": "/api/v1/aviationmet/org/briefings",
+        "reason": "forecaster briefing records; needs an aviation organisation role the sweep accounts do not hold"
+      },
+      {
+        "path": "/api/v1/aviationmet/org/sigmet-coordination",
+        "reason": "SIGMET coordination log; needs an aviation organisation role the sweep accounts do not hold"
       }
     ],
     "_paramsComment": "params: fixed, read-only values for GETs whose required parameters are dates, a period or a catalogue key and need no real record (reviewed 11 Dec 2026). Dates sit in the past so the answer never changes; a GET that needs a real id stays out of the sweep.",

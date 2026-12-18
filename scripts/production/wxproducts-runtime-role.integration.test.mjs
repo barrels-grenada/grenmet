@@ -158,6 +158,11 @@ test("weather runtime role cannot alter tables or disable the append-only trigge
     }
     for (const table of trailTables) {
       refused(sql(asRuntime, `TRUNCATE ${table}`), `${table} not truncatable`);
+      refused(sql(asRuntime, `DELETE FROM ${table}`), `${table} not deletable`);
+      refused(
+        sql(asRuntime, `UPDATE ${table} SET id = id`),
+        `${table} not updatable`
+      );
     }
     ok(
       sql(asOwner, `ALTER TABLE ${versionTable} RENAME TO hidden_version`),

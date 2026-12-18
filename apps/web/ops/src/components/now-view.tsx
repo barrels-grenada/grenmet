@@ -1,0 +1,339 @@
+"use client";
+
+import type { OpsPicture, PictureItemPublic } from "@barrelsgd/api-client";
+import { useCallback, useEffect, useState } from "react";
+import { QuickActions } from "@/components/quick-actions";
+import {
+  formatTime,
+  isSevere,
+  newestFirst,
+  sectionTitle,
+  WARNINGS_SECTION,
+  warningsSection,
+} from "@/lib/picture";
+
+/** The warnings banner must show a new warning within 30 s (#3783): poll at half that. */
+export const POLL_MS = 15_000;
+/** A poll that hangs must not pass for a live screen: give up on it after this long. */
+export const FETCH_TIMEOUT_MS = 10_000;
+/** No good answer for this long marks the picture stale, even if no poll has failed (#1887). */
+export const STALE_MS = 60_000;
+/** A picture the API generated longer ago than this is old, however recently it arrived (a cached answer). */
+export const DATA_STALE_MS = 300_000;
+const FUTURE_SKEW_MS = 60_000;
+const OPSLOG_SECTION = "opslog";
+const CLOCK_TICK_MS = 5000;
+
+interface NowViewProps {
+  /** The writable logs and incident categories the forms offer. */
+  choices?: {
+    categories: readonly { id: string; name: string }[];
+    logs: readonly { id: string; name: string }[];
+  };
+  initialNotice?: { good: boolean; text: string } | null;
+  initialPicture: OpsPicture;
+  /** The organisation's address segment, used for the polling route. */
+  org: string;
+  pollMs?: number;
+  staleMs?: number;
+  /** Wall-screen mode (#3785): large type, no forms, no pointer needed. */
+  wall?: boolean;
+}
+
+/** Type sizes for the two modes: wall text must read at 3 m on a 1080p screen. */
+const SIZE = {
+  desk: { body: "text-sm", item: "text-sm", title: "font-semibold" },
+  wall: {
+    body: "text-3xl",
+    item: "text-3xl leading-snug",
+    title: "text-4xl font-bold",
+  },
+} as const;
+
+type Size = (typeof SIZE)[keyof typeof SIZE];
+
+/** A signal that aborts after `ms` (older TV browsers lack `AbortSignal.timeout`), and a way to stop its timer. */
+export function timeoutSignal(ms: number): {
+  clear: () => void;
+  signal: AbortSignal;
+} {
+  if (typeof AbortSignal.timeout === "function") {
+    return { clear: () => undefined, signal: AbortSignal.timeout(ms) };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  return { clear: () => clearTimeout(timer), signal: controller.signal };
+}
+
+/** Keeps a wall screen awake where the browser allows it; quietly nothing elsewhere. */
+function useWakeLock(active: boolean) {
+  useEffect(() => {
+    if (!(active && "wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | undefined;
+    let cancelled = false;
+    const acquire = async () => {
+      try {
+        lock = await navigator.wakeLock.request("screen");
+      } catch {
+        lock = undefined;
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && !cancelled) acquire();
+    };
+    acquire();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      lock?.release().catch(() => undefined);
+    };
+  }, [active]);
+}
+
+function Banner({
+  items,
+  size,
+}: {
+  items: readonly PictureItemPublic[];
+  size: Size;
+}) {
+  if (items.length === 0) {
+    return (
+      <p
+        className={`text-muted-foreground rounded-md border px-4 py-3 ${size.body}`}
+      >
+        No active warnings
+      </p>
+    );
+  }
+  return (
+    <ul aria-label="Active warnings" className="space-y-2">
+      {newestFirst(items).map((item) => (
+        <li
+          className={`rounded-md border-l-8 px-4 py-3 ${
+            isSevere(item.severity)
+              ? "border-destructive bg-destructive/10"
+              : "border-warning bg-warning/10"
+          }`}
+          key={item.id}
+        >
+          <p className={size.title}>{item.title}</p>
+          <p className={`text-muted-foreground ${size.body}`}>
+            {item.severity}, issued {formatTime(item.occurred_at)}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Section({
+  countOnly = false,
+  enabled,
+  items,
+  size,
+  title,
+}: {
+  /** Wall mode shows how many entries, never their text: the room reads the wall. */
+  countOnly?: boolean;
+  enabled: boolean;
+  items: readonly PictureItemPublic[];
+  size: Size;
+  title: string;
+}) {
+  return (
+    <section aria-label={title} className="bg-card rounded-md border p-4">
+      <h2 className={`mb-2 ${size.title}`}>{title}</h2>
+      {enabled ? null : (
+        <p className={`text-muted-foreground ${size.item}`}>Not switched on</p>
+      )}
+      {enabled && items.length === 0 ? (
+        <p className={`text-muted-foreground ${size.item}`}>Nothing open</p>
+      ) : null}
+      {enabled && countOnly && items.length > 0 ? (
+        <p className={size.item}>
+          {items.length} {items.length === 1 ? "entry" : "entries"}
+        </p>
+      ) : null}
+      {enabled && !countOnly && items.length > 0 ? (
+        <ul className={`space-y-1 ${size.item}`}>
+          {newestFirst(items).map((item) => (
+            <li className="flex gap-3" key={item.id}>
+              <span className="text-muted-foreground tabular-nums">
+                {formatTime(item.occurred_at)}
+              </span>
+              <span>{item.title}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * The Now view: the warnings banner, then one card per section. It re-reads the
+ * picture on a timer. A failed refresh keeps the last picture and says so, so a
+ * stale screen never passes for a live one.
+ */
+export function NowView({
+  choices,
+  initialNotice,
+  initialPicture,
+  org,
+  pollMs = POLL_MS,
+  staleMs = STALE_MS,
+  wall = false,
+}: NowViewProps) {
+  const size = wall ? SIZE.wall : SIZE.desk;
+  const [picture, setPicture] = useState(initialPicture);
+  const [lastGood, setLastGood] = useState(() => new Date());
+  const [failed, setFailed] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  const refresh = useCallback(async () => {
+    const timeout = timeoutSignal(FETCH_TIMEOUT_MS);
+    try {
+      const response = await fetch(
+        `/api/picture/${encodeURIComponent(org)}${wall ? "?wall=1" : ""}`,
+        { cache: "no-store", signal: timeout.signal }
+      );
+      if (response.status === 401) {
+        window.location.assign("/signin");
+        return;
+      }
+      if (!response.ok) throw new Error(`status ${response.status}`);
+      setPicture((await response.json()) as OpsPicture);
+      setLastGood(new Date());
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      timeout.clear();
+    }
+  }, [org, wall]);
+
+  useEffect(() => {
+    const timer = setInterval(refresh, pollMs);
+    return () => clearInterval(timer);
+  }, [refresh, pollMs]);
+
+  // A clock tick, so age is judged even when a poll never returns; also on waking.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") setNow(Date.now());
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+  const generated = Date.parse(picture.generated_at);
+  // Missing, unreadable or future-dated (over 1 minute) generation time is untrustworthy too.
+  const dataOld =
+    !Number.isFinite(generated) ||
+    now - generated > DATA_STALE_MS ||
+    generated - now > FUTURE_SKEW_MS;
+  const lastGoodAt = lastGood.getTime();
+  const shownSince =
+    dataOld && Number.isFinite(generated) ? generated : lastGoodAt;
+
+  useWakeLock(wall);
+
+  // Escape leaves the wall screen: no pointer needed at the screen.
+  useEffect(() => {
+    if (!wall) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape")
+        window.location.assign(`/${encodeURIComponent(org)}`);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [wall, org]);
+
+  const warnings = warningsSection(picture);
+  const href = wall
+    ? `/${encodeURIComponent(org)}`
+    : `/${encodeURIComponent(org)}?wall=1`;
+
+  return (
+    <div className={wall ? "space-y-6" : "space-y-4"}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <p className={`text-muted-foreground ${size.body}`}>
+          Updated {formatTime(lastGood.toISOString())}
+        </p>
+        {wall ? null : (
+          <>
+            <a
+              className={`hover:bg-muted ml-auto rounded-md border px-2.5 py-1 ${size.body}`}
+              href={`/${encodeURIComponent(org)}/incidents`}
+            >
+              Incidents
+            </a>
+            <a
+              className={`hover:bg-muted rounded-md border px-2.5 py-1 ${size.body}`}
+              href={`/${encodeURIComponent(org)}/log`}
+            >
+              Ops log
+            </a>
+          </>
+        )}
+        <a
+          className={`hover:bg-muted ${wall ? "ml-auto" : ""} rounded-md border px-2.5 py-1 ${size.body}`}
+          href={href}
+        >
+          {wall ? "Exit wall screen (Esc)" : "Wall screen"}
+        </a>
+      </div>
+      {failed || dataOld || now - lastGood.getTime() > staleMs ? (
+        <p
+          className={`border-warning rounded-md border px-4 py-2 ${size.body}`}
+          role="alert"
+        >
+          Could not refresh, showing the picture from{" "}
+          {dataOld && !Number.isFinite(generated)
+            ? "an unknown time"
+            : formatTime(new Date(shownSince).toISOString())}
+        </p>
+      ) : null}
+      {warnings?.enabled ? (
+        <div aria-live="polite">
+          <Banner items={warnings.items} size={size} />
+        </div>
+      ) : null}
+      <div
+        className={`grid gap-4 ${wall ? "lg:grid-cols-2" : "md:grid-cols-2"}`}
+      >
+        {picture.sections
+          .filter((s) => s.key !== WARNINGS_SECTION)
+          .map((s) => (
+            <Section
+              countOnly={wall && s.key === OPSLOG_SECTION}
+              enabled={s.enabled}
+              items={s.items}
+              key={s.key}
+              size={size}
+              title={sectionTitle(s.key)}
+            />
+          ))}
+      </div>
+      {choices && !wall ? (
+        <QuickActions
+          categories={choices.categories}
+          initialNotice={initialNotice}
+          logs={choices.logs}
+          onDone={refresh}
+          org={org}
+        />
+      ) : null}
+      {warnings && !warnings.enabled ? (
+        <p className={`text-muted-foreground ${size.body}`}>
+          Aerodrome warnings are not switched on for this organisation.
+        </p>
+      ) : null}
+    </div>
+  );
+}

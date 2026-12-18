@@ -70,7 +70,21 @@ async def ticket_list(
             .order_by(Ticket.code)
         )
     ).all()
-    return scan_schemas.ScanTicketList(
+    listing = await db.get(Listing, job.listing_id)
+    await activity.record(
+        db,
+        actor_id=user_id,
+        action="scan_job.list_pulled",
+        entity_type="scan_job",
+        entity_id=str(job.id),
+        organiser_id=listing.organiser_id if listing else None,
+        summary={
+            "scan_job_id": str(job.id),
+            "listing_id": str(job.listing_id),
+            "ticket_count": len(rows),
+        },
+    )
+    result = scan_schemas.ScanTicketList(
         job_id=job.id,
         listing_id=job.listing_id,
         generated_at=utc_now(),
@@ -83,6 +97,8 @@ async def ticket_list(
             for code, admission_id in rows
         ],
     )
+    await db.commit()
+    return result
 
 
 def _code(key: bytes, value: str) -> tuple[str, str] | None:

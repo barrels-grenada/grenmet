@@ -243,6 +243,7 @@ async def test_a_reused_key_at_another_clock_point_is_refused(
             idempotency_key=KEY,
         )
     assert raised.value.status_code == 409
+    assert raised.value.extra == {"code": "key_used_at_other_clock_point"}
     assert await _count(db_async) == 1
 
 
@@ -376,3 +377,35 @@ async def test_cleanup_removes_every_key_after_48_hours(
             is None
         )
     assert (await db_async.scalar(select(func.count()).select_from(ClockPunchKey))) == 0
+
+
+async def test_a_keyed_double_scan_at_another_clock_point_is_refused_and_stores_no_key(
+    db_async: AsyncSession,
+) -> None:
+    """#3321: the latest punch belongs to another clock point, so the scan is
+    refused (409) and its key is not stored on that punch. A retry later gets the
+    same refusal while the window lasts, never a new punch or a replay of it."""
+    employee = await _setup(db_async)
+    token = await _site_token(db_async, employee)
+    await clock_service.clock(
+        session=db_async, current_user=employee, token=token, now=utc(9, 40)
+    )
+    _, other_token = await clock_service.create_site(
+        session=db_async,
+        current_user=employee,
+        department_id="dept_clock",
+        name="Side gate",
+    )
+    for seconds in (20, 40):
+        with pytest.raises(AppException) as raised:
+            await clock_service.clock_checked(
+                session=db_async,
+                current_user=employee,
+                token=other_token,
+                now=utc(9, 40).replace(second=seconds),
+                idempotency_key=KEY,
+            )
+        assert raised.value.status_code == 409
+        assert raised.value.extra == {"code": "clocked_elsewhere_recently"}
+    assert await db_async.scalar(select(func.count()).select_from(ClockPunchKey)) == 0
+    assert await _count(db_async) == 1

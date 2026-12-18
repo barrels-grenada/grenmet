@@ -150,6 +150,7 @@ async def test_short_secret_counts_as_unconfigured(
     assert (await async_client.get(ENDPOINT, headers=_auth("short"))).status_code == 404
 
 
+@pytest.mark.usefixtures("memory_limiter")
 async def test_probe_is_rate_limited_before_the_credential_check(
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,

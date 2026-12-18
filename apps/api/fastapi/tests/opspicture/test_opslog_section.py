@@ -15,6 +15,8 @@ declaration, which is the intended red.
 """
 
 import uuid
+from dataclasses import replace
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -66,7 +68,10 @@ async def _section(client: httpx.AsyncClient, user, org: str) -> dict:
 
 
 def test_the_manifest_consumes_the_entry_event() -> None:
-    assert {c.event for c in DOMAIN.consumes if "opslog" in c.event} == {POSTED}
+    assert {c.event for c in DOMAIN.consumes if "opslog" in c.event} == {
+        POSTED,
+        "opslog.entry_updated",
+    }
 
 
 async def test_a_posted_entry_is_in_the_section_and_a_repeat_changes_nothing(
@@ -155,3 +160,71 @@ async def test_an_unknown_ops_log_event_is_ignored(db_async: AsyncSession) -> No
     )
     await db_async.commit()
     assert [r for r in await _items(db_async, org) if r.source_id == "entry-4"] == []
+
+
+UPDATED = "opslog.entry_updated"
+
+
+async def test_an_update_replaces_the_text_and_an_older_one_is_ignored(
+    db_async: AsyncSession,
+) -> None:
+    org, *_ = await _org(db_async, "opspicture", "opslog")
+    await handlers.on_opslog_entry(
+        db_async, _event(org, "entry-3", text="Call Jane Doe")
+    )
+    newer = _event(org, "entry-3", text="Call the duty officer", name=UPDATED)
+    older = replace(
+        _event(org, "entry-3", text="Mid edit", name=UPDATED),
+        occurred_at=newer.occurred_at - timedelta(days=1),
+    )
+    await handlers.on_opslog_entry(db_async, newer)
+    await handlers.on_opslog_entry(db_async, older)
+    await db_async.commit()
+    (row,) = [r for r in await _items(db_async, org) if r.source_id == "entry-3"]
+    assert row.title == "Call the duty officer"
+    assert row.active is True
+
+
+async def test_an_update_before_the_post_still_shows_the_new_text(
+    db_async: AsyncSession,
+) -> None:
+    org, *_ = await _org(db_async, "opspicture", "opslog")
+    await handlers.on_opslog_entry(
+        db_async, _event(org, "entry-4", text="New", name=UPDATED)
+    )
+    await handlers.on_opslog_entry(db_async, _event(org, "entry-4", text="Old"))
+    await db_async.commit()
+    (row,) = [r for r in await _items(db_async, org) if r.source_id == "entry-4"]
+    assert row.title == "New"
+
+
+async def test_a_private_update_removes_the_item_and_a_late_post_does_not_bring_it_back(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    org, _, reader, _ = await _org(db_async, "opspicture", "opslog")
+    await _grant(db_async, org, reader, "opslog-writer")
+    await handlers.on_opslog_entry(db_async, _event(org, "entry-5"))
+    await handlers.on_opslog_entry(
+        db_async, _event(org, "entry-5", private=True, name=UPDATED)
+    )
+    await handlers.on_opslog_entry(db_async, _event(org, "entry-5"))
+    await db_async.commit()
+    section = await _section(async_client, reader, org)
+    assert section["items"] == []
+
+
+async def test_a_private_update_of_an_unseen_entry_adds_nothing_active(
+    db_async: AsyncSession,
+) -> None:
+    org, *_ = await _org(db_async, "opspicture", "opslog")
+    await handlers.on_opslog_entry(
+        db_async, _event(org, "entry-6", private=True, name=UPDATED)
+    )
+    await db_async.commit()
+    assert [
+        r for r in await _items(db_async, org) if r.source_id == "entry-6" and r.active
+    ] == []
+
+
+def test_the_manifest_consumes_the_updated_event() -> None:
+    assert UPDATED in {c.event for c in DOMAIN.consumes}

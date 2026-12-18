@@ -31,7 +31,7 @@ barrelsgd/
 │   │   ├── events/             # Barrels Events: discovery, community and organiser console
 │   │   ├── gaa-admin/          # GMS/GAA staff portal
 │   │   ├── gms/                # Public GMS weather website (design system reference app)
-│   │   ├── gmsdash/            # GMS Dashboard client service
+│   │   ├── gmsdash/            # GMS Pro client service
 │   │   ├── hr/                 # Barrels HR (multi-organisation; scaffold)
 │   │   ├── mbia/               # Maurice Bishop International Airport public site
 │   │   └── signal/             # Grenada Signal news and entertainment (MDX)

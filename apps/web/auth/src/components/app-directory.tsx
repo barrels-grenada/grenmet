@@ -31,7 +31,7 @@ export const APP_GROUPS: readonly AppGroup[] = [
     apps: [
       {
         id: "admin",
-        name: "GAA Admin",
+        name: "GMS Admin",
         description: "CAP, HR, WxWatch, WxProducts, SalesBus, eRegister",
         monogram: "GA",
         // "admin" is the Barrels staff console since the 2026-10 host move.
@@ -174,7 +174,7 @@ export function AppDirectory({ hrefs, requestedApp }: AppDirectoryProps) {
   );
 }
 
-/** Friendly name for `?app=`, e.g. "admin-gms" → "GAA Admin". */
+/** Friendly name for `?app=`, e.g. "admin-gms" → "GMS Admin". */
 export function getAppDisplayName(requested: string | null): string | null {
   const id = findRequestedApp(requested);
   if (!id) return null;

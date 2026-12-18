@@ -176,6 +176,7 @@ async def test_no_rostered_shift_is_refused_not_invented(
             session=db_async, current_user=employee, token=token, now=utc(2, 0)
         )
     assert raised.value.status_code == 409
+    assert raised.value.extra == {"code": "no_rostered_shift"}
 
 
 async def test_unknown_deactivated_and_rotated_tokens_are_rejected(

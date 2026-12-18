@@ -574,8 +574,8 @@ StepUpAdminUser = Annotated[User, Depends(get_step_up_superuser)]
 async def require_console_step_up(
     current_user: CurrentUser, session: SessionDep, token: TokenDep
 ) -> None:
-    """Route dependency for role writes: step-up, except the GMS portal's own app
-    session (temporary, ADR-0070 step 6, #2274). A sid-less token is refused."""
+    """Route dependency for role writes: a superuser needs a fresh step-up on a
+    console or GMS portal session (#4203). A sid-less token is refused."""
     from src.auth import step_up
 
     await step_up.require_step_up_on_console(session, current_user, token)

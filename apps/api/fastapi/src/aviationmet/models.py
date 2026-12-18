@@ -9,9 +9,11 @@ import secrets
 import uuid
 from datetime import date, datetime
 from enum import Enum
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.orm import Base
@@ -209,3 +211,212 @@ class Transmission(Base):
     sent_at: Mapped[datetime] = mapped_column(default=utc_now)
     result: Mapped[str] = mapped_column(String(20))
     detail: Mapped[str | None] = mapped_column(String(300))
+
+
+class BriefingRecipient(str, Enum):
+    PILOT = "pilot"
+    AIRLINE = "airline"
+    ATC = "atc"
+    AIRPORT = "airport"
+    OTHER = "other"
+
+
+class BriefingChannel(str, Enum):
+    IN_PERSON = "in_person"
+    PHONE = "phone"
+    RADIO = "radio"
+    EMAIL = "email"
+
+
+class CoordinationDirection(str, Enum):
+    OUTBOUND = "outbound"
+    INBOUND = "inbound"
+
+
+def new_briefing_id() -> str:
+    return f"avb_{secrets.token_hex(8)}"
+
+
+def new_coordination_id() -> str:
+    return f"avc_{secrets.token_hex(8)}"
+
+
+class Briefing(Base):
+    """One formal aviation briefing (PANS-MET, GMS-AV-BRIEF): who was briefed, when
+    and a summary of what was said. Insert only; the database refuses UPDATE and
+    refuses DELETE until ``retain_until`` (two years after the briefing)."""
+
+    __tablename__ = "briefing"
+    __table_args__ = (
+        sa.CheckConstraint(
+            f"recipient_type IN ({_values(BriefingRecipient)})", name="recipient_type"
+        ),
+        sa.CheckConstraint(f"channel IN ({_values(BriefingChannel)})", name="channel"),
+        sa.CheckConstraint(
+            "aerodrome IS NULL OR char_length(aerodrome) = 4", name="aerodrome"
+        ),
+        sa.CheckConstraint("retain_until > briefed_at", name="retention"),
+        sa.Index("briefing_organisation_time_idx", "organisation_id", "briefed_at"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=new_briefing_id
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="RESTRICT")
+    )
+    recipient_type: Mapped[str] = mapped_column(String(20))
+    #: Who was briefed (a person or unit name); personal data, GMS-owned.
+    recipient_name: Mapped[str] = mapped_column(String(120))
+    aerodrome: Mapped[str | None] = mapped_column(String(4))
+    channel: Mapped[str] = mapped_column(String(20))
+    briefed_at: Mapped[datetime]
+    summary: Mapped[str] = mapped_column(Text)
+    briefed_by: Mapped[uuid.UUID]
+    retain_until: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class SigmetCoordination(Base):
+    """One coordination step on a SIGMET (with the ACC, adjacent MWO or the airport).
+    Insert only, with the same retention rule as ``briefing``."""
+
+    __tablename__ = "sigmet_coordination"
+    __table_args__ = (
+        sa.CheckConstraint(
+            f"direction IN ({_values(CoordinationDirection)})", name="direction"
+        ),
+        sa.CheckConstraint(f"channel IN ({_values(BriefingChannel)})", name="channel"),
+        sa.CheckConstraint("char_length(fir) = 4", name="fir"),
+        sa.CheckConstraint("retain_until > coordinated_at", name="retention"),
+        sa.Index(
+            "sigmet_coordination_organisation_time_idx",
+            "organisation_id",
+            "coordinated_at",
+        ),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=new_coordination_id
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="RESTRICT")
+    )
+    #: ICAO indicator of the flight information region (``TTZP``).
+    fir: Mapped[str] = mapped_column(String(4))
+    #: The SIGMET's own designator as the issuing office numbers it (``SIGMET 3``).
+    sigmet_ref: Mapped[str] = mapped_column(String(40))
+    counterpart: Mapped[str] = mapped_column(String(120))
+    direction: Mapped[str] = mapped_column(String(20))
+    channel: Mapped[str] = mapped_column(String(20))
+    coordinated_at: Mapped[datetime]
+    note: Mapped[str] = mapped_column(Text)
+    logged_by: Mapped[uuid.UUID]
+    retain_until: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class TafStatus(str, Enum):
+    DRAFT = "draft"
+    CHECKED = "checked"
+    ISSUED = "issued"
+    #: An issued TAF withdrawn by a CNL message.
+    CANCELLED = "cancelled"
+    #: An issued TAF replaced by an issued AMD.
+    SUPERSEDED = "superseded"
+    #: A draft its drafter set aside.
+    DISCARDED = "discarded"
+
+
+class TafMessageType(str, Enum):
+    ORIGINAL = "TAF"
+    AMENDMENT = "AMD"
+    CANCELLATION = "CNL"
+
+
+def new_taf_id() -> str:
+    return f"taf_{secrets.token_hex(8)}"
+
+
+class Taf(Base):
+    """One TAF message. An AMD or CNL is its own row that points at the TAF it
+    replaces or withdraws (``supersedes_id``), so every message stays archived with
+    its author, checker, issuer and times. Datetimes are naive UTC."""
+
+    __tablename__ = "taf"
+    __table_args__ = (
+        sa.CheckConstraint(f"status IN ({_values(TafStatus)})", name="status"),
+        sa.CheckConstraint(
+            f"message_type IN ({_values(TafMessageType)})", name="message_type"
+        ),
+        sa.CheckConstraint("char_length(aerodrome) = 4", name="aerodrome"),
+        sa.CheckConstraint("valid_to > valid_from", name="validity"),
+        sa.CheckConstraint(
+            "(message_type = 'TAF') = (supersedes_id IS NULL)", name="supersedes_type"
+        ),
+        sa.CheckConstraint(
+            "supersedes_id IS NULL OR supersedes_id <> id", name="supersedes_other"
+        ),
+        sa.CheckConstraint(
+            "status <> 'draft' OR (checked_by IS NULL AND issued_by IS NULL)",
+            name="draft_unsigned",
+        ),
+        sa.CheckConstraint(
+            "issued_by IS NULL OR issued_by <> checked_by", name="two_person"
+        ),
+        sa.CheckConstraint(
+            "message_type = 'CNL' OR status NOT IN ('checked', 'issued', 'superseded', 'cancelled') OR checked_by IS NOT NULL",
+            name="checked_signed",
+        ),
+        sa.Index("taf_organisation_status_idx", "organisation_id", "status"),
+        sa.Index(
+            "taf_aerodrome_issued_idx", "organisation_id", "aerodrome", "issued_at"
+        ),
+        # One open amendment (a draft or checked AMD) per issued TAF.
+        sa.Index(
+            "taf_one_open_amendment",
+            "supersedes_id",
+            unique=True,
+            postgresql_where=sa.text(
+                "message_type = 'AMD' AND status IN ('draft', 'checked')"
+            ),
+        ),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True, default=new_taf_id)
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="RESTRICT")
+    )
+    message_type: Mapped[str] = mapped_column(
+        String(3), default=TafMessageType.ORIGINAL.value
+    )
+    #: ICAO location indicator, upper case.
+    aerodrome: Mapped[str] = mapped_column(String(4))
+    valid_from: Mapped[datetime]
+    valid_to: Mapped[datetime]
+    #: The validated forecast (``schemas_taf.TafForecast``); empty for a CNL.
+    forecast: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    status: Mapped[str] = mapped_column(String(20), default=TafStatus.DRAFT.value)
+    #: The issued TAF this AMD amends or CNL withdraws.
+    supersedes_id: Mapped[str | None] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.taf.id", ondelete="RESTRICT")
+    )
+    #: Why an AMD or CNL was made.
+    reason: Mapped[str | None] = mapped_column(String(300))
+    #: What an AMD changed against the TAF it amends, recorded at issue.
+    delta: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    revision: Mapped[int] = mapped_column(default=1)
+    drafted_by: Mapped[uuid.UUID]
+    checked_by: Mapped[uuid.UUID | None]
+    checked_at: Mapped[datetime | None]
+    issued_by: Mapped[uuid.UUID | None]
+    issued_at: Mapped[datetime | None]
+    #: Minutes from issue to the start of validity (negative when issued late).
+    lead_time_minutes: Mapped[int | None]
+    #: The text as issued, kept.
+    issued_text: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)

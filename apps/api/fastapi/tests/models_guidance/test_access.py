@@ -119,7 +119,7 @@ async def test_organisation_without_the_entitlement_is_refused(
         headers=app_headers(user, org.id),
     )
     assert response.status_code == 403
-    assert "GMS Dashboard access" in response.json()["detail"]
+    assert "GMS Pro access" in response.json()["detail"]
 
 
 async def test_disabled_entitlement_is_refused(

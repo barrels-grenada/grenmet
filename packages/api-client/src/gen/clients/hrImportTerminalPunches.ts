@@ -26,7 +26,7 @@ type HrImportTerminalPunchesResponses = {
 
 /**
  * `POST /api/v1/hr/attendance/terminal-imports`
- * @description Upload a ZKTeco ATTLOG text export, or a CSV with a device_user_id,punched_at header. Times are Grenada local. Each new punch is decided in time order: an arrival or departure is recorded through the phone-punch attendance path; unmapped, repeat, unmatched and refused punches are kept with their outcome. Re-uploading the same file (same terminal label) imports nothing twice. Requires roster.manage in the department scope.
+ * @description Upload a ZKTeco ATTLOG text export, or a CSV with a device_user_id,punched_at header. Times are Grenada local. Each new punch is decided in time order: an arrival or departure is recorded through the phone-punch attendance path; unmapped, repeat, unmatched and refused punches are kept with their outcome. Re-uploading the same file (same terminal label) imports nothing twice. Requires roster.manage and attendance.terminals.manage in the department scope.
  * @summary Import a terminal punch export
  */
 export function hrImportTerminalPunches<ThrowOnError extends boolean = true>(

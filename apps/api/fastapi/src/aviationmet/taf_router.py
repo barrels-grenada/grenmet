@@ -1,0 +1,295 @@
+"""TAF routes (#4101, ADR-0025 zone ``org``), included in the aviationmet router.
+
+Each route needs one organisation key: ``aviationmet.tafs.read`` (list, read),
+``.write`` (draft, edit, discard), ``.check`` (second-person check), ``.issue``,
+``.amend`` (start an AMD) and ``.cancel`` (CNL). No superuser bypass.
+"""
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query, status
+
+from src.dependencies import SessionDep
+from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.organisations.dependencies import OrgContext, require_org_permission
+from src.pagination import PaginationDep
+from src.utils.datetime import utc_now
+
+from . import service_taf, taf_schedule
+from .models import Taf, TafMessageType, TafStatus
+from .schemas_taf import (
+    TafAmend,
+    TafCancel,
+    TafCheck,
+    TafCreate,
+    TafNextWindow,
+    TafPage,
+    TafPublic,
+    TafUpdate,
+)
+
+router = APIRouter()
+
+Reader = Annotated[OrgContext, Depends(require_org_permission("aviationmet.tafs.read"))]
+Writer = Annotated[
+    OrgContext, Depends(require_org_permission("aviationmet.tafs.write"))
+]
+Checker = Annotated[
+    OrgContext, Depends(require_org_permission("aviationmet.tafs.check"))
+]
+Issuer = Annotated[
+    OrgContext, Depends(require_org_permission("aviationmet.tafs.issue"))
+]
+Amender = Annotated[
+    OrgContext, Depends(require_org_permission("aviationmet.tafs.amend"))
+]
+Canceller = Annotated[
+    OrgContext, Depends(require_org_permission("aviationmet.tafs.cancel"))
+]
+
+READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
+WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
+
+
+def _public(taf: Taf) -> TafPublic:
+    return TafPublic.model_validate(
+        {
+            **{
+                name: getattr(taf, name)
+                for name in TafPublic.model_fields
+                if name not in {"text", "forecast"}
+            },
+            "forecast": taf.forecast or None,
+            "text": service_taf.text_of(taf),
+        }
+    )
+
+
+@router.get(
+    "/org/tafs",
+    response_model=TafPage,
+    summary="List TAFs",
+    description="Newest first, every message (TAF, AMD, CNL) of the archive.",
+    operation_id="aviationmetListTafs",
+    responses=READ_ERRORS,
+)
+async def list_tafs(
+    *,
+    session: SessionDep,
+    org: Reader,
+    pagination: PaginationDep,
+    status_filter: Annotated[TafStatus | None, Query(alias="status")] = None,
+    message_type: TafMessageType | None = None,
+    aerodrome: Annotated[str | None, Query(min_length=4, max_length=4)] = None,
+) -> Any:
+    rows, count = await service_taf.list_tafs(
+        session,
+        organisation_id=org.organisation_id,
+        status=status_filter,
+        message_type=message_type,
+        aerodrome=aerodrome,
+        pagination=pagination,
+    )
+    size = pagination.size
+    return TafPage(
+        data=[_public(r) for r in rows],
+        count=count,
+        page=pagination.page,
+        size=size,
+        total_pages=(count + size - 1) // size if count > 0 else 1,
+    )
+
+
+@router.get(
+    "/org/tafs/next-window",
+    response_model=TafNextWindow,
+    summary="Next routine TAF window",
+    description=(
+        "The next routine TAF to issue: valid 24 hours from 00, 06, 12 or 18Z, "
+        "issued two hours before it starts (22, 04, 10, 16Z)."
+    ),
+    operation_id="aviationmetNextTafWindow",
+    responses=READ_ERRORS,
+    dependencies=[Depends(require_org_permission("aviationmet.tafs.read"))],
+)
+async def next_taf_window() -> Any:
+    return TafNextWindow.model_validate(taf_schedule.next_window(utc_now()))
+
+
+@router.post(
+    "/org/tafs",
+    response_model=TafPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Draft a TAF",
+    description=(
+        "Creates a draft from a structured forecast (base group and change "
+        "groups), starting at most 24 hours ahead. A routine TAF is valid for 24 hours "
+        "from 00, 06, 12 or 18Z; the check refuses any other period."
+    ),
+    operation_id="aviationmetCreateTaf",
+    responses=READ_ERRORS,
+)
+async def create_taf(*, session: SessionDep, org: Writer, payload: TafCreate) -> Any:
+    taf = await service_taf.create_taf(
+        session, organisation_id=org.organisation_id, author=org.user, payload=payload
+    )
+    await session.commit()
+    return _public(taf)
+
+
+@router.get(
+    "/org/tafs/{taf_id}",
+    response_model=TafPublic,
+    summary="Read a TAF",
+    description="The TAF with its rendered text, authorship and lead time.",
+    operation_id="aviationmetGetTaf",
+    responses=READ_ERRORS,
+)
+async def get_taf(*, session: SessionDep, org: Reader, taf_id: str) -> Any:
+    return _public(
+        await service_taf.get_taf(
+            session, organisation_id=org.organisation_id, taf_id=taf_id
+        )
+    )
+
+
+@router.put(
+    "/org/tafs/{taf_id}",
+    response_model=TafPublic,
+    summary="Edit a draft TAF",
+    description=(
+        "Only a draft is edited, and only by its drafter (403 otherwise); send "
+        "the whole TAF again."
+    ),
+    operation_id="aviationmetUpdateTaf",
+    responses=WRITE_ERRORS,
+)
+async def update_taf(
+    *, session: SessionDep, org: Writer, taf_id: str, payload: TafUpdate
+) -> Any:
+    taf = await service_taf.update_taf(
+        session,
+        organisation_id=org.organisation_id,
+        taf_id=taf_id,
+        actor=org.user,
+        payload=payload,
+    )
+    await session.commit()
+    return _public(taf)
+
+
+@router.post(
+    "/org/tafs/{taf_id}/check",
+    response_model=TafPublic,
+    summary="Check a draft TAF (second person)",
+    description=(
+        "Send the `revision` you read; an edit since answers 409. The drafter "
+        "cannot check their own TAF (403)."
+    ),
+    operation_id="aviationmetCheckTaf",
+    responses=WRITE_ERRORS,
+)
+async def check_taf(
+    *, session: SessionDep, org: Checker, taf_id: str, payload: TafCheck
+) -> Any:
+    taf = await service_taf.check_taf(
+        session,
+        organisation_id=org.organisation_id,
+        taf_id=taf_id,
+        actor=org.user,
+        revision=payload.revision,
+    )
+    await session.commit()
+    return _public(taf)
+
+
+@router.post(
+    "/org/tafs/{taf_id}/issue",
+    response_model=TafPublic,
+    summary="Issue a checked TAF",
+    description=(
+        "Needs a check by a different person (403 when the issuer is the "
+        "checker). Records the issue time and the lead time; issuing an AMD "
+        "supersedes the TAF it amends and records the delta."
+    ),
+    operation_id="aviationmetIssueTaf",
+    responses=WRITE_ERRORS,
+)
+async def issue_taf(*, session: SessionDep, org: Issuer, taf_id: str) -> Any:
+    taf = await service_taf.issue_taf(
+        session, organisation_id=org.organisation_id, taf_id=taf_id, actor=org.user
+    )
+    await session.commit()
+    return _public(taf)
+
+
+@router.post(
+    "/org/tafs/{taf_id}/amend",
+    response_model=TafPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Amend an issued TAF (AMD)",
+    description=(
+        "Creates an AMD draft copied from the issued TAF, owned by the caller, "
+        "with the reason. Edit, check and issue it as any draft. One open "
+        "amendment per TAF (409); only an issued TAF that has not ended."
+    ),
+    operation_id="aviationmetAmendTaf",
+    responses=WRITE_ERRORS,
+)
+async def amend_taf(
+    *, session: SessionDep, org: Amender, taf_id: str, payload: TafAmend
+) -> Any:
+    taf = await service_taf.amend_taf(
+        session,
+        organisation_id=org.organisation_id,
+        taf_id=taf_id,
+        actor=org.user,
+        reason=payload.reason,
+    )
+    await session.commit()
+    return _public(taf)
+
+
+@router.post(
+    "/org/tafs/{taf_id}/cancel",
+    response_model=TafPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Cancel an issued TAF (CNL)",
+    description=(
+        "Withdraws an issued TAF that has not ended. Returns the CNL message, "
+        "issued at once and archived; the TAF becomes `cancelled`."
+    ),
+    operation_id="aviationmetCancelTaf",
+    responses=WRITE_ERRORS,
+)
+async def cancel_taf(
+    *, session: SessionDep, org: Canceller, taf_id: str, payload: TafCancel
+) -> Any:
+    cnl = await service_taf.cancel_taf(
+        session,
+        organisation_id=org.organisation_id,
+        taf_id=taf_id,
+        actor=org.user,
+        reason=payload.reason,
+    )
+    await session.commit()
+    return _public(cnl)
+
+
+@router.post(
+    "/org/tafs/{taf_id}/discard",
+    response_model=TafPublic,
+    summary="Discard a draft TAF",
+    description=(
+        "Sets a draft aside; the record is kept as `discarded`. Only its "
+        "drafter may (403), and only while it is a draft (409)."
+    ),
+    operation_id="aviationmetDiscardTaf",
+    responses=WRITE_ERRORS,
+)
+async def discard_taf(*, session: SessionDep, org: Writer, taf_id: str) -> Any:
+    taf = await service_taf.discard_taf(
+        session, organisation_id=org.organisation_id, taf_id=taf_id, actor=org.user
+    )
+    await session.commit()
+    return _public(taf)

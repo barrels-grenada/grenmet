@@ -137,6 +137,7 @@ function AlertCard({
           <Link
             className="text-info inline-flex min-h-11 items-center font-medium underline"
             href={`/desk/alerts/${status.alertId}`}
+            prefetch={false}
           >
             Open the warning
           </Link>

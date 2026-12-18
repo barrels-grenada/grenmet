@@ -39,6 +39,12 @@ export default async function SetupNotificationsPage({
         <BackLink href={`/${organisation.slug}/setup`}>
           Back to HR setup
         </BackLink>
+        <Link
+          className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+          href={`/${organisation.slug}/setup/notifications/snoozes` as Route}
+        >
+          Snoozes
+        </Link>
       </MyScreenHeader>
       {load.ok ? (
         <ul className="space-y-3">

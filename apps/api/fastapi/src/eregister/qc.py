@@ -39,7 +39,18 @@ from src.exceptions import AppException, AppValidationError, AuthorizationError
 from src.utils.datetime import utc_now
 from src.utils.text import clean_reason
 
-from . import bufr, encodings, entries, gate, iwxxm, metar, sends, stations, transitions
+from . import (
+    corrections,
+    encodings,
+    entries,
+    gate,
+    ingest,
+    metar,
+    sends,
+    stations,
+    transitions,
+)
+from .encoders import bufr, iwxxm
 from .models import STATUS_QUEUED, STATUS_SENT, TARGET_WIS2, ERegisterSend
 from .public import GRENADA_OFFSET
 from .schemas import RegisterObservationRead
@@ -111,6 +122,40 @@ async def _audit(
     await app_session.commit()
 
 
+async def audit_correction(
+    app_session: AsyncSession,
+    *,
+    user: User,
+    original_id: UUID,
+    correction: dict[str, Any],
+    reason: str | None,
+    sequence: int,
+) -> None:
+    """Audit a saved correction on both rows (the original is kept, never edited)."""
+    correction_id = UUID(str(correction["id"]))
+    await _audit(
+        app_session,
+        user=user,
+        observation_id=original_id,
+        action="correct",
+        changes={
+            "state": (None, "superseded"),
+            "superseded_by": (None, str(correction_id)),
+        },
+    )
+    await _audit(
+        app_session,
+        user=user,
+        observation_id=correction_id,
+        action="correct",
+        changes={
+            "supersedes_id": (None, str(original_id)),
+            "reason": (None, (reason or "").strip() or None),
+            "correction_indicator": (None, corrections.bbb_indicator(sequence)),
+        },
+    )
+
+
 _STORE_ENCODINGS = text(
     """
     UPDATE register_observations
@@ -148,7 +193,7 @@ async def _store_encodings(
     else:
         iwxxm_record = await encodings.run_encoder(
             "IWXXM",
-            iwxxm.record_for_row,
+            encodings.iwxxm_record_for_row,
             iwxxm.failed_record(encodings.ENCODER_FAILED),
             body=body,
             station=station,
@@ -158,7 +203,7 @@ async def _store_encodings(
         )
         bufr_record = await encodings.run_encoder(
             "BUFR",
-            bufr.record_for_row,
+            encodings.bufr_record_for_row,
             bufr.failed_record(encodings.ENCODER_FAILED),
             body=body,
             station=station,
@@ -244,6 +289,10 @@ async def transition(
                 str(user.id),
                 app_session=app_session,
             )
+            # Same transaction and the original's row lock: the stored values
+            # follow the reject atomically (#4282); a failure there is contained
+            # in its own savepoint and leaves the values as they were.
+            await ingest.restore_after_reject(register, observation_id)
     except IntegrityError as exc:
         await register.rollback()
         if action not in ("reopen", "reject"):
@@ -260,6 +309,7 @@ async def transition(
             station_id=str(row["station_id"]),
             observed_at=row["observed_at"],
             original_id=UUID(str(row["supersedes_id"])),
+            register=register,
         )
     await _audit(
         app_session,

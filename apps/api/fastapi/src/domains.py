@@ -29,6 +29,7 @@ from src.analytics.register import DOMAIN as ANALYTICS
 from src.app_waitlists.register import DOMAIN as APP_WAITLISTS
 from src.audit.register import DOMAIN as AUDIT
 from src.auth.register import DOMAIN as AUTH
+from src.aviation_reports.register import DOMAIN as AVIATION_REPORTS
 from src.aviationmet.register import DOMAIN as AVIATIONMET
 from src.baseline.register import DOMAIN as BASELINE
 from src.billing.register import DOMAIN as BILLING
@@ -53,6 +54,7 @@ from src.events.register import DOMAIN as EVENTS
 from src.feature_flags.register import DOMAIN as FEATURE_FLAGS
 from src.feedback.register import DOMAIN as FEEDBACK
 from src.flights.register import DOMAIN as FLIGHTS
+from src.forecast_verification.register import DOMAIN as FORECAST_VERIFICATION
 from src.hr.register import DOMAIN as HR
 from src.incidents.register import DOMAIN as INCIDENTS
 from src.janitorial.register import DOMAIN as JANITORIAL
@@ -95,6 +97,8 @@ DOMAINS: tuple[Domain, ...] = (
     ANALYTICS,
     INCIDENTS,
     AVIATIONMET,
+    AVIATION_REPORTS,
+    FORECAST_VERIFICATION,
     OPSPICTURE,
     CASES,
     COMMERCE,
@@ -179,6 +183,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "stores.stores",
     "notifications.notifications",
     "organisations.organisations",
+    "organisations.push_agents",
     "feature_flags.feature_flags",
     "contacts.contacts",
     "cap.cap",
@@ -200,11 +205,14 @@ MOUNT_ORDER: tuple[str, ...] = (
     "almanac.almanac",
     "models_guidance.models_guidance",
     "wxproducts.wxproducts",
+    "aviation_reports.validation",
+    "wxproducts.wxproducts_tail",
     "eregister.eregister",
     "wxwatch.wxwatch",
     "wxwatch.public",
     "nhc.nhc",
     "wxwatch.ingestion",
+    "wxwatch.receiver_alerts",
     "auth.browser",
     "janitorial.janitorial",
     "transport.transport",
@@ -242,6 +250,8 @@ MOUNT_ORDER: tuple[str, ...] = (
     "commerce.me",
     "salesbus.org",
     "aviationmet.org",
+    "forecast_verification.org",
+    "aviationmet.briefing_org",
     "opspicture.org",
 )
 

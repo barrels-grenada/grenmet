@@ -371,6 +371,12 @@ class CapAlertPublic(BaseModel):
     xml_url: str | None = None
     replaced_by_identifier: str | None = None
     cancellation_reason: str | None = None
+    # ADR-0089: true when the published XML carries a verified XMLDSig signature.
+    signed: bool = False
+    # ADR-0089: signing is configured but failed, so this emergency publish or
+    # cancellation went out unsigned. Trust it only from this origin or the
+    # V2-signed webhook body; the XML never carries a marker.
+    signing_failed: bool = False
 
 
 class CapAlertListPublic(BaseModel):
@@ -412,6 +418,12 @@ class CapAlertPublicView(BaseModel):
     xml_url: str | None = None
     replaced_by_identifier: str | None = None
     cancellation_reason: str | None = None
+    # ADR-0089: true when the published XML carries a verified XMLDSig signature.
+    signed: bool = False
+    # ADR-0089: signing is configured but failed, so this emergency publish or
+    # cancellation went out unsigned. Trust it only from this origin or the
+    # V2-signed webhook body; the XML never carries a marker.
+    signing_failed: bool = False
     # Published in the CAP XML too (alert_to_cap_xml writes <note>), so public.
     note: str | None = None
 
@@ -463,6 +475,10 @@ class CapSnapshotPublic(BaseModel):
     # follow the CAP 1.2 schema: the first problem found. The same text is in
     # the audit entry (``schema_mismatch``) and the duty supervisor is notified.
     schema_mismatch: str | None = None
+    # Set only when signing is configured but failed and an emergency publish went
+    # out unsigned (ADR-0089): the class of problem, never key material. The same
+    # text is in the ``signing_failed`` audit entry.
+    signing_failed: str | None = None
 
 
 class CapPublishPublic(BaseModel):
@@ -612,6 +628,43 @@ class GmsCataloguePublic(BaseModel):
     geocode_name: str
 
 
+class CapEventIconShape(BaseModel):
+    """One drawing element of an OCHA event icon; every attribute is a plain string."""
+
+    tag: Literal["path", "circle", "rect"]
+    attributes: dict[str, str]
+
+
+class CapEventIcon(BaseModel):
+    """An OCHA Humanitarian Icon as data. Draw it with ``fill="currentColor"``."""
+
+    view_box: str
+    shapes: list[CapEventIconShape]
+
+
+class CapEventIconItem(BaseModel):
+    """The OASIS event term of one warning event and its icon, when it has one."""
+
+    event: str = Field(description="Event name in lower case, as in the GMS catalogue")
+    code: str = Field(description="OET code, e.g. OET-042")
+    term: str
+    icon: CapEventIcon | None = Field(
+        default=None, description="Null when no OCHA icon exists for the term"
+    )
+
+
+class CapEventIconsPublic(BaseModel):
+    """Event icons for the desk and public pages; empty while the flag is off."""
+
+    enabled: bool
+    credit: str
+    credit_url: str
+    items: list[CapEventIconItem]
+    fallback: CapEventIconItem | None = Field(
+        default=None, description="Used for an event that is not in the catalogue"
+    )
+
+
 class CapPredefinedAreaCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     area_desc: str = Field(min_length=1, max_length=1000)
@@ -679,6 +732,21 @@ class CapWebhookPublic(BaseModel):
     status: CapIntegrationStatus
     created_at: UtcDateTime
     updated_at: UtcDateTime
+    # Set while a rotation overlap runs: the previous secret still verifies until then.
+    previous_secret_expires_at: UtcDateTime | None = None
+
+
+class CapWebhookRotate(BaseModel):
+    """How long the previous secret keeps working after a rotation."""
+
+    # 0 cuts the previous secret off at once (a leaked secret).
+    overlap_hours: int = Field(default=72, ge=0, le=720)
+
+
+class CapWebhookRotated(CapWebhookPublic):
+    """Returned once by rotate. ``signing_secret`` is the new secret, shown then and never again."""
+
+    signing_secret: str
 
 
 class CapWebhookCreated(CapWebhookPublic):
@@ -788,3 +856,85 @@ class CapStatisticsPublic(BaseModel):
     by_colour: list[CapStatisticsBucket]
     by_parish: list[CapStatisticsBucket]
     by_month: list[CapStatisticsBucket]
+
+
+DisseminationChannel = Literal[
+    "sms",
+    "email",
+    "radio",
+    "television",
+    "social_media",
+    "phone",
+    "disaster_agency",
+    "airport",
+    "website",
+    "other",
+]
+
+
+class CapDisseminationCreate(BaseModel):
+    """One channel the warning went out on, with when and to whom."""
+
+    channel: DisseminationChannel
+    disseminated_at: AwareDatetime
+    recipient: str | None = Field(default=None, max_length=200)
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class CapDisseminationEntryPublic(BaseModel):
+    id: uuid.UUID
+    channel: DisseminationChannel
+    disseminated_at: UtcDateTime
+    recipient: str | None = None
+    note: str | None = None
+    recorded_by_user_id: uuid.UUID | None = None
+    created_at: UtcDateTime
+
+
+class CapPostEventReviewCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class CapPostEventReviewPublic(BaseModel):
+    id: uuid.UUID
+    body: str
+    recorded_by_user_id: uuid.UUID | None = None
+    created_at: UtcDateTime
+
+
+class CapDisseminationLogPublic(BaseModel):
+    """The dissemination checklist and post-event review notes of one warning."""
+
+    alert_id: uuid.UUID
+    entries: list[CapDisseminationEntryPublic]
+    reviews: list[CapPostEventReviewPublic]
+
+
+CapDeliveryStatus = Literal[
+    "not_queued",
+    "queued",
+    "running",
+    "succeeded",
+    "failed",
+    "skipped",
+    "not_configured",
+]
+
+
+class CapDeliveryChannelPublic(BaseModel):
+    """One delivery channel of one warning. Never carries a provider message,
+    a URL or a recipient: the last error is its class name only."""
+
+    key: str
+    label: str
+    status: CapDeliveryStatus
+    attempts: int = 0
+    last_error_class: str | None = None
+    queued_at: UtcDateTime | None = None
+    updated_at: UtcDateTime | None = None
+    next_retry_at: UtcDateTime | None = None
+
+
+class CapDeliveryViewPublic(BaseModel):
+    alert_id: uuid.UUID
+    channels: list[CapDeliveryChannelPublic]

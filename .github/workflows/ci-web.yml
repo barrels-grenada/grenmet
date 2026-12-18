@@ -87,7 +87,9 @@ jobs:
         uses: ./.github/actions/setup-node
 
       - name: Run Biome CI
-        run: pnpm check:ci
+        # Each package's Biome run holds ~1.3 GB; cap parallelism so the
+        # runner is not OOM-killed (exit 137, #4122).
+        run: pnpm check:ci --concurrency=4
 
   # Job 2: TypeScript type-check (all web apps in parallel via Turbo)
   type-check:
@@ -531,6 +533,7 @@ jobs:
       - name: Enforce image vulnerability policy
         uses: ./.github/actions/scan-image
         with:
+          fix-app-slug: ${{ vars.IMAGE_FIX_APP_SLUG }}
           image: smoke-${{ matrix.app }}:ci
           scope: ${{ matrix.path }}/Dockerfile#${{ matrix.target || 'runner' }}
           name: ${{ matrix.app }}
@@ -616,6 +619,7 @@ jobs:
       - name: Enforce weather image vulnerability policy
         uses: ./.github/actions/scan-image
         with:
+          fix-app-slug: ${{ vars.IMAGE_FIX_APP_SLUG }}
           image: weather-${{ matrix.name }}:ci
           scope: ${{ matrix.dockerfile }}#${{ matrix.target || 'runner' }}
           name: ${{ matrix.name }}

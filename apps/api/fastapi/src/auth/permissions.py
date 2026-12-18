@@ -78,6 +78,12 @@ USER_MANAGE_SPLIT_KEYS: tuple[str, ...] = (
 # migration hremploymentrostersplits20261217 copies them to existing roles.
 EMPLOYMENT_SPLIT_KEYS: tuple[str, ...] = ("hr.employment.transfer", "hr.employment.end")
 ROSTER_SPLIT_KEYS: tuple[str, ...] = ("roster.period.publish", "roster.period.close")
+# Clock points and terminal punches, split from ``roster.manage`` (#3424); migration
+# attendancekeysplits20270103 copies them to existing roles.
+ATTENDANCE_SPLIT_KEYS: tuple[str, ...] = (
+    "attendance.sites.manage",
+    "attendance.terminals.manage",
+)
 # Single-action keys split from ``feature_flags.manage`` (#3424): read, write and
 # delete. Holders of manage hold all three (migration featureflagkeysplits20261220
 # copies existing roles).
@@ -85,6 +91,16 @@ FEATURE_FLAG_SPLIT_KEYS: tuple[str, ...] = (
     "feature_flags.flags.read",
     "feature_flags.flags.write",
     "feature_flags.flags.delete",
+)
+# Single-action keys split from ``timesheet.approve`` (#3424, D5): rejecting or
+# returning a timesheet through its workflow, and approving or rejecting a phone clock
+# punch. Every default role holding ``timesheet.approve`` holds them, and migration
+# timesheetreviewsplits20261224 copies them to every existing role that holds it.
+TIMESHEET_REVIEW_SPLIT_KEYS: tuple[str, ...] = (
+    "timesheet.review.reject",
+    "timesheet.review.return",
+    "attendance.punches.approve",
+    "attendance.punches.reject",
 )
 # Account-administration keys whose holders always need an authenticator and are
 # never set up by another manager (sign-in setup ceiling, account security page).
@@ -105,6 +121,15 @@ EREGISTER_DECISION_KEYS = (
     "eregister.observations.correct",
 )
 EREGISTER_SEND_KEYS = ("eregister.observations.email", "eregister.observations.publish")
+
+WXPRODUCT_ACTION_KEYS = (
+    "wxproducts.products.draft",
+    "wxproducts.products.publish",
+    "wxproducts.products.withdraw",
+    "wxproducts.systems.create",
+    "nhc.pulls.create",
+    "nhc.points.sample",
+)
 
 DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     # Admin console roles (ADR-0070). Granted to nobody on seeding; a superuser
@@ -146,7 +171,14 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "hr-recorder": (
         "Record approved HR requests; no approval authority unless separately configured",
-        ("workflow.instance.view", "workflow.instance.action"),
+        (
+            "workflow.instance.view",
+            "workflow.instance.action",
+            # A timesheet workflow stage: it could reject or return before the
+            # split, so it keeps those two (not the phone-punch keys).
+            "timesheet.review.reject",
+            "timesheet.review.return",
+        ),
     ),
     "staff": (
         "General staff self-service",
@@ -172,6 +204,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "Department supervisor: approvals and department reads",
         (
             "timesheet.approve",
+            *TIMESHEET_REVIEW_SPLIT_KEYS,
             "timesheet.read.department",
             "timesheet.submit.proxy",
             "leave.request.action",
@@ -195,6 +228,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "Management: second-tier approval above the department supervisor",
         (
             "timesheet.approve",
+            *TIMESHEET_REVIEW_SPLIT_KEYS,
             "timesheet.read.department",
             "leave.request.action",
             "absentee.report.read.department",
@@ -225,6 +259,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.staff.offboard",
             "hr.staff.approve_registration",
             "hr.staff.read",
+            "hr.employment.grade",
             "hr.catalogue.apply",
             "hr.document.create",
             "hr.document.read.department",
@@ -238,9 +273,11 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "roster.view",
             "roster.manage",
             *ROSTER_SPLIT_KEYS,
+            *ATTENDANCE_SPLIT_KEYS,
             "roster.import",
             "roster.rules.manage",
             "timesheet.approve",
+            *TIMESHEET_REVIEW_SPLIT_KEYS,
             "timesheet.read.department",
             "timesheet.submit.proxy",
             "leave.request.action",
@@ -286,6 +323,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.publish",
             "cap.alert.cancel",
             "cap.alert.expire",
+            "cap.dissemination.record",
+            "cap.postevent.record",
             "cap.alert.read",
         ),
     ),
@@ -301,6 +340,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.cancel",
             "cap.alert.expire",
             "cap.alert.publish_emergency",
+            "cap.dissemination.record",
+            "cap.postevent.record",
             "cap.alert.read",
         ),
     ),
@@ -317,13 +358,18 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.publish",
             "cap.alert.cancel",
             "cap.alert.expire",
+            "cap.delivery.retry",
+            "cap.dissemination.record",
+            "cap.postevent.record",
             "cap.alert.read",
             "cap.integrations.manage",
             "cap.integrations.read",
             "cap.webhooks.manage",
+            "cap.settings.read",
             "cap.settings.manage",
             "cap.areas.manage",
             "cap.library.manage",
+            "cap.feed.read",
             "cap.feed.manage",
             "cap.feed.delete",
         ),
@@ -341,7 +387,15 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             # them from migration wxsystemsplits20261214, only where manage was held.
             "wxproducts.systems.merge",
             "wxproducts.systems.close",
+            # Authoring action keys (#3424 B1), on top of the grade policy.
+            *WXPRODUCT_ACTION_KEYS,
         ),
+    ),
+    # Held by the people who could author before the split (migration
+    # wxproductactions20261217 assigns it); the grade policy is still required.
+    "gms-forecast-author": (
+        "GMS forecast author: drafts, publishes and withdraws weather products, starts tropical systems and runs NHC pulls and point sampling (grade access is also needed)",
+        WXPRODUCT_ACTION_KEYS,
     ),
     "events-member": (
         "Barrels Events member: self-service sign-up grants only this role",
@@ -400,6 +454,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             *EREGISTER_SEND_KEYS,
             "eregister.bufr.override",
             "eregister.stations.manage",
+            "eregister.stations.sending",
             "eregister.days.review",
         ),
     ),
@@ -420,7 +475,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         ("app.docs.access",),
     ),
     "gmsdash-member": (
-        "GMS Dashboard member: granted on first sign-in",
+        "GMS Pro member: granted on first sign-in",
         ("app.gmsdash.access",),
     ),
     # Printix app access. Not self-service (no sign-up): a Barrels admin grants it.
@@ -453,7 +508,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         ("app.account.access",),
     ),
     "gmsdash-operator": (
-        "GMS Dashboard operator: reads model guidance and decides organisation access requests",
+        "GMS Pro operator: reads model guidance and decides organisation access requests",
         ("gmsdash.guidance.view", "gmsdash.access.review"),
     ),
     "transport-officer": (
@@ -558,6 +613,7 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             *EMPLOYMENT_SPLIT_KEYS,
             "roster.manage",
             *ROSTER_SPLIT_KEYS,
+            *ATTENDANCE_SPLIT_KEYS,
             "roster.import",
             "hr.training.manage",
         )
@@ -576,6 +632,14 @@ LATE_BUNDLE_KEYS: tuple[tuple[str, str], ...] = (
     # Data exports (#2906): GMS leads only; everyone else needs a grant.
     ("gms-lead", "wxproducts.products.export"),
     ("gms-lead", "eregister.observations.export"),
+    # QMS metrics: GMS leads only; everyone else needs a grant.
+    ("gms-lead", "eregister.qms.read"),
+    # Automatic value-check limits (#1310): GMS leads only; everyone else needs a grant.
+    ("gms-lead", "eregister.qc_limits.read"),
+    ("gms-lead", "eregister.qc_limits.set"),
+    # Missing-hour view (#1309): GMS leads only; everyone else needs a grant.
+    ("gms-lead", "eregister.missing_hours.read"),
+    ("gms-lead", "eregister.missing_hours.recover"),
 )
 
 

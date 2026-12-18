@@ -20,4 +20,9 @@ export const synopValidationRequestSchema = z.object({
    * When given, the keyed day and hour must match this UTC time.
    */
   observed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Is Correction
+   * True when the entry corrects an earlier one: `expected_metar` then carries the `COR` modifier.
+   */
+  is_correction: z.boolean().optional().default(false),
 });

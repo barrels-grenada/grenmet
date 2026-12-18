@@ -13,6 +13,9 @@ class WxWatchConfig(BaseSettings):
     )
     DATABASE_URL: str | None = None
     INGEST_TOKEN: SecretStr | None = None
+    # Scoped to POST /wxwatch/receiver-alerts only (#4142). While unset, that
+    # route still accepts INGEST_TOKEN so a rollout can set the API first.
+    RECEIVER_TOKEN: SecretStr | None = None
     LOCAL_IMAGES_DIR: Path | None = None
     LOCAL_ASSET_ROOTS: dict[str, Path] = Field(default_factory=dict)
     NHC_ROOT: Path | None = None

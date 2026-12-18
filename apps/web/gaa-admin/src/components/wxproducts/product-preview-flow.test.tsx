@@ -5,6 +5,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { renderWithGmsCatalogue as render } from "@/test/with-gms-catalogue";
 import { ProductDesk } from "./product-desk";
 
+vi.mock("./eregister-access", () => ({
+  useEregisterCan: () => () => true,
+}));
+
 const WEATHER_SUMMARY_LABEL = /Weather forecast/u;
 const PUBLICATION_CONFIRMATION = /I have checked/u;
 
@@ -15,6 +19,16 @@ const actions = vi.hoisted(() => ({
   previewProductPdfAction: vi.fn(),
   saveProductAction: vi.fn(),
   downloadProductPdfAction: vi.fn(),
+}));
+vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  useAuthGetEffectiveAccess: () => ({
+    data: {
+      is_superuser: false,
+      all_scope_permission_keys: [],
+      permission_keys: [],
+    },
+  }),
 }));
 vi.mock("@/app/(admin)/wxproducts/product-actions", () => actions);
 vi.mock("./cap-forecast-picker", () => ({ CapForecastPicker: () => null }));

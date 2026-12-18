@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { clockConflictBodySchema } from "./clockConflictBodySchema.js";
 import { clockRequestSchema } from "./clockRequestSchema.js";
 import { clockResultSchema } from "./clockResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -39,10 +40,10 @@ export const hrClockStatus403Schema = apiErrorSchema;
 export const hrClockStatus404Schema = apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
+ * ClockConflictBody
+ * A 409 from the clock route: the readable ``detail`` plus a stable code.
  */
-export const hrClockStatus409Schema = apiErrorSchema;
+export const hrClockStatus409Schema = clockConflictBodySchema;
 
 /**
  * ValidationErrorResponse

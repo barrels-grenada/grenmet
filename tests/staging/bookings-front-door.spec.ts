@@ -1,4 +1,4 @@
-import { expect, host, test } from "./staging";
+import { appUrl, expect, host, test } from "./staging";
 
 /**
  * Read-only journey (#3611, ADR-0086): Bookings has no sign-in form of its own.
@@ -7,8 +7,8 @@ import { expect, host, test } from "./staging";
  * this journey always runs. The signed-in half is bookings-front-door.signed-in.spec.ts.
  */
 
-const AUTH_CONTINUE = /^https:\/\/auth\.[^/]+\/continue\?/u;
-const AUTH_SIGN_IN = /^https:\/\/auth\.[^/]+\/\?/u;
+const AUTH_CONTINUE = appUrl("auth", { path: "/continue", query: true });
+const AUTH_SIGN_IN = appUrl("auth", { path: "/", query: true });
 const NAMES_BOOKINGS = /signing in to Bookings with your Barrels account/iu;
 
 test.describe("Bookings, the front door", {

@@ -1,7 +1,7 @@
 """Synthetic fixtures for payroll-input tests: no personal data, fixed dates."""
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -45,10 +45,18 @@ API = "/api/v1/hr/payroll"
 
 
 async def headers_for(
-    db: AsyncSession, user: User, *, mfa: bool = False
+    db: AsyncSession,
+    user: User,
+    *,
+    mfa: bool = False,
+    step_up: bool | None = None,
+    step_up_age: timedelta = timedelta(0),
 ) -> dict[str, str]:
     """A bearer token for ``user``; with ``mfa`` an enrolled, verified session.
 
+    ``step_up`` stamps a fresh step-up (``step_up_age`` ago); it defaults to ``mfa``
+    so a session that passed two-step also stepped up, and ``step_up=False`` is the
+    session that has not (#3934: organisation-wide pay reads need a fresh step-up).
     MFA needs ``AUTH_TOTP_ENCRYPTION_KEYS`` set (the ``totp_keys`` fixture)."""
     if mfa:
         user.totp_secret = totp.encrypt_secret(totp.generate_secret())
@@ -60,6 +68,11 @@ async def headers_for(
         app_name=None,
         enforce_approval=False,
         mfa_verified_at=utc_now() if mfa else None,
+        step_up_verified_at=(
+            utc_now() - step_up_age
+            if mfa and (mfa if step_up is None else step_up)
+            else None
+        ),
     )
     token, _ = auth_service.issue_access_token_for_user(user=user, db_session=stored)
     return {"Authorization": f"Bearer {token}"}

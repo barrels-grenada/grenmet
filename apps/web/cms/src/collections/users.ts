@@ -10,7 +10,7 @@ export const Users: CollectionConfig = {
   admin: {
     useAsTitle: "username",
     description:
-      "CMS access is managed by system administrators in GAA Admin → Users.",
+      "CMS access is managed by system administrators in GMS Admin → Users.",
   },
   access: {
     create: () => false,

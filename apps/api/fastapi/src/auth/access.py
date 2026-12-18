@@ -17,7 +17,7 @@ from src.auth.models import (
     UserRoleAssignment,
     UserRoleLink,
 )
-from src.auth.policy import ACCOUNT_APP_ROLE, _active_assignments
+from src.auth.policy import ACCOUNT_APP_ROLE, _active_assignments, require_permission
 from src.auth.schemas import AccessReviewData as AccessReviewData
 from src.auth.schemas import EffectiveAccess as EffectiveAccess
 from src.auth.schemas import ReviewAssignment as ReviewAssignment
@@ -25,10 +25,17 @@ from src.auth.schemas import ReviewInput as ReviewInput
 from src.auth.schemas import ReviewPublic as ReviewPublic
 from src.exceptions import AppException
 
+REVIEW_DECIDE_KEY = "auth.access_reviews.decide"
+
 
 def require_admin(user: User) -> None:
     if not user.is_superuser:
         raise AppException("Administrator access required", 403)
+
+
+def require_review_decider(user: User) -> None:
+    """A superuser, or a holder of ``auth.access_reviews.decide`` (#3424 B3)."""
+    require_permission(current_user=user, permission_key=REVIEW_DECIDE_KEY)
 
 
 async def effective_roles(session: AsyncSession, user: User) -> list[Role]:
@@ -233,20 +240,20 @@ async def _require_revoke_step_up(
     actor: User,
     token: str,
     body: ReviewInput,
-    role_id: uuid.UUID,
 ) -> None:
     """Revoking access needs a recent step-up (ADR-0070 section 3); retaining does not.
 
-    The GMS portal's own session keeps its temporary exemption (#2274), except for a
-    console role, which never has one."""
+    No session is exempt: the GMS portal's access-review screen moved to the admin
+    console (#2274), so a portal session cannot revoke here at all."""
     if body.decision != "REVOKE":
         return
     from src.auth import step_up
 
-    await step_up.require_step_up_on_console(session, actor, token)
-    await step_up.require_step_up_for_console_roles(
-        session, actor, token, role_ids=[role_id]
-    )
+    if not actor.is_superuser:
+        # ``require_step_up_on_console`` skips anyone who is not a superuser, so a
+        # holder of the decide key would revoke with no step-up at all (#3424 B3).
+        await step_up.require_step_up(session, actor, token)
+    await step_up.require_step_up_on_console(session, actor, token, console_only=True)
 
 
 async def review(
@@ -257,7 +264,7 @@ async def review(
     *,
     token: str,
 ) -> ReviewPublic:
-    require_admin(actor)
+    require_review_decider(actor)
     assignment = (
         (
             await session.execute(
@@ -273,7 +280,7 @@ async def review(
         return await review_legacy(session, actor, assignment_id, body, token=token)
     if assignment.user_id == actor.id:
         raise AppException("Another administrator must review your access", 403)
-    await _require_revoke_step_up(session, actor, token, body, assignment.role_id)
+    await _require_revoke_step_up(session, actor, token, body)
     reason = body.reason.strip()
     if len(reason) < 5:
         raise AppException("Provide a meaningful review reason", 422)
@@ -341,7 +348,7 @@ async def review_legacy(
     *,
     token: str,
 ) -> ReviewPublic:
-    require_admin(actor)
+    require_review_decider(actor)
     links = (
         (
             await session.execute(
@@ -375,7 +382,7 @@ async def review_legacy(
         raise AppException("Assignment no longer exists; refresh the review", 409)
     if link.user_id == actor.id:
         raise AppException("Another administrator must review your access", 403)
-    await _require_revoke_step_up(session, actor, token, body, link.role_id)
+    await _require_revoke_step_up(session, actor, token, body)
     if len(body.reason.strip()) < 5:
         raise AppException("Provide a meaningful review reason", 422)
     role = (

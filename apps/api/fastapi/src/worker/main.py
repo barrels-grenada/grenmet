@@ -516,6 +516,66 @@ async def fetch_air_environment(ctx: dict[str, Any]) -> int:
     return stored
 
 
+@monitored(schedule="15 6 * * *", checkin_margin=30, max_runtime=10)
+async def fetch_climate_environment(ctx: dict[str, Any]) -> int:
+    """Fetch NASA POWER daily rainfall and solar rows. No-op unless enabled."""
+    from src.database import async_session_factory
+    from src.environmental import service as environmental_service
+    from src.environmental.config import environmental_settings
+
+    if not environmental_settings.NASA_POWER_ENABLED:
+        return 0
+    async with async_session_factory() as session:
+        stored = await environmental_service.refresh_climate(session)
+    await operational_metrics.record_feed_success(ctx.get("redis"), "nasa_power")
+    return stored
+
+
+@monitored(schedule="10 * * * *", checkin_margin=15, max_runtime=5)
+async def fetch_quakes_environment(ctx: dict[str, Any]) -> int:
+    """Fetch USGS earthquakes near Grenada. No-op unless enabled."""
+    from src.database import async_session_factory
+    from src.environmental import service as environmental_service
+    from src.environmental.config import environmental_settings
+
+    if not environmental_settings.USGS_QUAKES_ENABLED:
+        return 0
+    async with async_session_factory() as session:
+        stored = await environmental_service.refresh_earthquakes(session)
+    await operational_metrics.record_feed_success(ctx.get("redis"), "usgs_quakes")
+    return stored
+
+
+@monitored(schedule="5,20,35,50 * * * *", checkin_margin=10, max_runtime=5)
+async def fetch_space_weather_environment(ctx: dict[str, Any]) -> int:
+    """Fetch the NOAA SWPC scales and alerts. No-op unless enabled."""
+    from src.database import async_session_factory
+    from src.environmental import service as environmental_service
+    from src.environmental.config import environmental_settings
+
+    if not environmental_settings.SWPC_ENABLED:
+        return 0
+    async with async_session_factory() as session:
+        stored = await environmental_service.refresh_space_weather(session)
+    await operational_metrics.record_feed_success(ctx.get("redis"), "noaa_swpc")
+    return stored
+
+
+@monitored(schedule="40 */3 * * *", checkin_margin=20, max_runtime=5)
+async def fetch_eonet_environment(ctx: dict[str, Any]) -> int:
+    """Fetch NASA EONET natural events near Grenada. No-op unless enabled."""
+    from src.database import async_session_factory
+    from src.environmental import service as environmental_service
+    from src.environmental.config import environmental_settings
+
+    if not environmental_settings.EONET_ENABLED:
+        return 0
+    async with async_session_factory() as session:
+        stored = await environmental_service.refresh_natural_events(session)
+    await operational_metrics.record_feed_success(ctx.get("redis"), "nasa_eonet")
+    return stored
+
+
 # Jobs that domain manifests contribute (ADR-0031 step 5), with their schedules.
 _DOMAIN_JOBS = worker_jobs()
 _DOMAIN_SCHEDULES = [
@@ -557,6 +617,10 @@ class WorkerSettings:
         check_outbox_backlog,
         fetch_marine_environment,
         fetch_air_environment,
+        fetch_climate_environment,
+        fetch_quakes_environment,
+        fetch_eonet_environment,
+        fetch_space_weather_environment,
         # Jobs listed in domain manifests (ADR-0031).
         *(function for function, _ in _DOMAIN_JOBS),
     ]
@@ -623,6 +687,39 @@ class WorkerSettings:
             minute=30,
             run_at_startup=False,
             timeout=1800,
+        ),
+        # NASA POWER daily rainfall and solar, 06:15 UTC (data lags a few days);
+        # no-op unless NASA_POWER_ENABLED is set (#2425).
+        cron(
+            fetch_climate_environment,
+            hour=6,
+            minute=15,
+            run_at_startup=False,
+            timeout=600,
+        ),
+        # USGS earthquakes near Grenada, hourly at :10; no-op unless
+        # USGS_QUAKES_ENABLED is set (#2430).
+        cron(
+            fetch_quakes_environment,
+            minute=10,
+            run_at_startup=False,
+            timeout=300,
+        ),
+        # NASA EONET natural events near Grenada, every 3 hours at :40; no-op
+        # unless EONET_ENABLED is set (#2430).
+        cron(
+            fetch_eonet_environment,
+            hour={0, 3, 6, 9, 12, 15, 18, 21},
+            minute=40,
+            run_at_startup=False,
+            timeout=300,
+        ),
+        # NOAA SWPC space weather every 15 minutes; no-op unless SWPC_ENABLED (#2430).
+        cron(
+            fetch_space_weather_environment,
+            minute={5, 20, 35, 50},
+            run_at_startup=False,
+            timeout=120,
         ),
         # Schedules listed in domain manifests (ADR-0031).
         *(cron(function, **schedule) for function, schedule in _DOMAIN_SCHEDULES),

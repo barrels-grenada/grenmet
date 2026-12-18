@@ -32,7 +32,7 @@ from src.config import settings
 from src.domain_manifest import resolve_router
 from src.domains import ordered_mounts
 from src.eregister import database as eregister_database
-from src.eregister.iwxxm import preload_schema_in_background
+from src.eregister.encoders.iwxxm import preload_schema_in_background
 from src.exceptions import (
     AppException,
     app_exception_handler,
@@ -137,6 +137,10 @@ OPENAPI_TAGS = [
         "description": "Analytics: an organisation's own daily totals and CSV export, counts only (analytics entitlement, organisation-bound key, ADR-0075).",
     },
     {
+        "name": "forecast-verification",
+        "description": "Forecast verification: published forecasts scored against approved MBIA observations, daily rows and a summary (gaa-admin entitlement, organisation-bound key).",
+    },
+    {
         "name": "opslog",
         "description": "Operations log: named logbooks, categories, time-stamped entries and comments for an organisation (opslog entitlement, organisation-bound keys).",
     },
@@ -188,7 +192,7 @@ OPENAPI_TAGS = [
     {
         "name": "models-guidance",
         "description": (
-            "Raw ECMWF and NOAA model point guidance for the GMS Dashboard "
+            "Raw ECMWF and NOAA model point guidance for GMS Pro "
             "(not an official GMS forecast)."
         ),
     },

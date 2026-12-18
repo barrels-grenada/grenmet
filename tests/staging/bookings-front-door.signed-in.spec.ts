@@ -1,4 +1,4 @@
-import { expect, host, signInWithPassword, test } from "./staging";
+import { appUrl, expect, host, signInWithPassword, test } from "./staging";
 
 /**
  * Read-only journey (#3611, ADR-0086): signing in to Bookings goes out to the
@@ -6,8 +6,8 @@ import { expect, host, signInWithPassword, test } from "./staging";
  * with a reason, until STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are set.
  */
 
-const AUTH_HOST = /^https:\/\/auth\./u;
-const BOOKINGS_STUDIO = /^https:\/\/bookings\.[^/]+\/studio(?:[/?#]|$)/u;
+const AUTH_HOST = appUrl("auth");
+const BOOKINGS_STUDIO = appUrl("bookings", { path: "/studio" });
 const ERROR_BOUNDARY = /something went wrong/iu;
 
 test.describe("Bookings, signed in through the front door", {
@@ -27,7 +27,7 @@ test.describe("Bookings, signed in through the front door", {
     }
     test.skip(
       !account,
-      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set"
+      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set (#4343, review by 2027-01-31)"
     );
     if (!account) return;
 

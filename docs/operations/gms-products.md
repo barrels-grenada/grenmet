@@ -157,7 +157,7 @@ remain available; the new desk stores authored drafts/publications separately.
 
 ## Issuing the Marine Forecast and the Climate Bulletin
 
-Both are authored in GAA Admin under the weather desk and published by the author (no second reviewer). Field rules and validation are in [the API contracts](../api/contracts.md#marine-forecast-and-climate-bulletin).
+Both are authored in GMS Admin under the weather desk and published by the author (no second reviewer). Field rules and validation are in [the API contracts](../api/contracts.md#marine-forecast-and-climate-bulletin).
 
 **Marine Forecast** (Forecasts page, kind "Marine forecast"; daily, before 05:00 Grenada time):
 

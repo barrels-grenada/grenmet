@@ -5,7 +5,7 @@
 Accepted — 2026-11-13 (owner). Each item is its own GitHub issue and is
 scheduled separately. Built (checked 11 Dec 2026): item 6, the extra CAP
 pre-publish checks (#1312); item 10, alerting on the share of time down (#1316);
-item 13, guide screenshots from a list (#1319). The other items are not built. Builds on ADR-0010 and ADR-0032
+item 13, guide screenshots from a list (#1319). Item 2, the OET event terms, shipped in #4091 (pending merge). The other items are not built. Builds on ADR-0010 and ADR-0032
 (publishing observations to the WMO exchange), ADR-0054 (warning desk),
 ADR-0029 (organisation API keys) and ADR-0015 (backend logic is Python in
 FastAPI).
@@ -145,3 +145,23 @@ on what terms.
   rules) and need Met office approval before they change behaviour.
 - New Python dependencies still need owner approval; none is required by the
   items above.
+
+## Amendment 1 (15 Dec 2026): FastAPI first
+
+Owner decision. It refines decision 1 (port, never adopt whole) and does not
+replace it.
+
+- **Default.** GMS features are built in the FastAPI monolith
+  (`apps/api/fastapi`) and our web apps. We port WMO and `wmo-raf` logic and
+  formats, with licence notices kept, instead of running their applications.
+  Examples: the CAP desk, OET event codes, IWXXM and BUFR encoders, the
+  automatic-station checks (range, step, stuck, spike), the missing-hour view,
+  WDQMS figures, and Sutron and GeoNetCast collectors that feed our API.
+- **Exception 1: wis2box.** wis2box stays the official WIS2 node, unmodified.
+  FastAPI publishes into it.
+- **Exception 2: SURFACE.** SURFACE stays as the climate archive, unmodified
+  apart from security fixes. Data syncs into FastAPI. Replacing it would be a
+  later, separate decision.
+- **Rule.** Reach for a WMO application only when matching its standard
+  ourselves is risky. Repositories with no stated licence still give ideas and
+  public formats only (decision 2).

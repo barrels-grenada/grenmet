@@ -24,6 +24,25 @@ export const hrGetStaffSetupQueryUnassignedSchema = z
   .default(false);
 
 /**
+ * Limit
+ */
+export const hrGetStaffSetupQueryLimitSchema = z
+  .int()
+  .min(1)
+  .max(2000)
+  .optional()
+  .default(1000);
+
+/**
+ * Offset
+ */
+export const hrGetStaffSetupQueryOffsetSchema = z
+  .int()
+  .min(0)
+  .optional()
+  .default(0);
+
+/**
  * Response Hrgetstaffsetup
  */
 export const hrGetStaffSetupStatus200Schema = z.array(staffSetupSchema);
@@ -78,4 +97,6 @@ export const hrGetStaffSetupErrorSchema = z.union([
 export const hrGetStaffSetupQuerySchema = z.object({
   organisation_id: hrGetStaffSetupQueryOrganisationIdSchema,
   unassigned: hrGetStaffSetupQueryUnassignedSchema,
+  limit: hrGetStaffSetupQueryLimitSchema,
+  offset: hrGetStaffSetupQueryOffsetSchema,
 });

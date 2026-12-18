@@ -1,5 +1,7 @@
 # Weather delivery and recovery
 
+> **marcus100 (owner decision 15 Dec 2026, #4083):** SURFACE and wis2box run on the home server behind a Cloudflare Tunnel instead of a droplet, using the `*.marcus100.yml` profiles and `cloudflared/config.yml.example` in this directory. See [docs/operations/weather-marcus100.md](../../docs/operations/weather-marcus100.md). The droplet text below remains the reference for any droplet-hosted weather stack.
+
 This target runs on a **separate weather droplet in each online environment**. It is not installed on the existing 2 GB staging core host. Nothing in this directory provisions droplets or replaces data volumes. Operator provisioning, actual image builds, a staging deployment, and a restore drill remain mandatory acceptance checks.
 
 ## Host prerequisites

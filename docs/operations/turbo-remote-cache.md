@@ -1,5 +1,9 @@
 # Turborepo remote cache (Cloudflare R2)
 
+**Status:** Owner runbook, one-off setup, then reference  
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-18
+
 CI and local runs share Turborepo task results through a cache served by the
 `turbo-cache` Worker (`infra/workers/turbo-cache`) from an R2 bucket. Decision and
 trust model: ADR-0053 (amended 18 Dec 2026, #2615). The Worker is deployed by hand.

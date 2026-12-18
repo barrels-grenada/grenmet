@@ -1,4 +1,5 @@
 import {
+  appUrl,
   expect,
   host,
   signInWithPassword,
@@ -6,8 +7,8 @@ import {
   watchPageErrors,
 } from "./staging";
 
-const AUTH_HOST_URL = /^https:\/\/auth\./u;
-const ADMIN_HOST_URL = /^https:\/\/admin\./u;
+const AUTH_HOST_URL = appUrl("auth");
+const ADMIN_HOST_URL = appUrl("admin");
 const OVERVIEW_HEADING = /^overview$/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
 
@@ -18,7 +19,8 @@ const ERROR_BOUNDARY = /something went wrong/iu;
  * STAGING_ADMIN_PASSWORD are set (owner step, see the pull request).
  */
 test.describe("Admin console, sign-in", {
-  tag: "@journey-admin-sign-in",
+  // @staging-only: the admin console (3012) is not in the journeys stack and sits behind Access on staging.
+  tag: ["@journey-admin-sign-in", "@staging-only"],
 }, () => {
   test("an admin signs in through the auth hand-off and reaches the overview", async ({
     page,

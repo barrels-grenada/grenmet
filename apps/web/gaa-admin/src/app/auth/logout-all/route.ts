@@ -18,17 +18,21 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
   const sessionToken = await readSessionCookie();
 
+  // "All apps" is claimed only when the API confirmed it. On a failure (or no
+  // cookie) the local cookie is still cleared, but auth's page must not say
+  // everything is signed out while the account session may be live.
+  let ended = false;
   if (sessionToken) {
     try {
       await logoutAllSessions(sessionToken);
+      ended = true;
     } catch {
-      // Clearing the local cookie still signs the browser out when the session
-      // has already expired or been revoked upstream.
+      // Handled below: no `all=1`.
     }
   }
 
   const response = request.headers.get("accept")?.includes("text/html")
-    ? NextResponse.redirect(getSignedOutUrl({ all: true }), 303)
+    ? NextResponse.redirect(getSignedOutUrl({ all: ended }), 303)
     : NextResponse.json({ ok: true });
   clearSessionCookieOnResponse(response);
   return response;

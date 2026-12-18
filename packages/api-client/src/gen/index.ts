@@ -437,6 +437,7 @@ export { eregisterPublicCurrentConditions } from "./clients/eregisterPublicCurre
 export { eregisterPublicMonthSummary } from "./clients/eregisterPublicMonthSummary.js";
 export { eregisterPublishRegisterObservation } from "./clients/eregisterPublishRegisterObservation.js";
 export { eregisterPutQcLimits } from "./clients/eregisterPutQcLimits.js";
+export { eregisterPutStationSending } from "./clients/eregisterPutStationSending.js";
 export { eregisterPutStationSettings } from "./clients/eregisterPutStationSettings.js";
 export { eregisterRecoverMissingHour } from "./clients/eregisterRecoverMissingHour.js";
 export { eregisterRejectRegisterObservation } from "./clients/eregisterRejectRegisterObservation.js";
@@ -3423,6 +3424,11 @@ export {
   eregisterPutQcLimitsMutationOptions,
   useEregisterPutQcLimits,
 } from "./hooks/useEregisterPutQcLimits.js";
+export {
+  eregisterPutStationSendingMutationKey,
+  eregisterPutStationSendingMutationOptions,
+  useEregisterPutStationSending,
+} from "./hooks/useEregisterPutStationSending.js";
 export {
   eregisterPutStationSettingsMutationKey,
   eregisterPutStationSettingsMutationOptions,
@@ -7675,6 +7681,8 @@ export type { ClientErrorReport } from "./models/ClientErrorReport.js";
 export type { ClimateDailyResponse } from "./models/ClimateDailyResponse.js";
 export type { ClimateDay } from "./models/ClimateDay.js";
 export type { ClimateIndices } from "./models/ClimateIndices.js";
+export type { ClimateIndicesPropertiesIncompleteItemsEnum } from "./models/ClimateIndicesPropertiesIncompleteItemsEnum.js";
+export { climateIndicesPropertiesIncompleteItemsEnum } from "./models/ClimateIndicesPropertiesIncompleteItemsEnum.js";
 export type { ClimateIndicesResponse } from "./models/ClimateIndicesResponse.js";
 export type { ClimateIndicesYear } from "./models/ClimateIndicesYear.js";
 export type { ClockConflictBody } from "./models/ClockConflictBody.js";
@@ -8816,6 +8824,7 @@ export type { StationRecord } from "./models/StationRecord.js";
 export type { StationRecordList } from "./models/StationRecordList.js";
 export type { StationRecordPropertiesScheduleEnum } from "./models/StationRecordPropertiesScheduleEnum.js";
 export { stationRecordPropertiesScheduleEnum } from "./models/StationRecordPropertiesScheduleEnum.js";
+export type { StationSendingUpdate } from "./models/StationSendingUpdate.js";
 export type { StationSettings } from "./models/StationSettings.js";
 export type { StationSettingsPropertiesPendingItemsEnum } from "./models/StationSettingsPropertiesPendingItemsEnum.js";
 export { stationSettingsPropertiesPendingItemsEnum } from "./models/StationSettingsPropertiesPendingItemsEnum.js";
@@ -13951,6 +13960,7 @@ export { clientErrorAppSchema } from "./zod/clientErrorAppSchema.js";
 export { clientErrorReportSchema } from "./zod/clientErrorReportSchema.js";
 export { climateDailyResponseSchema } from "./zod/climateDailyResponseSchema.js";
 export { climateDaySchema } from "./zod/climateDaySchema.js";
+export { climateIndicesPropertiesIncompleteItemsEnumSchema } from "./zod/climateIndicesPropertiesIncompleteItemsEnumSchema.js";
 export { climateIndicesResponseSchema } from "./zod/climateIndicesResponseSchema.js";
 export { climateIndicesSchema } from "./zod/climateIndicesSchema.js";
 export { climateIndicesYearSchema } from "./zod/climateIndicesYearSchema.js";
@@ -15017,6 +15027,18 @@ export {
   eregisterPutQcLimitsStatus404Schema,
   eregisterPutQcLimitsStatus422Schema,
 } from "./zod/eregisterPutQcLimitsSchema.js";
+export {
+  eregisterPutStationSendingBodySchema,
+  eregisterPutStationSendingErrorSchema,
+  eregisterPutStationSendingPathSchema,
+  eregisterPutStationSendingPathStationIdSchema,
+  eregisterPutStationSendingResponseSchema,
+  eregisterPutStationSendingStatus200Schema,
+  eregisterPutStationSendingStatus401Schema,
+  eregisterPutStationSendingStatus403Schema,
+  eregisterPutStationSendingStatus404Schema,
+  eregisterPutStationSendingStatus422Schema,
+} from "./zod/eregisterPutStationSendingSchema.js";
 export {
   eregisterPutStationSettingsBodySchema,
   eregisterPutStationSettingsErrorSchema,
@@ -22566,6 +22588,7 @@ export { stationCreateSchema } from "./zod/stationCreateSchema.js";
 export { stationRecordListSchema } from "./zod/stationRecordListSchema.js";
 export { stationRecordPropertiesScheduleEnumSchema } from "./zod/stationRecordPropertiesScheduleEnumSchema.js";
 export { stationRecordSchema } from "./zod/stationRecordSchema.js";
+export { stationSendingUpdateSchema } from "./zod/stationSendingUpdateSchema.js";
 export { stationSettingsPropertiesPendingItemsEnumSchema } from "./zod/stationSettingsPropertiesPendingItemsEnumSchema.js";
 export { stationSettingsSchema } from "./zod/stationSettingsSchema.js";
 export { stationSettingsUpdateSchema } from "./zod/stationSettingsUpdateSchema.js";

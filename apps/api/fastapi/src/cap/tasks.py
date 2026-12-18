@@ -39,12 +39,16 @@ async def enqueue_publish_side_effects(
     snapshot_id: object,
     status: CapStatus,
     scope: CapScope,
+    signed: bool = False,
+    signing_failed: bool = False,
 ) -> list[CapJobEvent]:
     """Record publish side effects for a worker to process.
 
     The rows are durable in Postgres. The ARQ worker (``process_cap_jobs`` in
     ``src/cap/jobs.py``, running ``src/cap/publish/dispatch.py``) consumes them,
-    with retries and backoff.
+    with retries and backoff. The payload is also the CAP webhook body, so
+    ``signed`` and ``signing_failed`` reach receivers inside the HMAC-signed body
+    (ADR-0089), never as a marker in the XML.
     """
     if status != CapStatus.ACTUAL or scope != CapScope.PUBLIC:
         return []
@@ -53,7 +57,12 @@ async def enqueue_publish_side_effects(
             alert_id=alert_id,
             snapshot_id=snapshot_id,
             kind=kind,
-            payload={"alert_id": str(alert_id), "snapshot_id": str(snapshot_id)},
+            payload={
+                "alert_id": str(alert_id),
+                "snapshot_id": str(snapshot_id),
+                "signed": signed,
+                "signing_failed": signing_failed,
+            },
         )
         for kind in PUBLISH_JOB_KINDS
     ]

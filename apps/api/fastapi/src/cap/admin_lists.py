@@ -84,7 +84,7 @@ async def get_or_create_settings(*, session: AsyncSession) -> CapSettings:
 async def read_settings(
     *, session: AsyncSession, current_user: User
 ) -> CapSettingsPublic:
-    require_permission(current_user=current_user, permission_key="cap.settings.manage")
+    require_permission(current_user=current_user, permission_key="cap.settings.read")
     settings = await get_or_create_settings(session=session)
     await session.commit()
     await session.refresh(settings)

@@ -34,6 +34,11 @@ export type StationSettings = {
    * @description The amounts that are still empty.
    */
   pending?: StationSettingsPropertiesPendingItemsEnum[];
+  /**
+   * @description Whether approving an observation queues its WIS2 file and email. While false, hand WIS2 and email sends are refused too.
+   * @default true
+   */
+  sends_enabled?: boolean;
   updated_at?: string | null;
   updated_by?: string | null;
 };

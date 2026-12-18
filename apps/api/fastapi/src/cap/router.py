@@ -6,6 +6,7 @@ from xml.etree import ElementTree as ET
 from fastapi import APIRouter, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 
+from src.alert_sources import WeatherSessionDep
 from src.cap import (
     attachments,
     cache,
@@ -72,7 +73,6 @@ from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 from src.rate_limit import limiter
-from src.wxproducts.dependencies import AuthoringSessionDep
 
 router = APIRouter(prefix="/cap", tags=["cap"])
 router.include_router(profile_router)
@@ -166,7 +166,7 @@ async def create_escalation(
     # logged-out request is refused even when the weather database is down.
     current_user: CurrentUser,
     session: SessionDep,
-    weather_session: AuthoringSessionDep,
+    weather_session: WeatherSessionDep,
     payload: CapEscalationCreate,
     response: Response,
 ) -> CapEscalationPublic:
@@ -632,7 +632,7 @@ async def expire_alert(
     "/settings",
     response_model=CapSettingsPublic,
     summary="Get CAP settings",
-    description="Returns CAP publication and workflow settings visible to the current user.",
+    description="Returns CAP publication and workflow settings. Needs `cap.settings.read`.",
     responses={**AUTHENTICATED},
 )
 async def read_cap_settings(
@@ -645,7 +645,7 @@ async def read_cap_settings(
     "/settings",
     response_model=CapSettingsPublic,
     summary="Update CAP settings",
-    description="Updates CAP publication and workflow settings for the current user's organisation.",
+    description="Updates CAP publication and workflow settings for the current user's organisation. Needs `cap.settings.manage`.",
     responses={**AUTHENTICATED},
 )
 async def update_cap_settings(
@@ -954,7 +954,7 @@ async def export_statistics_csv(
     "/feeds",
     response_model=list[CapFeedImportPublic],
     summary="List CAP feed sources",
-    description="Returns configured external CAP feed sources available to the current user.",
+    description="Returns configured external CAP feed sources. Needs `cap.feed.read`.",
     responses={**AUTHENTICATED},
 )
 async def read_feeds(

@@ -23,6 +23,27 @@ def series(rains, **kw):
     ]
 
 
+def period(days, start=None, end=None, *, max_missing=3, withheld=frozenset()):
+    """compute() over the days' own span unless a period is given."""
+    start = start or days[0].day
+    end = end or days[-1].day
+    return ci.compute(days, start, end, max_missing=max_missing, withheld=withheld)
+
+
+def month_of(year, month, fill, overrides=None, drop=()):
+    """Every day of a month with `fill` rain, some days replaced or missing."""
+    first = date(year, month, 1)
+    size = ((date(year + (month == 12), month % 12 + 1, 1)) - first).days
+    out = []
+    for i in range(size):
+        day = first + timedelta(days=i)
+        if i + 1 in drop:
+            continue
+        rain = (overrides or {}).get(i + 1, fill)
+        out.append(ci.DailyValue(day, rain_mm=rain))
+    return out
+
+
 def test_rainfall_indices_known_values():
     days = series([0, 0.4, 0.9, 12.0, 3.0, 1.0, 0, 55.5, 10.0, 0])
     assert ci.rx1day(days) == (55.5, date(2026, 3, 8))
@@ -52,15 +73,136 @@ def test_temperature_extremes_and_first_day_on_ties():
     ]
     assert ci.txx(days) == (33.4, date(2026, 4, 2))
     assert ci.tnn(days) == (21.5, date(2026, 4, 2))
-    result = ci.compute(days)
+    result = period(days, max_missing=3)
     assert (result.tx_days, result.tn_days, result.rain_days_reported) == (3, 3, 0)
+    assert result.tmm_days == 3
+    assert result.expected_days == 4
 
 
 def test_nothing_reported_is_none_not_zero():
-    result = ci.compute([])
+    result = period([ci.DailyValue(D0)], D0, D0)
     for name in ("txx", "tnn", "rx1day", "r10mm", "cdd", "cwd"):
         assert getattr(result, name) is None
-    assert ci.compute([ci.DailyValue(D0)]).cdd is None
+    assert result.cdd is None
+
+
+def test_r20mm_prcptot_sdii_known_values():
+    days = series([0, 0.9, 1.0, 20.0, 19.9, 4.1, None])
+    assert ci.r20mm(days) == 1  # 20.0 counts, 19.9 does not
+    assert ci.prcptot(days) == 45.0  # 1.0 + 20.0 + 19.9 + 4.1; 0.9 is a dry day
+    assert ci.sdii(days) == 11.25  # 45.0 over 4 wet days
+
+
+def test_rain_sums_are_none_not_zero_when_unreported_and_sdii_needs_a_wet_day():
+    assert ci.r20mm(series([None, None])) is None
+    assert ci.prcptot(series([None])) is None
+    assert ci.sdii(series([None])) is None
+    dry = series([0, 0.5])
+    assert ci.prcptot(dry) == 0.0  # reported and dry: a real zero
+    assert ci.r20mm(dry) == 0
+    assert ci.sdii(dry) is None  # no wet day to divide by
+
+
+def test_rx5day_known_value_and_missing_day_breaks_windows():
+    days = series([1, 2, 3, 10, 4, 0, 0, 30])
+    first, last = days[0].day, days[-1].day
+    assert ci.rx5day(days, first, last) == 44.0  # 10+4+0+0+30; first window is 20
+    broken = series([5, 5, None, 5, 5, 5, 5])
+    # A window with a missing day has no total; the largest complete one counts.
+    assert ci.rx5day(broken, broken[0].day, broken[-1].day) is None
+    more = series([5, 5, None, 5, 5, 5, 5, 6])
+    assert ci.rx5day(more, more[0].day, more[-1].day) == 26.0  # 5+5+5+5+6
+    short = series([9, 9, 9, 9])
+    assert ci.rx5day(short, short[0].day, short[-1].day) is None
+    ten = series([1, 1, 1, 1, 1, 9, 9, 9, 9, 9])
+    assert ci.rx5day(ten, ten[0].day, ten[-1].day) == 45.0
+
+
+def test_rx5day_window_is_keyed_by_its_end_day():
+    # 10 mm on 29 Mar to 2 Apr, dry on 28 Mar and 3 Apr.
+    days = [
+        ci.DailyValue(date(2026, 3, 28) + timedelta(days=i), rain_mm=r)
+        for i, r in enumerate([0, 10, 10, 10, 10, 10, 0, 0])
+    ]
+    march = (date(2026, 3, 1), date(2026, 3, 31))
+    april = (date(2026, 4, 1), date(2026, 4, 30))
+    # No complete window ends in March (27 Mar is missing).
+    assert ci.rx5day(days, *march) is None
+    # April: the window ending 2 Apr starts 29 Mar (in March) and totals 50.
+    assert ci.rx5day(days, *april) == 50.0
+    # A window ending on day 1 to 4 counts for that month.
+    for end_day in (1, 2, 3, 4):
+        window = [
+            ci.DailyValue(date(2026, 4, end_day) - timedelta(days=k), rain_mm=10)
+            for k in range(5)
+        ]
+        assert ci.rx5day(window, *april) == 50.0
+    # The same window ending on 5 Apr is wholly in April and still counts.
+    assert (
+        ci.rx5day(
+            [
+                ci.DailyValue(date(2026, 4, 1) + timedelta(days=i), rain_mm=10)
+                for i in range(5)
+            ],
+            *april,
+        )
+        == 50.0
+    )
+
+
+def test_rx5day_calendar_gap_and_year_boundary():
+    gap = [ci.DailyValue(date(2026, 3, d), rain_mm=9) for d in (1, 2, 4, 5, 6)]
+    assert ci.rx5day(gap, date(2026, 3, 1), date(2026, 3, 31)) is None
+    # 28 Dec to 4 Jan: the window ending 3 Jan has 50+50+50+50+1 = 201 and
+    # belongs to the year it ENDS in (ETCCDI RR_kj); 2025 has no such window.
+    both = [
+        ci.DailyValue(date(2025, 12, 28) + timedelta(days=i), rain_mm=r)
+        for i, r in enumerate([0, 0, 50, 50, 50, 50, 1, 0])
+    ]
+    assert ci.rx5day(both, date(2026, 1, 1), date(2026, 12, 31)) == 201.0
+    assert ci.rx5day(both, date(2025, 1, 1), date(2025, 12, 31)) is None
+    assert ci.rx5day(both, date(2026, 1, 1), date(2026, 1, 31)) == 201.0
+
+
+def test_annual_rx5day_is_the_highest_monthly_value():
+    days = month_of(2026, 1, 0.0, {31: 40.0}) + month_of(
+        2026, 2, 0.0, {1: 40.0, 2: 40.0, 3: 5.0}
+    )
+    jan = ci.rx5day(days, date(2026, 1, 1), date(2026, 1, 31))
+    feb = ci.rx5day(days, date(2026, 2, 1), date(2026, 2, 28))
+    year = ci.rx5day(days, date(2026, 1, 1), date(2026, 12, 31))
+    assert (jan, feb) == (40.0, 125.0)  # window ending 3 Feb: 0+40+40+40+5
+    assert year == max(jan, feb)
+
+
+def test_tx_threshold_counts_and_tmm():
+    days = [
+        ci.DailyValue(date(2026, 4, 1), tx=29.9, tn=22.0),
+        ci.DailyValue(date(2026, 4, 2), tx=30.0, tn=24.0),
+        ci.DailyValue(date(2026, 4, 3), tx=35.0, tn=25.0),
+        ci.DailyValue(date(2026, 4, 4), tx=36.1),  # no Tn: counts for TX, not TMm
+        ci.DailyValue(date(2026, 4, 5), tn=20.0),
+    ]
+    assert ci.txge30(days) == 3
+    assert ci.txge35(days) == 2
+    # TM = (TX + TN) / 2 on days with both: 25.95, 27.0, 30.0.
+    assert ci.tmm(days) == 27.65
+    assert ci.txge30([ci.DailyValue(date(2026, 4, 1), rain_mm=1)]) is None
+    assert ci.txge35([]) is None
+    assert ci.tmm([ci.DailyValue(date(2026, 4, 1), tx=30.0)]) is None
+
+
+def test_compute_carries_the_new_indices():
+    result = period(
+        series([0, 25.0, 5.0, 5.0, 5.0, 5.0], tx=31.0, tn=23.0), max_missing=0
+    )
+    assert result.r20mm == 1
+    assert result.prcptot == 45.0
+    assert result.sdii == 9.0
+    assert result.rx5day == 45.0
+    assert result.txge30 == 6
+    assert result.txge35 == 0
+    assert result.tmm == 27.0
 
 
 def test_rain_total_groups():
@@ -129,14 +271,32 @@ async def test_year_route(register_db):
             assert "max-age=900" in result.headers["cache-control"]
             body = result.json()["climate"]
             assert body["provisional"] is True
-            assert body["annual"]["txx"] == 32.5
-            assert body["annual"]["tnn"] == 23.1
-            assert body["annual"]["rx1day"] == 12.0
-            assert body["annual"]["r10mm"] == 1
-            assert body["annual"]["cdd"] == 1
+            # Three days of 365 reported: the ETCCDI rule withholds every value.
+            for name in (
+                "txx",
+                "tnn",
+                "rx1day",
+                "r10mm",
+                "cdd",
+                "cwd",
+                "r20mm",
+                "prcptot",
+                "sdii",
+                "rx5day",
+                "txge30",
+                "txge35",
+                "tmm",
+            ):
+                assert body["annual"][name] is None
+                assert body["months"][2][name] is None
+            assert body["annual"]["incomplete"] == ["rain", "tx", "tn", "tm"]
+            assert body["annual"]["expected_days"] == 365
+            assert body["annual"]["rain_days_reported"] == 2
+            assert (body["annual"]["tx_days"], body["annual"]["tn_days"]) == (1, 1)
+            assert body["annual"]["tmm_days"] == 1
+            assert body["months"][2]["expected_days"] == 31
             assert len(body["months"]) == 12
-            assert body["months"][2]["txx_on"] == "2026-03-05"
-            assert body["months"][0]["txx"] is None
+            assert body["months"][2]["txx_on"] is None
             assert "PRIVATE" not in result.text
 
         async def unavailable():
@@ -163,4 +323,122 @@ async def test_future_timed_reading_is_excluded(register_db):
     )
     result = await climate_public.climate_year(register_db, 2026, now)
     assert result is not None
-    assert result.annual.txx == 31.0
+    assert result.annual.tx_days == 1  # the 20 Jun typo is not counted
+
+
+# --- completeness (ETCCDI missing-data rule) ---------------------------------
+
+
+def test_month_threshold_three_missing_days_publish_four_withhold():
+    three = month_of(2026, 3, 2.0, drop=(5, 6, 7))  # 28 of 31 days
+    four = month_of(2026, 3, 2.0, drop=(5, 6, 7, 8))  # 27 of 31 days
+    first, last = date(2026, 3, 1), date(2026, 3, 31)
+    ok = ci.compute(three, first, last, max_missing=3)
+    assert ok.incomplete == ["tx", "tn", "tm"]  # no temperatures were reported
+    assert ok.prcptot == 56.0
+    assert ok.rain_days_reported == 28
+    assert ok.expected_days == 31
+    bad = ci.compute(four, first, last, max_missing=3)
+    assert "rain" in bad.incomplete
+    assert bad.rain_days_reported == 27
+    for name in ("rx1day", "r10mm", "cdd", "cwd", "r20mm", "prcptot", "sdii", "rx5day"):
+        assert getattr(bad, name) is None
+
+
+def test_year_threshold_fifteen_vs_sixteen_missing_days():
+    start, end = date(2026, 1, 1), date(2026, 12, 31)
+    for missing, expect_withheld in ((15, False), (16, True)):
+        days = [
+            ci.DailyValue(start + timedelta(days=i), rain_mm=2.0)
+            for i in range(365 - missing)
+        ]
+        result = ci.compute(days, start, end, max_missing=15)
+        assert ("rain" in result.incomplete) is expect_withheld
+        assert (result.prcptot is None) is expect_withheld
+
+
+def test_year_is_missing_when_any_month_is_missing():
+    start, end = date(2026, 1, 1), date(2026, 12, 31)
+    days = [ci.DailyValue(start + timedelta(days=i), rain_mm=2.0) for i in range(365)]
+    assert ci.compute(days, start, end, max_missing=15).prcptot == 730.0
+    withheld = ci.compute(
+        days, start, end, max_missing=15, withheld=frozenset({"rain"})
+    )
+    assert withheld.prcptot is None
+    assert withheld.rx5day is None
+    assert withheld.incomplete == ["rain", "tx", "tn", "tm"]
+
+
+def test_completeness_is_counted_per_variable():
+    first, last = date(2026, 3, 1), date(2026, 3, 31)
+    days = [
+        ci.DailyValue(
+            first + timedelta(days=i),
+            tx=31.0 if i < 28 else None,  # 3 Tx missing: complete
+            tn=22.0 if i < 20 else None,  # 11 Tn missing: withheld
+            rain_mm=1.0 if i < 31 else None,
+        )
+        for i in range(31)
+    ]
+    result = ci.compute(days, first, last, max_missing=3)
+    assert result.incomplete == ["tn", "tm"]
+    assert result.txx == 31.0
+    assert result.txge30 == 28
+    assert result.tnn is None
+    assert result.tmm is None
+    assert result.tx_days == 28
+    assert result.tn_days == 20
+    assert result.tmm_days == 20
+    assert result.prcptot == 31.0
+
+
+def test_unfinished_year_is_incomplete_not_low():
+    start, end = date(2026, 1, 1), date(2026, 12, 31)
+    days = [ci.DailyValue(start + timedelta(days=i), rain_mm=3.0) for i in range(212)]
+    result = ci.compute(days, start, end, max_missing=15)
+    assert result.prcptot is None
+    assert result.rain_days_reported == 212
+    assert result.expected_days == 365
+    assert "rain" in result.incomplete
+
+
+async def test_complete_year_publishes_with_window_from_previous_december(register_db):
+    year_days = 365
+    start = datetime(2025, 1, 1, 12, tzinfo=UTC)
+    rows = {start + timedelta(days=i): "0000" for i in range(year_days)}
+    rows.pop(start + timedelta(days=40))  # one missing day is within the rule
+    rows[start] = "0300"  # 1 Jan 2025: 30.0 mm
+    rows[start + timedelta(days=1)] = "0300"  # 2 Jan 2025: 30.0 mm
+    for at, group in rows.items():
+        await public_tests.put(
+            register_db,
+            at,
+            state="accepted",
+            s3_max_temp="310",
+            s3_min_temp="230",
+            s3_rainfall_24h=group,
+        )
+    for day in (29, 30, 31):  # previous December: before the year, inside the window
+        await public_tests.put(
+            register_db,
+            datetime(2024, 12, day, 12, tzinfo=UTC),
+            state="accepted",
+            s3_rainfall_24h="0300",
+        )
+    result = await climate_public.climate_year(
+        register_db, 2025, datetime(2026, 6, 1, tzinfo=UTC)
+    )
+    assert result is not None
+    assert result.provisional is False
+    annual, months = result.annual, result.months
+    assert annual.incomplete == []
+    assert annual.rain_days_reported == 364
+    assert annual.tx_days == 364
+    # Window ending 2 Jan 2025: 29, 30, 31 Dec, 1 and 2 Jan = 5 x 30 mm.
+    assert months[0].rx5day == 150.0
+    assert annual.rx5day == max(m.rx5day for m in months if m.rx5day is not None)
+    assert annual.prcptot == 60.0
+    assert annual.txge30 == 364
+    assert annual.tmm == 27.0
+    # The January total counts only January days, not the December ones.
+    assert months[0].prcptot == 60.0

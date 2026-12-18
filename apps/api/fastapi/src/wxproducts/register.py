@@ -24,6 +24,8 @@ DOMAIN = Domain(
         "src.wxproducts.newsletter_source",
         # Day-ahead forecasts for forecast verification (#4102).
         "src.wxproducts.verification_source",
+        # Saved GMS alert revisions for CAP escalation (#3249).
+        "src.wxproducts.alert_source",
     ),
     # Clears the name older aviation drafts kept for the person (#3423).
     account_deletion=("src.wxproducts.account_deletion:on_account_deleted",),

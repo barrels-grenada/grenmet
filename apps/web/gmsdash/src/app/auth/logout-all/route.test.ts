@@ -12,7 +12,8 @@ vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
 }));
 vi.mock("@/lib/auth-config", () => ({
   getAuthConfig: () => ({}),
-  getSignedOutUrl: () => "https://auth.barrels.test/signed-out?all=1",
+  getSignedOutUrl: ({ all }: { all?: boolean } = {}) =>
+    `https://auth.barrels.test/signed-out${all ? "?all=1" : ""}`,
 }));
 
 import { POST } from "./route";
@@ -35,6 +36,27 @@ describe("logout-all", () => {
     const response = await post("https://app.barrels.test");
     expect(response.status).toBe(303);
     expect(logoutAllSessions).toHaveBeenCalledOnce();
+    expect(response.headers.get("location")).toBe(
+      "https://auth.barrels.test/signed-out?all=1"
+    );
+  });
+
+  it("does not claim every session ended when the API call fails", async () => {
+    logoutAllSessions.mockRejectedValue(new Error("down"));
+    const response = await post("https://app.barrels.test");
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(
+      "https://auth.barrels.test/signed-out"
+    );
+  });
+
+  it("does not claim every session ended when there is no session cookie", async () => {
+    readSessionCookie.mockResolvedValue(null);
+    const response = await post("https://app.barrels.test");
+    expect(logoutAllSessions).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toBe(
+      "https://auth.barrels.test/signed-out"
+    );
   });
 
   it("refuses a POST from another barrels.gd host", async () => {

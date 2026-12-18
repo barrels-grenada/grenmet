@@ -43,9 +43,10 @@ gives you those.
 - Only approved hours count. Approve every hour before you go off shift.
 - A reviewer may read your day later; that never holds up your hour.
 - **Save and approve also queues the WIS2 and email sends** for that hour, for
-  every observer, without pressing anything else. What the parallel run should
-  send is not decided yet (#4228). Until it is, your GMS lead tells you whether to
-  approve in eRegister or only record the hour on paper.
+  every observer, without pressing anything else. **During the record-only parallel
+  run, sending is switched off for station 78958, so approving records the hour and
+  nothing is sent.** The GMS Admin banner says so (#4263), and any send that is
+  refused is logged. Do not press the send buttons during the run.
 - The **Send last obs** and **Email observation** buttons are hidden if your role
   does not allow them. Only the email button explains why it is blocked, and only
   before the hour is approved.

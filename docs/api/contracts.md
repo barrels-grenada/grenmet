@@ -3112,6 +3112,12 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   `422`, so `{}` can no longer clear everything). Each change writes a change-history
   entry (`eregister_station_settings`, readable by `eregister.qc` or
   `eregister.send`) with the amounts before and after and the actor.
+- *Send switch (#4228).* `GET .../settings` also returns `sends_enabled` (default `true`).
+  `PUT /api/v1/eregister/stations/{station_id}/sending` with `{"enabled": bool}` (key
+  `eregister.stations.sending`, audited as `eregister_station_settings`; `404` unknown
+  station) turns the WIS2 and email sends queued by `.../accept` off or on. Off, accepting
+  only records the hour, and a hand send (`.../publish`, `.../email`) is refused with `409` and
+  an audit entry (`eregister_send_refused`).
 - *Station registry.* `GET /api/v1/eregister/stations` (list; `include_inactive=false`
   hides retired ones), `POST` (add, `201`), `GET /stations/{station_id}` and
   `PATCH /stations/{station_id}` (edit the keys sent; `station_id` is fixed). A
@@ -4085,7 +4091,7 @@ New in this branch, not yet on dev, so no client depends on it. The cancel route
 
 ## eRegister WMO delivery figures (#1311)
 
-`GET /api/v1/eregister/wmo-deliveries[?station_id=78958&days=30]` is new in this branch, so no client depends on it. It takes an account session (`BrowserUser`, like the other eRegister routes; an app-scoped token is refused) holding `eregister.observe`, `eregister.qc` or `eregister.send`, and is `no-store`. Per UTC day it returns `expected` (every hour already due, 24 for 78958), `on_time` (sent within `on_time_minutes` of the observation hour), `late` and `missing`. A send counts for the observation hour of the report, whenever it left; the figures come from the eRegister send log, not from WMO. The gaa-admin page `/wxproducts/hourly/deliveries` reads it with the session cookie.
+`GET /api/v1/eregister/wmo-deliveries[?station_id=78958&days=30]` is new in this branch, so no client depends on it. It takes an account session (`BrowserUser`, like the other eRegister routes; an app-scoped token is refused) holding `eregister.observe`, `eregister.qc` or `eregister.send`, and is `no-store`. Per UTC day it returns `expected` (every hour already due, 24 for 78958), `on_time` (sent within `on_time_minutes` of the observation hour), `late` and `missing`, plus `sending_off` (#4288): unsent hours inside a period when the station's sending switch was off (read from the `sends_enabled` audit entries), which are record only by design and so are neither `missing` nor in `expected`. The field is additive with default 0. A send counts for the observation hour of the report, whenever it left; the figures come from the eRegister send log, not from WMO. The gaa-admin page `/wxproducts/hourly/deliveries` reads it with the session cookie.
 
 ## eRegister publish age window (#4285)
 

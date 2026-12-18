@@ -6,9 +6,9 @@ import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
 import { Prose } from "@/components/pages/prose";
 
 export const metadata = {
-  title: "Climate newsletter",
+  title: "GMS Weather Brief",
   description:
-    "The Grenada Meteorological Service climate newsletter — what it covers and how to receive it.",
+    "The GMS Weather Brief from the Grenada Meteorological Service: what it covers and how to receive it.",
 };
 
 export default function NewsletterPage() {
@@ -16,7 +16,7 @@ export default function NewsletterPage() {
     <>
       <PageHeader
         description="Climate conditions, outlooks and what they mean for Grenada."
-        title="Climate newsletter"
+        title="GMS Weather Brief"
       />
       <PlaceholderNotice product="The newsletter archive on this page" />
       <PageSection heading="What each issue covers">

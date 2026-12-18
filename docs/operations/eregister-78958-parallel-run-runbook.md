@@ -5,6 +5,13 @@
 **Last updated:** 2026-12-17
 **Issue:** #3041 (decision on what is transmitted: #4228)
 
+**Depends on PR #4261 (open when this was written).** The `sends_enabled` setting, its
+read in `GET /api/v1/eregister/stations/78958/settings`, the
+`PUT /api/v1/eregister/stations/78958/sending` route and the key
+`eregister.stations.sending` are not on `dev` until #4261 merges. Every switch step
+below (sections 2, 3, 5, 6, 7) needs it; confirm it is deployed to staging and
+production before the rehearsal.
+
 This is the day-by-day companion to the plan in `eregister-78958-cutover.md`
 (prerequisites, roles, rollback outline, sign-off). It covers the daily checks, the
 pass and fail criteria, how sending is switched, the rollback and who is told what. It
@@ -46,8 +53,9 @@ All of the plan's section 1 is ticked. In addition, with the evidence kept in th
    `{"enabled": false}`. The key is `eregister.stations.sending`; the change is audited
    (entity `eregister_station_settings`). Read the settings again and confirm `false`.
 3. Prove it on staging first (Wednesday 30 December rehearsal): approve a test hour with
-   the switch off and check that no send row appears (`GET /observations/{id}/sends`) and
-   no file reaches the staging sink. Then press publish by hand and check the refusal.
+   the switch off and check that no send row of any kind appears (`GET /observations/{id}/sends`:
+   neither WIS2 nor email) and no file reaches the staging sink. Then press publish and
+   email by hand and check both refusals.
 4. Confirm the missing-hour alert flag decision (plan, section 4.3) and that the observers
    know approval does not send anything.
 
@@ -62,13 +70,25 @@ Log each check as pass or fail with the date. A fail needs a reason in the log.
    `sends_enabled: false`. If it is `true`, stop: tell the platform runtime at once,
    because an approval may have queued a send. Check `GET /observations/{id}/sends` for the
    day's hours and follow section 7 if anything went out.
-2. **Every hour recorded.** `GET /api/v1/eregister/org/missing-hours` for the day: no hour
-   `missing`. Hours not yet accepted are chased with the observer on duty the same day.
-3. **No stray sends.** `GET /api/v1/eregister/wmo-deliveries` for the day. With the switch
-   off its hours show as undelivered: that is expected and is not a failure. Any hour
-   shown `sent` or `queued` is a fail (the old route is the only sender).
-4. **Review of the day.** `POST /observations/review-day` for the day (reviewer is not the
-   accepting observer). Open `GET /org/qc-flags` and the AWC cross-check
+2. **Every hour accepted.** `GET /api/v1/eregister/org/missing-hours` for the UTC day: every
+   hour shows status `recorded` **and** `observation_state: accepted`. Status `recorded`
+   alone is not proof: the view also counts `draft` and `qc_pending` hours as recorded
+   (`missing_hours.LIVE_STATES`), and an hour with no record at all is `missing`. An hour
+   that is `missing`, `draft` or `qc_pending` is chased with the observer on duty the same
+   day; it fails the check until accepted.
+3. **No stray sends.** Two reads. (a) `GET /api/v1/eregister/wmo-deliveries` for the day:
+   it counts only `sent` WIS2 rows per UTC day, so with the switch off the day shows no
+   on-time or late reports (expected, not a failure); any sent count above zero is a fail
+   (the old route is the only sender). (b) `wmo-deliveries` never shows queued or failed
+   rows, so for each of the day's 24 hours also open `GET /observations/{id}/sends` and
+   confirm there is no WIS2 or email row in any status (`queued`, `retrying`, `sent`,
+   `failed`). A row in any status is a fail and follows check 1.
+4. **Review of the day.** `POST /observations/review-day` (reviewer is not the accepting
+   observer). The `date` is a **Grenada local day** (UTC-4), not a UTC day: it reviews
+   04:00 UTC of that date up to, not including, 04:00 UTC of the next date. Run it after
+   04:30 UTC for the local day just ended, and note that it covers hours 00 to 03 UTC of
+   the following UTC day, so one local day never lines up with the UTC day of checks 2, 3
+   and 5. Open `GET /org/qc-flags` and the AWC cross-check
    (`GET /awc-crosscheck`); both are advisory. Note anything an observer should be
    coached on.
 5. **Comparison with the old record.** Run the compare script of
@@ -86,7 +106,8 @@ Log each check as pass or fail with the date. A fail needs a reason in the log.
 
 Sunday evenings the reviewer posts the week's table (day, checks 1 to 5, differences,
 explanations) in the issue. Monday 11 and Monday 18 January the GMS lead also reads
-`GET /org/qms-metrics` and `GET /org/missing-hours` (plan, section 3, step 7).
+`GET /org/qms-metrics` and `GET /org/missing-hours` (plan, section 3, step 7). During the
+run read `archive_completeness` only; `products_on_time` stays at zero until sending is on.
 
 ## 4. Pass and fail criteria for cutover
 
@@ -97,8 +118,8 @@ in checkable form):
 | --- | --- | --- |
 | 1 | Fourteen consecutive UTC days (4 to 17 January) with checks 1 to 4 passed, or every exception explained, fixed and not repeated | Daily log |
 | 2 | Comparison: every difference explained; none traced to an eRegister fault; data-entry differences fall week on week | Differences reports |
-| 3 | Every hour of the 14 days accepted in eRegister (success metric of the alert flag: all hours recorded for 7 days) | `missing-hours`, flag metric |
-| 4 | `qms-metrics` SYNOP on time meets the GMS target in both weeks | Weekly reading |
+| 3 | Every hour of the 14 days accepted in eRegister: each of the 336 hours has `observation_state: accepted` in `missing-hours` (a `recorded` status alone is not enough, it includes draft and qc_pending), and the alert-flag success metric holds (all hours recorded for 7 days) | `missing-hours` daily log, flag metric |
+| 4 | `qms-metrics` `archive_completeness` is 100% in both weeks (hours with an accepted or historical SYNOP in the register). The `products_on_time` metric is **not** a criterion: it reads only eRegister `sent` WIS2 rows (`qms.py`, `deliveries.py`), and the run sends none, so it reads 0% by construction. On time is judged at cutover instead (section 5, step 5) | Weekly reading |
 | 5 | No open incident for eRegister, no unresolved QC flag that points to a fault | `incident-runbook.md`, `qc-flags` |
 | 6 | Cutover preconditions in section 5 are ready (wis2box up, recipients set, monitoring configured) | Section 5 checklist |
 | 7 | Observers and reviewers say they are ready; the GMS lead recommends; the owner approves | Issue comments |
@@ -132,8 +153,8 @@ hand. The aim is that exactly one system sends each hour.
    only: the old route already reported them. Never press publish on them; WIS2 files are
    never repeated (ADR-0032) and WMO would get duplicates.
 5. **Watch the first three hours.** For each: accepted, then `GET /observations/{id}/sends`
-   shows WIS2 `sent` within 30 minutes and email `sent`, and `wmo-deliveries` shows the hour
-   on time. Platform runtime confirms the file is on wis2box and the old route sent nothing
+   shows WIS2 `sent` within 30 minutes and email `sent`, and `wmo-deliveries` counts the hour
+   on time (this is where on time is first measurable). Platform runtime confirms the file is on wis2box and the old route sent nothing
    for these hours.
 6. **Declare** the cutover in the issue once three hours are clean. The old method stays
    as fallback for one more week (paper record only, not sent), then the owner and GMS lead
@@ -197,9 +218,14 @@ contact them.
 
 These block or weaken the plan. Each needs its own issue linked to #3041.
 
-1. **Hand email.** The lead decision is that #4261 refuses hand email as well as hand WIS2
-   sends while the switch is off. Until #4261 merges with that, senders are told not to
-   press "Email observation" during the run; confirm the refusal on the staging rehearsal.
+1. **Email on approval and by hand.** Checked against the branch of #4261
+   (`feat/4228-eregister-send-switch`, head `131599fc`): with the switch off, `accept`
+   records the hour and does not call `sends.dispatch_after_acceptance`, so approval queues
+   neither the WIS2 file nor the email; and `sends.queue_email` and `sends.queue_wis2`
+   refuse hand sends (409, audited as `eregister_send_refused`). So the email queued on
+   approval is gated while the switch is off. This holds only once #4261 merges as it
+   stands; on `dev` today approval still queues both. Confirm on the staging rehearsal, and
+   until #4261 is deployed senders do not press "Email observation".
 2. **No GMS Admin control.** The switch is API-only; the flip needs an authenticated call.
    The GMS Admin switch is tracked in #4288.
 3. **Cutover doc step 3 wording.** #4261 edits the plan's section 3, step 3 and says hand

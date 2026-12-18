@@ -65,6 +65,16 @@ export const signOutSuccess = http.post(`${BASE}/auth/sessions/logout`, () =>
   HttpResponse.json({ message: "Logged out" })
 );
 
+export const signOutAllSuccess = http.post(
+  `${BASE}/auth/sessions/logout-all`,
+  () => HttpResponse.json({ message: "Logged out" })
+);
+
+export const signOutAllFailure = http.post(
+  `${BASE}/auth/sessions/logout-all`,
+  () => HttpResponse.json({ detail: "Unavailable" }, { status: 503 })
+);
+
 export const resetSignInSuccess = http.post(
   `${BASE}/auth/password/reset/sign-in`,
   () =>

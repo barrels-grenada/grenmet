@@ -152,6 +152,22 @@
       "audit_reads": false,
       "description": "Reject a pending phone clock punch (split from timesheet.approve, #3424)"
     },
+    "attendance.sites.manage": {
+      "binding": "global",
+      "entitlement": "attendance",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List, create, rotate and deactivate clock points (needs roster.manage too)"
+    },
+    "attendance.terminals.manage": {
+      "binding": "global",
+      "entitlement": "attendance",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Map terminal device users, import and reprocess terminal punches (needs roster.manage too)"
+    },
     "audit.entries.read": {
       "binding": "global",
       "entitlement": "audit",
@@ -3134,6 +3150,8 @@
         "absentee.report.read.department",
         "attendance.punches.approve",
         "attendance.punches.reject",
+        "attendance.sites.manage",
+        "attendance.terminals.manage",
         "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
@@ -3182,6 +3200,8 @@
         "absentee.report.read.department",
         "attendance.punches.approve",
         "attendance.punches.reject",
+        "attendance.sites.manage",
+        "attendance.terminals.manage",
         "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
@@ -3385,6 +3405,8 @@
         "absentee.report.read.department",
         "attendance.punches.approve",
         "attendance.punches.reject",
+        "attendance.sites.manage",
+        "attendance.terminals.manage",
         "audit.view_sensitive",
         "auth.roles.read",
         "calendar.event.create",
@@ -3762,6 +3784,8 @@
     "roster.manage",
     "roster.period.publish",
     "roster.period.close",
+    "attendance.sites.manage",
+    "attendance.terminals.manage",
     "roster.import",
     "hr.training.manage"
   ]

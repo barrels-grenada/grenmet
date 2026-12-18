@@ -2450,6 +2450,8 @@ department; transfers and supervisors across organisations are rejected.
 
 Since #3424 (D3, D4) a department transfer on that route also needs `hr.employment.transfer` (at the destination too), a status change or end-date change needs `hr.employment.end`, and `PATCH /api/v1/hr/rosters/periods/{period_id}/publish` and `/close` need `roster.period.publish` and `roster.period.close` (a grid import with `publish: true` needs `roster.period.publish` before anything is written); each is held with the broad key by every default role and copied to existing roles by migration `hremploymentrostersplits20261217`.
 
+Since #3424 the clock point routes (`/api/v1/hr/attendance/clock-sites*`) also need `attendance.sites.manage` and the terminal routes (`/api/v1/hr/attendance/terminal-*`: device mappings, import, reprocess, punch list) also need `attendance.terminals.manage`, each in addition to `roster.manage` over the department. Every default role holding `roster.manage` holds both, and migration `attendancekeysplits20270103` copies them to existing roles with one `MIGRATION_GRANT` audit row per role and key.
+
 `PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; a change that makes the record live again, by clearing or moving a past end date forward or setting status back to ACTIVE, is checked too when a console role would come back into effect (#3347); a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307). `POST /api/v1/hr/org/staff` takes an optional `expected_user_id` (#3295): the pending-registration form sends the person's id, and when the account found by email has a different id, or none exists, the request is refused with 409 before any write; without it the email lookup is unchanged.
 
 ### CAP hazard profiles
@@ -2827,9 +2829,24 @@ ADR-0025; the same station 78958 data as `/public/month-summary`), rate limited
 indices for the year and each month: TXx and TNn (highest section 3 Tx, lowest Tn;
 spot air temperatures are not used), Rx1day (highest 24 h rainfall), R10mm (days of
 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day with no total
-or a calendar gap ends a run), with the date of each extreme and the days reported
+or a calendar gap ends a run), R20mm (days of 20 mm or more), PRCPTOT (rain total on
+wet days, 1 mm or more), SDII (PRCPTOT over the number of wet days; `null` with none),
+Rx5day (highest total over 5-day windows ENDING in the period, ETCCDI RR_kj: a window
+ending on days 1 to 4 counts for that month and may start in the previous month or
+year, so the annual value is the highest monthly value; a window with a missing day has
+no total and the largest complete window is published), TXge30 and TXge35 (days with Tx of 30
+and 35 degC or more) and TMm (mean of (Tx + Tn) / 2 on days with both), with the date of each extreme and the days reported
 (`tx_days`, `tn_days`, `rain_days_reported`) as coverage. Days are UTC dates; a figure
-nothing reported is `null`, never 0. `provisional` is true unless every contributing
+nothing reported is `null`, never 0. The ETCCDI missing-data rule applies to all
+thirteen indices: a month is `null` when more than 3 days of the variable it needs are
+missing (precipitation indices on `rain_days_reported`, TXx/TXge30/TXge35 on `tx_days`,
+TNn on `tn_days`, TMm on `tmm_days`, days with both), a year when more than 15 days
+are missing or any month is missing for that variable; `expected_days` is the length of
+the period and `incomplete` lists the variables withheld (`rain`, `tx`, `tn`, `tm`).
+The current, unfinished year therefore reads incomplete, not low. This changed the
+first six indices too (TXx, TNn, Rx1day, R10mm, CDD, CWD): a sparse month or year that
+used to publish a value now returns `null` with the variable in `incomplete`.
+`provisional` is true unless every contributing
 reading is `accepted` or `historical`; `climate` is `null` with no readings. No
 1991-2020 baseline or percentile indices yet (#992).
 

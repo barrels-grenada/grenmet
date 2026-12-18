@@ -28931,7 +28931,7 @@
           "hr-attendance"
         ],
         "summary": "List clock sites for a department",
-        "description": "Clock points for a department. Tokens are never returned. Requires roster.manage in the department scope.",
+        "description": "Clock points for a department. Tokens are never returned. Requires roster.manage and attendance.sites.manage in the department scope.",
         "operationId": "hrListClockSites",
         "security": [
           {
@@ -29007,7 +29007,7 @@
           "hr-attendance"
         ],
         "summary": "Create a clock site",
-        "description": "Creates a clock point and returns its token once, for the NFC tag or QR poster. Only a hash is stored. Requires roster.manage in the department scope.",
+        "description": "Creates a clock point and returns its token once, for the NFC tag or QR poster. Only a hash is stored. Requires roster.manage and attendance.sites.manage in the department scope.",
         "operationId": "hrCreateClockSite",
         "security": [
           {
@@ -29084,7 +29084,7 @@
           "hr-attendance"
         ],
         "summary": "Rotate a clock site token",
-        "description": "Issues a new token, invalidating the old one, and returns it once. Use when a tag or poster is photographed or lost. Requires roster.manage in the department scope.",
+        "description": "Issues a new token, invalidating the old one, and returns it once. Use when a tag or poster is photographed or lost. Requires roster.manage and attendance.sites.manage in the department scope.",
         "operationId": "hrRotateClockSite",
         "security": [
           {
@@ -29163,7 +29163,7 @@
           "hr-attendance"
         ],
         "summary": "Activate or deactivate a clock site",
-        "description": "A deactivated site rejects every scan. Requires roster.manage in the department scope.",
+        "description": "A deactivated site rejects every scan. Requires roster.manage and attendance.sites.manage in the department scope.",
         "operationId": "hrSetClockSiteActive",
         "security": [
           {
@@ -30201,7 +30201,7 @@
           "hr-attendance"
         ],
         "summary": "List terminal user mappings",
-        "description": "Device user IDs mapped to employees in a department. Requires roster.manage in the department scope.",
+        "description": "Device user IDs mapped to employees in a department. Requires roster.manage and attendance.terminals.manage in the department scope.",
         "operationId": "hrListTerminalUsers",
         "security": [
           {
@@ -30269,7 +30269,7 @@
           "hr-attendance"
         ],
         "summary": "Map a terminal user ID to an employee",
-        "description": "One device ID per person and one person per device ID in the department. Only the device's user ID is stored, never biometric data. Requires roster.manage in the department scope.",
+        "description": "One device ID per person and one person per device ID in the department. Only the device's user ID is stored, never biometric data. Requires roster.manage and attendance.terminals.manage in the department scope.",
         "operationId": "hrAddTerminalUser",
         "security": [
           {
@@ -30356,7 +30356,7 @@
           "hr-attendance"
         ],
         "summary": "Remove a terminal user mapping",
-        "description": "Punches already decided keep their outcome; run reprocess to decide held punches again. Requires roster.manage in the department scope.",
+        "description": "Punches already decided keep their outcome; run reprocess to decide held punches again. Requires roster.manage and attendance.terminals.manage in the department scope.",
         "operationId": "hrRemoveTerminalUser",
         "security": [
           {
@@ -30428,7 +30428,7 @@
           "hr-attendance"
         ],
         "summary": "Import a terminal punch export",
-        "description": "Upload a ZKTeco ATTLOG text export, or a CSV with a device_user_id,punched_at header. Times are Grenada local. Each new punch is decided in time order: an arrival or departure is recorded through the phone-punch attendance path; unmapped, repeat, unmatched and refused punches are kept with their outcome. Re-uploading the same file (same terminal label) imports nothing twice. Requires roster.manage in the department scope.",
+        "description": "Upload a ZKTeco ATTLOG text export, or a CSV with a device_user_id,punched_at header. Times are Grenada local. Each new punch is decided in time order: an arrival or departure is recorded through the phone-punch attendance path; unmapped, repeat, unmatched and refused punches are kept with their outcome. Re-uploading the same file (same terminal label) imports nothing twice. Requires roster.manage and attendance.terminals.manage in the department scope.",
         "operationId": "hrImportTerminalPunches",
         "requestBody": {
           "content": {
@@ -30515,7 +30515,7 @@
           "hr-attendance"
         ],
         "summary": "List terminal punches that need HR attention",
-        "description": "By default UNMAPPED, NO_SHIFT and REFUSED punches, oldest first. Filter by one outcome, terminal label or Grenada local date range. Requires roster.manage in the department scope.",
+        "description": "By default UNMAPPED, NO_SHIFT and REFUSED punches, oldest first. Filter by one outcome, terminal label or Grenada local date range. Requires roster.manage and attendance.terminals.manage in the department scope.",
         "operationId": "hrListTerminalPunches",
         "security": [
           {
@@ -30687,7 +30687,7 @@
           "hr-attendance"
         ],
         "summary": "Decide held terminal punches again",
-        "description": "Runs the import decisions again for a department's UNMAPPED and NO_SHIFT punches, after a device mapping or roster change. Requires roster.manage in the department scope.",
+        "description": "Runs the import decisions again for a department's UNMAPPED and NO_SHIFT punches, after a device mapping or roster change. Requires roster.manage and attendance.terminals.manage in the department scope.",
         "operationId": "hrReprocessTerminalPunches",
         "requestBody": {
           "content": {
@@ -63989,7 +63989,7 @@
           "eregister"
         ],
         "summary": "MBIA climate indices for one year",
-        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from non-rejected SYNOPs, for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run). Days are UTC dates. Figures are null when not reported, never zero; `*_days` give coverage. Provisional until every contributing reading is accepted. `climate` is null with no readings. Returns 503 when the register is unavailable.",
+        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from non-rejected SYNOPs, for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run), R20mm, PRCPTOT, SDII, Rx5day (5-day windows ending in the period, so a window may start in the previous month or year), TXge30, TXge35 and TMm. Days are UTC dates. Figures are null when not reported, never zero. The ETCCDI missing-data rule applies to every index: a month with more than 3 missing days of the variable, or a year with more than 15 or any such month, is null and the variable is listed in `incomplete`; `*_days` and `expected_days` give coverage, so the current year reads incomplete, not low. Provisional until every contributing reading is accepted. `climate` is null with no readings. Returns 503 when the register is unavailable.",
         "operationId": "eregisterPublicClimateIndices",
         "parameters": [
           {
@@ -127703,6 +127703,83 @@
             ],
             "title": "Cwd"
           },
+          "r20mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "R20Mm"
+          },
+          "prcptot": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prcptot"
+          },
+          "sdii": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdii"
+          },
+          "rx5day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rx5Day"
+          },
+          "txge30": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Txge30"
+          },
+          "txge35": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Txge35"
+          },
+          "tmm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmm"
+          },
           "tx_days": {
             "type": "integer",
             "title": "Tx Days"
@@ -127714,6 +127791,24 @@
           "rain_days_reported": {
             "type": "integer",
             "title": "Rain Days Reported"
+          },
+          "tmm_days": {
+            "type": "integer",
+            "title": "Tmm Days",
+            "description": "Days in the period with both Tx and Tn (the days TMm uses)."
+          },
+          "expected_days": {
+            "type": "integer",
+            "title": "Expected Days",
+            "description": "Days in the whole period (28 to 31 for a month, 365 or 366 for a year)."
+          },
+          "incomplete": {
+            "items": {
+              "$ref": "#/components/schemas/ClimateIndicesPropertiesIncompleteItemsEnum"
+            },
+            "type": "array",
+            "title": "Incomplete",
+            "description": "Variables whose indices are withheld (null) by the ETCCDI missing-data rule: more than 3 missing days in a month, or more than 15 in a year or any month missing. `rain` covers every rainfall index, `tx` TXx, TXge30 and TXge35, `tn` TNn, `tm` TMm. Compare the matching `*_days` with `expected_days`."
           }
         },
         "type": "object",
@@ -127721,7 +127816,10 @@
           "period",
           "tx_days",
           "tn_days",
-          "rain_days_reported"
+          "rain_days_reported",
+          "tmm_days",
+          "expected_days",
+          "incomplete"
         ],
         "title": "ClimateIndices",
         "description": "Core ETCCDI / Climpact indices for one period; null when not reported."
@@ -184464,6 +184562,15 @@
         "enum": [
           "open",
           "resolved"
+        ]
+      },
+      "ClimateIndicesPropertiesIncompleteItemsEnum": {
+        "type": "string",
+        "enum": [
+          "rain",
+          "tx",
+          "tn",
+          "tm"
         ]
       },
       "ClockConflictBodyPropertiesCodeEnum": {

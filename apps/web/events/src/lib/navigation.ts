@@ -11,3 +11,11 @@ export function goToCheckout(url: string): void {
 export function goToSignIn(returnTo: string): void {
   window.location.assign(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
 }
+
+/**
+ * Full-page navigation to a Scan grant link. The link is single-use and its
+ * secret sits in the fragment, so it is followed straight away and never kept.
+ */
+export function goToScan(url: string): void {
+  window.location.assign(url);
+}

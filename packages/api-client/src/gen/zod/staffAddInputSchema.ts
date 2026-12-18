@@ -20,6 +20,11 @@ export const staffAddInputSchema = z.object({
    */
   organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
   /**
+   * Expected User Id
+   * Optional bind to a known person (a pending registration): the account found by email must have this id, else the request is refused with a 409 before anything is written.
+   */
+  expected_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
    * Department Id
    */
   department_id: z.string(),

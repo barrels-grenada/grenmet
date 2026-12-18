@@ -81,12 +81,34 @@ export function proxy(request: NextRequest) {
   return route(request, next, withCsp);
 }
 
+/**
+ * Addresses that end in a redirect to the auth app (another origin). The
+ * content security policy's connect-src does not name that origin, so a client
+ * fetch (the `RSC` header, `_rsc` parameter) of one gets a plain answer and
+ * Next loads the address as a full page itself (#2348).
+ */
+const FULL_PAGE_ONLY_PATHS: readonly string[] = ["/signin", "/auth/start"];
+
 function route(
   request: NextRequest,
   next: () => NextResponse,
   withCsp: (response: NextResponse) => NextResponse
 ) {
   const { pathname, search } = request.nextUrl;
+  if (
+    (request.headers.has("rsc") || request.nextUrl.searchParams.has("_rsc")) &&
+    FULL_PAGE_ONLY_PATHS.includes(pathname)
+  ) {
+    return withCsp(
+      new NextResponse("Load this address as a full page.", {
+        status: 200,
+        headers: {
+          "Cache-Control": "no-store",
+          "Content-Type": "text/plain; charset=utf-8",
+        },
+      })
+    );
+  }
   if (isPublicPath(pathname)) return next();
   if (!request.cookies.get(env.ACCOUNT_SESSION_COOKIE_NAME)?.value) {
     const signInUrl = new URL("/signin", request.url);
@@ -107,7 +129,7 @@ function route(
   return response;
 }
 
-/** Skip static assets so JS/CSS chunks are not redirected to /signin. */
+/** Skip static assets so JS/CSS chunks are not redirected to sign-in. */
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js).*)"],
 };

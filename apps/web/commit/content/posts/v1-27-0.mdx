@@ -1,0 +1,49 @@
+---
+title: Quality-checked observations, TAF desk, safer warnings and finer permissions
+summary: Version 1.27.0 adds automatic quality checks and missing-hour recovery to the weather register, a TAF desk, climate indices and new forecast checks, makes public warning reads show only real alerts, and gives timesheet reviews, weather actions and notices their own permissions.
+date: 2026-12-18
+release: 1.27.0
+apps: [account, admin, api, gms]
+highlights:
+  - "Accepted weather observations are stored with automatic quality flags, and a missing hour can be recovered."
+  - "A desk to draft, check, issue, amend and cancel aerodrome forecasts (TAFs)."
+  - "Public warning reads show only Actual alerts; drills never look like live warnings."
+  - "Warning delivery can be retried, and webhook secrets can be rotated."
+  - "Step-up sign-in is tied to the approved action, and review actions have their own permission keys."
+---
+
+Version 1.27.0 carries the work merged after v1.26.1: about 780 commits in 223
+pull requests. It includes 20 additive database migrations; none is a
+destructive (contract) step.
+
+<New>
+<Entry app="gms">Added automatic range, step, stuck-value and spike checks that flag accepted observations, with quality limits managed in GMS Admin.</Entry>
+<Entry app="gms">Added checking and recovering a missing observation hour, with a day view and a missing-hours list per station.</Entry>
+<Entry app="gms">Added an hour-by-hour comparison for the station 78958 parallel run.</Entry>
+<Entry app="gms">Added core climate indices to the Climate page, and daily rainfall and solar figures from NASA POWER.</Entry>
+<Entry app="gms">Added a TAF desk to draft, check, issue, amend and cancel aerodrome forecasts, with two-person approval.</Entry>
+<Entry app="gms">Added an aviation briefing record and a SIGMET coordination log.</Entry>
+<Entry app="gms">Added bias and RMSE to forecast verification, scoring of published forecasts against approved observations, and the ECMWF forecast as a second reference beside Open-Meteo.</Entry>
+<Entry app="gms">Added USGS earthquakes within 500 km of Grenada, NOAA space-weather scales and alerts, and OCHA event icons on warning pages.</Entry>
+<Entry app="gms">Added one automatic operations log entry per met warning step, with a day filter and incident pages.</Entry>
+<Entry app="gms">Added retrying a failed warning delivery channel, a per-channel delivery view and a per-warning dissemination log.</Entry>
+<Entry app="api">Added webhook secret rotation with two active secrets, and an event id, timestamp and version 2 signature on CAP webhooks.</Entry>
+<Entry app="account">Added sending a notice to a department or role, with a sender limit, the sender's name and an audit link.</Entry>
+<Entry app="admin">Added a read-only people report.</Entry>
+</New>
+
+<Improved>
+<Entry app="admin">Tied step-up sign-in to the action the person approved, and named the right action on each passkey prompt.</Entry>
+<Entry app="admin">Gave each timesheet and phone-punch review action, each weather authoring action and operations log edits their own permission key.</Entry>
+<Entry app="account">Made urgent notification events impossible to snooze, and capped other snoozes at 7 days.</Entry>
+<Entry app="api">Made recovery and sending of observations respect a 31-day window, and refused recovery of hours more than 7 days old.</Entry>
+<Entry>Made the docs follow the device's dark mode with readable contrast.</Entry>
+<Entry>Made staging journeys fail on page errors and failed requests, and skipped deleted pages in the page smoke check.</Entry>
+</Improved>
+
+<Fixed>
+<Entry app="gms">Made public warning reads show only Actual alerts, so drills never look like live warnings.</Entry>
+<Entry app="gms">Made climate indices ignore readings timed in the future.</Entry>
+<Entry app="api">Kept a failed restore from changing an hour's stored values.</Entry>
+<Entry>Refreshed the Alpine patch layer for CVE-2026-124747 and raised vite to 8.3.7.</Entry>
+</Fixed>

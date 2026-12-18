@@ -185,7 +185,7 @@ function packageJson(plan) {
       dev: `${copy}next dev --turbopack --port ${plan.port}`,
       // pwa-kit-pages-headers finishes the export for Cloudflare Pages: the
       // build's API origin and the inline-script hashes in out/_headers.
-      build: `${copy}next build && pwa-kit-pages-headers`,
+      build: `${copy}next build && pwa-kit-pages-headers && pwa-kit-staging-gate`,
       lint: "biome lint .",
       "lint:fix": "biome lint --write .",
       format: "biome format --write .",

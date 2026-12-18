@@ -91,12 +91,6 @@ ci-cd:
           - .github/**/*.yml
           - .github/**/*.yaml
 
-# Mobile changes
-mobile:
-  - changed-files:
-      - any-glob-to-any-file:
-          - apps/mobile/**/*
-
 # Infrastructure changes
 infrastructure:
   - changed-files:
@@ -133,17 +127,7 @@ web/hr:
 web/salesbus:
   - changed-files:
       - any-glob-to-any-file:
-          - apps/web/salesbus/**/*
-
-web/wxproducts:
-  - changed-files:
-      - any-glob-to-any-file:
-          - apps/web/wxproducts/**/*
-
-web/wxwatch:
-  - changed-files:
-      - any-glob-to-any-file:
-          - apps/web/wxwatch/**/*
+          - apps/pwa/salesbus/**/*
 
 # Shared packages
 packages:

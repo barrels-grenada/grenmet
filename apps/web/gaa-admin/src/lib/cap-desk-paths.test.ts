@@ -1,16 +1,18 @@
-import { readdirSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { capDeskDestination, capDeskHref } from "./cap-desk-paths";
+import {
+  capDeskDestination,
+  capDeskHref,
+  usableCapDeskUrl,
+} from "./cap-desk-paths";
 
 const DESK = "https://cap.test/desk";
 const ALERT_ID = "7f3c2a1e-9b4d-4c8e-8a2f-1d2e3f4a5b6c";
 const BY_IDENTIFIER_TARGET = /^\/desk\/alerts\/by-identifier\/.+$/u;
 
 /**
- * Every portal page under (admin)/cap, keyed by its route segments relative to
- * /cap ("" is the board). Sample is a concrete URL for the page, expected is the
- * cap desk page it must redirect to. A new portal cap page needs a row here.
+ * Every retired portal page under /cap (removed in #2277), keyed by its old route
+ * segments relative to /cap ("" is the board). Sample is a concrete URL for the
+ * page, expected is the cap desk page that old bookmark must redirect to.
  */
 const PORTAL_CAP_PAGES: Array<{
   segments: string;
@@ -42,31 +44,7 @@ const PORTAL_CAP_PAGES: Array<{
   { segments: "settings", sample: "/cap/settings", expected: "/desk/settings" },
 ];
 
-function portalCapPageSegments(dir: string, relative = ""): string[] {
-  const found: string[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.isDirectory()) {
-      found.push(
-        ...portalCapPageSegments(
-          path.join(dir, entry.name),
-          path.posix.join(relative, entry.name)
-        )
-      );
-    } else if (entry.name === "page.tsx") {
-      found.push(relative);
-    }
-  }
-  return found;
-}
-
 describe("cap-desk-paths mapping", () => {
-  it("has a row for every portal cap page (the list cannot go stale)", () => {
-    const capDir = path.resolve(import.meta.dirname, "../app/(admin)/cap");
-    const onDisk = portalCapPageSegments(capDir).sort();
-    const listed = PORTAL_CAP_PAGES.map((row) => row.segments).sort();
-    expect(listed).toEqual(onDisk);
-  });
-
   it.each(PORTAL_CAP_PAGES)(
     "maps /cap/$segments to a desk page",
     ({ sample, expected }) => {
@@ -129,7 +107,7 @@ describe("cap-desk-paths mapping", () => {
     expect(capDeskDestination("/wxproducts/alerts", DESK)).toBeNull();
   });
 
-  it("returns null when the cutover is off", () => {
+  it("returns null when no desk URL is given", () => {
     expect(capDeskDestination("/cap/areas", undefined)).toBeNull();
   });
 
@@ -145,15 +123,40 @@ describe("cap-desk-paths mapping", () => {
 });
 
 describe("capDeskHref", () => {
-  it("returns the portal path while the cutover is off", () => {
+  it("returns the old path when no desk URL is given", () => {
     expect(capDeskHref("/cap/areas", undefined)).toBe("/cap/areas");
   });
 
-  it("returns the desk address once the cutover is on", () => {
+  it("returns the desk address", () => {
     expect(capDeskHref("/cap/areas", DESK)).toBe("https://cap.test/desk/areas");
   });
 
-  it("leaves non-cap links untouched even with the cutover on", () => {
+  it("leaves non-cap links untouched even with a desk URL", () => {
     expect(capDeskHref("/wxproducts/alerts", DESK)).toBe("/wxproducts/alerts");
+  });
+});
+
+describe("usableCapDeskUrl", () => {
+  it.each(["http://localhost:3010/desk", "http://127.0.0.1:3010/desk"])(
+    "drops the localhost default %s outside development",
+    (url) => {
+      expect(usableCapDeskUrl(url, "production")).toBeUndefined();
+      expect(usableCapDeskUrl(url, "test")).toBeUndefined();
+    }
+  );
+
+  it("keeps the localhost default in development", () => {
+    expect(usableCapDeskUrl("http://localhost:3010/desk", "development")).toBe(
+      "http://localhost:3010/desk"
+    );
+  });
+
+  it("keeps a real desk address in production", () => {
+    expect(usableCapDeskUrl("https://cap.barrels.gd/desk", "production")).toBe(
+      "https://cap.barrels.gd/desk"
+    );
+    expect(
+      usableCapDeskUrl("https://localhost.example.com/desk", "production")
+    ).toBe("https://localhost.example.com/desk");
   });
 });

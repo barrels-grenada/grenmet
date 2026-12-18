@@ -1,7 +1,7 @@
 """Sign-in to the Janitor phone app (ADR-0079 decision 2, #2891).
 
 ``apps/pwa/janitor`` is browser-only, like Salesbus: an emailed code, no client
-secret, sessions capped at 12 hours, and no self sign-up. The ``janitor-member``
+secret, sessions on the everyday session rule (#3757), and no self sign-up. The ``janitor-member``
 role grants sign-in only; the janitorial keys and building grants stay separate.
 """
 
@@ -51,8 +51,8 @@ def test_janitor_is_a_browser_only_public_client_with_the_salesbus_safeguards():
     assert janitor.self_signup is False
     assert janitor.sso is True
     assert janitor.public_client is True
-    assert janitor.max_session_hours == 24
-    assert janitor.max_idle_minutes == 240
+    assert janitor.max_session_hours is None
+    assert janitor.max_idle_minutes is None
     assert janitor.default_role == "janitor-member"
     assert janitor.access_permission == "app.janitor.access"
     assert janitor.url == "https://janitor.barrels.gd"
@@ -78,7 +78,7 @@ async def test_a_janitor_member_signs_in_with_an_emailed_code(async_client, db_a
     )
     assert row is not None
     assert row.app_name == "janitor"
-    assert row.expires_at <= row.signed_in_at + timedelta(hours=24)
+    assert row.expires_at == row.signed_in_at + timedelta(days=30)
 
 
 @pytest.mark.usefixtures("roles")

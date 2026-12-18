@@ -210,12 +210,12 @@ describe("startHandoff", () => {
   it("asks staff apps to request access, then shows the wait", async () => {
     authApiFetch
       .mockRejectedValueOnce(
-        new AuthApiError(409, "Request access to GAA Admin to continue.")
+        new AuthApiError(409, "Request access to GMS Admin to continue.")
       )
-      .mockResolvedValueOnce({ label: "GAA Admin" });
+      .mockResolvedValueOnce({ label: "GMS Admin" });
     expect(
       await startHandoff({ app: "gaa-admin", state: STATE }, "account-session")
-    ).toEqual({ kind: "join", label: "GAA Admin", request: true });
+    ).toEqual({ kind: "join", label: "GMS Admin", request: true });
 
     authApiFetch
       .mockRejectedValueOnce(
@@ -224,10 +224,10 @@ describe("startHandoff", () => {
           "Your request is waiting for an administrator to approve it."
         )
       )
-      .mockResolvedValueOnce({ label: "GAA Admin" });
+      .mockResolvedValueOnce({ label: "GMS Admin" });
     expect(
       await startHandoff({ app: "gaa-admin", state: STATE }, "account-session")
-    ).toEqual({ kind: "pending", label: "GAA Admin" });
+    ).toEqual({ kind: "pending", label: "GMS Admin" });
   });
 
   it("lets outages surface", async () => {
@@ -264,7 +264,7 @@ it("maps the fresh-sign-in refusal to a reauthentication, never to access denied
   authApiFetch.mockRejectedValueOnce(
     new AuthApiError(
       403,
-      "Sign in again to open GAA Admin: it asks for a fresh sign-in.",
+      "Sign in again to open GMS Admin: it asks for a fresh sign-in.",
       [],
       "fresh_login_required"
     )
@@ -272,4 +272,18 @@ it("maps the fresh-sign-in refusal to a reauthentication, never to access denied
   expect(
     await startHandoff({ app: "gaa-admin", state: STATE }, "account-session")
   ).toEqual({ kind: "reauth" });
+});
+
+it("maps the terms refusal to the Agree screen, never to access denied (#3661)", async () => {
+  authApiFetch.mockRejectedValueOnce(
+    new AuthApiError(
+      403,
+      "Agree to the current Terms and Privacy Notice to continue.",
+      [],
+      "terms_acceptance_required"
+    )
+  );
+  expect(
+    await startHandoff({ app: "events", state: STATE }, "account-session")
+  ).toEqual({ kind: "agree" });
 });

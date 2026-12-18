@@ -23,13 +23,3 @@ export function getAuthConfig(): AuthConfig {
     sessionCookieName: env.BOOKINGS_SESSION_COOKIE_NAME,
   };
 }
-
-/**
- * Where Log out lands (ADR-0017). Returning straight to the app would sign the
- * browser back in through the live account session, so auth explains first.
- */
-export function getSignedOutUrl(): string {
-  const url = new URL("/signed-out", getAuthConfig().authAppUrl);
-  url.searchParams.set("app", APP_NAME);
-  return url.toString();
-}

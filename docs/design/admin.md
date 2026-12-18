@@ -17,7 +17,7 @@ colors:
 # Barrels admin
 
 The control plane at `apps/web/admin`. It is an internal console, not a marketing
-surface, and it is not the GAA staff portal: it must never borrow `gaa-admin`
+surface, and it is not GMS Admin: it must never borrow `gaa-admin`
 modules, GMS tokens or client branding.
 
 - **Tokens:** only the foundation block from `@barrelsgd/ui/styles/globals`

@@ -26,7 +26,7 @@ type ModelsGetMeteogramResponses = {
 
 /**
  * `GET /api/v1/models/meteogram`
- * @description Time series for one point from one model's newest stored run, with the run time and the provider attribution. Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to the GMS Dashboard (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.
+ * @description Time series for one point from one model's newest stored run, with the run time and the provider attribution. Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to GMS Pro (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.
  * @summary Point meteogram from the latest stored model run
  */
 export function modelsGetMeteogram<ThrowOnError extends boolean = true>(

@@ -240,3 +240,13 @@ Owner decision, 11 December 2026. This amendment overrides the "test mode only" 
 - **What the ADR-0027 live gate still covers.** It no longer holds back the Bookings plan checkout, which charges Barrels' own subscription to a business through the Barrels Stripe account. It still governs the payments core (`src/payments`): the Stripe adapter there stays test-mode only (`sk_test_` keys; a live `PAYMENTS_STRIPE_SECRET_KEY` is refused with 503), as do Stripe Connect and Events paid tiers.
 - **Deposits.** Bookings deposits taken through WiPay are still being tested; they are a payments core feature and are not part of plan billing.
 - **Not verified here.** The docs cannot show that a real live payment has completed. Check the Stripe dashboard.
+
+## Amendment, 14 December 2026: live Stripe recorded as on
+
+Owner statement, 14 December 2026: live Stripe is on in production. This matches
+the 11 December amendment above, which overrides the "test mode only" status and
+the "live-mode events are refused" wording for Barrels' own plan billing; read the
+older lines as the record of how the switch was built. The payments core
+(`src/payments`) stays as the 11 December amendment describes. The repository
+cannot read the production flag or key, so the check is an owner step in its own
+issue ("verify live Stripe flag and key in production").

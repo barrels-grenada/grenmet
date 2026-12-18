@@ -11,7 +11,7 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 
 - Single sign-on (ADR-0017): `/auth/start` hands off to `auth.barrels.gd`,
   `/auth/callback` redeems the one-use code with `ACCOUNT_SSO_CLIENT_SECRET`,
-  `/auth/logout` ends this app's session only. Registry key `account`
+  `/auth/logout-all` (the avatar menu's "Sign out") ends every Barrels app's session and lands on auth's "signed out of your Barrels account" page (`all=1`); `/auth/logout` ends this app's session only. Registry key `account`
   (`apps/api/fastapi/src/auth/apps.py`). Live status: `https://account.barrels.gd/api/health`
   (Better Stack monitor, below).
   `ACCOUNT_SSO_CLIENT_SECRET` exists in the staging and production GitHub
@@ -23,6 +23,8 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
   access token on the server; FastAPI checks the token on every call.
 - `src/proxy.ts` is closed by default: only `/signin`, `/auth/*` and `/api/*`
   pass without a cookie. Every page needs a session.
+
+- **Newsletter switch (#3976):** the home shows `NewsletterSwitch` (a plain form, `src/app/newsletter/actions.ts`) for a verified account; switching on confirms at once (the mailbox is proven), off never touches a pending row. A failed read hides it.
 
 ## Browser-to-API calls
 
@@ -55,6 +57,7 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 ```text
 src/app/
   page.tsx                     ← account home (Google Account pattern): hero (avatar + edit-photo badge, name, email), search, shortcut chips, "Finish your profile" only while a step is left (#2476), then the card groups (every row links to its page; a row without `href` would show "Coming soon"). Nothing is filled in here; `LegacyHomeAnchor` sends the old `/#profile-photo` and `/#appearance` links on
+  organisations/[organisationId]/analytics/page.tsx ← Organisation analytics (#3997, ADR-0075): owners and admins see their organisation's daily totals (7/30/90 days via `?days=`, plain links), counts only, days under 5 withheld by the API (never merged); a CSV link to `/api/organisations/<id>/analytics/export` (proxy to the API export); the owner switches the dashboard on or off with a plain form post (`actions.ts`, outcome in `?switch=`). Members see an explanation and no API call
   profile/page.tsx             ← Personal info (#2476): photo upload/replace/remove (`#profile-photo`), then Details rows (name, email, phone, username, member since) with their edit links, the staff request or note; `?saved=` line after a save; each read on its own (`loading.tsx`)
   profile/username/page.tsx    ← Choose your username (#2680): warning before the first save, suggestions from the API, the one 14-day fix; the API decides the state (`first`/`fix`/`locked`) and the web app only mirrors it; `saveUsernameAction`
   profile/date-of-birth/page.tsx ← optional date of birth (#3425, ADR-0085 s5): `saveDateOfBirthAction` PATCHes `date_of_birth`; the copy states the later-only rule up front, a 403 shows it (not a sign-out), and a person who removed their date sees why they cannot add one; the date is never reported
@@ -81,12 +84,16 @@ src/app/
   auth/reauth/route.ts         ← POST: reads the posted `returnTo` once, kept only when it is an exact `REAUTH_RETURN_PATHS` entry (`lib/reauth.ts`: `/delete-account`, `/notifications`, `/security`), else `/delete-account`; ends every session, clears the cookie on the 303 and restarts sign-in with that `returnTo`. Not used for delete, email, password or two-step changes any more (#3083: they use the inline `components/confirm-its-you.tsx` through `components/confirm-gate.tsx`); it stays for the staff authenticator check, passkey removal and the notifications gate. If ending the sessions fails (anything but a 401), it keeps the cookie and returns to that page with `?notice=sign-out-failed` (#2365), which each of the three pages shows. Used for `recent_sign_in_required` and for staff whose session lacks the authenticator check (#2366, `components/sign-in-again-form.tsx`)
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
   bookings/claim/page.tsx      ← claim past guest bookings by verified email (ADR-0058, #2225): server read of `GET /bookings/me/claimable` (`lib/claim-bookings-api.ts`), tick rows or "Claim all" (`claim-form.tsx`), server action `actions.ts` posts `POST /bookings/me/claim` through the generated client; one neutral sentence for every `not_claimable`; 403 `email_verification_required` links to auth `/verify-email`, 429 and 401 are explained, other failures throw to `error.tsx`; linked from My bookings
-  signin/page.tsx              ← hand-off to auth: renders "Taking you to sign in" (`SignInHandOff`, a client leaf that moves the browser on, with a link); `sign_in=expired` says so and offers a retry
+  signin/page.tsx              ← hand-off to auth: a server redirect to `/auth/start` (no page in between; the proxy answers a client fetch of `/signin` or `/auth/start` with a plain page, #2348, and still sends a signed-out visitor to `/signin`); only `sign_in=expired` renders, "Sign-in did not finish" with a retry
   auth/start|callback|logout   ← single sign-on (ADR-0017)
   api/[...path]/route.ts       ← same-origin proxy to /api/v1/* (session → bearer)
   api/health/route.ts
   error.tsx, global-error.tsx, not-found.tsx
 ```
+
+## Header
+
+`AccountShell` draws the shared header from `@barrelsgd/ui/components/shared-header` (brand `account`, `AccountLauncher`, `AvatarMenu`); the lockup lives in `@barrelsgd/ui/components/barrels-lockup`. Do not draw a local header (ADR-0087, #3970).
 
 ## Finish your profile
 

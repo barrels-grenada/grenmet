@@ -91,7 +91,7 @@ describe("HR setup (/<orgSlug>/setup)", () => {
     );
   });
 
-  it("links all eight sections inside this app and none to the portal", async () => {
+  it("links all nine sections inside this app and none to the portal", async () => {
     vi.mocked(loadSetupDepartments).mockResolvedValue({
       ok: true,
       departments: [],
@@ -117,6 +117,7 @@ describe("HR setup (/<orgSlug>/setup)", () => {
       "holidays",
       "roster-rules",
       "notifications",
+      "policies",
     ]) {
       expect(hrefs).toContain(`/gaa/setup/${path}`);
     }

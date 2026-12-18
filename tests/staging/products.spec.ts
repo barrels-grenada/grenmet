@@ -19,7 +19,8 @@ const BOOKINGS_HOME = /book any appointment/iu;
 const NOT_FOUND = /not found/iu;
 const NOINDEX = /noindex/iu;
 
-test.describe("Barrels Events", () => {
+// @staging-only: the Events site (3009) is not in the journeys stack and sits behind Access on staging.
+test.describe("Barrels Events", { tag: "@staging-only" }, () => {
   test("the home and listing pages render with no errors or broken pictures", async ({
     page,
     stagingDomain,
@@ -40,21 +41,25 @@ test.describe("Barrels Events", () => {
     expect(errors).toEqual([]);
   });
 
-  test("a missing event is a real 404 that says so and is not indexed", async ({
-    page,
-    stagingDomain,
-  }) => {
-    const response = await page.goto(
-      host(stagingDomain, "events", "/events/staging-journey-no-such-event")
-    );
-    expect(response?.status()).toBe(404);
-    await expect(
-      page.getByRole("heading", { level: 1, name: NOT_FOUND })
-    ).toBeVisible();
-    await expect(page.locator('head meta[name="robots"]')).toHaveAttribute(
-      "content",
-      NOINDEX
-    );
+  test.describe("expects a 404", () => {
+    test.use({ pageHealthExpectedStatuses: [404] });
+
+    test("a missing event is a real 404 that says so and is not indexed", async ({
+      page,
+      stagingDomain,
+    }) => {
+      const response = await page.goto(
+        host(stagingDomain, "events", "/events/staging-journey-no-such-event")
+      );
+      expect(response?.status()).toBe(404);
+      await expect(
+        page.getByRole("heading", { level: 1, name: NOT_FOUND })
+      ).toBeVisible();
+      await expect(page.locator('head meta[name="robots"]')).toHaveAttribute(
+        "content",
+        NOINDEX
+      );
+    });
   });
 });
 
@@ -72,16 +77,20 @@ test.describe("Barrels Bookings", () => {
     expect(errors).toEqual([]);
   });
 
-  test("a booking page that does not exist is a real 404", async ({
-    page,
-    stagingDomain,
-  }) => {
-    const response = await page.goto(
-      host(stagingDomain, "bookings", "/staging-journey-no-such-studio")
-    );
-    expect(response?.status()).toBe(404);
-    await expect(
-      page.getByRole("heading", { level: 1, name: NOT_FOUND })
-    ).toBeVisible();
+  test.describe("expects a 404", () => {
+    test.use({ pageHealthExpectedStatuses: [404] });
+
+    test("a booking page that does not exist is a real 404", async ({
+      page,
+      stagingDomain,
+    }) => {
+      const response = await page.goto(
+        host(stagingDomain, "bookings", "/staging-journey-no-such-studio")
+      );
+      expect(response?.status()).toBe(404);
+      await expect(
+        page.getByRole("heading", { level: 1, name: NOT_FOUND })
+      ).toBeVisible();
+    });
   });
 });

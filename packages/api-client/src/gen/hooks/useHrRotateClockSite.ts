@@ -57,7 +57,7 @@ export function hrRotateClockSiteMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/hr/attendance/clock-sites/{site_id}/rotate`
- * @description Issues a new token, invalidating the old one, and returns it once. Use when a tag or poster is photographed or lost. Requires roster.manage in the department scope.
+ * @description Issues a new token, invalidating the old one, and returns it once. Use when a tag or poster is photographed or lost. Requires roster.manage and attendance.sites.manage in the department scope.
  * @summary Rotate a clock site token
  */
 export function useHrRotateClockSite<TContext>(

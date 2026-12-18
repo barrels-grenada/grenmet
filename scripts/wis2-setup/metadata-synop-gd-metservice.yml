@@ -10,6 +10,10 @@ wis2box:
                   template: Surface-RA-IV-100
                   notify: true
                   file-pattern: '^.*\.csv$'
+            txt:
+                - plugin: wis2box.data.synop2bufr.ObservationDataSYNOP2BUFR
+                  notify: true
+                  file-pattern: '^.*_(\d{4})(\d{2}).*\.txt$'
             bufr4:
                 - plugin: wis2box.data.bufr2geojson.ObservationDataBUFR2GeoJSON
                   buckets:
@@ -64,16 +68,14 @@ contact:
     host:
         organization: Grenada Meteorological Service
         url: https://weather.gd
-        # Set the real duty contact before production cutover (ADR-0010 gate)
-        individualname: Duty Forecaster
-        positionname: Digital Transformation Officer
-        phone: null
+        # Owner-supplied (#4100): organisation contact mailbox and phone.
+        phone: "+14734444142"
         fax: null
         address: null
         city: null
         administrativearea: null
         postalcode: null
         country: Grenada
-        email: info@weather.gd
+        email: meteorology@gaa.gd
         hoursofservice: 24 hours
         contactinstructions: email

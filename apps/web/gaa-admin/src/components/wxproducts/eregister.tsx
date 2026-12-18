@@ -6,6 +6,7 @@ import {
   eregisterCreateRegisterObservation,
   eregisterGetStationSettings,
   eregisterListRegisterObservations,
+  eregisterPutStationSending,
   eregisterPutStationSettings,
   eregisterValidateSynopObservation,
   type RegisterObservationRead,
@@ -17,7 +18,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
-import { useEregisterCan } from "./eregister-access";
+import { useEregisterCan, useRegisterAccess } from "./eregister-access";
 import { type StationSettings, withDerived } from "./eregister-derived";
 import { holdsValues } from "./eregister-held";
 import { REGISTER_KEYS, REGISTER_SECTIONS } from "./eregister-layout";
@@ -36,6 +37,10 @@ import {
   failedReason,
   useObservationSends,
 } from "./eregister-send";
+import {
+  type SendingResult,
+  SendingSwitchCard,
+} from "./eregister-sending-switch";
 import { observationTime } from "./eregister-time";
 import {
   PendingSettingsNote,
@@ -139,6 +144,7 @@ const REGISTER_DEFAULTS: Record<string, string> = Object.fromEntries(
 export function ERegister() {
   const sessionUser = useSessionUser();
   const can = useEregisterCan();
+  const canReadRegister = useRegisterAccess();
   const observer =
     sessionUser.full_name || sessionUser.email || "Signed-in user";
   const station = { ...STATION, observer };
@@ -189,6 +195,7 @@ export function ERegister() {
   // The station's fixed pressure amounts (78958: owner confirmed, seeded).
   const [stationSettings, setStationSettings] =
     useState<StationSettings | null>(null);
+  const [sendsOff, setSendsOff] = useState(false);
   // New amounts change what the checks say: an open confirmation is stale.
   const settingsSeen = useRef(stationSettings);
   useEffect(() => {
@@ -240,7 +247,10 @@ export function ERegister() {
       throwOnError: false,
     })
       .then((result) => {
-        if (active && result.data) setStationSettings(toSettings(result.data));
+        if (active && result.data) {
+          setStationSettings(toSettings(result.data));
+          setSendsOff(result.data.sends_enabled === false);
+        }
       })
       .catch(() => undefined);
     return () => {
@@ -263,6 +273,19 @@ export function ERegister() {
     });
     if (result.data) {
       setStationSettings(toSettings(result.data));
+      return "saved";
+    }
+    return result.response?.status === 403 ? "forbidden" : "error";
+  }
+
+  async function setSending(enabled: boolean): Promise<SendingResult> {
+    const result = await eregisterPutStationSending({
+      body: { enabled },
+      path: { station_id: STATION.number },
+      throwOnError: false,
+    });
+    if (result.data) {
+      setSendsOff(result.data.sends_enabled === false);
       return "saved";
     }
     return result.response?.status === 403 ? "forbidden" : "error";
@@ -778,6 +801,15 @@ export function ERegister() {
           >
             Month workbook
           </Button>
+          {canReadRegister ? (
+            <Button
+              nativeButton={false}
+              render={<Link href="/wxproducts/hourly/deliveries" />}
+              variant="outline"
+            >
+              WMO deliveries
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -786,6 +818,26 @@ export function ERegister() {
           The eRegister service is unavailable. No observations are shown until
           it responds.
         </p>
+      ) : null}
+
+      {sendsOff ? (
+        <p
+          className="rounded-lg border border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          data-testid="sends-off-banner"
+          role="alert"
+        >
+          Sending is switched off for station {STATION.number}: approved
+          observations are recorded only, with no WIS2 file or email. Turn it
+          back on when the register becomes the live route.
+        </p>
+      ) : null}
+
+      {can("eregister.stations.sending") ? (
+        <SendingSwitchCard
+          onSet={setSending}
+          sendsOff={sendsOff}
+          station={STATION.number}
+        />
       ) : null}
 
       {liveState === "forbidden" ? (

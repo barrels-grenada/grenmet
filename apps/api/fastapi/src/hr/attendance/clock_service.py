@@ -31,6 +31,13 @@ from src.hr.roster.service import require_roster_manage_scope
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA
 
+from .clock_schemas import (
+    CLOCK_ELSEWHERE_RECENTLY,
+    CLOCK_KEY_OTHER_POINT,
+    CLOCK_NO_SHIFT,
+    CLOCK_PUNCH_CONFLICT,
+    ClockConflict,
+)
 from .models import (
     AttendanceRecord,
     ClockPunch,
@@ -63,13 +70,27 @@ def _aware(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC)
 
 
+SITES_KEY = "attendance.sites.manage"
+
+
+async def _require_sites_manage(
+    session: AsyncSession, current_user: User, department_id: str
+) -> None:
+    """Clock points need ``roster.manage`` and ``attendance.sites.manage``, both over
+    the department (#3424)."""
+    require_permission(current_user=current_user, permission_key="roster.manage")
+    require_permission(current_user=current_user, permission_key=SITES_KEY)
+    await require_roster_manage_scope(session, current_user, department_id)
+    await require_roster_manage_scope(session, current_user, department_id, SITES_KEY)
+
+
 async def _site_for_manage(
     session: AsyncSession, current_user: User, site_id: uuid.UUID
 ) -> ClockSite:
     site = await session.get(ClockSite, site_id)
     if site is None:
         raise AppException("Clock site not found", 404)
-    await require_roster_manage_scope(session, current_user, site.department_id)
+    await _require_sites_manage(session, current_user, site.department_id)
     return site
 
 
@@ -80,8 +101,7 @@ async def create_site(
     department_id: str,
     name: str,
 ) -> tuple[ClockSite, str]:
-    require_permission(current_user=current_user, permission_key="roster.manage")
-    await require_roster_manage_scope(session, current_user, department_id)
+    await _require_sites_manage(session, current_user, department_id)
     audit_service.set_actor(session, current_user.id)
     token = new_token()
     site = ClockSite(
@@ -99,8 +119,7 @@ async def create_site(
 async def list_sites(
     *, session: AsyncSession, current_user: User, department_id: str
 ) -> list[ClockSite]:
-    require_permission(current_user=current_user, permission_key="roster.manage")
-    await require_roster_manage_scope(session, current_user, department_id)
+    await _require_sites_manage(session, current_user, department_id)
     result = await session.execute(
         select(ClockSite)
         .where(ClockSite.department_id == department_id)
@@ -112,7 +131,7 @@ async def list_sites(
 async def rotate_site(
     *, session: AsyncSession, current_user: User, site_id: uuid.UUID
 ) -> tuple[ClockSite, str]:
-    require_permission(current_user=current_user, permission_key="roster.manage")
+    require_permission(current_user=current_user, permission_key=SITES_KEY)
     site = await _site_for_manage(session, current_user, site_id)
     audit_service.set_actor(session, current_user.id)
     token = new_token()
@@ -126,7 +145,7 @@ async def rotate_site(
 async def set_site_active(
     *, session: AsyncSession, current_user: User, site_id: uuid.UUID, active: bool
 ) -> ClockSite:
-    require_permission(current_user=current_user, permission_key="roster.manage")
+    require_permission(current_user=current_user, permission_key=SITES_KEY)
     site = await _site_for_manage(session, current_user, site_id)
     audit_service.set_actor(session, current_user.id)
     site.is_active = active
@@ -352,7 +371,9 @@ async def _remember_key(
     """Store the key against a punch this call answered with, so a later retry of
     the same key replays it instead of creating a new punch. A punch keeps every
     key that received its result (#3351). A key already stored for this user (a
-    concurrent retry) is left as it is."""
+    concurrent retry) is left as it is: the existence check and the unique
+    constraint together make a clash a duplicate, never a 500. ``ClockPunchKey`` is
+    not an audited model, so there is no actor to set here (#3321)."""
     if idempotency_key is None:
         return
     punch_id, user_id = punch.id, punch.user_id
@@ -415,13 +436,21 @@ async def clock_checked(
         )
         if replayed is not None:
             if replayed[1].clock_site_id != site_id:
-                raise AppException(
-                    "This idempotency key was used at another clock point", 409
+                raise ClockConflict(
+                    "This idempotency key was used at another clock point",
+                    CLOCK_KEY_OTHER_POINT,
                 )
             return replayed, True
 
     last = await _latest_live_punch(session, user_id, now)
     if last is not None and now - last.punched_at < DOUBLE_SCAN:
+        if idempotency_key is not None and last.clock_site_id != site_id:
+            # The punch belongs to another clock point: storing this key on it
+            # would make a later retry here look like a key reused elsewhere.
+            raise ClockConflict(
+                "You clocked at another clock point a moment ago; try again shortly",
+                CLOCK_ELSEWHERE_RECENTLY,
+            )
         repeat = "DEPARTED" if last.kind == ClockPunchKind.DEPART.value else "ARRIVED"
         await _remember_key(session, last, idempotency_key)
         return (repeat, last, site, 0, 0, 0, None), False  # repeat scan, no change
@@ -440,7 +469,9 @@ async def clock_checked(
     else:
         found = await _current_assignment(session, user_id, now, site.department_id)
         if found is None:
-            raise AppException("No rostered shift to clock in to at this time", 409)
+            raise ClockConflict(
+                "No rostered shift to clock in to at this time", CLOCK_NO_SHIFT
+            )
         assignment, shift = found
         start, _ = scheduled_bounds(assignment, shift)
         kind = ClockPunchKind.ARRIVE
@@ -495,8 +526,9 @@ async def clock_checked(
             )
             if again is not None:
                 if again[1].clock_site_id != site_id:
-                    raise AppException(
-                        "This idempotency key was used at another clock point", 409
+                    raise ClockConflict(
+                        "This idempotency key was used at another clock point",
+                        CLOCK_KEY_OTHER_POINT,
                     ) from None
                 return again, True
         existing = await session.scalar(
@@ -507,7 +539,9 @@ async def clock_checked(
             )
         )
         if existing is None:
-            raise AppException("Clock punch conflict; try again", 409) from None
+            raise ClockConflict(
+                "Clock punch conflict; try again", CLOCK_PUNCH_CONFLICT
+            ) from None
         await session.refresh(site)
         repeat = "DEPARTED" if kind == ClockPunchKind.DEPART else "ARRIVED"
         await _remember_key(session, existing, idempotency_key)

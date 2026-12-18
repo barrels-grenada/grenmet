@@ -32,7 +32,7 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "gmsdash.access.review",
-            "Review and decide GMS Dashboard organisation access requests",
+            "Review and decide GMS Pro organisation access requests",
         ),
     ),
 )

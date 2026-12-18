@@ -16,6 +16,14 @@
       "audit_reads": false,
       "description": "Read absentee reports across a department"
     },
+    "analytics.dashboard.view": {
+      "binding": "organisation",
+      "entitlement": "analytics",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Analytics: see the organisation's own daily totals and export them"
+    },
     "app.account.access": {
       "binding": "global",
       "entitlement": "app",
@@ -62,7 +70,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to the GMS Dashboard"
+      "description": "Sign in to GMS Pro"
     },
     "app.janitor.access": {
       "binding": "global",
@@ -128,6 +136,38 @@
       "audit_reads": false,
       "description": "Send the now-open mail to a launched app's notify list"
     },
+    "attendance.punches.approve": {
+      "binding": "global",
+      "entitlement": "attendance",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Approve a pending phone clock punch (split from timesheet.approve, #3424)"
+    },
+    "attendance.punches.reject": {
+      "binding": "global",
+      "entitlement": "attendance",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Reject a pending phone clock punch (split from timesheet.approve, #3424)"
+    },
+    "attendance.sites.manage": {
+      "binding": "global",
+      "entitlement": "attendance",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List, create, rotate and deactivate clock points (needs roster.manage too)"
+    },
+    "attendance.terminals.manage": {
+      "binding": "global",
+      "entitlement": "attendance",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Map terminal device users, import and reprocess terminal punches (needs roster.manage too)"
+    },
     "audit.entries.read": {
       "binding": "global",
       "entitlement": "audit",
@@ -143,6 +183,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "See the values of sensitive fields (medical, address, contact) in change history"
+    },
+    "auth.access_reviews.decide": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Retain or revoke a staff role assignment in an access review (needs two-step sign-in; revoking also needs a fresh step-up)"
     },
     "auth.permissions.create": {
       "binding": "global",
@@ -183,6 +231,86 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Rename or re-describe a role definition in the admin console (needs two-step sign-in and a fresh step-up)"
+    },
+    "aviationmet.briefings.read": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: read the aviation briefing record"
+    },
+    "aviationmet.briefings.write": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: record an aviation briefing"
+    },
+    "aviationmet.sigmet_log.read": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: read the SIGMET coordination log"
+    },
+    "aviationmet.sigmet_log.write": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: log a SIGMET coordination step"
+    },
+    "aviationmet.tafs.amend": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: start an amendment (AMD) of an issued TAF"
+    },
+    "aviationmet.tafs.cancel": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: cancel (CNL) an issued TAF"
+    },
+    "aviationmet.tafs.check": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: check another person's draft TAF (second-person check)"
+    },
+    "aviationmet.tafs.issue": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: issue checked TAFs"
+    },
+    "aviationmet.tafs.read": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: read TAFs and their archive"
+    },
+    "aviationmet.tafs.write": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: draft, edit and discard TAFs"
     },
     "aviationmet.team.manage": {
       "binding": "organisation",
@@ -712,6 +840,22 @@
       "audit_reads": false,
       "description": "Manage the saved CAP predefined areas"
     },
+    "cap.delivery.retry": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Retry a failed delivery channel of a published CAP warning (#907)"
+    },
+    "cap.dissemination.record": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a channel a CAP warning was disseminated on (#4104)"
+    },
     "cap.feed.delete": {
       "binding": "global",
       "entitlement": "cap",
@@ -727,6 +871,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Manage external CAP feed sources"
+    },
+    "cap.feed.read": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List external CAP feed sources"
     },
     "cap.integrations.manage": {
       "binding": "global",
@@ -752,6 +904,14 @@
       "audit_reads": false,
       "description": "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval needs a different reviewer holding cap.library.manage and cap.alert.approve"
     },
+    "cap.postevent.record": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add a post-event review note to a closed CAP warning (#4104)"
+    },
     "cap.settings.manage": {
       "binding": "global",
       "entitlement": "cap",
@@ -759,6 +919,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Manage CAP settings"
+    },
+    "cap.settings.read": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read CAP sender settings"
     },
     "cap.webhooks.manage": {
       "binding": "global",
@@ -1040,6 +1208,22 @@
       "audit_reads": false,
       "description": "Mark every observation of a station day as reviewed at once"
     },
+    "eregister.missing_hours.read": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read which hours of a station are recorded, sent, late or missing"
+    },
+    "eregister.missing_hours.recover": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Check a missing hour of a station and queue its accepted SYNOP for WIS2"
+    },
     "eregister.observations.accept": {
       "binding": "global",
       "entitlement": "eregister",
@@ -1120,6 +1304,30 @@
       "audit_reads": false,
       "description": "Read the register and review a whole day at once (QC)"
     },
+    "eregister.qc_limits.read": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the automatic value-check limits and the values they flagged"
+    },
+    "eregister.qc_limits.set": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Set the automatic value-check limits per element and station"
+    },
+    "eregister.qms.read": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the GMS quality targets measured from the register (QMS metrics)"
+    },
     "eregister.send": {
       "binding": "global",
       "entitlement": "eregister",
@@ -1135,6 +1343,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Add and edit register stations and change their pressure settings"
+    },
+    "eregister.stations.sending": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Turn the WIS2 and email sends on approval on or off for a station"
     },
     "events.door.scan": {
       "binding": "organisation",
@@ -1264,6 +1480,14 @@
       "audit_reads": false,
       "description": "Record manual refunds of outlet tickets and refund online orders, including the refund of an order cancel (cancelling an order is events.orders.cancel)"
     },
+    "events.scans.audit": {
+      "binding": "organisation",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Download the scan log of the organisation's events (who was admitted, when, by which Scan job)"
+    },
     "events.settlement.view": {
       "binding": "organisation",
       "entitlement": "events",
@@ -1288,13 +1512,45 @@
       "audit_reads": false,
       "description": "Sell tickets for cash at the outlet and run your own till"
     },
+    "feature_flags.flags.delete": {
+      "binding": "global",
+      "entitlement": "feature_flags",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Delete a feature flag"
+    },
+    "feature_flags.flags.read": {
+      "binding": "global",
+      "entitlement": "feature_flags",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List feature flags, see their audience rules, stale list and change history"
+    },
+    "feature_flags.flags.write": {
+      "binding": "global",
+      "entitlement": "feature_flags",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create feature flags and change their audience, switch and metadata"
+    },
     "feature_flags.manage": {
       "binding": "global",
       "entitlement": "feature_flags",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Create, change and delete feature flags and their audience rules"
+      "description": "Umbrella key kept for existing roles; the routes check read, write and delete"
+    },
+    "gaa-admin.forecast-verification.read": {
+      "binding": "organisation",
+      "entitlement": "gaa-admin",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Forecast verification: read the daily scores and summary of published forecasts against approved MBIA observations"
     },
     "gmsdash.access.review": {
       "binding": "global",
@@ -1302,7 +1558,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Review and decide GMS Dashboard organisation access requests"
+      "description": "Review and decide GMS Pro organisation access requests"
     },
     "gmsdash.guidance.view": {
       "binding": "global",
@@ -1311,6 +1567,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Read raw model guidance meteograms without an organisation entitlement"
+    },
+    "hr.approval_policy.weaken": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Let people approve their own requests, or let one person approve at several stages, in the organisation you administer (also needs a fresh two-step check)"
     },
     "hr.catalogue.apply": {
       "binding": "global",
@@ -1367,6 +1631,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "End or pause employment: set, move or clear an end date, or change the status (needs hr.employment.manage too)"
+    },
+    "hr.employment.grade": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Change a staff member's grade within their department in the organisation you administer (a move to another department needs hr.employment.transfer)"
     },
     "hr.employment.manage": {
       "binding": "global",
@@ -1486,7 +1758,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": true,
-      "description": "View the staff list and staff records of the organisation you administer (names, work email, employee number, department, grade, supervisor, service and probation dates, account status flags)"
+      "description": "View the staff list and staff records of the organisation you administer (names, account email, employee number, department, grade, supervisor, employment type, service, probation and end dates, status, staff card number, service-details notes, account status flags); each read is audited"
     },
     "hr.training.manage": {
       "binding": "global",
@@ -1712,6 +1984,22 @@
       "audit_reads": false,
       "description": "Send a test copy of the GMS climate newsletter to one confirmed address"
     },
+    "nhc.points.sample": {
+      "binding": "global",
+      "entitlement": "nhc",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Queue nearest-cell sampling of an NHC grid at a point (product access to a tropical or marine kind is also needed)"
+    },
+    "nhc.pulls.create": {
+      "binding": "global",
+      "entitlement": "nhc",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Queue an on-demand pull of the latest NHC guidance (product access to a tropical or marine kind is also needed)"
+    },
     "notifications.manage": {
       "binding": "global",
       "entitlement": "notifications",
@@ -1719,6 +2007,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Configure organisation notifications: on/off, recipients, wording, timings"
+    },
+    "notifications.notice.send": {
+      "binding": "global",
+      "entitlement": "notifications",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Send a notice to a department or role of an organisation"
+    },
+    "opslog.entries.edit": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Operations log: edit your own entries under the log's rule (split from write, #3424)"
     },
     "opslog.entries.private": {
       "binding": "organisation",
@@ -1742,7 +2046,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Operations log: write entries, edit your own under the log's rule and add comments"
+      "description": "Operations log: write entries and add comments"
     },
     "opslog.read": {
       "binding": "organisation",
@@ -1808,6 +2112,14 @@
       "audit_reads": false,
       "description": "Revoke an organisation's API key in the admin console; needs two-step sign-in"
     },
+    "organisations.people_report.read": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the people report: per organisation counts and account ids of memberships, employment, contacts and legacy role assignments (never names or emails)"
+    },
     "organisations.platform.manage": {
       "binding": "global",
       "entitlement": "organisations",
@@ -1823,6 +2135,30 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "See every organisation, its members and apps in the admin console"
+    },
+    "organisations.push_agents.pair": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Make a one-time pairing code that connects an on-site push agent to an organisation; needs two-step sign-in and a fresh step-up"
+    },
+    "organisations.push_agents.read": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See every organisation's paired on-site push agents and their last heartbeat (never the device token)"
+    },
+    "organisations.push_agents.revoke": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Revoke an on-site push agent so its device token stops working at once; needs two-step sign-in and a fresh step-up"
     },
     "organisations.sites.manage": {
       "binding": "global",
@@ -2288,6 +2624,22 @@
       "audit_reads": false,
       "description": "Read timesheets across a department"
     },
+    "timesheet.review.reject": {
+      "binding": "global",
+      "entitlement": "timesheet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Reject a timesheet at its approval stage (split from timesheet.approve, #3424)"
+    },
+    "timesheet.review.return": {
+      "binding": "global",
+      "entitlement": "timesheet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Return a timesheet to its author for changes (split from timesheet.approve, #3424)"
+    },
     "timesheet.submit.proxy": {
       "binding": "global",
       "entitlement": "timesheet",
@@ -2600,6 +2952,14 @@
       "audit_reads": false,
       "description": "View workflow templates"
     },
+    "wxproducts.products.draft": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Save a weather product or aviation draft (access to the product kind is also needed)"
+    },
     "wxproducts.products.export": {
       "binding": "global",
       "entitlement": "wxproducts",
@@ -2608,6 +2968,22 @@
       "audit_reads": false,
       "description": "Download published weather products as CSV or JSON for a date range (names the forecasters)"
     },
+    "wxproducts.products.publish": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Publish a weather product (access to the product kind is also needed)"
+    },
+    "wxproducts.products.withdraw": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Withdraw a published weather product (access to the product kind is also needed)"
+    },
     "wxproducts.systems.close": {
       "binding": "global",
       "entitlement": "wxproducts",
@@ -2615,6 +2991,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Close or reopen a tracked tropical system"
+    },
+    "wxproducts.systems.create": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Start tracking a tropical system by hand (outlook access is also needed)"
     },
     "wxproducts.systems.manage": {
       "binding": "global",
@@ -2661,12 +3045,17 @@
         "cap.alert.review",
         "cap.alert.submit",
         "cap.areas.manage",
+        "cap.delivery.retry",
+        "cap.dissemination.record",
         "cap.feed.delete",
         "cap.feed.manage",
+        "cap.feed.read",
         "cap.integrations.manage",
         "cap.integrations.read",
         "cap.library.manage",
+        "cap.postevent.record",
         "cap.settings.manage",
+        "cap.settings.read",
         "cap.webhooks.manage"
       ]
     },
@@ -2701,7 +3090,9 @@
         "cap.alert.publish",
         "cap.alert.publish_emergency",
         "cap.alert.read",
-        "cap.alert.submit"
+        "cap.alert.submit",
+        "cap.dissemination.record",
+        "cap.postevent.record"
       ]
     },
     "cap-publisher": {
@@ -2710,7 +3101,9 @@
         "cap.alert.cancel",
         "cap.alert.expire",
         "cap.alert.publish",
-        "cap.alert.read"
+        "cap.alert.read",
+        "cap.dissemination.record",
+        "cap.postevent.record"
       ]
     },
     "console-admin": {
@@ -2730,6 +3123,9 @@
       "description": "Barrels admin console: platform health, logs, API key reads and feature flags",
       "keys": [
         "app.barrels-admin.access",
+        "feature_flags.flags.delete",
+        "feature_flags.flags.read",
+        "feature_flags.flags.write",
         "feature_flags.manage",
         "organisations.api_keys.read",
         "platform.health.read",
@@ -2752,6 +3148,10 @@
       "keys": [
         "absentee.report.create",
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
+        "attendance.sites.manage",
+        "attendance.terminals.manage",
         "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
@@ -2780,6 +3180,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "timesheet.submit.self",
         "user.accounts.create",
@@ -2796,6 +3198,10 @@
       "keys": [
         "absentee.report.create",
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
+        "attendance.sites.manage",
+        "attendance.terminals.manage",
         "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
@@ -2824,6 +3230,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "timesheet.submit.self",
         "user.accounts.create",
@@ -2866,7 +3274,8 @@
         "eregister.observations.review",
         "eregister.qc",
         "eregister.send",
-        "eregister.stations.manage"
+        "eregister.stations.manage",
+        "eregister.stations.sending"
       ]
     },
     "eregister-sender": {
@@ -2941,6 +3350,17 @@
         "events.ops.till"
       ]
     },
+    "gms-forecast-author": {
+      "description": "GMS forecast author: drafts, publishes and withdraws weather products, starts tropical systems and runs NHC pulls and point sampling (grade access is also needed)",
+      "keys": [
+        "nhc.points.sample",
+        "nhc.pulls.create",
+        "wxproducts.products.draft",
+        "wxproducts.products.publish",
+        "wxproducts.products.withdraw",
+        "wxproducts.systems.create"
+      ]
+    },
     "gms-lead": {
       "description": "GMS lead: edits the hazard library and impact-based matrix and approves alerts and library versions",
       "keys": [
@@ -2948,21 +3368,32 @@
         "cap.alert.read",
         "cap.alert.review",
         "cap.library.manage",
+        "eregister.missing_hours.read",
+        "eregister.missing_hours.recover",
         "eregister.observations.export",
+        "eregister.qc_limits.read",
+        "eregister.qc_limits.set",
+        "eregister.qms.read",
+        "nhc.points.sample",
+        "nhc.pulls.create",
+        "wxproducts.products.draft",
         "wxproducts.products.export",
+        "wxproducts.products.publish",
+        "wxproducts.products.withdraw",
         "wxproducts.systems.close",
+        "wxproducts.systems.create",
         "wxproducts.systems.manage",
         "wxproducts.systems.merge"
       ]
     },
     "gmsdash-member": {
-      "description": "GMS Dashboard member: granted on first sign-in",
+      "description": "GMS Pro member: granted on first sign-in",
       "keys": [
         "app.gmsdash.access"
       ]
     },
     "gmsdash-operator": {
-      "description": "GMS Dashboard operator: reads model guidance and decides organisation access requests",
+      "description": "GMS Pro operator: reads model guidance and decides organisation access requests",
       "keys": [
         "gmsdash.access.review",
         "gmsdash.guidance.view"
@@ -2972,6 +3403,10 @@
       "description": "HR administrator: full HR + workflow management",
       "keys": [
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
+        "attendance.sites.manage",
+        "attendance.terminals.manage",
         "audit.view_sensitive",
         "auth.roles.read",
         "calendar.event.create",
@@ -2984,6 +3419,7 @@
         "hr.document.read.department",
         "hr.document.read.restricted",
         "hr.employment.end",
+        "hr.employment.grade",
         "hr.employment.manage",
         "hr.employment.transfer",
         "hr.setup.manage",
@@ -3006,6 +3442,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "user.accounts.create",
         "user.accounts.deactivate",
@@ -3021,6 +3459,8 @@
     "hr-recorder": {
       "description": "Record approved HR requests; no approval authority unless separately configured",
       "keys": [
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "workflow.instance.action",
         "workflow.instance.view"
       ]
@@ -3029,6 +3469,8 @@
       "description": "Department supervisor: approvals and department reads",
       "keys": [
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
@@ -3043,6 +3485,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "workflow.instance.action",
         "workflow.instance.view"
@@ -3093,6 +3537,8 @@
       "description": "Management: second-tier approval above the department supervisor",
       "keys": [
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
@@ -3107,6 +3553,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "workflow.instance.action",
         "workflow.instance.view"
       ]
@@ -3264,6 +3712,26 @@
     [
       "gms-lead",
       "eregister.observations.export"
+    ],
+    [
+      "gms-lead",
+      "eregister.qms.read"
+    ],
+    [
+      "gms-lead",
+      "eregister.qc_limits.read"
+    ],
+    [
+      "gms-lead",
+      "eregister.qc_limits.set"
+    ],
+    [
+      "gms-lead",
+      "eregister.missing_hours.read"
+    ],
+    [
+      "gms-lead",
+      "eregister.missing_hours.recover"
     ]
   ],
   "events_ops_keys": [
@@ -3288,6 +3756,10 @@
     "workflow.instance.view",
     "workflow.instance.action",
     "timesheet.approve",
+    "timesheet.review.reject",
+    "timesheet.review.return",
+    "attendance.punches.approve",
+    "attendance.punches.reject",
     "timesheet.read.department",
     "timesheet.submit.proxy",
     "leave.request.action",
@@ -3312,6 +3784,8 @@
     "roster.manage",
     "roster.period.publish",
     "roster.period.close",
+    "attendance.sites.manage",
+    "attendance.terminals.manage",
     "roster.import",
     "hr.training.manage"
   ]

@@ -68,6 +68,17 @@ def test_a_download_filename_cannot_inject_a_header() -> None:
     assert disposition == 'attachment; filename="abcSet-Cookie: x=1.csv"'
 
 
+def test_download_can_sign_a_complete_content_disposition() -> None:
+    from urllib.parse import parse_qs, urlparse
+
+    header = "attachment; filename=\"a.pdf\"; filename*=UTF-8''a.pdf"
+    url = _configured().presigned_download_url(
+        "x/y.pdf", filename="ignored.pdf", content_disposition=header
+    )
+    query = parse_qs(urlparse(url).query)
+    assert query["response-content-disposition"] == [header]
+
+
 def test_public_url_uses_cdn_base() -> None:
     service = _configured()
     assert service.public_url("avatars/u1.png") == (

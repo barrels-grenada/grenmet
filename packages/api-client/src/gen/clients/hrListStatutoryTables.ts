@@ -26,7 +26,7 @@ type HrListStatutoryTablesResponses = {
 
 /**
  * `GET /api/v1/hr/payroll/statutory-tables`
- * @description Dated tables with their rule state and source. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.
+ * @description Dated tables with their rule state and source. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).
  * @summary List tax, social insurance and deduction tables
  */
 export function hrListStatutoryTables<ThrowOnError extends boolean = true>(

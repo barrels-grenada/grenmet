@@ -2,10 +2,16 @@
 
 ## Status
 
-Proposed 10 Dec 2026 (refs #3273; the 10 Dec factory review named this the most
-important gap). Nothing here is built. It waits for the owner's choice of
-option. The organisation is reported as Enterprise (trial status
-unverified), so no plan move is assumed. Related: [ADR-0041](0041-agent-autonomy.md),
+Accepted 15 Dec 2026 (refs #3273, #3985). The owner chose **option A, the
+GitHub App**. The App `barrels-factory` (ID 6224185) is installed on this
+repository only (installation 193044195) with Contents, Pull requests, Issues
+and Merge queues write, and Checks, Statuses, Actions and Metadata read; no
+Administration, Secrets or Workflows. The agent helper is
+`scripts/agents/app-token.mjs` with the wrapper `scripts/agents/gh-as-app`;
+`.github/CODEOWNERS` lists every owner-merge path; the `dev` ruleset change
+(`require_code_owner_review: true`, owner as the only bypass) is applied by the
+owner from `infra/github/rulesets.json`. The text below is the original
+analysis, kept as written. Related: [ADR-0041](0041-agent-autonomy.md),
 [ADR-0042](0042-agents-merge-into-dev.md).
 
 ## Context

@@ -1,0 +1,466 @@
+"use client";
+
+import {
+  type TafPublic,
+  useAviationmetAmendTaf,
+  useAviationmetCancelTaf,
+  useAviationmetCheckTaf,
+  useAviationmetDiscardTaf,
+  useAviationmetGetTaf,
+  useAviationmetIssueTaf,
+} from "@barrelsgd/api-client";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+} from "@barrelsgd/ui/components/ui/alert-dialog";
+import { Button } from "@barrelsgd/ui/components/ui/button";
+import { Label } from "@barrelsgd/ui/components/ui/label";
+import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
+import { useState } from "react";
+import {
+  amendRule,
+  cancelRule,
+  canEditDraft,
+  checkRule,
+  issueRule,
+  leadTimeText,
+  previewLeadMinutes,
+  statusLabel,
+  type TafAccess,
+  tafActionError,
+  validateReason,
+} from "@/lib/aviationmet/taf";
+import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
+import { who } from "./warning-detail";
+
+interface Headers {
+  "X-Barrels-Organisation": string;
+}
+interface Options {
+  onError: (error: unknown) => void;
+  onSuccess: () => void;
+}
+
+export function timeline(
+  taf: TafPublic,
+  me: string | null
+): { at: string; text: string }[] {
+  const rows = [
+    { at: taf.created_at, text: `Drafted by ${who(taf.drafted_by, me)}` },
+  ];
+  if (taf.checked_at) {
+    rows.push({
+      at: taf.checked_at,
+      text: `Checked by ${who(taf.checked_by, me)}`,
+    });
+  }
+  if (taf.issued_at) {
+    const lead = leadTimeText(taf.lead_time_minutes);
+    rows.push({
+      at: taf.issued_at,
+      text: `Issued by ${who(taf.issued_by, me)}${lead ? `, ${lead}` : ""}`,
+    });
+  }
+  return rows;
+}
+
+function Summary({
+  me,
+  now,
+  taf,
+}: {
+  me: string | null;
+  now: Date;
+  taf: TafPublic;
+}) {
+  return (
+    <>
+      <div>
+        <h2 className="text-base font-medium">
+          {taf.message_type} {taf.aerodrome}
+        </h2>
+        <p className="text-sm">{statusLabel(taf, now)}</p>
+        <p className="text-muted-foreground text-xs">
+          {formatDesk(taf.valid_from)} to {formatDesk(taf.valid_to)}
+        </p>
+        {taf.reason ? <p className="text-sm">Reason: {taf.reason}</p> : null}
+      </div>
+      <section aria-label="TAF text">
+        <pre className="bg-muted overflow-x-auto rounded-md p-3 font-mono text-sm whitespace-pre-wrap">
+          {taf.text}
+        </pre>
+      </section>
+      {taf.delta ? (
+        <div>
+          <h3 className="text-sm font-medium">
+            Changed from the TAF it amends
+          </h3>
+          <ul className="text-sm">
+            {Object.entries(taf.delta).map(([group, lines]) => (
+              <li key={group}>
+                {group}: {lines.join("; ")}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <div>
+        <h3 className="text-sm font-medium">Timeline</h3>
+        <ul className="text-sm">
+          {timeline(taf, me).map((row) => (
+            <li key={`${row.at}-${row.text}`}>
+              {formatDesk(row.at)}: {row.text}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}
+
+function LeadNotice({ amendment, lead }: { amendment: boolean; lead: number }) {
+  if (amendment) {
+    return (
+      <p className="text-muted-foreground text-xs">
+        An amendment replaces the TAF it amends once issued.
+      </p>
+    );
+  }
+  if (lead < 0) {
+    return (
+      <p className="text-destructive text-xs">
+        Issuing now is late: validity began {Math.abs(lead)} min ago.
+      </p>
+    );
+  }
+  return (
+    <p className="text-muted-foreground text-xs">
+      Issuing now is {Math.floor(lead / 60)} h{" "}
+      {String(lead % 60).padStart(2, "0")} min before validity.
+    </p>
+  );
+}
+
+function ReviewControls({
+  access,
+  headers,
+  me,
+  now,
+  onEdit,
+  options,
+  taf,
+}: {
+  access: TafAccess;
+  headers: Headers;
+  me: string | null;
+  now: Date;
+  onEdit: () => void;
+  options: Options;
+  taf: TafPublic;
+}) {
+  const check = useAviationmetCheckTaf();
+  const issue = useAviationmetIssueTaf();
+  const discard = useAviationmetDiscardTaf();
+  const checkState = checkRule(taf, me, now);
+  const issueState = issueRule(taf, me, now);
+  const path = { taf_id: taf.id };
+  const working = check.isPending || issue.isPending || discard.isPending;
+  const mine = canEditDraft(taf, me);
+  const lead = previewLeadMinutes(taf, now);
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {access.canWrite && mine ? (
+          <Button onClick={onEdit} type="button" variant="outline">
+            Edit draft
+          </Button>
+        ) : null}
+        {access.canCheck && taf.status === "draft" ? (
+          <Button
+            disabled={!checkState.allowed || working}
+            onClick={() =>
+              check.mutate(
+                { body: { revision: taf.revision }, headers, path },
+                options
+              )
+            }
+            type="button"
+            variant="outline"
+          >
+            Check
+          </Button>
+        ) : null}
+        {access.canIssue && taf.status === "checked" ? (
+          <Button
+            disabled={!issueState.allowed || working}
+            onClick={() => issue.mutate({ headers, path }, options)}
+            type="button"
+          >
+            Issue
+          </Button>
+        ) : null}
+        {access.canWrite && mine ? (
+          <Button
+            disabled={working}
+            onClick={() => discard.mutate({ headers, path }, options)}
+            type="button"
+            variant="outline"
+          >
+            Discard draft
+          </Button>
+        ) : null}
+      </div>
+      {access.canCheck && checkState.reason ? (
+        <p className="text-muted-foreground text-xs">{checkState.reason}</p>
+      ) : null}
+      {access.canIssue && taf.status === "checked" && issueState.reason ? (
+        <p className="text-muted-foreground text-xs">{issueState.reason}</p>
+      ) : null}
+      {access.canIssue && taf.status === "checked" && issueState.allowed ? (
+        <LeadNotice amendment={taf.message_type === "AMD"} lead={lead} />
+      ) : null}
+    </div>
+  );
+}
+
+function ReasonForm({
+  action,
+  busy,
+  id,
+  label,
+  onSubmit,
+  variant,
+}: {
+  action: string;
+  busy: boolean;
+  id: string;
+  label: string;
+  onSubmit: (reason: string) => void;
+  variant: "default" | "destructive" | "outline";
+}) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const problem = validateReason(reason);
+        setError(problem);
+        if (!problem) onSubmit(reason.trim());
+      }}
+    >
+      <Label htmlFor={id}>{label}</Label>
+      <Textarea
+        id={id}
+        maxLength={300}
+        onChange={(e) => setReason(e.target.value)}
+        rows={2}
+        value={reason}
+      />
+      {error ? (
+        <p className="text-destructive text-xs" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <Button disabled={busy} type="submit" variant={variant}>
+        {action}
+      </Button>
+    </form>
+  );
+}
+
+function AmendControls({
+  headers,
+  onAmended,
+  options,
+  taf,
+}: {
+  headers: Headers;
+  onAmended: (id: string) => void;
+  options: Options;
+  taf: TafPublic;
+}) {
+  const amend = useAviationmetAmendTaf();
+  return (
+    <ReasonForm
+      action="Amend this TAF"
+      busy={amend.isPending}
+      id="amend-reason"
+      label="Amendment reason"
+      onSubmit={(reason) =>
+        amend.mutate(
+          { body: { reason }, headers, path: { taf_id: taf.id } },
+          {
+            onError: options.onError,
+            onSuccess: (draft) => onAmended(draft.id),
+          }
+        )
+      }
+      variant="outline"
+    />
+  );
+}
+
+function CancelControls({
+  headers,
+  options,
+  taf,
+}: {
+  headers: Headers;
+  options: Options;
+  taf: TafPublic;
+}) {
+  const cancel = useAviationmetCancelTaf();
+  const [reason, setReason] = useState<string | null>(null);
+  return (
+    <>
+      <ReasonForm
+        action="Cancel TAF"
+        busy={cancel.isPending}
+        id="cancel-reason"
+        label="Cancellation reason"
+        onSubmit={setReason}
+        variant="destructive"
+      />
+      <AlertDialog
+        onOpenChange={(open) => {
+          if (!open) setReason(null);
+        }}
+        open={reason !== null}
+      >
+        <AlertDialogContent>
+          <AlertDialogTitle>Cancel this TAF?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {taf.aerodrome} {taf.message_type} is withdrawn and a CNL message is
+            issued at once. This cannot be undone.
+          </AlertDialogDescription>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep TAF</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={cancel.isPending}
+              onClick={() =>
+                cancel.mutate(
+                  {
+                    body: { reason: reason ?? "" },
+                    headers,
+                    path: { taf_id: taf.id },
+                  },
+                  options
+                )
+              }
+            >
+              Confirm cancel
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+export interface TafPanelProps {
+  access: TafAccess;
+  me: string | null;
+  now: Date;
+  onChanged: () => void;
+  onOpen: (id: string) => void;
+  organisationId: string;
+  renderEditor: (taf: TafPublic, done: () => void) => React.ReactNode;
+  tafId: string;
+}
+
+export function TafPanel({
+  access,
+  me,
+  now,
+  onChanged,
+  onOpen,
+  organisationId,
+  renderEditor,
+  tafId,
+}: TafPanelProps) {
+  const headers = { "X-Barrels-Organisation": organisationId };
+  const query = useAviationmetGetTaf(
+    { headers, path: { taf_id: tafId } },
+    { query: { retry: false } }
+  );
+  const [message, setMessage] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [editing, setEditing] = useState(false);
+
+  if (query.isPending) return <p role="status">Loading TAF…</p>;
+  if (query.isError || !query.data) {
+    return (
+      <div role="alert">
+        <p>This TAF could not be loaded.</p>
+        <Button onClick={() => query.refetch()} type="button" variant="outline">
+          Try again
+        </Button>
+      </div>
+    );
+  }
+  const taf = query.data;
+
+  function reload() {
+    setMessage(null);
+    setConflict(false);
+    setEditing(false);
+    query.refetch();
+    onChanged();
+  }
+  const options: Options = {
+    onError: (error) => {
+      setConflict(errorStatus(error) === 409);
+      setMessage(tafActionError(error));
+    },
+    onSuccess: reload,
+  };
+
+  return (
+    <section aria-label="TAF detail" className="space-y-4">
+      <Summary me={me} now={now} taf={taf} />
+      {taf.status === "draft" || taf.status === "checked" ? (
+        <ReviewControls
+          access={access}
+          headers={headers}
+          me={me}
+          now={now}
+          onEdit={() => setEditing(true)}
+          options={options}
+          taf={taf}
+        />
+      ) : null}
+      {editing ? renderEditor(taf, reload) : null}
+      {access.canAmend && amendRule(taf, now) ? (
+        <AmendControls
+          headers={headers}
+          onAmended={(id) => {
+            onChanged();
+            onOpen(id);
+          }}
+          options={options}
+          taf={taf}
+        />
+      ) : null}
+      {access.canCancel && cancelRule(taf, now) ? (
+        <CancelControls headers={headers} options={options} taf={taf} />
+      ) : null}
+      {message ? (
+        <div className="text-destructive text-sm" role="alert">
+          <p>{message}</p>
+          {conflict ? (
+            <Button onClick={reload} type="button" variant="outline">
+              Reload this TAF
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}

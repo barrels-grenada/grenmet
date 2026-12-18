@@ -83,6 +83,15 @@ DOMAIN = Domain(
         ),
         PermissionDef("roster.period.close", "Close a published roster period"),
         PermissionDef("roster.import", "Import rosters from CSV"),
+        # Split from roster.manage (#3424); every holder gets them.
+        PermissionDef(
+            "attendance.sites.manage",
+            "List, create, rotate and deactivate clock points (needs roster.manage too)",
+        ),
+        PermissionDef(
+            "attendance.terminals.manage",
+            "Map terminal device users, import and reprocess terminal punches (needs roster.manage too)",
+        ),
         PermissionDef("roster.rules.manage", "Edit roster rules and union coverage"),
         # HR — timesheet
         PermissionDef("timesheet.submit.self", "Submit own timesheet"),
@@ -90,6 +99,22 @@ DOMAIN = Domain(
             "timesheet.submit.proxy", "Submit a timesheet on behalf of another"
         ),
         PermissionDef("timesheet.approve", "Approve timesheets"),
+        PermissionDef(
+            "timesheet.review.reject",
+            "Reject a timesheet at its approval stage (split from timesheet.approve, #3424)",
+        ),
+        PermissionDef(
+            "timesheet.review.return",
+            "Return a timesheet to its author for changes (split from timesheet.approve, #3424)",
+        ),
+        PermissionDef(
+            "attendance.punches.approve",
+            "Approve a pending phone clock punch (split from timesheet.approve, #3424)",
+        ),
+        PermissionDef(
+            "attendance.punches.reject",
+            "Reject a pending phone clock punch (split from timesheet.approve, #3424)",
+        ),
         PermissionDef(
             "timesheet.read.department", "Read timesheets across a department"
         ),

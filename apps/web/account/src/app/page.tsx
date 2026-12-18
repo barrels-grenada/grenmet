@@ -1,5 +1,6 @@
 import type {
   AccountProfilePublic,
+  NewsletterStatus,
   ProfileImagePublic,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
@@ -12,6 +13,7 @@ import { AccountCards } from "@/components/account-home-cards";
 import { AccountSearch } from "@/components/account-search";
 import { AccountShell } from "@/components/account-shell";
 import { LegacyHomeAnchor } from "@/components/legacy-home-anchor";
+import { NewsletterSwitch } from "@/components/newsletter-switch";
 import { PhoneSearch } from "@/components/phone-search";
 import { ProfileChecklist } from "@/components/profile-checklist/profile-checklist";
 import { getMyProfile } from "@/lib/account-profile-api";
@@ -22,6 +24,7 @@ import {
 } from "@/lib/account-sections";
 import { getMyUsernameStatus } from "@/lib/account-username-api";
 import { authPageUrl } from "@/lib/auth-links";
+import { getNewsletter } from "@/lib/newsletter-api";
 import {
   ONBOARDING_COOKIE,
   ONBOARDING_PATH,
@@ -48,6 +51,7 @@ const HELP_HREF = "mailto:support@barrels.gd";
 
 interface HomeReads {
   emailUnconfirmed: boolean;
+  newsletter: NewsletterStatus | null;
   photo: ProfileImagePublic | null;
   photoUnavailable: boolean;
   profile: AccountProfilePublic | null;
@@ -60,12 +64,13 @@ interface HomeReads {
  * hide the rest. The address is shown as unconfirmed only when the API says so.
  */
 async function readHome(accessToken: string): Promise<HomeReads> {
-  const [profileRead, photoRead, securityRead, usernameRead] =
+  const [profileRead, photoRead, securityRead, usernameRead, newsletterRead] =
     await Promise.allSettled([
       getMyProfile(accessToken),
       getMyProfilePhotoOnce(accessToken),
       loadSecurity(),
       getMyUsernameStatus(accessToken),
+      getNewsletter(accessToken),
     ]);
 
   if (profileRead.status === "rejected") {
@@ -81,7 +86,13 @@ async function readHome(accessToken: string): Promise<HomeReads> {
     reportError(usernameRead.reason, "account-username");
   }
 
+  if (newsletterRead.status === "rejected") {
+    reportError(newsletterRead.reason, "account-newsletter-read");
+  }
+
   return {
+    newsletter:
+      newsletterRead.status === "fulfilled" ? newsletterRead.value : null,
     emailUnconfirmed:
       securityRead.status === "fulfilled" &&
       securityRead.value.email_verified === false,
@@ -107,7 +118,14 @@ async function readHome(accessToken: string): Promise<HomeReads> {
  * theme is on "Appearance" (#2476). The "Finish your profile" checklist shows
  * only while a step is left; a profile that cannot be read shows none.
  */
-export default async function AccountHomePage() {
+export default async function AccountHomePage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const query = await searchParams;
+  const newsletterMessage =
+    typeof query.newsletter === "string" ? query.newsletter : undefined;
   const session = await requireSession("/");
   const reads = await readHome(session.accessToken);
   const { profile, photo, photoUnavailable } = reads;
@@ -186,6 +204,13 @@ export default async function AccountHomePage() {
             hasPhoto={photoUnavailable ? null : photo !== null}
             profile={profile}
             usernameState={reads.usernameState}
+          />
+        ) : null}
+
+        {reads.newsletter && !reads.emailUnconfirmed ? (
+          <NewsletterSwitch
+            message={newsletterMessage}
+            newsletter={reads.newsletter}
           />
         ) : null}
 

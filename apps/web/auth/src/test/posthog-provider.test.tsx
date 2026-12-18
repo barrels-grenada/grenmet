@@ -11,6 +11,8 @@ import {
   captureEvent,
   capturePage,
   filterAnalyticsEvent,
+  identifyUser,
+  resetIdentity,
   startAnalytics,
   stopAnalytics,
 } from "@barrelsgd/ui/lib/analytics-runtime";
@@ -39,6 +41,9 @@ const posthog = vi.hoisted(() => ({
   opt_in_capturing: vi.fn(),
   opt_out_capturing: vi.fn(),
   reset: vi.fn(),
+  identify: vi.fn(),
+  get_property: vi.fn(),
+  get_distinct_id: vi.fn(),
 }));
 const sdkPath = await vi.hoisted(async () => {
   const { createRequire } = await import("node:module");
@@ -444,4 +449,125 @@ it("writes no consent cookie on Elections, which sets no cookie of its own", () 
   openChoices();
   fireEvent.click(screen.getByRole("button", { name: "Decline" }));
   expect(document.cookie).toContain(`${CONSENT_COOKIE}=`);
+});
+
+const USER = "0b8f5c2e-6d1a-4f3b-9c7e-2a4d8e1f5b60";
+it("identifies with only the opaque Barrels user ID when analytics is accepted", async () => {
+  accept();
+  await startAnalytics(config);
+  identifyUser("person@example.test");
+  identifyUser("Jane Doe");
+  expect(posthog.identify).not.toHaveBeenCalled();
+  identifyUser(USER);
+  identifyUser(USER);
+  expect(posthog.identify).toHaveBeenCalledTimes(1);
+  expect(posthog.identify).toHaveBeenCalledWith(USER);
+});
+it("identifies nothing when analytics is denied or has not started", async () => {
+  await startAnalytics(config);
+  identifyUser(USER);
+  expect(posthog.identify).not.toHaveBeenCalled();
+  accept();
+  Object.defineProperty(navigator, "globalPrivacyControl", {
+    value: true,
+    configurable: true,
+  });
+  await startAnalytics(config);
+  identifyUser(USER);
+  expect(posthog.identify).not.toHaveBeenCalled();
+});
+it("sends anonymous events without a person profile and identified ones with it, never an email or name", async () => {
+  accept();
+  await startAnalytics(config);
+  const event = (distinct: string) => ({
+    uuid: "u",
+    event: "csv_download_clicked",
+    properties: {
+      reviewed: {},
+      token: "public",
+      distinct_id: distinct,
+      email: "person@example.test",
+      $set: { name: "Jane Doe", email: "person@example.test" },
+    },
+  });
+  expect(filterAnalyticsEvent(event("anon"))?.properties).toMatchObject({
+    $process_person_profile: false,
+  });
+  identifyUser(USER);
+  const identified = filterAnalyticsEvent(event(USER));
+  expect(identified?.properties).toMatchObject({
+    distinct_id: USER,
+    $process_person_profile: true,
+  });
+  const text = JSON.stringify(identified);
+  expect(text).not.toContain("example");
+  expect(text).not.toContain("Jane");
+  const link = filterAnalyticsEvent({
+    uuid: "i",
+    event: "$identify",
+    properties: {
+      token: "public",
+      distinct_id: USER,
+      $anon_distinct_id: "anon",
+      $set: { email: "person@example.test" },
+    },
+  });
+  expect(link?.properties).toMatchObject({ distinct_id: USER });
+  expect(JSON.stringify(link)).not.toContain("example");
+  expect(
+    filterAnalyticsEvent({
+      uuid: "j",
+      event: "$identify",
+      properties: { token: "public", distinct_id: "someone-else" },
+    })
+  ).toBeNull();
+});
+it("resets the identity at sign-out and when consent is withdrawn", async () => {
+  accept();
+  await startAnalytics(config);
+  identifyUser(USER);
+  posthog.get_property.mockReturnValue("identified");
+  resetIdentity();
+  expect(posthog.reset).toHaveBeenCalledTimes(1);
+  posthog.reset.mockClear();
+  posthog.get_property.mockReturnValue("anonymous");
+  resetIdentity();
+  expect(posthog.reset).not.toHaveBeenCalled();
+  identifyUser(USER);
+  stopAnalytics();
+  expect(posthog.reset).toHaveBeenCalled();
+  expect(
+    filterAnalyticsEvent({
+      uuid: "k",
+      event: "csv_download_clicked",
+      properties: { reviewed: {}, distinct_id: USER },
+    })
+  ).toBeNull();
+});
+it("the provider identifies a signed-in person and resets once they sign out", async () => {
+  accept();
+  const mount = (userId: string | null) => (
+    <PostHogProvider app="elections" userId={userId}>
+      Content
+    </PostHogProvider>
+  );
+  const view = render(mount(USER));
+  await waitFor(() => expect(posthog.identify).toHaveBeenCalledWith(USER));
+  posthog.get_property.mockReturnValue("identified");
+  view.rerender(mount(null));
+  await waitFor(() => expect(posthog.reset).toHaveBeenCalled());
+});
+it("resets a persisted identity of another person before identifying the new one", async () => {
+  accept();
+  await startAnalytics(config);
+  posthog.get_property.mockReturnValue("identified");
+  posthog.get_distinct_id.mockReturnValue(
+    "7c1d9a4e-2b3f-4a5c-8d6e-1f0a9b8c7d6e"
+  );
+  identifyUser(USER);
+  expect(posthog.reset).toHaveBeenCalledTimes(1);
+  expect(posthog.reset.mock.invocationCallOrder[0]).toBeLessThan(
+    posthog.identify.mock.invocationCallOrder[0] ?? 0
+  );
+  expect(posthog.identify).toHaveBeenCalledWith(USER);
 });

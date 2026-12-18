@@ -1,21 +1,17 @@
-import { GMSDASH_ACCESS_USE } from "./access-headers";
 import { expect, host, test, watchPageErrors } from "./staging";
 
-// gmsdash.staging sits behind Cloudflare Access (#3638): send the service token
-// to that host only, and record no trace, screenshot or video (access-headers.ts).
-test.use(GMSDASH_ACCESS_USE);
-
 /**
- * Read-only journey (#2902): the GMS Dashboard home page for a visitor with no
+ * Read-only journey (#2902): GMS Pro home page for a visitor with no
  * account. It shows the dashboard heading and the access explanation, and throws
  * no page error. Nothing is submitted.
  */
 
-const DASHBOARD_HEADING = /^gms dashboard$/iu;
+const DASHBOARD_HEADING = /^gms pro$/iu;
 const ACCESS_EXPLAINED = /^how access works$/iu;
 
-test.describe("GMS Dashboard, home", {
-  tag: "@journey-gmsdash-public-home",
+test.describe("GMS Pro, home", {
+  // @staging-only: gmsdash (3013) is a Cloudflare Worker behind Access on staging, not in the journeys stack.
+  tag: ["@journey-gmsdash-public-home", "@staging-only"],
 }, () => {
   test("a visitor with no account sees the dashboard and how access works", async ({
     page,

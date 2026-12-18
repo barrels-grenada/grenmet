@@ -38,4 +38,14 @@ export const accountEmailCodeStartSchema = z.object({
   turnstile_token: z
     .union([z.string().max(2048), z.null().nullable()])
     .optional(),
+  /**
+   * Browser Nonce
+   */
+  browser_nonce: z
+    .union([z.string().min(32).max(200), z.null().nullable()])
+    .optional(),
+  /**
+   * Newsletter Opt In
+   */
+  newsletter_opt_in: z.boolean().optional().default(false),
 });

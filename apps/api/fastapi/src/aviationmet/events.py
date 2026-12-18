@@ -28,6 +28,8 @@ class WarningEvent(BaseModel):
     valid_from: UtcDateTime
     valid_to: UtcDateTime
     sequence: int | None = None
+    #: For a ``cancelled`` event: the original issued warning being cancelled.
+    cancels_sequence: int | None = None
     text: str | None = None
     #: For an ``amended`` event: the issued warning this one replaces.
     supersedes_id: str | None = None
@@ -44,8 +46,10 @@ async def publish_warning(
     key = step.value if isinstance(step, TransmissionAction) else step
     if key == TransmissionAction.CANCEL.value:
         sequence, text = warning.cancel_sequence, warning.cancel_text
+        cancels_sequence = warning.sequence
     else:
         sequence, text = warning.sequence, warning.issued_text
+        cancels_sequence = None
     await integration_events.publish(
         session,
         publisher=PUBLISHER,
@@ -59,6 +63,7 @@ async def publish_warning(
             valid_from=warning.valid_from,
             valid_to=warning.valid_to,
             sequence=sequence,
+            cancels_sequence=cancels_sequence,
             text=text,
             supersedes_id=warning.supersedes_id if key == "amend" else None,
         ),

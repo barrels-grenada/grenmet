@@ -12,9 +12,16 @@ vi.mock("@barrelsgd/auth/server", () => ({
   readSessionCookie,
 }));
 
+vi.mock("../../../lib/request-guards", () => ({
+  isSameOrigin: (headers: Headers) =>
+    headers.get("origin") === "https://cms.barrels.test",
+}));
+
 import { POST } from "./route";
 
-const post = (headers: Record<string, string> = {}) =>
+const post = (
+  headers: Record<string, string> = { origin: "https://cms.barrels.test" }
+) =>
   POST(
     new Request("https://cms.barrels.test/auth/logout", {
       headers,
@@ -49,5 +56,12 @@ describe("POST /auth/logout", () => {
     const response = await post({ origin: "https://evil.test" });
     expect(response.status).toBe(403);
     expect(logoutSession).not.toHaveBeenCalled();
+  });
+
+  it("refuses a post with no Origin header", async () => {
+    const response = await post({});
+    expect(response.status).toBe(403);
+    expect(logoutSession).not.toHaveBeenCalled();
+    expect(clearSessionCookieOnResponse).not.toHaveBeenCalled();
   });
 });

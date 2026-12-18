@@ -23,8 +23,8 @@ Also here (CLI path — no webapp needed):
 
 - `metadata-synop-gd-metservice.yml` — discovery metadata (MCF) defining the
   synop dataset, topic, and csv2bufr data mapping (format taken from wis2box
-  1.3's own examples/CI fixtures). Contact fields marked TODO must be set
-  before production cutover.
+  1.3's own examples/CI fixtures). The contact is the GMS mailbox
+  meteorology@gaa.gd, +14734444142.
 - `station_list_gd.csv` — pilot station row in wis2box's station-list format.
 
 ## Host steps (CLI, in order)
@@ -43,8 +43,15 @@ wis2box auth add-token --path processes/wis2box    # save output privately (weba
 wis2box metadata discovery publish /data/wis2box/metadata/discovery/metadata-synop-gd-metservice.yml
 wis2box metadata station publish-collection \
   --path /data/wis2box/metadata/station/station_list_gd.csv \
-  --topic-hierarchy gd-metservice/data/core/weather/surface-based-observations/synop
+  --topic-hierarchy origin/a/wis2/gd-metservice/data/core/weather/surface-based-observations/synop
 exit
+
+# Note: publish-collection needs the origin/a/wis2/ prefix on the topic; without
+# it the command fails. The dataset YAML keeps the unprefixed topic_hierarchy.
+# SYNOP text files (e.g. A_SMGD..._YYYYMM*.txt) are converted by the txt plugin
+# (synop2bufr) in the dataset YAML; the CSV path is unchanged.
+# Barometer height is 12.2 m (40 ft above mean sea level, owner-supplied) in
+# station_list_gd.csv and the test CSV.
 
 # 3. Dry-run ingest (or ask the agent to run it from the devcontainer)
 <home>/grenmet/scripts/wis2-setup/dryrun-upload.sh

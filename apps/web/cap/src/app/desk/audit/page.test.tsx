@@ -97,6 +97,25 @@ describe("/desk/audit", () => {
     );
   });
 
+  it("gives every link, button and field a 44px touch target", async () => {
+    api.listAuditEvents.mockResolvedValue({
+      count: 60,
+      data: [event()],
+      page: 2,
+      size: 25,
+    });
+    render(await page({ page: "2" }));
+    const targets = [
+      ...screen.getAllByRole("link"),
+      ...screen.getAllByRole("button"),
+      ...screen.getAllByRole("textbox"),
+    ];
+    expect(targets.length).toBeGreaterThan(3);
+    for (const target of targets) {
+      expect(target.classList.contains("min-h-11")).toBe(true);
+    }
+  });
+
   it("lists events with their states and links to the next page", async () => {
     api.listAuditEvents.mockResolvedValue({
       count: 30,

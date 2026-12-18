@@ -1,0 +1,61 @@
+/** Name of the flash cookie a write route sets after a real form post. */
+export const FLASH_COOKIE = "ops_flash";
+/** Seconds the flash cookie lives: long enough for the redirect, short enough to never linger. */
+export const FLASH_MAX_AGE = 20;
+
+/** The outcome of a no-script form post, worded here so the cookie carries only codes. */
+const WORDS: Record<string, string> = {
+  ok: "Done.",
+  partial:
+    "Saved as a draft but could not be opened. Open it from the incident list.",
+  invalid: "Check the form and try again.",
+  "too-large": "That was too long to send. Shorten it and try again.",
+  forbidden: "Your role does not allow this. Ask an administrator for access.",
+  "no-log": "There is no ops log to write to yet. Ask an administrator.",
+  "not-found": "Organisation not found.",
+  conflict:
+    "The incident cannot do that now: it may be closed already, or a required checklist item is not done.",
+  failed: "That did not go through. Try again.",
+};
+
+const SUBJECT: Record<string, string> = {
+  entry: "Entry added.",
+  incident: "Incident opened.",
+  action: "Action recorded.",
+  close: "Incident closed.",
+  comment: "Update added.",
+};
+
+export interface Notice {
+  good: boolean;
+  text: string;
+}
+
+export function noticeFrom(
+  result: string | undefined,
+  form: string | undefined
+): Notice | null {
+  if (!(result && Object.hasOwn(WORDS, result))) return null;
+  if (!(form && Object.hasOwn(SUBJECT, form))) return null;
+  const subject = SUBJECT[form];
+  return {
+    good: result === "ok",
+    text: result === "ok" ? (subject ?? "") : (WORDS[result] ?? ""),
+  };
+}
+
+/** The cookie value for an outcome: two fixed codes, never free text. */
+export function flashValue(
+  result: string,
+  form: "entry" | "incident" | "action" | "close" | "comment"
+) {
+  return `${result}.${form}`;
+}
+
+/** Reads a flash cookie value back into a notice (null for anything unknown). */
+export function noticeFromFlash(value: string | undefined): Notice | null {
+  if (!value) return null;
+  const [result, form, ...rest] = value.split(".");
+  if (rest.length > 0) return null;
+  return noticeFrom(result, form);
+}

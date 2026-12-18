@@ -22,12 +22,13 @@ const RECORDED = /^sale recorded\.$/iu;
 const RECEIPT_HEADING = /^receipt (\S+)$/iu;
 const VOID_SALE = /^void this sale$/iu;
 const CONFIRM_VOID = /^yes, void the sale$/iu;
-const VOIDED = /this sale was voided/iu;
-const BACK_TO_TODAY = /^back to today$/iu;
 const NO_SALES = /^no sales yet today\.$/iu;
 const SALES_LOADED = /^takings today$/iu;
 // A live journey sale: "Receipt N ... 1.00", not "(voided)" and not a "(void)" receipt.
 const LIVE_JOURNEY_SALE = /^receipt \S+ (?!\()(?=.*\b1\.00\b)/iu;
+const LIVE_JOURNEY_SALE_NUMBER = /^receipt (\d+)$/iu;
+// The span of a Today row that holds only "Receipt N" (the date is a sibling span).
+const RECEIPT_LABEL = /^receipt \d+$/iu;
 const MAX_SWEEP = 10;
 const NO_BUSINESS = /has no business set up for shop keeper/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
@@ -46,16 +47,29 @@ async function voidLiveJourneySales(page: Page): Promise<void> {
     ).toBeVisible();
     const live = page.getByRole("button", { name: LIVE_JOURNEY_SALE });
     if ((await live.count()) === 0) return;
+    // Read the span that holds the receipt label, not the whole button: its
+    // sibling spans carry the date with no separator, so the button's text runs
+    // "Receipt 12" into "18 Dec 2026".
+    const label =
+      (await live.first().getByText(RECEIPT_LABEL).first().textContent()) ?? "";
+    const number = LIVE_JOURNEY_SALE_NUMBER.exec(label)?.[1];
+    expect(number).toBeTruthy();
     await live.first().click();
     await page.getByRole("button", { name: VOID_SALE }).click();
     await page.getByRole("button", { name: CONFIRM_VOID }).click();
-    await expect(page.getByText(VOIDED)).toBeVisible();
-    await page.getByRole("button", { name: BACK_TO_TODAY }).click();
+    // A confirmed void returns to the Today list at once (no detail screen):
+    // wait for that sale to be listed as voided before the next pass.
+    await expect(
+      page.getByRole("button", {
+        name: new RegExp(`^receipt ${number} \\(voided\\)`, "iu"),
+      })
+    ).toBeVisible();
   }
 }
 
 test.describe("Shop Keeper till", {
-  tag: "@journey-shopkeeper-sale",
+  // @staging-only: a phone app on Cloudflare Pages (3043), not in the journeys stack.
+  tag: ["@journey-shopkeeper-sale", "@staging-only"],
 }, () => {
   test("the test account signs in, completes a cash sale and voids it", async ({
     page,

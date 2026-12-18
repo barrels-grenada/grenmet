@@ -13,6 +13,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
+import {
+  isStepUpRequired,
+  STEP_UP_AGAIN_MESSAGE,
+} from "./superuser-action-error";
+import { useStepUpRetry } from "./use-step-up-retry";
 
 export function CmsAccessControl({
   user,
@@ -24,6 +29,7 @@ export function CmsAccessControl({
   const queryClient = useQueryClient();
   const updateUserMutation = useAuthUpdateUser();
   const actor = useSessionUser();
+  const stepUp = useStepUpRetry();
   const [cmsAccess, setCmsAccess] = useState<
     NonNullable<UserPublic["cms_access"]>
   >(user.cms_access ?? "none");
@@ -35,7 +41,7 @@ export function CmsAccessControl({
     }
   }, [open, user.cms_access]);
 
-  async function saveCmsAccess() {
+  async function saveCmsAccess(afterStepUp = false) {
     setCmsError(null);
     try {
       await updateUserMutation.mutateAsync({
@@ -52,6 +58,11 @@ export function CmsAccessControl({
       });
       toast.success("CMS access updated. The user must sign in to CMS again.");
     } catch (error) {
+      if (isStepUpRequired(error)) {
+        if (afterStepUp) setCmsError(STEP_UP_AGAIN_MESSAGE);
+        else stepUp.ask(() => saveCmsAccess(true));
+        return;
+      }
       reportError(error, "cms-access");
       setCmsError("Unable to update CMS access. Try again.");
     }
@@ -90,9 +101,10 @@ export function CmsAccessControl({
                 and publish all CMS content. This does not grant staff access.
               </p>
               {cmsError ? <p role="alert">{cmsError}</p> : null}
+              {stepUp.prompt}
               <Button
                 disabled={updateUserMutation.isPending}
-                onClick={saveCmsAccess}
+                onClick={() => saveCmsAccess()}
                 type="button"
               >
                 Save CMS access

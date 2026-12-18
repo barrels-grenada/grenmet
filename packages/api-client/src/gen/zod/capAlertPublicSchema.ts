@@ -139,4 +139,12 @@ export const capAlertPublicSchema = z.object({
    * Cancellation Reason
    */
   cancellation_reason: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Signed
+   */
+  signed: z.boolean().optional().default(false),
+  /**
+   * Signing Failed
+   */
+  signing_failed: z.boolean().optional().default(false),
 });

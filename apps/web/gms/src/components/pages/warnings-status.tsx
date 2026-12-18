@@ -3,6 +3,7 @@ import { AlertGroups } from "@/components/pages/alert-groups";
 import { GreenAlertList } from "@/components/pages/green-alerts";
 import { WarningStatusBand } from "@/components/pages/warning-status-band";
 import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
+import { fetchEventIcons } from "@/lib/event-icons";
 import type { GreenAlerts } from "@/lib/green-alerts";
 import { greenStatus } from "@/lib/green-alerts";
 
@@ -79,7 +80,13 @@ export async function CapGroups({
   green: Promise<GreenAlerts>;
 }) {
   const status = await outlookFor(alerts, green);
-  return <AlertGroups emptyLabel={noWarningsLabel(status)} result={alerts} />;
+  return (
+    <AlertGroups
+      emptyLabel={noWarningsLabel(status)}
+      icons={await fetchEventIcons()}
+      result={alerts}
+    />
+  );
 }
 
 /** Green alerts in effect, and the other GMS alerts not yet warnings. */
@@ -138,7 +145,11 @@ export async function AlertLists({
   }
   return (
     <>
-      <AlertGroups emptyLabel={noWarningsLabel(status)} result={alerts} />
+      <AlertGroups
+        emptyLabel={noWarningsLabel(status)}
+        icons={await fetchEventIcons()}
+        result={alerts}
+      />
       <section
         aria-labelledby="green-alerts-heading"
         className="flex flex-col gap-3"

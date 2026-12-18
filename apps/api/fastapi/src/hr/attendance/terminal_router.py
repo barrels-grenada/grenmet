@@ -1,6 +1,6 @@
 """Terminal punch import routes (ADR-0040, Decision 4).
 
-Every route needs ``roster.manage`` in the department scope (checked by the service).
+Every route needs ``roster.manage`` and ``attendance.terminals.manage`` in the department scope (checked by the service).
 Thin: parsing and decisions live in ``terminal_service``.
 """
 
@@ -71,7 +71,7 @@ def _punch_public(row: terminal_service.PunchRow) -> TerminalPunchPublic:
     "/terminal-users",
     response_model=TerminalUsersPublic,
     summary="List terminal user mappings",
-    description="Device user IDs mapped to employees in a department. Requires roster.manage in the department scope.",
+    description="Device user IDs mapped to employees in a department. Requires roster.manage and attendance.terminals.manage in the department scope.",
     operation_id="hrListTerminalUsers",
     responses={**AUTHENTICATED},
 )
@@ -94,7 +94,7 @@ async def list_terminal_users(
     description=(
         "One device ID per person and one person per device ID in the department. "
         "Only the device's user ID is stored, never biometric data. Requires "
-        "roster.manage in the department scope."
+        "roster.manage and attendance.terminals.manage in the department scope."
     ),
     operation_id="hrAddTerminalUser",
     responses={**AUTHENTICATED, **BAD_REQUEST, **CONFLICT},
@@ -116,7 +116,7 @@ async def add_terminal_user(
     "/terminal-users/{terminal_user_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Remove a terminal user mapping",
-    description="Punches already decided keep their outcome; run reprocess to decide held punches again. Requires roster.manage in the department scope.",
+    description="Punches already decided keep their outcome; run reprocess to decide held punches again. Requires roster.manage and attendance.terminals.manage in the department scope.",
     operation_id="hrRemoveTerminalUser",
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
@@ -144,7 +144,7 @@ async def remove_terminal_user(
         "arrival or departure is recorded through the phone-punch attendance path; "
         "unmapped, repeat, unmatched and refused punches are kept with their outcome. "
         "Re-uploading the same file (same terminal label) imports nothing twice. "
-        "Requires roster.manage in the department scope."
+        "Requires roster.manage and attendance.terminals.manage in the department scope."
     ),
     operation_id="hrImportTerminalPunches",
     responses={**AUTHENTICATED, **BAD_REQUEST, **CONFLICT},
@@ -192,7 +192,7 @@ async def import_terminal_punches(
     description=(
         "By default UNMAPPED, NO_SHIFT and REFUSED punches, oldest first. Filter by "
         "one outcome, terminal label or Grenada local date range. Requires "
-        "roster.manage in the department scope."
+        "roster.manage and attendance.terminals.manage in the department scope."
     ),
     operation_id="hrListTerminalPunches",
     responses={**AUTHENTICATED, **BAD_REQUEST},
@@ -230,8 +230,8 @@ async def list_terminal_punches(
     summary="Decide held terminal punches again",
     description=(
         "Runs the import decisions again for a department's UNMAPPED and NO_SHIFT "
-        "punches, after a device mapping or roster change. Requires roster.manage in "
-        "the department scope."
+        "punches, after a device mapping or roster change. Requires roster.manage and "
+        "attendance.terminals.manage in the department scope."
     ),
     operation_id="hrReprocessTerminalPunches",
     responses={**AUTHENTICATED, **BAD_REQUEST},

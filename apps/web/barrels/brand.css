@@ -24,6 +24,11 @@
   --barrels-weight-heading: 800;
   --barrels-tracking-heading: -0.03em;
   --barrels-tracking-wordmark: -0.045em;
+  /* Spacing scale (4px steps), for the shared header. */
+  --barrels-space-1: 0.25rem;
+  --barrels-space-2: 0.5rem;
+  --barrels-space-3: 0.75rem;
+  --barrels-space-4: 1rem;
 }
 @media (prefers-color-scheme: dark) {
   :root {

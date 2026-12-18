@@ -246,25 +246,25 @@ describe("/continue", () => {
     readSessionCookie.mockResolvedValue("account-session");
     startHandoff.mockResolvedValue({
       kind: "join",
-      label: "GAA Admin",
+      label: "GMS Admin",
       request: true,
     });
     render(await page({ app: "gaa-admin", state: STATE }));
     expect(
       screen.getByText(
-        "An administrator approves access to GAA Admin. Join to send your request."
+        "An administrator approves access to GMS Admin. Join to send your request."
       )
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Join GAA Admin" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Join GMS Admin" })).toBeTruthy();
   });
 
   it("shows a waiting notice once access is requested", async () => {
     readSessionCookie.mockResolvedValue("account-session");
-    startHandoff.mockResolvedValue({ kind: "pending", label: "GAA Admin" });
+    startHandoff.mockResolvedValue({ kind: "pending", label: "GMS Admin" });
     render(await page({ app: "gaa-admin", state: STATE }));
     expect(
       screen.getByRole("heading", {
-        name: "Waiting for approval to use GAA Admin",
+        name: "Waiting for approval to use GMS Admin",
       })
     ).toBeTruthy();
   });
@@ -295,13 +295,13 @@ describe("/continue", () => {
     readSessionCookie.mockResolvedValue("account-session");
     startHandoff.mockResolvedValue({
       kind: "denied",
-      label: "GAA Admin",
+      label: "GMS Admin",
       detail: "No access",
     });
     render(await page({ app: "gaa-admin", state: STATE }));
     expect(
       screen.getByRole("heading", {
-        name: "You don't have access to GAA Admin",
+        name: "You don't have access to GMS Admin",
       })
     ).toBeTruthy();
 

@@ -24,5 +24,6 @@ export type CapWebhookCreated = {
    * Format: `date-time`
    */
   updated_at: string;
+  previous_secret_expires_at?: string | null;
   signing_secret: string;
 };

@@ -201,6 +201,12 @@ class CapAlert(Base):
     schema_error: Mapped[str | None] = column(default=None, max_length=1000)
     # "feed" or "manual" for an imported alert; None for one authored here.
     import_source: Mapped[str | None] = column(default=None, max_length=16)
+    # Set at publish (ADR-0089): ``signed`` when the stored XML carries a verified
+    # XMLDSig signature; ``signing_failed`` when signing is configured but failed and
+    # an emergency publish or cancellation went out unsigned. Receivers read both
+    # from the public JSON view and the V2-signed webhook body, never from the XML.
+    signed: Mapped[bool] = column(default=False)
+    signing_failed: Mapped[bool] = column(default=False)
     created_by_user_id: Mapped[uuid.UUID] = column(foreign_key="user.id", index=True)
     updated_by_user_id: Mapped[uuid.UUID | None] = column(
         default=None, foreign_key="user.id"
@@ -438,6 +444,9 @@ class CapWebhook(Base):
     status: Mapped[CapIntegrationStatus] = column(default=CapIntegrationStatus.ACTIVE)
     created_at: Mapped[datetime] = column(default_factory=utc_now)
     updated_at: Mapped[datetime] = column(default_factory=utc_now)
+    # Rotation (#3396): the secret before the last rotation stays valid until this time.
+    previous_secret_ref: Mapped[str | None] = column(default=None, max_length=255)
+    previous_secret_expires_at: Mapped[datetime | None] = column(default=None)
 
 
 class CapMqttBroker(Base):
@@ -521,6 +530,39 @@ class CapAuditEvent(Base):
         default_factory=dict, sa_column=sa.Column(sa.JSON)
     )
     created_at: Mapped[datetime] = column(default_factory=utc_now, index=True)
+
+
+class CapDisseminationEntry(Base):
+    """One line of the per-warning dissemination log: channel, time, who (#4104)."""
+
+    __tablename__ = "dissemination_entry"
+    __table_args__ = {"schema": "cap"}
+
+    id: Mapped[uuid.UUID] = column(default_factory=uuid.uuid4, primary_key=True)
+    alert_id: Mapped[uuid.UUID] = column(foreign_key="cap.alert.id", index=True)
+    channel: Mapped[str] = column(max_length=40)
+    disseminated_at: Mapped[datetime] = column()
+    recipient: Mapped[str | None] = column(default=None, max_length=200)
+    note: Mapped[str | None] = column(default=None, max_length=2000)
+    recorded_by_user_id: Mapped[uuid.UUID | None] = column(
+        default=None, foreign_key="user.id"
+    )
+    created_at: Mapped[datetime] = column(default_factory=utc_now)
+
+
+class CapPostEventReview(Base):
+    """A note written once a warning has closed (expired or cancelled; #4104)."""
+
+    __tablename__ = "post_event_review"
+    __table_args__ = {"schema": "cap"}
+
+    id: Mapped[uuid.UUID] = column(default_factory=uuid.uuid4, primary_key=True)
+    alert_id: Mapped[uuid.UUID] = column(foreign_key="cap.alert.id", index=True)
+    body: Mapped[str] = column(max_length=4000)
+    recorded_by_user_id: Mapped[uuid.UUID | None] = column(
+        default=None, foreign_key="user.id"
+    )
+    created_at: Mapped[datetime] = column(default_factory=utc_now)
 
 
 class CapHazardProfile(Base):

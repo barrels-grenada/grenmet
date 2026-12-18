@@ -586,7 +586,7 @@ order below.
     and not http.host in {…})
    ```
 
-   `{…}` is the host allowlist: 47 hosts on 11 Dec 2026, listed with their
+   `{…}` is the host allowlist: 48 hosts on 15 Dec 2026, listed with their
    history in [deployment.md](../deployment.md#unbuilt-and-unknown-hosts).
    Action: static redirect, **302**, to `https://barrels.gd/`, query string not
    preserved. Changed 11 Dec 2026: allows `janitor.staging.barrels.gd`, no longer
@@ -635,8 +635,8 @@ order below.
   dashboard-made rules of the same description (or a babydoll redirect) in place,
   keeps every other rule where it is, and is idempotent. The unknown-hosts allowlist
   is generated: the Traefik routers in `cloudflare_rulesets.py` plus
-  `scripts/production/cloudflare-hosts.json` (the 47 hosts of 11 Dec 2026, janitor on
-  staging only). Add a launching host to one of those two places, not to the dashboard.
+  `scripts/production/cloudflare-hosts.json` (the 48 hosts of 15 Dec 2026, janitor on
+  both). Add a launching host to one of those two places, not to the dashboard.
 - **Plan without a token:** `--live-file zone.json` (a saved copy of the zone's
   rules) prints what would change and can never write; without it the plan reads the
   zone with GET only. Writing needs `--apply` and is the owner's re-run.
@@ -664,3 +664,24 @@ order below.
   `python3 scripts/production/cloudflare-cache-rules.py --environment production --remove --apply`
   also works but drops all five managed rules, so the default PDF and spreadsheet
   caching returns until the rules are applied again.
+
+## Live zone against the repository: state and owner re-run (#2941)
+
+State as of 15 Dec 2026. The owner read the live Cache Rules on 15 Dec 2026: 10 active, equal
+to the scripts. Order 1 to 10: staging default-no-cache, static-assets, `/sw.js`
+(phone-app hosts, including janitor and scan), never-cache-private, storm-feeds; then the same
+five for production. `account.staging.barrels.gd` is in rules 1 and 4. The old dashboard Cache
+Rule 8 is gone. No cache re-run is needed.
+
+| Live item | Managed by | State |
+| --- | --- | --- |
+| Cache rules `grenmet-<env>-*` | `cloudflare-cache-rules.py` | Match the scripts (15 Dec 2026), `account` pinned by a test. |
+| Redirect Rules: babydoll, www to the apex, unbuilt and unknown hosts (order in "Dashboard-only rules") | `cloudflare-redirect-rules.py` | In the repo, not yet applied. Allowlist hosts live in `cloudflare-hosts.json` (janitor production: #3301). |
+| Pages build watch paths (`barrels`, `elections`, `babydoll`, `commit`) | Nothing: Pages project settings | Dashboard only. Include path per project: its own app folder plus `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` (the shape in [deployment.md](../deployment.md) for `docs` and `signal`); live value was `*` on 7 Dec. |
+| Pages preview links (`*.pages.dev`) | Nothing: Pages project settings | Open decision: restrict with Cloudflare Access, or set preview branches to None. Production unaffected. |
+
+Owner run (token: Redirect Rules edit on `barrels.gd`, deleted after use), after #4056 is on dev:
+
+1. `python3 scripts/production/cloudflare-redirect-rules.py` (zone-wide, no environment flag): read the plan, then `--apply`.
+2. Check the redirect order: babydoll, www, unknown hosts.
+3. Pages settings above are set by hand in each project.

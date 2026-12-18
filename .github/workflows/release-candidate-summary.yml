@@ -1,0 +1,146 @@
+name: Release Candidate Summary
+
+# Owner decision, 15 Dec 2026 (docs/scrum.md -> Release; runbook -> Daily release
+# approval and the Sunday snapshot). Every morning at 07:27 Grenada (11:27 UTC;
+# off the :00 peak) it posts ONE comment on the sprint tracking issue: the next
+# version, the number of changes on staging not yet in production, the staging
+# journeys result and whether scripts/ops/release-readiness.mjs passes. The owner
+# replies yes or no; no reply means nothing ships and tomorrow's summary replaces
+# it. This workflow only reads and comments: it never releases, tags or merges.
+#
+# On Sunday the same run also records the staging sha as `review-YYYY-MM-DD`, the
+# frozen review tree. It is a name in the comment, not a pushed git tag.
+#
+# The sprint tracking issue is the repository variable SPRINT_TRACKING_ISSUE (its
+# number, set at sprint planning); when unset, the newest open issue labelled
+# `tracking` whose title starts with "Sprint " is used. RELEASE_SUMMARY_MENTION
+# (optional variable) is a GitHub login to notify. No secrets are used.
+
+on:
+  schedule:
+    - cron: "27 11 * * *" # 07:27 America/Grenada (UTC-4, no daylight saving), every day
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the comment only; post nothing
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-candidate-summary
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  summary:
+    name: Post the release candidate summary
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      issues: write
+    # Scheduled workflows run from the default branch; keep manual runs there too.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and post the summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SPRINT_TRACKING_ISSUE: ${{ vars.SPRINT_TRACKING_ISSUE }}
+          RELEASE_SUMMARY_MENTION: ${{ vars.RELEASE_SUMMARY_MENTION }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          today="$(TZ=America/Grenada date +%F)"
+          weekday="$(TZ=America/Grenada date +%u)"
+          marker="<!-- release-candidate-summary:${today} -->"
+
+          issue="${SPRINT_TRACKING_ISSUE:-}"
+          if [ -z "$issue" ]; then
+            issue="$(gh issue list --label tracking --state open --search 'Sprint in:title' \
+              --json number,title --limit 30 \
+              --jq '[.[] | select(.title | test("^Sprint [0-9]+"))] | sort_by(.number) | last | .number // empty')"
+          fi
+          if [ -z "$issue" ]; then
+            echo "::error::No sprint tracking issue found. Set the SPRINT_TRACKING_ISSUE repository variable."
+            exit 1
+          fi
+
+          # One comment per Grenada day, also on a re-run.
+          if [ "$DRY_RUN" != "true" ]; then
+            # Capture first: no pipe into grep -q (an early exit would SIGPIPE under pipefail).
+            bot_bodies="$(gh api "repos/${GH_REPO}/issues/${issue}/comments" --paginate \
+              --jq '.[] | select(.user.login == "github-actions[bot]") | .body')"
+            if grep -qF "$marker" <<<"$bot_bodies"; then
+              echo "Summary for ${today} is already on #${issue}."
+              exit 0
+            fi
+          fi
+
+          staging_sha="$(gh api "repos/${GH_REPO}/commits/staging" --jq .sha)"
+          tag="$(gh release list --limit 20 --json tagName --jq '.[].tagName' \
+            | node scripts/ci/next-release-tag.mjs --latest)"
+          version="$(gh release list --limit 20 --json tagName --jq '.[].tagName' \
+            | node scripts/ci/next-release-tag.mjs)"
+          ahead="$(gh api "repos/${GH_REPO}/compare/${tag}...${staging_sha}" --jq .ahead_by)"
+
+          # release-readiness exits 1 when not ready; the report is still wanted.
+          status=0
+          report="$(node scripts/ops/release-readiness.mjs --version "$version" --sha "$staging_sha")" || status=$?
+          if [ "$status" -eq 0 ]; then
+            readiness="PASS (release-readiness: READY)"
+            ask="Reply **yes** to release ${version} (staging commit \`${staging_sha}\`), or **no**. No reply means nothing ships today."
+          elif [ "$ahead" = "0" ]; then
+            readiness="FAIL (nothing new on staging)"
+            ask="Nothing to approve today. Tomorrow's summary replaces this one."
+          else
+            readiness="FAIL (release-readiness: NOT READY)"
+            ask="Not approvable: fix the failures below first. Tomorrow's summary replaces this one."
+          fi
+          # Journeys line: the Staging Smoke check of the report, read back for the headline.
+          journeys="not passed"
+          if printf '%s\n' "$report" | grep -q '^PASS  Staging Smoke'; then journeys="passed"; fi
+
+          {
+            echo "$marker"
+            [ -n "${RELEASE_SUMMARY_MENTION:-}" ] && echo "@${RELEASE_SUMMARY_MENTION}"
+            echo "### Release candidate for ${today} (07:30 Grenada)"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Version | ${version} (production is at ${tag}) |"
+            echo "| Staging commit | \`${staging_sha}\` |"
+            echo "| Changes | ${ahead} commit(s) on staging not yet in production |"
+            echo "| Staging journeys | ${journeys} on this exact commit |"
+            echo "| Release readiness | ${readiness} |"
+            echo
+            echo "$ask"
+            echo
+            echo "<details><summary>Readiness report</summary>"
+            echo
+            echo '```'
+            printf '%s\n' "$report"
+            echo '```'
+            echo "</details>"
+            if [ "$weekday" = "7" ]; then
+              echo
+              echo "### Sunday review snapshot"
+              echo
+              echo "Review tree \`review-${today}\` = staging commit \`${staging_sha}\`."
+              echo "The review pack shows this commit; later merges wait for the next review. This is a recorded reference, not a git tag."
+            fi
+          } > summary.md
+
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "$DRY_RUN" = "true" ]; then
+            cat summary.md
+            exit 0
+          fi
+          gh issue comment "$issue" --body-file summary.md

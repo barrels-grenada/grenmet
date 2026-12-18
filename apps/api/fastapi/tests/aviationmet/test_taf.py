@@ -1,0 +1,687 @@
+"""TAF lifecycle: draft, check, issue, AMD, CNL, two-person rule, archive (#4101)."""
+
+from datetime import datetime, timedelta
+from typing import Any
+
+import httpx
+import pytest
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.aviationmet import transitions
+from src.aviationmet.models import Taf, TafStatus
+from src.organisations.role_bundles import ROLE_BUNDLES
+from src.utils.datetime import utc_now
+from tests.aviationmet.test_warning_routes import API, World, _world
+
+pytestmark = pytest.mark.asyncio
+
+TAFS = f"{API}/tafs"
+
+
+def _routine_start() -> datetime:
+    """The next 00, 06, 12 or 18Z at least a minute ahead."""
+    now = utc_now() + timedelta(minutes=1)
+    start = now.replace(hour=now.hour // 6 * 6, minute=0, second=0, microsecond=0)
+    return start if start >= now else start + timedelta(hours=6)
+
+
+def _body(**changes: object) -> dict[str, Any]:
+    start = _routine_start()
+    end = start + timedelta(hours=24)
+    body: dict[str, Any] = {
+        "aerodrome": "tgpy",
+        "valid_from": start.isoformat() + "Z",
+        "valid_to": end.isoformat() + "Z",
+        "forecast": {
+            "base": {
+                "wind_direction_deg": 90,
+                "wind_speed_kt": 12,
+                "gust_kt": 22,
+                "visibility_m": 9999,
+                "weather": ["-SHRA"],
+                "clouds": [
+                    {"amount": "FEW", "height_ft": 2000},
+                    {"amount": "SCT", "height_ft": 2500, "cloud_type": "CB"},
+                ],
+            },
+            "changes": [
+                {
+                    "indicator": "TEMPO",
+                    "from_time": (start + timedelta(hours=2)).isoformat() + "Z",
+                    "to_time": (start + timedelta(hours=5)).isoformat() + "Z",
+                    "visibility_m": 4000,
+                    "weather": ["TSRA"],
+                }
+            ],
+        },
+    }
+    body.update(changes)
+    return body
+
+
+async def _draft(
+    client: httpx.AsyncClient, world: World, **changes: object
+) -> dict[str, Any]:
+    made = await client.post(
+        TAFS, headers=world.h(world.forecaster), json=_body(**changes)
+    )
+    assert made.status_code == 201, made.text
+    shown: dict[str, Any] = made.json()
+    return shown
+
+
+async def _check(
+    client: httpx.AsyncClient, world: World, taf_id: str, revision: int = 1
+) -> httpx.Response:
+    return await client.post(
+        f"{TAFS}/{taf_id}/check",
+        headers=world.h(world.checker),
+        json={"revision": revision},
+    )
+
+
+async def _issue(
+    client: httpx.AsyncClient, world: World, taf_id: str
+) -> httpx.Response:
+    return await client.post(
+        f"{TAFS}/{taf_id}/issue", headers=world.h(world.forecaster)
+    )
+
+
+async def _issued(client: httpx.AsyncClient, world: World, **changes: object) -> str:
+    taf_id = str((await _draft(client, world, **changes))["id"])
+    assert (await _check(client, world, taf_id)).status_code == 200
+    assert (await _issue(client, world, taf_id)).status_code == 200
+    return taf_id
+
+
+async def test_full_lifecycle_records_authorship_and_lead_time(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    draft = await _draft(async_client, world)
+    assert draft["status"] == "draft"
+    assert draft["message_type"] == "TAF"
+    assert draft["aerodrome"] == "TGPY"
+    assert draft["text"].startswith("TAF TGPY ")
+    assert "-SHRA" in draft["text"]
+    assert "SCT025CB" in draft["text"]
+    assert "TEMPO" in draft["text"]
+    assert draft["text"].endswith("=")
+
+    checked = await _check(async_client, world, draft["id"])
+    assert checked.status_code == 200, checked.text
+    assert checked.json()["status"] == "checked"
+    assert checked.json()["checked_by"] == str(world.checker.id)
+
+    issued = await _issue(async_client, world, draft["id"])
+    assert issued.status_code == 200, issued.text
+    body = issued.json()
+    assert body["status"] == "issued"
+    assert body["issued_by"] == str(world.forecaster.id)
+    assert body["issued_at"] is not None
+    # Drafted for the next routine start, at most six hours away.
+    assert 0 <= body["lead_time_minutes"] <= 360
+
+    assert (
+        body["text"]
+        == (
+            await async_client.get(
+                f"{TAFS}/{draft['id']}", headers=world.h(world.forecaster)
+            )
+        ).json()["text"]
+    )
+    assert body["text"].startswith("TAF TGPY ")
+
+
+async def test_drafter_cannot_check_their_own_taf(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    draft = await _draft(async_client, world)
+    # The owner holds every key, including check; as drafter they still cannot.
+    owned = await async_client.post(TAFS, headers=world.h(world.owner), json=_body())
+    own_id = owned.json()["id"]
+    refused = await async_client.post(
+        f"{TAFS}/{own_id}/check", headers=world.h(world.owner), json={"revision": 1}
+    )
+    assert refused.status_code == 403, refused.text
+    assert "did not draft" in refused.json()["detail"]
+    row = await db_async.scalar(select(Taf).where(Taf.id == draft["id"]))
+    assert row is not None
+    assert row.status == TafStatus.DRAFT.value
+
+
+async def test_checker_cannot_issue_what_they_checked(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    draft = await _draft(async_client, world)
+    # The owner checks (not the drafter), then tries to issue it too.
+    checked = await async_client.post(
+        f"{TAFS}/{draft['id']}/check",
+        headers=world.h(world.owner),
+        json={"revision": 1},
+    )
+    assert checked.status_code == 200, checked.text
+    refused = await async_client.post(
+        f"{TAFS}/{draft['id']}/issue", headers=world.h(world.owner)
+    )
+    assert refused.status_code == 403, refused.text
+    assert "did not check" in refused.json()["detail"]
+    assert (await _issue(async_client, world, draft["id"])).status_code == 200
+
+
+async def test_cannot_issue_an_unchecked_draft(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    draft = await _draft(async_client, world)
+    refused = await _issue(async_client, world, draft["id"])
+    assert refused.status_code == 409, refused.text
+
+
+async def test_issue_key_is_separate_from_check_and_write(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    draft = await _draft(async_client, world)
+    assert (await _check(async_client, world, draft["id"])).status_code == 200
+    # The checker bundle has no issue key; the plain member no key at all.
+    assert (
+        await async_client.post(
+            f"{TAFS}/{draft['id']}/issue", headers=world.h(world.checker)
+        )
+    ).status_code == 403
+    assert (
+        await async_client.post(
+            f"{TAFS}/{draft['id']}/issue", headers=world.h(world.plain)
+        )
+    ).status_code == 403
+    # The forecaster bundle has no check key.
+    again = await _draft(async_client, world)
+    refused = await async_client.post(
+        f"{TAFS}/{again['id']}/check",
+        headers=world.h(world.other_forecaster),
+        json={"revision": 1},
+    )
+    assert refused.status_code == 403, refused.text
+
+
+async def test_only_the_drafter_edits_and_a_stale_revision_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    draft = await _draft(async_client, world)
+    url = f"{TAFS}/{draft['id']}"
+    other = await async_client.put(
+        url, headers=world.h(world.other_forecaster), json=_body()
+    )
+    assert other.status_code == 403, other.text
+    edited = await async_client.put(
+        url, headers=world.h(world.forecaster), json=_body()
+    )
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["revision"] == 2
+    stale = await _check(async_client, world, draft["id"], revision=1)
+    assert stale.status_code == 409, stale.text
+    assert (
+        await _check(async_client, world, draft["id"], revision=2)
+    ).status_code == 200
+    # Once checked, a draft edit is a 409.
+    late = await async_client.put(url, headers=world.h(world.forecaster), json=_body())
+    assert late.status_code == 409, late.text
+
+
+async def test_amd_supersedes_the_issued_taf_and_records_the_delta(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    original = await _issued(async_client, world)
+    refused = await async_client.post(
+        f"{TAFS}/{original}/amend", headers=world.h(world.checker), json={"reason": "x"}
+    )
+    assert refused.status_code == 403, refused.text
+
+    made = await async_client.post(
+        f"{TAFS}/{original}/amend",
+        headers=world.h(world.forecaster),
+        json={"reason": "Thunderstorm now forecast"},
+    )
+    assert made.status_code == 201, made.text
+    amd = made.json()
+    assert amd["message_type"] == "AMD"
+    assert amd["status"] == "draft"
+    assert amd["supersedes_id"] == original
+    assert amd["reason"] == "Thunderstorm now forecast"
+    assert amd["text"].startswith("TAF AMD TGPY ")
+
+    # One open amendment per TAF.
+    second = await async_client.post(
+        f"{TAFS}/{original}/amend",
+        headers=world.h(world.forecaster),
+        json={"reason": "again"},
+    )
+    assert second.status_code == 409, second.text
+
+    changed = _body()
+    changed["valid_from"] = amd["valid_from"]
+    changed["valid_to"] = amd["valid_to"]
+    changed["forecast"]["base"]["visibility_m"] = 3000
+    edit = await async_client.put(
+        f"{TAFS}/{amd['id']}", headers=world.h(world.forecaster), json=changed
+    )
+    assert edit.status_code == 200, edit.text
+    # The AMD goes through the same two-person rule.
+    assert (await _check(async_client, world, amd["id"], revision=2)).status_code == 200
+    issued = await _issue(async_client, world, amd["id"])
+    assert issued.status_code == 200, issued.text
+    assert issued.json()["delta"] == {"changed": ["base"]}
+
+    old = await async_client.get(
+        f"{TAFS}/{original}", headers=world.h(world.forecaster)
+    )
+    assert old.json()["status"] == "superseded"
+    # Cancelling or amending a superseded TAF is refused.
+    again = await async_client.post(
+        f"{TAFS}/{original}/cancel",
+        headers=world.h(world.forecaster),
+        json={"reason": "late"},
+    )
+    assert again.status_code == 409, again.text
+
+
+async def test_discarding_an_amendment_draft_frees_the_taf_for_another(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    original = await _issued(async_client, world)
+    url = f"{TAFS}/{original}/amend"
+    amd = (
+        await async_client.post(
+            url, headers=world.h(world.forecaster), json={"reason": "first"}
+        )
+    ).json()
+    other = await async_client.post(
+        f"{TAFS}/{amd['id']}/discard", headers=world.h(world.other_forecaster)
+    )
+    assert other.status_code == 403, other.text
+    gone = await async_client.post(
+        f"{TAFS}/{amd['id']}/discard", headers=world.h(world.forecaster)
+    )
+    assert gone.status_code == 200
+    assert gone.json()["status"] == "discarded"
+    again = await async_client.post(
+        url, headers=world.h(world.forecaster), json={"reason": "second"}
+    )
+    assert again.status_code == 201, again.text
+
+
+async def test_cnl_cancels_an_issued_taf_and_is_archived(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    original = await _issued(async_client, world)
+    refused = await async_client.post(
+        f"{TAFS}/{original}/cancel",
+        headers=world.h(world.checker),
+        json={"reason": "No longer needed"},
+    )
+    assert refused.status_code == 403, refused.text
+    cancelled = await async_client.post(
+        f"{TAFS}/{original}/cancel",
+        headers=world.h(world.forecaster),
+        json={"reason": "Aerodrome closed"},
+    )
+    assert cancelled.status_code == 201, cancelled.text
+    cnl = cancelled.json()
+    assert cnl["message_type"] == "CNL"
+    assert cnl["status"] == "issued"
+    assert cnl["supersedes_id"] == original
+    assert cnl["reason"] == "Aerodrome closed"
+    assert cnl["issued_by"] == str(world.forecaster.id)
+    assert " CNL=" in cnl["text"]
+    assert cnl["text"].startswith("TAF CNL TGPY ")
+
+    old = await async_client.get(
+        f"{TAFS}/{original}", headers=world.h(world.forecaster)
+    )
+    assert old.json()["status"] == "cancelled"
+    # Both messages stay in the archive.
+    listed = await async_client.get(
+        TAFS, headers=world.h(world.forecaster), params={"aerodrome": "TGPY"}
+    )
+    kinds = sorted(row["message_type"] for row in listed.json()["data"])
+    assert kinds == ["CNL", "TAF"]
+    only_cnl = await async_client.get(
+        TAFS, headers=world.h(world.forecaster), params={"message_type": "CNL"}
+    )
+    assert only_cnl.json()["count"] == 1
+    # A cancelled TAF cannot be cancelled or amended again.
+    for step, payload in (("cancel", {"reason": "x"}), ("amend", {"reason": "x"})):
+        again = await async_client.post(
+            f"{TAFS}/{original}/{step}", headers=world.h(world.forecaster), json=payload
+        )
+        assert again.status_code == 409, again.text
+
+
+async def test_a_draft_cannot_be_cancelled_or_amended(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    draft = await _draft(async_client, world)
+    for step in ("cancel", "amend"):
+        refused = await async_client.post(
+            f"{TAFS}/{draft['id']}/{step}",
+            headers=world.h(world.forecaster),
+            json={"reason": "x"},
+        )
+        assert refused.status_code == 409, refused.text
+
+
+async def test_validation_refuses_bad_forecasts(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    h = world.h(world.forecaster)
+    start = _routine_start()
+
+    def times(hours: int) -> dict[str, str]:
+        return {
+            "valid_from": start.isoformat() + "Z",
+            "valid_to": (start + timedelta(hours=hours)).isoformat() + "Z",
+        }
+
+    for changes in (
+        times(3),  # under 6 hours
+        times(31),  # over 30 hours
+        {
+            "valid_from": start.replace(tzinfo=None).isoformat(),
+            "valid_to": "2030-01-01T00:00:00",
+        },
+        {"aerodrome": "TG1Y"},
+        {"forecast": {"base": {"wind_speed_kt": 10}, "changes": []}},  # no visibility
+        {"forecast": {"base": {"visibility_m": 9999}, "changes": []}},  # no wind
+        {
+            "forecast": {
+                "base": {"wind_speed_kt": 10, "cavok": True, "visibility_m": 5000}
+            }
+        },
+        {
+            "forecast": {
+                "base": {
+                    "wind_speed_kt": 10,
+                    "visibility_m": 9999,
+                    "weather": ["rain, heavy"],
+                }
+            }
+        },
+        {
+            "forecast": {
+                "base": {
+                    "wind_speed_kt": 10,
+                    "visibility_m": 9999,
+                    "clouds": [{"amount": "FEW", "height_ft": 2050}],
+                }
+            }
+        },
+    ):
+        response = await async_client.post(TAFS, headers=h, json=_body(**changes))
+        assert response.status_code == 422, (changes, response.text)
+
+    outside = _body()
+    outside["forecast"]["changes"][0]["to_time"] = (
+        start + timedelta(hours=40)
+    ).isoformat() + "Z"
+    assert (await async_client.post(TAFS, headers=h, json=outside)).status_code == 422
+    ended = _body(
+        valid_from=(utc_now() - timedelta(hours=40)).isoformat() + "Z",
+        valid_to=(utc_now() - timedelta(hours=10)).isoformat() + "Z",
+    )
+    ended["forecast"]["changes"] = []
+    assert (await async_client.post(TAFS, headers=h, json=ended)).status_code == 422
+
+
+async def test_another_organisation_cannot_see_a_taf(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    other = await _world(db_async)
+    draft = await _draft(async_client, world)
+    response = await async_client.get(
+        f"{TAFS}/{draft['id']}", headers=other.h(other.forecaster)
+    )
+    assert response.status_code == 404, response.text
+    listed = await async_client.get(TAFS, headers=other.h(other.forecaster))
+    assert listed.json()["count"] == 0
+
+
+async def test_access_is_refused_without_a_key_or_session(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    assert (
+        await async_client.get(TAFS, headers=world.h(world.plain))
+    ).status_code == 403
+    assert (await async_client.get(TAFS)).status_code in {401, 403}
+
+
+async def test_database_refuses_checker_as_issuer_and_unsigned_drafts(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    draft = await _draft(async_client, world)
+    checker_id = world.checker.id
+    row = await db_async.scalar(select(Taf).where(Taf.id == draft["id"]))
+    assert row is not None
+    row.checked_by = checker_id
+    with pytest.raises(IntegrityError):
+        await db_async.flush()
+    await db_async.rollback()
+    row = await db_async.scalar(select(Taf).where(Taf.id == draft["id"]))
+    assert row is not None
+    row.status = TafStatus.ISSUED.value
+    row.checked_by = checker_id
+    row.issued_by = checker_id
+    with pytest.raises(IntegrityError):
+        await db_async.flush()
+    await db_async.rollback()
+
+
+def test_transition_table_has_no_way_back() -> None:
+    table = transitions.TAF_TRANSITIONS
+    assert table["draft"] == {"checked", "discarded"}
+    assert table["checked"] == {"issued"}
+    assert table["issued"] == {"cancelled", "superseded"}
+    for terminal in ("cancelled", "superseded", "discarded"):
+        assert table[terminal] == frozenset()
+    assert set(table) == {s.value for s in TafStatus}
+
+
+def test_every_bundle_that_can_issue_a_taf_can_cancel_and_amend() -> None:
+    for key, bundle in ROLE_BUNDLES.items():
+        if "aviationmet.tafs.issue" in bundle:
+            assert "aviationmet.tafs.cancel" in bundle, key
+            assert "aviationmet.tafs.amend" in bundle, key
+        if "aviationmet.tafs.check" in bundle:
+            assert "aviationmet.tafs.issue" not in bundle, key
+
+
+async def test_a_cnl_can_be_neither_amended_nor_cancelled_and_has_no_lead_time(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    original = await _issued(async_client, world)
+    cnl = (
+        await async_client.post(
+            f"{TAFS}/{original}/cancel",
+            headers=world.h(world.forecaster),
+            json={"reason": "Withdrawn"},
+        )
+    ).json()
+    assert cnl["lead_time_minutes"] is None
+    for step in ("amend", "cancel"):
+        refused = await async_client.post(
+            f"{TAFS}/{cnl['id']}/{step}",
+            headers=world.h(world.forecaster),
+            json={"reason": "x"},
+        )
+        assert refused.status_code == 409, refused.text
+
+
+async def test_an_amendment_cannot_extend_past_the_original(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    original = await _issued(async_client, world)
+    amd = (
+        await async_client.post(
+            f"{TAFS}/{original}/amend",
+            headers=world.h(world.forecaster),
+            json={"reason": "Extend"},
+        )
+    ).json()
+    longer = _body()
+    longer["valid_from"] = amd["valid_from"]
+    longer["valid_to"] = (
+        datetime.fromisoformat(amd["valid_to"]) + timedelta(hours=1)
+    ).isoformat()
+    refused = await async_client.put(
+        f"{TAFS}/{amd['id']}", headers=world.h(world.forecaster), json=longer
+    )
+    assert refused.status_code == 422, refused.text
+
+
+async def test_database_refuses_a_checked_taf_without_a_checker(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    draft = await _draft(async_client, world)
+    row = await db_async.scalar(select(Taf).where(Taf.id == draft["id"]))
+    assert row is not None
+    row.status = TafStatus.ISSUED.value
+    with pytest.raises(IntegrityError):
+        await db_async.flush()
+    await db_async.rollback()
+
+
+def _window(start: datetime, hours: int = 24) -> dict[str, Any]:
+    return {
+        "forecast": {**_body()["forecast"], "changes": []},
+        "valid_from": start.isoformat() + "Z",
+        "valid_to": (start + timedelta(hours=hours)).isoformat() + "Z",
+    }
+
+
+async def test_check_refuses_a_start_hour_off_the_routine_schedule(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    # Valid as a draft (24 h, in the future) but 03Z is not a TAF start.
+    start = _routine_start() + timedelta(hours=3)
+    draft = await _draft(async_client, world, **_window(start))
+    refused = await _check(async_client, world, draft["id"])
+    assert refused.status_code == 422, refused.text
+    assert "00, 06, 12 or 18Z" in refused.text
+    # Minutes past the hour are refused too.
+    odd = await _draft(
+        async_client, world, **_window(_routine_start() + timedelta(minutes=30))
+    )
+    assert (await _check(async_client, world, odd["id"])).status_code == 422
+
+
+async def test_check_refuses_a_period_that_is_not_24_hours(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    for hours in (6, 12, 30):
+        body = _body(**_window(_routine_start(), hours))
+        made = await async_client.post(
+            TAFS, headers=world.h(world.forecaster), json=body
+        )
+        assert made.status_code == 201, made.text
+        refused = await _check(async_client, world, made.json()["id"])
+        assert refused.status_code == 422, refused.text
+        assert "24 hours" in refused.text
+
+
+async def test_an_amd_keeps_the_original_validity_end(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    original = await _issued(async_client, world)
+    amd = (
+        await async_client.post(
+            f"{TAFS}/{original}/amend",
+            headers=world.h(world.forecaster),
+            json={"reason": "Wind change"},
+        )
+    ).json()
+    # The AMD starts mid-period (not on a routine hour) and is still accepted.
+    assert (await _check(async_client, world, amd["id"])).status_code == 200
+
+
+async def test_an_amd_with_a_moved_validity_end_is_refused_at_check(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    original = await _issued(async_client, world)
+    amd = (
+        await async_client.post(
+            f"{TAFS}/{original}/amend",
+            headers=world.h(world.forecaster),
+            json={"reason": "Wind change"},
+        )
+    ).json()
+    shorter = _body()
+    shorter["valid_from"] = amd["valid_from"]
+    shorter["valid_to"] = (
+        datetime.fromisoformat(amd["valid_to"]) - timedelta(hours=2)
+    ).isoformat()
+    shorter["forecast"]["changes"] = []
+    edit = await async_client.put(
+        f"{TAFS}/{amd['id']}", headers=world.h(world.forecaster), json=shorter
+    )
+    assert edit.status_code == 200, edit.text
+    refused = await _check(async_client, world, amd["id"], revision=2)
+    assert refused.status_code == 422, refused.text
+    assert "validity end" in refused.text
+
+
+async def test_next_window_names_the_next_issue_and_validity(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    response = await async_client.get(
+        f"{TAFS}/next-window", headers=world.h(world.checker)
+    )
+    assert response.status_code == 200, response.text
+    window = response.json()
+    start = datetime.fromisoformat(window["valid_from"])
+    issue = datetime.fromisoformat(window["issue_at"])
+    assert start.hour in (0, 6, 12, 18)
+    assert start - issue == timedelta(hours=2)
+    assert datetime.fromisoformat(window["valid_to"]) - start == timedelta(hours=24)
+    assert issue.replace(tzinfo=None) >= utc_now() - timedelta(minutes=1)
+
+
+@pytest.mark.parametrize(
+    ("now", "issue_at", "valid_from"),
+    [
+        ("2026-12-16T09:59:00", "2026-12-16T10:00:00", "2026-12-16T12:00:00"),
+        ("2026-12-16T10:00:00", "2026-12-16T10:00:00", "2026-12-16T12:00:00"),
+        ("2026-12-16T10:01:00", "2026-12-16T16:00:00", "2026-12-16T18:00:00"),
+        ("2026-12-16T21:00:00", "2026-12-16T22:00:00", "2026-12-17T00:00:00"),
+        ("2026-12-16T23:00:00", "2026-12-17T04:00:00", "2026-12-17T06:00:00"),
+    ],
+)
+def test_next_window_arithmetic(now: str, issue_at: str, valid_from: str) -> None:
+    from datetime import UTC
+
+    from src.aviationmet.taf_schedule import next_window
+
+    window = next_window(datetime.fromisoformat(now).replace(tzinfo=UTC))
+    assert window["issue_at"].replace(tzinfo=None).isoformat() == issue_at
+    assert window["valid_from"].replace(tzinfo=None).isoformat() == valid_from

@@ -95,6 +95,7 @@ export default async function AuditPage({
                 <Link
                   className="text-body-sm text-info inline-flex min-h-11 items-center underline"
                   href={`/desk/alerts/${event.alert_id}` as Route}
+                  prefetch={false}
                 >
                   Open alert
                 </Link>

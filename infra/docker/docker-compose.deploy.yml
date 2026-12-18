@@ -63,9 +63,11 @@ services:
       # 18: /var/lib/postgresql) and refuses an image and a volume of different
       # majors (docs/operations/postgres-18-upgrade.md).
       - pgdata:${CORE_POSTGRES_DATA_MOUNT:?Rendered by render-env.py from CORE_POSTGRES_IMAGE}
-      - ../postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
-      - ../postgres/grant-api-runtime.sh:/opt/grenmet/grant-api-runtime.sh:ro
-      - ../postgres/grant-wxproducts-runtime.sh:/opt/grenmet/grant-wxproducts-runtime.sh:ro
+      # core.sh copies these to CORE_DB_SCRIPTS_DIR (default /opt/grenmet/infra/postgres), a
+      # path no other CI job touches; never mount them from the runner workspace (#3917).
+      - ${CORE_DB_SCRIPTS_DIR:-../postgres}/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+      - ${CORE_DB_SCRIPTS_DIR:-../postgres}/grant-api-runtime.sh:/opt/grenmet/grant-api-runtime.sh:ro
+      - ${CORE_DB_SCRIPTS_DIR:-../postgres}/grant-wxproducts-runtime.sh:/opt/grenmet/grant-wxproducts-runtime.sh:ro
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -167,6 +169,7 @@ services:
     environment:
       WXWATCH_LOCAL_ASSET_ROOTS: '{"nhc-local":"/app/nhc-archive"}'
       WXWATCH_INGEST_TOKEN: ${WXWATCH_INGEST_TOKEN:-}
+      WXWATCH_RECEIVER_TOKEN: ${WXWATCH_RECEIVER_TOKEN:-}
       # Better Stack freshness probe (#1718); unset or short, the probe answers 404.
       MONITORING_PROBE_TOKEN: ${MONITORING_PROBE_TOKEN:-}
       # Runtime login without ownership (#3420); prestart above keeps the owner URL for migrations.
@@ -236,6 +239,7 @@ services:
       EVENTS_SSO_CLIENT_SECRET: ${EVENTS_SSO_CLIENT_SECRET:-}
       GMSDASH_APP_URL: https://gmsdash.${BASE_DOMAIN}
       GMSDASH_SSO_CLIENT_SECRET: ${GMSDASH_SSO_CLIENT_SECRET:-}
+      OPS_SSO_CLIENT_SECRET: ${OPS_SSO_CLIENT_SECRET:-}
       BOOKINGS_APP_URL: https://bookings.${BASE_DOMAIN}
       BOOKINGS_SSO_CLIENT_SECRET: ${BOOKINGS_SSO_CLIENT_SECRET:-}
       # Businesses sign themselves up (ADR-0066). Off unless the GitHub environment
@@ -294,6 +298,8 @@ services:
       # variable EVENTS_TURNSTILE_ENABLED is true (render-env.py); it uses
       # TURNSTILE_SECRET_KEY and needs web-events' NEXT_PUBLIC_TURNSTILE_SITE_KEY.
       EVENTS_TURNSTILE_ENABLED: ${EVENTS_TURNSTILE_ENABLED:-false}
+      # Phone apps' own email-code sign-in routes (ADR-0086 step 5); false answers 410.
+      PUBLIC_CLIENT_EMAIL_CODE_ENABLED: ${PUBLIC_CLIENT_EMAIL_CODE_ENABLED:-true}
       # Hosts a claim token may be solved on; empty keeps the API default
       # (events.barrels.gd and events.staging.barrels.gd).
       EVENTS_TURNSTILE_HOSTNAMES: ${EVENTS_TURNSTILE_HOSTNAMES:-}
@@ -304,6 +310,8 @@ services:
       WIS2BOX_S3_BUCKET: ${WIS2BOX_S3_BUCKET:-}
       WIS2BOX_TOPIC_HIERARCHY: ${WIS2BOX_TOPIC_HIERARCHY:-}
       FLIGHTS_OPENSKY_ENABLED: ${FLIGHTS_OPENSKY_ENABLED:-}
+      # Staging demo flag (worker fetch); the API reports it in the guidance status.
+      MODELS_GUIDANCE_ENABLED: ${MODELS_GUIDANCE_ENABLED:-false}
       WIS2BOX_S3_ACCESS_KEY_ID: ${WIS2BOX_S3_ACCESS_KEY_ID:-}
       WIS2BOX_S3_SECRET_ACCESS_KEY: ${WIS2BOX_S3_SECRET_ACCESS_KEY:-}
       OPENSKY_CLIENT_ID: ${OPENSKY_CLIENT_ID:-}
@@ -333,6 +341,7 @@ services:
       SOCIAL_IMAGE_HOSTS: ${SOCIAL_IMAGE_HOSTS:-}
       CMS_DISTRIBUTION_SECRET: ${CMS_DISTRIBUTION_SECRET:-}
       PAYSLIP_HMAC_KEYS: ${PAYSLIP_HMAC_KEYS:-}
+      EVENTS_SCAN_SIGNING_KEY: ${EVENTS_SCAN_SIGNING_KEY:-}
       SUBSCRIPTIONS_SITE_URLS: ${SUBSCRIPTIONS_SITE_URLS:-}
       # Posts ticked "Include in newsletter" (CMS public feed, internal network);
       # unreachable means the digest carries no posts.
@@ -460,6 +469,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${FASTAPI_DB_USER:?FASTAPI_DB_USER required}
       POSTGRES_PASSWORD: ${FASTAPI_DB_PASSWORD:?FASTAPI_DB_PASSWORD required}
+      # The WIS2 publisher reads each station's sending switch in the register (#4261).
+      EREGISTER_DATABASE_URL: ${EREGISTER_DATABASE_URL:?EREGISTER_DATABASE_URL required}
       # Main pool per worker process (docs/env.md connection budget).
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
       DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
@@ -501,6 +512,9 @@ services:
       WIS2BOX_S3_BUCKET: ${WIS2BOX_S3_BUCKET:-}
       WIS2BOX_TOPIC_HIERARCHY: ${WIS2BOX_TOPIC_HIERARCHY:-}
       FLIGHTS_OPENSKY_ENABLED: ${FLIGHTS_OPENSKY_ENABLED:-}
+      # Staging-only worker fetches; off (false) everywhere else.
+      MODELS_GUIDANCE_ENABLED: ${MODELS_GUIDANCE_ENABLED:-false}
+      NASA_POWER_ENABLED: ${NASA_POWER_ENABLED:-false}
       WIS2BOX_S3_ACCESS_KEY_ID: ${WIS2BOX_S3_ACCESS_KEY_ID:-}
       WIS2BOX_S3_SECRET_ACCESS_KEY: ${WIS2BOX_S3_SECRET_ACCESS_KEY:-}
       OPENSKY_CLIENT_ID: ${OPENSKY_CLIENT_ID:-}
@@ -827,9 +841,6 @@ services:
       CAP_API_URL: http://api:8000
       # "Try the new desk" link on /cap during the parallel run (apps/web/cap).
       CAP_DESK_URL: https://cap.${BASE_DOMAIN}/desk
-      # Cutover switch (docs/deployment.md, "CAP desk cutover"). false keeps the
-      # portal's /cap pages; true sends them to CAP_DESK_URL with a 307.
-      CAP_DESK_CUTOVER: ${CAP_DESK_CUTOVER:-false}
     labels:
       - "traefik.enable=true"
       # Hostname gms.* is the Met office portal; the public weather site is the

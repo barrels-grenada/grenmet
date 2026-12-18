@@ -4,7 +4,6 @@
  */
 
 import type { AddressPublic } from "./AddressPublic.js";
-import type { ApprovalAuthorityPublic } from "./ApprovalAuthorityPublic.js";
 import type { EmergencyContactPublic } from "./EmergencyContactPublic.js";
 import type { EmploymentPublic } from "./EmploymentPublic.js";
 import type { HrRolePublic } from "./HrRolePublic.js";
@@ -28,10 +27,5 @@ export type UserProfilePublic = {
   permissions?: string[];
   roster_preferences: RosterPreferencesPublic;
   leave: LeavePublic;
-  /**
-   * @description Deprecated (#3244): no approval reads this flag; permission keys and role assignments decide. Kept for one release, then removed.
-   * @deprecated
-   */
-  approval_authority: ApprovalAuthorityPublic;
   audit: ProfileAuditPublic;
 };

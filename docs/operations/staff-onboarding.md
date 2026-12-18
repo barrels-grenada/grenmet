@@ -6,7 +6,7 @@ Owner: Barrels platform. Client acceptance: GAA/GMS.
 
 ## Create and activate an account
 
-1. Sign in to GAA Admin as a superuser. Open **Users → New account without email**.
+1. Sign in to GMS Admin as a superuser. Open **Users → New account without email**.
 2. Enter the person's work identity. Use a separate work account rather than their personal account. The work email is a login identifier; its inbox need not work yet.
 3. Set **CMS access** to Writer or Publisher if needed. Writers prepare their own drafts; publishers manage and publish content. A grant alone does not activate an account.
 4. Confirm the person's identity through a trusted direct interaction. Tick the confirmation box and select **Create activation link**.
@@ -44,7 +44,7 @@ Running it again for the same person updates the department and grade, keeps the
 
 ## Staff workflows and current limits
 
-CMS access does not require employment details. For HR workflows, department, employment, staff credentials, approval and relevant balances may still be needed. The access panel explains GAA Admin admission, not every workflow's readiness. HR Setup also offers **New account without email** and refreshes its staff list when the work identity is created. HR Setup brings account activation, staff approval and personnel details into each staff panel. Expand the person, use Account setup to issue an activation link, then refresh onboarding status after they complete it. Save the department and grade, and approve staff access when needed. Approval accepts verified email or completed, audited administrator-issued activation; it grants only the ordinary staff role.
+CMS access does not require employment details. For HR workflows, department, employment, staff credentials, approval and relevant balances may still be needed. The access panel explains GMS Admin admission, not every workflow's readiness. HR Setup also offers **New account without email** and refreshes its staff list when the work identity is created. HR Setup brings account activation, staff approval and personnel details into each staff panel. Expand the person, use Account setup to issue an activation link, then refresh onboarding status after they complete it. Save the department and grade, and approve staff access when needed. Approval accepts verified email or completed, audited administrator-issued activation; it grants only the ordinary staff role.
 
 Record **Work email inbox provisioned** only when the inbox actually works. This operational fact is independent of account activity, email verification, passwords, sessions and permissions. Existing records default to unconfirmed mailbox readiness; account activity is not evidence of an inbox. HR saves preserve account security. Use Users for enabling/disabling accounts, roles and CMS grants. Offboarding a staff account does not affect a separate personal account.
 

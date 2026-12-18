@@ -4,6 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import { CodeField } from "./code-field";
 
 describe("CodeField", () => {
+  it("provides the layout API expected by one-time-code inputs in jsdom", () => {
+    expect(document.elementFromPoint).toBeTypeOf("function");
+    expect(document.elementFromPoint(0, 0)).toBeNull();
+  });
+
   it("switches between the six-digit code and a recovery code", () => {
     render(
       <CodeField

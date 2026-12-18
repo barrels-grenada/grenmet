@@ -98,9 +98,15 @@ def build_body(
     ).encode()
 
 
+#: Client-level timeout (AGENTS.md: 10 s); ``pinned_post`` also sets it per request.
+DELIVERY_TIMEOUT = httpx.Timeout(connect=5.0, read=10.0, write=10.0, pool=5.0)
+
+
 def _client() -> httpx.AsyncClient:
     """One client per delivery; tests replace this to inject a mock transport."""
-    return httpx.AsyncClient(follow_redirects=False, trust_env=False)
+    return httpx.AsyncClient(
+        follow_redirects=False, trust_env=False, timeout=DELIVERY_TIMEOUT
+    )
 
 
 async def send(

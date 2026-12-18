@@ -10,6 +10,7 @@ import {
   capAlertPublicSchema,
   capAuditEventListPublicSchema,
   capCatalogsPublicSchema,
+  capDeliveryViewPublicSchema,
   capEscalationLookupSchema,
   capEscalationPublicSchema,
   capFeedImportPublicSchema,
@@ -104,6 +105,15 @@ export function getAlertAudit(accessToken: string, alertId: string) {
     accessToken,
     `/cap/audit?${query}`,
     capAuditEventListPublicSchema
+  );
+}
+
+/** Per-channel delivery status of one alert (read-only; no recipients, no provider text). */
+export function getAlertDelivery(accessToken: string, alertId: string) {
+  return read(
+    accessToken,
+    `/cap/alerts/${alertId}/delivery`,
+    capDeliveryViewPublicSchema
   );
 }
 

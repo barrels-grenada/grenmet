@@ -1,4 +1,3 @@
-import { GMSDASH_ACCESS_USE } from "./access-headers";
 import {
   expect,
   host,
@@ -7,23 +6,20 @@ import {
   watchPageErrors,
 } from "./staging";
 
-// gmsdash.staging sits behind Cloudflare Access (#3638): send the service token
-// to that host only, and record no trace, screenshot or video (access-headers.ts).
-test.use(GMSDASH_ACCESS_USE);
-
 /**
  * Read-only journey (#2902): a signed-in member of an organisation opens the
- * GMS Dashboard home and sees their organisations. Nothing is requested or
+ * GMS Pro home and sees their organisations. Nothing is requested or
  * changed.
  */
 
-const DASHBOARD_HEADING = /^gms dashboard$/iu;
+const DASHBOARD_HEADING = /^gms pro$/iu;
 const ORGANISATIONS_HEADING = /^your organisations$/iu;
 const RAW_GUIDANCE_NOTE = /raw model guidance/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
 
-test.describe("GMS Dashboard home", {
-  tag: "@journey-gmsdash-dashboard",
+test.describe("GMS Pro home", {
+  // @staging-only: gmsdash (3013) is a Cloudflare Worker behind Access on staging, not in the journeys stack.
+  tag: ["@journey-gmsdash-dashboard", "@staging-only"],
 }, () => {
   test("a signed-in member opens the dashboard and sees the organisations section", async ({
     page,
@@ -40,7 +36,7 @@ test.describe("GMS Dashboard home", {
     }
     test.skip(
       !account,
-      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set"
+      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set (#4343, review by 2027-01-31)"
     );
     if (!account) return;
     const errors = watchPageErrors(page);

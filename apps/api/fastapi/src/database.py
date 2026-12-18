@@ -46,7 +46,6 @@ from src.hr.dailystatus.models import StatusReport, StatusReportEntry
 from src.hr.exchange.models import ShiftSwapRequest
 from src.hr.leave.models import LeaveBalanceEvent, LeaveRequest
 from src.hr.models import (
-    ApprovalAuthority,
     Department,
     EmploymentRecord,
     LeaveBalance,
@@ -83,6 +82,7 @@ from src.hr.workflow.models import (
     WorkflowTemplate,
 )
 from src.notifications import gms as _gms_notifications
+from src.notifications import notices as _notices
 from src.notifications.models import (
     Notification,
     NotificationDelivery,
@@ -110,6 +110,7 @@ _hr_audit.register()
 _hr_notifications.register()
 _wxwatch_alerts.register()
 _gms_notifications.register()
+_notices.register()
 _events_notifications.register()
 _stores_audit.register()
 _stores_notifications.register()

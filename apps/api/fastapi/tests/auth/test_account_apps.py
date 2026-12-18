@@ -329,7 +329,7 @@ async def test_list_offers_only_apps_a_person_can_use_or_join(
     waiting = _by_key(await _list(async_client, secret))
     assert waiting["gaa-admin"]["pending"] is True
     assert waiting["gaa-admin"]["joined"] is False
-    # The request covers GAA Admin only: admin-only tools stay hidden.
+    # The request covers GMS Admin only: admin-only tools stay hidden.
     assert "barrels-admin" not in waiting
     assert "cms" not in waiting
 

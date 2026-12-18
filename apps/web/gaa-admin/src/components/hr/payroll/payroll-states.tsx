@@ -1,6 +1,7 @@
 import { type TableState, tableState } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import type { ReactNode } from "react";
+import { PayrollStepUpForm } from "./payroll-step-up";
 
 /** Shown in place of a section the person cannot read. Never hidden silently. */
 export function PayrollNoAccess({ what }: { what: string }) {
@@ -50,6 +51,23 @@ export function PayrollMfaRequired({
   );
 }
 
+/** A fresh authenticator code is needed before this section loads (#3934). */
+export function PayrollStepUpRequired({ what }: { what: string }) {
+  return (
+    <section
+      aria-label={what}
+      className="border-warning bg-card space-y-2 rounded-xl border p-4 text-sm"
+    >
+      <p className="font-medium">Confirm it's you</p>
+      <p className="text-muted-foreground" role="alert">
+        {what} for the whole organisation needs a current code from your
+        authenticator app, or your passkey. It stays open for a few minutes.
+      </p>
+      <PayrollStepUpForm />
+    </section>
+  );
+}
+
 export function PayrollLoading({ what }: { what: string }) {
   return (
     <p className="text-muted-foreground text-sm" role="status">
@@ -70,25 +88,31 @@ export function PayrollEmpty({ children }: { children: ReactNode }) {
 export function PayrollProblem({
   children,
   securityUrl,
+  stepUp,
 }: {
   children: ReactNode;
   securityUrl?: string;
+  /** Show the code form: the refusal was `step_up_required`. */
+  stepUp?: boolean;
 }) {
   return (
-    <p
-      className="border-destructive text-destructive rounded-lg border p-3 text-sm"
-      role="alert"
-    >
-      {children}
-      {securityUrl ? (
-        <>
-          {" "}
-          <a className="underline" href={securityUrl}>
-            Open account security
-          </a>
-        </>
-      ) : null}
-    </p>
+    <div className="space-y-2">
+      <p
+        className="border-destructive text-destructive rounded-lg border p-3 text-sm"
+        role="alert"
+      >
+        {children}
+        {securityUrl ? (
+          <>
+            {" "}
+            <a className="underline" href={securityUrl}>
+              Open account security
+            </a>
+          </>
+        ) : null}
+      </p>
+      {stepUp ? <PayrollStepUpForm /> : null}
+    </div>
   );
 }
 

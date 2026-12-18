@@ -10,12 +10,15 @@ export function Providers({
   apiKey,
   children,
   nonce,
+  regionDefault,
 }: {
   apiHost: string;
   apiKey: string;
   children: React.ReactNode;
   /** This request's CSP nonce, for the theme script (#2348). */
   nonce?: string;
+  /** The starting choice from the visitor's country (`CF-IPCountry`). */
+  regionDefault?: "accepted" | "declined";
 }) {
   return (
     <PostHogProvider apiHost={apiHost} apiKey={apiKey}>
@@ -24,7 +27,10 @@ export function Providers({
         {children}
         <Toaster position="bottom-right" />
         {/* Legal pages live on the Barrels site, not on this app. */}
-        <ConsentPrompt privacyHref="https://barrels.gd/privacy" />
+        <ConsentPrompt
+          privacyHref="https://barrels.gd/privacy"
+          regionDefault={regionDefault}
+        />
       </ThemeProvider>
     </PostHogProvider>
   );

@@ -60,7 +60,12 @@ class WarningFields(BaseModel):
     wind_speed_kt: int | None = Field(default=None, ge=0, le=250)
     gust_kt: int | None = Field(default=None, ge=0, le=250)
     wind_direction_deg: int | None = Field(default=None, ge=0, le=360)
-    runway: str | None = Field(default=None, min_length=1, max_length=10)
+    runway: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=10,
+        description="Runway designator such as 10, 28L or 10/28; stored upper case",
+    )
     remarks: str | None = Field(default=None, max_length=300)
     valid_from: UtcDateTime
     valid_to: UtcDateTime
@@ -75,7 +80,7 @@ class WarningFields(BaseModel):
     def _runway(cls, value: str | None) -> str | None:
         if value is not None and not _RUNWAY.fullmatch(value):
             raise ValueError("A runway is a designator such as 10, 28L or 10/28")
-        return value
+        return value.upper() if value is not None else None
 
     @field_validator("aerodrome")
     @classmethod

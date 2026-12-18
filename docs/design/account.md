@@ -133,7 +133,7 @@ Grenada Meteorological Service brand.
   of its own. "Appearance" is a row beside "Notification preferences" in Data &
   privacy. Search and Get help are outlined buttons; then the privacy note
   and footer links. Avatar, chips and cards have reserved sizes (no layout shift).
-- **Header:** the Bands lockup (`BarrelsLockup`, inline SVG named "Barrels"; ink bands and wordmark in `currentColor`, the middle band in `primary`, so one drawing serves light and dark) followed by a muted "account", the shared app launcher, and the avatar
+- **Header:** the shared header (`SharedHeader` in `@barrelsgd/ui`, ADR-0087, #3970): the Bands lockup (`BarrelsLockup`, inline SVG named "Barrels"; ink bands and wordmark in `currentColor`, the middle band in `primary`, so one drawing serves light and dark) followed by a muted "account", the shared app launcher, and the avatar
   menu (name, email, Theme, Sign out of this app).
 
 ## Layout (profile blocks)
@@ -210,7 +210,7 @@ profile photo block (`#profile-photo`), then a `SettingsSection` "Details" with
 one `SettingsRow` each, in this order: Name ("Edit name" or "Add your name",
 `/profile/name`), Email ("Change email", `/security`), Phone number ("Change
 phone number" or "Add a phone number", `/profile/phone`), Username and Member
-since (no action). Then the staff request, or for staff the GAA Admin note. An
+since (no action). Then the staff request, or for staff the GMS Admin note. An
 unset value reads "Not set". A read that fails leaves its rows in place with
 "Could not be loaded just now." and one alert sentence above the section; the
 rest of the page still works. The loading frame draws the same blocks.

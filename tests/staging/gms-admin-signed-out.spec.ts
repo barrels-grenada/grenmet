@@ -1,6 +1,13 @@
-import { brokenImages, expect, host, test, watchPageErrors } from "./staging";
+import {
+  appUrl,
+  brokenImages,
+  expect,
+  host,
+  test,
+  watchPageErrors,
+} from "./staging";
 
-const AUTH_HOST_URL = /^https:\/\/auth\./u;
+const AUTH_HOST_URL = appUrl("auth");
 // The heading names GMS Admin, but falls back to the plain form when the app
 // label lookup is slow (apps/web/auth/src/app/page.tsx, codeFirstHeading).
 const SIGN_IN_HEADING = /^sign in or create an account/iu;

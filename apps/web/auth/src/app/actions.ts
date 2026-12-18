@@ -141,7 +141,10 @@ async function endSession({
   // Only a confirmed end of every session may land on the page that says so;
   // otherwise the plain signed-out page tells the truth (this browser only).
   const claimsAll = allSessions && !ended && returnTo === SIGNED_OUT_ALL_PATH;
-  redirect(claimsAll ? "/signed-out" : (returnTo ?? "/"));
+  if (claimsAll) {
+    redirect("/signed-out");
+  }
+  redirect(returnTo ?? "/");
 }
 
 /** Signing out of the Barrels account signs out of every app (ADR-0017). */

@@ -23,6 +23,9 @@ _WARNING_EVENTS = tuple(
     for step in ("issued", "amended", "cancelled")
 )
 
+#: The CAP events that write an automatic entry (``warning_handlers.on_cap_alert``).
+_CAP_EVENTS = ("cap.alert_issued", "cap.alert_updated", "cap.alert_cancelled")
+
 DOMAIN = Domain(
     name="opslog",
     mounts=(Mount("opslog.org", "src.opslog.router:router"),),
@@ -30,9 +33,15 @@ DOMAIN = Domain(
         EventDef(ENTRY_POSTED, "src.opslog.events:OpsLogEntryEvent"),
         EventDef(ENTRY_UPDATED, "src.opslog.events:OpsLogEntryEvent"),
     ),
-    consumes=tuple(
-        EventConsumer(event, "src.opslog.warning_handlers:on_aviationmet_warning")
-        for event in _WARNING_EVENTS
+    consumes=(
+        *(
+            EventConsumer(event, "src.opslog.warning_handlers:on_aviationmet_warning")
+            for event in _WARNING_EVENTS
+        ),
+        *(
+            EventConsumer(event, "src.opslog.warning_handlers:on_cap_alert")
+            for event in _CAP_EVENTS
+        ),
     ),
     schemas=("opslog",),
     model_modules=("src.opslog.models",),

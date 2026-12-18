@@ -1,6 +1,7 @@
 import {
   expect,
   host,
+  onApp,
   signInWithPassword,
   test,
   watchPageErrors,
@@ -20,8 +21,6 @@ import {
  * sign out the other journeys using the same test account while they run.
  */
 
-const AUTH_HOST = /^auth\./u;
-const ACCOUNT_HOST = /^account\./u;
 const ERROR_BOUNDARY = /something went wrong/iu;
 const PERSONAL_INFO = /^personal info$/iu;
 const ACCOUNT_MENU = /your account menu$/iu;
@@ -53,13 +52,14 @@ test.describe("Auth, sign-in and sign-out", {
     );
     if (!account) return;
     const errors = watchPageErrors(page);
-    const hostname = () => new URL(page.url()).hostname;
+    const onAuth = () => onApp(page, "auth");
+    const onAccount = () => onApp(page, "account");
 
     // 1. A protected page hands the visitor to auth; the password signs in.
     await page.goto(host(stagingDomain, "account", "/profile"));
-    await expect.poll(hostname).toMatch(AUTH_HOST);
+    await expect.poll(onAuth).toBe(true);
     await signInWithPassword(page, account);
-    await expect.poll(hostname, { timeout: 30_000 }).toMatch(ACCOUNT_HOST);
+    await expect.poll(onAccount, { timeout: 30_000 }).toBe(true);
     await expect(
       page.getByRole("heading", { level: 1, name: PERSONAL_INFO })
     ).toBeVisible();
@@ -92,7 +92,7 @@ test.describe("Auth, sign-in and sign-out", {
 
     // 4. The protected page no longer opens: it goes back to sign-in.
     await page.goto(host(stagingDomain, "account", "/profile"));
-    await expect.poll(hostname, { timeout: 30_000 }).toMatch(AUTH_HOST);
+    await expect.poll(onAuth, { timeout: 30_000 }).toBe(true);
     await expect(
       page.getByRole("heading", { name: SIGN_IN_HEADING })
     ).toBeVisible();

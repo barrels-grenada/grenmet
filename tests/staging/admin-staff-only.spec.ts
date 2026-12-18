@@ -1,4 +1,12 @@
-import { expect, host, redirectChain, test, watchPageErrors } from "./staging";
+import {
+  appUrl,
+  expect,
+  host,
+  isOnApp,
+  redirectChain,
+  test,
+  watchPageErrors,
+} from "./staging";
 
 /**
  * Read-only journey (#2902): the admin console's sign-in gate. A signed-out
@@ -9,10 +17,11 @@ import { expect, host, redirectChain, test, watchPageErrors } from "./staging";
  */
 
 const OVERVIEW = /^overview$/iu;
-const AUTH_HOST_URL = /^https:\/\/auth\./u;
+const AUTH_HOST_URL = appUrl("auth");
 
 test.describe("Admin console, signed out", {
-  tag: "@journey-admin-staff-only",
+  // @staging-only: the admin console (3012) is not in the journeys stack and sits behind Access on staging.
+  tag: ["@journey-admin-staff-only", "@staging-only"],
 }, () => {
   test("a signed-out visitor is sent to sign-in, not shown the overview", async ({
     page,
@@ -24,9 +33,7 @@ test.describe("Admin console, signed out", {
     expect(
       chain.some((url) => {
         const parsed = new URL(url);
-        return (
-          parsed.hostname.startsWith("admin.") && parsed.pathname === "/signin"
-        );
+        return isOnApp(parsed, "admin") && parsed.pathname === "/signin";
       })
     ).toBe(true);
     await expect(page).toHaveURL(AUTH_HOST_URL);

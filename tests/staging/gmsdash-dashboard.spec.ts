@@ -18,7 +18,8 @@ const RAW_GUIDANCE_NOTE = /raw model guidance/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
 
 test.describe("GMS Pro home", {
-  tag: "@journey-gmsdash-dashboard",
+  // @staging-only: gmsdash (3013) is a Cloudflare Worker behind Access on staging, not in the journeys stack.
+  tag: ["@journey-gmsdash-dashboard", "@staging-only"],
 }, () => {
   test("a signed-in member opens the dashboard and sees the organisations section", async ({
     page,

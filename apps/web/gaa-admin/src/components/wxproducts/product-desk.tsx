@@ -93,6 +93,7 @@ import { ProductList } from "./product-list";
 import { type ProductProblem, productProblems } from "./product-problems";
 import { ProductRangeControl } from "./product-range-control";
 import { ProductWithdrawDialog } from "./product-withdraw-dialog";
+import { useCanRaiseToWarning } from "./raise-access";
 import {
   RaiseToWarningDialog,
   type WarningLevel,
@@ -299,6 +300,7 @@ function ProductEditor({
   const can = useEregisterCan();
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [raiseOpen, setRaiseOpen] = useState(false);
+  const canRaise = useCanRaiseToWarning();
   const [raisedKey, setRaisedKey] = useState("");
   const [preview, setPreview] = useState<ProductValues | null>(null);
   const [pdfRequest, setPdfRequest] = useState<PdfPreviewRequest | null>(null);
@@ -1102,7 +1104,7 @@ function ProductEditor({
                         </p>
                       ) : null}
                       <div className="flex flex-wrap gap-2">
-                        {isBulletin(kind) ? (
+                        {isBulletin(kind) && canRaise ? (
                           <>
                             <Button
                               disabled={!can("wxproducts.products.draft")}

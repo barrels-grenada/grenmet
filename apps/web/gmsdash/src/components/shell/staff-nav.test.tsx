@@ -1,7 +1,8 @@
+import { StaffNav } from "@barrelsgd/gms/components/staff-nav";
 import { SidebarProvider } from "@barrelsgd/ui/components/ui/sidebar";
 import { render, screen } from "@testing-library/react";
 import { beforeAll, expect, it, vi } from "vitest";
-import { AppNav } from "./app-nav";
+import { NAV_GROUPS } from "./nav-items";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/meteogram" }));
 
@@ -21,7 +22,7 @@ beforeAll(() => {
 it("renders every page as a link and marks only the current one", () => {
   render(
     <SidebarProvider>
-      <AppNav />
+      <StaffNav groups={NAV_GROUPS} label="GMS Dashboard" />
     </SidebarProvider>
   );
   expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute(

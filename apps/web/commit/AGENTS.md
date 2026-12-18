@@ -1,8 +1,9 @@
 # Commit (`@barrelsgd/web-commit`)
 
 Port **3019** (local dev only). Static export (`output: "export"`, written to
-`out/`) hosted on Cloudflare Pages at `commit.barrels.gd`, production only, no
-staging (ADR-0036 amendment). Response headers live in `public/_headers`. Lane
+`out/`) hosted on Cloudflare Pages at `commit.barrels.gd`; staging is
+`commit.staging.barrels.gd` (Pages project `commit-site-staging`, branch `staging`,
+behind Cloudflare Access; owner decision 18 Dec 2026, ADR-0036 amendment). Response headers live in `public/_headers`. Lane
 spec: `docs/design/commit.md`.
 
 Commit is the Barrels Grenada engineering blog: one post per release describing

@@ -656,7 +656,8 @@ const PRODUCTION_ALLOWLIST = [
 const STAGING_ALLOWLIST = [
   "auth", "account", "admin", "api", "bookings", "events", "signal", "gms",
   "weather", "cap", "gmsdash", "cms", "docs", "mbia", "scan", "adminer",
-  "shop", "bus", "mail", "shopkeeper", "salesbus", "janitor",
+  "shop", "bus", "mail", "shopkeeper", "salesbus", "janitor", "games",
+  "surface", "wis2box", "barrels", "commit", "elections",
 ];
 const HOST_IN_BRACES = /"([a-z0-9.-]+)"/gu;
 const NO_WRITE = "CALLS \n";
@@ -704,7 +705,7 @@ test("redirect rules: babydoll, then www, then the unknown-hosts catch-all, in t
   );
 });
 
-test("the unknown-hosts allowlist is generated from the one host list: 26 production, 22 staging, janitor on both", () => {
+test("the unknown-hosts allowlist is generated from the one host list: 26 production, 28 staging, janitor on both", () => {
   const unknown = redirectRules()[2].expression;
   const inBraces = unknown.slice(unknown.indexOf("not http.host in {"));
   const hosts = [...inBraces.matchAll(HOST_IN_BRACES)].map((match) => match[1]);
@@ -713,7 +714,7 @@ test("the unknown-hosts allowlist is generated from the one host list: 26 produc
     ...STAGING_ALLOWLIST.map((name) => `${name}.staging.barrels.gd`),
   ];
   assert.deepEqual([...hosts].sort(), [...expected].sort());
-  assert.equal(new Set(hosts).size, 48);
+  assert.equal(new Set(hosts).size, 54);
   assert.ok(hosts.includes("janitor.staging.barrels.gd"));
   assert.ok(hosts.includes("janitor.barrels.gd"));
   for (const gone of ["status", "hr", "developers"]) {

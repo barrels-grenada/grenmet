@@ -42,6 +42,7 @@ from src.cap.common import (
     is_plain_http,
 )
 from src.cap.event_term_map import with_event_terms
+from src.cap.events import publish_alert_step
 from src.cap.exceptions import (
     CapAlertNotFoundError,
     CapFeedNotFoundError,
@@ -1056,6 +1057,7 @@ async def _publish(
         scope=alert.scope,
     )
     await notify_warning_changed(session=session, alert=alert, actor=current_user)
+    await publish_alert_step(session, public)
     audit_payload: dict[str, object] = {"snapshot_id": str(snapshot.id)}
     if emergency:
         audit_payload["emergency"] = True
@@ -1205,6 +1207,9 @@ async def cancel_alert(
     )
     await notify_warning_changed(
         session=session, alert=cancellation, actor=current_user, about=alert
+    )
+    await publish_alert_step(
+        session, public_cancel, about=await _to_public(session=session, alert=alert)
     )
     if cancel_mismatch is not None:
         await _notify_mismatch_safely(

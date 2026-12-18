@@ -9,7 +9,7 @@ this data migration. One statement copies the links and writes one
 ``MIGRATION_GRANT`` audit row per role and key. Additive; re-running is harmless.
 
 Revision ID: attendancekeysplits20270103
-Revises: spaceweather20270102
+Revises: orgpushagents20261217
 """
 
 import uuid
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "attendancekeysplits20270103"
-down_revision = "spaceweather20270102"
+down_revision = "orgpushagents20261217"
 branch_labels = None
 depends_on = None
 

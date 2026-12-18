@@ -221,7 +221,10 @@ function renderWorkspace() {
 
 describe("TerminalWorkspace", () => {
   it("tells people without roster management and asks for nothing else", async () => {
-    access = { is_superuser: false, permission_keys: ["timesheet.approve"] };
+    access = {
+      is_superuser: false,
+      permission_keys: ["attendance.punches.approve"],
+    };
     renderWorkspace();
     expect(await screen.findByText(PATTERN_0)).toBeInTheDocument();
     expect(punchQueries).toHaveLength(0);

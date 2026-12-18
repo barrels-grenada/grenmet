@@ -1,140 +1,156 @@
 {
   "permissions": {
     "absentee.report.create": {
-      "binding": "global",
-      "entitlement": "absentee",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create absentee reports"
+      "binding": "global",
+      "description": "Create absentee reports",
+      "entitlement": "absentee",
+      "grant_only": false,
+      "risk": "standard"
     },
     "absentee.report.read.department": {
-      "binding": "global",
-      "entitlement": "absentee",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read absentee reports across a department"
+      "binding": "global",
+      "description": "Read absentee reports across a department",
+      "entitlement": "absentee",
+      "grant_only": false,
+      "risk": "standard"
     },
     "analytics.dashboard.view": {
-      "binding": "organisation",
-      "entitlement": "analytics",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Analytics: see the organisation's own daily totals and export them"
+      "binding": "organisation",
+      "description": "Analytics: see the organisation's own daily totals and export them",
+      "entitlement": "analytics",
+      "grant_only": false,
+      "risk": "standard"
     },
     "app.account.access": {
-      "binding": "global",
-      "entitlement": "app",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to your Barrels account"
+      "binding": "global",
+      "description": "Sign in to your Barrels account",
+      "entitlement": "app",
+      "grant_only": false,
+      "risk": "standard"
     },
     "app.barrels-admin.access": {
-      "binding": "global",
-      "entitlement": "app",
-      "risk": "privileged",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Open the Barrels admin console (admin.barrels.gd); each action still needs its own key"
+      "binding": "global",
+      "description": "Open the Barrels admin console (admin.barrels.gd); each action still needs its own key",
+      "entitlement": "app",
+      "grant_only": false,
+      "risk": "privileged"
     },
     "app.bookings.access": {
-      "binding": "global",
-      "entitlement": "app",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to Barrels Bookings"
+      "binding": "global",
+      "description": "Sign in to Barrels Bookings",
+      "entitlement": "app",
+      "grant_only": false,
+      "risk": "standard"
     },
     "app.docs.access": {
-      "binding": "global",
-      "entitlement": "app",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to GMS Documentation"
+      "binding": "global",
+      "description": "Sign in to GMS Documentation",
+      "entitlement": "app",
+      "grant_only": false,
+      "risk": "standard"
     },
     "app.events.access": {
-      "binding": "global",
-      "entitlement": "app",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to Barrels Events"
+      "binding": "global",
+      "description": "Sign in to Barrels Events",
+      "entitlement": "app",
+      "grant_only": false,
+      "risk": "standard"
     },
     "app.gmsdash.access": {
-      "binding": "global",
-      "entitlement": "app",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to GMS Pro"
+      "binding": "global",
+      "description": "Sign in to GMS Pro",
+      "entitlement": "app",
+      "grant_only": false,
+      "risk": "standard"
     },
     "app.janitor.access": {
-      "binding": "global",
-      "entitlement": "app",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to the Janitor app"
+      "binding": "global",
+      "description": "Sign in to the Janitor app",
+      "entitlement": "app",
+      "grant_only": false,
+      "risk": "standard"
     },
     "app.mbia.access": {
-      "binding": "global",
-      "entitlement": "app",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to the Grenada Airports Authority website"
+      "binding": "global",
+      "description": "Sign in to the Grenada Airports Authority website",
+      "entitlement": "app",
+      "grant_only": false,
+      "risk": "standard"
     },
     "app.salesbus.access": {
-      "binding": "global",
-      "entitlement": "app",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to Salesbus"
+      "binding": "global",
+      "description": "Sign in to Salesbus",
+      "entitlement": "app",
+      "grant_only": false,
+      "risk": "standard"
     },
     "app.shopkeeper.access": {
-      "binding": "global",
-      "entitlement": "app",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to Shop Keeper"
+      "binding": "global",
+      "description": "Sign in to Shop Keeper",
+      "entitlement": "app",
+      "grant_only": false,
+      "risk": "standard"
     },
     "app.signal.access": {
-      "binding": "global",
-      "entitlement": "app",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to Grenada Signal"
+      "binding": "global",
+      "description": "Sign in to Grenada Signal",
+      "entitlement": "app",
+      "grant_only": false,
+      "risk": "standard"
     },
     "app.ticketing.access": {
-      "binding": "global",
-      "entitlement": "app",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to Printix"
+      "binding": "global",
+      "description": "Sign in to Printix",
+      "entitlement": "app",
+      "grant_only": false,
+      "risk": "standard"
     },
     "app.weather.access": {
+      "audit_reads": false,
       "binding": "global",
+      "description": "Sign in to the Grenada Meteorological Service website",
       "entitlement": "app",
+      "grant_only": false,
+      "risk": "standard"
+    },
+    "app_waitlists.app_open.send": {
+      "audit_reads": false,
+      "binding": "global",
+      "description": "Send the now-open mail to a launched app's notify list",
+      "entitlement": "app_waitlists",
+      "grant_only": false,
+      "risk": "elevated"
+    },
+    "attendance.punches.approve": {
+      "binding": "global",
+      "entitlement": "attendance",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to the Grenada Meteorological Service website"
+      "description": "Approve a pending phone clock punch (split from timesheet.approve, #3424)"
     },
-    "app_waitlists.app_open.send": {
+    "attendance.punches.reject": {
       "binding": "global",
-      "entitlement": "app_waitlists",
-      "risk": "elevated",
+      "entitlement": "attendance",
+      "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Send the now-open mail to a launched app's notify list"
+      "description": "Reject a pending phone clock punch (split from timesheet.approve, #3424)"
     },
     "attendance.sites.manage": {
       "binding": "global",
@@ -153,2748 +169,2828 @@
       "description": "Map terminal device users, import and reprocess terminal punches (needs roster.manage too)"
     },
     "audit.entries.read": {
-      "binding": "global",
-      "entitlement": "audit",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read the global audit log for the admin audit screen; sensitive values stay masked unless audit.view_sensitive is held"
+      "binding": "global",
+      "description": "Read the global audit log for the admin audit screen; sensitive values stay masked unless audit.view_sensitive is held",
+      "entitlement": "audit",
+      "grant_only": false,
+      "risk": "standard"
     },
     "audit.view_sensitive": {
-      "binding": "global",
-      "entitlement": "audit",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "See the values of sensitive fields (medical, address, contact) in change history"
+      "binding": "global",
+      "description": "See the values of sensitive fields (medical, address, contact) in change history",
+      "entitlement": "audit",
+      "grant_only": false,
+      "risk": "standard"
     },
     "auth.access_reviews.decide": {
-      "binding": "global",
-      "entitlement": "auth",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Retain or revoke a staff role assignment in an access review (needs two-step sign-in; revoking also needs a fresh step-up)"
+      "binding": "global",
+      "description": "Retain or revoke a staff role assignment in an access review (needs two-step sign-in; revoking also needs a fresh step-up)",
+      "entitlement": "auth",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "auth.permissions.create": {
-      "binding": "global",
-      "entitlement": "auth",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Define a new permission key in the admin console (needs two-step sign-in and a fresh step-up)"
+      "binding": "global",
+      "description": "Define a new permission key in the admin console (needs two-step sign-in and a fresh step-up)",
+      "entitlement": "auth",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "auth.roles.create": {
-      "binding": "global",
-      "entitlement": "auth",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create a role definition in the admin console (needs two-step sign-in and a fresh step-up)"
+      "binding": "global",
+      "description": "Create a role definition in the admin console (needs two-step sign-in and a fresh step-up)",
+      "entitlement": "auth",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "auth.roles.delete": {
-      "binding": "global",
-      "entitlement": "auth",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Delete an unused role definition in the admin console (needs two-step sign-in and a fresh step-up)"
+      "binding": "global",
+      "description": "Delete an unused role definition in the admin console (needs two-step sign-in and a fresh step-up)",
+      "entitlement": "auth",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "auth.roles.read": {
-      "binding": "global",
-      "entitlement": "auth",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "List the roles you may assign in the organisation you administer (never roles above your own access)"
+      "binding": "global",
+      "description": "List the roles you may assign in the organisation you administer (never roles above your own access)",
+      "entitlement": "auth",
+      "grant_only": false,
+      "risk": "standard"
     },
     "auth.roles.update": {
-      "binding": "global",
-      "entitlement": "auth",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Rename or re-describe a role definition in the admin console (needs two-step sign-in and a fresh step-up)"
+      "binding": "global",
+      "description": "Rename or re-describe a role definition in the admin console (needs two-step sign-in and a fresh step-up)",
+      "entitlement": "auth",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "aviationmet.briefings.read": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: read the aviation briefing record"
+      "binding": "organisation",
+      "description": "Aviation met: read the aviation briefing record",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.briefings.write": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: record an aviation briefing"
+      "binding": "organisation",
+      "description": "Aviation met: record an aviation briefing",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.sigmet_log.read": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: read the SIGMET coordination log"
+      "binding": "organisation",
+      "description": "Aviation met: read the SIGMET coordination log",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.sigmet_log.write": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: log a SIGMET coordination step"
+      "binding": "organisation",
+      "description": "Aviation met: log a SIGMET coordination step",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.tafs.amend": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: start an amendment (AMD) of an issued TAF"
+      "binding": "organisation",
+      "description": "Aviation met: start an amendment (AMD) of an issued TAF",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.tafs.cancel": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: cancel (CNL) an issued TAF"
+      "binding": "organisation",
+      "description": "Aviation met: cancel (CNL) an issued TAF",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.tafs.check": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: check another person's draft TAF (second-person check)"
+      "binding": "organisation",
+      "description": "Aviation met: check another person's draft TAF (second-person check)",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.tafs.issue": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: issue checked TAFs"
+      "binding": "organisation",
+      "description": "Aviation met: issue checked TAFs",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.tafs.read": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: read TAFs and their archive"
+      "binding": "organisation",
+      "description": "Aviation met: read TAFs and their archive",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.tafs.write": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: draft, edit and discard TAFs"
+      "binding": "organisation",
+      "description": "Aviation met: draft, edit and discard TAFs",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.team.manage": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Give organisation members aviation met roles you hold yourself"
+      "binding": "organisation",
+      "description": "Give organisation members aviation met roles you hold yourself",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.warnings.amend": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: start an amendment of an issued warning (a new draft that supersedes it)"
+      "binding": "organisation",
+      "description": "Aviation met: start an amendment of an issued warning (a new draft that supersedes it)",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.warnings.cancel": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: cancel issued warnings"
+      "binding": "organisation",
+      "description": "Aviation met: cancel issued warnings",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.warnings.check": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: check another person's draft warning (second-person check)"
+      "binding": "organisation",
+      "description": "Aviation met: check another person's draft warning (second-person check)",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.warnings.issue": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: issue checked warnings"
+      "binding": "organisation",
+      "description": "Aviation met: issue checked warnings",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.warnings.read": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: read aerodrome and wind-shear warnings and their transmission log"
+      "binding": "organisation",
+      "description": "Aviation met: read aerodrome and wind-shear warnings and their transmission log",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "aviationmet.warnings.write": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: draft and edit warnings"
+      "binding": "organisation",
+      "description": "Aviation met: draft and edit warnings",
+      "entitlement": "aviationmet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "billing.invoice.read": {
-      "binding": "global",
-      "entitlement": "billing",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read Barrels invoices and receivables in the admin console"
+      "binding": "global",
+      "description": "Read Barrels invoices and receivables in the admin console",
+      "entitlement": "billing",
+      "grant_only": false,
+      "risk": "standard"
     },
     "billing.manage": {
-      "binding": "global",
-      "entitlement": "billing",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Manage Barrels invoicing: customers, invoices, manual payments and receivables"
+      "binding": "global",
+      "description": "Manage Barrels invoicing: customers, invoices, manual payments and receivables",
+      "entitlement": "billing",
+      "grant_only": false,
+      "risk": "standard"
     },
     "billing.subscriptions.manage": {
-      "binding": "global",
-      "entitlement": "billing",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Start Barrels app subscription checkouts and see subscription status for an organisation (ADR-0065)"
+      "binding": "global",
+      "description": "Start Barrels app subscription checkouts and see subscription status for an organisation (ADR-0065)",
+      "entitlement": "billing",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.agenda.read": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read the agenda and bookings"
+      "binding": "organisation",
+      "description": "Read the agenda and bookings",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.bookings.cancel": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Cancel a booking"
+      "binding": "organisation",
+      "description": "Cancel a booking",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.bookings.complete": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Mark a booking as completed"
+      "binding": "organisation",
+      "description": "Mark a booking as completed",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.bookings.confirm": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Confirm a pending booking"
+      "binding": "organisation",
+      "description": "Confirm a pending booking",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.bookings.create": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create a booking for a customer in the studio"
+      "binding": "organisation",
+      "description": "Create a booking for a customer in the studio",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.bookings.decline": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Decline a pending booking"
+      "binding": "organisation",
+      "description": "Decline a pending booking",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.bookings.manage": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Confirm, move, cancel and complete bookings"
+      "binding": "organisation",
+      "description": "Confirm, move, cancel and complete bookings",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.bookings.no_show": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Mark a booking as a no-show"
+      "binding": "organisation",
+      "description": "Mark a booking as a no-show",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.bookings.reschedule": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Move a booking to another time"
+      "binding": "organisation",
+      "description": "Move a booking to another time",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.calendar.read": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "See whether the studio calendar feed is on"
+      "binding": "organisation",
+      "description": "See whether the studio calendar feed is on",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.calendar_feed.create": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Turn on the studio calendar feed"
+      "binding": "organisation",
+      "description": "Turn on the studio calendar feed",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.calendar_feed.rotate": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Rotate the studio calendar feed address"
+      "binding": "organisation",
+      "description": "Rotate the studio calendar feed address",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.closures.create": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Close the studio on a date"
+      "binding": "organisation",
+      "description": "Close the studio on a date",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.closures.delete": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Reopen the studio on a closed date"
+      "binding": "organisation",
+      "description": "Reopen the studio on a closed date",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.deposits.manage": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Record a deposit paid to the business as received, and undo it"
+      "binding": "organisation",
+      "description": "Record a deposit paid to the business as received, and undo it",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.exceptions.create": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Add a day off or special hours for a provider"
+      "binding": "organisation",
+      "description": "Add a day off or special hours for a provider",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.exceptions.delete": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Remove a provider's day off or special hours"
+      "binding": "organisation",
+      "description": "Remove a provider's day off or special hours",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.external_calendars.create": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Connect an external calendar"
+      "binding": "organisation",
+      "description": "Connect an external calendar",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.external_calendars.delete": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Disconnect an external calendar"
+      "binding": "organisation",
+      "description": "Disconnect an external calendar",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.external_calendars.refresh": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Refresh a connected external calendar now"
+      "binding": "organisation",
+      "description": "Refresh a connected external calendar now",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.external_calendars.update": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Edit a connected external calendar"
+      "binding": "organisation",
+      "description": "Edit a connected external calendar",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.gallery.add": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Add a photo to the studio gallery"
+      "binding": "organisation",
+      "description": "Add a photo to the studio gallery",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.gallery.remove": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Remove a photo from the studio gallery"
+      "binding": "organisation",
+      "description": "Remove a photo from the studio gallery",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.gallery.reorder": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Reorder the studio gallery"
+      "binding": "organisation",
+      "description": "Reorder the studio gallery",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.hours.replace": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Replace a provider's weekly working hours"
+      "binding": "organisation",
+      "description": "Replace a provider's weekly working hours",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.listing.approve": {
-      "binding": "global",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Approve or withdraw a Barrels Bookings business on the public home page listing"
+      "binding": "global",
+      "description": "Approve or withdraw a Barrels Bookings business on the public home page listing",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.notes.read": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read the private notes about a customer and their history"
+      "binding": "organisation",
+      "description": "Read the private notes about a customer and their history",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.notes.write": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Write the private notes about a customer"
+      "binding": "organisation",
+      "description": "Write the private notes about a customer",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.payment_settings.update": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Change how the studio takes money and where links and alerts go: deposit rules and payment link, late fees, currency, cancellation cutoff, confirmation of requests and how long they wait, booking policy, booking address, manage link, alert email, and the online booking switch"
+      "binding": "organisation",
+      "description": "Change how the studio takes money and where links and alerts go: deposit rules and payment link, late fees, currency, cancellation cutoff, confirmation of requests and how long they wait, booking policy, booking address, manage link, alert email, and the online booking switch",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.profile.update": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Edit the studio's public page: name, hours rules, about text and contact details"
+      "binding": "organisation",
+      "description": "Edit the studio's public page: name, hours rules, about text and contact details",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.provider_offers.clear": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Clear a provider's own price and length for a service, so the service price applies again"
+      "binding": "organisation",
+      "description": "Clear a provider's own price and length for a service, so the service price applies again",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.provider_offers.set": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Set which services a provider offers and at what price"
+      "binding": "organisation",
+      "description": "Set which services a provider offers and at what price",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.providers.create": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Add a provider"
+      "binding": "organisation",
+      "description": "Add a provider",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.providers.update": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Edit or retire a provider"
+      "binding": "organisation",
+      "description": "Edit or retire a provider",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.read": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: read Barrels Bookings data"
+      "binding": "organisation",
+      "description": "API key: read Barrels Bookings data",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.services.create": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Add a service, with its price (setting a deposit or new-clients-only also needs payment settings)"
+      "binding": "organisation",
+      "description": "Add a service, with its price (setting a deposit or new-clients-only also needs payment settings)",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.services.update": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Edit, hide or retire a service, including its price (changing its deposit or new-clients-only also needs payment settings)"
+      "binding": "organisation",
+      "description": "Edit, hide or retire a service, including its price (changing its deposit or new-clients-only also needs payment settings)",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.settings.manage": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Change services, staff hours and booking settings"
+      "binding": "organisation",
+      "description": "Change services, staff hours and booking settings",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.team.manage": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Give organisation members Bookings roles you hold yourself"
+      "binding": "organisation",
+      "description": "Give organisation members Bookings roles you hold yourself",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "bookings.write": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: change Barrels Bookings data"
+      "binding": "organisation",
+      "description": "API key: change Barrels Bookings data",
+      "entitlement": "bookings",
+      "grant_only": false,
+      "risk": "standard"
     },
     "calendar.event.create": {
-      "binding": "global",
-      "entitlement": "calendar",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Add an entry to the department calendar (author may edit their own)"
+      "binding": "global",
+      "description": "Add an entry to the department calendar (author may edit their own)",
+      "entitlement": "calendar",
+      "grant_only": false,
+      "risk": "standard"
     },
     "calendar.manage": {
-      "binding": "global",
-      "entitlement": "calendar",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Edit or cancel any department calendar entry, not only your own"
+      "binding": "global",
+      "description": "Edit or cancel any department calendar entry, not only your own",
+      "entitlement": "calendar",
+      "grant_only": false,
+      "risk": "standard"
     },
     "calendar.view": {
-      "binding": "global",
-      "entitlement": "calendar",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "View the department calendar"
+      "binding": "global",
+      "description": "View the department calendar",
+      "entitlement": "calendar",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cap.alert.approve": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Approve CAP alerts"
+      "binding": "global",
+      "description": "Approve CAP alerts",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "cap.alert.cancel": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Cancel a published CAP alert (withdraw a false or superseded warning)"
+      "binding": "global",
+      "description": "Cancel a published CAP alert (withdraw a false or superseded warning)",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "cap.alert.create": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create CAP alerts"
+      "binding": "global",
+      "description": "Create CAP alerts",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cap.alert.edit": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Edit CAP alerts"
+      "binding": "global",
+      "description": "Edit CAP alerts",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cap.alert.escalate": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Raise a saved GMS alert revision to a CAP warning draft"
+      "binding": "global",
+      "description": "Raise a saved GMS alert revision to a CAP warning draft",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cap.alert.expire": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Expire a published CAP alert by hand before its expiry time"
+      "binding": "global",
+      "description": "Expire a published CAP alert by hand before its expiry time",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "cap.alert.import": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Import a CAP alert from XML or a URL"
+      "binding": "global",
+      "description": "Import a CAP alert from XML or a URL",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cap.alert.publish": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Publish CAP alerts"
+      "binding": "global",
+      "description": "Publish CAP alerts",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "cap.alert.publish_emergency": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Emergency-publish CAP alerts without approval (duty supervisor; audited)"
+      "binding": "global",
+      "description": "Emergency-publish CAP alerts without approval (duty supervisor; audited)",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "cap.alert.read": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read CAP alerts"
+      "binding": "global",
+      "description": "Read CAP alerts",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cap.alert.review": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Record a review of a CAP alert (split from cap.alert.approve, #3424)"
+      "binding": "global",
+      "description": "Record a review of a CAP alert (split from cap.alert.approve, #3424)",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "cap.alert.submit": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Submit CAP alerts for approval"
+      "binding": "global",
+      "description": "Submit CAP alerts for approval",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cap.areas.manage": {
+      "audit_reads": false,
+      "binding": "global",
+      "description": "Manage the saved CAP predefined areas",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
+    },
+    "cap.delivery.retry": {
       "binding": "global",
       "entitlement": "cap",
-      "risk": "standard",
+      "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Manage the saved CAP predefined areas"
+      "description": "Retry a failed delivery channel of a published CAP warning (#907)"
     },
     "cap.dissemination.record": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Record a channel a CAP warning was disseminated on (#4104)"
+      "binding": "global",
+      "description": "Record a channel a CAP warning was disseminated on (#4104)",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cap.feed.delete": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Delete an external CAP feed source"
+      "binding": "global",
+      "description": "Delete an external CAP feed source",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cap.feed.manage": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Manage external CAP feed sources"
+      "binding": "global",
+      "description": "Manage external CAP feed sources",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cap.integrations.manage": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Manage CAP integrations"
+      "binding": "global",
+      "description": "Manage CAP integrations",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cap.integrations.read": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read the CAP integrations status page"
+      "binding": "global",
+      "description": "Read the CAP integrations status page",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cap.library.manage": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval needs a different reviewer holding cap.library.manage and cap.alert.approve"
+      "binding": "global",
+      "description": "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval needs a different reviewer holding cap.library.manage and cap.alert.approve",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "cap.postevent.record": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Add a post-event review note to a closed CAP warning (#4104)"
+      "binding": "global",
+      "description": "Add a post-event review note to a closed CAP warning (#4104)",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cap.settings.manage": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Manage CAP settings"
+      "binding": "global",
+      "description": "Manage CAP settings",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cap.webhooks.manage": {
-      "binding": "global",
-      "entitlement": "cap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Register, change and disable CAP webhooks"
+      "binding": "global",
+      "description": "Register, change and disable CAP webhooks",
+      "entitlement": "cap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.article.create": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create CMS articles"
+      "binding": "global",
+      "description": "Create CMS articles",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.article.edit.all": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Edit all CMS articles"
+      "binding": "global",
+      "description": "Edit all CMS articles",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.article.edit.own": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Edit own CMS article drafts"
+      "binding": "global",
+      "description": "Edit own CMS article drafts",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.article.manage": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Manage CMS editorial settings"
+      "binding": "global",
+      "description": "Manage CMS editorial settings",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.article.social.manage": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Manage CMS social publishing"
+      "binding": "global",
+      "description": "Manage CMS social publishing",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.article.submit": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Submit CMS articles for review"
+      "binding": "global",
+      "description": "Submit CMS articles for review",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.article.unpublish": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Unpublish CMS articles"
+      "binding": "global",
+      "description": "Unpublish CMS articles",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.homepage.manage": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Choose featured and hidden homepage sections"
+      "binding": "global",
+      "description": "Choose featured and hidden homepage sections",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.publish.desk-updates": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Publish From the Desk updates"
+      "binding": "global",
+      "description": "Publish From the Desk updates",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.publish.discover": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Publish Sky, history and a little fun entries"
+      "binding": "global",
+      "description": "Publish Sky, history and a little fun entries",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.publish.live-posts": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Publish Weather now live posts"
+      "binding": "global",
+      "description": "Publish Weather now live posts",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.publish.questions": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Publish Questions about the weather"
+      "binding": "global",
+      "description": "Publish Questions about the weather",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.publish.report-notes": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Publish Latest reports write-ups"
+      "binding": "global",
+      "description": "Publish Latest reports write-ups",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.publish.stories": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Publish Stories"
+      "binding": "global",
+      "description": "Publish Stories",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "cms.weather-now.note": {
-      "binding": "global",
-      "entitlement": "cms",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Post the Weather now forecaster's note (published immediately)"
+      "binding": "global",
+      "description": "Post the Weather now forecaster's note (published immediately)",
+      "entitlement": "cms",
+      "grant_only": false,
+      "risk": "standard"
     },
     "commerce.catalogue.manage": {
-      "binding": "organisation",
-      "entitlement": "commerce",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create products and set their prices for the organisation (organisation-bound, ADR-0063)"
+      "binding": "organisation",
+      "description": "Create products and set their prices for the organisation (organisation-bound, ADR-0063)",
+      "entitlement": "commerce",
+      "grant_only": false,
+      "risk": "standard"
     },
     "commerce.catalogue.read": {
-      "binding": "organisation",
-      "entitlement": "commerce",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read the organisation's products, prices and units without selling (organisation-bound, ADR-0063)"
+      "binding": "organisation",
+      "description": "Read the organisation's products, prices and units without selling (organisation-bound, ADR-0063)",
+      "entitlement": "commerce",
+      "grant_only": false,
+      "risk": "standard"
     },
     "commerce.sales.void": {
-      "binding": "organisation",
-      "entitlement": "commerce",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Void a sale at the till by recording its reversal (organisation-bound, ADR-0063)"
+      "binding": "organisation",
+      "description": "Void a sale at the till by recording its reversal (organisation-bound, ADR-0063)",
+      "entitlement": "commerce",
+      "grant_only": false,
+      "risk": "standard"
     },
     "commerce.sell": {
-      "binding": "organisation",
-      "entitlement": "commerce",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read the organisation's products and prices and record sales at the till (organisation-bound, ADR-0063)"
+      "binding": "organisation",
+      "description": "Read the organisation's products and prices and record sales at the till (organisation-bound, ADR-0063)",
+      "entitlement": "commerce",
+      "grant_only": false,
+      "risk": "standard"
     },
     "commerce.settings.manage": {
-      "binding": "organisation",
-      "entitlement": "commerce",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Change the organisation's commerce settings, such as VAT registration and rate (organisation-bound, ADR-0063)"
+      "binding": "organisation",
+      "description": "Change the organisation's commerce settings, such as VAT registration and rate (organisation-bound, ADR-0063)",
+      "entitlement": "commerce",
+      "grant_only": false,
+      "risk": "standard"
     },
     "commerce.team.manage": {
-      "binding": "organisation",
-      "entitlement": "commerce",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Give organisation members Commerce roles you hold yourself"
+      "binding": "organisation",
+      "description": "Give organisation members Commerce roles you hold yourself",
+      "entitlement": "commerce",
+      "grant_only": false,
+      "risk": "standard"
     },
     "commerce.vans.drive": {
-      "binding": "organisation",
-      "entitlement": "commerce",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Salesbus driver: start and work the runs assigned to you, record stop visits and read that run's summary (organisation-bound, ADR-0063)"
+      "binding": "organisation",
+      "description": "Salesbus driver: start and work the runs assigned to you, record stop visits and read that run's summary (organisation-bound, ADR-0063)",
+      "entitlement": "commerce",
+      "grant_only": false,
+      "risk": "standard"
     },
     "commerce.vans.manage": {
-      "binding": "organisation",
-      "entitlement": "commerce",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Salesbus office: set up van routes and read every run, visit and end-of-day summary of the organisation (organisation-bound, ADR-0063)"
+      "binding": "organisation",
+      "description": "Salesbus office: set up van routes and read every run, visit and end-of-day summary of the organisation (organisation-bound, ADR-0063)",
+      "entitlement": "commerce",
+      "grant_only": false,
+      "risk": "standard"
     },
     "contacts.admin.read": {
-      "binding": "global",
-      "entitlement": "contacts",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "List contacts across all organisations"
+      "binding": "global",
+      "description": "List contacts across all organisations",
+      "entitlement": "contacts",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "contacts.consents.write": {
-      "binding": "organisation",
-      "entitlement": "contacts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Record a contact's consent decision"
+      "binding": "organisation",
+      "description": "Record a contact's consent decision",
+      "entitlement": "contacts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "contacts.contacts.create": {
-      "binding": "organisation",
-      "entitlement": "contacts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Add a contact to the organisation's contact book"
+      "binding": "organisation",
+      "description": "Add a contact to the organisation's contact book",
+      "entitlement": "contacts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "contacts.contacts.erase": {
-      "binding": "organisation",
-      "entitlement": "contacts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Erase a contact's personal data (irreversible)"
+      "binding": "organisation",
+      "description": "Erase a contact's personal data (irreversible)",
+      "entitlement": "contacts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "contacts.contacts.merge": {
-      "binding": "organisation",
-      "entitlement": "contacts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Merge two contact records into one"
+      "binding": "organisation",
+      "description": "Merge two contact records into one",
+      "entitlement": "contacts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "contacts.contacts.update": {
-      "binding": "organisation",
-      "entitlement": "contacts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Edit a contact's name and phone"
+      "binding": "organisation",
+      "description": "Edit a contact's name and phone",
+      "entitlement": "contacts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "contacts.read": {
-      "binding": "organisation",
-      "entitlement": "contacts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: read Barrels Contacts data"
+      "binding": "organisation",
+      "description": "API key: read Barrels Contacts data",
+      "entitlement": "contacts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "contacts.team.manage": {
-      "binding": "organisation",
-      "entitlement": "contacts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Give and remove Contacts roles for other members (needed to grant any contacts key)"
+      "binding": "organisation",
+      "description": "Give and remove Contacts roles for other members (needed to grant any contacts key)",
+      "entitlement": "contacts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "contacts.write": {
-      "binding": "organisation",
-      "entitlement": "contacts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: change Barrels Contacts data"
+      "binding": "organisation",
+      "description": "API key: change Barrels Contacts data",
+      "entitlement": "contacts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.bufr.override": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Let a failed BUFR check of another observer's observation be sent anyway"
+      "binding": "global",
+      "description": "Let a failed BUFR check of another observer's observation be sent anyway",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.days.review": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Mark every observation of a station day as reviewed at once"
+      "binding": "global",
+      "description": "Mark every observation of a station day as reviewed at once",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.missing_hours.read": {
+      "audit_reads": false,
+      "binding": "global",
+      "description": "Read which hours of a station are recorded, sent, late or missing",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
+    },
+    "eregister.missing_hours.recover": {
       "binding": "global",
       "entitlement": "eregister",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Read which hours of a station are recorded, sent, late or missing"
+      "description": "Check a missing hour of a station and queue its accepted SYNOP for WIS2"
     },
     "eregister.observations.accept": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Accept a register observation (acceptance sends it to WIS2 and email)"
+      "binding": "global",
+      "description": "Accept a register observation (acceptance sends it to WIS2 and email)",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.observations.correct": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Save a correction that supersedes a register observation"
+      "binding": "global",
+      "description": "Save a correction that supersedes a register observation",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.observations.email": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Email a register observation by hand"
+      "binding": "global",
+      "description": "Email a register observation by hand",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.observations.export": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Download register observations as CSV or JSON for a date range (no observer initials)"
+      "binding": "global",
+      "description": "Download register observations as CSV or JSON for a date range (no observer initials)",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.observations.publish": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Queue a register observation for WIS2 by hand"
+      "binding": "global",
+      "description": "Queue a register observation for WIS2 by hand",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.observations.reject": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Reject a register observation"
+      "binding": "global",
+      "description": "Reject a register observation",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.observations.reopen": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Reopen an accepted or rejected register observation"
+      "binding": "global",
+      "description": "Reopen an accepted or rejected register observation",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.observations.review": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Record a review of another observer's register observation"
+      "binding": "global",
+      "description": "Record a review of another observer's register observation",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.observe": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Record register observations and read the register (the observer)"
+      "binding": "global",
+      "description": "Record register observations and read the register (the observer)",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.qc": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read the register and review a whole day at once (QC)"
+      "binding": "global",
+      "description": "Read the register and review a whole day at once (QC)",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.qc_limits.read": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read the automatic value-check limits and the values they flagged"
+      "binding": "global",
+      "description": "Read the automatic value-check limits and the values they flagged",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.qc_limits.set": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Set the automatic value-check limits per element and station"
+      "binding": "global",
+      "description": "Set the automatic value-check limits per element and station",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.qms.read": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read the GMS quality targets measured from the register (QMS metrics)"
+      "binding": "global",
+      "description": "Read the GMS quality targets measured from the register (QMS metrics)",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.send": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read the register and its send history (hand sends need the email and publish keys)"
+      "binding": "global",
+      "description": "Read the register and its send history (hand sends need the email and publish keys)",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "eregister.stations.manage": {
-      "binding": "global",
-      "entitlement": "eregister",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Add and edit register stations and change their pressure settings"
+      "binding": "global",
+      "description": "Add and edit register stations and change their pressure settings",
+      "entitlement": "eregister",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.door.scan": {
-      "binding": "organisation",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Admit tickets at the door and see the door manifest"
+      "binding": "organisation",
+      "description": "Admit tickets at the door and see the door manifest",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.listings.cancel": {
-      "binding": "organisation",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Cancel the organisation's events"
+      "binding": "organisation",
+      "description": "Cancel the organisation's events",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.listings.cancel_refund": {
-      "binding": "organisation",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Cancel an event that has paid sales, which refunds its buyers (also needs events.listings.cancel)"
+      "binding": "organisation",
+      "description": "Cancel an event that has paid sales, which refunds its buyers (also needs events.listings.cancel)",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.listings.manage": {
-      "binding": "organisation",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create, edit, publish and postpone the organisation's events. No route checks it now; it stays in the events-manager bundle (cancelling is events.listings.cancel)"
+      "binding": "organisation",
+      "description": "Create, edit, publish and postpone the organisation's events. No route checks it now; it stays in the events-manager bundle (cancelling is events.listings.cancel)",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.member.write": {
-      "binding": "global",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "RSVP, save, follow, join groups, connect and message on Barrels Events"
+      "binding": "global",
+      "description": "RSVP, save, follow, join groups, connect and message on Barrels Events",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.moderate": {
-      "binding": "global",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Review reports and resident event suggestions"
+      "binding": "global",
+      "description": "Review reports and resident event suggestions",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.ops.cancel": {
-      "binding": "global",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Staff: cancel orders for any organiser's event; a cancel that refunds money also needs events.ops.refunds (needs two-step sign-in)"
+      "binding": "global",
+      "description": "Staff: cancel orders for any organiser's event; a cancel that refunds money also needs events.ops.refunds (needs two-step sign-in)",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.ops.door": {
-      "binding": "global",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Staff: admit tickets and see the door list for any organiser's event"
+      "binding": "global",
+      "description": "Staff: admit tickets and see the door list for any organiser's event",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.ops.listings": {
-      "binding": "global",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Staff: cancel any organiser's event (needs two-step sign-in)"
+      "binding": "global",
+      "description": "Staff: cancel any organiser's event (needs two-step sign-in)",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.ops.refunds": {
-      "binding": "global",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Staff: refund orders for any organiser's event, including the refund of an order cancel (with events.ops.cancel) or of an event cancel with paid online sales (with events.ops.listings) (needs two-step sign-in)"
+      "binding": "global",
+      "description": "Staff: refund orders for any organiser's event, including the refund of an order cancel (with events.ops.cancel) or of an event cancel with paid online sales (with events.ops.listings) (needs two-step sign-in)",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.ops.settlement": {
-      "binding": "global",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Staff: read orders and settlement for any organiser's event (needs two-step sign-in)"
+      "binding": "global",
+      "description": "Staff: read orders and settlement for any organiser's event (needs two-step sign-in)",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.ops.till": {
-      "binding": "global",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Staff: take payments at the till for any organiser's event (needs two-step sign-in)"
+      "binding": "global",
+      "description": "Staff: take payments at the till for any organiser's event (needs two-step sign-in)",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.orders.cancel": {
-      "binding": "organisation",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Cancel the organisation's ticket orders; a cancel that refunds money also needs events.refunds.issue"
+      "binding": "organisation",
+      "description": "Cancel the organisation's ticket orders; a cancel that refunds money also needs events.refunds.issue",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.organiser.manage": {
-      "binding": "global",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create and manage events as an organiser"
+      "binding": "global",
+      "description": "Create and manage events as an organiser",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.organisers.approve": {
-      "binding": "global",
-      "entitlement": "events",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Approve an organiser so they can publish events"
+      "binding": "global",
+      "description": "Approve an organiser so they can publish events",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "events.refunds.issue": {
-      "binding": "organisation",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Record manual refunds of outlet tickets and refund online orders, including the refund of an order cancel (cancelling an order is events.orders.cancel)"
+      "binding": "organisation",
+      "description": "Record manual refunds of outlet tickets and refund online orders, including the refund of an order cancel (cancelling an order is events.orders.cancel)",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.scans.audit": {
-      "binding": "organisation",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Download the scan log of the organisation's events (who was admitted, when, by which Scan job)"
+      "binding": "organisation",
+      "description": "Download the scan log of the organisation's events (who was admitted, when, by which Scan job)",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.settlement.view": {
-      "binding": "organisation",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "View event settlement and download the settlement CSV"
+      "binding": "organisation",
+      "description": "View event settlement and download the settlement CSV",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.team.manage": {
-      "binding": "organisation",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Give organisation members Events roles you hold yourself"
+      "binding": "organisation",
+      "description": "Give organisation members Events roles you hold yourself",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "events.tickets.sell": {
-      "binding": "organisation",
-      "entitlement": "events",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Sell tickets for cash at the outlet and run your own till"
+      "binding": "organisation",
+      "description": "Sell tickets for cash at the outlet and run your own till",
+      "entitlement": "events",
+      "grant_only": false,
+      "risk": "standard"
     },
     "feature_flags.flags.delete": {
-      "binding": "global",
-      "entitlement": "feature_flags",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Delete a feature flag"
+      "binding": "global",
+      "description": "Delete a feature flag",
+      "entitlement": "feature_flags",
+      "grant_only": false,
+      "risk": "standard"
     },
     "feature_flags.flags.read": {
-      "binding": "global",
-      "entitlement": "feature_flags",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "List feature flags, see their audience rules, stale list and change history"
+      "binding": "global",
+      "description": "List feature flags, see their audience rules, stale list and change history",
+      "entitlement": "feature_flags",
+      "grant_only": false,
+      "risk": "standard"
     },
     "feature_flags.flags.write": {
-      "binding": "global",
-      "entitlement": "feature_flags",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create feature flags and change their audience, switch and metadata"
+      "binding": "global",
+      "description": "Create feature flags and change their audience, switch and metadata",
+      "entitlement": "feature_flags",
+      "grant_only": false,
+      "risk": "standard"
     },
     "feature_flags.manage": {
-      "binding": "global",
-      "entitlement": "feature_flags",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Umbrella key kept for existing roles; the routes check read, write and delete"
+      "binding": "global",
+      "description": "Umbrella key kept for existing roles; the routes check read, write and delete",
+      "entitlement": "feature_flags",
+      "grant_only": false,
+      "risk": "standard"
     },
     "gaa-admin.forecast-verification.read": {
-      "binding": "organisation",
-      "entitlement": "gaa-admin",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Forecast verification: read the daily scores and summary of published forecasts against approved MBIA observations"
+      "binding": "organisation",
+      "description": "Forecast verification: read the daily scores and summary of published forecasts against approved MBIA observations",
+      "entitlement": "gaa-admin",
+      "grant_only": false,
+      "risk": "standard"
     },
     "gmsdash.access.review": {
-      "binding": "global",
-      "entitlement": "gmsdash",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Review and decide GMS Pro organisation access requests"
+      "binding": "global",
+      "description": "Review and decide GMS Pro organisation access requests",
+      "entitlement": "gmsdash",
+      "grant_only": false,
+      "risk": "standard"
     },
     "gmsdash.guidance.view": {
-      "binding": "global",
-      "entitlement": "gmsdash",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read raw model guidance meteograms without an organisation entitlement"
+      "binding": "global",
+      "description": "Read raw model guidance meteograms without an organisation entitlement",
+      "entitlement": "gmsdash",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.approval_policy.weaken": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Let people approve their own requests, or let one person approve at several stages, in the organisation you administer (also needs a fresh two-step check)"
+      "binding": "global",
+      "description": "Let people approve their own requests, or let one person approve at several stages, in the organisation you administer (also needs a fresh two-step check)",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.catalogue.apply": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Import the missing GMS reference data (grades, approval policies, workflow templates) for a department"
+      "binding": "global",
+      "description": "Import the missing GMS reference data (grades, approval policies, workflow templates) for a department",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.departments.manage": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "privileged",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create and rename departments in the organisation you administer"
+      "binding": "global",
+      "description": "Create and rename departments in the organisation you administer",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "privileged"
     },
     "hr.document.create": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Upload employee documents"
+      "binding": "global",
+      "description": "Upload employee documents",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.document.manage": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Correct or archive any employee document"
+      "binding": "global",
+      "description": "Correct or archive any employee document",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.document.read.department": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read employee documents across a department"
+      "binding": "global",
+      "description": "Read employee documents across a department",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.document.read.restricted": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read restricted employee documents (medical, disciplinary, appraisal)"
+      "binding": "global",
+      "description": "Read restricted employee documents (medical, disciplinary, appraisal)",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.employment.end": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "End or pause employment: set, move or clear an end date, or change the status (needs hr.employment.manage too)"
+      "binding": "global",
+      "description": "End or pause employment: set, move or clear an end date, or change the status (needs hr.employment.manage too)",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.employment.grade": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Change a staff member's grade within their department in the organisation you administer (a move to another department needs hr.employment.transfer)"
+      "binding": "global",
+      "description": "Change a staff member's grade within their department in the organisation you administer (a move to another department needs hr.employment.transfer)",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.employment.manage": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Manage employment records"
+      "binding": "global",
+      "description": "Manage employment records",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.employment.transfer": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Move a person to another department (ends their roles there; needs hr.employment.manage too)"
+      "binding": "global",
+      "description": "Move a person to another department (ends their roles there; needs hr.employment.manage too)",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.organisations.create": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Register an employer organisation in HR"
+      "binding": "global",
+      "description": "Register an employer organisation in HR",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "hr.payroll.approve": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Approve or return pay periods prepared by someone else; needs two-step verification"
+      "binding": "global",
+      "description": "Approve or return pay periods prepared by someone else; needs two-step verification",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.payroll.export": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Export approved payroll inputs as CSV; needs two-step verification"
+      "binding": "global",
+      "description": "Export approved payroll inputs as CSV; needs two-step verification",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.payroll.prepare": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Prepare pay periods: compute quantities, add manual lines, submit (organisation-wide)"
+      "binding": "global",
+      "description": "Prepare pay periods: compute quantities, add manual lines, submit (organisation-wide)",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.payroll.rates.manage": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Set dated pay rates and basic pay (organisation-wide); needs two-step verification"
+      "binding": "global",
+      "description": "Set dated pay rates and basic pay (organisation-wide); needs two-step verification",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.payroll.read.amounts": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "See pay amounts, rates and basic pay (organisation-wide only)"
+      "binding": "global",
+      "description": "See pay amounts, rates and basic pay (organisation-wide only)",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.payroll.read.department": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read payroll input quantities for employees in assigned departments"
+      "binding": "global",
+      "description": "Read payroll input quantities for employees in assigned departments",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.payroll.read.self": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "See and confirm your own payroll records and issued payslips"
+      "binding": "global",
+      "description": "See and confirm your own payroll records and issued payslips",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.payroll.tables.confirm": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Confirm tax, social insurance and deduction tables someone else created; needs two-step verification"
+      "binding": "global",
+      "description": "Confirm tax, social insurance and deduction tables someone else created; needs two-step verification",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.setup.manage": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Set up HR for the organisation you administer: staff onboarding, grades, approval policies, leave balances and the GMS catalogue"
+      "binding": "global",
+      "description": "Set up HR for the organisation you administer: staff onboarding, grades, approval policies, leave balances and the GMS catalogue",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.staff.approve_registration": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Approve a verified staff registration in the organisation you administer (also needed to add a staff member in one step)"
+      "binding": "global",
+      "description": "Approve a verified staff registration in the organisation you administer (also needed to add a staff member in one step)",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.staff.offboard": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Offboard a staff member in the organisation you administer: invalidate the credential and revoke access"
+      "binding": "global",
+      "description": "Offboard a staff member in the organisation you administer: invalidate the credential and revoke access",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.staff.read": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": true,
-      "description": "View the staff list and staff records of the organisation you administer (names, work email, employee number, department, grade, supervisor, service and probation dates, account status flags)"
+      "binding": "global",
+      "description": "View the staff list and staff records of the organisation you administer (names, work email, employee number, department, grade, supervisor, service and probation dates, account status flags)",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.training.manage": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Record and archive employee training history"
+      "binding": "global",
+      "description": "Record and archive employee training history",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "hr.training.read.department": {
-      "binding": "global",
-      "entitlement": "hr",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read training history within assigned departments"
+      "binding": "global",
+      "description": "Read training history within assigned departments",
+      "entitlement": "hr",
+      "grant_only": false,
+      "risk": "standard"
     },
     "incidents.incidents.close": {
-      "binding": "organisation",
-      "entitlement": "incidents",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Incidents: close incidents"
+      "binding": "organisation",
+      "description": "Incidents: close incidents",
+      "entitlement": "incidents",
+      "grant_only": false,
+      "risk": "standard"
     },
     "incidents.incidents.manage": {
-      "binding": "organisation",
-      "entitlement": "incidents",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Incidents: the former combined close and reopen key; no route checks it now, bundles still hold it"
+      "binding": "organisation",
+      "description": "Incidents: the former combined close and reopen key; no route checks it now, bundles still hold it",
+      "entitlement": "incidents",
+      "grant_only": false,
+      "risk": "standard"
     },
     "incidents.incidents.private": {
-      "binding": "organisation",
-      "entitlement": "incidents",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Incidents: see and write private notes"
+      "binding": "organisation",
+      "description": "Incidents: see and write private notes",
+      "entitlement": "incidents",
+      "grant_only": false,
+      "risk": "standard"
     },
     "incidents.incidents.read": {
-      "binding": "organisation",
-      "entitlement": "incidents",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Incidents: read incidents, categories and checklists (not private notes)"
+      "binding": "organisation",
+      "description": "Incidents: read incidents, categories and checklists (not private notes)",
+      "entitlement": "incidents",
+      "grant_only": false,
+      "risk": "standard"
     },
     "incidents.incidents.reopen": {
-      "binding": "organisation",
-      "entitlement": "incidents",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Incidents: reopen closed incidents"
+      "binding": "organisation",
+      "description": "Incidents: reopen closed incidents",
+      "entitlement": "incidents",
+      "grant_only": false,
+      "risk": "standard"
     },
     "incidents.incidents.write": {
-      "binding": "organisation",
-      "entitlement": "incidents",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Incidents: report, edit and open incidents, record actions and notes, tick checklists"
+      "binding": "organisation",
+      "description": "Incidents: report, edit and open incidents, record actions and notes, tick checklists",
+      "entitlement": "incidents",
+      "grant_only": false,
+      "risk": "standard"
     },
     "incidents.read": {
-      "binding": "organisation",
-      "entitlement": "incidents",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: read Barrels Incidents data"
+      "binding": "organisation",
+      "description": "API key: read Barrels Incidents data",
+      "entitlement": "incidents",
+      "grant_only": false,
+      "risk": "standard"
     },
     "incidents.settings.manage": {
-      "binding": "organisation",
-      "entitlement": "incidents",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Incidents: set up categories, their managers and checklists"
+      "binding": "organisation",
+      "description": "Incidents: set up categories, their managers and checklists",
+      "entitlement": "incidents",
+      "grant_only": false,
+      "risk": "standard"
     },
     "incidents.team.manage": {
-      "binding": "organisation",
-      "entitlement": "incidents",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Give organisation members incidents roles you hold yourself"
+      "binding": "organisation",
+      "description": "Give organisation members incidents roles you hold yourself",
+      "entitlement": "incidents",
+      "grant_only": false,
+      "risk": "standard"
     },
     "incidents.write": {
-      "binding": "organisation",
-      "entitlement": "incidents",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: change Barrels Incidents data"
+      "binding": "organisation",
+      "description": "API key: change Barrels Incidents data",
+      "entitlement": "incidents",
+      "grant_only": false,
+      "risk": "standard"
     },
     "janitorial.catalogue.manage": {
-      "binding": "global",
-      "entitlement": "janitorial",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Edit cleaning buildings, sections, areas and tasks"
+      "binding": "global",
+      "description": "Edit cleaning buildings, sections, areas and tasks",
+      "entitlement": "janitorial",
+      "grant_only": false,
+      "risk": "standard"
     },
     "janitorial.photos.read": {
-      "binding": "organisation",
-      "entitlement": "janitorial",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Janitor: read the photo proof the organisation's cleaners upload"
+      "binding": "organisation",
+      "description": "Janitor: read the photo proof the organisation's cleaners upload",
+      "entitlement": "janitorial",
+      "grant_only": false,
+      "risk": "standard"
     },
     "janitorial.read": {
-      "binding": "organisation",
-      "entitlement": "janitorial",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: read Barrels Janitor data"
+      "binding": "organisation",
+      "description": "API key: read Barrels Janitor data",
+      "entitlement": "janitorial",
+      "grant_only": false,
+      "risk": "standard"
     },
     "janitorial.scope.manage": {
-      "binding": "global",
-      "entitlement": "janitorial",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Grant buildings to supervisors; act on every building; link contractors to organisations and set a site's client organisation and contractor links"
+      "binding": "global",
+      "description": "Grant buildings to supervisors; act on every building; link contractors to organisations and set a site's client organisation and contractor links",
+      "entitlement": "janitorial",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "janitorial.shifts.manage": {
-      "binding": "global",
-      "entitlement": "janitorial",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Manage shift patterns, zones and staff rosters"
+      "binding": "global",
+      "description": "Manage shift patterns, zones and staff rosters",
+      "entitlement": "janitorial",
+      "grant_only": false,
+      "risk": "standard"
     },
     "janitorial.staff.manage": {
-      "binding": "global",
-      "entitlement": "janitorial",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Manage the cleaning contractor and staff list"
+      "binding": "global",
+      "description": "Manage the cleaning contractor and staff list",
+      "entitlement": "janitorial",
+      "grant_only": false,
+      "risk": "standard"
     },
     "janitorial.view": {
-      "binding": "global",
-      "entitlement": "janitorial",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "View the janitorial admin portal"
+      "binding": "global",
+      "description": "View the janitorial admin portal",
+      "entitlement": "janitorial",
+      "grant_only": false,
+      "risk": "standard"
     },
     "janitorial.visit_photos.open": {
-      "binding": "global",
-      "entitlement": "janitorial",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Open the photos cleaners attach to area visits, in granted buildings"
+      "binding": "global",
+      "description": "Open the photos cleaners attach to area visits, in granted buildings",
+      "entitlement": "janitorial",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "janitorial.work": {
-      "binding": "global",
-      "entitlement": "janitorial",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Record cleaning work in the janitor app"
+      "binding": "global",
+      "description": "Record cleaning work in the janitor app",
+      "entitlement": "janitorial",
+      "grant_only": false,
+      "risk": "standard"
     },
     "janitorial.write": {
-      "binding": "organisation",
-      "entitlement": "janitorial",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: change Barrels Janitor data"
+      "binding": "organisation",
+      "description": "API key: change Barrels Janitor data",
+      "entitlement": "janitorial",
+      "grant_only": false,
+      "risk": "standard"
     },
     "leave.request.action": {
-      "binding": "global",
-      "entitlement": "leave",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Approve/reject leave requests"
+      "binding": "global",
+      "description": "Approve/reject leave requests",
+      "entitlement": "leave",
+      "grant_only": false,
+      "risk": "standard"
     },
     "leave.request.create.self": {
-      "binding": "global",
-      "entitlement": "leave",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create own leave request"
+      "binding": "global",
+      "description": "Create own leave request",
+      "entitlement": "leave",
+      "grant_only": false,
+      "risk": "standard"
     },
     "moderation.organisers.decide": {
-      "binding": "global",
-      "entitlement": "moderation",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Approve, reject or unverify organisers in the admin console"
+      "binding": "global",
+      "description": "Approve, reject or unverify organisers in the admin console",
+      "entitlement": "moderation",
+      "grant_only": false,
+      "risk": "standard"
     },
     "moderation.organisers.read": {
-      "binding": "global",
-      "entitlement": "moderation",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read organiser moderation requests in the admin console"
+      "binding": "global",
+      "description": "Read organiser moderation requests in the admin console",
+      "entitlement": "moderation",
+      "grant_only": false,
+      "risk": "standard"
     },
     "monitoring.freshness.read": {
-      "binding": "global",
-      "entitlement": "monitoring",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read ingest freshness and the email outbox backlog for uptime monitors and the staff monitoring screen"
+      "binding": "global",
+      "description": "Read ingest freshness and the email outbox backlog for uptime monitors and the staff monitoring screen",
+      "entitlement": "monitoring",
+      "grant_only": false,
+      "risk": "standard"
     },
     "newsletter.send_test": {
-      "binding": "global",
-      "entitlement": "newsletter",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Send a test copy of the GMS climate newsletter to one confirmed address"
+      "binding": "global",
+      "description": "Send a test copy of the GMS climate newsletter to one confirmed address",
+      "entitlement": "newsletter",
+      "grant_only": false,
+      "risk": "standard"
     },
     "nhc.points.sample": {
-      "binding": "global",
-      "entitlement": "nhc",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Queue nearest-cell sampling of an NHC grid at a point (product access to a tropical or marine kind is also needed)"
+      "binding": "global",
+      "description": "Queue nearest-cell sampling of an NHC grid at a point (product access to a tropical or marine kind is also needed)",
+      "entitlement": "nhc",
+      "grant_only": false,
+      "risk": "standard"
     },
     "nhc.pulls.create": {
-      "binding": "global",
-      "entitlement": "nhc",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Queue an on-demand pull of the latest NHC guidance (product access to a tropical or marine kind is also needed)"
+      "binding": "global",
+      "description": "Queue an on-demand pull of the latest NHC guidance (product access to a tropical or marine kind is also needed)",
+      "entitlement": "nhc",
+      "grant_only": false,
+      "risk": "standard"
     },
     "notifications.manage": {
+      "audit_reads": false,
+      "binding": "global",
+      "description": "Configure organisation notifications: on/off, recipients, wording, timings",
+      "entitlement": "notifications",
+      "grant_only": false,
+      "risk": "standard"
+    },
+    "notifications.notice.send": {
       "binding": "global",
       "entitlement": "notifications",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Configure organisation notifications: on/off, recipients, wording, timings"
+      "description": "Send a notice to a department or role of an organisation"
+    },
+    "opslog.entries.edit": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Operations log: edit your own entries under the log's rule (split from write, #3424)"
     },
     "opslog.entries.private": {
-      "binding": "organisation",
-      "entitlement": "opslog",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Operations log: see and write private entries"
+      "binding": "organisation",
+      "description": "Operations log: see and write private entries",
+      "entitlement": "opslog",
+      "grant_only": false,
+      "risk": "standard"
     },
     "opslog.entries.read": {
-      "binding": "organisation",
-      "entitlement": "opslog",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Operations log: read logs, categories and entries (not private ones)"
+      "binding": "organisation",
+      "description": "Operations log: read logs, categories and entries (not private ones)",
+      "entitlement": "opslog",
+      "grant_only": false,
+      "risk": "standard"
     },
     "opslog.entries.write": {
-      "binding": "organisation",
-      "entitlement": "opslog",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Operations log: write entries, edit your own under the log's rule and add comments"
+      "binding": "organisation",
+      "description": "Operations log: write entries and add comments",
+      "entitlement": "opslog",
+      "grant_only": false,
+      "risk": "standard"
     },
     "opslog.read": {
-      "binding": "organisation",
-      "entitlement": "opslog",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: read Barrels Operations Log data"
+      "binding": "organisation",
+      "description": "API key: read Barrels Operations Log data",
+      "entitlement": "opslog",
+      "grant_only": false,
+      "risk": "standard"
     },
     "opslog.settings.manage": {
-      "binding": "organisation",
-      "entitlement": "opslog",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Operations log: create and change logs and their categories"
+      "binding": "organisation",
+      "description": "Operations log: create and change logs and their categories",
+      "entitlement": "opslog",
+      "grant_only": false,
+      "risk": "standard"
     },
     "opslog.team.manage": {
-      "binding": "organisation",
-      "entitlement": "opslog",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Give organisation members operations log roles you hold yourself"
+      "binding": "organisation",
+      "description": "Give organisation members operations log roles you hold yourself",
+      "entitlement": "opslog",
+      "grant_only": false,
+      "risk": "standard"
     },
     "opslog.write": {
-      "binding": "organisation",
-      "entitlement": "opslog",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: change Barrels Operations Log data"
+      "binding": "organisation",
+      "description": "API key: change Barrels Operations Log data",
+      "entitlement": "opslog",
+      "grant_only": false,
+      "risk": "standard"
     },
     "opspicture.read": {
-      "binding": "organisation",
-      "entitlement": "opspicture",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Ops picture: read the organisation's current operations picture"
+      "binding": "organisation",
+      "description": "Ops picture: read the organisation's current operations picture",
+      "entitlement": "opspicture",
+      "grant_only": false,
+      "risk": "standard"
     },
     "opspicture.team.manage": {
-      "binding": "organisation",
-      "entitlement": "opspicture",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Give organisation members ops picture roles you hold yourself"
+      "binding": "organisation",
+      "description": "Give organisation members ops picture roles you hold yourself",
+      "entitlement": "opspicture",
+      "grant_only": false,
+      "risk": "standard"
     },
     "organisations.api_keys.read": {
-      "binding": "global",
-      "entitlement": "organisations",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "See the API keys of any organisation in the admin console (names, scopes and last use; never the secret)"
+      "binding": "global",
+      "description": "See the API keys of any organisation in the admin console (names, scopes and last use; never the secret)",
+      "entitlement": "organisations",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "organisations.api_keys.revoke": {
+      "audit_reads": false,
+      "binding": "global",
+      "description": "Revoke an organisation's API key in the admin console; needs two-step sign-in",
+      "entitlement": "organisations",
+      "grant_only": false,
+      "risk": "elevated"
+    },
+    "organisations.people_report.read": {
       "binding": "global",
       "entitlement": "organisations",
       "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Revoke an organisation's API key in the admin console; needs two-step sign-in"
+      "description": "Read the people report: per organisation counts and account ids of memberships, employment, contacts and legacy role assignments (never names or emails)"
     },
     "organisations.platform.manage": {
-      "binding": "global",
-      "entitlement": "organisations",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Manage organisations across the platform in the admin console: status, apps and verification"
+      "binding": "global",
+      "description": "Manage organisations across the platform in the admin console: status, apps and verification",
+      "entitlement": "organisations",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "organisations.platform.read": {
+      "audit_reads": false,
+      "binding": "global",
+      "description": "See every organisation, its members and apps in the admin console",
+      "entitlement": "organisations",
+      "grant_only": false,
+      "risk": "elevated"
+    },
+    "organisations.push_agents.pair": {
       "binding": "global",
       "entitlement": "organisations",
       "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
-      "description": "See every organisation, its members and apps in the admin console"
+      "description": "Make a one-time pairing code that connects an on-site push agent to an organisation; needs two-step sign-in and a fresh step-up"
+    },
+    "organisations.push_agents.read": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See every organisation's paired on-site push agents and their last heartbeat (never the device token)"
+    },
+    "organisations.push_agents.revoke": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Revoke an on-site push agent so its device token stops working at once; needs two-step sign-in and a fresh step-up"
     },
     "organisations.sites.manage": {
-      "binding": "global",
-      "entitlement": "organisations",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create and edit public sites, including their Turnstile secrets, in the admin console"
+      "binding": "global",
+      "description": "Create and edit public sites, including their Turnstile secrets, in the admin console",
+      "entitlement": "organisations",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "parking.permit.create": {
-      "binding": "global",
-      "entitlement": "parking",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create parking permit applications"
+      "binding": "global",
+      "description": "Create parking permit applications",
+      "entitlement": "parking",
+      "grant_only": false,
+      "risk": "standard"
     },
     "parking.permit.issue": {
-      "binding": "global",
-      "entitlement": "parking",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Issue parking decals"
+      "binding": "global",
+      "description": "Issue parking decals",
+      "entitlement": "parking",
+      "grant_only": false,
+      "risk": "standard"
     },
     "parking.permit.read.department": {
-      "binding": "global",
-      "entitlement": "parking",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read parking permits across a department"
+      "binding": "global",
+      "description": "Read parking permits across a department",
+      "entitlement": "parking",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.admin.read": {
-      "binding": "global",
-      "entitlement": "payments",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "See every organisation's payments, ledger, balances and reconciliation"
+      "binding": "global",
+      "description": "See every organisation's payments, ledger, balances and reconciliation",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "payments.balance.read": {
-      "binding": "organisation",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "See the organisation's payments balance"
+      "binding": "organisation",
+      "description": "See the organisation's payments balance",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.connect.fees": {
-      "binding": "global",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Set the Barrels platform fee on an organisation's card payments (New Zealand only)"
+      "binding": "global",
+      "description": "Set the Barrels platform fee on an organisation's card payments (New Zealand only)",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.connect.manage": {
-      "binding": "organisation",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Set up card payments for the organisation (Stripe onboarding and status) and see its disputes"
+      "binding": "organisation",
+      "description": "Set up card payments for the organisation (Stripe onboarding and status) and see its disputes",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.intents.create": {
-      "binding": "organisation",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create a payment (collect money for something the organisation sells)"
+      "binding": "organisation",
+      "description": "Create a payment (collect money for something the organisation sells)",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.intents.read": {
-      "binding": "organisation",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "List and open the organisation's payments"
+      "binding": "organisation",
+      "description": "List and open the organisation's payments",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.live.approve": {
-      "binding": "global",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Approve or withdraw live online payments for an organisation (owner only)"
+      "binding": "global",
+      "description": "Approve or withdraw live online payments for an organisation (owner only)",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.manual.record": {
-      "binding": "organisation",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Record a cash, bank or cheque payment received outside the card rail"
+      "binding": "organisation",
+      "description": "Record a cash, bank or cheque payment received outside the card rail",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.merchant.manage": {
-      "binding": "organisation",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Change the organisation's WiPay account settings"
+      "binding": "organisation",
+      "description": "Change the organisation's WiPay account settings",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.merchant.read": {
-      "binding": "organisation",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "See the organisation's WiPay account settings"
+      "binding": "organisation",
+      "description": "See the organisation's WiPay account settings",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.merchant.test_checkout": {
-      "binding": "organisation",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Start a WiPay test checkout for the organisation"
+      "binding": "organisation",
+      "description": "Start a WiPay test checkout for the organisation",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.payouts.create": {
-      "binding": "global",
-      "entitlement": "payments",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Record a payout to an organisation (needs a fresh step-up)"
+      "binding": "global",
+      "description": "Record a payout to an organisation (needs a fresh step-up)",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "payments.read": {
-      "binding": "organisation",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: read Barrels Payments data"
+      "binding": "organisation",
+      "description": "API key: read Barrels Payments data",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.refund": {
-      "binding": "organisation",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Record a refund made in the WiPay dashboard against a WiPay payment"
+      "binding": "organisation",
+      "description": "Record a refund made in the WiPay dashboard against a WiPay payment",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.refunds.create": {
-      "binding": "organisation",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Refund a card payment, in full or in part"
+      "binding": "organisation",
+      "description": "Refund a card payment, in full or in part",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.team.manage": {
-      "binding": "organisation",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Give and remove Payments roles for other members (needed to grant any payments key)"
+      "binding": "organisation",
+      "description": "Give and remove Payments roles for other members (needed to grant any payments key)",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "payments.write": {
-      "binding": "organisation",
-      "entitlement": "payments",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: change Barrels Payments data"
+      "binding": "organisation",
+      "description": "API key: change Barrels Payments data",
+      "entitlement": "payments",
+      "grant_only": false,
+      "risk": "standard"
     },
     "platform.health.read": {
-      "binding": "global",
-      "entitlement": "platform",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read platform health in the admin console: service status and queue depth"
+      "binding": "global",
+      "description": "Read platform health in the admin console: service status and queue depth",
+      "entitlement": "platform",
+      "grant_only": false,
+      "risk": "standard"
     },
     "platform.logs.read": {
-      "binding": "global",
-      "entitlement": "platform",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read platform logs in the admin console"
+      "binding": "global",
+      "description": "Read platform logs in the admin console",
+      "entitlement": "platform",
+      "grant_only": false,
+      "risk": "standard"
     },
     "rewards.manage": {
-      "binding": "global",
-      "entitlement": "rewards",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Manage Barrels rewards: view all programmes, audited stamp adjustments, review flags"
+      "binding": "global",
+      "description": "Manage Barrels rewards: view all programmes, audited stamp adjustments, review flags",
+      "entitlement": "rewards",
+      "grant_only": false,
+      "risk": "standard"
     },
     "rewards.read": {
-      "binding": "organisation",
-      "entitlement": "rewards",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: read Barrels Rewards data"
+      "binding": "organisation",
+      "description": "API key: read Barrels Rewards data",
+      "entitlement": "rewards",
+      "grant_only": false,
+      "risk": "standard"
     },
     "rewards.write": {
-      "binding": "organisation",
-      "entitlement": "rewards",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: change Barrels Rewards data"
+      "binding": "organisation",
+      "description": "API key: change Barrels Rewards data",
+      "entitlement": "rewards",
+      "grant_only": false,
+      "risk": "standard"
     },
     "roster.import": {
-      "binding": "global",
-      "entitlement": "roster",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Import rosters from CSV"
+      "binding": "global",
+      "description": "Import rosters from CSV",
+      "entitlement": "roster",
+      "grant_only": false,
+      "risk": "standard"
     },
     "roster.manage": {
-      "binding": "global",
-      "entitlement": "roster",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create and manage rosters"
+      "binding": "global",
+      "description": "Create and manage rosters",
+      "entitlement": "roster",
+      "grant_only": false,
+      "risk": "standard"
     },
     "roster.period.close": {
-      "binding": "global",
-      "entitlement": "roster",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Close a published roster period"
+      "binding": "global",
+      "description": "Close a published roster period",
+      "entitlement": "roster",
+      "grant_only": false,
+      "risk": "standard"
     },
     "roster.period.publish": {
-      "binding": "global",
-      "entitlement": "roster",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Publish a draft roster period to staff"
+      "binding": "global",
+      "description": "Publish a draft roster period to staff",
+      "entitlement": "roster",
+      "grant_only": false,
+      "risk": "standard"
     },
     "roster.rules.manage": {
-      "binding": "global",
-      "entitlement": "roster",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Edit roster rules and union coverage"
+      "binding": "global",
+      "description": "Edit roster rules and union coverage",
+      "entitlement": "roster",
+      "grant_only": false,
+      "risk": "standard"
     },
     "roster.view": {
-      "binding": "global",
-      "entitlement": "roster",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "View rosters"
+      "binding": "global",
+      "description": "View rosters",
+      "entitlement": "roster",
+      "grant_only": false,
+      "risk": "standard"
     },
     "safety.actions.verify": {
-      "binding": "organisation",
-      "entitlement": "safety",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: verify a corrective action"
+      "binding": "organisation",
+      "description": "Safety: verify a corrective action",
+      "entitlement": "safety",
+      "grant_only": false,
+      "risk": "standard"
     },
     "safety.cases.approve": {
-      "binding": "organisation",
-      "entitlement": "safety",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: the former combined approval key; no route checks it now, bundles still hold it"
+      "binding": "organisation",
+      "description": "Safety: the former combined approval key; no route checks it now, bundles still hold it",
+      "entitlement": "safety",
+      "grant_only": false,
+      "risk": "standard"
     },
     "safety.cases.close": {
-      "binding": "organisation",
-      "entitlement": "safety",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: close and reopen cases"
+      "binding": "organisation",
+      "description": "Safety: close and reopen cases",
+      "entitlement": "safety",
+      "grant_only": false,
+      "risk": "standard"
     },
     "safety.cases.read": {
-      "binding": "organisation",
-      "entitlement": "safety",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: read cases, risk assessments, corrective actions and the risk grid"
+      "binding": "organisation",
+      "description": "Safety: read cases, risk assessments, corrective actions and the risk grid",
+      "entitlement": "safety",
+      "grant_only": false,
+      "risk": "standard"
     },
     "safety.cases.write": {
-      "binding": "organisation",
-      "entitlement": "safety",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: report and work cases, assess risk, set and progress corrective actions"
+      "binding": "organisation",
+      "description": "Safety: report and work cases, assess risk, set and progress corrective actions",
+      "entitlement": "safety",
+      "grant_only": false,
+      "risk": "standard"
     },
     "safety.investigation.approve": {
-      "binding": "organisation",
-      "entitlement": "safety",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: approve or return an investigation, or record that none is needed"
+      "binding": "organisation",
+      "description": "Safety: approve or return an investigation, or record that none is needed",
+      "entitlement": "safety",
+      "grant_only": false,
+      "risk": "standard"
     },
     "safety.read": {
-      "binding": "organisation",
-      "entitlement": "safety",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: read Barrels Safety data"
+      "binding": "organisation",
+      "description": "API key: read Barrels Safety data",
+      "entitlement": "safety",
+      "grant_only": false,
+      "risk": "standard"
     },
     "safety.risk.accept": {
-      "binding": "organisation",
-      "entitlement": "safety",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: accept a tolerable residual risk"
+      "binding": "organisation",
+      "description": "Safety: accept a tolerable residual risk",
+      "entitlement": "safety",
+      "grant_only": false,
+      "risk": "standard"
     },
     "safety.settings.manage": {
-      "binding": "organisation",
-      "entitlement": "safety",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: change the organisation's risk grid"
+      "binding": "organisation",
+      "description": "Safety: change the organisation's risk grid",
+      "entitlement": "safety",
+      "grant_only": false,
+      "risk": "standard"
     },
     "safety.team.manage": {
-      "binding": "organisation",
-      "entitlement": "safety",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Give organisation members safety roles you hold yourself"
+      "binding": "organisation",
+      "description": "Give organisation members safety roles you hold yourself",
+      "entitlement": "safety",
+      "grant_only": false,
+      "risk": "standard"
     },
     "safety.write": {
-      "binding": "organisation",
-      "entitlement": "safety",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: change Barrels Safety data"
+      "binding": "organisation",
+      "description": "API key: change Barrels Safety data",
+      "entitlement": "safety",
+      "grant_only": false,
+      "risk": "standard"
     },
     "shift_swap.request.action": {
-      "binding": "global",
-      "entitlement": "shift_swap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Approve/reject shift swap requests"
+      "binding": "global",
+      "description": "Approve/reject shift swap requests",
+      "entitlement": "shift_swap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "shift_swap.request.create.self": {
-      "binding": "global",
-      "entitlement": "shift_swap",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create own shift swap request"
+      "binding": "global",
+      "description": "Create own shift swap request",
+      "entitlement": "shift_swap",
+      "grant_only": false,
+      "risk": "standard"
     },
     "status.report.create": {
-      "binding": "global",
-      "entitlement": "status",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create daily status reports"
+      "binding": "global",
+      "description": "Create daily status reports",
+      "entitlement": "status",
+      "grant_only": false,
+      "risk": "standard"
     },
     "status.report.read": {
-      "binding": "global",
-      "entitlement": "status",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Read daily status reports"
+      "binding": "global",
+      "description": "Read daily status reports",
+      "entitlement": "status",
+      "grant_only": false,
+      "risk": "standard"
     },
     "stores.approve": {
-      "binding": "global",
-      "entitlement": "stores",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Approve or reject submitted requisitions of departments in scope (never own)"
+      "binding": "global",
+      "description": "Approve or reject submitted requisitions of departments in scope (never own)",
+      "entitlement": "stores",
+      "grant_only": false,
+      "risk": "standard"
     },
     "stores.manage": {
-      "binding": "global",
-      "entitlement": "stores",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Keep the catalogue, store locations and stock; deliver approved requisitions"
+      "binding": "global",
+      "description": "Keep the catalogue, store locations and stock; deliver approved requisitions",
+      "entitlement": "stores",
+      "grant_only": false,
+      "risk": "standard"
     },
     "stores.request": {
-      "binding": "global",
-      "entitlement": "stores",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Raise stores requisitions for own department"
+      "binding": "global",
+      "description": "Raise stores requisitions for own department",
+      "entitlement": "stores",
+      "grant_only": false,
+      "risk": "standard"
     },
     "stores.view": {
-      "binding": "global",
-      "entitlement": "stores",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "View the stores catalogue, stock levels and own or department requisitions"
+      "binding": "global",
+      "description": "View the stores catalogue, stock levels and own or department requisitions",
+      "entitlement": "stores",
+      "grant_only": false,
+      "risk": "standard"
     },
     "subscriptions.read": {
-      "binding": "global",
-      "entitlement": "subscriptions",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "See who signed up to each mailing list and Notify me list in the admin console (email, status and times; every read is logged)"
+      "binding": "global",
+      "description": "See who signed up to each mailing list and Notify me list in the admin console (email, status and times; every read is logged)",
+      "entitlement": "subscriptions",
+      "grant_only": false,
+      "risk": "standard"
     },
     "ticketing.events.manage": {
-      "binding": "organisation",
-      "entitlement": "ticketing",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Printix: set up events, import tickets, void and restore tickets, close events and read them"
+      "binding": "organisation",
+      "description": "Printix: set up events, import tickets, void and restore tickets, close events and read them",
+      "entitlement": "ticketing",
+      "grant_only": false,
+      "risk": "standard"
     },
     "ticketing.gates.manage": {
-      "binding": "organisation",
-      "entitlement": "ticketing",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Printix: make, list and cancel gate QR codes and read the live summary"
+      "binding": "organisation",
+      "description": "Printix: make, list and cancel gate QR codes and read the live summary",
+      "entitlement": "ticketing",
+      "grant_only": false,
+      "risk": "standard"
     },
     "ticketing.manage": {
-      "binding": "global",
-      "entitlement": "ticketing",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Printix ticket registry: events, ticket import, gate pairings (superuser with two-step sign-in only)"
+      "binding": "global",
+      "description": "Printix ticket registry: events, ticket import, gate pairings (superuser with two-step sign-in only)",
+      "entitlement": "ticketing",
+      "grant_only": false,
+      "risk": "standard"
     },
     "ticketing.team.manage": {
-      "binding": "organisation",
-      "entitlement": "ticketing",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Give organisation members Printix roles you hold yourself"
+      "binding": "organisation",
+      "description": "Give organisation members Printix roles you hold yourself",
+      "entitlement": "ticketing",
+      "grant_only": false,
+      "risk": "standard"
     },
     "timesheet.approve": {
-      "binding": "global",
-      "entitlement": "timesheet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Approve timesheets"
+      "binding": "global",
+      "description": "Approve timesheets",
+      "entitlement": "timesheet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "timesheet.read.department": {
+      "audit_reads": false,
+      "binding": "global",
+      "description": "Read timesheets across a department",
+      "entitlement": "timesheet",
+      "grant_only": false,
+      "risk": "standard"
+    },
+    "timesheet.review.reject": {
       "binding": "global",
       "entitlement": "timesheet",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Read timesheets across a department"
+      "description": "Reject a timesheet at its approval stage (split from timesheet.approve, #3424)"
+    },
+    "timesheet.review.return": {
+      "binding": "global",
+      "entitlement": "timesheet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Return a timesheet to its author for changes (split from timesheet.approve, #3424)"
     },
     "timesheet.submit.proxy": {
-      "binding": "global",
-      "entitlement": "timesheet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Submit a timesheet on behalf of another"
+      "binding": "global",
+      "description": "Submit a timesheet on behalf of another",
+      "entitlement": "timesheet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "timesheet.submit.self": {
-      "binding": "global",
-      "entitlement": "timesheet",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Submit own timesheet"
+      "binding": "global",
+      "description": "Submit own timesheet",
+      "entitlement": "timesheet",
+      "grant_only": false,
+      "risk": "standard"
     },
     "transport.alerts.post": {
-      "binding": "global",
-      "entitlement": "transport",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Post and end bus service alerts"
+      "binding": "global",
+      "description": "Post and end bus service alerts",
+      "entitlement": "transport",
+      "grant_only": false,
+      "risk": "standard"
     },
     "transport.analytics.view": {
-      "binding": "global",
-      "entitlement": "transport",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "View bus analytics and the contractor scorecard"
+      "binding": "global",
+      "description": "View bus analytics and the contractor scorecard",
+      "entitlement": "transport",
+      "grant_only": false,
+      "risk": "standard"
     },
     "transport.dispatch.manage": {
-      "binding": "global",
-      "entitlement": "transport",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Assign buses and drivers to runs; cancel runs"
+      "binding": "global",
+      "description": "Assign buses and drivers to runs; cancel runs",
+      "entitlement": "transport",
+      "grant_only": false,
+      "risk": "standard"
     },
     "transport.drive": {
-      "binding": "global",
-      "entitlement": "transport",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Operate runs in the bus driver app"
+      "binding": "global",
+      "description": "Operate runs in the bus driver app",
+      "entitlement": "transport",
+      "grant_only": false,
+      "risk": "standard"
     },
     "transport.fleet.manage": {
-      "binding": "global",
-      "entitlement": "transport",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Manage buses, drivers and inspections"
+      "binding": "global",
+      "description": "Manage buses, drivers and inspections",
+      "entitlement": "transport",
+      "grant_only": false,
+      "risk": "standard"
     },
     "transport.reports.manage": {
-      "binding": "global",
-      "entitlement": "transport",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Triage and resolve bus incident reports"
+      "binding": "global",
+      "description": "Triage and resolve bus incident reports",
+      "entitlement": "transport",
+      "grant_only": false,
+      "risk": "standard"
     },
     "transport.ride": {
-      "binding": "global",
-      "entitlement": "transport",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Register for and ride the staff bus"
+      "binding": "global",
+      "description": "Register for and ride the staff bus",
+      "entitlement": "transport",
+      "grant_only": false,
+      "risk": "standard"
     },
     "transport.riders.approve": {
-      "binding": "global",
-      "entitlement": "transport",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Approve or suspend rider registrations"
+      "binding": "global",
+      "description": "Approve or suspend rider registrations",
+      "entitlement": "transport",
+      "grant_only": false,
+      "risk": "standard"
     },
     "transport.timetable.manage": {
-      "binding": "global",
-      "entitlement": "transport",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Edit routes, stops and timetable drafts"
+      "binding": "global",
+      "description": "Edit routes, stops and timetable drafts",
+      "entitlement": "transport",
+      "grant_only": false,
+      "risk": "standard"
     },
     "transport.timetable.publish": {
-      "binding": "global",
-      "entitlement": "transport",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Publish a timetable draft with an effective date"
+      "binding": "global",
+      "description": "Publish a timetable draft with an effective date",
+      "entitlement": "transport",
+      "grant_only": false,
+      "risk": "standard"
     },
     "transport.view": {
-      "binding": "global",
-      "entitlement": "transport",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "View the bus admin portal"
+      "binding": "global",
+      "description": "View the bus admin portal",
+      "entitlement": "transport",
+      "grant_only": false,
+      "risk": "standard"
     },
     "user.accounts.create": {
-      "binding": "global",
-      "entitlement": "user",
-      "risk": "privileged",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Create an account for a person (with Add staff, in the organisation you administer); global account creation stays superuser-only"
+      "binding": "global",
+      "description": "Create an account for a person (with Add staff, in the organisation you administer); global account creation stays superuser-only",
+      "entitlement": "user",
+      "grant_only": false,
+      "risk": "privileged"
     },
     "user.accounts.deactivate": {
-      "binding": "global",
-      "entitlement": "user",
-      "risk": "privileged",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Deactivate an account; still superuser-only until an organisation route uses it"
+      "binding": "global",
+      "description": "Deactivate an account; still superuser-only until an organisation route uses it",
+      "entitlement": "user",
+      "grant_only": false,
+      "risk": "privileged"
     },
     "user.date_of_birth.override": {
-      "binding": "global",
-      "entitlement": "user",
-      "risk": "privileged",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Set an earlier date of birth, or add one again after removal, for a person (audited, without the date)"
+      "binding": "global",
+      "description": "Set an earlier date of birth, or add one again after removal, for a person (audited, without the date)",
+      "entitlement": "user",
+      "grant_only": false,
+      "risk": "privileged"
     },
     "user.date_of_birth.read": {
-      "binding": "global",
-      "entitlement": "user",
-      "risk": "privileged",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "View a person's date of birth (each view is audited, without the date; needs a fresh step-up sign-in)"
+      "binding": "global",
+      "description": "View a person's date of birth (each view is audited, without the date; needs a fresh step-up sign-in)",
+      "entitlement": "user",
+      "grant_only": false,
+      "risk": "privileged"
     },
     "user.manage": {
-      "binding": "global",
-      "entitlement": "user",
-      "risk": "privileged",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Manage staff profiles in scope and delegate bounded ordinary roles; global account security requires a superuser"
+      "binding": "global",
+      "description": "Manage staff profiles in scope and delegate bounded ordinary roles; global account security requires a superuser",
+      "entitlement": "user",
+      "grant_only": false,
+      "risk": "privileged"
     },
     "user.read.all": {
-      "binding": "global",
-      "entitlement": "user",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "List people across every organisation in the admin console (name, email, organisations, roles and status; every read is logged)"
+      "binding": "global",
+      "description": "List people across every organisation in the admin console (name, email, organisations, roles and status; every read is logged)",
+      "entitlement": "user",
+      "grant_only": false,
+      "risk": "standard"
     },
     "user.roles.assign": {
-      "binding": "global",
-      "entitlement": "user",
-      "risk": "privileged",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Grant and revoke ordinary staff roles in your scope, never above your own access"
+      "binding": "global",
+      "description": "Grant and revoke ordinary staff roles in your scope, never above your own access",
+      "entitlement": "user",
+      "grant_only": false,
+      "risk": "privileged"
     },
     "user.sign_in_setup.issue": {
-      "binding": "global",
-      "entitlement": "user",
-      "risk": "privileged",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Issue or cancel a one-use sign-in setup link for an account in your scope (needs a two-step session)"
+      "binding": "global",
+      "description": "Issue or cancel a one-use sign-in setup link for an account in your scope (needs a two-step session)",
+      "entitlement": "user",
+      "grant_only": false,
+      "risk": "privileged"
     },
     "user.support.manage": {
-      "binding": "global",
-      "entitlement": "user",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Resend invitations and issue sign-in setup links in the admin console, within the existing privilege ceiling; never impersonation"
+      "binding": "global",
+      "description": "Resend invitations and issue sign-in setup links in the admin console, within the existing privilege ceiling; never impersonation",
+      "entitlement": "user",
+      "grant_only": false,
+      "risk": "standard"
     },
     "user.username.change": {
-      "binding": "global",
-      "entitlement": "user",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)"
+      "binding": "global",
+      "description": "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)",
+      "entitlement": "user",
+      "grant_only": false,
+      "risk": "standard"
     },
     "webhooks.admin.disable": {
-      "binding": "global",
-      "entitlement": "webhooks",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Disable any organisation's webhook endpoint"
+      "binding": "global",
+      "description": "Disable any organisation's webhook endpoint",
+      "entitlement": "webhooks",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "webhooks.admin.read": {
-      "binding": "global",
-      "entitlement": "webhooks",
-      "risk": "elevated",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "List webhook endpoints across all organisations"
+      "binding": "global",
+      "description": "List webhook endpoints across all organisations",
+      "entitlement": "webhooks",
+      "grant_only": false,
+      "risk": "elevated"
     },
     "webhooks.deliveries.read": {
-      "binding": "organisation",
-      "entitlement": "webhooks",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "See what was sent to a webhook endpoint and how it answered."
+      "binding": "organisation",
+      "description": "See what was sent to a webhook endpoint and how it answered.",
+      "entitlement": "webhooks",
+      "grant_only": false,
+      "risk": "standard"
     },
     "webhooks.endpoints.create": {
-      "binding": "organisation",
-      "entitlement": "webhooks",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Register a new webhook endpoint."
+      "binding": "organisation",
+      "description": "Register a new webhook endpoint.",
+      "entitlement": "webhooks",
+      "grant_only": false,
+      "risk": "standard"
     },
     "webhooks.endpoints.delete": {
-      "binding": "organisation",
-      "entitlement": "webhooks",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Delete a webhook endpoint."
+      "binding": "organisation",
+      "description": "Delete a webhook endpoint.",
+      "entitlement": "webhooks",
+      "grant_only": false,
+      "risk": "standard"
     },
     "webhooks.endpoints.read": {
-      "binding": "organisation",
-      "entitlement": "webhooks",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "List webhook endpoints and the event types they can listen to."
+      "binding": "organisation",
+      "description": "List webhook endpoints and the event types they can listen to.",
+      "entitlement": "webhooks",
+      "grant_only": false,
+      "risk": "standard"
     },
     "webhooks.endpoints.test": {
-      "binding": "organisation",
-      "entitlement": "webhooks",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Send a test event to a webhook endpoint."
+      "binding": "organisation",
+      "description": "Send a test event to a webhook endpoint.",
+      "entitlement": "webhooks",
+      "grant_only": false,
+      "risk": "standard"
     },
     "webhooks.endpoints.update": {
-      "binding": "organisation",
-      "entitlement": "webhooks",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Change a webhook endpoint's URL, events or status."
+      "binding": "organisation",
+      "description": "Change a webhook endpoint's URL, events or status.",
+      "entitlement": "webhooks",
+      "grant_only": false,
+      "risk": "standard"
     },
     "webhooks.read": {
-      "binding": "organisation",
-      "entitlement": "webhooks",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: read Barrels Webhooks data"
+      "binding": "organisation",
+      "description": "API key: read Barrels Webhooks data",
+      "entitlement": "webhooks",
+      "grant_only": false,
+      "risk": "standard"
     },
     "webhooks.secret.rotate": {
-      "binding": "organisation",
-      "entitlement": "webhooks",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Replace a webhook endpoint's signing secret."
+      "binding": "organisation",
+      "description": "Replace a webhook endpoint's signing secret.",
+      "entitlement": "webhooks",
+      "grant_only": false,
+      "risk": "standard"
     },
     "webhooks.team.manage": {
-      "binding": "organisation",
-      "entitlement": "webhooks",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Give and remove Webhooks roles for others."
+      "binding": "organisation",
+      "description": "Give and remove Webhooks roles for others.",
+      "entitlement": "webhooks",
+      "grant_only": false,
+      "risk": "standard"
     },
     "webhooks.write": {
-      "binding": "organisation",
-      "entitlement": "webhooks",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "API key: change Barrels Webhooks data"
+      "binding": "organisation",
+      "description": "API key: change Barrels Webhooks data",
+      "entitlement": "webhooks",
+      "grant_only": false,
+      "risk": "standard"
     },
     "workflow.instance.action": {
-      "binding": "global",
-      "entitlement": "workflow",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Act on workflow instances"
+      "binding": "global",
+      "description": "Act on workflow instances",
+      "entitlement": "workflow",
+      "grant_only": false,
+      "risk": "standard"
     },
     "workflow.instance.view": {
-      "binding": "global",
-      "entitlement": "workflow",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "View workflow instances"
+      "binding": "global",
+      "description": "View workflow instances",
+      "entitlement": "workflow",
+      "grant_only": false,
+      "risk": "standard"
     },
     "workflow.template.manage": {
-      "binding": "global",
-      "entitlement": "workflow",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Manage workflow templates"
+      "binding": "global",
+      "description": "Manage workflow templates",
+      "entitlement": "workflow",
+      "grant_only": false,
+      "risk": "standard"
     },
     "workflow.template.view": {
-      "binding": "global",
-      "entitlement": "workflow",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "View workflow templates"
+      "binding": "global",
+      "description": "View workflow templates",
+      "entitlement": "workflow",
+      "grant_only": false,
+      "risk": "standard"
     },
     "wxproducts.products.draft": {
-      "binding": "global",
-      "entitlement": "wxproducts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Save a weather product or aviation draft (access to the product kind is also needed)"
+      "binding": "global",
+      "description": "Save a weather product or aviation draft (access to the product kind is also needed)",
+      "entitlement": "wxproducts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "wxproducts.products.export": {
-      "binding": "global",
-      "entitlement": "wxproducts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Download published weather products as CSV or JSON for a date range (names the forecasters)"
+      "binding": "global",
+      "description": "Download published weather products as CSV or JSON for a date range (names the forecasters)",
+      "entitlement": "wxproducts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "wxproducts.products.publish": {
-      "binding": "global",
-      "entitlement": "wxproducts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Publish a weather product (access to the product kind is also needed)"
+      "binding": "global",
+      "description": "Publish a weather product (access to the product kind is also needed)",
+      "entitlement": "wxproducts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "wxproducts.products.withdraw": {
-      "binding": "global",
-      "entitlement": "wxproducts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Withdraw a published weather product (access to the product kind is also needed)"
+      "binding": "global",
+      "description": "Withdraw a published weather product (access to the product kind is also needed)",
+      "entitlement": "wxproducts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "wxproducts.systems.close": {
-      "binding": "global",
-      "entitlement": "wxproducts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Close or reopen a tracked tropical system"
+      "binding": "global",
+      "description": "Close or reopen a tracked tropical system",
+      "entitlement": "wxproducts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "wxproducts.systems.create": {
-      "binding": "global",
-      "entitlement": "wxproducts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Start tracking a tropical system by hand (outlook access is also needed)"
+      "binding": "global",
+      "description": "Start tracking a tropical system by hand (outlook access is also needed)",
+      "entitlement": "wxproducts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "wxproducts.systems.manage": {
-      "binding": "global",
-      "entitlement": "wxproducts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Rename a tracked tropical system or link its NHC identifiers (outlook access alone does not allow it)"
+      "binding": "global",
+      "description": "Rename a tracked tropical system or link its NHC identifiers (outlook access alone does not allow it)",
+      "entitlement": "wxproducts",
+      "grant_only": false,
+      "risk": "standard"
     },
     "wxproducts.systems.merge": {
-      "binding": "global",
-      "entitlement": "wxproducts",
-      "risk": "standard",
-      "grant_only": false,
       "audit_reads": false,
-      "description": "Merge a tracked tropical system into another (it is closed as merged)"
+      "binding": "global",
+      "description": "Merge a tracked tropical system into another (it is closed as merged)",
+      "entitlement": "wxproducts",
+      "grant_only": false,
+      "risk": "standard"
     }
   },
   "roles": {
@@ -2925,6 +3021,7 @@
         "cap.alert.review",
         "cap.alert.submit",
         "cap.areas.manage",
+        "cap.delivery.retry",
         "cap.dissemination.record",
         "cap.feed.delete",
         "cap.feed.manage",
@@ -3025,8 +3122,8 @@
       "keys": [
         "absentee.report.create",
         "absentee.report.read.department",
-        "attendance.sites.manage",
-        "attendance.terminals.manage",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
@@ -3055,6 +3152,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "timesheet.submit.self",
         "user.accounts.create",
@@ -3063,7 +3162,9 @@
         "user.roles.assign",
         "user.sign_in_setup.issue",
         "workflow.instance.action",
-        "workflow.instance.view"
+        "workflow.instance.view",
+        "attendance.sites.manage",
+        "attendance.terminals.manage"
       ]
     },
     "department-manager": {
@@ -3071,8 +3172,8 @@
       "keys": [
         "absentee.report.create",
         "absentee.report.read.department",
-        "attendance.sites.manage",
-        "attendance.terminals.manage",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
@@ -3101,6 +3202,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "timesheet.submit.self",
         "user.accounts.create",
@@ -3109,7 +3212,9 @@
         "user.roles.assign",
         "user.sign_in_setup.issue",
         "workflow.instance.action",
-        "workflow.instance.view"
+        "workflow.instance.view",
+        "attendance.sites.manage",
+        "attendance.terminals.manage"
       ]
     },
     "docs-member": {
@@ -3237,6 +3342,7 @@
         "cap.alert.review",
         "cap.library.manage",
         "eregister.missing_hours.read",
+        "eregister.missing_hours.recover",
         "eregister.observations.export",
         "eregister.qc_limits.read",
         "eregister.qc_limits.set",
@@ -3270,8 +3376,8 @@
       "description": "HR administrator: full HR + workflow management",
       "keys": [
         "absentee.report.read.department",
-        "attendance.sites.manage",
-        "attendance.terminals.manage",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "audit.view_sensitive",
         "auth.roles.read",
         "calendar.event.create",
@@ -3307,6 +3413,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "user.accounts.create",
         "user.accounts.deactivate",
@@ -3316,12 +3424,16 @@
         "workflow.instance.action",
         "workflow.instance.view",
         "workflow.template.manage",
-        "workflow.template.view"
+        "workflow.template.view",
+        "attendance.sites.manage",
+        "attendance.terminals.manage"
       ]
     },
     "hr-recorder": {
       "description": "Record approved HR requests; no approval authority unless separately configured",
       "keys": [
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "workflow.instance.action",
         "workflow.instance.view"
       ]
@@ -3330,6 +3442,8 @@
       "description": "Department supervisor: approvals and department reads",
       "keys": [
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
@@ -3344,6 +3458,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "workflow.instance.action",
         "workflow.instance.view"
@@ -3394,6 +3510,8 @@
       "description": "Management: second-tier approval above the department supervisor",
       "keys": [
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
@@ -3408,6 +3526,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "workflow.instance.action",
         "workflow.instance.view"
       ]
@@ -3581,6 +3701,10 @@
     [
       "gms-lead",
       "eregister.missing_hours.read"
+    ],
+    [
+      "gms-lead",
+      "eregister.missing_hours.recover"
     ]
   ],
   "events_ops_keys": [
@@ -3605,6 +3729,10 @@
     "workflow.instance.view",
     "workflow.instance.action",
     "timesheet.approve",
+    "timesheet.review.reject",
+    "timesheet.review.return",
+    "attendance.punches.approve",
+    "attendance.punches.reject",
     "timesheet.read.department",
     "timesheet.submit.proxy",
     "leave.request.action",
@@ -3629,9 +3757,9 @@
     "roster.manage",
     "roster.period.publish",
     "roster.period.close",
-    "attendance.sites.manage",
-    "attendance.terminals.manage",
     "roster.import",
-    "hr.training.manage"
+    "hr.training.manage",
+    "attendance.sites.manage",
+    "attendance.terminals.manage"
   ]
 }

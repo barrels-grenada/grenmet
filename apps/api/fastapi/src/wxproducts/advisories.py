@@ -16,9 +16,8 @@ from uuid import UUID
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap import service as cap_service
-from src.cap.levels import SECTORS_PARAMETER
-from src.sectors import parse_sectors
+from src import advisory_sources
+from src.sectors import SECTORS_PARAMETER, parse_sectors
 from src.utils.timezones import GRENADA
 
 from . import service
@@ -90,41 +89,27 @@ def _colour(value: str) -> str:
     return colour if colour in COLOURS else ""
 
 
-def _parameter(parameters: list[Any], name: str) -> str:
-    for parameter in parameters:
-        if parameter.value_name == name:
-            return str(parameter.value)
-    return ""
-
-
 async def _cap_items(session: AsyncSession) -> list[dict[str, str]]:
-    alerts = await cap_service.public_latest_active(session=session)
     items = []
-    for alert in alerts.data:
-        info = next(
-            (i for i in alert.info if i.language.lower().startswith("en")),
-            alert.info[0] if alert.info else None,
-        )
-        if info is None:
-            continue
-        awareness = _parameter(info.parameters, "awareness_level").split(";")
-        product = _parameter(info.parameters, "GMS:product") or "Alert"
+    for alert in await advisory_sources.active_warnings(session):
+        awareness = alert.parameters.get("awareness_level", "").split(";")
+        product = alert.parameters.get("GMS:product") or "Alert"
         items.append(
             {
                 "source": "CAP",
-                "title": info.event,
+                "title": alert.event,
                 "product": product,
                 "colour": _colour(awareness[1]) if len(awareness) > 1 else "",
-                "likelihood": LIKELIHOOD_FROM_CERTAINTY.get(info.certainty, ""),
-                "impact": IMPACT_FROM_SEVERITY.get(info.severity, ""),
-                "impacts": _clip(info.description),
-                "response": _clip(info.instruction),
-                "validFrom": _iso(info.onset or info.effective or alert.sent),
-                "validTo": _iso(info.expires),
+                "likelihood": LIKELIHOOD_FROM_CERTAINTY.get(alert.certainty, ""),
+                "impact": IMPACT_FROM_SEVERITY.get(alert.severity, ""),
+                "impacts": _clip(alert.description),
+                "response": _clip(alert.instruction),
+                "validFrom": _iso(alert.onset or alert.effective or alert.sent),
+                "validTo": _iso(alert.expires),
                 "reference": f"CAP {alert.identifier}",
                 "identifier": alert.identifier,
                 "sectors": ",".join(
-                    parse_sectors(_parameter(info.parameters, SECTORS_PARAMETER))
+                    parse_sectors(alert.parameters.get(SECTORS_PARAMETER))
                 ),
             }
         )

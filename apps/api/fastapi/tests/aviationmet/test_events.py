@@ -114,13 +114,14 @@ async def test_only_the_real_consumers_get_a_row(
     assert issued.status_code == 200, issued.text
     assert [
         r.consumer for r in live.routes_for("aviationmet.aerodrome_warning_issued")
-    ] == ["opspicture"]
+    ] == ["opslog", "opspicture"]
     every = await db_async.scalars(
         select(outbox.Outbox).where(outbox.Outbox.topic.like("event:%aviationmet.%"))
     )
     mine = [r for r in every if r.payload["data"]["warning_id"] == shown["id"]]
-    assert [r.topic for r in mine] == [
-        "event:opspicture:aviationmet.aerodrome_warning_issued"
+    assert sorted(r.topic for r in mine) == [
+        "event:opslog:aviationmet.aerodrome_warning_issued",
+        "event:opspicture:aviationmet.aerodrome_warning_issued",
     ]
     logged = await db_async.scalar(
         select(func.count())

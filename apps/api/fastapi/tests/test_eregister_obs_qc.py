@@ -198,3 +198,30 @@ async def test_a_broken_limits_read_stores_the_value_unflagged(
 async def test_bad_limit_rows_are_refused(register: AsyncSession, sql: str) -> None:
     with pytest.raises(IntegrityError):
         await register.execute(text(sql))
+
+
+async def test_flagged_listing_has_a_partial_index_and_uses_it(
+    register: AsyncSession,
+) -> None:
+    """Migration eregister_0012: the qc-flags listing reads only flagged rows (#1310)."""
+    definition = (
+        await register.execute(
+            text(
+                "SELECT indexdef FROM pg_indexes WHERE schemaname = 'observations'"
+                " AND indexname = 'observations_flagged_idx'"
+            )
+        )
+    ).scalar_one()
+    assert "cardinality(qc_flags) > 0" in definition
+    assert "valid_time_utc DESC" in definition
+    await register.execute(text("SET LOCAL enable_seqscan = off"))
+    plan = (
+        await register.execute(
+            text(
+                "EXPLAIN SELECT station_id FROM observations.observations"
+                " WHERE cardinality(qc_flags) > 0"
+                " ORDER BY valid_time_utc DESC LIMIT 10"
+            )
+        )
+    ).scalars()
+    assert "observations_flagged_idx" in "\n".join(plan)

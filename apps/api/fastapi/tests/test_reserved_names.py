@@ -87,8 +87,7 @@ def test_every_reserved_name_is_a_valid_lowercase_label() -> None:
 def test_tenant_path_apps_route_folders_are_reserved(app: str) -> None:
     """A tenant slug is a path under these hosts; it must not shadow a route."""
     app_dir = REPO / "apps" / "web" / app / "src" / "app"
-    if not app_dir.is_dir():
-        pytest.skip(f"apps/web/{app} does not exist yet")
+    assert app_dir.is_dir(), f"apps/web/{app} has no src/app folder"
     folders = _top_level_route_folders(app_dir)
     assert folders, "route folder scan found nothing; the scan is broken"
     missing = sorted(name for name in folders if not is_reserved(name))

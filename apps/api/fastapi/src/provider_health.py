@@ -25,6 +25,8 @@ logger = logging.getLogger(__name__)
 PROVIDERS = frozenset(
     {
         "copernicus",
+        "ecmwf_ifs",
+        "nasa_eonet",
         "nasa_power",
         "nhc",
         "open_meteo",

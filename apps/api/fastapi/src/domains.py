@@ -183,6 +183,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "stores.stores",
     "notifications.notifications",
     "organisations.organisations",
+    "organisations.push_agents",
     "feature_flags.feature_flags",
     "contacts.contacts",
     "cap.cap",

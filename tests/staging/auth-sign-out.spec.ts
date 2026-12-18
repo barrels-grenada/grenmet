@@ -13,8 +13,9 @@ import {
  * (Mailpit, #3066): staging has no mailbox the test can read. Skipped, with a
  * reason, until STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are set.
  *
- * The final step ends this browser's account session only ("Sign out of
- * Barrels on this phone", apps/web/auth/src/app/signed-out/page.tsx), not
+ * The sign-out steps end this browser's sessions only (the account app's own
+ * POST /auth/logout, then "Sign out of Barrels on this phone",
+ * apps/web/auth/src/app/signed-out/page.tsx), not
  * "Sign out of all apps": that revokes every session of the account and would
  * sign out the other journeys using the same test account while they run.
  */
@@ -24,7 +25,7 @@ const ACCOUNT_HOST = /^account\./u;
 const ERROR_BOUNDARY = /something went wrong/iu;
 const PERSONAL_INFO = /^personal info$/iu;
 const ACCOUNT_MENU = /your account menu$/iu;
-const SIGN_OUT_OF_APP = /^sign out of this app$/iu;
+const SIGN_OUT_ITEM = /^sign out$/iu;
 const SIGNED_OUT_OF_APP = /^you signed out of /iu;
 const SIGN_OUT_THIS_DEVICE = /^sign out of barrels on this phone$/iu;
 const SIGNED_OUT_OF_ALL = /^you.re signed out of all apps$/iu;
@@ -48,7 +49,7 @@ test.describe("Auth, sign-in and sign-out", {
     }
     test.skip(
       !account,
-      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set"
+      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set (#4343, review by 2027-01-31)"
     );
     if (!account) return;
     const errors = watchPageErrors(page);
@@ -64,18 +65,26 @@ test.describe("Auth, sign-in and sign-out", {
     ).toBeVisible();
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
 
-    // 2. Sign out of the app: auth says so and offers to end the session.
+    // 2. The account menu offers one Sign out. It is only checked, never
+    // clicked: it posts to /auth/logout-all, which revokes every session of the
+    // account and would sign out the other journeys sharing the test account.
     await page.getByRole("button", { name: ACCOUNT_MENU }).click();
-    await page.getByText(SIGN_OUT_OF_APP).click();
-    await expect.poll(hostname, { timeout: 30_000 }).toMatch(AUTH_HOST);
     await expect(
-      page.getByRole("heading", { name: SIGNED_OUT_OF_APP })
+      page.getByRole("menuitem", { name: SIGN_OUT_ITEM })
     ).toBeVisible();
 
-    // 3. End this browser's account session (not every session of the account).
+    // 3. A phone app's sign-out ends the app's own session (POST /auth/logout
+    // revokes this app's session only, not logout-all), then lands on auth,
+    // which says so and offers to end this browser's auth session. The account
+    // app keeps its own session cookie, so ending only the auth one would leave
+    // /profile open.
+    await page.request.post(host(stagingDomain, "account", "/auth/logout"));
     await page.goto(
       host(stagingDomain, "auth", "/signed-out?app=account&device=1")
     );
+    await expect(
+      page.getByRole("heading", { name: SIGNED_OUT_OF_APP })
+    ).toBeVisible();
     await page.getByRole("button", { name: SIGN_OUT_THIS_DEVICE }).click();
     await expect(
       page.getByRole("heading", { name: SIGNED_OUT_OF_ALL })

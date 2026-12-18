@@ -14,7 +14,11 @@ import {
   severityLevel,
 } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
-import { formatWarningTime, warningHref } from "@/lib/warning-detail";
+import {
+  formatWarningTime,
+  hasWarningPage,
+  warningHref,
+} from "@/lib/warning-detail";
 import {
   WARNING_LEVEL_SURFACE,
   WARNING_LEVEL_SWATCH,
@@ -36,45 +40,72 @@ function AlertCard({
   const icon = eventIconFor(icons, alert.event);
   const level = severityLevel(alert.severity);
   const until = formatWarningTime(alert.expires);
-  return (
-    <li>
-      <Link
-        className="group rounded-gm-card border-gm-border bg-background hover:border-gm-blue-ink focus-visible:border-gm-blue-ink grid grid-cols-[6px_minmax(0,1fr)] overflow-hidden border"
-        href={warningHref(alert.identifier) as Route}
-      >
-        <span aria-hidden="true" className={WARNING_LEVEL_SWATCH[level]} />
-        <span className="flex min-w-0 flex-col gap-2 p-4 lg:p-5">
-          <span
-            className={cn(
-              "text-label leading-label w-fit rounded px-2 py-0.5 font-bold tracking-wider uppercase",
-              WARNING_LEVEL_SURFACE[level]
-            )}
-          >
-            {warningLevelHeading(level)}
+  const linked = hasWarningPage(alert.status);
+  const frame =
+    "rounded-gm-card border-gm-border bg-background grid grid-cols-[6px_minmax(0,1fr)] overflow-hidden border";
+  // A drill never wears a level colour or heading: it is not a live warning.
+  const body = (
+    <>
+      <span
+        aria-hidden="true"
+        className={linked ? WARNING_LEVEL_SWATCH[level] : "bg-gm-border"}
+      />
+      <span className="flex min-w-0 flex-col gap-2 p-4 lg:p-5">
+        <span
+          className={cn(
+            "text-label leading-label w-fit rounded px-2 py-0.5 font-bold tracking-wider uppercase",
+            linked
+              ? WARNING_LEVEL_SURFACE[level]
+              : "border-gm-border text-gm-text-secondary border"
+          )}
+        >
+          {linked
+            ? warningLevelHeading(level)
+            : `${alert.status}: not a live warning`}
+        </span>
+        <span
+          className={cn(
+            "text-gm-heading text-heading-sm leading-heading-sm flex items-center gap-2 font-bold",
+            linked && "group-hover:underline"
+          )}
+        >
+          <EventIcon className="size-6 shrink-0" icon={icon} />
+          {alert.event}
+        </span>
+        <span className="text-body-base leading-body-base">
+          {alert.headline}
+        </span>
+        <span className="text-body leading-body grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          <span className="text-gm-text-secondary font-semibold">Where</span>
+          <span>
+            {alert.areas.length > 0
+              ? alert.areas.join(", ")
+              : "Grenada, Carriacou and Petite Martinique"}
           </span>
-          <span className="text-gm-heading text-heading-sm leading-heading-sm flex items-center gap-2 font-bold group-hover:underline">
-            <EventIcon className="size-6 shrink-0" icon={icon} />
-            {alert.event}
-          </span>
-          <span className="text-body-base leading-body-base">
-            {alert.headline}
-          </span>
-          <span className="text-body leading-body grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-            <span className="text-gm-text-secondary font-semibold">Where</span>
-            <span>
-              {alert.areas.length > 0
-                ? alert.areas.join(", ")
-                : "Grenada, Carriacou and Petite Martinique"}
-            </span>
-            <span className="text-gm-text-secondary font-semibold">Until</span>
-            <span>{until ?? "Until further notice"}</span>
-          </span>
+          <span className="text-gm-text-secondary font-semibold">Until</span>
+          <span>{until ?? "Until further notice"}</span>
+        </span>
+        {linked ? (
           <span className="text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold">
             Full warning
             <ArrowRightIcon aria-hidden="true" className="size-4" />
           </span>
-        </span>
-      </Link>
+        ) : null}
+      </span>
+    </>
+  );
+  return (
+    <li>
+      {linked ? (
+        <Link
+          className={`group hover:border-gm-blue-ink focus-visible:border-gm-blue-ink ${frame}`}
+          href={warningHref(alert.identifier) as Route}
+        >
+          {body}
+        </Link>
+      ) : (
+        <div className={frame}>{body}</div>
+      )}
     </li>
   );
 }

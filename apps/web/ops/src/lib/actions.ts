@@ -1,9 +1,22 @@
 import "server-only";
 
+import type {
+  IncidentDetail,
+  IncidentPage,
+  OpsLogEntryDetail,
+  OpsLogEntryPage,
+} from "@barrelsgd/api-client";
 import {
+  closeIncident,
   createIncident,
+  createLogComment,
   createLogEntry,
+  createTimelineEntry,
+  getIncident,
+  getLogEntry,
   listIncidentCategories,
+  listIncidents,
+  listLogEntries,
   listLogs,
   listMyMemberships,
   OpsApiError,
@@ -17,6 +30,7 @@ export type ActionResult =
   | { kind: "signed-out" }
   | { kind: "not-found" }
   | { kind: "forbidden"; message: string }
+  | { kind: "conflict"; message: string }
   | { kind: "no-log"; message: string }
   | { kind: "failed"; message: string };
 
@@ -36,10 +50,14 @@ export interface IncidentInput {
 const FORBIDDEN =
   "Your role does not allow this. Ask an administrator for access.";
 
+const CONFLICT =
+  "The incident cannot do that now: it may be closed already, or a required checklist item is not done.";
+
 function failure(error: unknown): ActionResult {
   if (error instanceof OpsApiError) {
     if (error.status === 401) return { kind: "signed-out" };
     if (error.status === 403) return { kind: "forbidden", message: FORBIDDEN };
+    if (error.status === 409) return { kind: "conflict", message: CONFLICT };
   }
   return { kind: "failed", message: "That did not go through. Try again." };
 }
@@ -131,4 +149,201 @@ export async function reportIncident(
     };
   }
   return { kind: "ok", message: `${reference} is open.` };
+}
+
+export type IncidentListLoad =
+  | { kind: "ok"; organisationName: string; page: IncidentPage }
+  | { kind: "signed-out" }
+  | { kind: "not-found" }
+  | { kind: "no-access" }
+  | { kind: "unavailable" };
+
+export type IncidentLoad =
+  | { kind: "ok"; organisationName: string; incident: IncidentDetail }
+  | { kind: "signed-out" }
+  | { kind: "not-found" }
+  | { kind: "no-access" }
+  | { kind: "unavailable" };
+
+async function membershipFor(accessToken: string, slug: string) {
+  return findMembership(await listMyMemberships(accessToken), slug);
+}
+
+function loadFailure(error: unknown) {
+  if (error instanceof OpsApiError) {
+    if (error.status === 401) return { kind: "signed-out" } as const;
+    if (error.status === 403) return { kind: "no-access" } as const;
+    if (error.status === 404) return { kind: "not-found" } as const;
+  }
+  return { kind: "unavailable" } as const;
+}
+
+/** The incident list for the organisation at `/<slug>`; a slug the person is not in is "not-found". */
+export async function loadIncidentList(
+  accessToken: string,
+  slug: string,
+  status?: "draft" | "open" | "closed"
+): Promise<IncidentListLoad> {
+  try {
+    const membership = await membershipFor(accessToken, slug);
+    if (!membership) return { kind: "not-found" };
+    const page = await listIncidents(
+      accessToken,
+      membership.organisation.id,
+      status
+    );
+    return { kind: "ok", organisationName: membership.organisation.name, page };
+  } catch (error) {
+    return loadFailure(error);
+  }
+}
+
+/** One incident, with the same refusal handling as the list. */
+export async function loadIncident(
+  accessToken: string,
+  slug: string,
+  incidentId: string
+): Promise<IncidentLoad> {
+  try {
+    const membership = await membershipFor(accessToken, slug);
+    if (!membership) return { kind: "not-found" };
+    const incident = await getIncident(
+      accessToken,
+      membership.organisation.id,
+      incidentId
+    );
+    return {
+      kind: "ok",
+      organisationName: membership.organisation.name,
+      incident,
+    };
+  } catch (error) {
+    return loadFailure(error);
+  }
+}
+
+/** Record a response action on an incident's timeline. */
+export async function recordIncidentAction(
+  accessToken: string,
+  slug: string,
+  incidentId: string,
+  input: { text: string }
+): Promise<ActionResult> {
+  try {
+    const orgId = await organisationId(accessToken, slug);
+    if (!orgId) return { kind: "not-found" };
+    await createTimelineEntry(accessToken, orgId, incidentId, input);
+    return { kind: "ok", message: "Action recorded." };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Close an incident; FastAPI decides the permission and the checklist rule. */
+export async function closeIncidentById(
+  accessToken: string,
+  slug: string,
+  incidentId: string
+): Promise<ActionResult> {
+  try {
+    const orgId = await organisationId(accessToken, slug);
+    if (!orgId) return { kind: "not-found" };
+    const closed = await closeIncident(accessToken, orgId, incidentId);
+    return { kind: "ok", message: `${closed.reference} is closed.` };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export type LogLoad =
+  | {
+      kind: "ok";
+      organisationName: string;
+      logs: { id: string; name: string }[];
+      logId: string | null;
+      page: OpsLogEntryPage | null;
+    }
+  | { kind: "signed-out" }
+  | { kind: "not-found" }
+  | { kind: "no-access" }
+  | { kind: "unavailable" };
+
+export type LogEntryLoad =
+  | { kind: "ok"; organisationName: string; entry: OpsLogEntryDetail }
+  | { kind: "signed-out" }
+  | { kind: "not-found" }
+  | { kind: "no-access" }
+  | { kind: "unavailable" };
+
+/**
+ * The open logs and one log's entries for a day window. `logId` picks a log
+ * (the first open one when absent or unknown); `from`/`to` are ISO instants.
+ */
+export async function loadLogScreen(
+  accessToken: string,
+  slug: string,
+  filters: { logId?: string; from?: string; to?: string; q?: string }
+): Promise<LogLoad> {
+  try {
+    const membership = await membershipFor(accessToken, slug);
+    if (!membership) return { kind: "not-found" };
+    const orgId = membership.organisation.id;
+    const logs = (await listLogs(accessToken, orgId))
+      .filter((l) => !l.archived_at)
+      .map((l) => ({ id: l.id, name: l.name }));
+    const log = logs.find((l) => l.id === filters.logId) ?? logs[0];
+    const page = log
+      ? await listLogEntries(accessToken, orgId, log.id, filters)
+      : null;
+    return {
+      kind: "ok",
+      organisationName: membership.organisation.name,
+      logs,
+      logId: log?.id ?? null,
+      page,
+    };
+  } catch (error) {
+    return loadFailure(error);
+  }
+}
+
+/** One ops log entry with its comments. */
+export async function loadLogEntry(
+  accessToken: string,
+  slug: string,
+  entryId: string
+): Promise<LogEntryLoad> {
+  try {
+    const membership = await membershipFor(accessToken, slug);
+    if (!membership) return { kind: "not-found" };
+    const entry = await getLogEntry(
+      accessToken,
+      membership.organisation.id,
+      entryId
+    );
+    return {
+      kind: "ok",
+      organisationName: membership.organisation.name,
+      entry,
+    };
+  } catch (error) {
+    return loadFailure(error);
+  }
+}
+
+/** Add an update to an entry; FastAPI refuses it on a locked log. */
+export async function addLogComment(
+  accessToken: string,
+  slug: string,
+  entryId: string,
+  input: { text: string }
+): Promise<ActionResult> {
+  try {
+    const orgId = await organisationId(accessToken, slug);
+    if (!orgId) return { kind: "not-found" };
+    await createLogComment(accessToken, orgId, entryId, input);
+    return { kind: "ok", message: "Update added." };
+  } catch (error) {
+    return failure(error);
+  }
 }

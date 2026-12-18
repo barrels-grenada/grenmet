@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import {
   buildQueue,
   checkResult,
@@ -13,7 +14,6 @@ import {
   statusIssuers,
   TRUSTED_STATUS_LOGIN,
 } from "./pr-queue.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const run_ = (name, conclusion = "SUCCESS", status = "COMPLETED") => ({
   __typename: "CheckRun",
@@ -510,4 +510,40 @@ test("missing required Factory statuses never report a pull request ready", () =
     assert.equal(result.state, "waiting for review");
     assert.equal(result.needs, "nobody");
   }
+});
+
+test("an ejected PR reads EJECTED with the failed run, not plain CLEAN (#4361)", () => {
+  const ejection = {
+    at: "2026-12-18T09:00:00Z",
+    jobs: ["Alembic heads"],
+    run: { id: 42, name: "CI", url: "https://github.com/o/r/actions/runs/42" },
+  };
+  const lines = [];
+  const asked = [];
+  run(
+    [],
+    () => [
+      pr({ number: 1, baseRefName: "dev" }),
+      pr({ number: 2, baseRefName: "dev", isDraft: true }),
+      pr({ number: 3, baseRefName: "dev", mergeStateStatus: "DIRTY" }),
+      pr({ number: 4, baseRefName: "staging" }),
+    ],
+    (line) => lines.push(line),
+    null,
+    () => [],
+    (_repo, number) => {
+      asked.push(number);
+      return number === 1 ? ejection : null;
+    }
+  );
+  assert.deepEqual(asked, [1]);
+  const row = lines[0].split("\n").find((l) => l.startsWith("#1"));
+  assert.ok(row.includes("EJECTED"));
+  assert.ok(row.includes("actions/runs/42") && row.includes("Alembic heads"));
+  assert.ok(
+    !lines[0]
+      .split("\n")
+      .find((l) => l.startsWith("#4"))
+      .includes("EJECTED")
+  );
 });

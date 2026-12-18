@@ -100,6 +100,22 @@ DOMAIN = Domain(
         ),
         PermissionDef("timesheet.approve", "Approve timesheets"),
         PermissionDef(
+            "timesheet.review.reject",
+            "Reject a timesheet at its approval stage (split from timesheet.approve, #3424)",
+        ),
+        PermissionDef(
+            "timesheet.review.return",
+            "Return a timesheet to its author for changes (split from timesheet.approve, #3424)",
+        ),
+        PermissionDef(
+            "attendance.punches.approve",
+            "Approve a pending phone clock punch (split from timesheet.approve, #3424)",
+        ),
+        PermissionDef(
+            "attendance.punches.reject",
+            "Reject a pending phone clock punch (split from timesheet.approve, #3424)",
+        ),
+        PermissionDef(
             "timesheet.read.department", "Read timesheets across a department"
         ),
         # HR — payroll inputs (quantities only; HrPlus stays the payroll of record).

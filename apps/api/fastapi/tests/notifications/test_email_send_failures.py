@@ -9,7 +9,7 @@ import json
 import logging
 import smtplib
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import timedelta
 from typing import Any
 
@@ -531,6 +531,12 @@ class _Reply:
         self.status_code = status
         self.content = json.dumps(body).encode()
         self.headers = {"content-type": "application/json"}
+
+    def iter_content(self, **_options: Any) -> Iterator[bytes]:
+        yield self.content
+
+    def close(self) -> None:
+        pass
 
 
 @pytest.mark.usefixtures("configured")

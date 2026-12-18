@@ -1,8 +1,9 @@
 import logging
 import re
 import smtplib
+import time
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -10,11 +11,12 @@ from email.utils import formataddr
 from enum import Enum
 from functools import partial
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 import anyio
 import anyio.to_thread
 import httpx
+import requests
 import resend
 from anyio.lowlevel import RunVar
 from jinja2 import Template
@@ -27,6 +29,7 @@ from resend.exceptions import (
     ResendError,
     ValidationError,
 )
+from resend.http_client import HTTPClient
 
 from src import provider_health
 from src.config import settings
@@ -53,7 +56,65 @@ RESEND_IDEMPOTENCY_REUSED = "invalid_idempotent_request"
 # Prefixes callers use for idempotency keys (src/notifications); logged as key_kind.
 IDEMPOTENCY_KEY_KINDS = frozenset({"notification-delivery", "outbound-email", "outbox"})
 
-resend.default_http_client = resend.RequestsClient(timeout=RESEND_TIMEOUT_SECONDS)
+# The whole send, request to last byte of the answer (#2065). The timeout above is per
+# socket operation, so a server that answers a byte at a time never trips it; this cap
+# does. Expiry fails the send as ``HttpClientError``, which the outbox retries.
+RESEND_TOTAL_DEADLINE_SECONDS = 20.0
+_RESEND_CHUNK_BYTES = 8192
+
+
+class _DeadlineRequestsClient(HTTPClient):
+    """The SDK's requests client, with a total time limit on reading the answer.
+
+    The body is read in chunks and the deadline is checked between them, so a slow
+    drip ends the call (and frees the send thread) after at most the deadline plus one
+    per-operation timeout. No new dependency: ``requests`` is the SDK's own."""
+
+    def __init__(self, timeout: int, deadline_seconds: float) -> None:
+        self._timeout = timeout
+        self._deadline_seconds = deadline_seconds
+
+    def request(
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str],
+        json: dict[str, object] | list[object] | None = None,
+        files: dict[str, Any] | None = None,
+        data: dict[str, str] | None = None,
+    ) -> tuple[bytes, int, Mapping[str, str]]:
+        deadline = time.monotonic() + self._deadline_seconds
+        try:
+            response = requests.request(
+                method=method,
+                url=url,
+                headers=headers,
+                json=cast(Any, json) if data is None and files is None else None,
+                files=files,
+                data=data,
+                timeout=self._timeout,
+                stream=True,
+            )
+            try:
+                body = bytearray()
+                for chunk in response.iter_content(chunk_size=_RESEND_CHUNK_BYTES):
+                    body.extend(chunk)
+                    if time.monotonic() > deadline:
+                        raise TimeoutError("send deadline exceeded")
+            finally:
+                response.close()
+            if time.monotonic() > deadline:
+                raise TimeoutError("send deadline exceeded")
+            return bytes(body), response.status_code, response.headers
+        except (requests.RequestException, TimeoutError) as exc:
+            # Caught by the SDK's request.perform(), which raises a retryable
+            # ResendError of type "HttpClientError".
+            raise RuntimeError(f"Request failed: {type(exc).__name__}") from exc
+
+
+resend.default_http_client = _DeadlineRequestsClient(
+    timeout=RESEND_TIMEOUT_SECONDS, deadline_seconds=RESEND_TOTAL_DEADLINE_SECONDS
+)
 # Other React Email renders; the card path passes a shorter timeout (email_layout).
 RENDER_TIMEOUT_SECONDS = 10.0
 #: Connect, write and pool limits for the render call; the read limit is the caller's

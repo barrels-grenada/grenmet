@@ -192,7 +192,9 @@ async def test_department_scoped_manager_cannot_reach_another_department(
 ) -> None:
     await _world(db_async)
     manager = await make_user(db_async)
-    role, _ = await make_role_with_permission(db_async, "roster.manage")
+    role, _ = await make_role_with_permission(
+        db_async, "roster.manage", "attendance.terminals.manage"
+    )
     await assign_role(
         db_async,
         user=manager,

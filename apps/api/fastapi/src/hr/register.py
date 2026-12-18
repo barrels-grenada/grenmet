@@ -83,6 +83,15 @@ DOMAIN = Domain(
         ),
         PermissionDef("roster.period.close", "Close a published roster period"),
         PermissionDef("roster.import", "Import rosters from CSV"),
+        # Split from roster.manage (#3424); every holder gets them.
+        PermissionDef(
+            "attendance.sites.manage",
+            "List, create, rotate and deactivate clock points (needs roster.manage too)",
+        ),
+        PermissionDef(
+            "attendance.terminals.manage",
+            "Map terminal device users, import and reprocess terminal punches (needs roster.manage too)",
+        ),
         PermissionDef("roster.rules.manage", "Edit roster rules and union coverage"),
         # HR — timesheet
         PermissionDef("timesheet.submit.self", "Submit own timesheet"),

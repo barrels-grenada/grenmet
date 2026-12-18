@@ -56,7 +56,7 @@ export function hrReprocessTerminalPunchesMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/hr/attendance/terminal-punches/reprocess`
- * @description Runs the import decisions again for a department's UNMAPPED and NO_SHIFT punches, after a device mapping or roster change. Requires roster.manage in the department scope.
+ * @description Runs the import decisions again for a department's UNMAPPED and NO_SHIFT punches, after a device mapping or roster change. Requires roster.manage and attendance.terminals.manage in the department scope.
  * @summary Decide held terminal punches again
  */
 export function useHrReprocessTerminalPunches<TContext>(

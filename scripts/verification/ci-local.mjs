@@ -57,15 +57,17 @@ const BROWSER_WEB_APPS = [
   "account",
 ];
 const BROWSER_FIXED_PORTS = [
-  { port: 8000, what: "FastAPI (journeys)" },
   { port: 3061, what: "Janitor PWA dev server" },
   { port: 3064, what: "Events Scanner PWA" },
 ];
-// Local services the browser stage connects to; they must already be up.
-const BROWSER_SERVICES = [
-  { port: 5432, what: "PostgreSQL (database grenmet_e2e)" },
-  { port: 6379, what: "Redis (database 15)" },
-  { port: 1025, what: "Mailpit SMTP" },
+// The host dev stack (`pnpm start`). The browser stage starts its own disposable
+// PostgreSQL, Redis and Mailpit on free ports and its API on a free port, so
+// these being busy is expected and only reported; they are never bound or stopped.
+const DEV_STACK_PORTS = [
+  { port: 8000, what: "dev-stack FastAPI" },
+  { port: 5432, what: "dev-stack PostgreSQL" },
+  { port: 6379, what: "dev-stack Redis" },
+  { port: 1025, what: "dev-stack mail catcher SMTP" },
   { port: 8025, what: "Mailpit API" },
 ];
 // The home stack on marcus100 (docs/ports.md, "Infrastructure and vendored").
@@ -130,7 +132,9 @@ export const STAGES = [
       "Biome, TypeScript, ruff and mypy (ci-web.yml, ci-api.yml quality)",
     steps: [
       pnpm("biome check (ci-web: Biome Check)", "check:ci", "--concurrency=4"),
-      pnpm("type-check (ci-web: Type Check)", "type-check"),
+      // Two at a time: four parallel tsc runs exceeded the agents.slice memory cap
+      // on marcus100 (exit 137).
+      pnpm("type-check (ci-web: Type Check)", "type-check", "--concurrency=2"),
       apiLintStep(),
     ],
   },
@@ -374,7 +378,7 @@ export function judgePort({ port, what }, want, listening) {
   return {
     status: "pass",
     name: `port ${port}`,
-    detail: `${what}: ${listening ? "in use by the home stack (expected, never bound here)" : "not running"}`,
+    detail: `${what}: ${listening ? "in use by the home or dev stack (expected, never bound or stopped here)" : "not running"}`,
   };
 }
 
@@ -414,8 +418,8 @@ export function portsFor(stageIds, portsMarkdown) {
     }
     for (const entry of BROWSER_FIXED_PORTS)
       want.push({ ...entry, want: "free" });
-    for (const entry of BROWSER_SERVICES) want.push({ ...entry, want: "up" });
   }
+  for (const entry of DEV_STACK_PORTS) want.push({ ...entry, want: "info" });
   for (const entry of HOME_STACK_PORTS) want.push({ ...entry, want: "info" });
   return want;
 }
@@ -481,6 +485,24 @@ async function runPreflight(stageIds) {
     ...judgeResources({ diskBytes: fs.bavail * fs.bsize, memMiB: memoryMiB() })
   );
   return checks;
+}
+
+/**
+ * Memory caps for a shared machine: the agents.slice cgroup is about 9 GB and
+ * other agents share it, so an uncapped run of ten pytest workers or several
+ * tsc processes is killed by the kernel (exit 137, "interrupted"). Values already
+ * in the environment win.
+ */
+export function memoryLimits(env) {
+  const limits = {};
+  if (!env.NODE_OPTIONS?.includes("max-old-space-size"))
+    limits.NODE_OPTIONS = [env.NODE_OPTIONS, "--max-old-space-size=3072"]
+      .filter(Boolean)
+      .join(" ");
+  if (!env.TEST_WORKERS) limits.TEST_WORKERS = "3";
+  // The full API suite at three workers outlasts heavy's one-hour default.
+  if (!env.HEAVY_MAX_SECONDS) limits.HEAVY_MAX_SECONDS = "10800";
+  return limits;
 }
 
 // --- running ---------------------------------------------------------------
@@ -766,6 +788,7 @@ async function main() {
     CI_LOCAL: "1",
     CI_LOCAL_LOG_DIR: dir,
     TURBO_SCM_BASE: options.base,
+    ...memoryLimits(process.env),
   };
   const ctx = { dir, env, stageIds: stages.map((stage) => stage.id) };
   process.once("SIGINT", stop);

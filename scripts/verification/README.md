@@ -74,13 +74,13 @@ steps of `e2e.yml`) and `guardrails/check-coverage.mjs`.
 
 | Stage | Runs |
 | --- | --- |
-| `preflight` | Docker daemon identity, ports free or up (from `docs/ports.md`; SURFACE's 8081-8083, 9000, 3100 are only reported), disk, memory, `pnpm install --frozen-lockfile --offline`, `uv lock --check` |
+| `preflight` | Docker daemon identity, app ports free (from `docs/ports.md`; the dev stack's 8000, 5432, 6379, 1025, 8025 and SURFACE's 8081-8083, 9000, 3100 are only reported, never bound or stopped), disk, memory, `pnpm install --frozen-lockfile --offline`, `uv lock --check` |
 | `static` | `pnpm check:ci`, `pnpm type-check`, API ruff and mypy |
 | `rules` | `test:guardrails`, `test:delivery`, `test:verification`, `test:docs`, doc links, portfolio, `generate:api-client`, `check:drift`, `check:api-breaking` |
 | `web` | `pnpm test` |
 | `api` | `run.mjs backend` (full suite, coverage XML and HTML) |
 | `fuzz` | `run.mjs backend -m fuzz`; only with `--with-fuzz` or `--only fuzz` |
-| `browser` | `e2e-api.sh prepare` (migrations and seeds), the API, builds, every app's Playwright suite and `tests/journeys` |
+| `browser` | its own disposable PostgreSQL, Redis and Mailpit containers and API on free ports (the dev stack is untouched), `e2e-api.sh prepare` (migrations and seeds), builds one at a time, every app's Playwright suite (60 s apart, `CI_LOCAL_SUITE_PAUSE`, so the per-minute sign-in limit clears) and `tests/journeys`; API log in `browser-api.log` |
 | `coverage` | web `test:coverage` for the floor apps, then `check-coverage.mjs` |
 
 Flags: `--only a,b`, `--from a`, `--keep-going` (default is fail-fast), `--with-fuzz`,
@@ -89,7 +89,7 @@ one log per stage and `index.html`, a static page with each stage's status,
 duration and log, links to the Playwright and coverage HTML, and the checks that
 only run on GitHub (CodeQL, dependency-review, secret-scan, ai-review, rulesets
 drift, smokeshow, staging-smoke, live-contract, deploys). Commands run through
-`~/.local/bin/heavy` when it exists. The planner and flag tests are in
+`~/.local/bin/heavy` when it exists, with memory caps for the shared 9 GB agents.slice (`--concurrency=2` type-checks, `NODE_OPTIONS=--max-old-space-size=3072`, `TEST_WORKERS=3`, `HEAVY_MAX_SECONDS=10800`; any of them already set wins). The planner and flag tests are in
 `ci-local.test.mjs`.
 
 ## CI and manually managed test services

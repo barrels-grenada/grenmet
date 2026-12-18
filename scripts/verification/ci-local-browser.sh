@@ -1,24 +1,101 @@
 #!/usr/bin/env bash
 # The browser stage of `pnpm ci:local`: the steps of .github/workflows/e2e.yml
-# (journeys job) on this machine. It needs PostgreSQL on :5432, Redis on :6379
-# and Mailpit on :1025/:8025 already running (the local stack; `pnpm start`);
-# scripts/verification/e2e-api.sh refuses anything but the throwaway database
-# `grenmet_e2e`, so the development data is never touched.
+# (journeys job) on this machine. It starts its own disposable PostgreSQL, Redis
+# and Mailpit containers on free ports and its API on a free port, so the host
+# dev stack (`pnpm start`: Postgres :5432, API :8000, Mailpit) is never used or
+# stopped. The containers are removed on exit. scripts/verification/e2e-api.sh
+# still refuses anything but the throwaway database `grenmet_e2e`.
 #
 #   bash scripts/verification/ci-local-browser.sh
 #
 # Every suite runs even when an earlier one failed, as in CI, and the script
-# exits non-zero when any did. The API's log goes to $CI_LOCAL_LOG_DIR/api.log.
+# exits non-zero when any did. The API's log goes to $CI_LOCAL_LOG_DIR/browser-api.log.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 log_dir="${CI_LOCAL_LOG_DIR:-reports/ci-local/manual}"
 mkdir -p "$log_dir"
 
+free_port() {
+  python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'
+}
+mapped_port() { docker port "$1" "$2" | head -n 1 | sed 's/.*://'; }
+
+stack="ci-local-browser-$$"
+containers=()
+stop_stack() {
+  if ((${#containers[@]} > 0)); then
+    docker rm -f "${containers[@]}" >/dev/null 2>&1 || true
+  fi
+}
+cleanup() {
+  trap - EXIT INT TERM
+  if [[ -n "${api_pid:-}" ]]; then
+    kill -- "-$api_pid" 2>/dev/null || kill "$api_pid" 2>/dev/null || true
+  fi
+  stop_stack
+}
+trap cleanup EXIT
+trap 'cleanup; exit 143' INT TERM
+
+echo "== disposable PostgreSQL, Redis and Mailpit (free ports, removed on exit)"
+docker run -d --name "$stack-db" -e POSTGRES_USER=app -e POSTGRES_PASSWORD=changethis \
+  -e POSTGRES_DB=grenmet_e2e -p 127.0.0.1::5432 --tmpfs /var/lib/postgresql postgres:18 >/dev/null
+containers+=("$stack-db")
+docker run -d --name "$stack-redis" -p 127.0.0.1::6379 redis:7-alpine >/dev/null
+containers+=("$stack-redis")
+mailpit_image="$(docker inspect grenmet-mailcatcher --format '{{.Config.Image}}' 2>/dev/null || true)"
+docker run -d --name "$stack-mail" -p 127.0.0.1::1025 -p 127.0.0.1::8025 \
+  "${MAILPIT_IMAGE:-${mailpit_image:-axllent/mailpit:v1.35.0}}" >/dev/null
+containers+=("$stack-mail")
+
+POSTGRES_PORT="$(mapped_port "$stack-db" 5432/tcp)"
+redis_port="$(mapped_port "$stack-redis" 6379/tcp)"
+SMTP_PORT="$(mapped_port "$stack-mail" 1025/tcp)"
+mail_http_port="$(mapped_port "$stack-mail" 8025/tcp)"
+api_port="${E2E_API_PORT:-$(free_port)}"
+export POSTGRES_PORT SMTP_PORT
+export POSTGRES_SERVER=127.0.0.1 POSTGRES_USER=app POSTGRES_PASSWORD=changethis
+export REDIS_URL="redis://127.0.0.1:${redis_port}/15"
+export MAILPIT_URL="http://127.0.0.1:${mail_http_port}"
+export E2E_API_PORT="$api_port"
+# Every client of the API reads its origin from these (tests/kit, the apps' env
+# modules, the PWAs' build), so nothing falls back to the dev stack on :8000.
+export E2E_API_ORIGIN="http://127.0.0.1:${api_port}"
+export E2E_API_URL="$E2E_API_ORIGIN/api/v1"
+export AUTH_API_URL="$E2E_API_ORIGIN" CAP_API_URL="$E2E_API_ORIGIN"
+export NEXT_PUBLIC_API_URL="$E2E_API_ORIGIN" VITE_API_URL="$E2E_API_ORIGIN"
+
+echo "== wait for PostgreSQL on :$POSTGRES_PORT"
+db_ready=false
+for _ in $(seq 1 60); do
+  if docker exec "$stack-db" pg_isready -U app -d grenmet_e2e >/dev/null 2>&1; then
+    db_ready=true
+    break
+  fi
+  sleep 1
+done
+if [[ "$db_ready" != true ]]; then
+  echo "The disposable PostgreSQL did not become ready." >&2
+  exit 1
+fi
+echo "== wait for Mailpit on :$mail_http_port"
+mail_ready=false
+for _ in $(seq 1 30); do
+  if curl -fsS "$MAILPIT_URL/api/v1/info" >/dev/null 2>&1; then
+    mail_ready=true
+    break
+  fi
+  sleep 1
+done
+if [[ "$mail_ready" != true ]]; then
+  echo "The disposable Mailpit did not answer." >&2
+  exit 1
+fi
+
 : "${POSTGRES_DB:=grenmet_e2e}"
 export POSTGRES_DB
 export PROJECT_NAME="Barrels Grenada (browser journeys)"
 export ENVIRONMENT=local
-export MAILPIT_URL="${MAILPIT_URL:-http://127.0.0.1:8025}"
 export E2E_WEB_SERVER=start
 # Placeholder only for the web builds; e2e-api.sh unsets it for the API.
 export RESEND_API_KEY=build-only-placeholder
@@ -35,21 +112,12 @@ echo "== prepare: migrate (alembic upgrade head via prestart) and seed"
 api_script prepare
 
 api_pid=""
-stop_api() {
-  trap - EXIT INT TERM
-  if [[ -n "$api_pid" ]]; then
-    kill -- "-$api_pid" 2>/dev/null || kill "$api_pid" 2>/dev/null || true
-  fi
-}
-trap stop_api EXIT
-trap 'stop_api; exit 143' INT TERM
-
-echo "== start the API on :8000"
-setsid env -u RESEND_API_KEY bash scripts/verification/e2e-api.sh serve >"$log_dir/api.log" 2>&1 &
+echo "== start the API on :$api_port"
+setsid env -u RESEND_API_KEY bash scripts/verification/e2e-api.sh serve >"$log_dir/browser-api.log" 2>&1 &
 api_pid=$!
 ready=false
 for _ in $(seq 1 60); do
-  if curl -fsS http://127.0.0.1:8000/api/v1/utils/ready/ >/dev/null 2>&1; then
+  if curl -fsS "$E2E_API_URL/utils/ready/" >/dev/null 2>&1; then
     ready=true
     break
   fi
@@ -57,28 +125,35 @@ for _ in $(seq 1 60); do
 done
 if [[ "$ready" != true ]]; then
   echo "The API did not become ready; its log:" >&2
-  tail -n 100 "$log_dir/api.log" >&2
+  tail -n 100 "$log_dir/browser-api.log" >&2
   exit 1
 fi
 
 echo "== build the web apps under test"
-pnpm exec turbo run build --concurrency=2 \
+pnpm exec turbo run build --concurrency=1 \
   --filter=@barrelsgd/web-account \
   --filter=@barrelsgd/web-auth \
   --filter=@barrelsgd/web-bookings \
   --filter=@barrelsgd/web-cap \
   --filter=@barrelsgd/web-gaa-admin \
   --filter=@barrelsgd/web-gms
-VITE_API_URL=http://127.0.0.1:8000 pnpm --filter @barrelsgd/pwa-printix run build
+pnpm --filter @barrelsgd/pwa-printix run build
 
 echo "== Chromium"
 # Browser only: system libraries need sudo and are installed once by the owner.
 pnpm exec playwright install chromium
 
 failed=()
+# Sign-in is limited per minute per address (src/auth/app_router.py) and the API
+# keeps its counters across suites, so back-to-back suites on a fast machine get
+# 429. A pause lets the window clear; CI_LOCAL_SUITE_PAUSE=0 turns it off.
+suite_pause="${CI_LOCAL_SUITE_PAUSE:-60}"
+first_suite=true
 suite() {
   local name="$1"
   shift
+  if [[ "$first_suite" != true ]]; then sleep "$suite_pause"; fi
+  first_suite=false
   echo "== journeys: $name"
   "$@" || failed+=("$name")
 }
@@ -94,7 +169,7 @@ suite janitor env E2E_WEB_SERVER=dev pnpm exec playwright test -c tests/journeys
 
 if ((${#failed[@]} > 0)); then
   echo "Failed journeys: ${failed[*]}" >&2
-  tail -n 200 "$log_dir/api.log" >&2 || true
+  tail -n 200 "$log_dir/browser-api.log" >&2 || true
   exit 1
 fi
 echo "All journeys passed."

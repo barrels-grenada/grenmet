@@ -6,6 +6,7 @@ import {
   GITHUB_ONLY,
   judgePort,
   judgeResources,
+  memoryLimits,
   parseArgs,
   planStages,
   portsFor,
@@ -118,7 +119,7 @@ test("a port we bind must be free, a service we use must be up", () => {
 test("home-stack ports are reported, never failed", () => {
   const surface = { port: 8081, what: "SURFACE web (nginx)" };
   assert.equal(judgePort(surface, "info", true).status, "pass");
-  assert.ok(judgePort(surface, "info", true).detail.includes("home stack"));
+  assert.ok(judgePort(surface, "info", true).detail.includes("never bound"));
   assert.equal(judgePort(surface, "info", false).status, "pass");
 });
 
@@ -135,12 +136,14 @@ test("the browser stage needs the app ports from docs/ports.md", () => {
   const browser = portsFor(["browser"], markdown);
   assert.ok(browser.some((p) => p.port === 3000 && p.want === "free"));
   assert.ok(browser.some((p) => p.port === 3003 && p.want === "free"));
-  assert.ok(browser.some((p) => p.port === 8000 && p.want === "free"));
-  assert.ok(browser.some((p) => p.port === 5432 && p.want === "up"));
+  // The dev stack is information only: the stage runs its own on free ports.
+  for (const port of [8000, 5432, 6379, 1025, 8025])
+    assert.ok(browser.some((p) => p.port === port && p.want === "info"));
+  assert.ok(browser.every((p) => p.want !== "up"));
   const home = portsFor(["static"], markdown);
   assert.deepEqual(
     home.map((p) => p.port),
-    [8081, 8082, 8083, 9000, 3100]
+    [8000, 5432, 6379, 1025, 8025, 8081, 8082, 8083, 9000, 3100]
   );
   assert.ok(home.every((p) => p.want === "info"));
 });
@@ -202,4 +205,24 @@ test("the report is static, escapes text and lists every section", () => {
   for (const [name] of GITHUB_ONLY) assert.ok(html.includes(name));
   for (const bad of ["<script", 'src="http', 'href="http'])
     assert.ok(!html.includes(bad));
+});
+
+test("memory limits are added but never override the caller's", () => {
+  assert.deepEqual(memoryLimits({}), {
+    NODE_OPTIONS: "--max-old-space-size=3072",
+    TEST_WORKERS: "3",
+    HEAVY_MAX_SECONDS: "10800",
+  });
+  assert.deepEqual(
+    memoryLimits({
+      NODE_OPTIONS: "--max-old-space-size=8192",
+      HEAVY_MAX_SECONDS: "60",
+      TEST_WORKERS: "2",
+    }),
+    {}
+  );
+  assert.equal(
+    memoryLimits({ NODE_OPTIONS: "--trace-warnings" }).NODE_OPTIONS,
+    "--trace-warnings --max-old-space-size=3072"
+  );
 });

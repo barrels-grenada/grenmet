@@ -1,0 +1,99 @@
+name: API mutation testing (nightly)
+
+# Nightly Cosmic Ray run on a small, high-value API module (#3294). mutmut cannot
+# run here (it rejects module names starting with `src.`); Cosmic Ray runs from
+# apps/api/fastapi so the `src.*` import root works. Scope and test command live in
+# apps/api/fastapi/mutation/cosmic-ray.toml; widen the scope there, one module at a
+# time. Report only: survivors do not fail the run (a broken baseline does).
+# Schedule and manual runs only, never on pull requests. Docs: docs/testing.md.
+on:
+  schedule:
+    - cron: "31 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: mutation-api-nightly
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.14.7"
+
+jobs:
+  cosmic-ray:
+    name: Cosmic Ray (src/utils/signed_token.py)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      POSTGRES_SERVER: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: changethis
+      POSTGRES_DB: app
+      FIRST_SUPERUSER: admin@example.com
+      FIRST_SUPERUSER_PASSWORD: changethis
+      SECRET_KEY: test-secret-key-min-32-characters-long
+      ENVIRONMENT: local
+      PROJECT_NAME: FastAPI Backend (Test)
+      EMAILS_FROM_EMAIL: test@example.com
+      SMTP_HOST: smtp.example.invalid
+    defaults:
+      run:
+        working-directory: apps/api/fastapi
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: }
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-local-path: ~/.cache/uv
+
+      - name: Install dependencies
+        run: uv sync --frozen --package fast-back
+
+      # Fails the run when the unmutated tests do not pass: a score would mean nothing.
+      - name: Baseline (tests pass unmutated)
+        run: uv run --frozen --package fast-back cosmic-ray baseline mutation/cosmic-ray.toml
+
+      - name: Create the session and run every mutant
+        run: |
+          uv run --frozen --package fast-back cosmic-ray init mutation/cosmic-ray.toml mutation/session.sqlite
+          uv run --frozen --package fast-back cosmic-ray exec mutation/cosmic-ray.toml mutation/session.sqlite
+
+      - name: Score
+        if: }
+        run: |
+          {
+            echo "## API mutation score (src/utils/signed_token.py)"
+            echo
+            echo '```'
+            uv run --frozen --package fast-back cr-rate mutation/session.sqlite --estimate --confidence 95 || true
+            uv run --frozen --package fast-back cr-report mutation/session.sqlite | tail -n 4 || true
+            echo '```'
+            echo
+            echo "Survivors, by mutant (report only, #3294):"
+            echo
+            echo '```'
+            uv run --frozen --package fast-back cr-report mutation/session.sqlite --surviving-only | head -n 300 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the session
+        if: }
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cosmic-ray-session
+          path: apps/api/fastapi/mutation/session.sqlite
+          if-no-files-found: ignore

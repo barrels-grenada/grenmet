@@ -15,6 +15,9 @@ from defusedxml import ElementTree as safe_et
 from defusedxml.common import DefusedXmlException
 
 _ENTRY_TAGS = frozenset({"item", "entry"})
+#: Real Atom and RSS entries sit two or three levels down.
+MAX_FEED_DEPTH = 64
+MAX_BASE_LENGTH = 2048
 _XML_BASE = "{http://www.w3.org/XML/1998/namespace}base"
 
 
@@ -43,20 +46,24 @@ def _entry_link(entry: Element) -> str | None:
 def _walk(root: Element, base_url: str) -> list[str]:
     """Entry links in document order, each against the nearest ``xml:base``.
 
-    An explicit stack, not recursion: a feed nested thousands of levels deep
-    must not raise RecursionError.
+    An explicit stack, not recursion, and bounded: nothing below ``MAX_FEED_DEPTH``
+    is read, and a subtree whose resolved base passes ``MAX_BASE_LENGTH`` is
+    skipped, so a hostile feed cannot make the work or memory grow with its depth.
     """
     links: list[str] = []
-    stack: list[tuple[Element, str]] = [(root, base_url)]
+    stack: list[tuple[Element, str, int]] = [(root, base_url, 0)]
     while stack:
-        element, inherited = stack.pop()
+        element, inherited, depth = stack.pop()
         base = urljoin(inherited, element.get(_XML_BASE, ""))
+        if len(base) > MAX_BASE_LENGTH:
+            continue
         if _local(element.tag) in _ENTRY_TAGS:
             link = _entry_link(element)
             if link:
                 links.append(urljoin(base, link))
             continue
-        stack.extend((child, base) for child in reversed(element))
+        if depth < MAX_FEED_DEPTH:
+            stack.extend((child, base, depth + 1) for child in reversed(element))
     return links
 
 

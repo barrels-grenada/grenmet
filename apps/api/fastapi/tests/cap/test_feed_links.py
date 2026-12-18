@@ -1,8 +1,9 @@
 """Entry links of a peer's CAP feed, read with defusedxml instead of feedparser (#2627)."""
 
+import time
 from pathlib import Path
 
-from src.cap.feed_links import entry_links
+from src.cap.feed_links import MAX_FEED_DEPTH, entry_links
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -71,8 +72,8 @@ def test_xml_base_on_the_feed_and_on_an_entry_is_honoured() -> None:
     ]
 
 
-def test_a_deeply_nested_feed_returns_cleanly() -> None:
-    depth = 2000
+def test_a_feed_nested_past_the_depth_cap_returns_cleanly_and_fast() -> None:
+    depth = 20_000
     body = (
         b"<rss>"
         + b"<g>" * depth
@@ -80,4 +81,43 @@ def test_a_deeply_nested_feed_returns_cleanly() -> None:
         + b"</g>" * depth
         + b"</rss>"
     )
-    assert entry_links(body) == ["https://peer.test/deep.cap"]
+    started = time.monotonic()
+    assert entry_links(body) == []
+    assert time.monotonic() - started < 3
+
+
+def test_an_entry_within_the_depth_cap_is_still_read() -> None:
+    depth = MAX_FEED_DEPTH - 1
+    body = (
+        b"<rss>"
+        + b"<g>" * depth
+        + b"<item><link>https://peer.test/ok.cap</link></item>"
+        + b"</g>" * depth
+        + b"</rss>"
+    )
+    assert entry_links(body) == ["https://peer.test/ok.cap"]
+
+
+def test_a_chain_of_relative_bases_stays_bounded() -> None:
+    depth = 100_000  # about 1.5 MB of markup
+    body = (
+        b"<rss>"
+        + b'<g xml:base="abcdefgh/">' * depth
+        + b"<item><link>x.cap</link></item>"
+        + b"</g>" * depth
+        + b"</rss>"
+    )
+    started = time.monotonic()
+    assert entry_links(body, "https://peer.test/") == []
+    assert time.monotonic() - started < 3
+
+
+def test_a_long_base_skips_only_its_subtree() -> None:
+    long_base = "a" * 3000
+    body = (
+        b"<rss><channel>"
+        + f'<g xml:base="https://x.test/{long_base}/"><item><link>k.cap</link></item></g>'.encode()
+        + b"<item><link>https://peer.test/ok.cap</link></item>"
+        + b"</channel></rss>"
+    )
+    assert entry_links(body) == ["https://peer.test/ok.cap"]

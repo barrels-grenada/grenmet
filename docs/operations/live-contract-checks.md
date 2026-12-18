@@ -1,8 +1,8 @@
 # Live API contract checks
 
-**Status:** Built, not yet switched on: it waits for the test accounts and secrets listed under "Owner steps to switch it on"  
+**Status:** Running. Both nightly sweeps (staging and production) run on a schedule from `main`; the five-minute subset runs on each server only where the monitoring install has the contract account set (see "Setting it up")  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-12-10  
+**Last updated:** 2026-12-18  
 **Issue:** #2927
 
 CI fuzzes every endpoint against a test database, the staging smoke
@@ -149,7 +149,9 @@ leaked credential reads nothing but its own empty account.
 
 The nightly sweep fails its run and opens (or comments on) one issue titled
 "Live contract checks failed" with the label `live-contract`; the summary names
-each failing endpoint and role. The next clean run closes the issue.
+each failing endpoint and role. The next clean run closes the issue. The
+production sweep is quieter: its issue (label `live-contract-production`) opens
+only after two failed nights in a row.
 
 The subset becomes one probe target per check, named `api-contract-<id>` (for
 example `api-contract-me`), so it follows the probe runner's existing rule: an
@@ -197,7 +199,9 @@ python3 scripts/monitoring/contract.py --environment staging --mode sweep --out 
 Exit code 1 means at least one check failed. Dispatch **Live API Contract** from
 the default branch to run the sweep in GitHub.
 
-## Owner steps to switch it on
+## Setting it up
+
+The nightly sweeps are on: scheduled runs fire from `main` only and have run nightly since mid-December. These steps are what a new environment needs.
 
 1. Create the staging accounts above (member, staff; admin optional) and add
    their repository secrets. Add the staff account with **Users → Add staff**
@@ -219,4 +223,4 @@ the default branch to run the sweep in GitHub.
 4. Create the `production-contract` environment and its two secrets (see
    [secrets to environments](secrets-to-environments.md)), using the production
    member account's values.
-5. The nightly schedule starts once the workflow reaches the default branch.
+5. The nightly schedule runs once the workflow is on the default branch; dispatch **Live API Contract** once to check it by hand.

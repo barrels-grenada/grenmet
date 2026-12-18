@@ -1,10 +1,10 @@
 # gmsdash (`@barrelsgd/web-gmsdash`) — agent context
 
-User-visible name: **GMS Pro**, the detailed weather app for internal and external users (owner, 16 Dec 2026). The directory, package, host and keys keep `gmsdash` until the single rename PR.
+User-visible name: **GMS Pro**, the detailed weather app for internal and external users (owner, 16 Dec 2026). The directory, package and keys keep `gmsdash`; the host is `gmspro` (#4264) until the single rename PR.
 
 Last verified against the code: 2026-12-09.
 
-Port **3013** (`docs/ports.md`), host `gmsdash.${BASE_DOMAIN}` on the DigitalOcean stack (production `gmsdash.barrels.gd`, staging `gmsdash.staging.barrels.gd`); health `/api/health`. GMS Pro: a Grenada Meteorological Service client service, built and operated by Barrels, that gives entitled organisations point meteograms from raw ECMWF IFS, ECMWF AIFS and NOAA GFS runs. Plan: `docs/exec-plans/barrels-foundations-plan.md` (gmsdash). Backend: `apps/api/fastapi/src/models_guidance/AGENTS.md`.
+Port **3013** (`docs/ports.md`), host `gmspro.${BASE_DOMAIN}` on the DigitalOcean stack (production `gmspro.barrels.gd`, staging `gmspro.staging.barrels.gd`; `gmsdash.${BASE_DOMAIN}` answers a permanent 301 to the same path on `gmspro`, kept at least 90 days, #4264); health `/api/health`. GMS Pro: a Grenada Meteorological Service client service, built and operated by Barrels, that gives entitled organisations point meteograms from raw ECMWF IFS, ECMWF AIFS and NOAA GFS runs. Plan: `docs/exec-plans/barrels-foundations-plan.md` (gmsdash). Backend: `apps/api/fastapi/src/models_guidance/AGENTS.md`.
 
 ## Boundary
 
@@ -26,7 +26,7 @@ Typed env in `src/lib/env.ts` (`docs/env.md` -> gmsdash). Sentry is wired (`inst
 
 ## Deployment
 
-Compose service `web-gmsdash` with its own Traefik router and certificate (`gmsdash.${BASE_DOMAIN}`), release scope entry in `scripts/ci/release-scope.mjs`, API env `GMSDASH_APP_URL` / `GMSDASH_SSO_CLIENT_SECRET`. Needs a DNS record for `gmsdash.*` and the GitHub environment secret `GMSDASH_SSO_CLIENT_SECRET` (optional: empty keeps sign-in off). The worker fetch is off until `MODELS_GUIDANCE_ENABLED=true` on the worker.
+Compose service `web-gmsdash` with its own Traefik router and certificate (`gmspro.${BASE_DOMAIN}`), release scope entry in `scripts/ci/release-scope.mjs`, API env `GMSDASH_APP_URL` / `GMSDASH_SSO_CLIENT_SECRET`. Needs a DNS record for `gmsdash.*` and the GitHub environment secret `GMSDASH_SSO_CLIENT_SECRET` (optional: empty keeps sign-in off). The worker fetch is off until `MODELS_GUIDANCE_ENABLED=true` on the worker.
 
 ## Cloudflare Workers (ADR-0073, #2653)
 

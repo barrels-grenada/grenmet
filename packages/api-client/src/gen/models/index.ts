@@ -145,6 +145,8 @@ export type { AviationIssue } from "./AviationIssue.js";
 export type { AviationIssuePropertiesSeverityEnum } from "./AviationIssuePropertiesSeverityEnum.js";
 export { aviationIssuePropertiesSeverityEnum } from "./AviationIssuePropertiesSeverityEnum.js";
 export type { AviationRevisionRead } from "./AviationRevisionRead.js";
+export type { AviationSettingsPublic } from "./AviationSettingsPublic.js";
+export type { AviationSettingsUpdate } from "./AviationSettingsUpdate.js";
 export type { AviationValidationRequest } from "./AviationValidationRequest.js";
 export type { AviationValidationResponse } from "./AviationValidationResponse.js";
 export type { AwcCrosscheckList } from "./AwcCrosscheckList.js";

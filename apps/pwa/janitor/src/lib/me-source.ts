@@ -8,6 +8,7 @@
 // yet, #2892.) The roster is the cleaner's own shifts.
 
 import {
+  type CapStatus,
   capGetPublicWarnings,
   capGetPublicWarningsResponseSchema,
   hrClock,
@@ -124,16 +125,43 @@ export function warningsLoader(
       throw invalidResponse();
     }
     return parsed.data.groups.flatMap((group) =>
-      group.alerts.map((alert) => ({
-        id: alert.identifier,
-        title: alert.event,
-        detail:
+      group.alerts.flatMap((alert) => {
+        const label = statusLabel(alert.status);
+        if (label === null) {
+          return [];
+        }
+        const detail =
           alert.areas.length > 0
             ? `${alert.headline} (${alert.areas.join(", ")})`
-            : alert.headline,
-      }))
+            : alert.headline;
+        return [
+          {
+            id: alert.identifier,
+            title: label === "" ? alert.event : `${label}: ${alert.event}`,
+            detail,
+          },
+        ];
+      })
     );
   };
+}
+
+/**
+ * How a CAP message's status reads on the phone. A real warning has no label;
+ * a drill is labelled so nobody mistakes it for one; messages that are not for
+ * the public (System, Draft) are hidden.
+ */
+export function statusLabel(status: CapStatus): string | null {
+  switch (status) {
+    case "Actual":
+      return "";
+    case "Exercise":
+      return "Exercise";
+    case "Test":
+      return "Test";
+    default:
+      return null;
+  }
 }
 
 class OwnerChangedError extends Error {

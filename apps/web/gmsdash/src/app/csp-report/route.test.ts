@@ -19,13 +19,13 @@ describe("POST /csp-report", () => {
     vi.stubGlobal("fetch", sent);
     const { POST } = await import("./route");
     const response = await POST(
-      new Request("https://gmsdash.barrels.gd/csp-report", {
+      new Request("https://gmspro.barrels.gd/csp-report", {
         method: "POST",
         headers: { "content-type": "application/csp-report" },
         body: JSON.stringify({
           "csp-report": {
-            "document-uri": `https://gmsdash.barrels.gd/meteogram/${SECRET}?org=abc&email=a%40b.gd`,
-            referrer: `https://gmsdash.barrels.gd/meteogram?token=${SECRET}`,
+            "document-uri": `https://gmspro.barrels.gd/meteogram/${SECRET}?org=abc&email=a%40b.gd`,
+            referrer: `https://gmspro.barrels.gd/meteogram?token=${SECRET}`,
             "blocked-uri": "inline",
             "violated-directive": "script-src-elem",
           },

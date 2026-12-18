@@ -248,6 +248,14 @@
       "audit_reads": false,
       "description": "Aviation met: record an aviation briefing"
     },
+    "aviationmet.settings.manage": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: turn the organisation's second-person check and issue rule on or off"
+    },
     "aviationmet.sigmet_log.read": {
       "binding": "organisation",
       "entitlement": "aviationmet",
@@ -286,7 +294,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: check another person's draft TAF (second-person check)"
+      "description": "Aviation met: check a draft TAF (another person's when the organisation requires a second person)"
     },
     "aviationmet.tafs.issue": {
       "binding": "organisation",
@@ -342,7 +350,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: check another person's draft warning (second-person check)"
+      "description": "Aviation met: check a draft warning (another person's when the organisation requires a second person)"
     },
     "aviationmet.warnings.issue": {
       "binding": "organisation",
@@ -1982,7 +1990,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Send a test copy of the GMS climate newsletter to one confirmed address"
+      "description": "Send a test copy of the GMS Weather Brief to one confirmed address"
     },
     "nhc.points.sample": {
       "binding": "global",

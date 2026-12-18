@@ -33,7 +33,7 @@ async function fillAndSubmit(options: { consent: boolean }) {
     await user.click(screen.getByRole("checkbox"));
   }
   await user.click(
-    screen.getByRole("button", { name: "Email me the newsletter" })
+    screen.getByRole("button", { name: "Email me the GMS Weather Brief" })
   );
   return user;
 }
@@ -50,7 +50,7 @@ describe("NewsletterSignup", () => {
     vi.stubGlobal("fetch", fetchMock);
     await fillAndSubmit({ consent: false });
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Please agree to receive the newsletter by email."
+      "Please agree to receive the GMS Weather Brief by email."
     );
     expect(fetchMock).not.toHaveBeenCalled();
     expect(captureEvent).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ describe("NewsletterSignup before the page script runs", () => {
   it("enables submit once the page has hydrated", async () => {
     render(<NewsletterSignup />);
     const button = screen.getByRole("button", {
-      name: "Email me the newsletter",
+      name: "Email me the GMS Weather Brief",
     });
     await waitFor(() => expect(button).toBeEnabled());
   });

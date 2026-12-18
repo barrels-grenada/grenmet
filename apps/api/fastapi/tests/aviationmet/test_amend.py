@@ -13,7 +13,14 @@ from src.aviationmet import service
 from src.aviationmet.models import AviationWarning
 from src.aviationmet.register import DOMAIN
 from src.utils.datetime import utc_now
-from tests.aviationmet.test_warning_routes import API, World, _body, _draft, _world
+from tests.aviationmet.test_warning_routes import (
+    API,
+    World,
+    _body,
+    _draft,
+    _require_review,
+    _world,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -150,6 +157,7 @@ async def test_the_two_person_rule_still_holds_for_an_amendment(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
+    await _require_review(db_async, world)
     old_id = await _issued(async_client, world)
     new_id = (await _amend(async_client, world, old_id)).json()["id"]
     own = await async_client.post(

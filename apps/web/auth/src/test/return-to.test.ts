@@ -242,7 +242,7 @@ const STAGING = {
     events: "https://events.staging.barrels.gd",
   },
   hosts:
-    "https://account.staging.barrels.gd,https://admin.staging.barrels.gd,https://bookings.staging.barrels.gd,https://cap.staging.barrels.gd,https://cms.staging.barrels.gd,https://gmsdash.staging.barrels.gd,https://scan.staging.barrels.gd,https://shopkeeper.staging.barrels.gd,https://salesbus.staging.barrels.gd,https://janitor.staging.barrels.gd,https://hr.staging.barrels.gd,https://ops.staging.barrels.gd",
+    "https://account.staging.barrels.gd,https://admin.staging.barrels.gd,https://bookings.staging.barrels.gd,https://cap.staging.barrels.gd,https://cms.staging.barrels.gd,https://gmspro.staging.barrels.gd,https://scan.staging.barrels.gd,https://shopkeeper.staging.barrels.gd,https://salesbus.staging.barrels.gd,https://janitor.staging.barrels.gd,https://hr.staging.barrels.gd,https://ops.staging.barrels.gd",
 };
 
 describe("getSafeReturnTo: the staging compose configuration", () => {

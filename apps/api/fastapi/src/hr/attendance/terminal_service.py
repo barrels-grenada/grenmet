@@ -196,11 +196,20 @@ def _with_marker(existing: str | None, marker: str) -> str:
     return f"{existing[:room]} | {marker}"
 
 
+TERMINALS_KEY = "attendance.terminals.manage"
+
+
 async def _require_roster_manage(
     session: AsyncSession, current_user: User, department_id: str
 ) -> None:
+    """Terminal punches need ``roster.manage`` and ``attendance.terminals.manage``,
+    both over the department (#3424)."""
     require_permission(current_user=current_user, permission_key="roster.manage")
+    require_permission(current_user=current_user, permission_key=TERMINALS_KEY)
     await require_roster_manage_scope(session, current_user, department_id)
+    await require_roster_manage_scope(
+        session, current_user, department_id, TERMINALS_KEY
+    )
 
 
 async def _load_user(session: AsyncSession, user_id: uuid.UUID) -> User:
@@ -329,12 +338,11 @@ async def remove_mapping(
     A mapping outside the caller's scope answers exactly like a missing one, so the
     response never reveals that the ID exists."""
     require_permission(current_user=current_user, permission_key="roster.manage")
+    require_permission(current_user=current_user, permission_key=TERMINALS_KEY)
     mapping = await session.get(TerminalUser, terminal_user_id)
     if mapping is not None:
         try:
-            await require_roster_manage_scope(
-                session, current_user, mapping.department_id
-            )
+            await _require_roster_manage(session, current_user, mapping.department_id)
         except AppException as error:
             if error.status_code not in (401, 403):
                 raise

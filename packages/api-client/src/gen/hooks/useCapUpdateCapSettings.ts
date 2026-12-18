@@ -54,7 +54,7 @@ export function capUpdateCapSettingsMutationOptions<TContext = unknown>(
 
 /**
  * `PATCH /api/v1/cap/settings`
- * @description Updates CAP publication and workflow settings for the current user's organisation.
+ * @description Updates CAP publication and workflow settings for the current user's organisation. Needs `cap.settings.manage`.
  * @summary Update CAP settings
  */
 export function useCapUpdateCapSettings<TContext>(

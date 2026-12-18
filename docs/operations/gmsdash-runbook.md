@@ -16,7 +16,7 @@ says it is raw model guidance and not an official GMS forecast. Data comes from 
 
 ## Where it runs
 
-DigitalOcean stack: production `gmsdash.barrels.gd`, staging `gmsdash.staging.barrels.gd`,
+DigitalOcean stack: production `gmspro.barrels.gd`, staging `gmspro.staging.barrels.gd` (the old `gmsdash.*` hosts answer a permanent 301 to the same path on `gmspro.*`, kept at least 90 days, #4264),
 local port 3013. Service `web-gmsdash`. Model downloads run in the worker, which fetches
 only when `MODELS_GUIDANCE_ENABLED=true` on the worker.
 
@@ -24,7 +24,7 @@ only when `MODELS_GUIDANCE_ENABLED=true` on the worker.
 
 | Check | Answer |
 | --- | --- |
-| `GET https://gmsdash.barrels.gd/api/health` | `{"service":"web-gmsdash","status":"ok"}` |
+| `GET https://gmspro.barrels.gd/api/health` | `{"service":"web-gmsdash","status":"ok"}` |
 | Open `/` signed out | The explainer page (public) |
 | `GET https://api.barrels.gd/api/v1/utils/ready/` | `{"status":"ready"}` |
 

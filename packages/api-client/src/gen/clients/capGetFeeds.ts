@@ -23,7 +23,7 @@ type CapGetFeedsResponses = {
 
 /**
  * `GET /api/v1/cap/feeds`
- * @description Returns configured external CAP feed sources available to the current user.
+ * @description Returns configured external CAP feed sources. Needs `cap.feed.read`.
  * @summary List CAP feed sources
  */
 export function capGetFeeds<ThrowOnError extends boolean = true>(

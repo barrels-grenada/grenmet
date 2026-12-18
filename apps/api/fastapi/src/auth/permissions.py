@@ -78,6 +78,12 @@ USER_MANAGE_SPLIT_KEYS: tuple[str, ...] = (
 # migration hremploymentrostersplits20261217 copies them to existing roles.
 EMPLOYMENT_SPLIT_KEYS: tuple[str, ...] = ("hr.employment.transfer", "hr.employment.end")
 ROSTER_SPLIT_KEYS: tuple[str, ...] = ("roster.period.publish", "roster.period.close")
+# Clock points and terminal punches, split from ``roster.manage`` (#3424); migration
+# attendancekeysplits20270103 copies them to existing roles.
+ATTENDANCE_SPLIT_KEYS: tuple[str, ...] = (
+    "attendance.sites.manage",
+    "attendance.terminals.manage",
+)
 # Single-action keys split from ``feature_flags.manage`` (#3424): read, write and
 # delete. Holders of manage hold all three (migration featureflagkeysplits20261220
 # copies existing roles).
@@ -267,6 +273,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "roster.view",
             "roster.manage",
             *ROSTER_SPLIT_KEYS,
+            *ATTENDANCE_SPLIT_KEYS,
             "roster.import",
             "roster.rules.manage",
             "timesheet.approve",
@@ -358,9 +365,11 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.integrations.manage",
             "cap.integrations.read",
             "cap.webhooks.manage",
+            "cap.settings.read",
             "cap.settings.manage",
             "cap.areas.manage",
             "cap.library.manage",
+            "cap.feed.read",
             "cap.feed.manage",
             "cap.feed.delete",
         ),
@@ -445,6 +454,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             *EREGISTER_SEND_KEYS,
             "eregister.bufr.override",
             "eregister.stations.manage",
+            "eregister.stations.sending",
             "eregister.days.review",
         ),
     ),
@@ -603,6 +613,7 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             *EMPLOYMENT_SPLIT_KEYS,
             "roster.manage",
             *ROSTER_SPLIT_KEYS,
+            *ATTENDANCE_SPLIT_KEYS,
             "roster.import",
             "hr.training.manage",
         )

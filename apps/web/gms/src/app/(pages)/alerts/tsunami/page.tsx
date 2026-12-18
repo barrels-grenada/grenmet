@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { Checklist } from "@/components/pages/checklist";
 import { ExerciseBanner } from "@/components/pages/exercise-banner";
@@ -36,6 +37,19 @@ export default async function TsunamiPage() {
       </PageSection>
       <PageSection heading="GMS alerts (green level)">
         <PublishedProducts kinds={["tsunami"]} />
+      </PageSection>
+      <PageSection heading="Recent earthquakes">
+        <Prose
+          paragraphs={[
+            "Earthquakes near Grenada reported by the US Geological Survey are listed on the earthquakes and natural events page. That list is not a GMS product and not a tsunami warning.",
+          ]}
+        />
+        <Link
+          className="text-gm-blue-ink font-semibold underline"
+          href="/alerts/natural-hazards"
+        >
+          See recent earthquakes near Grenada
+        </Link>
       </PageSection>
       <PageSection heading="Threat levels">
         <InfoTable

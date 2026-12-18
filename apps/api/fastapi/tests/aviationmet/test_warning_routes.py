@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import outbox
 from src.auth.models import User
 from src.aviationmet import service
-from src.aviationmet.models import AviationWarning, Transmission
+from src.aviationmet.models import AviationSettings, AviationWarning, Transmission
 from src.integration_events import event_id
 from src.organisations.models import (
     Membership,
@@ -84,6 +84,12 @@ async def _world(db: AsyncSession) -> World:
     await _grant(db, org.id, users[2], "aviationmet-checker")
     await _grant(db, org.id, users[4], "aviationmet-forecaster")
     return World(org.id, *users)
+
+
+async def _require_review(db: AsyncSession, world: World) -> None:
+    """Turn the organisation's second-person rule on (it is off by default, #4115)."""
+    db.add(AviationSettings(organisation_id=world.org_id, require_second_person=True))
+    await db.commit()
 
 
 def _body(**changes: object) -> dict[str, object]:
@@ -184,6 +190,7 @@ async def test_drafter_cannot_check_own_warning(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
+    await _require_review(db_async, world)
     draft = await _draft(async_client, world)
     # The owner holds every key; the drafter holds the check key by being owner.
     own = await async_client.post(
@@ -207,6 +214,7 @@ async def test_checker_cannot_issue_and_unchecked_cannot_issue(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
+    await _require_review(db_async, world)
     draft = await _draft(async_client, world)
     url = f"{API}/warnings/{draft['id']}"
     unchecked = await async_client.post(f"{url}/issue", headers=world.h(world.owner))

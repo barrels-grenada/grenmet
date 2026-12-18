@@ -1,0 +1,68 @@
+{
+  // Barrels HR on Cloudflare Workers (ADR-0073 phase 3, #4265 slice H1). Additive and
+  // off until the owner deploys it and attaches a domain. HR has no Docker service; rollback is the Worker version (runbook).
+  // Runbook: docs/operations/hr-on-workers.md
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "hr-web",
+  "compatibility_date": "2026-11-01",
+  // nodejs_compat also fills process.env from vars and secrets, which env.ts and
+  // readPublicEnv() read (same names as the Docker service).
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Custom domains are added by the owner (runbook), never from this file.
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": false },
+  "services": [
+    // Self reference used by OpenNext for revalidation; must equal "name".
+    { "binding": "WORKER_SELF_REFERENCE", "service": "hr-web" }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "hr-web-opennext-cache"
+    }
+  ],
+  // Public settings, served to the browser by /runtime-env.js. Nothing secret.
+  // NEXT_PUBLIC_SENTRY_DSN and NEXT_PUBLIC_RELEASE are set per deploy with
+  // `--var` from the deploy job.
+  "vars": {
+    "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "production",
+    "AUTH_API_URL": "https://api.barrels.gd",
+    "AUTH_API_V1_STR": "/api/v1",
+    "AUTH_APP_URL": "https://auth.barrels.gd",
+    // Advanced settings link to the GMS Admin screens still hosted there (#2273).
+    "GAA_ADMIN_APP_URL": "https://gms.barrels.gd",
+    // Read by packages/auth (cloudflare-worker.ts) and checked by its guard test.
+    "BARRELS_RUNTIME": "workers"
+  },
+  // Secrets (never in this file): HR_SSO_CLIENT_SECRET (the same value as the
+  // API's; unset keeps sign-in off). Set with `wrangler secret put`.
+  "env": {
+    "staging": {
+      "name": "hr-web-staging",
+      "workers_dev": false,
+      "preview_urls": false,
+      "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+      "observability": { "enabled": false },
+      "services": [
+        { "binding": "WORKER_SELF_REFERENCE", "service": "hr-web-staging" }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "NEXT_INC_CACHE_R2_BUCKET",
+          "bucket_name": "hr-web-staging-opennext-cache"
+        }
+      ],
+      "vars": {
+        "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "staging",
+        "AUTH_API_URL": "https://api.staging.barrels.gd",
+        "AUTH_API_V1_STR": "/api/v1",
+        "AUTH_APP_URL": "https://auth.staging.barrels.gd",
+        "GAA_ADMIN_APP_URL": "https://gms.staging.barrels.gd",
+        "BARRELS_RUNTIME": "workers"
+      }
+    }
+  }
+}

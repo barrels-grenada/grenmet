@@ -160,7 +160,7 @@ jobs:
           # this service token to events.staging.* only (tests/staging/staging.ts).
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-          # gmsdash.staging sits behind its own Access application (#3638); its
+          # gmspro.staging sits behind its own Access application (#3638); its
           # journeys send this token to that host only.
           CF_ACCESS_GMSDASH_CLIENT_ID: ${{ secrets.CF_ACCESS_GMSDASH_CLIENT_ID }}
           CF_ACCESS_GMSDASH_CLIENT_SECRET: ${{ secrets.CF_ACCESS_GMSDASH_CLIENT_SECRET }}

@@ -181,7 +181,7 @@ async def update_taf(
 @router.post(
     "/org/tafs/{taf_id}/check",
     response_model=TafPublic,
-    summary="Check a draft TAF (second person)",
+    summary="Check a draft TAF",
     description=(
         "Send the `revision` you read; an edit since answers 409. The drafter "
         "cannot check their own TAF (403)."

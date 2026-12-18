@@ -7,7 +7,7 @@ amending an issued one drafts a new warning that supersedes it. A draft can be
 discarded by its drafter. A TAF (#4101) follows the same moves, ``cancelled``
 meaning withdrawn by a CNL and ``superseded`` replaced by an AMD. The row lock taken in ``service.py``
 settles concurrent moves; this guard refuses the moves that are never allowed and
-holds the two-person rule.
+holds the two-person rule when the organisation turns it on (#4115).
 """
 
 import uuid
@@ -16,6 +16,14 @@ from src.utils.datetime import utc_now
 
 from .exceptions import SecondPersonError, WarningConflictError
 from .models import AviationWarning, Taf, TafMessageType, TafStatus, WarningStatus
+
+# Expand step of #4115: the two_person check constraints stay until the contract
+# migration drops them, so the database still refuses an issuer who also checked.
+# Refuse cleanly here (409) so the constraint never surfaces as a 500.
+_SELF_ISSUE_PENDING = (
+    "Issuing your own check is not available yet: it becomes available after "
+    "the follow-up database migration. Ask another forecaster to issue it."
+)
 
 WARNING_TRANSITIONS: dict[str, frozenset[str]] = {
     WarningStatus.DRAFT.value: frozenset(
@@ -51,10 +59,15 @@ def _require_move(warning: AviationWarning, target: WarningStatus) -> None:
         raise WarningConflictError(_REFUSALS[target])
 
 
-def check_warning(warning: AviationWarning, *, actor_id: uuid.UUID) -> None:
-    """Record the second-person check. The drafter cannot check their own warning."""
+def check_warning(
+    warning: AviationWarning,
+    *,
+    actor_id: uuid.UUID,
+    require_second_person: bool = True,
+) -> None:
+    """Record the check. With the rule on, the drafter cannot check their own warning."""
     _require_move(warning, WarningStatus.CHECKED)
-    if actor_id == warning.drafted_by:
+    if require_second_person and actor_id == warning.drafted_by:
         raise SecondPersonError(
             "A warning must be checked by someone who did not draft it"
         )
@@ -63,15 +76,22 @@ def check_warning(warning: AviationWarning, *, actor_id: uuid.UUID) -> None:
     warning.status = WarningStatus.CHECKED.value
 
 
-def issue_warning(warning: AviationWarning, *, actor_id: uuid.UUID) -> None:
-    """Issue a checked warning. The checker cannot also be the issuer."""
+def issue_warning(
+    warning: AviationWarning,
+    *,
+    actor_id: uuid.UUID,
+    require_second_person: bool = True,
+) -> None:
+    """Issue a checked warning. With the rule on, the checker cannot also issue it."""
     _require_move(warning, WarningStatus.ISSUED)
     if warning.checked_by is None:
         raise WarningConflictError("A warning cannot be issued without a check")
-    if actor_id == warning.checked_by:
+    if require_second_person and actor_id == warning.checked_by:
         raise SecondPersonError(
             "A warning must be issued by someone who did not check it"
         )
+    if actor_id == warning.checked_by:
+        raise WarningConflictError(_SELF_ISSUE_PENDING)
     warning.issued_by = actor_id
     warning.issued_at = utc_now()
     warning.status = WarningStatus.ISSUED.value
@@ -134,24 +154,30 @@ def _require_taf_move(taf: Taf, target: TafStatus) -> None:
         raise WarningConflictError(_TAF_REFUSALS[target])
 
 
-def check_taf(taf: Taf, *, actor_id: uuid.UUID) -> None:
-    """Record the second-person check. The drafter cannot check their own TAF."""
+def check_taf(
+    taf: Taf, *, actor_id: uuid.UUID, require_second_person: bool = True
+) -> None:
+    """Record the check. With the rule on, the drafter cannot check their own TAF."""
     _require_taf_move(taf, TafStatus.CHECKED)
-    if actor_id == taf.drafted_by:
+    if require_second_person and actor_id == taf.drafted_by:
         raise SecondPersonError("A TAF must be checked by someone who did not draft it")
     taf.checked_by = actor_id
     taf.checked_at = utc_now()
     taf.status = TafStatus.CHECKED.value
 
 
-def issue_taf(taf: Taf, *, actor_id: uuid.UUID) -> None:
-    """Issue a checked TAF. The checker cannot also be the issuer. Records the
+def issue_taf(
+    taf: Taf, *, actor_id: uuid.UUID, require_second_person: bool = True
+) -> None:
+    """Issue a checked TAF. With the rule on, the checker cannot also issue it. Records the
     lead time: minutes from issue to the start of validity."""
     _require_taf_move(taf, TafStatus.ISSUED)
     if taf.checked_by is None:
         raise WarningConflictError("A TAF cannot be issued without a check")
-    if actor_id == taf.checked_by:
+    if require_second_person and actor_id == taf.checked_by:
         raise SecondPersonError("A TAF must be issued by someone who did not check it")
+    if actor_id == taf.checked_by:
+        raise WarningConflictError(_SELF_ISSUE_PENDING)
     now = utc_now()
     taf.issued_by = actor_id
     taf.issued_at = now

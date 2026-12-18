@@ -371,6 +371,12 @@ class CapAlertPublic(BaseModel):
     xml_url: str | None = None
     replaced_by_identifier: str | None = None
     cancellation_reason: str | None = None
+    # ADR-0089: true when the published XML carries a verified XMLDSig signature.
+    signed: bool = False
+    # ADR-0089: signing is configured but failed, so this emergency publish or
+    # cancellation went out unsigned. Trust it only from this origin or the
+    # V2-signed webhook body; the XML never carries a marker.
+    signing_failed: bool = False
 
 
 class CapAlertListPublic(BaseModel):
@@ -412,6 +418,12 @@ class CapAlertPublicView(BaseModel):
     xml_url: str | None = None
     replaced_by_identifier: str | None = None
     cancellation_reason: str | None = None
+    # ADR-0089: true when the published XML carries a verified XMLDSig signature.
+    signed: bool = False
+    # ADR-0089: signing is configured but failed, so this emergency publish or
+    # cancellation went out unsigned. Trust it only from this origin or the
+    # V2-signed webhook body; the XML never carries a marker.
+    signing_failed: bool = False
     # Published in the CAP XML too (alert_to_cap_xml writes <note>), so public.
     note: str | None = None
 
@@ -463,6 +475,10 @@ class CapSnapshotPublic(BaseModel):
     # follow the CAP 1.2 schema: the first problem found. The same text is in
     # the audit entry (``schema_mismatch``) and the duty supervisor is notified.
     schema_mismatch: str | None = None
+    # Set only when signing is configured but failed and an emergency publish went
+    # out unsigned (ADR-0089): the class of problem, never key material. The same
+    # text is in the ``signing_failed`` audit entry.
+    signing_failed: str | None = None
 
 
 class CapPublishPublic(BaseModel):

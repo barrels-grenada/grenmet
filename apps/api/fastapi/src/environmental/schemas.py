@@ -105,6 +105,41 @@ class EarthquakeEvent(BaseModel):
     )
 
 
+class NaturalEventItem(BaseModel):
+    id: str = Field(description="NASA EONET event id")
+    title: str
+    category: str = Field(description="EONET category id, e.g. volcanoes")
+    category_title: str
+    time: UtcDateTime = Field(description="Date of the newest position report")
+    lat: float
+    lon: float
+    distance_km: float = Field(description="Distance from Grenada (12.1N 61.7W), km")
+    closed_at: UtcDateTime | None = Field(
+        default=None, description="Set once EONET has closed the event"
+    )
+    magnitude_value: float | None = None
+    magnitude_unit: str | None = None
+    source_id: str | None = Field(
+        default=None, description="EONET id of the first reporting source"
+    )
+    url: str | None = Field(default=None, description="EONET event page")
+
+
+class NaturalEventsResponse(BaseModel):
+    """Recent natural events near Grenada, newest first. Never an official warning."""
+
+    # False when the fetch is switched off or nothing has been stored; clients
+    # must then show an unavailable state, never sample data.
+    available: bool
+    radius_km: float
+    provenance: Provenance | None = None
+    attribution: str
+    # Always false: external data labelled "not a GMS product".
+    is_gms_product: Literal[False] = False
+    stale: bool = False
+    events: list[NaturalEventItem] = []
+
+
 class EarthquakesResponse(BaseModel):
     """Recent earthquakes near Grenada, newest first. Never an official warning."""
 

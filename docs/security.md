@@ -184,7 +184,8 @@ Changing the date rebuilds that layer (issue #1142).
   registry images to scan, each with its exception scope, as a workflow matrix.
 
 `.github/workflows/image-scan-daily.yml` scans the `dev`, `staging` and
-`latest` tag of every release image daily from the registry
+`latest` tag of every release image four times a day (04:47, 10:47, 16:47 and
+22:47 UTC) from the registry
 (`scan-image` with `source: remote`). When only OS packages block, it bumps the
 patch date, raises the version floors and opens a fix pull request into `dev`,
 or adds a commit to the open `agent/image-patch-*` pull request. It then
@@ -193,6 +194,19 @@ comments on the open `factory-landed` issue so the owner's phone gets an alert
 GitHub App named by the repository variable `IMAGE_FIX_APP_ID`, whose private
 key is in the secret `IMAGE_FIX_APP_PRIVATE_KEY`. Without the App, or for
 language package findings, the job fails and lists what to fix.
+Every red run alerts the same phone issue: the `publish` job when it opens or
+updates a fix PR, and the `alert` job for every other red path (a staging or
+`latest` image blocked while dev is clean, a language package finding, a
+scanner or registry error, a failed fix job). Before this, a red run with no
+fix PR told nobody (17 Dec 2026), and on 18 Dec every web PR failed "Enforce
+image vulnerability policy" while the one alert sat as a single bot comment.
+When a PR's scan fails and its diff does not touch the failing Dockerfile,
+`check-vulnerabilities.mjs` prints "base-image finding, not your change" and
+links the open `agent/image-patch-*` PR (or says to run the workflow), so the
+author does not chase it. The review worker (`review-worker.mjs`) comments on
+the `factory-landed` issue, at most once a day per check, when
+`pr-queue.mjs` reports one check failing on 3 or more open PRs
+("Shared CI failure: <check>").
 `pipeline-staging.yml` also scans each promoted digest before it deploys, so a
 digest that has become vulnerable since its build cannot reach staging.
 

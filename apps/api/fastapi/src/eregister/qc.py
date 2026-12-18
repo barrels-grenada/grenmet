@@ -40,17 +40,17 @@ from src.utils.datetime import utc_now
 from src.utils.text import clean_reason
 
 from . import (
-    bufr,
     corrections,
     encodings,
     entries,
     gate,
-    iwxxm,
+    ingest,
     metar,
     sends,
     stations,
     transitions,
 )
+from .encoders import bufr, iwxxm
 from .models import STATUS_QUEUED, STATUS_SENT, TARGET_WIS2, ERegisterSend
 from .public import GRENADA_OFFSET
 from .schemas import RegisterObservationRead
@@ -193,7 +193,7 @@ async def _store_encodings(
     else:
         iwxxm_record = await encodings.run_encoder(
             "IWXXM",
-            iwxxm.record_for_row,
+            encodings.iwxxm_record_for_row,
             iwxxm.failed_record(encodings.ENCODER_FAILED),
             body=body,
             station=station,
@@ -203,7 +203,7 @@ async def _store_encodings(
         )
         bufr_record = await encodings.run_encoder(
             "BUFR",
-            bufr.record_for_row,
+            encodings.bufr_record_for_row,
             bufr.failed_record(encodings.ENCODER_FAILED),
             body=body,
             station=station,
@@ -289,6 +289,10 @@ async def transition(
                 str(user.id),
                 app_session=app_session,
             )
+            # Same transaction and the original's row lock: the stored values
+            # follow the reject atomically (#4282); a failure there is contained
+            # in its own savepoint and leaves the values as they were.
+            await ingest.restore_after_reject(register, observation_id)
     except IntegrityError as exc:
         await register.rollback()
         if action not in ("reopen", "reject"):

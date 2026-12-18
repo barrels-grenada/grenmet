@@ -8,6 +8,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { describeEjection, readEjection } from "../lib/queue-ejection.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { requiredContextsFrom } from "../lib/required-contexts.mjs";
 import { ownerMergeRequired } from "./review-worker.mjs";
@@ -146,6 +147,9 @@ function reviewRow(pr, factory, ownerMerge, filesKnown) {
 /** One PR to one row: its state and who must act next. */
 export function classify(pr, shared = new Set(), required = null) {
   const { failing, advisory, pending, factory } = collect(pr, required);
+  // Thrown out of the merge queue: GitHub still shows OPEN and CLEAN, so say it.
+  if (pr.ejection && !pr.isDraft)
+    return row(pr, "EJECTED", "author", describeEjection(pr.ejection));
   // A failing required check always blocks and belongs to the author. When it also
   // fails on several other PRs the common cause is only a hint, so it is noted but
   // never turns the PR into "waiting for a shared fix".
@@ -256,6 +260,18 @@ function fetchStatuses(repo, sha) {
   }
 }
 
+function ghRead(args) {
+  const result = spawnSync("gh", args, {
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  return {
+    status: result.status ?? 1,
+    stderr: result.stderr ?? "",
+    stdout: result.stdout ?? "",
+  };
+}
+
 function fetchPulls(repo) {
   const result = spawnSync(
     "gh",
@@ -270,12 +286,27 @@ function fetchPulls(repo) {
   return JSON.parse(result.stdout);
 }
 
+/**
+ * The timeline read is one GET per open non-draft PR into dev; an unreadable
+ * timeline reads as "not ejected", never as an ejection.
+ */
+function attachEjections(prs, repo, ejections) {
+  for (const pr of prs)
+    if (
+      !pr.isDraft &&
+      pr.baseRefName === DEV &&
+      pr.mergeStateStatus !== "DIRTY"
+    )
+      pr.ejection = ejections(repo, pr.number) ?? undefined;
+}
+
 export function run(
   argv,
   fetch = fetchPulls,
   log = console.log,
   required = requiredContexts(),
-  statuses = fetchStatuses
+  statuses = fetchStatuses,
+  ejections = (repo, number) => readEjection(ghRead, repo, number)
 ) {
   const repoFlag = argv.indexOf("--repo");
   const repo = repoFlag === -1 ? DEFAULT_REPO : argv[repoFlag + 1];
@@ -310,6 +341,7 @@ export function run(
       ];
     }
   }
+  attachEjections(prs, repo, ejections);
   const queue = buildQueue(prs, required);
   log(argv.includes("--json") ? JSON.stringify(queue, null, 2) : render(queue));
   return 0;

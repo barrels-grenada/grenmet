@@ -24,7 +24,8 @@ from src.auth.models import User
 from src.eregister.exceptions import ObservationNotFoundError
 from src.exceptions import AppException
 
-from . import bufr, cl1_import, derive, encode, iwxxm, rules, stations, transitions
+from . import cl1_import, derive, rules, stations, transitions
+from .encoders import bufr, encode, iwxxm
 from .models import STATUS_QUEUED, STATUS_SENT, ERegisterSend
 from .schemas import (
     RegisterObservationCorrection,

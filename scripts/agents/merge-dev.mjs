@@ -69,17 +69,11 @@ export function defaultRunner(cmd, args, { cwd }) {
   return r.status ?? 1;
 }
 
-// Alembic heads per versions directory, read from the files (no database).
-export function findHeads(cwd) {
-  const files = git(cwd, ["ls-files", "--", "*/versions/*.py"])
-    .out.split("\n")
-    .filter(Boolean);
+// Alembic heads per versions directory from [{file, text}] (no database).
+export function headsFromFiles(files) {
   const dirs = new Map();
-  for (const file of files) {
+  for (const { file, text } of files) {
     const dir = file.slice(0, file.lastIndexOf("/"));
-    const path = join(cwd, file);
-    if (!existsSync(path)) continue;
-    const text = readFileSync(path, "utf8");
     const rev = REVISION.exec(text)?.[1];
     if (!rev) continue;
     const down = [...(DOWN.exec(text)?.[1] ?? "None").matchAll(QUOTED)].map(
@@ -95,6 +89,51 @@ export function findHeads(cwd) {
     if (heads.length > 1) result.push({ dir, heads });
   }
   return result;
+}
+
+// Alembic heads per versions directory, read from the working directory.
+export function findHeads(cwd) {
+  const files = git(cwd, ["ls-files", "--", "*/versions/*.py"])
+    .out.split("\n")
+    .filter(Boolean)
+    .filter((file) => existsSync(join(cwd, file)))
+    .map((file) => ({ file, text: readFileSync(join(cwd, file), "utf8") }));
+  return headsFromFiles(files);
+}
+
+const VERSION_FILE = /.\/versions\/[^/]+\.py$/u;
+
+// Alembic heads as they are in a git tree or commit (a merge-tree result), read
+// with one `git cat-file --batch`; the working directory is never touched.
+// Throws when git cannot read the tree.
+export function findHeadsInTree(cwd, treeish) {
+  const list = spawnSync("git", ["ls-tree", "-r", "--name-only", treeish], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (list.status !== 0) throw new Error(`git ls-tree ${treeish} failed`);
+  const names = list.stdout.split("\n").filter((f) => VERSION_FILE.test(f));
+  if (names.length === 0) return [];
+  const batch = spawnSync("git", ["cat-file", "--batch"], {
+    cwd,
+    input: names.map((f) => `${treeish}:${f}\n`).join(""),
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (batch.status !== 0) throw new Error("git cat-file --batch failed");
+  const out = batch.stdout;
+  const files = [];
+  let at = 0;
+  for (const file of names) {
+    const eol = out.indexOf(10, at);
+    const [, type, size] = out.subarray(at, eol).toString("utf8").split(" ");
+    if (type !== "blob") throw new Error(`${file} is not a file in ${treeish}`);
+    const start = eol + 1;
+    const end = start + Number(size);
+    files.push({ file, text: out.subarray(start, end).toString("utf8") });
+    at = end + 1;
+  }
+  return headsFromFiles(files);
 }
 
 function reportHeads(multi, branchAdded, attempted = null) {

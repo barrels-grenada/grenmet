@@ -255,6 +255,8 @@ for (const file of [
   "analytics.mjs",
   "forms.mjs",
   "form-logic.mjs",
+  "forecast.mjs",
+  "forecast-logic.mjs",
   "favicon.ico",
   ...BRAND_ASSETS,
 ]) {

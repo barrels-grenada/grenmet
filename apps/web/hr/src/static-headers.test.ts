@@ -18,3 +18,14 @@ describe("public/_headers", () => {
     expect(parsed).toEqual(baselineSecurityHeaders());
   });
 });
+
+describe("next.config headers()", () => {
+  it("sends the baseline security headers on every page (#4265)", async () => {
+    const { default: config } = await import("../next.config");
+    const rules = await config.headers?.();
+    const all = rules?.find((rule) => rule.source === "/:path*");
+    expect(all?.headers).toEqual(
+      expect.arrayContaining(baselineSecurityHeaders())
+    );
+  });
+});

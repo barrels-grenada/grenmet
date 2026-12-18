@@ -1,6 +1,6 @@
 # Barrels HR on Cloudflare Workers: runbook
 
-**Status:** Slice H1 (#4265). Config and build are in the repo and additive: nothing is deployed, no domain is attached, and Docker keeps serving HR (`hr.barrels.gd` is still planned, not live).  
+**Status:** Slice H1 (#4265). Config and build are in the repo and additive: nothing is deployed and no domain is attached. HR has no Docker service, so nothing else serves it either (`hr.barrels.gd` is still planned, not live).  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
 **Last updated:** 2026-12-17  
 **Issue:** #4265 (ADR-0073 phase 3)
@@ -62,7 +62,9 @@ entry, the Compose service, the Traefik route and the Cloudflare origin rule.
    ```
    Workers dashboard: https://dash.cloudflare.com/?to=/:account/workers/services/view/hr-web
 3. Deploy staging once the deploy workflow exists (owner-merge), or by hand from
-   `apps/web/hr` with `pnpm run deploy:cf -- --env staging`. Then create a Cloudflare
+   `apps/web/hr` with `pnpm run deploy:cf -- --env staging`. Careful: `deploy:cf` without `--env`
+   deploys the production Worker `hr-web` (same default as the other Workers apps), so
+   always pass `--env staging` unless you mean production. Then create a Cloudflare
    Access application for `hr.staging.barrels.gd` (Zero Trust:
    https://one.dash.cloudflare.com/) before attaching the domain.
 4. Observability stays off (see Differences). Before attaching a domain, check on
@@ -77,9 +79,10 @@ entry, the Compose service, the Traefik route and the Cloudflare origin rule.
 
 ## Rollback
 
-Remove the custom domain from the Worker and point the host back at the droplet
-(proxied). Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env`
-for production).
+HR has no Docker service to fall back to. Roll back the Worker version:
+`pnpm exec wrangler rollback --env staging` (no `--env` for production). While no
+domain is attached there is no public traffic to move; once the owner attaches one,
+removing the custom domain from the Worker takes HR offline again.
 
 ## Checked and not verified
 

@@ -1,6 +1,6 @@
 {
   // Barrels HR on Cloudflare Workers (ADR-0073 phase 3, #4265 slice H1). Additive and
-  // off until the owner deploys it and attaches a domain. Docker stays live.
+  // off until the owner deploys it and attaches a domain. HR has no Docker service; rollback is the Worker version (runbook).
   // Runbook: docs/operations/hr-on-workers.md
   "$schema": "node_modules/wrangler/config-schema.json",
   "main": ".open-next/worker.js",

@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from src.auth import service, superuser_invitation
+from src.auth import service, superuser_invitation, usernames
 from src.auth.models import User
 from src.utils.datetime import utc_now
 from tests.factories import make_user
@@ -61,3 +61,41 @@ async def test_deletion_clears_phone_and_mfa_columns_written_after_the_read(
     assert gone.mfa_recovery_hashes == []
     assert gone.known_device_keys == []
     assert gone.contact_phone is None
+
+
+async def test_deletion_clears_access_flags_written_after_the_read(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#3629: a reactivation committed mid-delete must not leave the row active.
+
+    The account is already deactivated, so the ORM assignment of False over a stale
+    False emits no UPDATE; the flags are cleared in the Core statement instead.
+    """
+    user = await make_user(db_async)
+    user.is_active = False
+    await db_async.commit()
+    user_id = user.id
+    real = usernames.lock_for_deletion
+
+    async def late_write(session: AsyncSession, target: User) -> None:
+        bind = session.bind
+        assert isinstance(bind, AsyncEngine)
+        async with bind.connect() as other:
+            await other.execute(
+                update(User)
+                .where(User.id == user_id)
+                .values(is_active=True, is_superuser=True, cms_access="publisher")
+            )
+            await other.commit()
+        await real(session, target)
+
+    monkeypatch.setattr(usernames, "lock_for_deletion", late_write)
+
+    await service.delete_user(session=db_async, user=user)
+
+    db_async.expire_all()
+    gone = await db_async.get(User, user_id)
+    assert gone is not None
+    assert gone.is_active is False
+    assert gone.is_superuser is False
+    assert gone.cms_access == "none"

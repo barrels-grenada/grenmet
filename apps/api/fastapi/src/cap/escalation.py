@@ -5,14 +5,16 @@ forecaster presses "Raise to warning" and this module turns one saved alert
 revision into a CAP draft that links back to it through the three
 ``GMS:source-bulletin-*`` parameters (see ``validation.py``).
 
-Import rule: this module imports ``wxproducts.service`` only, never
-``wxproducts.advisories``, because ``advisories`` imports ``cap.service``.
+Import rule: this module imports no ``wxproducts`` code. It reads the saved
+alert through ``src/alert_sources.py``; ``wxproducts`` reads CAP warnings
+through ``src/advisory_sources.py``.
 
 The wording below (event names, certainty from likelihood, severity from the
 colour) is a first draft. GMS owns warning wording policy and must sign it off.
 The green alert is not changed: it stays in force until a forecaster withdraws it.
 """
 
+import re
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -20,6 +22,8 @@ from datetime import UTC, datetime
 from sqlalchemy import String, cast, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import alert_sources
+from src.alert_sources import SavedAlert
 from src.auth.models import User
 from src.auth.policy import require_permission
 from src.baseline import product_access
@@ -51,9 +55,7 @@ from src.cap.schemas import (
 from src.cap.transitions import OPEN_STATES
 from src.exceptions import AppValidationError, AuthorizationError
 from src.utils import risk_matrix as ibf
-from src.wxproducts import service as wxproducts_service
-from src.wxproducts.schemas import ProductPdfSource, values_as_dict
-from src.wxproducts.validation import local_time
+from src.utils.timezones import GRENADA
 
 SOURCE_KIND = "GMS:source-bulletin-kind"
 SOURCE_ID = "GMS:source-bulletin-id"
@@ -102,20 +104,22 @@ def _clip(text: str, limit: int) -> str:
 
 def _utc(value: str) -> datetime | None:
     try:
-        return local_time(value).astimezone(UTC)
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", value):
+            return None
+        return datetime.fromisoformat(value).replace(tzinfo=GRENADA).astimezone(UTC)
     except ValueError:
         return None
 
 
 def draft_from_revision(
-    source: ProductPdfSource,
+    source: SavedAlert,
     colour: GmsColour,
     *,
     kind: str,
     extra_parameters: Sequence[CapNameValue] = (),
 ) -> CapAlertCreate:
     """Pure: a CAP draft pre-filled from one saved GMS alert revision."""
-    values = values_as_dict(source.values)
+    values = source.values
     event = EVENTS[kind]
     onset = _utc(values.get("validFrom", ""))
     expires = _utc(values.get("validTo", ""))
@@ -193,7 +197,7 @@ async def lookup(
 
 async def _matrix_parameters(
     session: AsyncSession,
-    source: ProductPdfSource,
+    source: SavedAlert,
     *,
     kind: str,
     requested: GmsColour,
@@ -204,7 +208,7 @@ async def _matrix_parameters(
     A colour that differs from the matrix's suggestion needs a reason; an alert
     saved without a valid likelihood and impact has no suggestion and needs none.
     """
-    values = values_as_dict(source.values)
+    values = source.values
     likelihood, impact = (
         values.get("likelihood", "").strip(),
         values.get("impact", "").strip(),
@@ -246,8 +250,8 @@ async def escalate(
     """Create (or return) the CAP draft for a saved GMS alert revision."""
     require_permission(current_user=current_user, permission_key="cap.alert.escalate")
     allowed = await product_access.allowed_kinds(cap_session, current_user)
-    source = await wxproducts_service.pdf_source(
-        weather_session, body.product_id, body.revision, None
+    source = await alert_sources.saved_alert(
+        weather_session, body.product_id, body.revision
     )
     kind = source.kind
     if kind not in EVENTS:

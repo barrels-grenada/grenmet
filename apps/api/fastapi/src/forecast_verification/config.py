@@ -20,6 +20,12 @@ class ReferenceConfig(BaseSettings):
     # The job runs once a day; stale after this many hours since the last fetch.
     OPEN_METEO_STALE_AFTER_HOURS: int = Field(default=50, ge=1)
 
+    # ECMWF IFS 0.25 degree, fetched as a JSON series through the same Open-Meteo
+    # endpoint (`models=ecmwf_ifs025`), so no GRIB decoding. Needs OPEN_METEO_ENABLED
+    # too: it is the same host and the same licence question (#2426).
+    ECMWF_ENABLED: bool = False
+    ECMWF_STALE_AFTER_HOURS: int = Field(default=50, ge=1)
+
     @field_validator("OPEN_METEO_BASE_URL")
     @classmethod
     def _https_only(cls, value: str) -> str:

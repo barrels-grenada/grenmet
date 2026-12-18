@@ -136,6 +136,22 @@
       "audit_reads": false,
       "description": "Send the now-open mail to a launched app's notify list"
     },
+    "attendance.punches.approve": {
+      "binding": "global",
+      "entitlement": "attendance",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Approve a pending phone clock punch (split from timesheet.approve, #3424)"
+    },
+    "attendance.punches.reject": {
+      "binding": "global",
+      "entitlement": "attendance",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Reject a pending phone clock punch (split from timesheet.approve, #3424)"
+    },
     "audit.entries.read": {
       "binding": "global",
       "entitlement": "audit",
@@ -808,6 +824,14 @@
       "audit_reads": false,
       "description": "Manage the saved CAP predefined areas"
     },
+    "cap.delivery.retry": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Retry a failed delivery channel of a published CAP warning (#907)"
+    },
     "cap.dissemination.record": {
       "binding": "global",
       "entitlement": "cap",
@@ -1159,6 +1183,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Read which hours of a station are recorded, sent, late or missing"
+    },
+    "eregister.missing_hours.recover": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Check a missing hour of a station and queue its accepted SYNOP for WIS2"
     },
     "eregister.observations.accept": {
       "binding": "global",
@@ -1944,6 +1976,22 @@
       "audit_reads": false,
       "description": "Configure organisation notifications: on/off, recipients, wording, timings"
     },
+    "notifications.notice.send": {
+      "binding": "global",
+      "entitlement": "notifications",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Send a notice to a department or role of an organisation"
+    },
+    "opslog.entries.edit": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Operations log: edit your own entries under the log's rule (split from write, #3424)"
+    },
     "opslog.entries.private": {
       "binding": "organisation",
       "entitlement": "opslog",
@@ -1966,7 +2014,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Operations log: write entries, edit your own under the log's rule and add comments"
+      "description": "Operations log: write entries and add comments"
     },
     "opslog.read": {
       "binding": "organisation",
@@ -2032,6 +2080,14 @@
       "audit_reads": false,
       "description": "Revoke an organisation's API key in the admin console; needs two-step sign-in"
     },
+    "organisations.people_report.read": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the people report: per organisation counts and account ids of memberships, employment, contacts and legacy role assignments (never names or emails)"
+    },
     "organisations.platform.manage": {
       "binding": "global",
       "entitlement": "organisations",
@@ -2047,6 +2103,30 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "See every organisation, its members and apps in the admin console"
+    },
+    "organisations.push_agents.pair": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Make a one-time pairing code that connects an on-site push agent to an organisation; needs two-step sign-in and a fresh step-up"
+    },
+    "organisations.push_agents.read": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See every organisation's paired on-site push agents and their last heartbeat (never the device token)"
+    },
+    "organisations.push_agents.revoke": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Revoke an on-site push agent so its device token stops working at once; needs two-step sign-in and a fresh step-up"
     },
     "organisations.sites.manage": {
       "binding": "global",
@@ -2512,6 +2592,22 @@
       "audit_reads": false,
       "description": "Read timesheets across a department"
     },
+    "timesheet.review.reject": {
+      "binding": "global",
+      "entitlement": "timesheet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Reject a timesheet at its approval stage (split from timesheet.approve, #3424)"
+    },
+    "timesheet.review.return": {
+      "binding": "global",
+      "entitlement": "timesheet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Return a timesheet to its author for changes (split from timesheet.approve, #3424)"
+    },
     "timesheet.submit.proxy": {
       "binding": "global",
       "entitlement": "timesheet",
@@ -2917,6 +3013,7 @@
         "cap.alert.review",
         "cap.alert.submit",
         "cap.areas.manage",
+        "cap.delivery.retry",
         "cap.dissemination.record",
         "cap.feed.delete",
         "cap.feed.manage",
@@ -3017,6 +3114,8 @@
       "keys": [
         "absentee.report.create",
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
@@ -3045,6 +3144,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "timesheet.submit.self",
         "user.accounts.create",
@@ -3061,6 +3162,8 @@
       "keys": [
         "absentee.report.create",
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
@@ -3089,6 +3192,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "timesheet.submit.self",
         "user.accounts.create",
@@ -3226,6 +3331,7 @@
         "cap.alert.review",
         "cap.library.manage",
         "eregister.missing_hours.read",
+        "eregister.missing_hours.recover",
         "eregister.observations.export",
         "eregister.qc_limits.read",
         "eregister.qc_limits.set",
@@ -3259,6 +3365,8 @@
       "description": "HR administrator: full HR + workflow management",
       "keys": [
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "audit.view_sensitive",
         "auth.roles.read",
         "calendar.event.create",
@@ -3294,6 +3402,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "user.accounts.create",
         "user.accounts.deactivate",
@@ -3309,6 +3419,8 @@
     "hr-recorder": {
       "description": "Record approved HR requests; no approval authority unless separately configured",
       "keys": [
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "workflow.instance.action",
         "workflow.instance.view"
       ]
@@ -3317,6 +3429,8 @@
       "description": "Department supervisor: approvals and department reads",
       "keys": [
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
@@ -3331,6 +3445,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "timesheet.submit.proxy",
         "workflow.instance.action",
         "workflow.instance.view"
@@ -3381,6 +3497,8 @@
       "description": "Management: second-tier approval above the department supervisor",
       "keys": [
         "absentee.report.read.department",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
@@ -3395,6 +3513,8 @@
         "status.report.read",
         "timesheet.approve",
         "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
         "workflow.instance.action",
         "workflow.instance.view"
       ]
@@ -3568,6 +3688,10 @@
     [
       "gms-lead",
       "eregister.missing_hours.read"
+    ],
+    [
+      "gms-lead",
+      "eregister.missing_hours.recover"
     ]
   ],
   "events_ops_keys": [
@@ -3592,6 +3716,10 @@
     "workflow.instance.view",
     "workflow.instance.action",
     "timesheet.approve",
+    "timesheet.review.reject",
+    "timesheet.review.return",
+    "attendance.punches.approve",
+    "attendance.punches.reject",
     "timesheet.read.department",
     "timesheet.submit.proxy",
     "leave.request.action",

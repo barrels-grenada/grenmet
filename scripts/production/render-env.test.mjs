@@ -345,6 +345,9 @@ test("staging and production pass integrations to the intended services", () => 
         api.BILLING_STRIPE_SECRET_KEY
       );
       assert.equal(worker.BILLING_STRIPE_PRICES, api.BILLING_STRIPE_PRICES);
+      // The WIS2 publisher reads each station's sending switch in the register (#4261).
+      assert.ok(api.EREGISTER_DATABASE_URL);
+      assert.equal(worker.EREGISTER_DATABASE_URL, api.EREGISTER_DATABASE_URL);
       assert.equal(
         worker.BILLING_STRIPE_LIVE_ENABLED,
         api.BILLING_STRIPE_LIVE_ENABLED

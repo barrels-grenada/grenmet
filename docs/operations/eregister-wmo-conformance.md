@@ -177,7 +177,7 @@ through unchanged.
   count that also drives `CCA` (1), `CCB` (2) and so on (`encode.wis2_row`,
   capped at 255, one octet); the vendored template
   (`scripts/wis2-setup/Surface-RA-IV-100.json` and
-  `src/eregister/bufr_template/`) maps it with `data:update_sequence_number`
+  `src/eregister/encoders/bufr_template/`) maps it with `data:update_sequence_number`
   where the upstream template has `const:0`. The column is last in
   `WIS2_COLUMNS`, after the upstream header (`WIS2_TEMPLATE_COLUMNS`); the sample
   CSV in `scripts/wis2-setup/test-data` has it too, and
@@ -317,7 +317,7 @@ set it to false to email validated, unaccepted observations for internal use,
 marked provisional). The public page and month summary
 call a reading provisional unless it is accepted.
 
-## IWXXM METAR and SPECI, `src/eregister/iwxxm.py`
+## IWXXM METAR and SPECI, `src/eregister/encoders/iwxxm.py`
 
 First slice of our own IWXXM encoder (GitHub #1201: written from the WMO and ICAO
 specifications, not from GIFTs code). The XML is built from the decoded values of
@@ -353,7 +353,7 @@ blocks acceptance.
   locally and fail in CI. After the XSD check, the bundle's
   `IWXXM/rule/iwxxm.sch` runs with SaxonC-HE (`saxonche`, XSLT 2.0;
   `iwxxm_schematron.py`): the ISO Schematron skeleton (MIT, vendored in
-  `src/eregister/schematron/`) compiles it once per process, and each failed rule
+  `src/eregister/encoders/schematron/`) compiles it once per process, and each failed rule
   is an error line `Schematron: <rule id>: <message>`. `schematron` is `passed`,
   `failed` or `not_run` (no schemas, XSD failed, or the engine itself failed,
   which is also an error). `valid` means XSD-valid, Schematron-clean and no gaps.
@@ -365,7 +365,7 @@ blocks acceptance.
 - **Performance:** the schema loads once per process (about 8 s on the WSL host).
   The first accept in each process waits for it; the encoder runs in a thread.
 
-## BUFR (Surface-RA-IV-100), `src/eregister/bufr.py`
+## BUFR (Surface-RA-IV-100), `src/eregister/encoders/bufr.py`
 
 Owner decision (GitHub #1201). At acceptance the accepted SYNOP's wis2box CSV
 (`encode.wis2_row`) is converted with csv2bufr 0.8.8 using the Surface-RA-IV-100
@@ -407,7 +407,7 @@ precipitation, total cloud and present weather. Tolerances are the element resol
   process points its template search at `bufr_template/`.
 - Not built: BUFR for METAR and SPECI.
 
-## Send actions (email and WIS2), `src/eregister/encode.py`
+## Send actions (email and WIS2), `src/eregister/encoders/encode.py`
 
 "Email observation" acts on a saved SYNOP that re-validates without errors
 (rejected and superseded are refused); "Send last obs" (WIS2) additionally needs
@@ -440,7 +440,7 @@ so empty: soil, radiation, snow, wind gust direction. The ground state E fills `
 - **BUFR for METAR and SPECI:** not built. SYNOP BUFR is built and checked (see the
   BUFR section). wis2box still converts the CSV for WIS2 (see Send actions).
 - **IWXXM:** METAR and SPECI first slice is built (see the IWXXM section above).
-  A first TAF encoder (`src/eregister/iwxxm_taf.py`, #1492, from TAC text) is on dev;
+  A first TAF encoder (`src/eregister/encoders/iwxxm_taf.py`, #1492, from TAC text) is on dev;
   no route or worker calls it yet, and it is not stored on any record. Still open:
   TAF (FM 51) lifecycle (#4111, in review), the agreed
   exchange profile and transport decision with CMO and ROC. The external converter

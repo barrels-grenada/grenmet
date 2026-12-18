@@ -107,6 +107,7 @@ async def create_session(
     mfa_method: str | None = None,
     mfa_credential_id: uuid.UUID | None = None,
     step_up_credential_id: uuid.UUID | None = None,
+    step_up_action: str | None = None,
     sign_in_credential_id: uuid.UUID | None = None,
     privileged_floor: bool = False,
     commit: bool = True,
@@ -176,6 +177,7 @@ async def create_session(
         mfa_method = METHOD_TOTP
     if step_up_verified_at is None:
         step_up_credential_id = None
+        step_up_action = None
     if enforce_approval:
         require_approved_account(user)
     now = utc_now()
@@ -212,6 +214,7 @@ async def create_session(
     db_session.mfa_method = mfa_method
     db_session.mfa_credential_id = mfa_credential_id
     db_session.step_up_credential_id = step_up_credential_id
+    db_session.step_up_action = step_up_action
     # Its own stamp (#3083), never tied to the factor check: rotation carries it with
     # its original time, so the window still counts from the confirmation (#3192).
     db_session.identity_confirmed_at = identity_confirmed_at
@@ -612,6 +615,7 @@ async def rotate_session(
         mfa_method=db_session.mfa_method,
         mfa_credential_id=db_session.mfa_credential_id,
         step_up_credential_id=db_session.step_up_credential_id,
+        step_up_action=db_session.step_up_action,
         sign_in_credential_id=db_session.sign_in_credential_id,
         signed_in_at=original_sign_in,
         privileged_floor=db_session.privileged,

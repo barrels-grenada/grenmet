@@ -595,6 +595,36 @@ class PublicMonthSummaryResponse(BaseModel):
     summary: PublicMonthSummary | None = None
 
 
+class ClimateIndices(BaseModel):
+    """Core ETCCDI / Climpact indices for one period; null when not reported."""
+
+    period: str
+    txx: float | None = None
+    txx_on: CalendarDate | None = None
+    tnn: float | None = None
+    tnn_on: CalendarDate | None = None
+    rx1day: float | None = None
+    rx1day_on: CalendarDate | None = None
+    r10mm: int | None = None
+    cdd: int | None = None
+    cwd: int | None = None
+    tx_days: int
+    tn_days: int
+    rain_days_reported: int
+
+
+class ClimateIndicesYear(BaseModel):
+    station_id: str
+    year: int
+    annual: ClimateIndices
+    months: list[ClimateIndices]
+    provisional: bool
+
+
+class ClimateIndicesResponse(BaseModel):
+    climate: ClimateIndicesYear | None = None
+
+
 SendTarget = Literal["email", "wis2"]
 SendStatus = Literal["queued", "sent", "failed"]
 
@@ -727,6 +757,32 @@ class MissingHours(BaseModel):
     )
     counts: MissingHoursCounts
     hours: list[MissingHour]
+
+
+class RecoverHourRequest(BaseModel):
+    station_id: Annotated[str, Field(pattern=STATION_ID_PATTERN)]
+    hour: UtcDateTime = Field(
+        description="Start of the missing UTC hour; whole hour, one of the station's "
+        "observer hours, not in the future."
+    )
+
+
+class RecoverHourResult(BaseModel):
+    station_id: str
+    hour: UtcDateTime
+    outcome: Literal[
+        "queued", "already_sent", "not_accepted", "nothing_found", "too_old"
+    ] = Field(
+        description="`queued`: an accepted SYNOP was handed to the WIS2 queue. "
+        "`already_sent`: a WIS2 file of the hour is already queued or sent (nothing "
+        "repeated). `not_accepted`: a SYNOP exists but is not accepted. "
+        "`nothing_found`: the register has no SYNOP for the hour. `too_old`: the hour is "
+        "more than 7 days back and is not recovered here."
+    )
+    message: str
+    observation_id: UUID | None = None
+    observation_state: str | None = None
+    send_id: UUID | None = None
 
 
 class SendObservationBody(RootModel[SendObservationRequest | None]):

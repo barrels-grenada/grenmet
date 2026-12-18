@@ -46,6 +46,19 @@ STEP_UP_APP_KEY = "barrels-admin"
 #: is them where they read it (#3934). Every console check still asks for
 #: ``barrels-admin`` by name, so a stamp here never opens the console.
 STEP_UP_APP_KEYS = (STEP_UP_APP_KEY, "hr", "gaa-admin")
+#: What a step-up stamp can approve (#4247). Every registered passkey action other than
+#: ``view_pay`` is stored as ``other_admin``.
+ACTION_VIEW_PAY = "view_pay"
+ACTION_OTHER_ADMIN = "other_admin"
+
+
+def stamp_action(action: str | None) -> str | None:
+    """The action a stamp stores for a requested ``action`` key (None stays None)."""
+    if action is None:
+        return None
+    return ACTION_VIEW_PAY if action == ACTION_VIEW_PAY else ACTION_OTHER_ADMIN
+
+
 CONSOLE_ACCESS_KEY = "app.barrels-admin.access"
 CONSOLE_ROLE_PREFIX = "console-"
 AUDIT_STEP_UP = "step_up"
@@ -107,13 +120,20 @@ async def require_step_up(
     user: User,
     token: str,
     app_key: str | None = STEP_UP_APP_KEY,
+    action: str = ACTION_OTHER_ADMIN,
 ) -> LoginSession:
     """Refuse unless this ``app_key`` session passed two-step sign-in and stepped up
     within the window. Returns the session row. ``app_key=None`` means a session that
-    is not scoped to an app (the app a token names is the caller's to pass)."""
+    is not scoped to an app (the app a token names is the caller's to pass).
+
+    ``action`` is what the caller protects (``view_pay`` or ``other_admin``). A stamp
+    that named an action opens only that one (#4247); a stamp that named none keeps its
+    session-wide scope."""
     await require_mfa_session(session, user, token=token, app_key=app_key)
     login_session = await _login_session(session, token)
     if login_session is None or not is_fresh(login_session.step_up_verified_at):
+        raise StepUpRequiredError()
+    if login_session.step_up_action not in (None, action):
         raise StepUpRequiredError()
     # A stamp from a passkey (ADR-0082 decision 6) never stands for a superuser, who
     # steps up with the authenticator app.
@@ -251,7 +271,11 @@ async def require_step_up_for_console_roles(
 
 
 async def verify_step_up(
-    session: AsyncSession, user: User, token: str, code: str
+    session: AsyncSession,
+    user: User,
+    token: str,
+    code: str,
+    action: str | None = None,
 ) -> None:
     """Check an authenticator code and stamp the session. Raises on every failure.
 
@@ -277,6 +301,7 @@ async def verify_step_up(
     await factor_lockout.reset(str(user.id))
     login_session.step_up_verified_at = _now()
     login_session.step_up_credential_id = None
+    login_session.step_up_action = stamp_action(action)
     session.add(login_session)
     await record_security(session, user, AUDIT_STEP_UP)
     await session.commit()

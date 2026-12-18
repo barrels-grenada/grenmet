@@ -29252,7 +29252,7 @@
           "hr-attendance"
         ],
         "summary": "List phone clock punches awaiting approval",
-        "description": "Pending phone punches the caller may decide. Callers holding timesheet.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live timesheet.approve assignment in the punch's organisation. Never the employee. Approve and reject use the same rule.",
+        "description": "Pending phone punches the caller may decide. Callers holding attendance.punches.approve or .reject (one key per action) with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live assignment of the review key in the punch's organisation. Never the employee. Approve and reject use the same rule.",
         "operationId": "hrListPendingClockPunches",
         "security": [
           {
@@ -29307,7 +29307,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Requires timesheet.approve",
+            "description": "Requires attendance.punches.approve or attendance.punches.reject",
             "content": {
               "application/json": {
                 "schema": {
@@ -29335,7 +29335,7 @@
           "hr-attendance"
         ],
         "summary": "Approve a phone clock punch",
-        "description": "Approving counts the punch as attendance: an arrival creates the attendance record, a departure closes it. Allowed for: callers holding timesheet.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live timesheet.approve assignment in the punch's organisation. Never the employee. Idempotent.",
+        "description": "Approving counts the punch as attendance: an arrival creates the attendance record, a departure closes it. Allowed for: callers holding attendance.punches.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live assignment of the review key in the punch's organisation. Never the employee. Idempotent.",
         "operationId": "hrApproveClockPunch",
         "security": [
           {
@@ -29433,7 +29433,7 @@
           "hr-attendance"
         ],
         "summary": "Reject a phone clock punch",
-        "description": "A rejected punch never becomes attendance. Rejecting an arrival also rejects its pending departure. A reason is required. Same authority as approval.",
+        "description": "A rejected punch never becomes attendance. Rejecting an arrival also rejects its pending departure. A reason is required. Needs attendance.punches.reject.",
         "operationId": "hrRejectClockPunch",
         "security": [
           {
@@ -42955,6 +42955,16 @@
               }
             }
           },
+          "409": {
+            "description": "An urgent event cannot be turned off or left with no recipient role (code urgent_event_not_snoozable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnoozeRefusalBody"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -43051,7 +43061,7 @@
           "notifications"
         ],
         "summary": "Snooze a notification",
-        "description": "Silence a notification, or one entity of it, until a set time, e.g. during planned work. Requires notifications.manage.",
+        "description": "Silence a notification, or one entity of it, until a set time (at most 7 days; a later time is shortened to 7 days), e.g. during planned work. Urgent events cannot be snoozed. Requires notifications.manage.",
         "operationId": "notificationsCreateNotificationSnooze",
         "security": [
           {
@@ -43137,6 +43147,16 @@
               }
             }
           },
+          "409": {
+            "description": "An urgent event cannot be snoozed (code urgent_event_not_snoozable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnoozeRefusalBody"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -43217,6 +43237,121 @@
           },
           "404": {
             "description": "Snooze not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/notices": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Send a notice to a department or role",
+        "description": "Sends at most ten notices an hour per sender. Puts a short notice in the inbox of everyone in a department, holding a role, or both. Each person's own bell and email choice applies; the sender is not told. Requires notifications.notice.send in the organisation.",
+        "operationId": "notificationsSendNotificationNotice",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeSentPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "No department or role named",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient scope for this organisation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown department or role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Ten notices an hour per sender",
             "content": {
               "application/json": {
                 "schema": {
@@ -43706,6 +43841,63 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/organisations/admin/people-report": {
+      "get": {
+        "tags": [
+          "organisations"
+        ],
+        "summary": "People report",
+        "description": "Control plane, needs `organisations.people_report.read` (superusers only by default). Per organisation: counts and account ids of memberships, employment without membership, leavers with an active membership, contact links and legacy role assignments (ADR-0088). Never names, emails or contact ids.",
+        "operationId": "organisationsGetPeopleReport",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleReportPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
       }
     },
     "/api/v1/organisations/admin/sites/{site_id}": {
@@ -47309,6 +47501,471 @@
         ]
       }
     },
+    "/api/v1/organisations/admin/push-agents/pairing-codes": {
+      "post": {
+        "tags": [
+          "organisations-push-agents"
+        ],
+        "summary": "Make a one-time pairing code for an on-site push agent",
+        "description": "Control plane, needs `organisations.push_agents.pair` and a fresh step-up. The code is shown once, works once and expires (default one hour, at most 48 hours). 404 while push agents are off or the organisation is unknown; 403 for a suspended organisation.",
+        "operationId": "organisationsCreatePushAgentPairingCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushAgentPairingCodeCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushAgentPairingCodeCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organisations/admin/push-agents": {
+      "get": {
+        "tags": [
+          "organisations-push-agents"
+        ],
+        "summary": "List paired on-site push agents",
+        "description": "Control plane, needs `organisations.push_agents.read`. Shows each device's last heartbeat; filter with `organisation_id`. Never returns a token.",
+        "operationId": "organisationsListPushAgentDevices",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushAgentDeviceListPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/admin/push-agents/{device_id}/revoke": {
+      "post": {
+        "tags": [
+          "organisations-push-agents"
+        ],
+        "summary": "Revoke an on-site push agent",
+        "description": "Control plane, needs `organisations.push_agents.revoke` and a fresh step-up. The device's next call is refused (401) and the agent stops. Idempotent. Works whether or not push agents are switched on.",
+        "operationId": "organisationsRevokePushAgentDevice",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "title": "Device Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushAgentDevicePublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/public/push-agents/pairings": {
+      "post": {
+        "tags": [
+          "organisations-push-agents"
+        ],
+        "summary": "Pair an on-site push agent with its one-time code",
+        "description": "No account: the code is the proof. Returns the device token once. Limited to 10 attempts a minute per address. 401 for an unknown code, 409 for a used one, 410 for an expired one, 403 for a suspended organisation (the code is not spent).",
+        "operationId": "organisationsPairPushAgent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushAgentPairingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushAgentPaired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The pairing code is not recognised",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The organisation is suspended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The pairing code has already been used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The pairing code has expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Push agents are switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Organisationspairpushagent"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/public/push-agents/heartbeats": {
+      "post": {
+        "tags": [
+          "organisations-push-agents"
+        ],
+        "summary": "Report that an on-site push agent is alive",
+        "description": "Authenticated with `Authorization: Bearer bdt_...` (the device token from pairing, not a user session). Send one every `heartbeat_interval_seconds`. A 401 means the device was revoked or expired: stop and wait to be paired again. Limited to 120 a minute per address, counted before the token is checked (so bad tokens count too), and 6 a minute per device; 429 past either.",
+        "operationId": "organisationsPushAgentHeartbeat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushAgentHeartbeatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushAgentHeartbeatPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The device token is missing, malformed, unknown, expired or revoked; the agent stops and waits to be paired again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The organisation is suspended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Push agents are switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Organisationspushagentheartbeat"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "PushAgentDevice": []
+          }
+        ]
+      }
+    },
     "/api/v1/feature-flags/public/evaluate": {
       "get": {
         "tags": [
@@ -50707,6 +51364,104 @@
           },
           "404": {
             "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cap/alerts/{alert_id}/delivery/{channel}/retry": {
+      "post": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Retry a failed delivery channel",
+        "description": "Makes the newest failed job of one channel (email, push, webhooks, social) due again at once, with its attempts reset. Refused with 409 unless that job failed, so a pending or running job is never doubled. Requires `cap.delivery.retry` (elevated: two-step sign-in). Audited.",
+        "operationId": "capRetryAlertDelivery",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Channel"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapDeliveryChannelPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The channel did not fail",
             "content": {
               "application/json": {
                 "schema": {
@@ -57485,6 +58240,82 @@
         }
       }
     },
+    "/api/v1/environment/public/natural-events": {
+      "get": {
+        "tags": [
+          "environment"
+        ],
+        "summary": "Recent natural events (volcanoes, wildfires, storms) near Grenada",
+        "description": "Public. Open and recently closed natural events within 1000 km of Grenada (12.1N, 61.7W) from NASA EONET, newest first, optionally one `category` (for example `volcanoes`, `wildfires`, `severeStorms`). Credit NASA (see `attribution`); never a GMS product and never a replacement for official warnings. `available` is false when the fetch is switched off or no fetch has succeeded yet; clients must show an unavailable state, never sample data.",
+        "operationId": "environmentGetNaturalEvents",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40,
+                  "pattern": "^[A-Za-z]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NaturalEventsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
     "/api/v1/almanac/public/astronomy": {
       "get": {
         "tags": [
@@ -60987,7 +61818,7 @@
           "eregister"
         ],
         "summary": "Queue a register observation for WIS2",
-        "description": "Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.observations.publish`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored).",
+        "description": "Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.observations.publish`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored). An observation older than 31 days is refused with 422.",
         "operationId": "eregisterPublishRegisterObservation",
         "security": [
           {
@@ -62079,6 +62910,96 @@
         }
       }
     },
+    "/api/v1/eregister/org/missing-hours/recover": {
+      "post": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Check and recover one missing hour",
+        "description": "Looks in the register for a SYNOP of one station-hour and, when an accepted one exists and no WIS2 file of the hour is queued or sent, queues it for WIS2 through the normal publish path. `outcome` is `queued`, `already_sent` (nothing repeated), `not_accepted`, `nothing_found` or `too_old` (over 7 days back). One check per station at a time: 409 while another is running. Every attempt is audited, refused and busy ones too (entity `eregister_missing_hour`). An hour too old answers 200 `too_old`, never 422 (only publish refuses by age). Needs `eregister.missing_hours.recover`.",
+        "operationId": "eregisterRecoverMissingHour",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoverHourRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoverHourResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Hour not a valid observer hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.missing_hours.recover`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown station",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A check for this station is running, or WIS2 refused it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/eregister/org/qc-limits": {
       "get": {
         "tags": [
@@ -63052,6 +63973,75 @@
                     }
                   ],
                   "title": "Response 429 Eregisterpublicmonthsummary"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Register unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/public/climate-indices": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "MBIA climate indices for one year",
+        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from non-rejected SYNOPs, for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run). Days are UTC dates. Figures are null when not reported, never zero; `*_days` give coverage. Provisional until every contributing reading is accepted. `climate` is null with no readings. Returns 503 when the register is unavailable.",
+        "operationId": "eregisterPublicClimateIndices",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2100,
+              "minimum": 1900,
+              "examples": [
+                2026
+              ],
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClimateIndicesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eregisterpublicclimateindices"
                 }
               }
             }
@@ -93891,7 +94881,7 @@
           "opslog"
         ],
         "summary": "Edit your log entry",
-        "description": "Only in an `open` log, only by the author, and only inside the log's edit window. Automatic entries cannot be edited. Every change is kept in the organisation's history with the earlier text.",
+        "description": "Needs `opslog.entries.edit`. Only in an `open` log, only by the author, and only inside the log's edit window. Automatic entries cannot be edited. Every change is kept in the organisation's history with the earlier text.",
         "operationId": "opslogUpdateEntry",
         "security": [
           {
@@ -126574,6 +127564,188 @@
         ],
         "title": "ClimateDay"
       },
+      "ClimateIndices": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "txx": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Txx"
+          },
+          "txx_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Txx On"
+          },
+          "tnn": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tnn"
+          },
+          "tnn_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tnn On"
+          },
+          "rx1day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rx1Day"
+          },
+          "rx1day_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rx1Day On"
+          },
+          "r10mm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "R10Mm"
+          },
+          "cdd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cdd"
+          },
+          "cwd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cwd"
+          },
+          "tx_days": {
+            "type": "integer",
+            "title": "Tx Days"
+          },
+          "tn_days": {
+            "type": "integer",
+            "title": "Tn Days"
+          },
+          "rain_days_reported": {
+            "type": "integer",
+            "title": "Rain Days Reported"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "tx_days",
+          "tn_days",
+          "rain_days_reported"
+        ],
+        "title": "ClimateIndices",
+        "description": "Core ETCCDI / Climpact indices for one period; null when not reported."
+      },
+      "ClimateIndicesResponse": {
+        "properties": {
+          "climate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClimateIndicesYear"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ClimateIndicesResponse"
+      },
+      "ClimateIndicesYear": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "annual": {
+            "$ref": "#/components/schemas/ClimateIndices"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/ClimateIndices"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "year",
+          "annual",
+          "months",
+          "provisional"
+        ],
+        "title": "ClimateIndicesYear"
+      },
       "ClockConflictBody": {
         "properties": {
           "detail": {
@@ -142500,6 +143672,171 @@
         ],
         "title": "MyProfile"
       },
+      "NaturalEventItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "NASA EONET event id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "description": "EONET category id, e.g. volcanoes"
+          },
+          "category_title": {
+            "type": "string",
+            "title": "Category Title"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Time",
+            "description": "Date of the newest position report"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "distance_km": {
+            "type": "number",
+            "title": "Distance Km",
+            "description": "Distance from Grenada (12.1N 61.7W), km"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At",
+            "description": "Set once EONET has closed the event"
+          },
+          "magnitude_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magnitude Value"
+          },
+          "magnitude_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magnitude Unit"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id",
+            "description": "EONET id of the first reporting source"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "EONET event page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "category",
+          "category_title",
+          "time",
+          "lat",
+          "lon",
+          "distance_km"
+        ],
+        "title": "NaturalEventItem"
+      },
+      "NaturalEventsResponse": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "radius_km": {
+            "type": "number",
+            "title": "Radius Km"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution"
+          },
+          "is_gms_product": {
+            "type": "boolean",
+            "const": false,
+            "title": "Is Gms Product",
+            "default": false
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/NaturalEventItem"
+            },
+            "type": "array",
+            "title": "Events",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "radius_km",
+          "attribution"
+        ],
+        "title": "NaturalEventsResponse",
+        "description": "Recent natural events near Grenada, newest first. Never an official warning."
+      },
       "NetworkPublic": {
         "properties": {
           "connections": {
@@ -143358,6 +144695,66 @@
         ],
         "title": "NhcSourceCheck"
       },
+      "NoticeCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Id"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "message"
+        ],
+        "title": "NoticeCreate",
+        "description": "A notice to a department, a role, or a role within a department."
+      },
+      "NoticeSentPublic": {
+        "properties": {
+          "recipients": {
+            "type": "integer",
+            "title": "Recipients"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipients"
+        ],
+        "title": "NoticeSentPublic"
+      },
       "NotificationParams": {
         "properties": {
           "remind_after_days": {
@@ -143637,6 +145034,13 @@
             "type": "array",
             "title": "Recipient Roles"
           },
+          "default_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Default Roles"
+          },
           "title_template": {
             "type": "string",
             "title": "Title Template"
@@ -143659,6 +145063,10 @@
           "customised": {
             "type": "boolean",
             "title": "Customised"
+          },
+          "snoozable": {
+            "type": "boolean",
+            "title": "Snoozable"
           }
         },
         "type": "object",
@@ -143672,12 +145080,14 @@
           "enabled",
           "email_enabled",
           "recipient_roles",
+          "default_roles",
           "title_template",
           "body_template",
           "default_title_template",
           "default_body_template",
           "params",
-          "customised"
+          "customised",
+          "snoozable"
         ],
         "title": "NotificationSettingPublic"
       },
@@ -146120,6 +147530,102 @@
           "business"
         ],
         "title": "OrganisationKind"
+      },
+      "OrganisationPeoplePublic": {
+        "properties": {
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "active_memberships": {
+            "type": "integer",
+            "title": "Active Memberships"
+          },
+          "inactive_memberships": {
+            "type": "integer",
+            "title": "Inactive Memberships"
+          },
+          "employment_records": {
+            "type": "integer",
+            "title": "Employment Records"
+          },
+          "live_employment_records": {
+            "type": "integer",
+            "title": "Live Employment Records"
+          },
+          "employment_without_membership": {
+            "type": "integer",
+            "title": "Employment Without Membership"
+          },
+          "employment_without_membership_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Employment Without Membership User Ids"
+          },
+          "leavers_with_active_membership": {
+            "type": "integer",
+            "title": "Leavers With Active Membership"
+          },
+          "leavers_with_active_membership_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Leavers With Active Membership User Ids"
+          },
+          "contacts_linked": {
+            "type": "integer",
+            "title": "Contacts Linked"
+          },
+          "contacts_unlinked": {
+            "type": "integer",
+            "title": "Contacts Unlinked"
+          },
+          "assignments": {
+            "type": "integer",
+            "title": "Assignments"
+          },
+          "assignments_without_membership": {
+            "type": "integer",
+            "title": "Assignments Without Membership"
+          },
+          "assignments_without_employment": {
+            "type": "integer",
+            "title": "Assignments Without Employment"
+          },
+          "assignments_without_employment_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Assignments Without Employment User Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_id",
+          "active_memberships",
+          "inactive_memberships",
+          "employment_records",
+          "live_employment_records",
+          "employment_without_membership",
+          "employment_without_membership_user_ids",
+          "leavers_with_active_membership",
+          "leavers_with_active_membership_user_ids",
+          "contacts_linked",
+          "contacts_unlinked",
+          "assignments",
+          "assignments_without_membership",
+          "assignments_without_employment",
+          "assignments_without_employment_user_ids"
+        ],
+        "title": "OrganisationPeoplePublic",
+        "description": "Counts and account ids for one organisation; no name, email or contact id."
       },
       "OrganisationPreview": {
         "properties": {
@@ -151620,6 +153126,27 @@
         ],
         "title": "PayslipsPublic"
       },
+      "PeopleReportPublic": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/OrganisationPeoplePublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "PeopleReportPublic"
+      },
       "PermissionCreate": {
         "properties": {
           "key": {
@@ -155452,6 +156979,325 @@
         ],
         "title": "PushAccepted"
       },
+      "PushAgentDeviceListPublic": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PushAgentDevicePublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count",
+          "page",
+          "size"
+        ],
+        "title": "PushAgentDeviceListPublic"
+      },
+      "PushAgentDevicePublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "token_prefix": {
+            "type": "string",
+            "title": "Token Prefix"
+          },
+          "agent_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Version"
+          },
+          "paired_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paired By User Id"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "last_heartbeat_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Heartbeat At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "revoked_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked By User Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organisation_id",
+          "label",
+          "token_prefix",
+          "expires_at",
+          "created_at"
+        ],
+        "title": "PushAgentDevicePublic"
+      },
+      "PushAgentHeartbeatPublic": {
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "title": "Device Id"
+          },
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "heartbeat_interval_seconds": {
+            "type": "integer",
+            "title": "Heartbeat Interval Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_id",
+          "organisation_id",
+          "received_at",
+          "heartbeat_interval_seconds"
+        ],
+        "title": "PushAgentHeartbeatPublic"
+      },
+      "PushAgentHeartbeatRequest": {
+        "properties": {
+          "agent_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1,
+                "pattern": "^[\\w.+-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Version"
+          }
+        },
+        "type": "object",
+        "title": "PushAgentHeartbeatRequest"
+      },
+      "PushAgentPaired": {
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "title": "Device Id"
+          },
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "device_token": {
+            "type": "string",
+            "title": "Device Token",
+            "description": "The device credential, sent as `Authorization: Bearer <token>`. Shown once; only its hash is stored."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "heartbeat_interval_seconds": {
+            "type": "integer",
+            "title": "Heartbeat Interval Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_id",
+          "organisation_id",
+          "label",
+          "device_token",
+          "expires_at",
+          "heartbeat_interval_seconds"
+        ],
+        "title": "PushAgentPaired"
+      },
+      "PushAgentPairingCodeCreate": {
+        "properties": {
+          "organisation_id": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Organisation Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Label",
+            "description": "What the device is, for example `Terminal 1, arrivals hall`."
+          },
+          "expires_in_minutes": {
+            "type": "integer",
+            "maximum": 2880.0,
+            "minimum": 5.0,
+            "title": "Expires In Minutes",
+            "description": "How long the code works, in minutes (at most 48 hours).",
+            "default": 60
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_id",
+          "label"
+        ],
+        "title": "PushAgentPairingCodeCreate"
+      },
+      "PushAgentPairingCodeCreated": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "The one-time pairing code. Shown once; only its hash is stored."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organisation_id",
+          "label",
+          "code",
+          "expires_at",
+          "created_at"
+        ],
+        "title": "PushAgentPairingCodeCreated"
+      },
+      "PushAgentPairingRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "agent_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1,
+                "pattern": "^[\\w.+-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "PushAgentPairingRequest"
+      },
       "PushKeys": {
         "properties": {
           "p256dh": {
@@ -156176,6 +158022,90 @@
         ],
         "title": "ReceiverAlertResult"
       },
+      "RecoverHourRequest": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "title": "Station Id"
+          },
+          "hour": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Hour",
+            "description": "Start of the missing UTC hour; whole hour, one of the station's observer hours, not in the future."
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "hour"
+        ],
+        "title": "RecoverHourRequest"
+      },
+      "RecoverHourResult": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "hour": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Hour"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/RecoverHourResultPropertiesOutcomeEnum"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "observation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Id"
+          },
+          "observation_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation State"
+          },
+          "send_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "hour",
+          "outcome",
+          "message"
+        ],
+        "title": "RecoverHourResult"
+      },
       "RecoveryCodesPublic": {
         "properties": {
           "codes": {
@@ -156420,6 +158350,50 @@
             ],
             "title": "Reference Max Mae C"
           },
+          "published_max_bias_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Max Bias C"
+          },
+          "reference_max_bias_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Max Bias C"
+          },
+          "published_max_rmse_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Max Rmse C"
+          },
+          "reference_max_rmse_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Max Rmse C"
+          },
           "min_compared_days": {
             "type": "integer",
             "title": "Min Compared Days"
@@ -156445,6 +158419,50 @@
               }
             ],
             "title": "Reference Min Mae C"
+          },
+          "published_min_bias_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Min Bias C"
+          },
+          "reference_min_bias_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Min Bias C"
+          },
+          "published_min_rmse_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Min Rmse C"
+          },
+          "reference_min_rmse_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Min Rmse C"
           }
         },
         "type": "object",
@@ -165135,6 +167153,27 @@
         "title": "SiteSubscribeRequest",
         "description": "Subscribe to the list of the public site named in the path."
       },
+      "SnoozeRefusalBody": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "code": {
+            "type": "string",
+            "const": "urgent_event_not_snoozable",
+            "title": "Code",
+            "description": "Stable reason. Match on this, never on detail."
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "code"
+        ],
+        "title": "SnoozeRefusalBody",
+        "description": "The 409 body of an urgent-event refusal: the readable ``detail`` plus a code."
+      },
       "SocialInsuranceSchemeCreate": {
         "properties": {
           "organisation_id": {
@@ -168089,6 +170128,18 @@
             "maxLength": 10,
             "minLength": 6,
             "title": "Code"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepUpRequestPropertiesActionAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action",
+            "description": "What this step-up approves (#4247). `view_pay` opens only the organisation-wide pay reads; `other_admin` every other high-impact action. Left out, the stamp stays session-wide."
           }
         },
         "type": "object",
@@ -178885,6 +180936,16 @@
                 "type": "null"
               }
             ]
+          },
+          "ecmwf_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -179052,6 +181113,16 @@
             "title": "Csi"
           },
           "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ecmwf_reference": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ReferenceSummary"
@@ -182970,6 +185041,17 @@
         ],
         "description": "What numerator and denominator count: hours or uptime checks."
       },
+      "RecoverHourResultPropertiesOutcomeEnum": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "already_sent",
+          "not_accepted",
+          "nothing_found",
+          "too_old"
+        ],
+        "description": "`queued`: an accepted SYNOP was handed to the WIS2 queue. `already_sent`: a WIS2 file of the hour is already queued or sent (nothing repeated). `not_accepted`: a SYNOP exists but is not accepted. `nothing_found`: the register has no SYNOP for the hour. `too_old`: the hour is more than 7 days back and is not recovered here."
+      },
       "RefundCreatePropertiesMethodEnum": {
         "type": "string",
         "enum": [
@@ -183134,6 +185216,13 @@
           "qfe_offset_hpa",
           "sea_level_offset_hpa",
           "qnh_offset_hpa"
+        ]
+      },
+      "StepUpRequestPropertiesActionAnyOfEnum": {
+        "type": "string",
+        "enum": [
+          "view_pay",
+          "other_admin"
         ]
       },
       "StepUpRequestCreatePropertiesActionEnum": {
@@ -183416,6 +185505,12 @@
         "type": "http",
         "description": "Organisation API key (`bk_...`), sent as a Bearer token.",
         "scheme": "bearer"
+      },
+      "PushAgentDevice": {
+        "type": "apiKey",
+        "description": "The device token from pairing: `Bearer bdt_...`.",
+        "in": "header",
+        "name": "Authorization"
       },
       "APIKeyCookie": {
         "type": "apiKey",

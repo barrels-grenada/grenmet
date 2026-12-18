@@ -52,6 +52,7 @@ from tests.naive_time import naive_utc
 FIXTURE_REASON = "Fixture roster; roster rules are not under test"
 
 API = "/api/v1/hr/attendance"
+PUNCH_KEYS = ("attendance.punches.approve", "attendance.punches.reject")
 
 
 async def _staff(db: AsyncSession, department: str = DEPT) -> User:
@@ -70,7 +71,7 @@ async def _supervisor(
     user = await make_user(db)
     await make_employee(db, user=user, department_id=department or DEPT)
     if permission:
-        role, _ = await make_role_with_permission(db, "timesheet.approve")
+        role, _ = await make_role_with_permission(db, *PUNCH_KEYS)
         await assign_role(
             db,
             user=user,
@@ -240,7 +241,7 @@ async def test_departure_needs_its_arrival_approved_first(
 
 async def test_nobody_approves_their_own_punch(db_async: AsyncSession) -> None:
     employee, _, token = await _world(db_async)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(db_async, *PUNCH_KEYS)
     await assign_role(
         db_async,
         user=employee,
@@ -305,7 +306,7 @@ async def test_only_authorised_reviewers_may_decide(db_async: AsyncSession) -> N
     arrive = await _punch(db_async, employee, token, 9, 30)
 
     stranger = await make_user(db_async)
-    with pytest.raises(AuthorizationError):  # no timesheet.approve at all
+    with pytest.raises(AuthorizationError):  # no punch review key at all
         await punch_service.approve_punch(
             session=db_async, current_user=stranger, punch_id=arrive.id
         )
@@ -322,7 +323,7 @@ async def test_named_supervisor_can_approve_without_department_scope(
     db_async: AsyncSession,
 ) -> None:
     employee, _, token = await _world(db_async)
-    # Holds timesheet.approve only for another department, but is named supervisor.
+    # Holds the punch keys only for another department, but is named supervisor.
     named = await _supervisor(db_async, department=OTHER)
     record = await db_async.scalar(
         select(
@@ -457,7 +458,7 @@ async def test_self_scoped_approver_sees_an_empty_queue(
     await _punch(db_async, employee, token, 9, 30)
     peer = await make_user(db_async)
     await make_employee(db_async, user=peer, department_id=DEPT)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(db_async, *PUNCH_KEYS)
     await assign_role(db_async, user=peer, role=role, scope=RoleAssignmentScope.SELF)
     _, total = await punch_service.list_pending(
         session=db_async, current_user=peer, limit=50, offset=0
@@ -597,7 +598,7 @@ async def test_all_scope_in_another_organisation_is_refused(
         db_async.add(Organisation(id="other_org", code="other_org", name="Other"))
         await db_async.commit()
     outsider = await make_user(db_async)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(db_async, *PUNCH_KEYS)
     await assign_role(
         db_async,
         user=outsider,
@@ -652,7 +653,7 @@ async def test_all_scope_approver_from_another_organisation_sees_nothing(
         db_async.add(Organisation(id="other_org", code="other_org", name="Other"))
         await db_async.commit()
     outsider = await make_user(db_async)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(db_async, *PUNCH_KEYS)
     await assign_role(
         db_async,
         user=outsider,
@@ -778,7 +779,7 @@ async def test_named_supervisor_with_a_review_role_only_elsewhere_is_refused(
         await db_async.commit()
     named = await make_user(db_async)
     await make_employee(db_async, user=named, department_id=DEPT)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(db_async, *PUNCH_KEYS)
     await assign_role(
         db_async, user=named, role=role, scope=scope, organisation_id="other_org"
     )
@@ -814,7 +815,7 @@ async def test_all_scope_holder_in_the_organisation_decides_and_employee_cannot(
 ) -> None:
     employee, _, token = await _world(db_async)
     hr = await make_user(db_async)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(db_async, *PUNCH_KEYS)
     await assign_role(db_async, user=hr, role=role, scope=RoleAssignmentScope.ALL)
     arrive = await _punch(db_async, employee, token, 9, 30)
     await _transfer(db_async, employee, OTHER)
@@ -941,7 +942,7 @@ async def test_former_supervisor_with_ended_employment_cannot_review(
     employee, _, token = await _world(db_async)
     named = await make_user(db_async)
     named_record = await make_employee(db_async, user=named, department_id=DEPT)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(db_async, *PUNCH_KEYS)
     await assign_role(
         db_async,
         user=named,
@@ -998,7 +999,7 @@ async def test_all_scope_reviewer_without_any_employment_record_still_reviews(
     only an ended record withdraws a review role."""
     employee, _, token = await _world(db_async)
     admin = await make_user(db_async)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(db_async, *PUNCH_KEYS)
     await assign_role(db_async, user=admin, role=role, scope=RoleAssignmentScope.ALL)
     arrive = await _punch(db_async, employee, token, 9, 30)
     assert await _pending_ids(db_async, admin) == [arrive.id]

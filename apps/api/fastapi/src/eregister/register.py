@@ -83,6 +83,10 @@ DOMAIN = Domain(
             "Read which hours of a station are recorded, sent, late or missing",
         ),
         PermissionDef(
+            "eregister.missing_hours.recover",
+            "Check a missing hour of a station and queue its accepted SYNOP for WIS2",
+        ),
+        PermissionDef(
             "eregister.qc_limits.set",
             "Set the automatic value-check limits per element and station",
         ),

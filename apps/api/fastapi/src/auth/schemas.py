@@ -510,6 +510,12 @@ class StepUpRequest(BaseModel):
     """An authenticator (TOTP) code. Recovery codes are not accepted (ADR-0070)."""
 
     code: str = Field(min_length=6, max_length=10)
+    action: Literal["view_pay", "other_admin"] | None = Field(
+        default=None,
+        description="What this step-up approves (#4247). `view_pay` opens only the "
+        "organisation-wide pay reads; `other_admin` every other high-impact action. "
+        "Left out, the stamp stays session-wide.",
+    )
 
 
 class StepUpPublic(BaseModel):

@@ -1,7 +1,11 @@
 import type { CapDeliveryChannelPublic } from "@barrelsgd/api-client";
 import { grenadaTime } from "@/components/desk/desk-panels";
+import { RetryDeliveryButton } from "@/components/desk/retry-delivery-button";
 
 export interface AlertDeliveryProps {
+  alertId: string;
+  /** `cap.delivery.retry`: show Retry on a failed channel. */
+  canRetry?: boolean;
   /** One row per channel, as FastAPI returns them. `null` when the read failed. */
   channels: readonly CapDeliveryChannelPublic[] | null;
 }
@@ -20,7 +24,11 @@ const STATUS_WORDS: Record<CapDeliveryChannelPublic["status"], string> = {
  * Where this warning went, channel by channel. Read-only: it states what the
  * worker recorded and never claims a recipient got the message.
  */
-export function AlertDelivery({ channels }: AlertDeliveryProps) {
+export function AlertDelivery({
+  alertId,
+  canRetry = false,
+  channels,
+}: AlertDeliveryProps) {
   return (
     <section
       aria-labelledby="alert-delivery-heading"
@@ -51,9 +59,14 @@ export function AlertDelivery({ channels }: AlertDeliveryProps) {
                 <th className="pr-3 pb-1 font-semibold" scope="col">
                   Last update
                 </th>
-                <th className="pb-1 font-semibold" scope="col">
+                <th className="pr-3 pb-1 font-semibold" scope="col">
                   Last error
                 </th>
+                {canRetry ? (
+                  <th className="pb-1 font-semibold" scope="col">
+                    <span className="sr-only">Action</span>
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
@@ -67,7 +80,7 @@ export function AlertDelivery({ channels }: AlertDeliveryProps) {
                   <td className="py-1 pr-3">
                     {channel.updated_at ? grenadaTime(channel.updated_at) : "-"}
                   </td>
-                  <td className="py-1">
+                  <td className="py-1 pr-3">
                     {channel.last_error_class ?? "-"}
                     {channel.next_retry_at ? (
                       <span className="block">
@@ -75,6 +88,17 @@ export function AlertDelivery({ channels }: AlertDeliveryProps) {
                       </span>
                     ) : null}
                   </td>
+                  {canRetry ? (
+                    <td className="py-1">
+                      {channel.status === "failed" ? (
+                        <RetryDeliveryButton
+                          alertId={alertId}
+                          channel={channel.key}
+                          label={channel.label}
+                        />
+                      ) : null}
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

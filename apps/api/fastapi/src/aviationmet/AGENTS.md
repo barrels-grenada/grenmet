@@ -20,12 +20,17 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   forecaster work but must never be required. The organisation setting
   `require_second_person` (table `settings`, `GET/PUT /aviationmet/org/settings`, key
   `aviationmet.settings.manage` held by owners and admins only, no bundle) is **off by
-  default**. Off: the author may check and issue their own warning or TAF (the caller still
-  needs the `check` and `issue` keys), and `drafted_by`, `checked_by`, `issued_by` still name
-  who did each step. On: the drafter never checks their own work and the checker never issues
-  it (`transitions.py`, 403). Either way no issue without a check. The database no longer
-  refuses `issued_by = checked_by`; changes to the setting are in the organisation history
-  (`audit.py`). Every sentence below that says "two-person" applies only when the rule is on.
+  default**. Off: the author may check their own warning or TAF (the caller still needs the
+  `check` and `issue` keys), and `drafted_by`, `checked_by`, `issued_by` still name who did each
+  step. On: the drafter never checks their own work and the checker never issues it
+  (`transitions.py`, 403). Either way no issue without a check. **Interim (expand step):** the
+  `two_person` DB checks (`issued_by <> checked_by`) stay until a contract migration, due on or
+  after 2027-01-05 and at least 7 days after this release, drops them. Until then, with the
+  setting off, the checker still may not issue their own check: `transitions.py` answers 409
+  (`_SELF_ISSUE_PENDING`, never a 500) and the desk offers no such action. When the contract
+  ships, remove that guard and the desk's matching rule so the self-issue path opens. Changes to
+  the setting are in the organisation history (`audit.py`). Every sentence below that says
+  "two-person" applies only when the rule is on.
 - **Independent check (rule on):** only the drafter edits a draft (403 otherwise), so the
   content a checker reads was written by the drafter alone.
 - **A check names the revision it read** (`revision`, bumped by each edit); an edit since is a 409, so the checker approves exactly what they saw.

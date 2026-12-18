@@ -371,10 +371,14 @@ export function issueRule(
   }
   if (warning.status !== "checked") return { allowed: false };
   if (me === null) return { allowed: false, reason: "Checking who you are" };
-  if (secondPerson && warning.checked_by === me) {
+  // The database still refuses an issuer who also checked until the contract
+  // migration of #4115 ships, so the desk offers no self-issue even when off.
+  if (warning.checked_by === me) {
     return {
       allowed: false,
-      reason: "You checked this warning, so someone else must issue it.",
+      reason: secondPerson
+        ? "You checked this warning, so someone else must issue it."
+        : "You checked this warning. Self-issue is not available yet, so someone else must issue it.",
     };
   }
   return { allowed: true };

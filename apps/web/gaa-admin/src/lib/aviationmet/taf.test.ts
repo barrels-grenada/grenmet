@@ -294,10 +294,13 @@ describe("rules", () => {
     expect(issueRule(checked, "carol", NOW).allowed).toBe(true);
     expect(issueRule(taf(), "carol", NOW).reason).toBeTruthy();
   });
-  it("lets the author check and issue when the organisation does not require a second person", () => {
+  it("lets the author check but not issue their own check while the database rule stands (setting off)", () => {
     expect(checkRule(taf(), "alice", NOW, false).allowed).toBe(true);
     const checked = taf({ checked_by: "bob", status: "checked" });
-    expect(issueRule(checked, "bob", NOW, false).allowed).toBe(true);
+    const own = issueRule(checked, "bob", NOW, false);
+    expect(own.allowed).toBe(false);
+    expect(own.reason).toContain("not available yet");
+    expect(issueRule(checked, "carol", NOW, false).allowed).toBe(true);
     expect(issueRule(taf(), "alice", NOW, false).reason).toBe(
       "Check it first."
     );

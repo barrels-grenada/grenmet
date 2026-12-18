@@ -39,44 +39,55 @@ async def test_default_is_off(
     assert shown.json()["require_second_person"] is False
 
 
-async def test_the_author_can_check_and_issue_their_own_warning_when_off(
+async def _self_check_then_issue(
+    client: httpx.AsyncClient, world: World, base: str, body: dict[str, object]
+) -> tuple[str, httpx.Response]:
+    """The owner drafts and checks their own item (setting off), then tries to issue."""
+    headers = world.h(world.owner)
+    made = await client.post(base, headers=headers, json=body)
+    assert made.status_code == 201, made.text
+    url = f"{base}/{made.json()['id']}"
+    checked = await client.post(f"{url}/check", headers=headers, json={"revision": 1})
+    assert checked.status_code == 200, checked.text
+    return url, await client.post(f"{url}/issue", headers=headers)
+
+
+async def test_warning_self_issue_is_refused_cleanly_while_the_constraint_stands(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
-    headers = world.h(world.owner)
-    made = await async_client.post(f"{API}/warnings", headers=headers, json=_body())
-    assert made.status_code == 201, made.text
-    url = f"{API}/warnings/{made.json()['id']}"
-    checked = await async_client.post(
-        f"{url}/check", headers=headers, json={"revision": 1}
+    url, issued = await _self_check_then_issue(
+        async_client, world, f"{API}/warnings", _body()
     )
-    assert checked.status_code == 200, checked.text
-    issued = await async_client.post(f"{url}/issue", headers=headers)
-    assert issued.status_code == 200, issued.text
+    # The two_person constraint stays until the contract migration: 409, not 500.
+    assert issued.status_code == 409, issued.text
+    assert "follow-up" in issued.json()["detail"]
     row = await db_async.scalar(
-        select(AviationWarning).where(AviationWarning.id == made.json()["id"])
+        select(AviationWarning).where(AviationWarning.id == url.rsplit("/", 1)[1])
     )
     assert row is not None
-    assert row.drafted_by == row.checked_by == row.issued_by == world.owner.id
+    assert row.drafted_by == row.checked_by == world.owner.id
+    assert row.issued_by is None
+    # A different issuer succeeds on the same warning.
+    other = await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
+    assert other.status_code == 200, other.text
+    assert other.json()["issued_by"] == str(world.forecaster.id)
 
 
-async def test_the_author_can_check_and_issue_their_own_taf_when_off(
+async def test_taf_self_issue_is_refused_cleanly_while_the_constraint_stands(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
-    headers = world.h(world.owner)
-    made = await async_client.post(TAFS, headers=headers, json=_taf_body())
-    assert made.status_code == 201, made.text
-    url = f"{TAFS}/{made.json()['id']}"
-    checked = await async_client.post(
-        f"{url}/check", headers=headers, json={"revision": 1}
-    )
-    assert checked.status_code == 200, checked.text
-    issued = await async_client.post(f"{url}/issue", headers=headers)
-    assert issued.status_code == 200, issued.text
-    row = await db_async.scalar(select(Taf).where(Taf.id == made.json()["id"]))
+    url, issued = await _self_check_then_issue(async_client, world, TAFS, _taf_body())
+    assert issued.status_code == 409, issued.text
+    assert "follow-up" in issued.json()["detail"]
+    row = await db_async.scalar(select(Taf).where(Taf.id == url.rsplit("/", 1)[1]))
     assert row is not None
-    assert row.drafted_by == row.checked_by == row.issued_by == world.owner.id
+    assert row.drafted_by == row.checked_by == world.owner.id
+    assert row.issued_by is None
+    other = await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
+    assert other.status_code == 200, other.text
+    assert other.json()["issued_by"] == str(world.forecaster.id)
 
 
 async def test_when_on_the_two_person_rule_holds(

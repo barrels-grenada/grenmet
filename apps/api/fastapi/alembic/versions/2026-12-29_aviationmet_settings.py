@@ -2,8 +2,11 @@
 
 Adds ``aviationmet.settings`` (one row per organisation, made on first change). The
 rule is now a setting the service enforces. The ``two_person`` checks on ``warning``
-and ``taf`` stay until the contract migration drops them (expand then contract), so
-until then the service refuses an issuer who also checked. Nothing is deleted.
+and ``taf`` stay until a later contract migration drops them (expand then contract,
+at least 7 days after this release). Until then, with the setting off, an author may
+still check their own work, but whoever checked it may not also issue it: the service
+refuses that with a 409 and a plain message, never a 500 from the constraint.
+Nothing is deleted.
 
 Revision ID: aviationmetsettings20261225
 Revises: attendancekeysplits20270103

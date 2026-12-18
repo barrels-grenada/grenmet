@@ -105,7 +105,7 @@ Aviation MET is not a secondary function. Digital modernisation of these product
 | Action | Owner | Target |
 |---|---|---|
 | TAF drafting and amendment workflow in gaa-admin | DTO / Developer | H2 2026 |
-| Second-person review (optional, an organisation setting; never required, owner 16 Dec 2026) | DTO | Done (#4115) |
+| Second-person review (optional, an organisation setting; never required, owner 16 Dec 2026) | DTO | Setting done; self-issue opens with the follow-up contract migration (#4115) |
 | TAF archive with amendment history | DTO | H2 2026 |
 | Lead time auto-calculation for verification dashboard | DTO | H2 2026 |
 

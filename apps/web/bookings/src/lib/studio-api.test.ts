@@ -10,7 +10,13 @@ vi.mock("@/env", () => ({
     AUTH_API_V1_STR: "/api/v1",
     AUTH_APP_URL: "http://localhost:3000",
     BOOKINGS_SESSION_COOKIE_NAME: "bookings_session",
+    TRUSTED_WEB_SECRET: "fake-secret-fake-secret-fake-secret-0",
+    VISITOR_IP_PROXY_HOPS: 1,
   },
+}));
+vi.mock("next/headers", () => ({
+  headers: () =>
+    Promise.resolve(new Headers({ "x-forwarded-for": "203.0.113.7" })),
 }));
 
 import {
@@ -18,6 +24,7 @@ import {
   clearProviderOffer,
   confirmBooking,
   confirmIdentity,
+  createMyBusiness,
   declineBooking,
   findOrganisation,
   getAgenda,
@@ -167,6 +174,27 @@ describe("studio API reads", () => {
       visitor: { "X-Visitor-IP": "203.0.113.9", "X-Visitor-Secret": "hush" },
     });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the visitor's address when a business signs itself up, for the 3-an-hour limit", async () => {
+    let sent: Request | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: Request | string | URL) => {
+        sent = input instanceof Request ? input : new Request(input);
+        return Promise.resolve(
+          Response.json({ slug: "glow" }, { status: 201 })
+        );
+      })
+    );
+    await createMyBusiness("tok", "key-1", {
+      name: "Glow",
+      business_type: "beauty",
+    });
+    expect(sent?.headers.get("x-visitor-ip")).toBe("203.0.113.7");
+    expect(sent?.headers.get("x-visitor-secret")).toBeTruthy();
+    expect(sent?.headers.get("authorization")).toBe("Bearer tok");
+    expect(sent?.headers.get("idempotency-key")).toBe("key-1");
   });
 
   it("lists every customer from the start when nothing is searched", async () => {

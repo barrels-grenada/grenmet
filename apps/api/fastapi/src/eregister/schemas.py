@@ -403,6 +403,13 @@ class StationSettings(BaseModel):
     pending: list[PressureAmount] = Field(
         default_factory=list, description="The amounts that are still empty."
     )
+    sends_enabled: bool = Field(
+        default=True,
+        description=(
+            "Whether approving an observation queues its WIS2 file and email. "
+            "While false, hand WIS2 and email sends are refused too."
+        ),
+    )
     updated_at: UtcDateTime | None = None
     updated_by: str | None = None
 
@@ -414,6 +421,12 @@ class StationSettingsUpdate(BaseModel):
     qfe_offset_hpa: float | None = Field(ge=-20, le=20)
     sea_level_offset_hpa: float | None = Field(ge=-20, le=20)
     qnh_offset_hpa: float | None = Field(ge=-20, le=20)
+
+
+class StationSendingUpdate(BaseModel):
+    """Turn the sends queued on approval on or off for one station."""
+
+    enabled: bool
 
 
 StationSourceKind = Literal["manual", "automatic"]
@@ -656,7 +669,16 @@ class WmoDeliveryDay(BaseModel):
     expected: int = Field(description="Hourly reports (00 to 23 UTC) already due.")
     on_time: int = Field(description="Sent to WIS2 within the on-time window.")
     late: int = Field(description="Sent to WIS2 after the on-time window.")
-    missing: int = Field(description="Due, with no sent record.")
+    missing: int = Field(
+        description="Due, with no sent record and with sending switched on."
+    )
+    sending_off: int = Field(
+        default=0,
+        description=(
+            "Unsent hours while the station's sending switch was off: record only "
+            "by design, so not counted as expected, late or missing."
+        ),
+    )
 
 
 class WmoDeliveries(BaseModel):

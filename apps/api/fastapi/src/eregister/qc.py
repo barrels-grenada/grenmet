@@ -309,6 +309,7 @@ async def transition(
             station_id=str(row["station_id"]),
             observed_at=row["observed_at"],
             original_id=UUID(str(row["supersedes_id"])),
+            register=register,
         )
     await _audit(
         app_session,

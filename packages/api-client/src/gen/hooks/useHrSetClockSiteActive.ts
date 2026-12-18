@@ -59,7 +59,7 @@ export function hrSetClockSiteActiveMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/hr/attendance/clock-sites/{site_id}/active`
- * @description A deactivated site rejects every scan. Requires roster.manage in the department scope.
+ * @description A deactivated site rejects every scan. Requires roster.manage and attendance.sites.manage in the department scope.
  * @summary Activate or deactivate a clock site
  */
 export function useHrSetClockSiteActive<TContext>(

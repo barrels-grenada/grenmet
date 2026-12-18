@@ -426,6 +426,7 @@ export { eregisterPublicCurrentConditions } from "./eregisterPublicCurrentCondit
 export { eregisterPublicMonthSummary } from "./eregisterPublicMonthSummary.js";
 export { eregisterPublishRegisterObservation } from "./eregisterPublishRegisterObservation.js";
 export { eregisterPutQcLimits } from "./eregisterPutQcLimits.js";
+export { eregisterPutStationSending } from "./eregisterPutStationSending.js";
 export { eregisterPutStationSettings } from "./eregisterPutStationSettings.js";
 export { eregisterRecoverMissingHour } from "./eregisterRecoverMissingHour.js";
 export { eregisterRejectRegisterObservation } from "./eregisterRejectRegisterObservation.js";

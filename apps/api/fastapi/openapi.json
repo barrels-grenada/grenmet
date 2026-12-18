@@ -28931,7 +28931,7 @@
           "hr-attendance"
         ],
         "summary": "List clock sites for a department",
-        "description": "Clock points for a department. Tokens are never returned. Requires roster.manage in the department scope.",
+        "description": "Clock points for a department. Tokens are never returned. Requires roster.manage and attendance.sites.manage in the department scope.",
         "operationId": "hrListClockSites",
         "security": [
           {
@@ -29007,7 +29007,7 @@
           "hr-attendance"
         ],
         "summary": "Create a clock site",
-        "description": "Creates a clock point and returns its token once, for the NFC tag or QR poster. Only a hash is stored. Requires roster.manage in the department scope.",
+        "description": "Creates a clock point and returns its token once, for the NFC tag or QR poster. Only a hash is stored. Requires roster.manage and attendance.sites.manage in the department scope.",
         "operationId": "hrCreateClockSite",
         "security": [
           {
@@ -29084,7 +29084,7 @@
           "hr-attendance"
         ],
         "summary": "Rotate a clock site token",
-        "description": "Issues a new token, invalidating the old one, and returns it once. Use when a tag or poster is photographed or lost. Requires roster.manage in the department scope.",
+        "description": "Issues a new token, invalidating the old one, and returns it once. Use when a tag or poster is photographed or lost. Requires roster.manage and attendance.sites.manage in the department scope.",
         "operationId": "hrRotateClockSite",
         "security": [
           {
@@ -29163,7 +29163,7 @@
           "hr-attendance"
         ],
         "summary": "Activate or deactivate a clock site",
-        "description": "A deactivated site rejects every scan. Requires roster.manage in the department scope.",
+        "description": "A deactivated site rejects every scan. Requires roster.manage and attendance.sites.manage in the department scope.",
         "operationId": "hrSetClockSiteActive",
         "security": [
           {
@@ -30201,7 +30201,7 @@
           "hr-attendance"
         ],
         "summary": "List terminal user mappings",
-        "description": "Device user IDs mapped to employees in a department. Requires roster.manage in the department scope.",
+        "description": "Device user IDs mapped to employees in a department. Requires roster.manage and attendance.terminals.manage in the department scope.",
         "operationId": "hrListTerminalUsers",
         "security": [
           {
@@ -30269,7 +30269,7 @@
           "hr-attendance"
         ],
         "summary": "Map a terminal user ID to an employee",
-        "description": "One device ID per person and one person per device ID in the department. Only the device's user ID is stored, never biometric data. Requires roster.manage in the department scope.",
+        "description": "One device ID per person and one person per device ID in the department. Only the device's user ID is stored, never biometric data. Requires roster.manage and attendance.terminals.manage in the department scope.",
         "operationId": "hrAddTerminalUser",
         "security": [
           {
@@ -30356,7 +30356,7 @@
           "hr-attendance"
         ],
         "summary": "Remove a terminal user mapping",
-        "description": "Punches already decided keep their outcome; run reprocess to decide held punches again. Requires roster.manage in the department scope.",
+        "description": "Punches already decided keep their outcome; run reprocess to decide held punches again. Requires roster.manage and attendance.terminals.manage in the department scope.",
         "operationId": "hrRemoveTerminalUser",
         "security": [
           {
@@ -30428,7 +30428,7 @@
           "hr-attendance"
         ],
         "summary": "Import a terminal punch export",
-        "description": "Upload a ZKTeco ATTLOG text export, or a CSV with a device_user_id,punched_at header. Times are Grenada local. Each new punch is decided in time order: an arrival or departure is recorded through the phone-punch attendance path; unmapped, repeat, unmatched and refused punches are kept with their outcome. Re-uploading the same file (same terminal label) imports nothing twice. Requires roster.manage in the department scope.",
+        "description": "Upload a ZKTeco ATTLOG text export, or a CSV with a device_user_id,punched_at header. Times are Grenada local. Each new punch is decided in time order: an arrival or departure is recorded through the phone-punch attendance path; unmapped, repeat, unmatched and refused punches are kept with their outcome. Re-uploading the same file (same terminal label) imports nothing twice. Requires roster.manage and attendance.terminals.manage in the department scope.",
         "operationId": "hrImportTerminalPunches",
         "requestBody": {
           "content": {
@@ -30515,7 +30515,7 @@
           "hr-attendance"
         ],
         "summary": "List terminal punches that need HR attention",
-        "description": "By default UNMAPPED, NO_SHIFT and REFUSED punches, oldest first. Filter by one outcome, terminal label or Grenada local date range. Requires roster.manage in the department scope.",
+        "description": "By default UNMAPPED, NO_SHIFT and REFUSED punches, oldest first. Filter by one outcome, terminal label or Grenada local date range. Requires roster.manage and attendance.terminals.manage in the department scope.",
         "operationId": "hrListTerminalPunches",
         "security": [
           {
@@ -30687,7 +30687,7 @@
           "hr-attendance"
         ],
         "summary": "Decide held terminal punches again",
-        "description": "Runs the import decisions again for a department's UNMAPPED and NO_SHIFT punches, after a device mapping or roster change. Requires roster.manage in the department scope.",
+        "description": "Runs the import decisions again for a department's UNMAPPED and NO_SHIFT punches, after a device mapping or roster change. Requires roster.manage and attendance.terminals.manage in the department scope.",
         "operationId": "hrReprocessTerminalPunches",
         "requestBody": {
           "content": {
@@ -52199,7 +52199,7 @@
           "cap"
         ],
         "summary": "Get CAP settings",
-        "description": "Returns CAP publication and workflow settings visible to the current user.",
+        "description": "Returns CAP publication and workflow settings. Needs `cap.settings.read`.",
         "operationId": "capGetCapSettings",
         "responses": {
           "200": {
@@ -52254,7 +52254,7 @@
           "cap"
         ],
         "summary": "Update CAP settings",
-        "description": "Updates CAP publication and workflow settings for the current user's organisation.",
+        "description": "Updates CAP publication and workflow settings for the current user's organisation. Needs `cap.settings.manage`.",
         "operationId": "capUpdateCapSettings",
         "requestBody": {
           "content": {
@@ -53370,7 +53370,7 @@
           "cap"
         ],
         "summary": "List CAP feed sources",
-        "description": "Returns configured external CAP feed sources available to the current user.",
+        "description": "Returns configured external CAP feed sources. Needs `cap.feed.read`.",
         "operationId": "capGetFeeds",
         "responses": {
           "200": {
@@ -61927,7 +61927,7 @@
           "eregister"
         ],
         "summary": "Accept a register observation",
-        "description": "Moves a draft or qc_pending SYNOP to accepted after validation. The observer who keyed it may accept it alone; other register staff may too. Acceptance queues the WIS2 file and the email at once (a refused hand-off never undoes the acceptance; see the send history). Requires `eregister.observations.accept`. Audited.",
+        "description": "Moves a draft or qc_pending SYNOP to accepted after validation. The observer who keyed it may accept it alone; other register staff may too. Acceptance queues the WIS2 file and the email at once unless the station's sending switch is off (`PUT /stations/{id}/sending`; a refused hand-off never undoes the acceptance; see the send history). Requires `eregister.observations.accept`. Audited.",
         "operationId": "eregisterAcceptRegisterObservation",
         "security": [
           {
@@ -63761,6 +63761,97 @@
           },
           "403": {
             "description": "Missing `eregister.stations.manage`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown station",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/stations/{station_id}/sending": {
+      "put": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Turn the sends on approval on or off for a station",
+        "description": "`enabled: false` makes approving an observation record it without queuing the WIS2 file and the email (used for the 78958 parallel run); `true` is the default and queues them as before. While off, a hand WIS2 send (`/publish`) and a hand email send (`/email`) are refused with 409 and an audit entry. Audited (entity `eregister_station_settings`). Requires `eregister.stations.sending`.",
+        "operationId": "eregisterPutStationSending",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Station Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StationSendingUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationSettings"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.stations.sending`",
             "content": {
               "application/json": {
                 "schema": {
@@ -168806,6 +168897,20 @@
         ],
         "title": "StationRecordList"
       },
+      "StationSendingUpdate": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "StationSendingUpdate",
+        "description": "Turn the sends queued on approval on or off for one station."
+      },
       "StationSettings": {
         "properties": {
           "station_id": {
@@ -168867,6 +168972,12 @@
             "type": "array",
             "title": "Pending",
             "description": "The amounts that are still empty."
+          },
+          "sends_enabled": {
+            "type": "boolean",
+            "title": "Sends Enabled",
+            "description": "Whether approving an observation queues its WIS2 file and email. While false, hand WIS2 and email sends are refused too.",
+            "default": true
           },
           "updated_at": {
             "anyOf": [
@@ -183110,7 +183221,13 @@
           "missing": {
             "type": "integer",
             "title": "Missing",
-            "description": "Due, with no sent record."
+            "description": "Due, with no sent record and with sending switched on."
+          },
+          "sending_off": {
+            "type": "integer",
+            "title": "Sending Off",
+            "description": "Unsent hours while the station's sending switch was off: record only by design, so not counted as expected, late or missing.",
+            "default": 0
           }
         },
         "type": "object",

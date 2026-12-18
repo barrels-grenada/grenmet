@@ -5832,6 +5832,18 @@ export {
   eregisterPutQcLimitsStatus422Schema,
 } from "./eregisterPutQcLimitsSchema.js";
 export {
+  eregisterPutStationSendingBodySchema,
+  eregisterPutStationSendingErrorSchema,
+  eregisterPutStationSendingPathSchema,
+  eregisterPutStationSendingPathStationIdSchema,
+  eregisterPutStationSendingResponseSchema,
+  eregisterPutStationSendingStatus200Schema,
+  eregisterPutStationSendingStatus401Schema,
+  eregisterPutStationSendingStatus403Schema,
+  eregisterPutStationSendingStatus404Schema,
+  eregisterPutStationSendingStatus422Schema,
+} from "./eregisterPutStationSendingSchema.js";
+export {
   eregisterPutStationSettingsBodySchema,
   eregisterPutStationSettingsErrorSchema,
   eregisterPutStationSettingsPathSchema,
@@ -13380,6 +13392,7 @@ export { stationCreateSchema } from "./stationCreateSchema.js";
 export { stationRecordListSchema } from "./stationRecordListSchema.js";
 export { stationRecordPropertiesScheduleEnumSchema } from "./stationRecordPropertiesScheduleEnumSchema.js";
 export { stationRecordSchema } from "./stationRecordSchema.js";
+export { stationSendingUpdateSchema } from "./stationSendingUpdateSchema.js";
 export { stationSettingsPropertiesPendingItemsEnumSchema } from "./stationSettingsPropertiesPendingItemsEnumSchema.js";
 export { stationSettingsSchema } from "./stationSettingsSchema.js";
 export { stationSettingsUpdateSchema } from "./stationSettingsUpdateSchema.js";

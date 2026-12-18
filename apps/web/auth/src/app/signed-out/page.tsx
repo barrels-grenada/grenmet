@@ -92,14 +92,17 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
     );
   }
 
-  // "All apps" is said only when that is true: a sign-out of everything
-  // (`all=1`). An app's own sign-out also lands here once the account session is
-  // gone, and then only that app (and this browser's account) was ended.
+  // `all=1` means the account's sessions were ended, but an app that already
+  // holds its own session can still show the person until it next checks, so the
+  // copy does not promise every app is closed. An app's own sign-out also lands
+  // here once the account session is gone, and then only that app was ended.
   if (everywhere && !accountSignedIn) {
     return (
       <AuthShell>
-        <AuthHeading title="You're signed out of all apps">
-          Nothing on this device is signed in to your Barrels account.
+        <AuthHeading title="You're signed out of your Barrels account">
+          We ended your Barrels sessions everywhere. An app that is already open
+          on this device may still show your name until you reload it, so close
+          or reload it to be sure.
         </AuthHeading>
         <a className={BUTTON} href="/">
           Sign in

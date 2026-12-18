@@ -27,7 +27,7 @@ const ACCOUNT_MENU = /your account menu$/iu;
 const SIGN_OUT_ITEM = /^sign out$/iu;
 const SIGNED_OUT_OF_APP = /^you signed out of /iu;
 const SIGN_OUT_THIS_DEVICE = /^sign out of barrels on this phone$/iu;
-const SIGNED_OUT_OF_ALL = /^you.re signed out of all apps$/iu;
+const SIGNED_OUT_OF_ALL = /^you.re signed out of your barrels account$/iu;
 const SIGN_IN_HEADING = /^sign in/iu;
 
 test.describe("Auth, sign-in and sign-out", {
@@ -78,7 +78,10 @@ test.describe("Auth, sign-in and sign-out", {
     // which says so and offers to end this browser's auth session. The account
     // app keeps its own session cookie, so ending only the auth one would leave
     // /profile open.
-    await page.request.post(host(stagingDomain, "account", "/auth/logout"));
+    // The route refuses a POST without its own Origin (logout CSRF, #4365).
+    await page.request.post(host(stagingDomain, "account", "/auth/logout"), {
+      headers: { origin: new URL(host(stagingDomain, "account")).origin },
+    });
     await page.goto(
       host(stagingDomain, "auth", "/signed-out?app=account&device=1")
     );

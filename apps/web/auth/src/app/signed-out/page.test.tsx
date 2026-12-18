@@ -62,6 +62,7 @@ beforeEach(() => {
 
 const NOTHING_SIGNED_IN = /Nothing on this device/u;
 const ALL_APPS = /all apps/u;
+const MAY_STILL_SHOW = /may still show your name/u;
 const SIGNED_OUT_OF = /^You signed out of /u;
 
 describe("/signed-out", () => {
@@ -97,12 +98,18 @@ describe("/signed-out", () => {
     expect(document.querySelector('a[href*="evil"]')).toBeNull();
   });
 
-  it("confirms a full sign-out and offers only sign in", async () => {
+  it("confirms a full sign-out without promising every app is closed", async () => {
     readSessionCookie.mockResolvedValue(null);
     await show({ all: "1", app: "events" });
     expect(
-      screen.getByRole("heading", { name: "You're signed out of all apps" })
+      screen.getByRole("heading", {
+        name: "You're signed out of your Barrels account",
+      })
     ).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: ALL_APPS })).toBeNull();
+    expect(screen.queryByText(NOTHING_SIGNED_IN)).toBeNull();
+    expect(screen.getByText(MAY_STILL_SHOW)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Sign in" })).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -110,7 +117,7 @@ describe("/signed-out", () => {
     readSessionCookie.mockResolvedValue("account-session");
     await show({ all: "1", app: "account" });
     expect(
-      screen.queryByRole("heading", { name: "You're signed out of all apps" })
+      screen.queryByRole("heading", { name: ALL_APPS })
     ).toBeNull();
     expect(screen.queryByText(NOTHING_SIGNED_IN)).toBeNull();
     expect(

@@ -7,6 +7,8 @@ vi.mock("@barrelsgd/auth/server", () => ({
   readSessionCookie,
   logoutSession,
   clearSessionCookieOnResponse,
+  isSameOrigin: (headers: Headers) =>
+    headers.get("origin") === "https://bookings.example.test",
   getRequestOrigin: (headers: Headers) =>
     `https://${headers.get("host") ?? "localhost"}`,
 }));
@@ -14,11 +16,14 @@ vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
 
 import { POST } from "./route";
 
-function post() {
+function post(origin: string | null = "https://bookings.example.test") {
   return POST(
     new Request("http://internal/auth/logout", {
       method: "POST",
-      headers: { host: "bookings.example.test" },
+      headers: {
+        host: "bookings.example.test",
+        ...(origin ? { origin } : {}),
+      },
     })
   );
 }
@@ -43,5 +48,17 @@ describe("bookings logout", () => {
       "https://bookings.example.test/"
     );
     expect(clearSessionCookieOnResponse).toHaveBeenCalled();
+  });
+
+  it("refuses a cross-origin or origin-less post and ends nothing", async () => {
+    readSessionCookie.mockResolvedValue("bookings-session");
+    logoutSession.mockClear();
+    clearSessionCookieOnResponse.mockClear();
+    for (const origin of ["https://evil.example.test", null]) {
+      const response = await post(origin);
+      expect(response.status).toBe(403);
+    }
+    expect(logoutSession).not.toHaveBeenCalled();
+    expect(clearSessionCookieOnResponse).not.toHaveBeenCalled();
   });
 });

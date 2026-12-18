@@ -23,7 +23,10 @@ export default function NaturalHazardsPage() {
         Everything on this page comes from the US Geological Survey, NASA and
         NOAA. It is not a GMS product and not a GMS warning. For official
         information, see{" "}
-        <Link className="text-gm-blue-ink font-semibold underline" href="/alerts">
+        <Link
+          className="text-gm-blue-ink font-semibold underline"
+          href="/alerts"
+        >
           alerts in effect
         </Link>{" "}
         and{" "}

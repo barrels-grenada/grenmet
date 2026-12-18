@@ -24,7 +24,8 @@ const NOTE_CLASS =
   "rounded-gm-card border-gm-border text-body leading-body text-gm-text-secondary border p-4";
 const STALE_CLASS =
   "rounded-gm-card border-gm-border bg-gm-surface text-body-sm leading-body-sm border p-3";
-const LINK_CLASS = "text-gm-blue-ink font-semibold underline underline-offset-2";
+const LINK_CLASS =
+  "text-gm-blue-ink font-semibold underline underline-offset-2";
 
 function Section({
   children,
@@ -370,4 +371,3 @@ export async function SpaceWeatherPanel() {
     </Section>
   );
 }
-

@@ -15,9 +15,21 @@ import {
   earthquakeRows,
   NaturalEventList,
   naturalEventRows,
-  scaleLabel,
   SpaceWeatherPanel,
+  scaleLabel,
 } from "@/components/pages/hazard-feeds";
+
+const RX_1 = /USGS event page/u;
+const RX_2 = /US Geological Survey/u;
+const RX_3 = /Not a GMS product/u;
+const RX_4 = /not a GMS warning/u;
+const RX_5 = /No earthquake of magnitude 4 or above/u;
+const RX_6 = /not available/u;
+const RX_7 = /older than usual/u;
+const RX_8 = /NASA EONET event page/u;
+const RX_9 = /lists no natural/u;
+const RX_10 = /ALTK06|Geomagnetic K-index/u;
+const RX_11 = /no space weather alert/u;
 
 const provenance = {
   source: "USGS",
@@ -133,17 +145,22 @@ describe("EarthquakeList", () => {
     fetchEarthquakes.mockResolvedValue({ status: "ok", data: quakes() });
     render(await EarthquakeList());
     expect(
-      screen.getByRole("heading", { level: 2, name: "Earthquakes near Grenada" })
+      screen.getByRole("heading", {
+        level: 2,
+        name: "Earthquakes near Grenada",
+      })
     ).toBeTruthy();
     expect(screen.getAllByText("M 4.6").length).toBeGreaterThan(0);
-    const link = screen.getAllByRole("link", { name: /USGS event page/u })[0];
+    const link = screen.getAllByRole("link", { name: RX_1 })[0];
     expect(link?.getAttribute("href")).toBe(
       "https://earthquake.usgs.gov/earthquakes/eventpage/us1"
     );
     expect(link?.getAttribute("rel")).toContain("noopener");
-    expect(screen.getAllByText(/US Geological Survey/u).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Not a GMS product/u).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/not a GMS warning/u).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(RX_2).length).toBeGreaterThan(
+      0
+    );
+    expect(screen.getAllByText(RX_3).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(RX_4).length).toBeGreaterThan(0);
   });
 
   it("says a quiet window is quiet, not broken", async () => {
@@ -153,7 +170,7 @@ describe("EarthquakeList", () => {
     });
     render(await EarthquakeList());
     expect(screen.getByRole("status").textContent).toMatch(
-      /No earthquake of magnitude 4 or above/u
+      RX_5
     );
     expect(screen.queryByRole("table")).toBeNull();
   });
@@ -161,7 +178,7 @@ describe("EarthquakeList", () => {
   it("says the feed is unavailable when it is off or unreachable", async () => {
     fetchEarthquakes.mockResolvedValue({ status: "unavailable" });
     render(await EarthquakeList());
-    expect(screen.getByRole("status").textContent).toMatch(/not available/u);
+    expect(screen.getByRole("status").textContent).toMatch(RX_6);
     expect(screen.queryByRole("table")).toBeNull();
   });
 
@@ -171,7 +188,7 @@ describe("EarthquakeList", () => {
       data: quakes({ stale: true }),
     });
     render(await EarthquakeList());
-    expect(screen.getByText(/older than usual/u)).toBeTruthy();
+    expect(screen.getByText(RX_7)).toBeTruthy();
   });
 });
 
@@ -183,10 +200,10 @@ describe("NaturalEventList", () => {
     expect(screen.getAllByText("Kick 'em Jenny").length).toBeGreaterThan(0);
     expect(
       screen
-        .getAllByRole("link", { name: /NASA EONET event page/u })[0]
+        .getAllByRole("link", { name: RX_8 })[0]
         ?.getAttribute("href")
     ).toBe("https://eonet.gsfc.nasa.gov/api/v3/events/EONET_1");
-    expect(screen.getAllByText(/Not a GMS product/u).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(RX_3).length).toBeGreaterThan(0);
   });
 
   it("handles the empty and unavailable states", async () => {
@@ -195,11 +212,11 @@ describe("NaturalEventList", () => {
       data: natural({ events: [] }),
     });
     const { unmount } = render(await NaturalEventList());
-    expect(screen.getByRole("status").textContent).toMatch(/lists no natural/u);
+    expect(screen.getByRole("status").textContent).toMatch(RX_9);
     unmount();
     fetchNaturalEvents.mockResolvedValue({ status: "unavailable" });
     render(await NaturalEventList());
-    expect(screen.getByRole("status").textContent).toMatch(/not available/u);
+    expect(screen.getByRole("status").textContent).toMatch(RX_6);
   });
 });
 
@@ -215,9 +232,9 @@ describe("SpaceWeatherPanel", () => {
     expect(
       within(table as HTMLElement).getAllByText("G2 · Moderate").length
     ).toBeGreaterThan(0);
-    expect(screen.getAllByText(/ALTK06|Geomagnetic K-index/u).length).toBe(1);
+    expect(screen.getAllByText(RX_10).length).toBe(1);
     expect(container.querySelector("script")).toBeNull();
-    expect(screen.getAllByText(/Not a GMS product/u).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(RX_3).length).toBeGreaterThan(0);
   });
 
   it("handles no alerts and an unavailable feed", async () => {
@@ -226,10 +243,10 @@ describe("SpaceWeatherPanel", () => {
       data: space({ alerts: [] }),
     });
     const { unmount } = render(await SpaceWeatherPanel());
-    expect(screen.getByText(/no space weather alert/u)).toBeTruthy();
+    expect(screen.getByText(RX_11)).toBeTruthy();
     unmount();
     fetchSpaceWeather.mockResolvedValue({ status: "unavailable" });
     render(await SpaceWeatherPanel());
-    expect(screen.getByRole("status").textContent).toMatch(/not available/u);
+    expect(screen.getByRole("status").textContent).toMatch(RX_6);
   });
 });

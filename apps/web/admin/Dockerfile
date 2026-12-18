@@ -2,7 +2,7 @@
 FROM ghcr.io/marcus100/base/node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS base
 # Bump this date when Alpine publishes a fix: BuildKit would otherwise reuse the cached
 # `apk upgrade` layer and keep shipping the old packages (musl 1.2.6-r2, 2026-11-07).
-ARG ALPINE_PATCH_DATE=2026-12-04
+ARG ALPINE_PATCH_DATE=2026-12-18
 RUN echo "Alpine patch date ${ALPINE_PATCH_DATE}" && apk upgrade --no-cache
 
 # Applications and migrations run directly with Node; keep package managers in builders.

@@ -82,7 +82,12 @@ async def test_end_date_in_the_past_ends_roles(db_async: AsyncSession) -> None:
     department = await make_department(db_async, "end_gate_dept2")
     user = await make_user(db_async)
     record = await make_employee(db_async, user=user, department_id=department.id)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(
+        db_async,
+        "timesheet.approve",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
+    )
     grant = await assign_role(db_async, user=user, role=role)
 
     record.end_date = YESTERDAY
@@ -97,7 +102,12 @@ async def test_end_date_tomorrow_keeps_roles_until_that_day(
     department = await make_department(db_async, "end_gate_dept3")
     user = await make_user(db_async)
     record = await make_employee(db_async, user=user, department_id=department.id)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(
+        db_async,
+        "timesheet.approve",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
+    )
     grant = await assign_role(db_async, user=user, role=role)
 
     record.end_date = TOMORROW
@@ -154,7 +164,12 @@ async def test_end_date_gate_uses_the_grenada_calendar_date(
     department = await make_department(db_async, "end_gate_dept6")
     user = await make_user(db_async)
     record = await make_employee(db_async, user=user, department_id=department.id)
-    role, _ = await make_role_with_permission(db_async, "timesheet.approve")
+    role, _ = await make_role_with_permission(
+        db_async,
+        "timesheet.approve",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
+    )
     grant = await assign_role(db_async, user=user, role=role)
 
     # Grenada's today is 29 October: a 29 October last day is still worked.

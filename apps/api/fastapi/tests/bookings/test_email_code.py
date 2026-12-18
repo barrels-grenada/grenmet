@@ -670,12 +670,12 @@ async def test_redis_counter_always_has_a_ttl() -> None:
 
     url = redis_config.REDIS_URL
     if not url:
-        pytest.skip("no Redis configured")
+        pytest.skip("no Redis configured (#4341, review by 2027-01-31)")
     client = Redis.from_url(url, decode_responses=True)
     try:
         await client.ping()
     except Exception:
-        pytest.skip("Redis not reachable")
+        pytest.skip("Redis not reachable (#4341, review by 2027-01-31)")
     key = f"bk:ec:test:{uuid.uuid4().hex}"
     store = email_code.RedisCodeStore(url)
     try:

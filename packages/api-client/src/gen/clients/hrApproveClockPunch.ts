@@ -26,7 +26,7 @@ type HrApproveClockPunchResponses = {
 
 /**
  * `POST /api/v1/hr/attendance/clock-punches/{punch_id}/approve`
- * @description Approving counts the punch as attendance: an arrival creates the attendance record, a departure closes it. Allowed for: callers holding timesheet.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live timesheet.approve assignment in the punch's organisation. Never the employee. Idempotent.
+ * @description Approving counts the punch as attendance: an arrival creates the attendance record, a departure closes it. Allowed for: callers holding attendance.punches.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live assignment of the review key in the punch's organisation. Never the employee. Idempotent.
  * @summary Approve a phone clock punch
  */
 export function hrApproveClockPunch<ThrowOnError extends boolean = true>(

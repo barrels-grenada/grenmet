@@ -411,6 +411,7 @@ export { environmentGetAir } from "./clients/environmentGetAir.js";
 export { environmentGetClimateDaily } from "./clients/environmentGetClimateDaily.js";
 export { environmentGetEarthquakes } from "./clients/environmentGetEarthquakes.js";
 export { environmentGetMarine } from "./clients/environmentGetMarine.js";
+export { environmentGetNaturalEvents } from "./clients/environmentGetNaturalEvents.js";
 export { environmentGetSpaceWeather } from "./clients/environmentGetSpaceWeather.js";
 export { eregisterAcceptRegisterObservation } from "./clients/eregisterAcceptRegisterObservation.js";
 export { eregisterAddStation } from "./clients/eregisterAddStation.js";
@@ -857,10 +858,12 @@ export { organisationsCreateAdminSite } from "./clients/organisationsCreateAdmin
 export { organisationsCreateApiKey } from "./clients/organisationsCreateApiKey.js";
 export { organisationsCreateInvitation } from "./clients/organisationsCreateInvitation.js";
 export { organisationsCreateOne } from "./clients/organisationsCreateOne.js";
+export { organisationsCreatePushAgentPairingCode } from "./clients/organisationsCreatePushAgentPairingCode.js";
 export { organisationsDeleteMember } from "./clients/organisationsDeleteMember.js";
 export { organisationsDeleteMemberAdmin } from "./clients/organisationsDeleteMemberAdmin.js";
 export { organisationsGetCurrent } from "./clients/organisationsGetCurrent.js";
 export { organisationsGetOne } from "./clients/organisationsGetOne.js";
+export { organisationsGetPeopleReport } from "./clients/organisationsGetPeopleReport.js";
 export { organisationsGetPublicSite } from "./clients/organisationsGetPublicSite.js";
 export { organisationsGrantMemberRole } from "./clients/organisationsGrantMemberRole.js";
 export { organisationsKeyInfo } from "./clients/organisationsKeyInfo.js";
@@ -876,13 +879,17 @@ export { organisationsListMembersAdmin } from "./clients/organisationsListMember
 export { organisationsListMine } from "./clients/organisationsListMine.js";
 export { organisationsListOrgApiKeys } from "./clients/organisationsListOrgApiKeys.js";
 export { organisationsListOrgSites } from "./clients/organisationsListOrgSites.js";
+export { organisationsListPushAgentDevices } from "./clients/organisationsListPushAgentDevices.js";
 export { organisationsListRoleBundles } from "./clients/organisationsListRoleBundles.js";
 export { organisationsListTeamMembers } from "./clients/organisationsListTeamMembers.js";
 export { organisationsMyTeamCapabilities } from "./clients/organisationsMyTeamCapabilities.js";
+export { organisationsPairPushAgent } from "./clients/organisationsPairPushAgent.js";
+export { organisationsPushAgentHeartbeat } from "./clients/organisationsPushAgentHeartbeat.js";
 export { organisationsRevokeAdminApiKey } from "./clients/organisationsRevokeAdminApiKey.js";
 export { organisationsRevokeInvitation } from "./clients/organisationsRevokeInvitation.js";
 export { organisationsRevokeMemberGrant } from "./clients/organisationsRevokeMemberGrant.js";
 export { organisationsRevokeOrgApiKey } from "./clients/organisationsRevokeOrgApiKey.js";
+export { organisationsRevokePushAgentDevice } from "./clients/organisationsRevokePushAgentDevice.js";
 export { organisationsRotateApiKey } from "./clients/organisationsRotateApiKey.js";
 export { organisationsSetApp } from "./clients/organisationsSetApp.js";
 export { organisationsUnverifyOne } from "./clients/organisationsUnverifyOne.js";
@@ -3269,6 +3276,12 @@ export {
   environmentGetMarineQueryOptions,
   useEnvironmentGetMarine,
 } from "./hooks/useEnvironmentGetMarine.js";
+export type { EnvironmentGetNaturalEventsQueryKey } from "./hooks/useEnvironmentGetNaturalEvents.js";
+export {
+  environmentGetNaturalEventsQueryKey,
+  environmentGetNaturalEventsQueryOptions,
+  useEnvironmentGetNaturalEvents,
+} from "./hooks/useEnvironmentGetNaturalEvents.js";
 export type { EnvironmentGetSpaceWeatherQueryKey } from "./hooks/useEnvironmentGetSpaceWeather.js";
 export {
   environmentGetSpaceWeatherQueryKey,
@@ -5681,6 +5694,11 @@ export {
   useOrganisationsCreateOne,
 } from "./hooks/useOrganisationsCreateOne.js";
 export {
+  organisationsCreatePushAgentPairingCodeMutationKey,
+  organisationsCreatePushAgentPairingCodeMutationOptions,
+  useOrganisationsCreatePushAgentPairingCode,
+} from "./hooks/useOrganisationsCreatePushAgentPairingCode.js";
+export {
   organisationsDeleteMemberMutationKey,
   organisationsDeleteMemberMutationOptions,
   useOrganisationsDeleteMember,
@@ -5702,6 +5720,12 @@ export {
   organisationsGetOneQueryOptions,
   useOrganisationsGetOne,
 } from "./hooks/useOrganisationsGetOne.js";
+export type { OrganisationsGetPeopleReportQueryKey } from "./hooks/useOrganisationsGetPeopleReport.js";
+export {
+  organisationsGetPeopleReportQueryKey,
+  organisationsGetPeopleReportQueryOptions,
+  useOrganisationsGetPeopleReport,
+} from "./hooks/useOrganisationsGetPeopleReport.js";
 export type { OrganisationsGetPublicSiteQueryKey } from "./hooks/useOrganisationsGetPublicSite.js";
 export {
   organisationsGetPublicSiteQueryKey,
@@ -5791,6 +5815,12 @@ export {
   organisationsListOrgSitesQueryOptions,
   useOrganisationsListOrgSites,
 } from "./hooks/useOrganisationsListOrgSites.js";
+export type { OrganisationsListPushAgentDevicesQueryKey } from "./hooks/useOrganisationsListPushAgentDevices.js";
+export {
+  organisationsListPushAgentDevicesQueryKey,
+  organisationsListPushAgentDevicesQueryOptions,
+  useOrganisationsListPushAgentDevices,
+} from "./hooks/useOrganisationsListPushAgentDevices.js";
 export type { OrganisationsListRoleBundlesQueryKey } from "./hooks/useOrganisationsListRoleBundles.js";
 export {
   organisationsListRoleBundlesQueryKey,
@@ -5809,6 +5839,16 @@ export {
   organisationsMyTeamCapabilitiesQueryOptions,
   useOrganisationsMyTeamCapabilities,
 } from "./hooks/useOrganisationsMyTeamCapabilities.js";
+export {
+  organisationsPairPushAgentMutationKey,
+  organisationsPairPushAgentMutationOptions,
+  useOrganisationsPairPushAgent,
+} from "./hooks/useOrganisationsPairPushAgent.js";
+export {
+  organisationsPushAgentHeartbeatMutationKey,
+  organisationsPushAgentHeartbeatMutationOptions,
+  useOrganisationsPushAgentHeartbeat,
+} from "./hooks/useOrganisationsPushAgentHeartbeat.js";
 export {
   organisationsRevokeAdminApiKeyMutationKey,
   organisationsRevokeAdminApiKeyMutationOptions,
@@ -5829,6 +5869,11 @@ export {
   organisationsRevokeOrgApiKeyMutationOptions,
   useOrganisationsRevokeOrgApiKey,
 } from "./hooks/useOrganisationsRevokeOrgApiKey.js";
+export {
+  organisationsRevokePushAgentDeviceMutationKey,
+  organisationsRevokePushAgentDeviceMutationOptions,
+  useOrganisationsRevokePushAgentDevice,
+} from "./hooks/useOrganisationsRevokePushAgentDevice.js";
 export {
   organisationsRotateApiKeyMutationKey,
   organisationsRotateApiKeyMutationOptions,
@@ -8099,6 +8144,8 @@ export type { MyProfilePropertiesIntentsItemsEnum } from "./models/MyProfileProp
 export { myProfilePropertiesIntentsItemsEnum } from "./models/MyProfilePropertiesIntentsItemsEnum.js";
 export type { MyProfilePropertiesVisibilityEnum } from "./models/MyProfilePropertiesVisibilityEnum.js";
 export { myProfilePropertiesVisibilityEnum } from "./models/MyProfilePropertiesVisibilityEnum.js";
+export type { NaturalEventItem } from "./models/NaturalEventItem.js";
+export type { NaturalEventsResponse } from "./models/NaturalEventsResponse.js";
 export type { NetworkPublic } from "./models/NetworkPublic.js";
 export type { NewPassword } from "./models/NewPassword.js";
 export type { NewsletterChoice } from "./models/NewsletterChoice.js";
@@ -8202,6 +8249,7 @@ export type { OrganisationCatalogue } from "./models/OrganisationCatalogue.js";
 export type { OrganisationCreate } from "./models/OrganisationCreate.js";
 export type { OrganisationKind } from "./models/OrganisationKind.js";
 export { organisationKind } from "./models/OrganisationKind.js";
+export type { OrganisationPeoplePublic } from "./models/OrganisationPeoplePublic.js";
 export type { OrganisationPreview } from "./models/OrganisationPreview.js";
 export type { OrganisationPublic } from "./models/OrganisationPublic.js";
 export type { OrganisationStatus } from "./models/OrganisationStatus.js";
@@ -8352,6 +8400,7 @@ export type { PayrollExportSettingsUpdate } from "./models/PayrollExportSettings
 export type { PaySummaryPublic } from "./models/PaySummaryPublic.js";
 export type { PayslipPublic } from "./models/PayslipPublic.js";
 export type { PayslipsPublic } from "./models/PayslipsPublic.js";
+export type { PeopleReportPublic } from "./models/PeopleReportPublic.js";
 export type { PermissionCreate } from "./models/PermissionCreate.js";
 export type { PermissionPublic } from "./models/PermissionPublic.js";
 export type { PersonChip } from "./models/PersonChip.js";
@@ -8459,6 +8508,14 @@ export { publicWarningPropertiesColourAnyOfEnum } from "./models/PublicWarningPr
 export type { PublicWarnings } from "./models/PublicWarnings.js";
 export type { PublishedProducts } from "./models/PublishedProducts.js";
 export type { PushAccepted } from "./models/PushAccepted.js";
+export type { PushAgentDeviceListPublic } from "./models/PushAgentDeviceListPublic.js";
+export type { PushAgentDevicePublic } from "./models/PushAgentDevicePublic.js";
+export type { PushAgentHeartbeatPublic } from "./models/PushAgentHeartbeatPublic.js";
+export type { PushAgentHeartbeatRequest } from "./models/PushAgentHeartbeatRequest.js";
+export type { PushAgentPaired } from "./models/PushAgentPaired.js";
+export type { PushAgentPairingCodeCreate } from "./models/PushAgentPairingCodeCreate.js";
+export type { PushAgentPairingCodeCreated } from "./models/PushAgentPairingCodeCreated.js";
+export type { PushAgentPairingRequest } from "./models/PushAgentPairingRequest.js";
 export type { PushKeys } from "./models/PushKeys.js";
 export type { PushSubscribeRequest } from "./models/PushSubscribeRequest.js";
 export type { PushUnsubscribeRequest } from "./models/PushUnsubscribeRequest.js";
@@ -14654,6 +14711,16 @@ export {
   environmentGetMarineStatus422Schema,
 } from "./zod/environmentGetMarineSchema.js";
 export {
+  environmentGetNaturalEventsErrorSchema,
+  environmentGetNaturalEventsQueryCategorySchema,
+  environmentGetNaturalEventsQueryDaysSchema,
+  environmentGetNaturalEventsQueryLimitSchema,
+  environmentGetNaturalEventsQuerySchema,
+  environmentGetNaturalEventsResponseSchema,
+  environmentGetNaturalEventsStatus200Schema,
+  environmentGetNaturalEventsStatus422Schema,
+} from "./zod/environmentGetNaturalEventsSchema.js";
+export {
   environmentGetSpaceWeatherErrorSchema,
   environmentGetSpaceWeatherQueryHoursSchema,
   environmentGetSpaceWeatherQueryLimitSchema,
@@ -19997,6 +20064,8 @@ export { myMembershipPublicSchema } from "./zod/myMembershipPublicSchema.js";
 export { myProfilePropertiesIntentsItemsEnumSchema } from "./zod/myProfilePropertiesIntentsItemsEnumSchema.js";
 export { myProfilePropertiesVisibilityEnumSchema } from "./zod/myProfilePropertiesVisibilityEnumSchema.js";
 export { myProfileSchema } from "./zod/myProfileSchema.js";
+export { naturalEventItemSchema } from "./zod/naturalEventItemSchema.js";
+export { naturalEventsResponseSchema } from "./zod/naturalEventsResponseSchema.js";
 export { networkPublicSchema } from "./zod/networkPublicSchema.js";
 export { newPasswordSchema } from "./zod/newPasswordSchema.js";
 export { newsletterChoiceSchema } from "./zod/newsletterChoiceSchema.js";
@@ -20451,6 +20520,7 @@ export { organisationAppPublicSchema } from "./zod/organisationAppPublicSchema.j
 export { organisationCatalogueSchema } from "./zod/organisationCatalogueSchema.js";
 export { organisationCreateSchema } from "./zod/organisationCreateSchema.js";
 export { organisationKindSchema } from "./zod/organisationKindSchema.js";
+export { organisationPeoplePublicSchema } from "./zod/organisationPeoplePublicSchema.js";
 export { organisationPreviewSchema } from "./zod/organisationPreviewSchema.js";
 export { organisationPublicSchema } from "./zod/organisationPublicSchema.js";
 export { organisationStatusSchema } from "./zod/organisationStatusSchema.js";
@@ -20529,6 +20599,16 @@ export {
   organisationsCreateOneStatus422Schema,
 } from "./zod/organisationsCreateOneSchema.js";
 export {
+  organisationsCreatePushAgentPairingCodeBodySchema,
+  organisationsCreatePushAgentPairingCodeErrorSchema,
+  organisationsCreatePushAgentPairingCodeResponseSchema,
+  organisationsCreatePushAgentPairingCodeStatus201Schema,
+  organisationsCreatePushAgentPairingCodeStatus401Schema,
+  organisationsCreatePushAgentPairingCodeStatus403Schema,
+  organisationsCreatePushAgentPairingCodeStatus404Schema,
+  organisationsCreatePushAgentPairingCodeStatus422Schema,
+} from "./zod/organisationsCreatePushAgentPairingCodeSchema.js";
+export {
   organisationsDeleteMemberAdminBodySchema,
   organisationsDeleteMemberAdminErrorSchema,
   organisationsDeleteMemberAdminPathMembershipIdSchema,
@@ -20582,6 +20662,14 @@ export {
   organisationsGetOneStatus404Schema,
   organisationsGetOneStatus422Schema,
 } from "./zod/organisationsGetOneSchema.js";
+export {
+  organisationsGetPeopleReportErrorSchema,
+  organisationsGetPeopleReportResponseSchema,
+  organisationsGetPeopleReportStatus200Schema,
+  organisationsGetPeopleReportStatus401Schema,
+  organisationsGetPeopleReportStatus403Schema,
+  organisationsGetPeopleReportStatus422Schema,
+} from "./zod/organisationsGetPeopleReportSchema.js";
 export {
   organisationsGetPublicSiteErrorSchema,
   organisationsGetPublicSitePathSchema,
@@ -20774,6 +20862,18 @@ export {
   organisationsListOrgSitesStatus422Schema,
 } from "./zod/organisationsListOrgSitesSchema.js";
 export {
+  organisationsListPushAgentDevicesErrorSchema,
+  organisationsListPushAgentDevicesQueryOrganisationIdSchema,
+  organisationsListPushAgentDevicesQueryPageSchema,
+  organisationsListPushAgentDevicesQuerySchema,
+  organisationsListPushAgentDevicesQuerySizeSchema,
+  organisationsListPushAgentDevicesResponseSchema,
+  organisationsListPushAgentDevicesStatus200Schema,
+  organisationsListPushAgentDevicesStatus401Schema,
+  organisationsListPushAgentDevicesStatus403Schema,
+  organisationsListPushAgentDevicesStatus422Schema,
+} from "./zod/organisationsListPushAgentDevicesSchema.js";
+export {
   organisationsListRoleBundlesErrorSchema,
   organisationsListRoleBundlesHeadersSchema,
   organisationsListRoleBundlesHeaderXBarrelsOrganisationSchema,
@@ -20812,6 +20912,30 @@ export {
   organisationsMyTeamCapabilitiesStatus404Schema,
   organisationsMyTeamCapabilitiesStatus422Schema,
 } from "./zod/organisationsMyTeamCapabilitiesSchema.js";
+export {
+  organisationsPairPushAgentBodySchema,
+  organisationsPairPushAgentErrorSchema,
+  organisationsPairPushAgentResponseSchema,
+  organisationsPairPushAgentStatus201Schema,
+  organisationsPairPushAgentStatus401Schema,
+  organisationsPairPushAgentStatus403Schema,
+  organisationsPairPushAgentStatus404Schema,
+  organisationsPairPushAgentStatus409Schema,
+  organisationsPairPushAgentStatus410Schema,
+  organisationsPairPushAgentStatus422Schema,
+  organisationsPairPushAgentStatus429Schema,
+} from "./zod/organisationsPairPushAgentSchema.js";
+export {
+  organisationsPushAgentHeartbeatBodySchema,
+  organisationsPushAgentHeartbeatErrorSchema,
+  organisationsPushAgentHeartbeatResponseSchema,
+  organisationsPushAgentHeartbeatStatus200Schema,
+  organisationsPushAgentHeartbeatStatus401Schema,
+  organisationsPushAgentHeartbeatStatus403Schema,
+  organisationsPushAgentHeartbeatStatus404Schema,
+  organisationsPushAgentHeartbeatStatus422Schema,
+  organisationsPushAgentHeartbeatStatus429Schema,
+} from "./zod/organisationsPushAgentHeartbeatSchema.js";
 export {
   organisationsRevokeAdminApiKeyErrorSchema,
   organisationsRevokeAdminApiKeyPathKeyIdSchema,
@@ -20868,6 +20992,17 @@ export {
   organisationsRevokeOrgApiKeyStatus404Schema,
   organisationsRevokeOrgApiKeyStatus422Schema,
 } from "./zod/organisationsRevokeOrgApiKeySchema.js";
+export {
+  organisationsRevokePushAgentDeviceErrorSchema,
+  organisationsRevokePushAgentDevicePathDeviceIdSchema,
+  organisationsRevokePushAgentDevicePathSchema,
+  organisationsRevokePushAgentDeviceResponseSchema,
+  organisationsRevokePushAgentDeviceStatus200Schema,
+  organisationsRevokePushAgentDeviceStatus401Schema,
+  organisationsRevokePushAgentDeviceStatus403Schema,
+  organisationsRevokePushAgentDeviceStatus404Schema,
+  organisationsRevokePushAgentDeviceStatus422Schema,
+} from "./zod/organisationsRevokePushAgentDeviceSchema.js";
 export {
   organisationsRotateApiKeyBodySchema,
   organisationsRotateApiKeyErrorSchema,
@@ -21397,6 +21532,7 @@ export { payrollExportSettingsUpdateSchema } from "./zod/payrollExportSettingsUp
 export { paySummaryPublicSchema } from "./zod/paySummaryPublicSchema.js";
 export { payslipPublicSchema } from "./zod/payslipPublicSchema.js";
 export { payslipsPublicSchema } from "./zod/payslipsPublicSchema.js";
+export { peopleReportPublicSchema } from "./zod/peopleReportPublicSchema.js";
 export { permissionCreateSchema } from "./zod/permissionCreateSchema.js";
 export { permissionPublicSchema } from "./zod/permissionPublicSchema.js";
 export { personChipSchema } from "./zod/personChipSchema.js";
@@ -21563,6 +21699,14 @@ export { publicWarningSchema } from "./zod/publicWarningSchema.js";
 export { publicWarningsSchema } from "./zod/publicWarningsSchema.js";
 export { publishedProductsSchema } from "./zod/publishedProductsSchema.js";
 export { pushAcceptedSchema } from "./zod/pushAcceptedSchema.js";
+export { pushAgentDeviceListPublicSchema } from "./zod/pushAgentDeviceListPublicSchema.js";
+export { pushAgentDevicePublicSchema } from "./zod/pushAgentDevicePublicSchema.js";
+export { pushAgentHeartbeatPublicSchema } from "./zod/pushAgentHeartbeatPublicSchema.js";
+export { pushAgentHeartbeatRequestSchema } from "./zod/pushAgentHeartbeatRequestSchema.js";
+export { pushAgentPairedSchema } from "./zod/pushAgentPairedSchema.js";
+export { pushAgentPairingCodeCreatedSchema } from "./zod/pushAgentPairingCodeCreatedSchema.js";
+export { pushAgentPairingCodeCreateSchema } from "./zod/pushAgentPairingCodeCreateSchema.js";
+export { pushAgentPairingRequestSchema } from "./zod/pushAgentPairingRequestSchema.js";
 export { pushKeysSchema } from "./zod/pushKeysSchema.js";
 export { pushSubscribeRequestSchema } from "./zod/pushSubscribeRequestSchema.js";
 export {

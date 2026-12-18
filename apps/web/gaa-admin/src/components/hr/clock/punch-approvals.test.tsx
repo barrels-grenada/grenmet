@@ -42,7 +42,7 @@ let pending = [PUNCH];
 let rejectBody: unknown;
 let access = {
   is_superuser: false,
-  permission_keys: ["timesheet.approve"],
+  permission_keys: ["attendance.punches.approve"],
 };
 let listRequests = 0;
 const server = setupServer(
@@ -68,7 +68,10 @@ beforeAll(() => {
 });
 beforeEach(() => {
   pending = [PUNCH];
-  access = { is_superuser: false, permission_keys: ["timesheet.approve"] };
+  access = {
+    is_superuser: false,
+    permission_keys: ["attendance.punches.approve"],
+  };
   listRequests = 0;
   rejectBody = undefined;
 });

@@ -69,6 +69,25 @@ def _active_membership(
     )
 
 
+async def _capped_ids(
+    session: AsyncSession, pairs: sa.Subquery
+) -> list[tuple[str, uuid.UUID]]:
+    """Up to ``MAX_IDS`` (organisation, account) pairs per organisation, ordered, in SQL."""
+    ranked = sa.select(
+        pairs.c.organisation_id,
+        pairs.c.user_id,
+        sa.func.row_number()
+        .over(partition_by=pairs.c.organisation_id, order_by=pairs.c.user_id)
+        .label("rank"),
+    ).subquery()
+    result = await session.execute(
+        sa.select(ranked.c.organisation_id, ranked.c.user_id)
+        .where(ranked.c.rank <= MAX_IDS)
+        .order_by(ranked.c.organisation_id, ranked.c.user_id)
+    )
+    return [(org, user) for org, user in result]
+
+
 async def build_people_report(
     session: AsyncSession, *, today: date | None = None
 ) -> list[OrganisationPeople]:
@@ -108,23 +127,26 @@ async def build_people_report(
         target.employment_records = total
         target.live_employment_records = live_count
 
-    unmatched = await session.execute(
+    unmatched = (
         sa.select(EmploymentRecord.organisation_id, EmploymentRecord.user_id)
         .where(
             ~_active_membership(
                 EmploymentRecord.organisation_id, EmploymentRecord.user_id
             )
         )
-        .order_by(EmploymentRecord.organisation_id, EmploymentRecord.user_id)
+        .subquery()
     )
-    for organisation_id, user_id in unmatched:
-        target = row(organisation_id)
-        target.employment_without_membership += 1
-        if len(target.employment_without_membership_user_ids) < MAX_IDS:
-            target.employment_without_membership_user_ids.append(user_id)
+    for organisation_id, count in await session.execute(
+        sa.select(unmatched.c.organisation_id, sa.func.count()).group_by(
+            unmatched.c.organisation_id
+        )
+    ):
+        row(organisation_id).employment_without_membership = count
+    for organisation_id, user_id in await _capped_ids(session, unmatched):
+        row(organisation_id).employment_without_membership_user_ids.append(user_id)
 
     # Leavers: employment in this organisation is no longer live, membership still is.
-    leavers = await session.execute(
+    leavers = (
         sa.select(EmploymentRecord.organisation_id, EmploymentRecord.user_id)
         .where(
             ~live,
@@ -132,13 +154,16 @@ async def build_people_report(
                 EmploymentRecord.organisation_id, EmploymentRecord.user_id
             ),
         )
-        .order_by(EmploymentRecord.organisation_id, EmploymentRecord.user_id)
+        .subquery()
     )
-    for organisation_id, user_id in leavers:
-        target = row(organisation_id)
-        target.leavers_with_active_membership += 1
-        if len(target.leavers_with_active_membership_user_ids) < MAX_IDS:
-            target.leavers_with_active_membership_user_ids.append(user_id)
+    for organisation_id, count in await session.execute(
+        sa.select(leavers.c.organisation_id, sa.func.count()).group_by(
+            leavers.c.organisation_id
+        )
+    ):
+        row(organisation_id).leavers_with_active_membership = count
+    for organisation_id, user_id in await _capped_ids(session, leavers):
+        row(organisation_id).leavers_with_active_membership_user_ids.append(user_id)
 
     linked = Contact.c.user_id.is_not(None)
     for organisation_id, is_linked, count in await session.execute(
@@ -171,16 +196,20 @@ async def build_people_report(
         target.assignments = total
         target.assignments_without_membership = without_membership
 
-    no_employment = await session.execute(
+    # Distinct accounts, so the count matches the id list.
+    no_employment = (
         sa.select(UserRoleAssignment.organisation_id, UserRoleAssignment.user_id)
         .where(~has_employment)
-        .order_by(UserRoleAssignment.organisation_id, UserRoleAssignment.user_id)
+        .distinct()
+        .subquery()
     )
-    for organisation_id, user_id in no_employment:
-        target = row(organisation_id)
-        target.assignments_without_employment += 1
-        ids = target.assignments_without_employment_user_ids
-        if user_id not in ids and len(ids) < MAX_IDS:
-            ids.append(user_id)
+    for organisation_id, count in await session.execute(
+        sa.select(no_employment.c.organisation_id, sa.func.count()).group_by(
+            no_employment.c.organisation_id
+        )
+    ):
+        row(organisation_id).assignments_without_employment = count
+    for organisation_id, user_id in await _capped_ids(session, no_employment):
+        row(organisation_id).assignments_without_employment_user_ids.append(user_id)
 
     return [rows[key] for key in sorted(rows)]

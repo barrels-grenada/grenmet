@@ -52199,7 +52199,7 @@
           "cap"
         ],
         "summary": "Get CAP settings",
-        "description": "Returns CAP publication and workflow settings visible to the current user.",
+        "description": "Returns CAP publication and workflow settings. Needs `cap.settings.read`.",
         "operationId": "capGetCapSettings",
         "responses": {
           "200": {
@@ -52254,7 +52254,7 @@
           "cap"
         ],
         "summary": "Update CAP settings",
-        "description": "Updates CAP publication and workflow settings for the current user's organisation.",
+        "description": "Updates CAP publication and workflow settings for the current user's organisation. Needs `cap.settings.manage`.",
         "operationId": "capUpdateCapSettings",
         "requestBody": {
           "content": {
@@ -53370,7 +53370,7 @@
           "cap"
         ],
         "summary": "List CAP feed sources",
-        "description": "Returns configured external CAP feed sources available to the current user.",
+        "description": "Returns configured external CAP feed sources. Needs `cap.feed.read`.",
         "operationId": "capGetFeeds",
         "responses": {
           "200": {

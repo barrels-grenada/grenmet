@@ -41,3 +41,23 @@ async def fetch_reference_forecast(ctx: dict[str, Any]) -> int:
         stored = await service.refresh_reference(session, today=service.grenada_today())
     await operational_metrics.record_feed_success(ctx.get("redis"), "open_meteo")
     return stored
+
+
+@monitored(schedule="5 22 * * *", checkin_margin=30, max_runtime=60)
+async def fetch_ecmwf_reference_forecast(ctx: dict[str, Any]) -> int:
+    """Store ECMWF IFS's forecast for MBIA. No-op unless ECMWF_ENABLED and
+    OPEN_METEO_ENABLED are both set.
+
+    22:05 UTC is 18:05 in Grenada, just after the Open-Meteo job. Safe to rerun."""
+    from src import operational_metrics
+    from src.database import async_session_factory
+
+    from . import service
+    from .config import reference_settings
+
+    if not (reference_settings.ECMWF_ENABLED and reference_settings.OPEN_METEO_ENABLED):
+        return 0
+    async with async_session_factory() as session:
+        stored = await service.refresh_ecmwf(session, today=service.grenada_today())
+    await operational_metrics.record_feed_success(ctx.get("redis"), "ecmwf_ifs")
+    return stored

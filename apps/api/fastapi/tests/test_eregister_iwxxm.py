@@ -17,7 +17,8 @@ from typing import Any
 import pytest
 from defusedxml import ElementTree as safe_et
 
-from src.eregister import aerodromes, derive, iwxxm, iwxxm_schematron
+from src.eregister import aerodromes, derive, encodings
+from src.eregister.encoders import iwxxm, iwxxm_schematron
 from tests.iwxxm_support import require_schemas
 
 # Every test here validates against the WMO XSD, so they all need the fetched schemas.
@@ -89,7 +90,7 @@ def record(
     body: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     values = {**BASE, **(changes or {})} if body is None else body
-    return iwxxm.record_for_row(
+    return encodings.iwxxm_record_for_row(
         body=values,
         station=STATION_78958,
         observed_at=OBSERVED,

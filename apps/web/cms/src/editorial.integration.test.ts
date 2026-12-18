@@ -51,6 +51,7 @@ function body(text: string): NonNullable<DeskUpdate["body"]> {
 const DESK_SLUG = /^updates\/\d{4}\/\d{2}\/preparing-for-the-season$/u;
 
 // An isolated schema keeps trial content and all other databases untouched.
+// Skipped without a test database: #4344, review by 2027-01-31.
 describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
   let payload: Payload;
   let editor: User;

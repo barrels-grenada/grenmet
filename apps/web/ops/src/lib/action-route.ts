@@ -9,6 +9,8 @@ import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
 import { isSameOrigin } from "@/lib/request-guards";
 import { getSession } from "@/lib/session";
 
+export type FormKind = "entry" | "incident" | "action" | "close" | "comment";
+
 const NO_STORE = { "Cache-Control": "no-store" };
 
 const STATUS: Record<ActionResult["kind"], number> = {
@@ -18,6 +20,7 @@ const STATUS: Record<ActionResult["kind"], number> = {
   "not-found": 404,
   forbidden: 403,
   "no-log": 409,
+  conflict: 409,
   failed: 502,
 };
 
@@ -37,12 +40,14 @@ export async function handleAction<S extends z.ZodType>(
   request: Request,
   params: Promise<{ org: string }>,
   schema: S,
-  form: "entry" | "incident",
+  form: FormKind,
   run: (
     accessToken: string,
     org: string,
     input: z.output<S>
-  ) => Promise<ActionResult>
+  ) => Promise<ActionResult>,
+  /** Where a plain form post returns to (already encoded); the Now view by default. */
+  back?: string
 ) {
   if (!isSameOrigin(request.headers)) {
     return NextResponse.json(
@@ -64,7 +69,7 @@ export async function handleAction<S extends z.ZodType>(
     raw = await readBody(request);
   } catch (error) {
     if (!(error instanceof BodyTooLargeError)) throw error;
-    return tooLarge(request, org, form, json);
+    return tooLarge(request, org, form, json, back);
   }
   const parsed = schema.safeParse(raw);
   const result: ActionResult = parsed.success
@@ -80,14 +85,20 @@ export async function handleAction<S extends z.ZodType>(
       { headers: NO_STORE, status: invalid ? 422 : STATUS[result.kind] }
     );
   }
-  return redirectBack(request, org, form, invalid ? "invalid" : result.kind);
+  return redirectBack(
+    request,
+    form,
+    invalid ? "invalid" : result.kind,
+    back ?? `/${encodeURIComponent(org)}`
+  );
 }
 
 function tooLarge(
   request: Request,
   org: string,
-  form: "entry" | "incident",
-  json: boolean
+  form: FormKind,
+  json: boolean,
+  back?: string
 ) {
   if (json) {
     return NextResponse.json(
@@ -95,7 +106,12 @@ function tooLarge(
       { headers: NO_STORE, status: 413 }
     );
   }
-  return redirectBack(request, org, form, "too-large");
+  return redirectBack(
+    request,
+    form,
+    "too-large",
+    back ?? `/${encodeURIComponent(org)}`
+  );
 }
 
 /** Secure unless the proxy says the request came in over plain http (dev); default true in production. */
@@ -105,14 +121,14 @@ function isSecure(request: Request): boolean {
   return env.NODE_ENV === "production";
 }
 
-/** 303 back to the Now view; the outcome rides in a flash cookie, not the address. */
+/** 303 back to the page the form is on; the outcome rides in a flash cookie, not the address. */
 function redirectBack(
   request: Request,
-  org: string,
-  form: "entry" | "incident",
-  code: string
+  form: FormKind,
+  code: string,
+  back: string
 ) {
-  const target = new URL(`/${encodeURIComponent(org)}`, request.url);
+  const target = new URL(back, request.url);
   const response = NextResponse.redirect(target, 303);
   response.cookies.set(FLASH_COOKIE, flashValue(code, form), {
     httpOnly: true,

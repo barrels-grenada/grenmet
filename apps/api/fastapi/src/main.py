@@ -32,7 +32,7 @@ from src.config import settings
 from src.domain_manifest import resolve_router
 from src.domains import ordered_mounts
 from src.eregister import database as eregister_database
-from src.eregister.iwxxm import preload_schema_in_background
+from src.eregister.encoders.iwxxm import preload_schema_in_background
 from src.exceptions import (
     AppException,
     app_exception_handler,

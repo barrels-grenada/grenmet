@@ -96,7 +96,9 @@ async def rls_on(
     ):
         # ci-api.yml starts Postgres with POSTGRES_USER=app, a superuser; a login
         # that cannot create roles and SET ROLE cannot run these tests.
-        pytest.skip("the test login is not a superuser: cannot create and SET ROLE")
+        pytest.skip(
+            "the test login is not a superuser: cannot create and SET ROLE (#4341, review by 2027-01-31)"
+        )
     async with async_engine.begin() as conn:
         await conn.execute(text(_CREATE_ROLE))
         await conn.execute(text(_GRANT))

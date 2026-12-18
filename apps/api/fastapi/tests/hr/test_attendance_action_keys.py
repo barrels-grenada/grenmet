@@ -178,7 +178,7 @@ REVISION = "attendancekeysplits20270103"
 def migration() -> ModuleType:
     target = ScriptDirectory.from_config(Config("alembic.ini")).get_revision(REVISION)
     assert target is not None
-    assert target.down_revision == "spaceweather20270102"
+    assert target.down_revision == "orgpushagents20261217"
     return target.module
 
 

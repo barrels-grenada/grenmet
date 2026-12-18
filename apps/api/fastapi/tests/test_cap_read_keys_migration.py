@@ -119,11 +119,11 @@ async def holders(db_async: AsyncSession) -> AsyncIterator[Holders]:
                 )
 
 
-def test_the_revision_follows_the_space_weather_head() -> None:
+def test_the_revision_follows_the_org_push_agents_head() -> None:
     script = ScriptDirectory.from_config(Config("alembic.ini"))
     target = script.get_revision(REVISION)
     assert target is not None
-    assert target.down_revision == "spaceweather20270102"
+    assert target.down_revision == "orgpushagents20261217"
 
 
 def test_every_old_key_holder_gains_exactly_the_read_key(holders: Holders) -> None:

@@ -2,7 +2,7 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   AttributionControl,
   Layer,
@@ -27,15 +27,12 @@ export const GRENADA_BOUNDS: [[number, number], [number, number]] = [
 export const PARISH_FILL_LAYER_ID = "cap-parish-fill";
 export const PARISH_LINE_LAYER_ID = "cap-parish-line";
 
-// Land must stand clearly off the sea in both themes: a darker sand fill on
-// the light sea, and a lighter khaki fill on the dark sea, each with an
-// outline that reads as a boundary rather than a faint seam.
+// Land must stand clearly off the sea: a darker sand fill on the light sea,
+// with an outline that reads as a boundary rather than a faint seam. The cap
+// app has no dark theme (nothing sets a .dark class), so there is no dark map.
 const LAND_LIGHT = "#d9cdaf";
 const LAND_LINE_LIGHT = "#6f5f3a";
 const SEA_LIGHT = "#e7f3fb";
-const LAND_DARK = "#4d4129";
-const LAND_LINE_DARK = "#c2aa72";
-const SEA_DARK = "#0d1e30";
 
 /**
  * No basemap tile source: maplibre-gl and react-map-gl are already
@@ -45,7 +42,7 @@ const SEA_DARK = "#0d1e30";
  * offline and never depends on a third-party tile CDN being up, which
  * matters for a hazard-warning tool.
  */
-function useBlankOceanStyle(dark: boolean) {
+function useBlankOceanStyle() {
   return useMemo(
     () => ({
       version: 8 as const,
@@ -54,11 +51,11 @@ function useBlankOceanStyle(dark: boolean) {
         {
           id: "cap-ocean-bg",
           type: "background" as const,
-          paint: { "background-color": dark ? SEA_DARK : SEA_LIGHT },
+          paint: { "background-color": SEA_LIGHT },
         },
       ],
     }),
-    [dark]
+    []
   );
 }
 
@@ -74,30 +71,6 @@ export interface CapMapProps {
   parishHighlight?: { ids: readonly string[]; colour: string };
 }
 
-/**
- * MapLibre's style JSON can't consume CSS custom properties or React
- * context, so this reads the same `.dark` class @barrelsgd/theme's
- * preferences store toggles on <html> — directly, via a MutationObserver —
- * rather than depending on that store's context provider being mounted
- * above every consumer (composer tests render CapMap in isolation).
- */
-function useIsDarkMode(): boolean {
-  const [dark, setDark] = useState(
-    () =>
-      typeof document !== "undefined" &&
-      document.documentElement.classList.contains("dark")
-  );
-  useEffect(() => {
-    const root = document.documentElement;
-    const observer = new MutationObserver(() =>
-      setDark(root.classList.contains("dark"))
-    );
-    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
-    return () => observer.disconnect();
-  }, []);
-  return dark;
-}
-
 export function CapMap({
   children,
   cursor,
@@ -108,8 +81,7 @@ export function CapMap({
   onClick,
   onMouseMove,
 }: CapMapProps) {
-  const dark = useIsDarkMode();
-  const mapStyle = useBlankOceanStyle(dark);
+  const mapStyle = useBlankOceanStyle();
 
   return (
     <MapLibreMap
@@ -144,7 +116,7 @@ export function CapMap({
           paint={
             {
               "fill-color": buildParishFillPaint({
-                landColour: dark ? LAND_DARK : LAND_LIGHT,
+                landColour: LAND_LIGHT,
                 selectedIds: parishHighlight?.ids ?? [],
                 selectedColour: parishHighlight?.colour ?? "",
               }),
@@ -161,7 +133,7 @@ export function CapMap({
         <Layer
           id={PARISH_LINE_LAYER_ID}
           paint={{
-            "line-color": dark ? LAND_LINE_DARK : LAND_LINE_LIGHT,
+            "line-color": LAND_LINE_LIGHT,
             "line-width": 1.4,
           }}
           type="line"

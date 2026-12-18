@@ -10,6 +10,8 @@ export interface DeskPermissions {
   /** `cap.alert.cancel`: withdraw a published alert with a public Cancel message. */
   cancel: boolean;
   create: boolean;
+  /** `cap.delivery.retry`: retry a failed delivery channel of a published alert. */
+  deliveryRetry: boolean;
   edit: boolean;
   emergencyPublish: boolean;
   /** `cap.alert.escalate`: raise a saved GMS alert to a warning draft. */
@@ -49,6 +51,7 @@ export function deskPermissions(access: Access): DeskPermissions {
     areasManage: has("cap.areas.manage"),
     cancel: has("cap.alert.cancel"),
     create: has("cap.alert.create"),
+    deliveryRetry: has("cap.delivery.retry"),
     edit: has("cap.alert.edit"),
     emergencyPublish: has("cap.alert.publish_emergency"),
     escalate: has("cap.alert.escalate"),

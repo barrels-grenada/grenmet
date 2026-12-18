@@ -533,6 +533,7 @@ jobs:
       - name: Enforce image vulnerability policy
         uses: ./.github/actions/scan-image
         with:
+          fix-app-slug: ${{ vars.IMAGE_FIX_APP_SLUG }}
           image: smoke-${{ matrix.app }}:ci
           scope: ${{ matrix.path }}/Dockerfile#${{ matrix.target || 'runner' }}
           name: ${{ matrix.app }}
@@ -618,6 +619,7 @@ jobs:
       - name: Enforce weather image vulnerability policy
         uses: ./.github/actions/scan-image
         with:
+          fix-app-slug: ${{ vars.IMAGE_FIX_APP_SLUG }}
           image: weather-${{ matrix.name }}:ci
           scope: ${{ matrix.dockerfile }}#${{ matrix.target || 'runner' }}
           name: ${{ matrix.name }}

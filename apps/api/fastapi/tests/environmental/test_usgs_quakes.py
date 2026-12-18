@@ -405,6 +405,19 @@ def test_place_with_nul_or_lone_surrogate_is_dropped() -> None:
     assert [r["place"] for r in rows] == [None, None]
 
 
+def test_repeated_event_id_keeps_the_last_occurrence() -> None:
+    rows = usgs_quakes.parse_events(
+        _payload(
+            _feature("us7000aaaa", mag=4.2, time=T1),
+            _feature("us7000bbbb", time=T2),
+            _feature("us7000aaaa", mag=4.9, time=T1),
+        ),
+        _config(),
+    )
+    assert sorted(r["event_id"] for r in rows) == ["us7000aaaa", "us7000bbbb"]
+    assert next(r for r in rows if r["event_id"] == "us7000aaaa")["magnitude"] == 4.9
+
+
 def test_event_id_with_nul_or_lone_surrogate_is_skipped() -> None:
     rows = usgs_quakes.parse_events(
         _payload(_feature("us\x001"), _feature("us\ud800"), _feature("us3")),

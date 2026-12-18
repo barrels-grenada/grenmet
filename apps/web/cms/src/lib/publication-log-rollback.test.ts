@@ -58,6 +58,7 @@ function migrationNamed(name: string) {
 
 // Only a scratch database (name starts with cms_scratch_) is ever reset. The
 // shared gms_cms database is refused, so this test cannot touch live content.
+// Skipped without a test database: #4344, review by 2027-01-31.
 describe.skipIf(!testDatabaseUrl)(
   "publication log migration rolls back on a scratch database",
   () => {

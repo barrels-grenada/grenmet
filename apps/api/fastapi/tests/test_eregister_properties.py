@@ -193,7 +193,8 @@ def test_an_independent_decoder_reads_every_encoded_report_as_the_register_does(
     """Encode with the register, decode with pymetdecoder: both must agree."""
     from pymetdecoder import synop
 
-    from src.eregister import encode, rules
+    from src.eregister import rules
+    from src.eregister.encoders import encode
     from tests.test_eregister_send import workbook
 
     book = workbook(**reading)

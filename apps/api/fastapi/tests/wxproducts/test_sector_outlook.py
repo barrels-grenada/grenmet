@@ -5,6 +5,8 @@ from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import advisory_sources
+from src.advisory_sources import ActiveWarning
 from src.wxproducts import advisories
 
 NOW = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)  # 11:00 in Grenada
@@ -13,14 +15,12 @@ NOW = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)  # 11:00 in Grenada
 def _alert(
     identifier, *, sectors=None, colour="3; orange; Severe", onset=None, expires=None
 ):
-    parameters = [
-        SimpleNamespace(value_name="awareness_level", value=colour),
-        SimpleNamespace(value_name="GMS:product", value="Warning"),
-    ]
+    parameters = {"awareness_level": colour, "GMS:product": "Warning"}
     if sectors is not None:
-        parameters.append(SimpleNamespace(value_name="GMS:sectors", value=sectors))
-    info = SimpleNamespace(
-        language="en",
+        parameters["GMS:sectors"] = sectors
+    return ActiveWarning(
+        identifier=identifier,
+        sent=NOW,
         event="Heavy rain",
         certainty="Likely",
         severity="Severe",
@@ -31,7 +31,6 @@ def _alert(
         expires=expires,
         parameters=parameters,
     )
-    return SimpleNamespace(info=[info], sent=NOW, identifier=identifier)
 
 
 def _bulletin(
@@ -58,13 +57,13 @@ def _bulletin(
 
 
 def _sources(monkeypatch, alerts, bulletins):
-    async def active(**_):
-        return SimpleNamespace(data=alerts)
+    async def active(*_):
+        return alerts
 
     async def published(*_):
         return bulletins
 
-    monkeypatch.setattr(advisories.cap_service, "public_latest_active", active)
+    monkeypatch.setattr(advisory_sources, "active_warnings", active)
     monkeypatch.setattr(advisories.service, "list_published_products", published)
 
 

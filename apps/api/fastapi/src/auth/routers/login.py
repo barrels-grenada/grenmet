@@ -401,7 +401,9 @@ async def step_up_session(
     token: TokenDep,
     body: StepUpRequest,
 ) -> StepUpPublic:
-    await step_up.verify_step_up(session, current_user, token, body.code)
+    await step_up.verify_step_up(
+        session, current_user, token, body.code, action=body.action
+    )
     stamp = await step_up.current_stamp(session, token)
     return StepUpPublic(
         step_up_verified_at=stamp,

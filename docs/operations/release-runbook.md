@@ -751,7 +751,10 @@ set. Reverting to an image from before it means:
 - running the migration `down` drops both columns, so the distinction is gone for good.
   Do not run it in production (see **Database** above).
 
-**Before reverting such a release,** count what is in flight:
+**Before reverting such a release,** first stop new rows from entering that state: switch
+off pay-after-acceptance (`requires_confirmation`, or the deposit) for each affected
+business in Studio, or have Barrels staff do it. Only then count what is in flight, drain
+it, and count again, so the second count shows nothing came in while you drained:
 
 ```sql
 SELECT status, count(*)
@@ -761,9 +764,9 @@ WHERE pay_after_acceptance
 GROUP BY status;
 ```
 
-Drain it first: have each business accept or decline its `pending` requests, and let
-`pending_payment` holds be paid or expire. If that is not possible in time, prefer a
-**forward fix** shipped as a new release over a revert. Tell the owner either way: a
+Drain it: have each business accept or decline its `pending` requests, and let
+`pending_payment` holds be paid or expire. Run the count again; it must read zero. If that is not possible in time,
+prefer a **forward fix** shipped as a new release over a revert. Tell the owner either way: a
 revert here can take a customer's money without confirming their booking.
 
 Checked against the migration and the model on `dev` (revision, columns, `downgrade()`

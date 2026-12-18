@@ -4594,6 +4594,12 @@ export {
   organisationsGetOneQueryOptions,
   useOrganisationsGetOne,
 } from "./useOrganisationsGetOne.js";
+export type { OrganisationsGetPeopleReportQueryKey } from "./useOrganisationsGetPeopleReport.js";
+export {
+  organisationsGetPeopleReportQueryKey,
+  organisationsGetPeopleReportQueryOptions,
+  useOrganisationsGetPeopleReport,
+} from "./useOrganisationsGetPeopleReport.js";
 export type { OrganisationsGetPublicSiteQueryKey } from "./useOrganisationsGetPublicSite.js";
 export {
   organisationsGetPublicSiteQueryKey,

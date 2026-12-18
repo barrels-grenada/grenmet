@@ -4,6 +4,10 @@ import {
   generateNonce,
   noTransformCacheControl,
 } from "@barrelsgd/ui/lib/content-security-policy";
+import {
+  fullPageOnlyResponse,
+  isClientFetch,
+} from "@barrelsgd/ui/lib/full-page-only";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
@@ -70,7 +74,7 @@ export function proxy(request: NextRequest) {
   if (forwarded) {
     requestHeaders.set(forwarded.key, forwarded.value);
   }
-  const withCsp = (response: NextResponse): NextResponse => {
+  const withCsp = <T extends Response>(response: T): T => {
     for (const { key, value } of csp) {
       response.headers.set(key, value);
     }
@@ -92,12 +96,21 @@ export function proxy(request: NextRequest) {
 function route(
   request: NextRequest,
   next: () => NextResponse,
-  withCsp: (response: NextResponse) => NextResponse
+  withCsp: <T extends Response>(response: T) => T
 ) {
   const { pathname, search } = request.nextUrl;
   // Signed-out visitors: one hop to auth, the same response /auth/start gives.
   // A failed hand-off (sign_in=expired) stays on the page, which shows "Sign-in
   // did not finish" instead of redirecting again (that would loop).
+  // A client fetch (Next prefetch or soft navigation) of an address that ends
+  // at the auth host gets a plain 200, so Next loads it as a full page and
+  // connect-src never sees the cross-origin redirect (#2611, #2348).
+  if (
+    isClientFetch(request) &&
+    (pathname === "/signin" || pathname === "/auth/start")
+  ) {
+    return withCsp(fullPageOnlyResponse());
+  }
   if (pathname === "/signin") {
     if (request.nextUrl.searchParams.get("sign_in") === "expired") {
       return next();

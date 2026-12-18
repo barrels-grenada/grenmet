@@ -29252,7 +29252,7 @@
           "hr-attendance"
         ],
         "summary": "List phone clock punches awaiting approval",
-        "description": "Pending phone punches the caller may decide. Callers holding timesheet.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live timesheet.approve assignment in the punch's organisation. Never the employee. Approve and reject use the same rule.",
+        "description": "Pending phone punches the caller may decide. Callers holding attendance.punches.approve or .reject (one key per action) with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live assignment of the review key in the punch's organisation. Never the employee. Approve and reject use the same rule.",
         "operationId": "hrListPendingClockPunches",
         "security": [
           {
@@ -29307,7 +29307,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Requires timesheet.approve",
+            "description": "Requires attendance.punches.approve or attendance.punches.reject",
             "content": {
               "application/json": {
                 "schema": {
@@ -29335,7 +29335,7 @@
           "hr-attendance"
         ],
         "summary": "Approve a phone clock punch",
-        "description": "Approving counts the punch as attendance: an arrival creates the attendance record, a departure closes it. Allowed for: callers holding timesheet.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live timesheet.approve assignment in the punch's organisation. Never the employee. Idempotent.",
+        "description": "Approving counts the punch as attendance: an arrival creates the attendance record, a departure closes it. Allowed for: callers holding attendance.punches.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live assignment of the review key in the punch's organisation. Never the employee. Idempotent.",
         "operationId": "hrApproveClockPunch",
         "security": [
           {
@@ -29433,7 +29433,7 @@
           "hr-attendance"
         ],
         "summary": "Reject a phone clock punch",
-        "description": "A rejected punch never becomes attendance. Rejecting an arrival also rejects its pending departure. A reason is required. Same authority as approval.",
+        "description": "A rejected punch never becomes attendance. Rejecting an arrival also rejects its pending departure. A reason is required. Needs attendance.punches.reject.",
         "operationId": "hrRejectClockPunch",
         "security": [
           {
@@ -43841,6 +43841,63 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/organisations/admin/people-report": {
+      "get": {
+        "tags": [
+          "organisations"
+        ],
+        "summary": "People report",
+        "description": "Control plane, needs `organisations.people_report.read` (superusers only by default). Per organisation: counts and account ids of memberships, employment without membership, leavers with an active membership, contact links and legacy role assignments (ADR-0088). Never names, emails or contact ids.",
+        "operationId": "organisationsGetPeopleReport",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleReportPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
       }
     },
     "/api/v1/organisations/admin/sites/{site_id}": {
@@ -147383,6 +147440,102 @@
         ],
         "title": "OrganisationKind"
       },
+      "OrganisationPeoplePublic": {
+        "properties": {
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "active_memberships": {
+            "type": "integer",
+            "title": "Active Memberships"
+          },
+          "inactive_memberships": {
+            "type": "integer",
+            "title": "Inactive Memberships"
+          },
+          "employment_records": {
+            "type": "integer",
+            "title": "Employment Records"
+          },
+          "live_employment_records": {
+            "type": "integer",
+            "title": "Live Employment Records"
+          },
+          "employment_without_membership": {
+            "type": "integer",
+            "title": "Employment Without Membership"
+          },
+          "employment_without_membership_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Employment Without Membership User Ids"
+          },
+          "leavers_with_active_membership": {
+            "type": "integer",
+            "title": "Leavers With Active Membership"
+          },
+          "leavers_with_active_membership_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Leavers With Active Membership User Ids"
+          },
+          "contacts_linked": {
+            "type": "integer",
+            "title": "Contacts Linked"
+          },
+          "contacts_unlinked": {
+            "type": "integer",
+            "title": "Contacts Unlinked"
+          },
+          "assignments": {
+            "type": "integer",
+            "title": "Assignments"
+          },
+          "assignments_without_membership": {
+            "type": "integer",
+            "title": "Assignments Without Membership"
+          },
+          "assignments_without_employment": {
+            "type": "integer",
+            "title": "Assignments Without Employment"
+          },
+          "assignments_without_employment_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Assignments Without Employment User Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_id",
+          "active_memberships",
+          "inactive_memberships",
+          "employment_records",
+          "live_employment_records",
+          "employment_without_membership",
+          "employment_without_membership_user_ids",
+          "leavers_with_active_membership",
+          "leavers_with_active_membership_user_ids",
+          "contacts_linked",
+          "contacts_unlinked",
+          "assignments",
+          "assignments_without_membership",
+          "assignments_without_employment",
+          "assignments_without_employment_user_ids"
+        ],
+        "title": "OrganisationPeoplePublic",
+        "description": "Counts and account ids for one organisation; no name, email or contact id."
+      },
       "OrganisationPreview": {
         "properties": {
           "catalogue": {
@@ -152881,6 +153034,27 @@
           "data"
         ],
         "title": "PayslipsPublic"
+      },
+      "PeopleReportPublic": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/OrganisationPeoplePublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "PeopleReportPublic"
       },
       "PermissionCreate": {
         "properties": {

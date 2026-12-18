@@ -135,7 +135,7 @@ USNO_FIXTURE = Path(__file__).parent / "fixtures" / "usno_oneday_grenada.json"
 
 @pytest.mark.skipif(
     not USNO_FIXTURE.exists(),
-    reason="USNO reference fixture not yet committed (see docs/operations/almanac-and-tides.md)",
+    reason="USNO reference fixture not yet committed (see docs/operations/almanac-and-tides.md; #4340, review by 2027-01-31)",
 )
 def test_sun_and_moon_match_usno_within_tolerance() -> None:
     reference = json.loads(USNO_FIXTURE.read_text(encoding="utf-8"))

@@ -30,7 +30,8 @@ ACCOUNT_APP = "account"
 
 # Organisation routes require the "rewards" entitlement (org.organisation_app).
 # Reads each need their own key (#4346); owners and admins hold them all, members through
-# the default bundle ``rewards-member``.
+# the default bundle ``rewards-member``. Writes each need a ``.manage`` key that only
+# owners and admins hold (the role rule), the same people the old admin check admitted.
 VenuesReader = Annotated[
     OrgContext,
     Depends(require_org_permission("rewards.venues.read", session_app=ACCOUNT_APP)),
@@ -65,9 +66,29 @@ RedemptionsReader = Annotated[
         require_org_permission("rewards.redemptions.read", session_app=ACCOUNT_APP)
     ),
 ]
-RewardsOrgAdmin = Annotated[
+VenuesManager = Annotated[
     OrgContext,
-    Depends(require_org_app("rewards", MembershipRole.ADMIN, session_app=ACCOUNT_APP)),
+    Depends(require_org_permission("rewards.venues.manage", session_app=ACCOUNT_APP)),
+]
+TrailsManager = Annotated[
+    OrgContext,
+    Depends(require_org_permission("rewards.trails.manage", session_app=ACCOUNT_APP)),
+]
+AchievementsManager = Annotated[
+    OrgContext,
+    Depends(
+        require_org_permission("rewards.achievements.manage", session_app=ACCOUNT_APP)
+    ),
+]
+ChallengesManager = Annotated[
+    OrgContext,
+    Depends(
+        require_org_permission("rewards.challenges.manage", session_app=ACCOUNT_APP)
+    ),
+]
+ProgramsManager = Annotated[
+    OrgContext,
+    Depends(require_org_permission("rewards.programs.manage", session_app=ACCOUNT_APP)),
 ]
 # Programme reads and redemption confirmation also accept an API key (PF5,
 # ADR-0029) with `rewards.read` / `rewards.write`, e.g. a till or kiosk.

@@ -21,7 +21,7 @@ from src.rewards.config import rewards_settings
 from src.rewards.dependencies import (
     ChallengesReader,
     LeaderboardReader,
-    RewardsOrgAdmin,
+    ChallengesManager,
 )
 
 from . import service
@@ -263,7 +263,7 @@ async def org_list_challenges(*, session: SessionDep, org: ChallengesReader) -> 
     responses={**ERRORS},
 )
 async def org_create_challenge(
-    *, session: SessionDep, org: RewardsOrgAdmin, payload: RewardsChallengeCreate
+    *, session: SessionDep, org: ChallengesManager, payload: RewardsChallengeCreate
 ) -> Any:
     await service.require_social_flag(
         session,
@@ -281,7 +281,7 @@ async def org_create_challenge(
 
 async def _set_status(
     session: SessionDep,
-    org: RewardsOrgAdmin,
+    org: ChallengesManager,
     challenge_id: uuid.UUID,
     new_status: ChallengeStatus,
 ) -> Any:
@@ -309,7 +309,7 @@ async def _set_status(
     responses={**ERRORS},
 )
 async def org_pause_challenge(
-    *, session: SessionDep, org: RewardsOrgAdmin, challenge_id: uuid.UUID
+    *, session: SessionDep, org: ChallengesManager, challenge_id: uuid.UUID
 ) -> Any:
     return await _set_status(session, org, challenge_id, ChallengeStatus.PAUSED)
 
@@ -323,7 +323,7 @@ async def org_pause_challenge(
     responses={**ERRORS},
 )
 async def org_resume_challenge(
-    *, session: SessionDep, org: RewardsOrgAdmin, challenge_id: uuid.UUID
+    *, session: SessionDep, org: ChallengesManager, challenge_id: uuid.UUID
 ) -> Any:
     return await _set_status(session, org, challenge_id, ChallengeStatus.ACTIVE)
 

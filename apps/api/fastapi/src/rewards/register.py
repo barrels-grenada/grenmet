@@ -77,5 +77,37 @@ DOMAIN = Domain(
             binding="organisation",
             entitlement="rewards",
         ),
+        # One write key per area (#4346). Held by owners and admins only (the role rule),
+        # exactly who the old admin check admitted; no default bundle carries them.
+        PermissionDef(
+            "rewards.venues.manage",
+            "Organisation admin: create check-in venues and read their check-in codes",
+            binding="organisation",
+            entitlement="rewards",
+        ),
+        PermissionDef(
+            "rewards.trails.manage",
+            "Organisation admin: create and change the organisation's trails and stops",
+            binding="organisation",
+            entitlement="rewards",
+        ),
+        PermissionDef(
+            "rewards.achievements.manage",
+            "Organisation admin: create achievement definitions",
+            binding="organisation",
+            entitlement="rewards",
+        ),
+        PermissionDef(
+            "rewards.challenges.manage",
+            "Organisation admin: create, pause and resume community challenges",
+            binding="organisation",
+            entitlement="rewards",
+        ),
+        PermissionDef(
+            "rewards.programs.manage",
+            "Organisation admin: create, change, pause and resume stamp card programmes",
+            binding="organisation",
+            entitlement="rewards",
+        ),
     ),
 )

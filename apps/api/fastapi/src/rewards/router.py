@@ -19,7 +19,7 @@ from .dependencies import (
     EntriesReader,
     RedemptionsReader,
     RewardsManager,
-    RewardsOrgAdmin,
+    ProgramsManager,
     RewardsOrgRead,
     RewardsOrgStaff,
 )
@@ -215,7 +215,7 @@ async def list_programs(*, session: SessionDep, org: RewardsOrgRead) -> Any:
     responses={**WRITE_ERRORS},
 )
 async def create_program(
-    *, session: SessionDep, org: RewardsOrgAdmin, payload: ProgramCreate
+    *, session: SessionDep, org: ProgramsManager, payload: ProgramCreate
 ) -> Any:
     program = await service.create_program(
         session, organisation_id=org.organisation_id, actor=org.user, payload=payload
@@ -235,7 +235,7 @@ async def create_program(
 async def update_program(
     *,
     session: SessionDep,
-    org: RewardsOrgAdmin,
+    org: ProgramsManager,
     program_id: uuid.UUID,
     payload: ProgramUpdate,
 ) -> Any:
@@ -285,7 +285,7 @@ async def confirm_redemption(
     responses={**WRITE_ERRORS},
 )
 async def org_pause_program(
-    *, session: SessionDep, org: RewardsOrgAdmin, program_id: uuid.UUID
+    *, session: SessionDep, org: ProgramsManager, program_id: uuid.UUID
 ) -> Any:
     program = await service.get_program(
         session, program_id, organisation_id=org.organisation_id
@@ -306,7 +306,7 @@ async def org_pause_program(
     responses={**WRITE_ERRORS},
 )
 async def org_resume_program(
-    *, session: SessionDep, org: RewardsOrgAdmin, program_id: uuid.UUID
+    *, session: SessionDep, org: ProgramsManager, program_id: uuid.UUID
 ) -> Any:
     program = await service.get_program(
         session, program_id, organisation_id=org.organisation_id

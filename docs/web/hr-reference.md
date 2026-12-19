@@ -134,4 +134,3 @@ node scripts/ci/check-ports.mjs             # 3016 must agree in every file
 Dev server: `pnpm --filter @barrelsgd/web-hr dev` (host only).
 
 - Theme: light only. The `[orgSlug]` layout pins `HR_DEFAULTS` (`src/lib/hr-theme-defaults.ts`) (`theme_mode: "light"`) in the boot script and the preferences provider. The picker, sign-in and error pages outside it are unchanged and have no theme provider (light).
-

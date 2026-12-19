@@ -1,8 +1,4 @@
-import type {
-  BookingAgenda,
-  BookingAgendaItem,
-  BookingSettings,
-} from "@barrelsgd/api-client";
+import type { BookingAgenda, BookingAgendaItem } from "@barrelsgd/api-client";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiError, ORG_ID, PROVIDER_ID, session } from "@/test/studio";
@@ -16,8 +12,6 @@ vi.mock("@/lib/studio-api", () => ({
   findOrganisation: vi.fn(),
   getAgenda: vi.fn(),
   getBusinessProfile: vi.fn(),
-  getSettings: vi.fn(),
-  listExceptions: vi.fn(),
   listProviders: vi.fn(),
 }));
 vi.mock("@/lib/studio-pending", () => ({
@@ -41,18 +35,16 @@ import {
   findOrganisation,
   getAgenda,
   getBusinessProfile,
-  getSettings,
-  listExceptions,
   listProviders,
 } from "@/lib/studio-api";
 import { loadPendingRequests } from "@/lib/studio-pending";
 import TodayPage from "./page";
 
-const RE_0 = /^Friday,? 18 December 2026 · 2 bookings, 1 free slot$/u;
+const RE_0 = /^Friday,? 18 December 2026 · 2 bookings$/u;
+const RE_FREE = /Free slot/u;
+const RE_UP = /on last week/u;
 const RE_1 = /Marlon Bell/u;
-const RE_2 = /2 bookings$/u;
-const RE_3 = /2 bookings, 0 free slots$/u;
-const RE_4 = /^Friday,? 18 December 2026 · No bookings, /u;
+const RE_4 = /^Friday,? 18 December 2026 · No bookings$/u;
 
 // Friday 18 December 2026, 07:00 in Grenada (UTC-4, no daylight saving).
 const NOW = new Date("2026-12-18T11:00:00Z");
@@ -102,32 +94,7 @@ function agenda(bookings: BookingAgendaItem[], total?: number): BookingAgenda {
   };
 }
 
-const SETTINGS = {
-  profile: null,
-  services: [
-    {
-      id: "44444444-4444-4444-8444-444444444444",
-      active: true,
-      duration_min: 30,
-    },
-  ],
-  providers: [
-    {
-      id: PROVIDER_ID,
-      name: "Kemar",
-      user_id: null,
-      active: true,
-      sort_order: 0,
-      service_ids: [],
-      working_hours: [
-        { weekday: 4, start_time: "09:00:00", end_time: "12:00:00" },
-      ],
-    },
-  ],
-  deposits_available: false,
-} as unknown as BookingSettings;
-
-// 09:00 to 09:30 and 11:00 to 12:00 local, so 09:30 to 11:00 is free.
+// 09:00 to 09:30 and 11:00 to 12:00 local.
 const TODAY_BOOKINGS = [
   booking("a1", "2026-12-18T13:00:00Z", "2026-12-18T13:30:00Z", {
     customer_name: "Andre Marks",
@@ -171,10 +138,6 @@ beforeEach(() => {
       service_ids: [],
     },
   ]);
-  vi.mocked(getSettings).mockReset();
-  vi.mocked(getSettings).mockResolvedValue(SETTINGS);
-  vi.mocked(listExceptions).mockReset();
-  vi.mocked(listExceptions).mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -189,7 +152,7 @@ describe("Today page", () => {
     );
   });
 
-  it("shows today's bookings with the free slots between them", async () => {
+  it("shows today's bookings in time order, never free time", async () => {
     render(await TodayPage(params()));
     expect(
       screen.getByRole("heading", { level: 1, name: "Today" })
@@ -198,13 +161,17 @@ describe("Today page", () => {
     const list = within(
       screen.getByRole("region", { name: "Agenda" })
     ).getByRole("list");
-    const rows = within(list).getAllByRole("listitem");
-    expect(rows.map((row) => row.textContent)).toEqual([
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent)
+    ).toEqual([
       expect.stringContaining("Andre Marks"),
-      expect.stringContaining("Free slot"),
       expect.stringContaining("Joel Thomas"),
     ]);
-    expect(within(rows[1] as HTMLElement).getByText("Free")).toBeVisible();
+    // Free time needs the API's slot rules (closures, external calendars);
+    // none is offered to staff, so none is drawn and the hours are never read.
+    expect(screen.queryByText(RE_FREE)).toBeNull();
   });
 
   it("asks for this week and the one before it, scoped to the person's organisation", async () => {
@@ -267,43 +234,21 @@ describe("Today page", () => {
     expect(screen.getByText("Nothing waiting to be confirmed.")).toBeVisible();
   });
 
-  it("gives a member the bookings without free slots, and never reads the hours", async () => {
-    owner("member");
+  it("warns that the list may be incomplete when the read was cut off", async () => {
+    vi.mocked(getAgenda).mockResolvedValue(agenda(TODAY_BOOKINGS, 900));
     render(await TodayPage(params()));
-    expect(getSettings).not.toHaveBeenCalled();
-    expect(screen.getByText(RE_2)).toBeVisible();
-    expect(screen.queryByText("Free slot")).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "This list may be missing bookings."
+    );
+    expect(screen.queryByText(RE_UP)).toBeNull();
   });
 
-  it("leaves free slots out, without an alert, when the hours cannot be read", async () => {
-    vi.mocked(getSettings).mockRejectedValue(apiError(500));
-    render(await TodayPage(params()));
-    expect(reportError).toHaveBeenCalled();
-    expect(screen.queryByText("Free slot")).toBeNull();
-    expect(screen.getByText(RE_2)).toBeVisible();
-  });
-
-  it("shows no free slot when blocked time could not be read", async () => {
-    vi.mocked(listExceptions).mockRejectedValue(apiError(500));
-    render(await TodayPage(params()));
-    expect(screen.queryByText("Free slot")).toBeNull();
-    expect(screen.getByText(RE_2)).toBeVisible();
-  });
-
-  it("takes blocked time out of the free slots", async () => {
-    vi.mocked(listExceptions).mockResolvedValue([
-      {
-        id: "x",
-        provider_id: PROVIDER_ID,
-        kind: "time_off",
-        starts_at: "2026-12-18T13:30:00Z",
-        ends_at: "2026-12-18T15:00:00Z",
-        reason: null,
-      },
-    ]);
-    render(await TodayPage(params()));
-    expect(screen.getByText(RE_3)).toBeVisible();
+  it("is not found for a well-formed slug that is not one of the person's businesses", async () => {
+    vi.mocked(findOrganisation).mockResolvedValue(null);
+    await expect(TodayPage(params("someone-elses-salon"))).rejects.toThrow(
+      "NEXT_NOT_FOUND"
+    );
+    expect(getAgenda).not.toHaveBeenCalled();
   });
 
   it("says so, with a way back, when the agenda cannot be read", async () => {

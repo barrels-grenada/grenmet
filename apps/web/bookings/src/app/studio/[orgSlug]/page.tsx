@@ -1,5 +1,4 @@
 import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
-import type { BookingAgendaItem, BookingSettings } from "@barrelsgd/api-client";
 import {
   formatDay,
   localDay,
@@ -10,16 +9,12 @@ import { StudioAlert } from "@/components/studio/studio-alert";
 import { TodayAgenda } from "@/components/studio/today/today-agenda";
 import { WaitingCard } from "@/components/studio/today/waiting-card";
 import { WeekNumbers } from "@/components/studio/today/week-numbers";
-import { blockBounds } from "@/lib/agenda-blocks";
-import { loadBlocks } from "@/lib/load-blocks";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
-import { getAgenda, getSettings, listProviders } from "@/lib/studio-api";
+import { getAgenda, listProviders } from "@/lib/studio-api";
 import { guarded, loadOrganisation } from "@/lib/studio-page";
 import { loadBusinessProfile, loadPendingRequests } from "@/lib/studio-pending";
-import type { FreeSlot } from "@/lib/studio-today";
 import {
-  freeSlots,
   todayEntries,
   todaySummary,
   weekNumbers,
@@ -38,11 +33,11 @@ export const metadata: Metadata = {
 };
 
 /**
- * `/studio/<business>` is Today: what needs an answer, today's agenda with the
- * free slots, and the week's numbers. The organisation comes from the
+ * `/studio/<business>` is Today: what needs an answer, today's agenda, and
+ * the week's numbers. The organisation comes from the
  * person's own list (an unknown slug is a 404), and FastAPI decides what each
- * read may return for their role. Free slots need the weekly hours, which only
- * owners and admins can read, so a member sees the bookings without them.
+ * read may return for their role. Free time is not shown: the API's slot rules
+ * (closures, external calendars, buffers) are not repeated here.
  */
 export default async function TodayPage({
   params,
@@ -72,7 +67,7 @@ export default async function TodayPage({
   const today = todayIn(zone, now);
   const window = weekWindow(today);
 
-  const [week, pending, providers, settings] = await Promise.all([
+  const [week, pending, providers] = await Promise.all([
     guarded(
       () =>
         getAgenda(session.accessToken, organisationId, {
@@ -91,50 +86,50 @@ export default async function TodayPage({
       reportError(error, "studio");
       return [];
     }),
-    canManage
-      ? guarded(() => getSettings(session.accessToken, organisationId), base)
-      : Promise.resolve(null),
   ]);
 
   const names = new Map(providers.map((item) => [item.id, item.name]));
-  const view = week.ok
-    ? await buildToday({
-        accessToken: session.accessToken,
-        bookings: week.value.days.flatMap((day) => day.bookings),
-        names,
-        now,
-        organisationId,
-        settings: settings?.ok ? settings.value : null,
-        today,
-        truncated:
-          week.value.total >
-          week.value.days.reduce((sum, day) => sum + day.bookings.length, 0),
-        zone,
-      })
-    : null;
+  const all = week.ok ? week.value.days.flatMap((day) => day.bookings) : [];
+  // A read cut off at its limit may leave bookings out: say so, and compare
+  // no weeks.
+  const truncated = week.ok && week.value.total > all.length;
+  const entries = todayEntries({
+    bookings: all.filter(
+      (booking) => localDay(booking.starts_at, zone) === today
+    ),
+    providerNames: names,
+  });
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6">
       <PageHeader
         description={
-          view
-            ? `${formatDay(today, true)} · ${view.summary}`
+          week.ok
+            ? `${formatDay(today, true)} · ${todaySummary(entries)}`
             : formatDay(today, true)
         }
         title="Today"
       />
       <WaitingCard canManage={canManage} orgSlug={orgSlug} pending={pending} />
-      {view ? (
+      {week.ok ? (
         <>
           <TodayAgenda
-            entries={view.entries}
+            entries={entries}
+            incomplete={truncated}
             orgSlug={orgSlug}
             timezone={zone}
           />
-          <WeekNumbers numbers={view.numbers} />
+          <WeekNumbers
+            numbers={weekNumbers({
+              bookings: all,
+              now,
+              today,
+              truncated,
+              zone,
+            })}
+          />
         </>
-      ) : null}
-      {week.ok ? null : (
+      ) : (
         <StudioAlert
           backHref={base}
           backLabel="Reload"
@@ -143,70 +138,4 @@ export default async function TodayPage({
       )}
     </div>
   );
-}
-
-/**
- * Today's rows and the week's numbers from the one week read. Free slots need
- * the settings read (weekly hours and services) and the blocked time, and
- * show only when both are there: a failed settings read leaves them out and
- * says nothing wrong, the bookings are still true.
- */
-async function buildToday({
-  accessToken,
-  bookings,
-  names,
-  now,
-  organisationId,
-  settings,
-  today,
-  truncated,
-  zone,
-}: {
-  accessToken: string;
-  bookings: BookingAgendaItem[];
-  names: Map<string, string>;
-  now: Date;
-  organisationId: string;
-  settings: BookingSettings | null;
-  today: string;
-  truncated: boolean;
-  zone: string;
-}) {
-  const todays = bookings.filter(
-    (booking) => localDay(booking.starts_at, zone) === today
-  );
-  let slots: FreeSlot[] = [];
-  let freeKnown = false;
-  if (settings) {
-    const read = await loadBlocks(
-      accessToken,
-      organisationId,
-      settings.providers,
-      undefined,
-      blockBounds(today, today, zone)
-    );
-    // A failed blocks read could show a blocked hour as free: show none.
-    if (!read.failed) {
-      freeKnown = true;
-      slots = freeSlots({
-        blocks: read.blocks,
-        bookings: todays,
-        day: today,
-        now,
-        providers: settings.providers,
-        services: settings.services,
-        zone,
-      });
-    }
-  }
-  const entries = todayEntries({
-    bookings: todays,
-    providerNames: names,
-    slots,
-  });
-  return {
-    entries,
-    numbers: weekNumbers({ bookings, now, today, truncated, zone }),
-    summary: todaySummary(entries, freeKnown),
-  };
 }

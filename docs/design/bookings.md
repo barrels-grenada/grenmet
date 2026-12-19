@@ -270,7 +270,7 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
 - **Today** (`/studio/<business>`, #4451; owner-approved preview 19 Dec 2026).
   A narrow centred column (`max-w-2xl`) in this order: bookings waiting to be
   confirmed (a `warning`-tinted card, Confirm in place for owners and admins),
-  today's agenda with free slots as dashed rows (each says "Free" in words),
+  today's agenda (no free time: the API has no staff-callable read for it),
   then the week's numbers as three kit `StatTile`s with their change written
   out. A section with no data stays out; nothing is sample data. Today is the
   first navigation item and phone tab and carries the waiting count.
@@ -279,11 +279,11 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   (`@barrelsgd/admin-kit`, ADR-0068, `docs/web/admin-kit.md`): the Met Service
   portal layout in the Bookings colours. Laptops: an inset collapsible sidebar
   with the business name and a navy "B" mark on top, grouped navigation
-  (Bookings: Agenda, New booking; Business: Services, People, Customers, Settings, Plan &
+  (Bookings: Today, Agenda, New booking; Business: Services, People, Customers, Settings, Plan &
   billing; Your page: View my page, which opens in a new tab), and the signed-in person with Sign out at
   the bottom; a slim top bar with the sidebar toggle, search (command palette
   fed by the same navigation) and, for owners and admins, New booking. Phones:
-  the same top bar (sticky, with the business name, which links to the agenda; it pads for the notch and the home indicator, `viewport-fit=cover` on the studio only) and a bottom tab bar of Agenda, New booking (owners and admins), Services, Customers and More, which opens the sidebar as a sheet. The bar sits in thumb reach and pads for the safe areas; it is hidden from md up. The body does not bounce or pull to refresh. The waiting count is Agenda's
+  the same top bar (sticky, with the business name, which links to Today; it pads for the notch and the home indicator, `viewport-fit=cover` on the studio only) and a bottom tab bar of Today, New booking (owners and admins), Services, Customers and More, which opens the sidebar as a sheet. The bar sits in thumb reach and pads for the safe areas; it is hidden from md up. The body does not bounce or pull to refresh. The waiting count is Agenda's
   badge. Targets are 44 px or more, the current item carries
   `aria-current="page"`, and the page keeps bottom padding so the bar covers
   nothing. New booking and Plan & billing are for owners and admins only.
@@ -320,7 +320,7 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   agenda reads of 62 days each (the API's limit), so a request older than 11
   weeks, or later than 6 weeks ahead, is not listed or counted. When more than
   100 per window exist it says "Showing n of m". The same
-  count sits on the Agenda navigation item. The count is read on a full page
+  count sits on the Today navigation item. The count is read on a full page
   load and again after Confirm, Decline or Change time; it does not update
   while browsing between pages, and there is no polling for now. "Awaiting deposit" is not listed:
   that waits for the customer.

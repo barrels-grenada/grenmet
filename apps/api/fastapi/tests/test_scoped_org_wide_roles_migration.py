@@ -201,6 +201,15 @@ async def test_a_department_cap_admin_moves_to_all(db_async: AsyncSession) -> No
         scope=RoleAssignmentScope.DEPARTMENT,
         department_id=department.id,
     )
+    # The settings screens save the locked default recipients back, so a saved
+    # row names cap-admin; its holders must still be widened.
+    db_async.add(
+        NotificationSetting(
+            organisation_id="gaa",
+            event_key="mig.cap-admin-saved",
+            recipient_roles=["cap-admin"],
+        )
+    )
     await db_async.commit()
     await db_async.rollback()
     require_owned_database(settings.POSTGRES_DB, os.environ)

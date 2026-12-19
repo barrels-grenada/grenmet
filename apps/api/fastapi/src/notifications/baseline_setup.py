@@ -35,6 +35,9 @@ async def audience_role_ids(
         await session.scalars(select(NotificationSetting.recipient_roles))
     ).all():
         named.update(saved or [])
+    # The settings screens save the locked default recipients back, so a saved
+    # row can name cap-admin too; the carve-out above covers both sources.
+    named.discard("cap-admin")
     return {role.id for role in roles if role.name in named}
 
 

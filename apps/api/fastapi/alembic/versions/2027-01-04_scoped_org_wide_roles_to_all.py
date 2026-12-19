@@ -161,6 +161,10 @@ def upgrade() -> None:
                     AND NOT EXISTS (
                         SELECT 1 FROM role AS r
                         WHERE r.id = a.role_id
+                            -- cap-admin stays widenable even when a saved
+                            -- setting names it (the settings screens save the
+                            -- locked default recipients back).
+                            AND r.name <> 'cap-admin'
                             AND (
                                 r.name = ANY(:default_audience_roles)
                                 OR EXISTS (

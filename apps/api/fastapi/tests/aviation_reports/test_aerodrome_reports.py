@@ -1,25 +1,25 @@
 """The Met Service's observations as the source of aerodrome reports (#2888)."""
 
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 
 import pytest
 
-from src import aerodrome_reports
+from src import aerodrome_reports, alert_sources
 from src.aerodrome_reports import AerodromeReport
-from src.domains import run_registrations
-from src.wxproducts import aerodrome_reports as source
-from src.wxproducts import database as wx_database
-from src.wxproducts.observations import (
+from src.aviation_reports import aerodrome_reports as source
+from src.aviation_reports.observations import (
     ObservationKind,
     ObservationProvenance,
     ObservationRecord,
 )
+from src.domains import run_registrations
 from tests.naive_time import naive_utc
 
 pytestmark = pytest.mark.asyncio
 
 
-async def test_wxproducts_is_the_registered_source() -> None:
+async def test_aviation_reports_is_the_registered_source() -> None:
     run_registrations()
     assert aerodrome_reports._source is source.nearest_report
 
@@ -56,16 +56,15 @@ async def test_the_registered_source_answers(monkeypatch: pytest.MonkeyPatch) ->
 async def test_nearest_report_without_an_observation_store(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(wx_database, "create_session", lambda: None)
+    monkeypatch.setattr(alert_sources, "_session", None)
     assert await source.nearest_report("TGPY", naive_utc(2026, 11, 26, 14, 10)) is None
 
 
-class _FakeSession:
-    async def __aenter__(self) -> _FakeSession:
-        return self
+def _weather_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def provider() -> AsyncGenerator[object]:
+        yield object()
 
-    async def __aexit__(self, *_: object) -> None:
-        return None
+    monkeypatch.setattr(alert_sources, "_session", provider)
 
 
 def _row(
@@ -101,7 +100,7 @@ async def test_nearest_report_picks_the_closest_across_metar_and_speci(
             _row("SPECI", datetime(2026, 11, 26, 14, 12, tzinfo=UTC), " SPECI 1412 ")
         ]
 
-    monkeypatch.setattr(wx_database, "create_session", _FakeSession)
+    _weather_session(monkeypatch)
     monkeypatch.setattr(source, "list_observations", fake_list)
     report = await source.nearest_report("TGPY", at)
     assert report == AerodromeReport(
@@ -119,6 +118,6 @@ async def test_nearest_report_survives_a_weather_database_failure(
     async def broken(_session: object, **_kwargs: object) -> list[ObservationRecord]:
         raise OSError("connection refused")
 
-    monkeypatch.setattr(wx_database, "create_session", _FakeSession)
+    _weather_session(monkeypatch)
     monkeypatch.setattr(source, "list_observations", broken)
     assert await source.nearest_report("TGPY", naive_utc(2026, 11, 26, 14, 10)) is None

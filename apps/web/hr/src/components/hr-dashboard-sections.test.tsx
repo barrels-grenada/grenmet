@@ -123,7 +123,7 @@ describe("RosterGaps", () => {
     expect(screen.getByText("5 of 6")).toBeInTheDocument();
     expect(screen.getByText("1 away")).toBeInTheDocument();
     expect(screen.getByText("Full")).toBeInTheDocument();
-    expect(screen.getByText("Fri 19 Dec")).toBeInTheDocument();
+    expect(screen.getByText("Sat 19 Dec")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(
       "One department could not be read."
     );

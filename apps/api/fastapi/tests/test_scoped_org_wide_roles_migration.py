@@ -13,10 +13,10 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import RoleAssignmentScope
+from src.auth.models import Role, RoleAssignmentScope
 from src.config import settings
 from src.database import engine
 from src.hr.workflow.models import (
@@ -183,3 +183,28 @@ async def test_scoped_org_wide_roles_become_all_and_the_rest_stay(
         _run(connection, _module().downgrade)
         assert _scope(connection, moved.id) == ("ALL", None)
         assert _scope(connection, kept.id) == ("DEPARTMENT", department.id)
+
+
+async def test_a_department_cap_admin_moves_to_all(db_async: AsyncSession) -> None:
+    department = await make_department(db_async, "mig-cap-admin")
+    user = await make_user(db_async)
+    await make_employee(db_async, user=user, department_id=department.id)
+    role = await db_async.scalar(select(Role).where(Role.name == "cap-admin"))
+    if role is None:
+        role, _ = await make_role_with_permission(
+            db_async, "cap.alert.publish", role_name="cap-admin"
+        )
+    assignment = await assign_role(
+        db_async,
+        user=user,
+        role=role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=department.id,
+    )
+    await db_async.commit()
+    await db_async.rollback()
+    require_owned_database(settings.POSTGRES_DB, os.environ)
+    with engine.connect() as raw:
+        connection = raw.execution_options(isolation_level="AUTOCOMMIT")
+        _run(connection, _module().upgrade)
+        assert _scope(connection, assignment.id) == ("ALL", None)

@@ -33,8 +33,10 @@ depends_on = None
 
 # Keys whose checks read the assignment scope without being bounded (see
 # ``permissions.SCOPE_READING_KEYS``); roles holding one are left alone.
-# Roles named as an event's default notification audience as of this revision.
-DEFAULT_AUDIENCE_ROLES = ("cap-admin", "hr-admin", "management", "stores-approver")
+# Roles named as an event's default notification audience as of this revision,
+# except cap-admin: its holders must keep CAP access, and its wider audience reads
+# only what the alerts already tell it.
+DEFAULT_AUDIENCE_ROLES = ("hr-admin", "management", "stores-approver")
 AUTHORITY_ROLES = ("department-manager", "department-assistant-manager")
 SCOPE_READING_KEYS = (
     "auth.roles.read",

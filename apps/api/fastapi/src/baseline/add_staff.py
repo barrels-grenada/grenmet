@@ -150,7 +150,14 @@ async def _audience_or_approval_role_ids(
         if extra is not None:
             statement = statement.where(extra)
         blocked.update(r for r in (await session.scalars(statement)).all() if r)
-    named = {name for event in events.all_events() for name in event.default_roles}
+    # cap-admin is a default audience but stays widenable: its holders need CAP access
+    # on deploy and the wider audience reads only what the alerts already tell it.
+    named = {
+        name
+        for event in events.all_events()
+        for name in event.default_roles
+        if name != "cap-admin"
+    }
     for saved in (
         await session.scalars(select(NotificationSetting.recipient_roles))
     ).all():

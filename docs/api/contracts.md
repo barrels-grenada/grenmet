@@ -448,6 +448,18 @@ entitlement. `GET /models/organisations` and `GET /models/access` support the
 gmsdash app. Ingestion is off unless `MODELS_GUIDANCE_ENABLED`. See
 `apps/api/fastapi/src/models_guidance/AGENTS.md`.
 
+### GMS Pro reads (added 19 Dec 2026, #4449, #4459)
+
+Three narrow reads share one gate, `src.gmspro.access.GmsProReader` (same access
+as above; no `org`-zone key): `GET /api/v1/aviationmet/gmspro/tafs/latest`,
+`GET /api/v1/eregister/gmspro/metar/latest` and `GET /api/v1/cap/gmspro/warnings`.
+The METAR read returns `{ metar: null | { icao, raw_text, observed_at, wind,
+visibility_m, ceiling_ft, flight_category } }` for TGPY: the newest accepted
+observation with a METAR, flight category from NWS/AWC thresholds. The warnings read
+returns `{ data: GmsProWarning[] }`: published public CAP alerts not yet expired.
+Both are additive and carry no staff fields. The OpenAPI security-scheme entry
+`HTTPBearer` only moved position.
+
 ## Public aerodrome weather and AI summary (additive, 19 Dec 2026)
 
 `GET /api/v1/aviationmet/public/aerodrome-weather` (`aviationmetPublicAerodromeWeather`) is anonymous
@@ -2385,9 +2397,9 @@ Creating a leave request, absentee report, daily status report, shift swap, or t
 ### Authored product grade policies
 
 Under /api/v1/hr, GET /product-access/me returns the current user's allowed
-product kinds. Superusers can GET /setup/product-access and PUT
-/setup/product-access/{kind} with a grade_ids array. Unknown kinds and inactive
-or non-GMS grades return 400; policy writes require administrator access and a recent step-up (403 `step_up_required`; the console or GMS portal session, #4203). `POST /api/v1/auth/access-reviews/{id}` needs a real step-up on an admin console session when `decision` is `REVOKE` (a GMS portal session is refused whatever the role); `RETAIN` does not.
+product kinds. Holders of `wxproducts.access.manage` (superusers included) can GET /setup/product-access and PUT
+/setup/product-access/{kind} with a grade_ids array (the PUT needs `wxproducts.access.manage`, an elevated global key a superuser holds and no default role does; a non-superuser holder needs an MFA session and a fresh step-up, #3424 B2). Unknown kinds and inactive
+or non-GMS grades return 400; policy writes require `wxproducts.access.manage` and a recent step-up (superuser or non-superuser holder alike; a session of any other app is refused) (403 `step_up_required`; the console or GMS portal session, #4203). `POST /api/v1/auth/access-reviews/{id}` needs a real step-up on an admin console session when `decision` is `REVOKE` (a GMS portal session is refused whatever the role); `RETAIN` does not.
 An empty policy permits only superusers. Policies use ingested employment grades,
 are evaluated on each request and are audited. CAP permissions remain independent.
 Since #3424 (B1) the grade policy decides which kinds a person may author and each action also needs its own global key, both required (a superuser holds every key): `POST /wxproducts/products` needs `wxproducts.products.draft`, `.publish` or `.withdraw` for the body's `action`, `POST /wxproducts/aviation/drafts` needs `.draft`, `POST /wxproducts/tropical-systems` needs `wxproducts.systems.create`, `POST /wxwatch/nhc/pulls` needs `nhc.pulls.create` and `POST /wxwatch/nhc/points` needs `nhc.points.sample` (403 without the key; reads and previews are unchanged; each route's OpenAPI description names its key). The keys sit in the default role `gms-forecast-author` (and `gms-lead`), which the migration assigned only to people who could author that day, so nobody gained or lost access.
@@ -2472,8 +2484,8 @@ Authenticated `/api/v1/cap/hazard-profiles` provides version history (GET),
 `base_version`), `/{profile_id}/approve` records independent approval (POST),
 and `/{profile_id}/draft` starts an alert draft from an approved subtype/template
 (POST). Reads require `cap.alert.read`; saves require `cap.library.manage` (default
-roles `cap-admin` and `gms-lead`); approval also requires `cap.library.manage`,
-`cap.alert.approve` and a different actor from the author;
+roles `cap-admin` and `gms-lead`); approval requires `cap.library.approve` (split from
+`cap.library.manage` + `cap.alert.approve`, #3424) and a different actor from the author;
 draft creation requires `cap.alert.create`. Conflicting versions return 409.
 
 Profiles contain subtypes, CAP category mappings, per-message-level assessment

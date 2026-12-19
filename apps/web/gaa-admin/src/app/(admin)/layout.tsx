@@ -2,7 +2,7 @@ import { userPublicSchema } from "@barrelsgd/api-client";
 import { SessionUserProvider } from "@barrelsgd/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { AppShell } from "@/components/layout/app-shell";
+import { GmsAdminShell } from "@/components/layout/gms-admin-shell";
 import { getAuthConfig } from "@/lib/auth-config";
 import { ownProfileImageUrl } from "@/lib/own-profile-image";
 import { reportError } from "@/lib/report-error";
@@ -87,7 +87,7 @@ export default async function AdminLayout({
 
   return (
     <SessionUserProvider user={user}>
-      <AppShell
+      <GmsAdminShell
         user={{
           avatar,
           email: user.email,
@@ -95,7 +95,7 @@ export default async function AdminLayout({
         }}
       >
         {children}
-      </AppShell>
+      </GmsAdminShell>
     </SessionUserProvider>
   );
 }

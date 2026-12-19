@@ -3783,6 +3783,9 @@ export { capCatalogsPublicSchema } from "./capCatalogsPublicSchema.js";
 export { capCategoryLabelPublicSchema } from "./capCategoryLabelPublicSchema.js";
 export { capCategorySchema } from "./capCategorySchema.js";
 export { capCertaintySchema } from "./capCertaintySchema.js";
+export { capChannelStatusListPublicSchema } from "./capChannelStatusListPublicSchema.js";
+export { capChannelStatusPublicPropertiesStateEnumSchema } from "./capChannelStatusPublicPropertiesStateEnumSchema.js";
+export { capChannelStatusPublicSchema } from "./capChannelStatusPublicSchema.js";
 export { capColourRulePublicSchema } from "./capColourRulePublicSchema.js";
 export {
   capCreateAlertBodySchema,
@@ -4051,6 +4054,14 @@ export {
   capGetCatalogsStatus422Schema,
 } from "./capGetCatalogsSchema.js";
 export {
+  capGetChannelStatusErrorSchema,
+  capGetChannelStatusResponseSchema,
+  capGetChannelStatusStatus200Schema,
+  capGetChannelStatusStatus401Schema,
+  capGetChannelStatusStatus403Schema,
+  capGetChannelStatusStatus422Schema,
+} from "./capGetChannelStatusSchema.js";
+export {
   capGetEscalationErrorSchema,
   capGetEscalationQueryProductIdSchema,
   capGetEscalationQuerySchema,
@@ -4168,6 +4179,17 @@ export {
   capGetStatisticsStatus403Schema,
   capGetStatisticsStatus422Schema,
 } from "./capGetStatisticsSchema.js";
+export {
+  capGmsProWarningsErrorSchema,
+  capGmsProWarningsHeadersSchema,
+  capGmsProWarningsHeaderXBarrelsOrganisationSchema,
+  capGmsProWarningsResponseSchema,
+  capGmsProWarningsStatus200Schema,
+  capGmsProWarningsStatus400Schema,
+  capGmsProWarningsStatus401Schema,
+  capGmsProWarningsStatus403Schema,
+  capGmsProWarningsStatus422Schema,
+} from "./capGmsProWarningsSchema.js";
 export { capHazardGroupPublicSchema } from "./capHazardGroupPublicSchema.js";
 export {
   capImportAlertBodySchema,
@@ -5744,6 +5766,17 @@ export {
   eregisterGetWmoDeliveriesStatus422Schema,
 } from "./eregisterGetWmoDeliveriesSchema.js";
 export {
+  eregisterGmsProLatestMetarErrorSchema,
+  eregisterGmsProLatestMetarHeadersSchema,
+  eregisterGmsProLatestMetarHeaderXBarrelsOrganisationSchema,
+  eregisterGmsProLatestMetarResponseSchema,
+  eregisterGmsProLatestMetarStatus200Schema,
+  eregisterGmsProLatestMetarStatus400Schema,
+  eregisterGmsProLatestMetarStatus401Schema,
+  eregisterGmsProLatestMetarStatus403Schema,
+  eregisterGmsProLatestMetarStatus422Schema,
+} from "./eregisterGmsProLatestMetarSchema.js";
+export {
   eregisterListAwcCrosscheckErrorSchema,
   eregisterListAwcCrosscheckQueryLimitSchema,
   eregisterListAwcCrosscheckQueryObservedFromSchema,
@@ -7242,8 +7275,14 @@ export { freshnessReportSchema } from "./freshnessReportSchema.js";
 export { genderSchema } from "./genderSchema.js";
 export { gmsCataloguePublicSchema } from "./gmsCataloguePublicSchema.js";
 export { gmsColourSchema } from "./gmsColourSchema.js";
+export { gmsProLatestMetarSchema } from "./gmsProLatestMetarSchema.js";
+export { gmsProMetarPropertiesFlightCategoryAnyOfEnumSchema } from "./gmsProMetarPropertiesFlightCategoryAnyOfEnumSchema.js";
+export { gmsProMetarSchema } from "./gmsProMetarSchema.js";
+export { gmsProMetarWindSchema } from "./gmsProMetarWindSchema.js";
 export { gmsProTafListSchema } from "./gmsProTafListSchema.js";
 export { gmsProTafSchema } from "./gmsProTafSchema.js";
+export { gmsProWarningListSchema } from "./gmsProWarningListSchema.js";
+export { gmsProWarningSchema } from "./gmsProWarningSchema.js";
 export { googleChallengePublicSchema } from "./googleChallengePublicSchema.js";
 export { googleCompleteSchema } from "./googleCompleteSchema.js";
 export { googleFinishSchema } from "./googleFinishSchema.js";

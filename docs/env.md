@@ -959,7 +959,7 @@ GMS's news pages read published editorial content from the CMS via
 With it unset, the editorial homepage sections say their content cannot be
 retrieved. The CMS exposes anonymous, published-only feeds at
 `/api/public/home`, `/api/public/articles`, `/api/public/questions` and
-`/api/public/quizzes` (see `apps/web/cms/AGENTS.md`). The deploy smoke check
+`/api/public/quizzes` (see `docs/web/cms-reference.md`). The deploy smoke check
 reads `/api/public/home`.
 
 ### GitHub environment secret names

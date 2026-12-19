@@ -51,6 +51,7 @@ const ALL: DeskPermissions = {
   feedsManage: true,
   importAlert: true,
   integrationsRead: true,
+  libraryApprove: true,
   libraryManage: true,
   publish: true,
   read: true,

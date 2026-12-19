@@ -2,17 +2,15 @@ import uuid
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import step_up
-from src.auth.access import require_admin
 from src.auth.models import User
 from src.auth.routers.governance import SETUP_RESPONSES
 from src.baseline import add_staff, catalogue, product_access, service, staff_record
 from src.baseline.console_guard import ConsoleGuard
 from src.baseline.dependencies import (
-    AdminUser,
     HrCatalogueApplier,
     HrOffboarder,
     HrRegistrationApprover,
@@ -38,7 +36,12 @@ from src.baseline.schemas import (
     StaffRecord,
     StaffSetup,
 )
-from src.dependencies import CurrentUser, SessionDep, TokenDep
+from src.dependencies import (
+    CurrentUser,
+    SessionDep,
+    TokenDep,
+    require_global_permission,
+)
 from src.models import ApiError, Message
 from src.staff.models import Department, Grade
 
@@ -398,12 +401,15 @@ async def read_product_access(
     response_model=list[ProductAccessPublic],
     status_code=200,
     summary="Review authored product grade policies",
-    description="List the allowed GMS grades for each authored product. Administrators only.",
+    description="List the allowed GMS grades for each authored product. Needs `wxproducts.access.manage` (a superuser holds it).",
 )
 async def read_product_policies(
-    *, session: SessionDep, current_user: AdminUser
+    *,
+    session: SessionDep,
+    _current_user: Annotated[
+        User, Depends(require_global_permission("wxproducts.access.manage"))
+    ],
 ) -> list[ProductAccessPublic]:
-    require_admin(current_user)
     return await product_access.policies(session)
 
 
@@ -419,22 +425,29 @@ async def read_product_policies(
         401: {"model": ApiError, "description": "Authentication required"},
         403: {
             "model": ApiError,
-            "description": "Administrator access required, or `step_up_required`",
+            "description": "`wxproducts.access.manage` required, or `step_up_required`",
         },
     },
     summary="Configure authored product grade access",
-    description="Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the console or GMS portal session).",
+    description="Replace one product's allowed GMS grades and record an audit event. Needs `wxproducts.access.manage` (a superuser holds it). An empty list permits only superusers. CAP is unchanged. Needs a recent step-up, for a key holder as for a superuser (403 `step_up_required`; only a console or GMS portal session counts, a session of another app is refused).",
 )
 async def update_product_policy(
     *,
     session: SessionDep,
-    current_user: AdminUser,
+    current_user: Annotated[
+        User, Depends(require_global_permission("wxproducts.access.manage"))
+    ],
     token: TokenDep,
     kind: str,
     body: ProductAccessInput,
 ) -> ProductAccessPublic:
     # Who may open a product is access configuration (ADR-0070 section 3).
-    await step_up.require_step_up_on_console(session, current_user, token)
+    await step_up.require_step_up_on_console(
+        session,
+        current_user,
+        token=token,
+        include_holders=True,
+    )
     return await product_access.save_policy(session, current_user, kind, body)
 
 

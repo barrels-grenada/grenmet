@@ -1,6 +1,6 @@
 # gaa-admin (`@barrelsgd/web-gaa-admin`) — agent context
 
-**Owner:** GMS (the app serves GMS staff); Barrels maintains the code. Last verified against the code: 2026-12-09.
+**Owner:** GMS (the app serves GMS staff); Barrels maintains the code. Last verified against the code: 2026-12-19.
 
 User-visible name: **GMS Admin** (owner, 16 Dec 2026). The directory, package, host, keys and `gaa-admin` app key keep their names until the single rename PR.
 
@@ -21,7 +21,8 @@ This file holds the invariants. How each feature works is in [`docs/web/gaa-admi
 - **Change history:** the API applies record access and masking; never re-derive either client-side.
 - **CAP is retired here (#2277):** warnings are issued only in the CAP desk (`apps/web/cap`, ADR-0054); `src/proxy.ts` redirects `/cap/*` to it.
 - **Aviation warnings and TAF desks** are off in production until GMS names its approvers and the keys are granted; a check by a second person only when the organisation turns the rule on; never issue on your own check. Rules in `lib/aviationmet/` mirror the API.
-- **Salesbus** keeps its own `CartProvider` and `AppShell`, scoped via `(admin)/salesbus/layout.tsx`; do not lift its state into a shared provider.
+- **Shared shell (owner, 19 Dec 2026):** the portal uses `AdminShell` from `@barrelsgd/admin-kit` through `src/components/layout/gms-admin-shell.tsx`; navigation is `src/navigation/sidebar-items.tsx`. Change the shell in the kit, not here (`docs/web/admin-kit.md`).
+- **Salesbus** keeps its own `CartProvider`, scoped via `(admin)/salesbus/layout.tsx`, inside the shared shell; do not lift its state into a shared provider.
 - **Hidden without the key, enforced by the API:** the data export needs `wxproducts.products.export` / `eregister.observations.export`; the WMO deliveries link needs an `eregister.observe`, `.qc` or `.send` key; the sending switch needs `eregister.stations.sending` with a confirm dialog. Writes that return 403 `step_up_required` show the step-up prompt.
 - **UI rules:** the TAF/METAR composer uses the wxRegister-style entry and review layout, with no PDF preview. Size inputs to their data type; only prose is full width. `/wxproducts/nhc` is for NHC product collection and viewing only, with no authoring links. A wxproducts improvement to forecasts also applies to bulletins and the outlook unless the user excludes them (they share `ProductDesk`).
 - **Document desk and prefill:** weather products and every HR form use `components/document/desk-layout.tsx`; the preview is an explicit Preview button, never rendered while typing. Prefill comes from existing endpoints only: fixed reference data is read-only with a "From your staff profile" hint, user-owned fields stay editable, and values from provisional policy say so in the UI.

@@ -64,7 +64,7 @@ export function hrUpdateProductPolicyMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/hr/setup/product-access/{kind}`
- * @description Replace one product's allowed GMS grades and record an audit event. Needs `wxproducts.access.manage` (a superuser holds it). An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the console or GMS portal session).
+ * @description Replace one product's allowed GMS grades and record an audit event. Needs `wxproducts.access.manage` (a superuser holds it). An empty list permits only superusers. CAP is unchanged. Needs a recent step-up, for a key holder as for a superuser (403 `step_up_required`; only a console or GMS portal session counts, a session of another app is refused).
  * @summary Configure authored product grade access
  */
 export function useHrUpdateProductPolicy<TContext>(

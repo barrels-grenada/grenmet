@@ -429,7 +429,7 @@ async def read_product_policies(
         },
     },
     summary="Configure authored product grade access",
-    description="Replace one product's allowed GMS grades and record an audit event. Needs `wxproducts.access.manage` (a superuser holds it). An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the console or GMS portal session).",
+    description="Replace one product's allowed GMS grades and record an audit event. Needs `wxproducts.access.manage` (a superuser holds it). An empty list permits only superusers. CAP is unchanged. Needs a recent step-up, for a key holder as for a superuser (403 `step_up_required`; only a console or GMS portal session counts, a session of another app is refused).",
 )
 async def update_product_policy(
     *,
@@ -442,10 +442,9 @@ async def update_product_policy(
     body: ProductAccessInput,
 ) -> ProductAccessPublic:
     # Who may open a product is access configuration (ADR-0070 section 3).
-    await step_up.require_step_up_on_console(session, current_user, token)
-    if not current_user.is_superuser:
-        # The console check above skips a key holder; ask them for the step-up too.
-        await step_up.require_step_up(session, current_user, token, app_key=None)
+    await step_up.require_step_up_on_console(
+        session, current_user, token, include_holders=True
+    )
     return await product_access.save_policy(session, current_user, kind, body)
 
 

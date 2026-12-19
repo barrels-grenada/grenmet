@@ -92,10 +92,14 @@ def test_the_key_is_declared_elevated_and_in_no_default_role() -> None:
         assert KEY not in role_keys, role
 
 
-async def _stepped_holder(db: AsyncSession, *, stepped_up: bool) -> dict[str, str]:
+async def _stepped_holder(
+    db: AsyncSession, *, stepped_up: bool, app_name: str | None = "barrels-admin"
+) -> dict[str, str]:
     from tests.auth.test_step_up import make_admin
 
-    holder = await make_admin(db, app_name=None, superuser=False, stepped_up=stepped_up)
+    holder = await make_admin(
+        db, app_name=app_name, superuser=False, stepped_up=stepped_up
+    )
     role, _ = await make_role_with_permission(db, KEY)
     await db.refresh(holder.user, ["roles"])
     holder.user.roles = [role]
@@ -120,5 +124,25 @@ async def test_a_holder_with_a_fresh_step_up_reaches_the_write(
     db_async: AsyncSession,
 ) -> None:
     headers = await _stepped_holder(db_async, stepped_up=True)
+    response = await async_client.put(PATH, headers=headers, json=BODY)
+    assert response.status_code == 400
+
+
+@pytest.mark.real_step_up
+@pytest.mark.parametrize("app_name", ["hr", "gms", None])
+async def test_a_holder_stepped_up_on_another_app_session_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, app_name: str | None
+) -> None:
+    headers = await _stepped_holder(db_async, stepped_up=True, app_name=app_name)
+    response = await async_client.put(PATH, headers=headers, json=BODY)
+    assert response.status_code == 403
+    assert response.json()["code"] == "step_up_required"
+
+
+@pytest.mark.real_step_up
+async def test_a_holder_stepped_up_on_the_gms_portal_session_reaches_the_write(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers = await _stepped_holder(db_async, stepped_up=True, app_name="gaa-admin")
     response = await async_client.put(PATH, headers=headers, json=BODY)
     assert response.status_code == 400

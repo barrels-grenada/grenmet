@@ -36,6 +36,7 @@ from src.audit import service as audit_service
 from src.auth.models import User
 from src.eregister.exceptions import HourHeldError, ObservationNotFoundError
 from src.exceptions import AppException, AppValidationError, AuthorizationError
+from src.iwxxm import document as iwxxm_document
 from src.utils.datetime import utc_now
 from src.utils.text import clean_reason
 
@@ -50,7 +51,7 @@ from . import (
     stations,
     transitions,
 )
-from .encoders import bufr, iwxxm
+from .encoders import bufr
 from .models import STATUS_QUEUED, STATUS_SENT, TARGET_WIS2, ERegisterSend
 from .public import GRENADA_OFFSET
 from .schemas import RegisterObservationRead
@@ -188,13 +189,13 @@ async def _store_encodings(
         logger.exception(
             "eRegister pressure settings lookup failed; encodings stored as errors"
         )
-        iwxxm_record = iwxxm.failed_record(encodings.ENCODER_FAILED)
+        iwxxm_record = iwxxm_document.failed_record(encodings.ENCODER_FAILED)
         bufr_record = bufr.failed_record(encodings.ENCODER_FAILED)
     else:
         iwxxm_record = await encodings.run_encoder(
             "IWXXM",
             encodings.iwxxm_record_for_row,
-            iwxxm.failed_record(encodings.ENCODER_FAILED),
+            iwxxm_document.failed_record(encodings.ENCODER_FAILED),
             body=body,
             station=station,
             observed_at=row["observed_at"],

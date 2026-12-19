@@ -253,7 +253,7 @@ notebooks/metpy/sources/
 
 # WMO IWXXM XSD schemas: fetched at build and test time from the pinned release
 # (python -m scripts.fetch_iwxxm_schemas), never committed (no licence upstream).
-/apps/api/fastapi/src/eregister/iwxxm_xsd/
+/apps/api/fastapi/src/iwxxm/iwxxm_xsd/
 
 # Redis snapshots (a local redis-server started in the repo writes this)
 dump.rdb

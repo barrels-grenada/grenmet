@@ -15,6 +15,7 @@ from src.auth import app_service
 from src.auth.models import Session, User
 from src.auth.modern_models import AuthChallenge
 from src.email_config import email_settings
+from src.exceptions import AppException
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from tests.auth.agreed import AGREED
@@ -175,16 +176,17 @@ async def test_the_address_is_matched_whatever_its_letter_case(async_client, db_
     assert count == 1
 
 
-async def test_two_accounts_that_differ_by_case_resolve_to_the_oldest_verified(
-    db_async,
-):
-    older = await make_user(db_async, email="Case.Twin@example.com")
-    await make_user(db_async, email="case.twin@example.com")
-    await make_user(db_async, email="CASE.twin@example.com", verified=False)
-    for _ in range(3):
-        found = await app_service._account_by_email(db_async, "CASE.TWIN@example.com")
-        assert found is not None
-        assert found.id == older.id
+async def test_an_address_in_any_letter_case_finds_the_one_account(db_async):
+    # Addresses are stored lower-case and unique ignoring case (#4008), so two
+    # accounts can no longer differ only by case.
+    user = await make_user(db_async, email="Case.Twin@example.com")
+    assert user.email == "case.twin@example.com"
+    with pytest.raises(AppException):
+        await make_user(db_async, email="CASE.twin@example.com", verified=False)
+    await db_async.rollback()
+    found = await app_service._account_by_email(db_async, "CASE.TWIN@example.com")
+    assert found is not None
+    assert found.id == user.id
 
 
 # --- Newsletter at sign-in ------------------------------------------------------

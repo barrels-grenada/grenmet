@@ -23,9 +23,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.eregister.exceptions import ObservationNotFoundError
 from src.exceptions import AppException
+from src.iwxxm import document as iwxxm_document
 
 from . import cl1_import, derive, rules, stations, transitions
-from .encoders import bufr, encode, iwxxm
+from .encoders import bufr, encode
 from .models import STATUS_QUEUED, STATUS_SENT, ERegisterSend
 from .schemas import (
     RegisterObservationCorrection,
@@ -231,7 +232,7 @@ async def _saved_station(
         )
         return None, {
             "bufr": bufr.failed_record(PRESSURE_NOTE),
-            "iwxxm": iwxxm.failed_record(PRESSURE_NOTE),
+            "iwxxm": iwxxm_document.failed_record(PRESSURE_NOTE),
         }
 
 

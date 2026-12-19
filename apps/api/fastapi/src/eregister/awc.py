@@ -23,7 +23,7 @@ from .config import awc_settings
 
 USER_AGENT = "barrels-grenada-verification"
 SOURCE = "aviationweather.gov"
-# AWC station id -> the register station that reports it. aerodromes.py: 78958
+# AWC station id -> the register station that reports it. src/iwxxm/aerodromes.py: 78958
 # (Maurice Bishop International, TGPY) is the observing station. TGPZ has no register
 # station, so it is not compared.
 REGISTER_STATION_FOR: dict[str, str] = {"TGPY": "78958"}

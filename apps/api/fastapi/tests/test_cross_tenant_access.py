@@ -1722,6 +1722,7 @@ CASES: list[Case] = [
     Case("POST", f"{AW}/amend", aviationmet_issued),
     Case("POST", f"{AW}/discard", aviationmet_owned_draft),
     Case("GET", AT, taf_draft),
+    Case("GET", f"{AT}/iwxxm", taf_issued),
     Case("PUT", AT, taf_owned_draft, lambda _params: _taf_body()),
     Case("POST", f"{AT}/check", taf_draft, {"revision": 1}),
     Case("POST", f"{AT}/issue", taf_checked),

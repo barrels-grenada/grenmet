@@ -14,7 +14,7 @@ from src.auth.models import (
 
 async def get_user_by_email(*, session: AsyncSession, email: str) -> User | None:
     """Get user by email address."""
-    statement = select(User).where(User.email == email)
+    statement = select(User).where(func.lower(User.email) == email.strip().lower())
     result = await session.execute(statement)
     return result.scalars().first()
 

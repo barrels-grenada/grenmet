@@ -1,6 +1,9 @@
 {
   "$comment": "Expected secret and variable NAMES per GitHub environment (never values). Checked by scripts/ci/check-environment-settings.mjs; see docs/operations/environment-settings.md. shared: required in every environment. only: required in that environment alone, with the reason. pending: known drift that is tolerated (present or absent) until it is resolved; the check lists it on every run.",
-  "environments": ["staging", "production"],
+  "environments": [
+    "staging",
+    "production"
+  ],
   "shared": {
     "secrets": [
       "ACCOUNT_SSO_CLIENT_SECRET",
@@ -107,7 +110,9 @@
         "DO_SPACES_READ_ACCESS_KEY_ID": "Backup-gate list-only key (deploy.yml BACKUP_GATE_*; docs/env.md expects it in staging and production). Staging lacks it; move to shared once staging has it.",
         "DO_SPACES_READ_SECRET_ACCESS_KEY": "Backup-gate list-only key (deploy.yml BACKUP_GATE_*; docs/env.md expects it in staging and production). Staging lacks it; move to shared once staging has it.",
         "DO_SPACES_SECRET_ACCESS_KEY": "Staging application-storage fallback (deploy.yml LEGACY_DO_SPACES_*) until STORAGE_* is set there; deploy-weather.yml also reads it on staging as the backup write key, so check that before deleting it.",
+        "HR_SSO_CLIENT_SECRET": "HR and Operations desk sign-in (#4265 A1): optional, wired by deploy.yml and render-env.py; the owner sets a distinct value per environment, then move to shared.",
         "NEXT_PUBLIC_POSTHOG_KEY": "Wired by deploy.yml: the render step passes it to render-env.py, and bookings, events, account and Signal read it at run time (#2637; docs/env.md, PostHog note). A public key stored as a secret in both environments; staging hosts never send.",
+        "OPS_SSO_CLIENT_SECRET": "HR and Operations desk sign-in (#4265 A1): optional, wired by deploy.yml and render-env.py; the owner sets a distinct value per environment, then move to shared.",
         "PAYMENTS_STRIPE_SECRET_KEY": "Payments run in Stripe test mode on staging only until production payments launch (issue #1146).",
         "PAYMENTS_STRIPE_WEBHOOK_SECRET": "Payments run in Stripe test mode on staging only until production payments launch (issue #1146).",
         "PAYSLIP_HMAC_KEYS": "Payslip signing keys on staging only (issue #1146).",
@@ -143,7 +148,9 @@
         "CONTRACT_MEMBER_EMAIL": "Live API contract subset (#2927): the environment's synthetic member account, passed by deploy.yml to scripts/monitoring/install.sh. Optional; move to shared once both environments have it.",
         "CONTRACT_MEMBER_PASSWORD": "Live API contract subset (#2927): the environment's synthetic member account, passed by deploy.yml to scripts/monitoring/install.sh. Optional; move to shared once both environments have it.",
         "GMSDASH_SSO_CLIENT_SECRET": "GMS dashboard SSO client exists on production only (issue #1146).",
+        "HR_SSO_CLIENT_SECRET": "HR and Operations desk sign-in (#4265 A1): optional, wired by deploy.yml and render-env.py; the owner sets a distinct value per environment, then move to shared.",
         "NEXT_PUBLIC_POSTHOG_KEY": "Wired by deploy.yml: the render step passes it to render-env.py, and bookings, events, account and Signal read it at run time (#2637; docs/env.md, PostHog note). A public key stored as a secret in both environments; staging hosts never send.",
+        "OPS_SSO_CLIENT_SECRET": "HR and Operations desk sign-in (#4265 A1): optional, wired by deploy.yml and render-env.py; the owner sets a distinct value per environment, then move to shared.",
         "PROBE_ACCESS_CLIENT_ID": "Cloudflare Access service token for the probe runner (#2162): admin.barrels.gd is behind Access on production. deploy.yml passes it to scripts/monitoring/install.sh. Optional; unset records admin as access-gated. Move to only.production once it is set.",
         "PROBE_ACCESS_CLIENT_SECRET": "Cloudflare Access service token for the probe runner (#2162): admin.barrels.gd is behind Access on production. deploy.yml passes it to scripts/monitoring/install.sh. Optional; unset records admin as access-gated. Move to only.production once it is set.",
         "RESEND_WEBHOOK_SECRET": "Resend webhook verification on production only (issue #1146).",

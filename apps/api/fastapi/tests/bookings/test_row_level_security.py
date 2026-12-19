@@ -35,6 +35,7 @@ from src.dependencies import get_db
 from src.main import app
 from tests.bookings.test_customer_notes import _customer, _url
 from tests.bookings.test_public_bookings import API, Studio, _book, _slots, _studio
+from tests.dependency_policy import missing_dependency
 
 #: A role like the production runtime login. Roles are cluster-wide, so every test
 #: database shares it; its grants are per database.
@@ -96,8 +97,8 @@ async def rls_on(
     ):
         # ci-api.yml starts Postgres with POSTGRES_USER=app, a superuser; a login
         # that cannot create roles and SET ROLE cannot run these tests.
-        pytest.skip(
-            "the test login is not a superuser: cannot create and SET ROLE (#4341, review by 2027-01-31)"
+        missing_dependency(
+            "the test login is not a superuser: cannot create and SET ROLE (#4341)"
         )
     async with async_engine.begin() as conn:
         await conn.execute(text(_CREATE_ROLE))

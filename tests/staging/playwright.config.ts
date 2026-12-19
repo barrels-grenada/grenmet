@@ -230,6 +230,7 @@ export default defineConfig<StagingOptions>({
     account: account(),
     adminAccount: adminAccount(),
     requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
+    requireAdminAccount: process.env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1",
     stagingDomain,
     basicAuth: basicAuth(),
     cloudflareAccess: cloudflareAccess(),

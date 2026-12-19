@@ -84,10 +84,7 @@ test("a warning is drafted, published, updated and cancelled in the desk", {
   tag: "@journey-cap-publish",
 }, async ({ browser, request }) => {
   const context = await deskContext(browser);
-  test.skip(
-    !context,
-    "Not the browser-journeys API (#4342, review by 2027-01-31)."
-  );
+  test.skip(!context, "Not the browser-journeys API (fails in CI, #4342).");
   if (!context) return;
   const headline = `${HEADLINE_PREFIX} ${newRunId(processEnv)}`;
   const live = new Set<string>();

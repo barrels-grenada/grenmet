@@ -89,6 +89,11 @@ export interface StagingOptions {
     | undefined;
   /** True when STAGING_REQUIRE_ACCOUNT=1 (the release gate): a missing account fails instead of skipping. */
   requireAccount: boolean;
+  /**
+   * True when STAGING_REQUIRE_ADMIN_ACCOUNT=1: a missing admin account fails instead of
+   * skipping. Off in the release gate until STAGING_ADMIN_EMAIL/PASSWORD exist (#4343).
+   */
+  requireAdminAccount: boolean;
   /** "staging.barrels.gd" unless a rehearsal overrides it. */
   stagingDomain: string;
 }
@@ -206,6 +211,7 @@ export const test = base.extend<
   account: [undefined, { option: true }],
   adminAccount: [undefined, { option: true }],
   requireAccount: [false, { option: true }],
+  requireAdminAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
   basicAuth: [undefined, { option: true }],
   cloudflareAccess: [undefined, { option: true }],

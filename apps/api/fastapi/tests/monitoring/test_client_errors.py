@@ -364,7 +364,7 @@ async def test_the_request_block_never_reaches_sentry(
 
 
 @pytest.mark.asyncio
-async def test_cap_reached_answers_204_and_forwards_nothing(
+async def test_cap_reached_answers_202_and_forwards_nothing(
     async_client: httpx.AsyncClient,
     sentry: _Captured,
     monkeypatch: pytest.MonkeyPatch,
@@ -382,7 +382,7 @@ async def test_cap_reached_answers_204_and_forwards_nothing(
 
     response = await async_client.post(ENDPOINT, json=_report())
 
-    assert response.status_code == 204
+    assert response.status_code == 202
     assert sentry == []
     assert dropped == [True]
 
@@ -399,7 +399,7 @@ async def test_unreachable_redis_forwards_nothing(
 
     response = await async_client.post(ENDPOINT, json=_report())
 
-    assert response.status_code == 204
+    assert response.status_code == 202
     assert sentry == []
 
 
@@ -415,7 +415,7 @@ async def test_no_shared_counter_configured_forwards_nothing(
 
     response = await async_client.post(ENDPOINT, json=_report())
 
-    assert response.status_code == 204
+    assert response.status_code == 202
     assert sentry == []
 
 

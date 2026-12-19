@@ -287,6 +287,28 @@ describe("installErrorIntake: offline queue", () => {
     expect(queued()).toHaveLength(1);
   });
 
+  it("keeps a report the server accepted but did not forward (202)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      fakeFetch(() => 202)
+    );
+    install();
+    reportError(new TypeError("a"), "offline-sync");
+    await settle();
+    expect(queued()).toHaveLength(1);
+  });
+
+  it("keeps a report when an older API answers 404", async () => {
+    vi.stubGlobal(
+      "fetch",
+      fakeFetch(() => 404)
+    );
+    install();
+    reportError(new TypeError("a"), "offline-sync");
+    await settle();
+    expect(queued()).toHaveLength(1);
+  });
+
   it("drops a report the server refuses (422)", async () => {
     vi.stubGlobal(
       "fetch",
@@ -759,6 +781,51 @@ describe("installErrorIntake: the wait after a refusal", () => {
     expect(calls).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(calls).toHaveLength(2);
+  });
+
+  it("honours a Retry-After longer than 10 minutes", async () => {
+    window.localStorage.setItem(QUEUE_KEY, JSON.stringify([freshRow("a")]));
+    const calls = serve({ status: 429, retryAfter: "1800" }, { status: 204 });
+
+    installClock();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(1_799_000);
+    expect(calls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("retries after a 202 with the backoff", async () => {
+    window.localStorage.setItem(QUEUE_KEY, JSON.stringify([freshRow("a")]));
+    const calls = serve({ status: 202 }, { status: 204 });
+
+    installClock();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("starts a new row instead of merging into one near its expiry", async () => {
+    const nearExpiry = new Date(T0 - MAX_AGE_MS + 30 * 60_000).toISOString();
+    window.localStorage.setItem(
+      QUEUE_KEY,
+      JSON.stringify([{ ...freshRow("old"), occurred_at: nearExpiry }])
+    );
+    serve({ status: 503 });
+
+    installClock({ flushDelayMs: 0 });
+    reportError(new TypeError("a"), "offline-sync");
+    await vi.advanceTimersByTimeAsync(0);
+
+    const rows = JSON.parse(window.localStorage.getItem(QUEUE_KEY) ?? "[]") as {
+      id: string;
+      count: number;
+    }[];
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => row.count)).toEqual([1, 1]);
   });
 
   it("schedules no retry for a send that was in flight when disposed", async () => {

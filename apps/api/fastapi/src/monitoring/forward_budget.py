@@ -5,7 +5,7 @@ classes cannot use up the Sentry quota. It is a fixed hour window in Redis
 (`monitoring:client-errors:forwarded:<YYYYMMDDHH>`, two hours to live).
 
 Fail closed, unlike the login lockout: when no Redis is configured, or Redis does
-not answer in time, the report is dropped here and the API still answers 204. The
+not answer in time, the report is dropped here and the API answers 202, so the app keeps it and retries. The
 Sentry quota is the thing being protected, so an unknown count forwards nothing.
 Dropped reports are counted best effort in `monitoring:client-errors:dropped:<hour>`.
 """

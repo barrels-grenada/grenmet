@@ -1533,9 +1533,9 @@ Additive: no existing route changes.
 
 Sentry forwarding is capped across all addresses: `MONITORING_CLIENT_ERROR_FORWARD_PER_HOUR`
 (default 600) reports an hour, counted in Redis in a fixed hour window. Above the cap a
-report still answers 204 but is not sent, and a dropped count is kept in Redis. Forwarding
+report is not sent and answers 202 (accepted, not forwarded; the app keeps it and retries), and a dropped count is kept in Redis. Forwarding
 needs Redis: with no `REDIS_URL`, or with Redis not answering in time, reports are not
-forwarded (fail closed), and the API still answers 204. A clock up to five minutes ahead
+forwarded (fail closed), and the API answers 202. With no Sentry configured it answers 204 and only logs. A clock up to five minutes ahead
 of the server is accepted for `occurred_at`.
 
 ## Rewards (Barrels ID)

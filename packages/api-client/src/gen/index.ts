@@ -20139,6 +20139,7 @@ export {
   monitoringReportClientErrorBodySchema,
   monitoringReportClientErrorErrorSchema,
   monitoringReportClientErrorResponseSchema,
+  monitoringReportClientErrorStatus202Schema,
   monitoringReportClientErrorStatus204Schema,
   monitoringReportClientErrorStatus413Schema,
   monitoringReportClientErrorStatus422Schema,

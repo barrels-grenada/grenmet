@@ -184,3 +184,8 @@ fit the compact row and stays in the page for screen readers (the owner has
 been told and can reverse it). With the cookie card open, a 390 by 844 px
 screen shows the page heading and the whole featured card. From 640 px the
 featured card is the full card: tile, name, headline, summary, action.
+**Barrels Games** (`apps/web/games`, `games.barrels.gd`) uses this lane: the
+shared header, shared semantic tokens and Barrels blue for the one main action,
+light by default and dark by the device. The Bingo projector (`/bingo`) is a
+full-screen stage whose theatrical colours live in the game's own CSS modules
+as content of the game, not app chrome; keep them out of the shell.

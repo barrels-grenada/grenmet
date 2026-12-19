@@ -184,6 +184,8 @@ service list three screens long.
 
 ## Home page (`/`), version 2 (shop.app feel)
 
+Settings › Profile › Home page: "Type of business" (`business_type`) and "Cover photo" (`cover_file_id`, upload purpose `booking-cover`, 5 MB, the same three-step flow as the logo) save with the profile and feed the home page type tiles and card photos. `types_available` comes from the API, and the page's `type` parameter is validated against `bookingBusinessType`.
+
 Calm, large and rounded, in the manner of shop.app (structure and feel only,
 never its name, marks, purple or images). The page sits on a near-white ground
 (token `--color-ground`, `#fbfbfc`, class `bg-ground`, declared in the app's
@@ -272,8 +274,10 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   confirmed (a `warning`-tinted card, Confirm in place for owners and admins),
   today's agenda (no free time: the API has no staff-callable read for it),
   then the week's numbers as three kit `StatTile`s with their change written
-  out. A section with no data stays out; nothing is sample data. Today is the
-  first navigation item and phone tab and carries the waiting count.
+  out. A section with no data stays out; nothing is sample data. Left out until
+  the API has them: free slots, new customers and a booking-source breakdown.
+  Today is the first navigation item and phone tab and carries the waiting
+  count.
 - **Shell** (`components/studio/studio-shell.tsx`, drawn by
   `studio/[orgSlug]/layout.tsx`). The studio is on the shared admin kit
   (`@barrelsgd/admin-kit`, ADR-0068, `docs/web/admin-kit.md`): the Met Service

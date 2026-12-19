@@ -7,14 +7,14 @@ This file holds the invariants. How each feature works is in
 read the section for the area you change before editing it, and update that section in
 the same PR.
 
-- Separate database with its own Alembic history (`alembic.ini`, `migrations/`, never the main chain); session from `database.py`. The register and the application database cannot share a transaction, so audit rows are a second commit.
+- Separate database with its own Alembic history (`alembic.ini`, `migrations/`, never the main chain); session from `database.py`. The register and the application database cannot share a transaction, so audit rows are a separate commit (send-switch audit rows go before the register commit, #4263).
 - Routes `/api/v1/eregister/*` with a strict envelope: station IDs trimmed, observation times timezone-aware (UTC in outputs). Related: ADR-0003, ADR-0032, `docs/data-architecture.md`.
 - Changing issue or decoded shapes changes the API: regenerate `openapi.json` and the client.
 
 ## Invariants
 
 - **78958 is eRegister's** (owner, 29 Nov 2026): eRegister is the source of truth and publishes it to WIS2; SURFACE does not publish under this identifier. Other stations are not registered, so their sends are refused. 78958 may only be renamed. Never seed or guess a WIGOS id; one is set once and never changed.
-- **Sends are gated:** WIS2 needs state `accepted` and a valid BUFR check (email too, by default); WIS2 is never queued twice; the publish gate gives one claim per station hour. A station's send switch off (78958 is record only) refuses every send. `eregister.missing_hours.recover` can publish to WIS2: grant it only to those trusted to publish.
+- **Sends are gated:** both sends need a valid BUFR check or a reviewer's per-record override (never the observer's own); WIS2 needs state `accepted`, email by default; WIS2 is never queued twice; the publish gate gives one claim per station hour. A station's send switch off (78958 is record only) refuses every send. `eregister.missing_hours.recover` can publish to WIS2: grant it only to those trusted to publish.
 - **State changes go through `qc.py`** (`transitions.py` table). A correction supersedes the original; the original is never overwritten. Historical rows are never sendable and no API route makes one.
 - **Encoders are pure and one-way:** `encoders/` never imports `rules`, `public`, `models`, SQLAlchemy or FastAPI (`tests/test_eregister_encoders_boundary.py`). eregister imports `src/iwxxm`, never the reverse. An encoder failure never blocks acceptance.
 - **Rules:** `rules.py` is pure; `error` blocks a save, `warning` never changes `valid`. Keep `public.py` decoders in step with `rules.py`. METAR/SPECI/TAF coding rules live in `aviation_reports/aviation_rules.py`. The WMO-No. 306 source in `temp-files/` is never read at runtime. A change to a rule group in `rules.py` first moves that group to its own module, with no behaviour change (reference: Splitting `rules.py`).

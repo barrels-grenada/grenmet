@@ -21,9 +21,9 @@ the area you change before editing it, and update that section in the same PR.
 - **Locations:** never show another station's reading for a place; a place with no station shows the national forecast and "No observing station here".
 - **Unknown URLs must 404 on the server:** no catch-all at the site root (`route-structure.test.ts`); planned pages live under `/planned` through rewrites and no real route serves a planned address; never add a `loading.tsx` above a route that must 404 for an unknown URL.
 - **Moving or retiring a route:** add it to `ROUTE_MOVES` in `src/lib/route-moves.ts`; never delete a public URL without one. A built link needs a real route, a `planned` link must not be shadowed (`nav-sections.test.ts`); nav comes from `NAV_SECTIONS` only.
-- **CMS content is untrusted-edited:** a post's main related link is a card only for a warning or a GMS page; site addresses are built from stored ids, never the pasted host. Live media are click-to-load from the allowlist in `lib/media-embed.ts`; the Report-Only CSP `frame-src` stays `youtube-nocookie.com`, `facebook.com`, `w.soundcloud.com`.
+- **CMS content is untrusted-edited:** a post's main related link is a card only for a warning or a GMS page; site addresses are built from stored ids, never the pasted host. Live media are click-to-load from the allowlist in `lib/media-embed.ts`; the Report-Only CSP `frame-src` adds only the media hosts `youtube-nocookie.com`, `facebook.com`, `w.soundcloud.com`, plus Turnstile.
 - **Draft preview** (`/preview?token=`) holds no secret here: the CMS signs and checks the token. It is `noindex`, `no-store`, and never in the sitemap or nav.
-- **Forms:** validate and proxy only; honeypot field `website` on the data-request form, consent required, double opt-in for newsletter and alert lists, Turnstile when enabled. The service worker is registered and permission asked only on the button click. CAP stays the source; WhatsApp and SMS are not offered.
+- **Forms:** validate and proxy only; honeypot field `website` and required consent on the data-request form; consent and Turnstile (when enabled) on the data-request and newsletter forms only (alert sign-up has neither and relies on FastAPI rate limits); double opt-in for newsletter and alert lists. The service worker is registered and permission asked only on the button click. CAP stays the source; WhatsApp and SMS are not offered.
 - **Dark mode** is the one deliberate exception to follow-the-device (owner, #2506): the site opens in light, with no Auto choice; headings use `text-gm-heading`. The sky gradient and `bg-gm-scrim` are for the home hero only (`docs/design/gms.md`). The homepage sky card keeps "Moon and tides coming soon" until the owner decides otherwise.
 - **Performance:** do not import `motion/react` in anything the root layout renders; load the search dialog with a plain `import()`, not `next/dynamic` or `lazy`. Interactive components use Base UI (`@base-ui/react`, via `@barrelsgd/ui`).
 - **Storm mode:** alert pages, CAP feed proxies and the satellite proxy send the cache headers from `lib/storm-cache.ts`; errors are `no-store`.
@@ -31,7 +31,7 @@ the area you change before editing it, and update that section in the same PR.
 
 ## Tests and e2e
 
-Playwright smoke tests live in `e2e/` (`smoke.spec.ts`, `a11y.spec.ts`) and are excluded from Vitest; run them from the repo root with `pnpm e2e` while `pnpm dev:web:gms` is up. Each reference section names the tests that guard it.
+Playwright smoke tests live in `e2e/` (`smoke.spec.ts`, `a11y.spec.ts`) and are excluded from Vitest; run them from the repo root with `pnpm e2e` while `pnpm dev:web:gms` is up. Where a reference section names tests, they guard that behaviour.
 
 ## Read before you change
 
@@ -44,6 +44,7 @@ Playwright smoke tests live in `e2e/` (`smoke.spec.ts`, `a11y.spec.ts`) and are 
 | Placeholders, sky hero, plan your week                       | Routes: No invented figures; Home hero  |
 | `units.ts`, `measure.tsx`, `units-toggle.tsx`                | Routes: Units                           |
 | `locations.ts`, `location-data.ts`                           | Routes: Locations                       |
+| `site-metadata.ts`, canonical, Open Graph                    | Routes: Canonical and Open Graph        |
 | `SiteSearch`, `search.ts`                                    | Routes: Search                          |
 | Theme, `ThemeToggle`, `gm-site`                              | Routes: Dark mode; Bold sky             |
 | `provenance.tsx`, `freshness.ts`                             | Routes: Provenance and staleness        |

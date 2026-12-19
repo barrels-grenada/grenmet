@@ -6,12 +6,13 @@ Astral (used by ``src/almanac/astro.py``).
 
 Run without adding Skyfield to the project:
 
-    uv run --with skyfield --no-project python scripts/almanac/make_reference_fixture.py
+    uv run --with skyfield==1.55 --no-project python scripts/almanac/make_reference_fixture.py
 
 The DE421 file is downloaded to the cache directory (default
 ``~/.cache/grenmet-de421``) and never committed. Sunrise and sunset use the
 USNO standard: upper limb, 34 arcminutes refraction, horizon -0.8333 degrees
-(Skyfield's default, passed explicitly).
+(built into Skyfield's ``sunrise_sunset``; recorded in the fixture's
+``source`` block).
 """
 
 import argparse

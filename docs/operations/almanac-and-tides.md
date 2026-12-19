@@ -78,7 +78,7 @@ shows as empty `days`, not as wrong data.
   `apps/api/fastapi/tests/almanac/fixtures/reference_grenada_de421.json`, computed
   with Skyfield and JPL DE421 (independent of Astral) because the USNO API is
   unreachable from our hosts. Regenerate with
-  `uv run --with skyfield --no-project python scripts/almanac/make_reference_fixture.py`
+  `uv run --with skyfield==1.55 --no-project python scripts/almanac/make_reference_fixture.py`
   from `apps/api/fastapi` (Skyfield is not a project dependency). Tolerance 120 s;
   the largest difference seen is about 14 s.
 - The CSV is the owner's data. Keep it outside the repository.

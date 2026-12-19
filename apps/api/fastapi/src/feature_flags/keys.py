@@ -32,3 +32,12 @@ PASSKEYS_PILOT = "passkeys-pilot"
 #: in ``src/cap/event_term_map.py``. Off by default: GMS reviews on staging first (owner
 #: decision 2026-11-13). The owner creates the row by hand; no migration does.
 CAP_OASIS_EVENT_TERMS = "cap-oasis-event-terms"
+
+#: Business self sign-up on Bookings (ADR-0066, #2374). While the flag has no row,
+#: ``BOOKINGS_SELF_SIGNUP_ENABLED`` answers; once the row exists the flag decides.
+#: Audience: ``everyone`` restricted by ``environments`` (the routes have no subject).
+BOOKINGS_SELF_SIGNUP = "bookings-self-signup"
+
+#: The daily climate newsletter fan-out (ADR-0052, #2374). While the flag has no row,
+#: ``NEWSLETTER_DIGEST_ENABLED`` answers; once the row exists the flag decides.
+NEWSLETTER_DIGEST = "newsletter-digest"

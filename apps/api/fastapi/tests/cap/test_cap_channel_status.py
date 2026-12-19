@@ -8,7 +8,14 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap import channel_status
-from src.cap.models import CapJobEvent, CapJobStatus
+from src.cap.models import (
+    CapJobEvent,
+    CapJobStatus,
+    CapLifecycleState,
+    CapMessageType,
+    CapScope,
+    CapStatus,
+)
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
 from tests.cap.test_cap_delivery import _alert, _reader
@@ -126,3 +133,90 @@ async def test_channel_status_over_http(
         "radio_ack",
     ]
     assert (await async_client.get(url)).status_code == 401
+
+
+async def test_expired_alert_still_counts_but_restricted_and_test_do_not(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _alert(db_async)
+    published_at = alert.published_at
+    alert.lifecycle_state = CapLifecycleState.EXPIRED
+    other = await _alert(db_async)
+    other.scope = CapScope.RESTRICTED
+    other.published_at = utc_now() + timedelta(hours=1)
+    test = await _alert(db_async)
+    test.status = CapStatus.TEST
+    test.published_at = utc_now() + timedelta(hours=2)
+    await db_async.commit()
+    by_key = await _status(db_async, await _reader_integrations(db_async))
+    assert by_key["public_feed"].last_success_at == published_at
+
+
+async def test_cancel_message_counts_for_the_public_feed(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _alert(db_async)
+    alert.msg_type = CapMessageType.CANCEL
+    alert.lifecycle_state = CapLifecycleState.CANCELLED
+    await db_async.commit()
+    by_key = await _status(db_async, await _reader_integrations(db_async))
+    assert by_key["public_feed"].last_success_at == alert.published_at
+
+
+async def test_bad_error_class_is_reported_as_unknown(db_async: AsyncSession) -> None:
+    alert = await _alert(db_async, publish=False)
+    db_async.add(
+        CapJobEvent(
+            alert_id=alert.id,
+            kind="publish.webhooks",
+            status=CapJobStatus.FAILED,
+            result={"error_class": "https://hook.example.test/x?token=1"},
+        )
+    )
+    await db_async.commit()
+    by_key = await _status(db_async, await _reader_integrations(db_async))
+    assert by_key["webhooks"].last_error_class == "Unknown"
+    assert by_key["webhooks"].last_failure_at is not None
+
+
+async def test_job_with_nobody_to_send_to_is_not_a_delivery(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _alert(db_async, publish=False)
+    db_async.add_all(
+        [
+            CapJobEvent(
+                alert_id=alert.id,
+                kind="publish.webhooks",
+                status=CapJobStatus.SUCCEEDED,
+                result={"delivered": [], "count": 0},
+            ),
+            CapJobEvent(
+                alert_id=alert.id,
+                kind="publish.email",
+                status=CapJobStatus.SUCCEEDED,
+                result={"queued": 0, "already_queued": 0, "subscribers": 0},
+            ),
+            CapJobEvent(
+                alert_id=alert.id,
+                kind="publish.push",
+                status=CapJobStatus.SUCCEEDED,
+                result={"delivered": ["a"], "count": 1, "removed": 0},
+            ),
+        ]
+    )
+    await db_async.commit()
+    by_key = await _status(db_async, await _reader_integrations(db_async))
+    assert by_key["webhooks"].last_success_at is None
+    assert by_key["email"].last_success_at is None
+    assert by_key["push"].last_success_at is not None
+
+
+async def test_channel_status_http_403_without_permission(
+    async_client: httpx.AsyncClient,
+    normal_user_token_headers_async: dict[str, str],
+) -> None:
+    response = await async_client.get(
+        "/api/v1/cap/channel-status", headers=normal_user_token_headers_async
+    )
+    assert response.status_code == 403

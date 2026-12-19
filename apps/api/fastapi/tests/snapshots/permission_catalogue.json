@@ -1696,6 +1696,14 @@
       "audit_reads": false,
       "description": "Register an employer organisation in HR"
     },
+    "hr.organisations.update": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Rename an employer organisation in HR; also reads that organisation's change history"
+    },
     "hr.payroll.approve": {
       "binding": "global",
       "entitlement": "hr",
@@ -1807,6 +1815,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Read training history within assigned departments"
+    },
+    "hr.workflows.manage": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Replace approval workflow stages and assignees of the organisations you belong to (weakening approval rules still needs hr.approval_policy.weaken)"
+    },
+    "hr.workflows.read": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the approval workflow stages and assignees of the organisations you belong to"
     },
     "incidents.incidents.close": {
       "binding": "organisation",

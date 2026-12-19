@@ -7,11 +7,11 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.service import stage_setup_entry
-from src.auth.access import require_admin
 from src.auth.models import Role, User
 from src.baseline import policy_guard
 from src.baseline.models import ApprovalPolicy
 from src.exceptions import AppException
+from src.hr.organisations import organisation_choices
 from src.staff.models import Department
 
 from .models import WorkflowStepTemplate, WorkflowTemplate
@@ -24,20 +24,18 @@ from .schemas import (
 
 
 async def read(session: AsyncSession, actor: User) -> list[WorkflowConfigurationPublic]:
-    require_admin(actor)
-    templates = (
-        (
-            await session.execute(
-                select(WorkflowTemplate)
-                .where(WorkflowTemplate.is_active.is_(True))
-                .order_by(
-                    WorkflowTemplate.department_id, WorkflowTemplate.workflow_type
-                )
-            )
-        )
-        .scalars()
-        .all()
+    """Active templates of the caller's organisations (a superuser sees every one)."""
+    statement = (
+        select(WorkflowTemplate)
+        .where(WorkflowTemplate.is_active.is_(True))
+        .order_by(WorkflowTemplate.department_id, WorkflowTemplate.workflow_type)
     )
+    if not actor.is_superuser:
+        allowed = [org.id for org in await organisation_choices(session, actor)]
+        statement = statement.join(
+            Department, Department.id == WorkflowTemplate.department_id
+        ).where(Department.organisation_id.in_(allowed))
+    templates = (await session.execute(statement)).scalars().all()
     output = []
     for template in templates:
         steps = (
@@ -80,11 +78,15 @@ async def save(
     body: WorkflowConfigurationInput,
     token: str,
 ) -> WorkflowConfigurationPublic:
-    require_admin(actor)
     await session.execute(text("SELECT pg_advisory_xact_lock(73190506)"))
     template = await session.get(WorkflowTemplate, template_id)
     if not template or not template.is_active:
         raise AppException("Active workflow template not found", 404)
+    if not actor.is_superuser:
+        owner = await session.get(Department, template.department_id)
+        allowed = {org.id for org in await organisation_choices(session, actor)}
+        if owner is None or owner.organisation_id not in allowed:
+            raise AppException("Organisation access denied", 403)
     for step in body.steps:
         if (
             step.required_role_id

@@ -2401,7 +2401,7 @@ readiness still requires a staff credential and complete active employment.
 
 Authenticated `GET /api/v1/auth/access/me` returns effective role names, permission keys and the independent superuser flag. `GET /api/v1/hr/organisation` returns the source organisation catalogue without employee identities.
 
-Superuser-only endpoints: `GET`/`POST /api/v1/hr/setup/organisation` preview/apply an additive import; `GET /api/v1/hr/setup/workflows` and `PUT /api/v1/hr/setup/workflows/{template_id}` read/save future workflow configurations; `GET /api/v1/auth/access-reviews` lists scoped and legacy grants plus review history; `POST /api/v1/auth/access-reviews/{assignment_id}` records RETAIN or REVOKE with a reason and needs `auth.access_reviews.decide` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3). Self-review is forbidden. Workflow inbox items expose purpose, label, blocking status and step ID; action requests may identify the exact step so nonblocking recording remains addressable after final approval.
+Superuser-only endpoints: `GET`/`POST /api/v1/hr/setup/organisation` preview/apply an additive import; `GET /api/v1/hr/setup/workflows` and `PUT /api/v1/hr/setup/workflows/{template_id}` read/save future workflow configurations (they moved to the elevated global keys `hr.workflows.read` and `hr.workflows.manage`, #3424: a non-superuser holder needs an MFA session and sees or saves only the templates of organisations they belong to, 403 otherwise; weakening approval rules still needs `hr.approval_policy.weaken` and a step-up); `GET /api/v1/auth/access-reviews` lists scoped and legacy grants plus review history; `POST /api/v1/auth/access-reviews/{assignment_id}` records RETAIN or REVOKE with a reason and needs `auth.access_reviews.decide` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3). Self-review is forbidden. Workflow inbox items expose purpose, label, blocking status and step ID; action requests may identify the exact step so nonblocking recording remains addressable after final approval.
 
 See the [GAA governance launch procedure](../operations/gaa-governance-launch.md) for scope semantics, source uncertainties and preservation guarantees.
 
@@ -3599,7 +3599,7 @@ Target onboarding app status adds `mfa_enrolment` when enforce mode requires an 
 
 `POST /hr/organisations` registers an employer identity (permanent ID, unique code,
 display name); `PATCH /hr/organisations/{organisation_id}` changes only its name.
-Registration needs `hr.organisations.create` (superusers hold every global key); the rename is superuser-only. Both are audited. Registration does not assign accounts,
+Registration needs `hr.organisations.create` and the rename `hr.organisations.update` (elevated global keys; superusers hold every global key, no default role holds either, a non-superuser holder needs an MFA session; #3424). `hr.organisations.update` also opens that organisation's change history (`GET /audit/organisation/{id}`). Both are audited. Registration does not assign accounts,
 activate an app, or grant permissions. Existing organisation IDs remain stable.
 
 HR Setup selects an accessible organisation before loading its departments,

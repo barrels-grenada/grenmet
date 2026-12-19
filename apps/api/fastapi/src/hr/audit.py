@@ -221,8 +221,9 @@ async def _payroll_money(session: AsyncSession, actor: User, entity_id: str) -> 
 async def _organisation_admin(
     session: AsyncSession, actor: User, entity_id: str
 ) -> bool:
+    """Organisation history: a superuser or a holder of ``hr.organisations.update``."""
     _ = session, entity_id
-    return actor.is_superuser
+    return has_permission(current_user=actor, permission_key="hr.organisations.update")
 
 
 #: The one phone number is the person's Account number (#2732): only that column of

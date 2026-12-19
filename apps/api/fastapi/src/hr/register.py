@@ -64,6 +64,23 @@ DOMAIN = Domain(
             "Register an employer organisation in HR",
             risk="elevated",
         ),
+        # Were superuser-only (#3424). A superuser holds every global key; no
+        # default role holds these, so nobody gains access by this change.
+        PermissionDef(
+            "hr.organisations.update",
+            "Rename an employer organisation in HR; also reads that organisation's change history",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "hr.workflows.read",
+            "Read the approval workflow stages and assignees of the organisations you belong to",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "hr.workflows.manage",
+            "Replace approval workflow stages and assignees of the organisations you belong to (weakening approval rules still needs hr.approval_policy.weaken)",
+            risk="elevated",
+        ),
         # HR — department calendar
         PermissionDef("calendar.view", "View the department calendar"),
         PermissionDef(

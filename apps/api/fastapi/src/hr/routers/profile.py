@@ -129,16 +129,18 @@ async def create_organisation(
     response_model=OrganisationPublic,
     status_code=200,
     summary="Rename an HR organisation",
-    description="Superuser-only display-name change. Stable IDs, ownership and access remain unchanged.",
+    description="Display-name change; needs `hr.organisations.update` (superusers hold it, and a holder needs a two-step session). Stable IDs, ownership and access remain unchanged.",
     responses={
-        403: {"model": ApiError, "description": "Superuser required"},
+        403: {"model": ApiError, "description": "`hr.organisations.update` required"},
         404: {"model": ApiError, "description": "Organisation not found"},
     },
 )
 async def rename_organisation(
     *,
     session: SessionDep,
-    current_user: CurrentUser,
+    current_user: Annotated[
+        User, Depends(require_global_permission("hr.organisations.update"))
+    ],
     organisation_id: str,
     body: OrganisationUpdate,
 ) -> OrganisationPublic:

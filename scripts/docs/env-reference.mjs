@@ -535,17 +535,41 @@ export function renderEnvReference(environment) {
     "",
     `${names.length} variables.`,
     "",
-    "| Name | Read by | Secret | Required | Default |",
-    "| --- | --- | --- | --- | --- |",
   ];
-  for (const name of names) {
+  const rows = names.map((name) => {
     const readers = byName.get(name);
-    const secret = readers.some((row) => row.secret) ? "yes" : "no";
-    lines.push(
-      `| \`${name}\` | ${readersCell(readers)} | ${secret} | ${requiredCell(name, readers, environment)} | ${defaultCell(readers)} |`
-    );
-  }
+    return [
+      `\`${name}\``,
+      readersCell(readers),
+      readers.some((row) => row.secret) ? "yes" : "no",
+      requiredCell(name, readers, environment),
+      defaultCell(readers),
+    ];
+  });
+  lines.push(...markdownTable(TABLE_HEADER, rows));
   return `${lines.join("\n")}\n`;
+}
+
+const TABLE_HEADER = ["Name", "Read by", "Secret", "Required", "Default"];
+
+/**
+ * Pads every column to its widest cell, as Biome's Markdown formatter does,
+ * so the generated file already passes `biome check`.
+ */
+export function markdownTable(header, rows) {
+  const width = (text) => [...text].length;
+  const widths = header.map((_, column) =>
+    Math.max(3, ...[header, ...rows].map((cells) => width(cells[column])))
+  );
+  const line = (cells) =>
+    `| ${cells
+      .map((cell, column) => cell + " ".repeat(widths[column] - width(cell)))
+      .join(" | ")} |`;
+  return [
+    line(header),
+    `| ${widths.map((columnWidth) => "-".repeat(columnWidth)).join(" | ")} |`,
+    ...rows.map(line),
+  ];
 }
 
 function main(argv) {

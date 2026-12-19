@@ -5,23 +5,22 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.product_values import local_time
+from src import product_presentation, published_products
+from src.product_values import ISSUE_HOURS, local_time, number
+from src.published_products import PublishedIssue
+from src.utils.timezones import GRENADA
 
-from . import presentation, service
 from .schemas import (
     ForecastCondition,
     ForecastObservation,
     ForecastPeriod,
     ForecastSource,
     PublicForecast,
-    PublishedProduct,
-    values_as_dict,
 )
-from .validation import GRENADA, ISSUE_HOURS, number
 
 
-def source(product: PublishedProduct) -> ForecastSource:
-    values = values_as_dict(product.values)
+def source(product: PublishedIssue) -> ForecastSource:
+    values = product.values
     return ForecastSource(
         product_id=product.id,
         revision=product.revision,
@@ -29,7 +28,7 @@ def source(product: PublishedProduct) -> ForecastSource:
         issued_at=local_time(
             f"{values['issuedAt'][:10]}T{ISSUE_HOURS[product.kind]:02}:00"
         ).astimezone(UTC),
-        published_at=datetime.fromisoformat(product.publishedAt).astimezone(UTC),
+        published_at=datetime.fromisoformat(product.published_at).astimezone(UTC),
     )
 
 
@@ -38,9 +37,9 @@ def temperature(value: str) -> float | None:
     return result if value.strip() and math.isfinite(result) else None
 
 
-def period(product: PublishedProduct, day: datetime, prefix: str) -> ForecastPeriod:
+def period(product: PublishedIssue, day: datetime, prefix: str) -> ForecastPeriod:
     provenance = source(product)
-    values = values_as_dict(product.values)
+    values = product.values
 
     def value(key: str) -> str:
         return values.get(prefix + key[0].upper() + key[1:] if prefix else key, "")
@@ -78,19 +77,23 @@ def period(product: PublishedProduct, day: datetime, prefix: str) -> ForecastPer
                 low=tile.low,
                 high=tile.high,
             )
-            for tile in presentation.build_tiles(values, prefix)
+            for tile in product_presentation.build_tiles(values, prefix)
         ],
     )
 
 
-def select_forecast(products: list[PublishedProduct], now: datetime) -> PublicForecast:
+def select_forecast(products: list[PublishedIssue], now: datetime) -> PublicForecast:
     if now.tzinfo is None:
         raise ValueError("Forecast clock must be timezone aware")
     base = (now.astimezone(GRENADA) - timedelta(hours=7)).replace(
         hour=7, minute=0, second=0, microsecond=0
     )
     forecasts = sorted(
-        (p for p in products if p.kind in ISSUE_HOURS and service.is_current(p, now)),
+        (
+            p
+            for p in products
+            if p.kind in ISSUE_HOURS and published_products.is_current(p, now)
+        ),
         key=lambda p: (
             source(p).issued_at,
             source(p).published_at,
@@ -154,6 +157,4 @@ def select_forecast(products: list[PublishedProduct], now: datetime) -> PublicFo
 
 
 async def load_forecast(session: AsyncSession, now: datetime) -> PublicForecast:
-    return select_forecast(
-        await service.list_published_products(session, None, now=now), now
-    )
+    return select_forecast(await published_products.list_current(session, now=now), now)

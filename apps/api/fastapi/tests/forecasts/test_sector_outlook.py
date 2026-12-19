@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import advisory_sources
 from src.advisory_sources import ActiveWarning
-from src.wxproducts import advisories
+from src.forecasts import advisories
 
 NOW = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)  # 11:00 in Grenada
 
@@ -64,7 +64,7 @@ def _sources(monkeypatch, alerts, bulletins):
         return bulletins
 
     monkeypatch.setattr(advisory_sources, "active_warnings", active)
-    monkeypatch.setattr(advisories.service, "list_published_products", published)
+    monkeypatch.setattr(advisories.published_products, "list_current", published)
 
 
 SESSION = SimpleNamespace(in_transaction=lambda: False)

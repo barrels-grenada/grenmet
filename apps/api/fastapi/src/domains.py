@@ -56,6 +56,7 @@ from src.feature_flags.register import DOMAIN as FEATURE_FLAGS
 from src.feedback.register import DOMAIN as FEEDBACK
 from src.flights.register import DOMAIN as FLIGHTS
 from src.forecast_verification.register import DOMAIN as FORECAST_VERIFICATION
+from src.forecasts.register import DOMAIN as FORECASTS
 from src.hr.register import DOMAIN as HR
 from src.incidents.register import DOMAIN as INCIDENTS
 from src.janitorial.register import DOMAIN as JANITORIAL
@@ -102,6 +103,7 @@ DOMAINS: tuple[Domain, ...] = (
     AVIATION_REPORTS,
     CLIMATE_BULLETINS,
     TROPICAL_SYSTEMS,
+    FORECASTS,
     FORECAST_VERIFICATION,
     OPSPICTURE,
     CASES,
@@ -209,6 +211,8 @@ MOUNT_ORDER: tuple[str, ...] = (
     "almanac.almanac",
     "models_guidance.models_guidance",
     "wxproducts.wxproducts",
+    "forecasts.forecasts",
+    "wxproducts.wxproducts_drafts",
     "aviation_reports.validation",
     "wxproducts.wxproducts_tail",
     "tropical_systems.tropical_systems",

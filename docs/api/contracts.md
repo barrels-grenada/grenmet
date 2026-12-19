@@ -2771,7 +2771,7 @@ only published snapshots from the separate wxproducts database. An unavailable
 store returns 503; an available store without a current publication returns five
 periods with null sources and no invented forecast values. Each period also carries
 `conditions`: display-ready tiles (`icon` lucide name, `value`, `label`) built by
-`src/wxproducts/presentation.py`, the same text the PDF sheet prints (public units
+`src/product_presentation.py`, the same text the PDF sheet prints (public units
 first, WMO units in brackets). weather.gd renders them; older products fall back
 to `details`.
 Since 28 Oct 2026 a tile that measures something also carries `quantity`

@@ -11,12 +11,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from src import alert_sources
+from src import advisory_snapshot, alert_sources
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.baseline import product_access
 from src.main import app
-from src.wxproducts import advisories, observation_service, service, validation
+from src.wxproducts import observation_service, service, validation
 from src.wxproducts.dependencies import get_session
 from src.wxproducts.exceptions import RevisionConflict
 from src.wxproducts.schemas import ProductWrite
@@ -150,7 +150,7 @@ def stored_values(payload: ProductWrite, actor: User, number: int = 1) -> dict:
 async def test_forecast_save_after_advisory_snapshot(weather_sessions, actor, kind):
     """The save route reads bulletins on the authoring session before writing."""
     async with weather_sessions() as session:
-        snapshot = await advisories.snapshot(None, session)
+        snapshot = await advisory_snapshot.capture(None, session)
         product = await service.write_product(
             session,
             body(kind, action="draft"),

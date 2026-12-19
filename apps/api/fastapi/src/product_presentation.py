@@ -8,8 +8,9 @@ products use marine units instead: knots, and metres with feet in brackets
 
 from typing import Literal, NamedTuple
 
-from . import synop_codes, units
-from .validation import optional_number, period_values
+from src import synop_codes
+from src import weather_units as units
+from src.product_values import optional_number, period_values
 
 RAIN_CHANCES = tuple(synop_codes.RAIN_CHANCE_BANDS)
 

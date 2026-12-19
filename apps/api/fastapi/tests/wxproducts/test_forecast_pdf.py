@@ -1,17 +1,13 @@
 import json
 import re
 from pathlib import Path
-from types import SimpleNamespace
-from typing import cast
-from uuid import uuid4
 
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import advisory_sources
-from src.advisory_sources import ActiveWarning
+from src import advisory_snapshot as advisories
+from src import product_presentation as presentation
 from src.main import app
-from src.wxproducts import advisories, forecast_pdf, presentation, validation
+from src.wxproducts import forecast_pdf, validation
 from src.wxproducts.dependencies import ProductAuthor, get_author
 from tests.dependency_policy import missing_dependency
 from tests.wxproducts.test_authoring import actor as actor
@@ -162,58 +158,6 @@ def test_context_escapes_and_marks_matrix():
     assert "&lt;b&gt;not markup&lt;/b&gt;" in html
 
 
-async def test_snapshot_maps_cap_and_bulletins(monkeypatch):
-    warning = ActiveWarning(
-        identifier="gms-1",
-        sent=None,
-        event="Heavy rain",
-        certainty="Likely",
-        severity="Moderate",
-        description="Flash flooding possible.",
-        instruction="Avoid flooded roads.",
-        onset=None,
-        effective=None,
-        expires=None,
-        parameters={"awareness_level": "3; orange; Severe", "GMS:product": "Watch"},
-    )
-
-    async def active(*_):
-        return [warning]
-
-    async def published(*_):
-        return [
-            SimpleNamespace(
-                id=uuid4(),
-                kind="marine",
-                revision=2,
-                values={
-                    "level": "Yellow",
-                    "likelihood": "Medium",
-                    "impact": "Minor",
-                    "impacts": "Choppy seas.",
-                    "response": "Use caution.",
-                },
-            ),
-            SimpleNamespace(kind="morning", revision=1, values={}),
-        ]
-
-    monkeypatch.setattr(advisory_sources, "active_warnings", active)
-    monkeypatch.setattr(advisories.service, "list_published_products", published)
-    session = SimpleNamespace(in_transaction=lambda: False)
-    data = json.loads(await advisories.snapshot(session, session))  # type: ignore[arg-type]
-    assert data["complete"] is True
-    assert [item["colour"] for item in data["items"]] == ["orange", "yellow"]
-    cap, bulletin = data["items"]
-    assert cap | {"validFrom": ""} == cap | {
-        "title": "Heavy rain",
-        "product": "Watch",
-        "likelihood": "Medium",
-        "impact": "Significant",
-        "reference": "CAP gms-1",
-    }
-    assert bulletin["reference"] == "GMS Marine bulletin r2"
-
-
 ALL_CLEAR = ITEM | {
     "colour": "green",
     "likelihood": "Low",
@@ -300,43 +244,6 @@ def test_all_clear_above_green_stays_an_advisory():
     assert context["all_clear"] == []
 
 
-async def test_snapshot_keeps_all_clear_out_of_the_advisory_limit(monkeypatch):
-    def bulletin(kind, notice):
-        return SimpleNamespace(
-            id=uuid4(),
-            kind=kind,
-            revision=1,
-            values={"level": "Green", "notice": notice, "likelihood": "Low"},
-        )
-
-    kinds = list(advisories.BULLETIN_TITLES)
-    in_force = [bulletin(kind, "Advisory") for kind in kinds[: advisories.ITEM_LIMIT]]
-    cleared = bulletin(kinds[advisories.ITEM_LIMIT], " All clear ")
-
-    async def active(*_):
-        return []
-
-    async def published(*_):
-        return [cleared, *in_force]
-
-    monkeypatch.setattr(advisory_sources, "active_warnings", active)
-    monkeypatch.setattr(advisories.service, "list_published_products", published)
-    session = cast("AsyncSession", SimpleNamespace(in_transaction=lambda: False))
-    data = json.loads(await advisories.snapshot(session, session))
-    items = data["items"]
-    assert len(items) == advisories.ITEM_LIMIT + 1
-    assert [item["noticeType"] for item in items[: advisories.ITEM_LIMIT]] == [
-        "Advisory"
-    ] * advisories.ITEM_LIMIT
-    assert items[-1]["noticeType"] == "All clear"
-    assert advisories.is_all_clear(items[-1])
-
-
-async def test_snapshot_marks_missing_sources_incomplete():
-    data = json.loads(await advisories.snapshot(None, None))
-    assert data == data | {"complete": False, "items": []}
-
-
 async def test_preview_pdf_endpoint(async_client, actor, monkeypatch):
     async def author():
         return ProductAuthor(actor, ["morning", "marine"])
@@ -344,7 +251,7 @@ async def test_preview_pdf_endpoint(async_client, actor, monkeypatch):
     async def no_advisories(*_):
         return json.dumps({"complete": True, "items": []})
 
-    monkeypatch.setattr(advisories, "snapshot", no_advisories)
+    monkeypatch.setattr(advisories, "capture", no_advisories)
     app.dependency_overrides[get_author] = author
     try:
         response = await async_client.post(

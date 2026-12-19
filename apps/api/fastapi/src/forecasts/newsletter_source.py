@@ -1,8 +1,9 @@
-"""wxProducts' part of the daily climate newsletter (#2873): the forecast lines.
+"""The forecast part of the daily climate newsletter (#2873): the forecast lines.
 
-Installed by ``register()`` from the wxProducts manifest's ``registrations``, so
-the subscriptions platform module imports no wxProducts code. Moved unchanged
-from ``subscriptions.newsletter`` (``forecast_lines``, ``load_forecast_lines``).
+Installed by ``register()`` from the forecasts manifest's ``registrations``, so
+the subscriptions platform module imports no forecasts code. Moved unchanged
+from ``subscriptions.newsletter`` (``forecast_lines``, ``load_forecast_lines``);
+moved from wxproducts to forecasts in #3001.
 """
 
 import logging
@@ -11,7 +12,10 @@ from typing import Any
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from src import published_products
 from src.subscriptions import newsletter
+
+from . import service as weather_forecast
 
 logger = logging.getLogger(__name__)
 
@@ -34,13 +38,9 @@ def forecast_lines(forecast: Any) -> list[str]:
 
 async def load_forecast_lines(now: datetime) -> list[str]:
     """Forecast summary from the weather products database; empty when unavailable."""
-    from . import database as weather_database
-    from . import forecast as weather_forecast
-
-    weather = weather_database.create_session()
-    if weather is None:
-        return []
-    async with weather:
+    async with published_products.open_session() as weather:
+        if weather is None:
+            return []
         try:
             forecast = await weather_forecast.load_forecast(weather, now)
         except SQLAlchemyError, OSError, ValueError:

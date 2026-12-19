@@ -17,25 +17,24 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from jinja2 import BaseLoader, Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
-from src import sheet_renderers
+from src import advisory_snapshot, sheet_renderers
+from src import weather_units as units
 from src.nhc.schemas import ProductGuidance
+from src.product_presentation import conditions as _conditions
+from src.product_presentation import weather_text
+from src.product_values import optional_number, period_values
 from src.sheet_format import local as _local
 from src.sheet_format import span_text as _span_text
 from src.sheet_format import when as _when
 from src.utils.risk_matrix import IMPACTS, LIKELIHOODS, WMO_MATRIX
 
-from . import advisories, units
 from .exceptions import UnsupportedSheetKind
-from .presentation import conditions as _conditions
-from .presentation import weather_text
 from .validation import (
     FIELDS,
     GRENADA,
     LEGACY_MARINE_FIELDS,
     MARINE_FORECAST_AREA,
     SUPERSEDED,
-    optional_number,
-    period_values,
 )
 
 if TYPE_CHECKING:
@@ -294,7 +293,7 @@ def _outlook(values: dict[str, str]) -> list[dict[str, Any]]:
 
 def _advisory_context(values: dict[str, str]) -> dict[str, Any]:
     """The imported alerts and warnings in force, as the sheets print them."""
-    snapshot = advisories.parse(values.get("advisories", ""))
+    snapshot = advisory_snapshot.parse(values.get("advisories", ""))
     items = [
         item | {"valid": _advisory_valid(item)}
         for item in snapshot.get("items", [])
@@ -302,14 +301,14 @@ def _advisory_context(values: dict[str, str]) -> dict[str, Any]:
     ]
     # An All clear is information: a short line, not plotted or carded, and
     # never counted toward the advisory limit (older snapshots may hold one).
-    in_force = [item for item in items if not advisories.is_all_clear(item)]
-    all_clear = [item for item in items if advisories.is_all_clear(item)]
+    in_force = [item for item in items if not advisory_snapshot.is_all_clear(item)]
+    all_clear = [item for item in items if advisory_snapshot.is_all_clear(item)]
     return {
         # False for a revision saved before alerts were captured (or one whose
         # snapshot cannot be read): the sheet must not say "none in force".
         "captured": bool(snapshot),
-        "advisories": in_force[: advisories.ITEM_LIMIT],
-        "all_clear": all_clear[: advisories.ITEM_LIMIT],
+        "advisories": in_force[: advisory_snapshot.ITEM_LIMIT],
+        "all_clear": all_clear[: advisory_snapshot.ITEM_LIMIT],
         "complete": bool(snapshot.get("complete", True)),
         "colour_names": COLOUR_NAMES,
     }
@@ -393,7 +392,7 @@ def marine_forecast_context(
     Validity, advisories in force, synopsis, wind, sea state and significant
     wave height, swell, weather, visibility, small-craft statement, outlook,
     then tides and astronomy. Wind in knots, heights in metres with feet in
-    brackets (`presentation.conditions(marine=True)`); storage stays knots and
+    brackets (`product_presentation.conditions(marine=True)`); storage stays knots and
     metres. Small craft and other warnings are the imported advisories, never
     typed text.
     """

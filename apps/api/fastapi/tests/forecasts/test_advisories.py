@@ -1,0 +1,101 @@
+import json
+from types import SimpleNamespace
+from typing import cast
+from uuid import uuid4
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import advisory_snapshot, advisory_sources
+from src.advisory_sources import ActiveWarning
+from src.forecasts import advisories
+
+
+async def test_snapshot_maps_cap_and_bulletins(monkeypatch):
+    warning = ActiveWarning(
+        identifier="gms-1",
+        sent=None,
+        event="Heavy rain",
+        certainty="Likely",
+        severity="Moderate",
+        description="Flash flooding possible.",
+        instruction="Avoid flooded roads.",
+        onset=None,
+        effective=None,
+        expires=None,
+        parameters={"awareness_level": "3; orange; Severe", "GMS:product": "Watch"},
+    )
+
+    async def active(*_):
+        return [warning]
+
+    async def published(*_):
+        return [
+            SimpleNamespace(
+                id=uuid4(),
+                kind="marine",
+                revision=2,
+                values={
+                    "level": "Yellow",
+                    "likelihood": "Medium",
+                    "impact": "Minor",
+                    "impacts": "Choppy seas.",
+                    "response": "Use caution.",
+                },
+            ),
+            SimpleNamespace(kind="morning", revision=1, values={}),
+        ]
+
+    monkeypatch.setattr(advisory_sources, "active_warnings", active)
+    monkeypatch.setattr(advisories.published_products, "list_current", published)
+    session = SimpleNamespace(in_transaction=lambda: False)
+    data = json.loads(await advisories.snapshot(session, session))  # type: ignore[arg-type]
+    assert data["complete"] is True
+    assert [item["colour"] for item in data["items"]] == ["orange", "yellow"]
+    cap, bulletin = data["items"]
+    assert cap | {"validFrom": ""} == cap | {
+        "title": "Heavy rain",
+        "product": "Watch",
+        "likelihood": "Medium",
+        "impact": "Significant",
+        "reference": "CAP gms-1",
+    }
+    assert bulletin["reference"] == "GMS Marine bulletin r2"
+
+
+async def test_snapshot_keeps_all_clear_out_of_the_advisory_limit(monkeypatch):
+    def bulletin(kind, notice):
+        return SimpleNamespace(
+            id=uuid4(),
+            kind=kind,
+            revision=1,
+            values={"level": "Green", "notice": notice, "likelihood": "Low"},
+        )
+
+    kinds = list(advisories.BULLETIN_TITLES)
+    in_force = [
+        bulletin(kind, "Advisory") for kind in kinds[: advisory_snapshot.ITEM_LIMIT]
+    ]
+    cleared = bulletin(kinds[advisory_snapshot.ITEM_LIMIT], " All clear ")
+
+    async def active(*_):
+        return []
+
+    async def published(*_):
+        return [cleared, *in_force]
+
+    monkeypatch.setattr(advisory_sources, "active_warnings", active)
+    monkeypatch.setattr(advisories.published_products, "list_current", published)
+    session = cast("AsyncSession", SimpleNamespace(in_transaction=lambda: False))
+    data = json.loads(await advisories.snapshot(session, session))
+    items = data["items"]
+    assert len(items) == advisory_snapshot.ITEM_LIMIT + 1
+    assert [item["noticeType"] for item in items[: advisory_snapshot.ITEM_LIMIT]] == [
+        "Advisory"
+    ] * advisory_snapshot.ITEM_LIMIT
+    assert items[-1]["noticeType"] == "All clear"
+    assert advisory_snapshot.is_all_clear(items[-1])
+
+
+async def test_snapshot_marks_missing_sources_incomplete():
+    data = json.loads(await advisories.snapshot(None, None))
+    assert data == data | {"complete": False, "items": []}

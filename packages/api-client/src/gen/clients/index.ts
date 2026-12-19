@@ -387,6 +387,7 @@ export { commerceOrgUpdateProduct } from "./commerceOrgUpdateProduct.js";
 export { commerceOrgVoidSale } from "./commerceOrgVoidSale.js";
 export { contactSendContactMessage } from "./contactSendContactMessage.js";
 export { contactSendDataRequest } from "./contactSendDataRequest.js";
+export { contactSendMyDataRequest } from "./contactSendMyDataRequest.js";
 export { contactSendSiteContactMessage } from "./contactSendSiteContactMessage.js";
 export { contactsEraseOrgContact } from "./contactsEraseOrgContact.js";
 export { contactsGetOrgContact } from "./contactsGetOrgContact.js";

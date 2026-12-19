@@ -19,6 +19,17 @@ export const env = createEnv({
       (value) => value || undefined,
       z.coerce.number().int().min(1).max(5).default(1)
     ),
+    // Barrels account sign-in for the data request form only (ADR-0017, registry key
+    // `weather`). Host-only session cookie; unset secret: the sign-in step answers 503.
+    AUTH_APP_URL: z.string().url().optional().default("http://localhost:3000"),
+    WEATHER_SESSION_COOKIE_NAME: z
+      .string()
+      .optional()
+      .default("weather_session"),
+    WEATHER_SSO_CLIENT_SECRET: z.preprocess(
+      (value) => value || undefined,
+      z.string().optional()
+    ),
     // Base URL for the public CAP warning endpoints (/api/cap/*). These are
     // unauthenticated, so this is independent of the auth delegation above.
     CAP_API_URL: z.string().url().optional().default("http://localhost:8000"),
@@ -57,6 +68,9 @@ export const env = createEnv({
     TRUSTED_WEB_SECRET: process.env.TRUSTED_WEB_SECRET,
     VISITOR_IP_PROXY_HOPS: process.env.VISITOR_IP_PROXY_HOPS,
     CAP_API_URL: process.env.CAP_API_URL,
+    AUTH_APP_URL: process.env.AUTH_APP_URL,
+    WEATHER_SESSION_COOKIE_NAME: process.env.WEATHER_SESSION_COOKIE_NAME,
+    WEATHER_SSO_CLIENT_SECRET: process.env.WEATHER_SSO_CLIENT_SECRET,
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: readPublicEnv(
       "NEXT_PUBLIC_TURNSTILE_SITE_KEY"
     ),

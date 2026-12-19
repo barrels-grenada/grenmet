@@ -1969,6 +1969,9 @@ importers:
       '@barrelsgd/api-client':
         specifier: workspace:*
         version: link:../../../packages/api-client
+      '@barrelsgd/auth':
+        specifier: workspace:*
+        version: link:../../../packages/auth
       '@barrelsgd/gms':
         specifier: workspace:*
         version: link:../../../packages/gms

@@ -7,17 +7,10 @@ import type { DataFormat } from "./DataFormat.js";
 import type { DataParameter } from "./DataParameter.js";
 import type { IntendedUse } from "./IntendedUse.js";
 
+/**
+ * @description Deprecated anonymous request (`POST /contact/data-requests`).
+ */
 export type DataRequestCreate = {
-  /**
-   * @minLength 2
-   * @maxLength 120
-   */
-  name: string;
-  /**
-   * Format: `email`
-   * @maxLength 254
-   */
-  email: string;
   /**
    * @minLength 1
    * @maxLength 200
@@ -45,6 +38,16 @@ export type DataRequestCreate = {
   data_format: DataFormat;
   intended_use: IntendedUse;
   consent: boolean;
+  /**
+   * @minLength 2
+   * @maxLength 120
+   */
+  name: string;
+  /**
+   * Format: `email`
+   * @maxLength 254
+   */
+  email: string;
   website?: string | null;
   turnstile_token?: string | null;
 };

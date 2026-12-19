@@ -21,7 +21,7 @@ export default async function Home() {
   }
 
   return (
-    <Shell email={session.email} title="Your organisations">
+    <Shell email={session.email} name={session.name} title="Your organisations">
       <Organisations memberships={memberships === null ? null : active} />
     </Shell>
   );

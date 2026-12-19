@@ -13,6 +13,7 @@ Every admin dashboard is built from this kit:
 - Bookings Studio;
 - the Events organiser area;
 - HR;
+- Ops (`apps/web/ops`), except its wall screen (`?wall=1`), which has no chrome on purpose;
 - Shop Keeper and Salesbus;
 - the clinic product;
 - the GMS portal (`gaa-admin`);

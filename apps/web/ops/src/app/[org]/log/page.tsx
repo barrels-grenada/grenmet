@@ -85,6 +85,8 @@ export default async function LogPage({
   return (
     <Shell
       email={session.email}
+      name={session.name}
+      org={org}
       title={
         result.kind === "ok" ? `${result.organisationName}, ops log` : "Ops log"
       }

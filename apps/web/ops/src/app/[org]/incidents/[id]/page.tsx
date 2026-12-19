@@ -46,7 +46,12 @@ export default async function IncidentPage({
 
   if (result.kind !== "ok") {
     return (
-      <Shell email={session.email} title="Incident">
+      <Shell
+        email={session.email}
+        name={session.name}
+        org={org}
+        title="Incident"
+      >
         <p role="alert">
           {result.kind === "no-access"
             ? "Incidents are not switched on for this organisation, or your role does not include them."
@@ -61,6 +66,8 @@ export default async function IncidentPage({
   return (
     <Shell
       email={session.email}
+      name={session.name}
+      org={org}
       title={`${result.organisationName}, ${incident.reference}`}
     >
       <a

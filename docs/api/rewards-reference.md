@@ -1,5 +1,9 @@
 # Rewards reference
 
+**Status:** Active reference  
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-19
+
 Detail moved word for word from `apps/api/fastapi/src/rewards/AGENTS.md` (the invariants stay there).
 
 - **Earn sources (`sources.py`):** the catalogue of qualifying source types (`events.admission`, `bookings.completed`, `billing.invoice_paid`, `payments.succeeded`, `rewards.venue_check_in`). `ProgramCreate.qualifying_source_type` (default `events.admission`) must be in it (422 otherwise). `service.record_qualifying_action(session, source_type, source_id, organisation_id, user_id)` is the one entry point: it rejects unknown sources, credits every active programme of the organisation with that source through `earn_for_source` (idempotent per programme and source, velocity flag applies) and returns the new entries. Events calls it from `rewards_hook`. Other products call `emit_qualifying_action` in their own transaction; the outbox handler in `outbox_handlers.py` calls this function.

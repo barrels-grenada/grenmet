@@ -56,6 +56,8 @@ The token and key are the owner's; never commit them or put them in an env file.
 | hr | `pnpm -C apps/web/hr dev` (no root script) | 3016 | Yes | Scaffold, not deployed |
 | account | `pnpm dev:web:account` | 3018 | Yes (every page) | Profile and profile photo (ADR-0057) |
 | commit | `pnpm dev:web:commit` | 3019 | No | Static engineering blog |
+| ops | `pnpm --filter @barrelsgd/web-ops dev` (no root script) | 3044 | Yes | Operations Center; not deployed |
+| games | `pnpm --filter @barrelsgd/web-games dev` (no root script) | 3045 | No | Static export; Barrels Bingo |
 
 The phone apps in `apps/pwa` (printix, shopkeeper, salesbus, janitor) and the static
 `apps/web/barrels` homepage have their own commands; see each folder's `AGENTS.md`.

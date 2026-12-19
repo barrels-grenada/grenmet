@@ -151,22 +151,55 @@ test("every `pnpm dev:web:<app>` an instruction file or the README names exists"
   );
 });
 
+// The static hub has no dev server, so the development guide names it in prose.
+const NO_DEV_ROW = new Set(["barrels"]);
+
+/** Tracked app directories, so a stray local folder never fails the test. */
+function trackedApps(path) {
+  const names = trackedFiles(`${path}/*/package.json`, `${path}/*/AGENTS.md`).map(
+    (file) => file.slice(path.length + 1).split("/")[0]
+  );
+  return [...new Set(names)].sort();
+}
+
+/** The names listed directly under `parent/` in the README layout tree. */
+function treeChildren(readme, parent) {
+  const lines = readme.split("\n");
+  const at = lines.findIndex((line) => line.includes(`── ${parent}/`));
+  if (at === -1) return new Set();
+  const depth = lines[at].indexOf("──");
+  const names = new Set();
+  for (const line of lines.slice(at + 1)) {
+    const position = line.indexOf("──");
+    if (position === -1 || position <= depth) break;
+    const name = line.slice(position + 3).match(/^([\w-]+)\//u)?.[1];
+    if (name !== undefined && position === depth + 4) names.add(name);
+  }
+  return names;
+}
+
 test("the app tables list every app under apps/web and apps/pwa", () => {
-  const directories = (path) =>
-    readdirSync(join(repoRoot, path), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name);
   const readme = read("README.md");
   const overview = read("docs/technical-overview.md");
+  const development = read("docs/web/development.md");
+  const row = (text, cell) =>
+    text.split("\n").some((line) => line.startsWith(`| ${cell} |`));
+  const webApps = trackedApps("apps/web");
+  const pwaApps = trackedApps("apps/pwa");
+  assert.ok(webApps.length > 10 && pwaApps.length > 2, "app discovery broke");
   const missing = [];
-  for (const app of directories("apps/web")) {
-    if (!readme.includes(`── ${app}/`))
+  const webTree = treeChildren(readme, "web");
+  const pwaTree = treeChildren(readme, "pwa");
+  for (const app of webApps) {
+    if (!webTree.has(app))
       missing.push(`README.md layout tree: apps/web/${app}`);
-    if (!overview.includes(`| \`${app}\` |`))
+    if (!row(overview, `\`${app}\``))
       missing.push(`docs/technical-overview.md app table: ${app}`);
+    if (!(NO_DEV_ROW.has(app) || row(development, app)))
+      missing.push(`docs/web/development.md app table: ${app}`);
   }
-  for (const app of directories("apps/pwa")) {
-    if (!readme.includes(`── ${app}/`))
+  for (const app of pwaApps) {
+    if (!pwaTree.has(app))
       missing.push(`README.md layout tree: apps/pwa/${app}`);
   }
   assert.deepEqual(missing, [], "an app is missing from an app table");

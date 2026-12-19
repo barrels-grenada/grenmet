@@ -7,7 +7,8 @@ never ``is_superuser``. Any other field it declares in
 the consent screen at auth.barrels.gd.
 
 The consent is stored on the open ``AppConnection``: ``consent_fields`` is the list
-the screen showed (which is also its version) and ``consented_at`` when. Each
+the screen showed, as its version (the app's ``profile_fields_revision``, which
+only moves forward, and the list), and ``consented_at`` when. Each
 ticked field gets an ``AppFieldGrant`` row. The person is asked again when the
 app's declared list changes and after Leave (a new connection starts empty). Only
 the person's own account session can give consent: the handoff carries the
@@ -20,6 +21,7 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.app_connections import open_connection
@@ -61,8 +63,14 @@ def shown_fields(app: AppDefinition) -> list[str]:
 
 
 def version(app: AppDefinition) -> str | None:
-    """The list the screen shows, as stored on the connection. None: nothing asked."""
-    return ",".join(shown_fields(app)) if asks(app) else None
+    """The registry revision and the list the screen shows, as stored on the
+    connection (``"2:name,email,photo"``). None: nothing asked.
+
+    The revision only moves forward, so a list that returns to an earlier shape
+    is still a new version and asks again."""
+    if not asks(app):
+        return None
+    return f"{app.profile_fields_revision}:{','.join(shown_fields(app))}"
 
 
 def consent_required_error(app: AppDefinition) -> AppException:
@@ -156,9 +164,20 @@ async def record(
             grant.withdrawn_at = now
     for field_name in granted:
         if field_name not in before:
-            session.add(
-                AppFieldGrant(
-                    connection_id=connection.id, field=field_name, granted_at=now
+            # A concurrent answer may have granted it already: the partial unique
+            # index keeps one open row, and the second insert does nothing.
+            await session.execute(
+                pg_insert(AppFieldGrant)
+                .values(
+                    id=uuid.uuid4(),
+                    connection_id=connection.id,
+                    field=field_name,
+                    granted_at=now,
+                    withdrawn_at=None,
+                )
+                .on_conflict_do_nothing(
+                    index_elements=[AppFieldGrant.connection_id, AppFieldGrant.field],
+                    index_where=AppFieldGrant.withdrawn_at.is_(None),
                 )
             )
     await _audit(session, user, app, connection.id, previous, before, granted)
@@ -203,12 +222,17 @@ async def granted_fields(
     connection = await _open_connection(session, user_id, app.key)
     if connection is None:
         return [], None, asks(app)
+    if asks(app) and connection.consent_fields != version(app):
+        # Grants count only under the exact version the person answered: after
+        # any change to the declared list the app reads nothing extra until the
+        # person answers again (a removed and re-added field never comes back).
+        return [], connection.consented_at, True
     rows = await _granted(session, connection.id)
     fields = {row.field for row in rows} & set(app.profile_fields)
     return (
         [f for f in PROFILE_FIELD_MENU if f in fields],
         connection.consented_at,
-        asks(app) and connection.consent_fields != version(app),
+        False,
     )
 
 

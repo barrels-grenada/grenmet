@@ -430,9 +430,10 @@ class AppConnection(Base):
     removed_at: Mapped[datetime | None] = mapped_column(nullable=True)
     source: Mapped[str] = mapped_column(String(20))
     #: What the consent screen showed when the person last agreed (ADR-0072 decision
-    #: 2, #2541): the field list, comma-separated, which is also its version. Null
-    #: until the person has agreed on this connection; a list that no longer matches
-    #: the app's declared fields asks again.
+    #: 2, #2541): the version, the registry revision and the field list
+    #: (``"1:name,email,photo"``). Null until the person has agreed on this
+    #: connection; any other current version asks again, and grants count only
+    #: under the version they were given with.
     consent_fields: Mapped[str | None] = mapped_column(String(200), nullable=True)
     consented_at: Mapped[datetime | None] = mapped_column(nullable=True)
 

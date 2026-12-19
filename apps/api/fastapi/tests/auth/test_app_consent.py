@@ -50,14 +50,18 @@ async def seeded(monkeypatch, db_async):
     monkeypatch.setattr(app_service, "send_email", lambda **_: None)
 
 
-def _declare(monkeypatch, **fields: tuple[str, ...]) -> None:
-    """Make the registry declare these fields for these apps (keys use ``_``)."""
+def _declare(monkeypatch, revision: int = 1, **fields: tuple[str, ...]) -> None:
+    """Make the registry declare these fields, at this revision, for these apps."""
     original = apps._apps
 
     def patched() -> dict[str, AppDefinition]:
         registry = original()
         for key, declared in fields.items():
-            registry[key] = replace(registry[key], profile_fields=declared)
+            registry[key] = replace(
+                registry[key],
+                profile_fields=declared,
+                profile_fields_revision=revision,
+            )
         return registry
 
     monkeypatch.setattr(apps, "_apps", patched)
@@ -112,8 +116,29 @@ def test_the_registry_offers_only_the_fixed_menu():
         *app_consent.DEFAULT_FIELDS,
         *PROFILE_FIELD_MENU,
     )
+    with pytest.raises(ValueError, match="revision"):
+        replace(events, profile_fields_revision=0)
     # Every real app keeps the default: nothing beyond id, name and email yet.
     assert all(not app.profile_fields for app in apps.all_apps())
+
+
+#: Every declared list each app has had, oldest first, as (revision, fields). To
+#: change an app's ``profile_fields``, raise its ``profile_fields_revision`` by one
+#: and append the new pair here; never edit or remove an entry, so a list that
+#: returns to an earlier shape still gets a new consent version (#2541).
+FIELD_HISTORY: dict[str, list[tuple[int, tuple[str, ...]]]] = {}
+
+
+def test_declared_field_lists_only_move_forward():
+    for app in apps.all_apps():
+        history = FIELD_HISTORY.get(app.key, [])
+        if not history:
+            assert not app.profile_fields, f"{app.key}: add it to FIELD_HISTORY"
+            assert app.profile_fields_revision == 1, app.key
+            continue
+        assert history[-1] == (app.profile_fields_revision, app.profile_fields)
+        revisions = [revision for revision, _ in history]
+        assert revisions == list(range(1, len(history) + 1)), app.key
 
 
 @pytest.mark.asyncio
@@ -130,7 +155,7 @@ async def test_first_use_asks_and_second_use_does_not(
     status = (await _status(async_client, secret)).json()
     assert status["consent_required"] is True
     assert status["fields"] == ["name", "email", "photo"]
-    assert status["version"] == "name,email,photo"
+    assert status["version"] == "1:name,email,photo"
     assert status["granted_fields"] == []
 
     await _sign_in(async_client, secret, consent=(["photo"], status["version"]))
@@ -149,7 +174,7 @@ async def test_first_use_asks_and_second_use_does_not(
         )
     )
     assert connection is not None
-    assert connection.consent_fields == "name,email,photo"
+    assert connection.consent_fields == "1:name,email,photo"
     audit = await db_async.scalar(
         select(AuditEntry).where(
             AuditEntry.action == "app_consent",
@@ -173,7 +198,7 @@ async def test_a_bookings_sign_in_without_photo_consent_returns_no_photo(
     db_async.add(user)
     await db_async.commit()
 
-    version = "name,email,photo,phone"
+    version = "1:name,email,photo,phone"
     body = await _sign_in(
         async_client, secret, base=BOOKINGS, consent=(["phone"], version)
     )
@@ -207,18 +232,20 @@ async def test_a_changed_field_list_asks_again(
     _ = seeded
     _declare(monkeypatch, events=("photo",))
     secret = await _account_session(db_async)
-    await _sign_in(async_client, secret, consent=(["photo"], "name,email,photo"))
+    await _sign_in(async_client, secret, consent=(["photo"], "1:name,email,photo"))
     assert (await _start(async_client, secret, _state())).status_code == 200
 
-    _declare(monkeypatch, events=("photo", "phone"))
+    _declare(monkeypatch, revision=2, events=("photo", "phone"))
     again = await _start(async_client, secret, _state())
     assert _asks(again), again.text
     # A screen showing the old list is not consent to the new one.
     stale = await _start(
-        async_client, secret, _state(), consent=(["photo"], "name,email,photo")
+        async_client, secret, _state(), consent=(["photo"], "1:name,email,photo")
     )
     assert _asks(stale), stale.text
-    await _sign_in(async_client, secret, consent=(["photo"], "name,email,photo,phone"))
+    await _sign_in(
+        async_client, secret, consent=(["photo"], "2:name,email,photo,phone")
+    )
     assert (await _start(async_client, secret, _state())).status_code == 200
 
 
@@ -230,7 +257,7 @@ async def test_an_undeclared_field_cannot_be_granted(
     _declare(monkeypatch, events=("photo",))
     secret = await _account_session(db_async)
     response = await _start(
-        async_client, secret, _state(), consent=(["phone"], "name,email,photo")
+        async_client, secret, _state(), consent=(["phone"], "1:name,email,photo")
     )
     assert response.status_code == 400, response.text
     half = await async_client.post(
@@ -245,7 +272,7 @@ async def test_leave_then_reuse_asks_again(async_client, db_async, seeded, monke
     _ = seeded
     _declare(monkeypatch, events=("photo",))
     secret = await _account_session(db_async)
-    await _sign_in(async_client, secret, consent=(["photo"], "name,email,photo"))
+    await _sign_in(async_client, secret, consent=(["photo"], "1:name,email,photo"))
 
     left = await async_client.post(
         f"{ACCOUNT_APPS}/events/leave", json={"session_token": secret}
@@ -270,7 +297,7 @@ async def test_account_deletion_withdraws_every_grant(
     _ = seeded
     _declare(monkeypatch, events=("photo",))
     secret = await _account_session(db_async)
-    await _sign_in(async_client, secret, consent=(["photo"], "name,email,photo"))
+    await _sign_in(async_client, secret, consent=(["photo"], "1:name,email,photo"))
     user = await _user(db_async)
     await service.delete_user(session=db_async, user=user)
     open_grants = await db_async.scalar(
@@ -287,7 +314,7 @@ async def test_consent_is_private_to_each_person(
     _declare(monkeypatch, events=("photo",))
     alice = await _account_session(db_async, email="alice@example.com")
     bob = await _account_session(db_async, email="bob@example.com")
-    await _sign_in(async_client, alice, consent=(["photo"], "name,email,photo"))
+    await _sign_in(async_client, alice, consent=(["photo"], "1:name,email,photo"))
 
     bobs = (await _status(async_client, bob)).json()
     assert bobs["consent_required"] is True
@@ -305,7 +332,9 @@ async def test_consent_status_needs_the_account_session(
     assert (await _status(async_client, "not-a-session")).status_code == 401
     # An app's own session is not the account session.
     secret = await _account_session(db_async)
-    body = await _sign_in(async_client, secret, consent=(["photo"], "name,email,photo"))
+    body = await _sign_in(
+        async_client, secret, consent=(["photo"], "1:name,email,photo")
+    )
     refused = await _status(async_client, body["session_token"])
     assert refused.status_code == 401
     assert (await _status(async_client, secret, "nope")).status_code == 404
@@ -375,3 +404,79 @@ async def test_staff_apps_keep_their_projection(async_client, db_async, seeded):
     status = (await _status(async_client, secret, "barrels-admin")).json()
     assert status["consent_required"] is False
     assert status["fields"] == []
+
+
+@pytest.mark.asyncio
+async def test_a_removed_then_re_added_field_asks_again(
+    async_client, db_async, seeded, monkeypatch
+):
+    _ = seeded
+    _declare(monkeypatch, events=("photo",))
+    secret = await _account_session(db_async)
+    user = await _user(db_async)
+    db_async.add(UserImage(user_id=user.id, object_key=f"users/{user.id}/p/abc"))
+    await db_async.commit()
+    body = await _sign_in(
+        async_client, secret, consent=(["photo"], "1:name,email,photo")
+    )
+    assert body["user"]["has_photo"] is True
+
+    # The app stops asking for the photo, then asks for it again. Nobody signed in
+    # in between, so the old grant is still open in the table.
+    _declare(monkeypatch, revision=2, events=())
+    _declare(monkeypatch, revision=3, events=("photo",))
+    again = await _start(async_client, secret, _state())
+    assert _asks(again), again.text
+    status = (await _status(async_client, secret)).json()
+    assert status["version"] == "3:name,email,photo"
+    assert status["consent_required"] is True
+    assert status["granted_fields"] == []
+    # The app's live session reads no photo until the person answers again.
+    refreshed = await async_client.post(
+        "/api/v1/auth/sessions/refresh", json={"session_token": body["session_token"]}
+    )
+    assert refreshed.status_code == 200, refreshed.text
+    assert refreshed.json()["user"]["has_photo"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_concurrent_answer_does_not_fail_on_the_open_grant(
+    db_async, seeded, monkeypatch
+):
+    """Two answers racing: the second still sees no grant, then inserts after the
+    first committed one. The partial unique index must not turn that into a 500."""
+    _ = seeded
+    _declare(monkeypatch, events=("photo",))
+    await _account_session(db_async)
+    user = await _user(db_async)
+    events = apps.get_app("events")
+    for _attempt in range(2):
+        await app_consent.record(
+            db_async,
+            user=user,
+            app=events,
+            fields=["photo"],
+            shown_version="1:name,email,photo",
+            source="sign_in",
+        )
+        await db_async.commit()
+
+    async def stale(*_args, **_kwargs):
+        return []
+
+    monkeypatch.setattr(app_consent, "_granted", stale)
+    await app_consent.record(
+        db_async,
+        user=user,
+        app=events,
+        fields=["photo"],
+        shown_version="1:name,email,photo",
+        source="sign_in",
+    )
+    await db_async.commit()
+    open_rows = (
+        await db_async.scalars(
+            select(AppFieldGrant).where(AppFieldGrant.withdrawn_at.is_(None))
+        )
+    ).all()
+    assert [row.field for row in open_rows] == ["photo"]

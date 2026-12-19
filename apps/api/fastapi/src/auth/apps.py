@@ -111,6 +111,11 @@ class AppDefinition:
     #: the ones the person granted. Empty: the app gets the default id, name and
     #: email, and nobody is asked.
     profile_fields: tuple[ProfileField, ...] = ()
+    #: Raised by one every time ``profile_fields`` changes, never lowered (#2541). It
+    #: is part of the consent version, so a field removed and later added back is
+    #: asked for again instead of reviving an old grant. ``tests/auth/
+    #: test_app_consent.py`` (``FIELD_HISTORY``) pins every list each app has had.
+    profile_fields_revision: int = 1
 
     def __post_init__(self) -> None:
         self._check_profile_fields()
@@ -147,6 +152,8 @@ class AppDefinition:
                 raise ValueError(f"Profile field {field_name!r} is not on the menu")
         if len(set(self.profile_fields)) != len(self.profile_fields):
             raise ValueError("A profile field is declared twice")
+        if self.profile_fields_revision < 1:
+            raise ValueError("profile_fields_revision starts at 1")
         if self.profile_fields and self.scope == "staff":
             raise ValueError("A staff app keeps its projection and asks for no fields")
 

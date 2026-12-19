@@ -27,6 +27,12 @@ export {
   analyticsOrgSetDashboardSwitchMutationOptions,
   useAnalyticsOrgSetDashboardSwitch,
 } from "./useAnalyticsOrgSetDashboardSwitch.js";
+export type { ApprovalsListPendingQueryKey } from "./useApprovalsListPending.js";
+export {
+  approvalsListPendingQueryKey,
+  approvalsListPendingQueryOptions,
+  useApprovalsListPending,
+} from "./useApprovalsListPending.js";
 export type { AuditGetHistoryQueryKey } from "./useAuditGetHistory.js";
 export {
   auditGetHistoryQueryKey,
@@ -1643,6 +1649,12 @@ export {
   capGetCatalogsQueryOptions,
   useCapGetCatalogs,
 } from "./useCapGetCatalogs.js";
+export type { CapGetChannelStatusQueryKey } from "./useCapGetChannelStatus.js";
+export {
+  capGetChannelStatusQueryKey,
+  capGetChannelStatusQueryOptions,
+  useCapGetChannelStatus,
+} from "./useCapGetChannelStatus.js";
 export type { CapGetEscalationQueryKey } from "./useCapGetEscalation.js";
 export {
   capGetEscalationQueryKey,
@@ -1733,6 +1745,12 @@ export {
   capGetStatisticsQueryOptions,
   useCapGetStatistics,
 } from "./useCapGetStatistics.js";
+export type { CapGmsProWarningsQueryKey } from "./useCapGmsProWarnings.js";
+export {
+  capGmsProWarningsQueryKey,
+  capGmsProWarningsQueryOptions,
+  useCapGmsProWarnings,
+} from "./useCapGmsProWarnings.js";
 export {
   capImportAlertMutationKey,
   capImportAlertMutationOptions,
@@ -2256,6 +2274,12 @@ export {
   eregisterGetWmoDeliveriesQueryOptions,
   useEregisterGetWmoDeliveries,
 } from "./useEregisterGetWmoDeliveries.js";
+export type { EregisterGmsProLatestMetarQueryKey } from "./useEregisterGmsProLatestMetar.js";
+export {
+  eregisterGmsProLatestMetarQueryKey,
+  eregisterGmsProLatestMetarQueryOptions,
+  useEregisterGmsProLatestMetar,
+} from "./useEregisterGmsProLatestMetar.js";
 export type { EregisterListAwcCrosscheckQueryKey } from "./useEregisterListAwcCrosscheck.js";
 export {
   eregisterListAwcCrosscheckQueryKey,

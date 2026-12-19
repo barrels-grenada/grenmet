@@ -65,3 +65,34 @@ async def test_wxproducts_session_without_database_is_unavailable(
     with pytest.raises(WxWeatherUnavailable) as raised:
         await _first_session(alert_source.weather_session())
     assert raised.value.status_code == 503
+
+
+@pytest.mark.parametrize("fail", [False, True])
+async def test_open_weather_session_closes_the_inner_session_on_exit(
+    monkeypatch: pytest.MonkeyPatch, fail: bool
+) -> None:
+    """Leaving the context closes the session generator now, not at garbage collection."""
+    closed: list[bool] = []
+
+    async def fake_get_session() -> AsyncGenerator[AsyncSession | None]:
+        try:
+            yield SESSION
+        finally:
+            closed.append(True)
+
+    monkeypatch.setattr(dependencies, "get_session", fake_get_session)
+    alert_sources._session = alert_source.weather_session
+
+    async def use() -> None:
+        async with alert_sources.open_weather_session() as session:
+            assert session is SESSION
+            assert closed == []
+            if fail:
+                raise RuntimeError("boom")
+
+    if fail:
+        with pytest.raises(RuntimeError):
+            await use()
+    else:
+        await use()
+    assert closed == [True]

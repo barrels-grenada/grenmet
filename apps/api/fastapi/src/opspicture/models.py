@@ -40,4 +40,10 @@ class PictureItem(Base):
     occurred_at: Mapped[datetime]
     valid_until: Mapped[datetime | None]
     active: Mapped[bool] = mapped_column(default=True)
+    #: Incident details (#4459): where it is, checklist progress, and the time
+    #: of the event they came from (the newest wins). Null for other sections.
+    location: Mapped[str | None] = mapped_column(String(200))
+    checks_done: Mapped[int | None]
+    checks_total: Mapped[int | None]
+    details_at: Mapped[datetime | None]
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)

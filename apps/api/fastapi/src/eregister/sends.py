@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.models import User
+from src.config import settings
 from src.eregister.exceptions import (
     ObservationNotFoundError,
     SendRefusedByPolicyError,
@@ -57,6 +58,8 @@ from .schemas import (
 )
 
 logger = logging.getLogger(__name__)
+NO_RECIPIENTS_MESSAGE = "No recipients configured"
+WIS2_NOT_CONFIGURED_MESSAGE = "WIS2 publication is not configured"
 
 # Accepted (by the observer or other register staff) is enough to leave the
 # building; the optional review never holds WIS2 or email back.
@@ -310,7 +313,7 @@ async def queue_email(
         raise SendRefusedByPolicyError(SENDING_OFF_MESSAGE)
     recipients = eregister_settings.recipients
     if not recipients:
-        raise AppException("No recipients configured", 409)
+        raise AppException(NO_RECIPIENTS_MESSAGE, 409)
     await _claim(session, observation_id, TARGET_EMAIL, resend=resend)
     subject, body = email_content(item, encode.synop_tac(item.workbook))
     outbox: list[OutboundEmail] = [
@@ -344,9 +347,23 @@ async def queue_email(
     return _to_read(log)
 
 
+def _unconfigured_by_design(detail: str) -> bool:
+    """A staging hand-off refused only for want of a WIS2 sink or recipients.
+
+    Staging has neither on purpose (nothing may reach WMO or real inboxes from
+    there), so the refusal is the designed answer and is recorded as policy
+    (#2788, #2790). Production and local keep it a fault: duty must hear that
+    production cannot send (#2789).
+    """
+    return settings.ENVIRONMENT == "staging" and detail in {
+        NO_RECIPIENTS_MESSAGE,
+        WIS2_NOT_CONFIGURED_MESSAGE,
+    }
+
+
 def wis2_unavailable_reason(item: SendableObservation) -> str | None:
     if wis2box_settings.sink is None:
-        return "WIS2 publication is not configured"
+        return WIS2_NOT_CONFIGURED_MESSAGE
     local = wis2box_settings.WIS2BOX_WIGOS_ID.rsplit("-", 1)[-1]
     for station in (item.station_id, item.workbook.station_id):
         if station != local:
@@ -851,6 +868,7 @@ async def dispatch_after_acceptance(
                         detail,
                         actor_id,
                         by_policy=detail == missing_hours.AGE_REFUSAL
+                        or _unconfigured_by_design(detail)
                         or isinstance(
                             exc, (gate.PublishGateError, SendRefusedByPolicyError)
                         ),
@@ -877,7 +895,8 @@ async def _record_refused(
     source, another station, a replaced observation): the failed-send duty alert
     skips those, and so does the daily send monitoring, through the
     ``refused_by_policy`` column (its database role cannot read ``detail``). A missing configuration is not marked, so duty
-    still hears about it (#2789).
+    still hears about it (#2789), except on staging, which has no sink or
+    recipients by design (#2788, #2790).
     """
     session.add(
         ERegisterSend(

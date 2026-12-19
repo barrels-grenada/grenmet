@@ -52,12 +52,12 @@ beforeEach(() => {
 });
 
 describe("startBusinessAction", () => {
-  it("creates the business with the typed values and opens its agenda", async () => {
+  it("creates the business with the typed values and opens its Today page", async () => {
     vi.mocked(createMyBusiness).mockResolvedValue(RECEIPT);
 
     await expect(startBusinessAction(IDLE, form())).rejects.toHaveProperty(
       "message",
-      "NEXT_REDIRECT /studio/glow-nail-studio/agenda"
+      "NEXT_REDIRECT /studio/glow-nail-studio"
     );
     expect(createMyBusiness).toHaveBeenCalledWith("tok", KEY, {
       name: "Glow Nail Studio",

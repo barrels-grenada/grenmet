@@ -4,13 +4,13 @@ from typing import Annotated
 from fastapi import APIRouter, Path
 
 from src.cap import profiles
-from src.cap.profile_schemas import (
+from src.cap.schemas import CapAlertPublic
+from src.dependencies import CurrentUser, SessionDep
+from src.hazard_library.schemas import (
     CapProfileDraftRequest,
     CapProfilePublic,
     CapProfileSave,
 )
-from src.cap.schemas import CapAlertPublic
-from src.dependencies import CurrentUser, SessionDep
 from src.openapi_responses import AUTHENTICATED, NOT_FOUND
 
 router = APIRouter(prefix="/hazard-profiles", tags=["cap"])

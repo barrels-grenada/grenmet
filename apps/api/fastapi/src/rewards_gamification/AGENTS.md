@@ -4,6 +4,6 @@
 
 Files: `service.py` (was `rewards/gamification.py`), `router.py`, `schemas.py`, `models.py`, `exceptions.py`, `qr.py` (pure venue QR), `seed.py` (sample parish content), `rewards_source.py` (installs the venue check-in summary reader through the manifest's `registrations`), manifest `register.py` (mount `rewards_gamification.gamification`, schema `rewards`). It mounts before `rewards.rewards` so the OpenAPI path order is unchanged. URLs (`/rewards/...`), tag `rewards`, table names (schema `rewards`, migration `rewardsgame20261020`) and permission keys (declared in `src/rewards/register.py`) are unchanged.
 
-Rules, tables, check-in and QR behaviour: see the "Earn sources, gamification and organisation views" section of `src/rewards/AGENTS.md`. `rewards_social` reads the check-in tables through this module.
+Rules, tables, check-in and QR behaviour: see the "Earn sources, gamification and organisation views" section of `docs/api/rewards-reference.md`. `rewards_social` reads the check-in tables through this module.
 
 Tests: `tests/rewards_gamification/test_gamification.py` and `test_gamification_migration.py`.

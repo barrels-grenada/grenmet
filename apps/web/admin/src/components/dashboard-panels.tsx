@@ -92,7 +92,7 @@ export function DecisionsPanel({
       </PageSection>
     );
   }
-  const { failed, items, total } = section.value;
+  const { exact, failed, items, total } = section.value;
   return (
     <PageSection
       description={total > 0 ? "Oldest first" : undefined}
@@ -110,8 +110,8 @@ export function DecisionsPanel({
       </ul>
       {total > items.length ? (
         <p className="text-muted-foreground pt-2 text-xs">
-          Showing {items.length} of {total} waiting. The rest are in their own
-          queues.
+          Showing {items.length} of {exact ? "" : "up to "}
+          {total} waiting. The rest are in their own queues.
         </p>
       ) : null}
       {failed > 0 ? (

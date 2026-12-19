@@ -105,7 +105,7 @@ export function flaggedListingDecisions(
       ? "sender name flagged"
       : "owner has left";
     return {
-      id: `listing-flagged-${row.organisation_id}`,
+      id: `listing-${row.organisation_id}`,
       kind: "Bookings listing",
       title: row.display_name,
       detail: `${why}, ${asked(since, now)}`,
@@ -115,11 +115,19 @@ export function flaggedListingDecisions(
   });
 }
 
-/** One list, oldest first. Items without a time follow the dated ones, in the order given. */
+/**
+ * One list, oldest first, one row per id (a business both waiting and flagged
+ * shows once). Items without a time follow the dated ones, in the order given.
+ */
 export function mergeDecisions(
   lists: readonly (readonly Decision[])[]
 ): Decision[] {
-  const all = lists.flat();
+  const seen = new Set<string>();
+  const all = lists.flat().filter((decision) => {
+    if (seen.has(decision.id)) return false;
+    seen.add(decision.id);
+    return true;
+  });
   const dated = all
     .filter((decision) => decision.since !== null)
     .sort(

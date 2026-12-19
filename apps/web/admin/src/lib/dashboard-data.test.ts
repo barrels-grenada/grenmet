@@ -136,6 +136,25 @@ describe("loadDashboard", () => {
     }
   });
 
+  it("counts a business that is both waiting and flagged once", async () => {
+    const both = {
+      organisation_id: "org-x",
+      display_name: "Both Ltd",
+      sender_name_flagged_at: "2026-12-18T09:00:00Z",
+    };
+    reads.listings.mockResolvedValue(page([both], 1));
+    const { decisions } = await loadDashboard(
+      holder("bookings.listing.approve"),
+      NOW
+    );
+    expect(decisions.kind).toBe("ready");
+    if (decisions.kind === "ready") {
+      expect(decisions.value.items).toHaveLength(1);
+      expect(decisions.value.total).toBe(1);
+      expect(decisions.value.exact).toBe(false);
+    }
+  });
+
   it("keeps the queues that answered when one fails, and reports the failure", async () => {
     reads.listings.mockRejectedValueOnce(new Error("boom"));
     const { decisions } = await loadDashboard(superuser, NOW);

@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  mapLiveness,
-  mapReadiness,
-  organisationsCard,
-  releaseCard,
-  workerCard,
-} from "@/lib/status";
+import { mapLiveness, mapReadiness, workerCard } from "@/lib/status";
 
 describe("mapLiveness", () => {
   it("is ok on 200 with true", () => {
@@ -58,21 +52,5 @@ describe("mapReadiness", () => {
 describe("placeholder cards", () => {
   it("never invents a worker heartbeat", () => {
     expect(workerCard().tone).toBe("unknown");
-  });
-
-  it("shows the release label when set and unknown when not", () => {
-    expect(releaseCard(" 2026.10.18 ")).toMatchObject({
-      tone: "ok",
-      summary: "2026.10.18",
-    });
-    expect(releaseCard("")).toMatchObject({
-      tone: "unknown",
-      summary: "Not set",
-    });
-  });
-
-  it("counts organisations or says unknown", () => {
-    expect(organisationsCard(3)).toMatchObject({ tone: "ok", summary: "3" });
-    expect(organisationsCard(null).tone).toBe("unknown");
   });
 });

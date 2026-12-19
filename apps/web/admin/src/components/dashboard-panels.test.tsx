@@ -17,7 +17,7 @@ const decision = {
 };
 
 const RE_1 = /Organiser verification · asked 3 days ago/u;
-const RE_2 = /Showing 1 of 12 waiting/u;
+const RE_2 = /Showing 1 of up to 12 waiting/u;
 const RE_3 = /may be missing/u;
 const RE_4 = /could not be read/u;
 
@@ -67,7 +67,7 @@ describe("DecisionsPanel", () => {
       <DecisionsPanel
         section={{
           kind: "ready",
-          value: { failed: 0, total: 1, items: [decision] },
+          value: { exact: true, failed: 0, total: 1, items: [decision] },
         }}
       />
     );
@@ -83,7 +83,10 @@ describe("DecisionsPanel", () => {
   it("says nothing is waiting instead of hiding the section", () => {
     render(
       <DecisionsPanel
-        section={{ kind: "ready", value: { failed: 0, total: 0, items: [] } }}
+        section={{
+          kind: "ready",
+          value: { exact: true, failed: 0, total: 0, items: [] },
+        }}
       />
     );
     expect(
@@ -96,7 +99,7 @@ describe("DecisionsPanel", () => {
       <DecisionsPanel
         section={{
           kind: "ready",
-          value: { failed: 0, total: 12, items: [decision] },
+          value: { exact: false, failed: 0, total: 12, items: [decision] },
         }}
       />
     );
@@ -106,7 +109,10 @@ describe("DecisionsPanel", () => {
   it("warns that the list may be incomplete when one queue failed", () => {
     render(
       <DecisionsPanel
-        section={{ kind: "ready", value: { failed: 1, total: 0, items: [] } }}
+        section={{
+          kind: "ready",
+          value: { exact: true, failed: 1, total: 0, items: [] },
+        }}
       />
     );
     expect(screen.getByRole("alert")).toHaveTextContent(RE_3);

@@ -42,10 +42,15 @@ const AUDIT_LIMIT = 10;
 export const DECISIONS_SHOWN = 8;
 
 export interface DecisionsData {
+  /**
+   * How many are waiting in all, which can exceed what is listed. The queues
+   * are counted separately, so a business in two of them beyond the first page
+   * is counted twice: `exact` is false then and the page says "up to".
+   */
+  exact: boolean;
   /** Sources that could not be read (their rows are missing from the list). */
   failed: number;
   items: Decision[];
-  /** How many are waiting in all, which can exceed what is listed. */
   total: number;
 }
 
@@ -144,15 +149,18 @@ async function loadDecisions(
   const read = results.flatMap((result) => (result.ok ? [result.value] : []));
   const failed = results.length - read.length;
   if (read.length === 0) return { kind: "unavailable" };
+  const fetched = read.flatMap((part) => part.items);
+  const merged = mergeDecisions(read.map((part) => part.items));
+  // Rows seen in two queues are one decision: take the repeats off the total.
+  const repeats = fetched.length - merged.length;
+  const hasListings = sources.length > 1;
   return {
     kind: "ready",
     value: {
       failed,
-      total: read.reduce((sum, part) => sum + part.total, 0),
-      items: mergeDecisions(read.map((part) => part.items)).slice(
-        0,
-        DECISIONS_SHOWN
-      ),
+      exact: !hasListings,
+      total: read.reduce((sum, part) => sum + part.total, 0) - repeats,
+      items: merged.slice(0, DECISIONS_SHOWN),
     },
   };
 }

@@ -45,7 +45,10 @@ describe("overview page", () => {
           },
         ],
       },
-      decisions: { kind: "ready", value: { failed: 0, total: 0, items: [] } },
+      decisions: {
+        kind: "ready",
+        value: { exact: true, failed: 0, total: 0, items: [] },
+      },
       audit: { kind: "ready", value: [] },
       billing: {
         kind: "ready",

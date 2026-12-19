@@ -209,5 +209,7 @@ class RequisitionLine(Base):
     approved_quantity: Mapped[int | None]
     delivered_quantity: Mapped[int] = mapped_column(default=0)
 
-    requisition: Mapped[Requisition] = relationship(back_populates="lines")
+    requisition: Mapped[Requisition] = relationship(
+        back_populates="lines", lazy="raise"
+    )
     item: Mapped[StoreItem] = relationship(lazy="joined")

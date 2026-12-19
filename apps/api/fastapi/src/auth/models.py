@@ -185,13 +185,16 @@ class User(Base):
 
     # Relationships
     user_image: Mapped[UserImage | None] = relationship(
-        back_populates="user", uselist=False, cascade="all, delete-orphan"
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
+        lazy="selectin",
     )
     roles: Mapped[list[Role]] = relationship(
-        back_populates="users", secondary="user_role"
+        back_populates="users", secondary="user_role", lazy="selectin"
     )
     sessions: Mapped[list[Session]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
+        back_populates="user", cascade="all, delete-orphan", lazy="raise"
     )
 
     @property
@@ -224,7 +227,7 @@ class UserImage(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("user.id", ondelete="CASCADE"), unique=True
     )
-    user: Mapped[User] = relationship(back_populates="user_image")
+    user: Mapped[User] = relationship(back_populates="user_image", lazy="raise")
 
 
 # Role model
@@ -243,10 +246,10 @@ class Role(Base):
     updated_at: Mapped[datetime] = mapped_column(default=utc_now)
 
     users: Mapped[list[User]] = relationship(
-        back_populates="roles", secondary="user_role"
+        back_populates="roles", secondary="user_role", lazy="raise"
     )
     permissions: Mapped[list[Permission]] = relationship(
-        back_populates="roles", secondary="role_permission"
+        back_populates="roles", secondary="role_permission", lazy="selectin"
     )
 
 
@@ -272,7 +275,7 @@ class Permission(Base):
     updated_at: Mapped[datetime] = mapped_column(default=utc_now)
 
     roles: Mapped[list[Role]] = relationship(
-        back_populates="permissions", secondary="role_permission"
+        back_populates="permissions", secondary="role_permission", lazy="raise"
     )
 
 
@@ -356,7 +359,7 @@ class Session(Base):
     updated_at: Mapped[datetime] = mapped_column(default=utc_now)
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
-    user: Mapped[User] = relationship(back_populates="sessions")
+    user: Mapped[User] = relationship(back_populates="sessions", lazy="raise")
 
 
 class SuperuserInvitation(Base):

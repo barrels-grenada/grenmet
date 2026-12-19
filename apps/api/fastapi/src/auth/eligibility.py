@@ -43,7 +43,10 @@ async def request_staff_access(*, session: AsyncSession, user: User) -> User:
         user.staff_access_requested_at = utc_now()
         session.add(user)
         await session.commit()
+        from src.auth.access import load_effective_roles
+
         await session.refresh(user)
+        await load_effective_roles(session, user)
     return user
 
 

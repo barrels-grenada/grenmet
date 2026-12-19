@@ -55,7 +55,7 @@ def column(
 
 
 def Relationship(*, back_populates: str) -> Any:
-    return relationship(back_populates=back_populates)
+    return relationship(back_populates=back_populates, lazy="raise")
 
 
 class CapLifecycleState(str, Enum):

@@ -26,13 +26,14 @@ from src.auth.organisation_scope import (
     DEPARTMENT_NOT_FOUND,
     require_organisation_permission,
 )
-from src.auth.permissions import SCOPE_BOUNDED_KEYS
+from src.auth.permissions import SCOPE_BOUNDED_KEYS, SCOPE_READING_KEYS
 from src.auth.policy import STAFF_ROLE, require_permission
 from src.auth.schemas import UserRoleAssignmentCreate
 from src.baseline import service
 from src.baseline.console_guard import ConsoleCheck
 from src.baseline.schemas import StaffAddInput, StaffAddResult, StaffInput
 from src.exceptions import AppException, NotFoundError
+from src.hr.workflow.models import WorkflowStepTemplate
 from src.staff.models import Department, EmploymentRecord, EmploymentStatus
 from src.staff.service import employment_for
 from src.utils.datetime import utc_now
@@ -127,7 +128,9 @@ async def _find_or_create(
     return user, False
 
 
-def _scope_for(role: Role) -> RoleAssignmentScope:
+def _scope_for(
+    role: Role, workflow_role_ids: frozenset[uuid.UUID] = frozenset()
+) -> RoleAssignmentScope:
     """Where a role works: ordinary staff roles on the person's own records, every
     other role in the department being set up, as the create-user dialog does (a
     self-scope grant of an administrator role would carry no authority). A role with
@@ -135,7 +138,14 @@ def _scope_for(role: Role) -> RoleAssignmentScope:
     nothing for it and it is granted at ALL scope (#4255); otherwise add staff never
     grants organisation-wide scope (#3284)."""
     keys = {permission.key.lower() for permission in role.permissions}
-    if keys and not keys & SCOPE_BOUNDED_KEYS:
+    if (
+        keys
+        and not keys & SCOPE_BOUNDED_KEYS
+        and not keys & set(SCOPE_READING_KEYS)
+        and role.name not in DEPARTMENT_AUTHORITY_ROLES
+        # A workflow approval role is bounded by the assignment scope (can_act_on_user_for_role).
+        and role.id not in workflow_role_ids
+    ):
         return RoleAssignmentScope.ALL
     if ordinary_role(role) and role.name not in DEPARTMENT_AUTHORITY_ROLES:
         return RoleAssignmentScope.SELF
@@ -282,8 +292,19 @@ async def _add(
         changed = access_restored = True
     granted: list[str] = []
     held: list[str] = []
+    workflow_role_ids = frozenset(
+        role_id
+        for role_id in (
+            await session.scalars(
+                select(WorkflowStepTemplate.required_role_id).where(
+                    WorkflowStepTemplate.required_role_id.in_([r.id for r in roles])
+                )
+            )
+        ).all()
+        if role_id is not None
+    )
     for role in roles:
-        scope = _scope_for(role)
+        scope = _scope_for(role, workflow_role_ids)
         department_scoped = scope == RoleAssignmentScope.DEPARTMENT
         if await _holds_live(
             session,

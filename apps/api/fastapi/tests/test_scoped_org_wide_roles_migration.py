@@ -66,6 +66,7 @@ async def test_scoped_org_wide_roles_become_all_and_the_rest_stay(
     mixed, _ = await make_role_with_permission(
         db_async, "cap.alert.read", "leave.request.action"
     )
+    notice, _ = await make_role_with_permission(db_async, "notifications.notice.send")
     dep = RoleAssignmentScope.DEPARTMENT
     moved = await assign_role(
         db_async, user=user, role=org_wide, scope=dep, department_id=department.id
@@ -79,16 +80,42 @@ async def test_scoped_org_wide_roles_become_all_and_the_rest_stay(
     kept_mixed = await assign_role(
         db_async, user=user, role=mixed, scope=dep, department_id=department.id
     )
+    kept_notice = await assign_role(
+        db_async,
+        user=user,
+        role=notice,
+        scope=dep,
+        department_id=department.id,
+    )
+    paused_user = await make_user(db_async)
+    paused_employment = await make_employee(
+        db_async, user=paused_user, department_id=department.id
+    )
+    paused = await assign_role(
+        db_async,
+        user=paused_user,
+        role=org_wide,
+        scope=dep,
+        department_id=department.id,
+    )
     await db_async.commit()
     await db_async.rollback()
     require_owned_database(settings.POSTGRES_DB, os.environ)
     with engine.connect() as raw:
         connection = raw.execution_options(isolation_level="AUTOCOMMIT")
+        connection.execute(
+            text("UPDATE hr.employment_record SET status = 'INACTIVE' WHERE id = :id"),
+            {"id": paused_employment.id},
+        )
         _run(connection, _module().upgrade)
+        # An assignment paused by the employment gate is not live, so it stays.
+        assert _scope(connection, paused.id) == ("DEPARTMENT", department.id)
         assert _scope(connection, moved.id) == ("ALL", None)
         assert _scope(connection, moved_self.id) == ("ALL", None)
         assert _scope(connection, kept.id) == ("DEPARTMENT", department.id)
         assert _scope(connection, kept_mixed.id) == ("DEPARTMENT", department.id)
+        # A role holding a key whose check reads the scope is never widened.
+        assert _scope(connection, kept_notice.id) == ("DEPARTMENT", department.id)
         audited = connection.execute(
             text(
                 "SELECT action FROM audit_entry WHERE record_type = 'role_assignment' "

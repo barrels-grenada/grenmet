@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth import access
 from src.auth.config import auth_settings
 from src.auth.models import RoleAssignmentScope, UserRoleAssignment
-from src.auth.permissions import SCOPE_BOUNDED_KEYS
+from src.auth.permissions import SCOPE_BOUNDED_KEYS, SCOPE_READING_KEYS
 from src.auth.policy import can, has_permission, require_permission
 from src.auth.utils import create_access_token
 from src.exceptions import AuthorizationError
@@ -241,3 +241,13 @@ async def test_department_grant_is_refused_by_the_route(
         CATALOGUE_URL, headers={"Authorization": f"Bearer {token}"}
     )
     assert resp.status_code == 403, resp.text
+
+
+def test_scope_reading_keys_are_pinned() -> None:
+    """Keys whose checks read the scope but are not exempt; never widened to ALL."""
+    assert list(SCOPE_READING_KEYS) == [
+        "auth.roles.read",
+        "notifications.manage",
+        "notifications.notice.send",
+    ]
+    assert not set(SCOPE_READING_KEYS) & SCOPE_BOUNDED_KEYS

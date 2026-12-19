@@ -148,6 +148,18 @@ SCOPE_BOUNDED_KEYS: frozenset[str] = frozenset(
     }
 )
 
+# Keys whose service checks read the assignment scope although the key is not in
+# ``SCOPE_BOUNDED_KEYS`` (#4255): ``_organisation_assignment_grants`` needs an ALL
+# assignment when no department is named (``require_organisation_permission``). A
+# role holding one of them is never widened to ALL scope by Add Staff or the scope
+# migration, because that would grant new power. Pinned by
+# ``tests/auth/test_scoped_grants_strict.py``.
+SCOPE_READING_KEYS: tuple[str, ...] = (
+    "auth.roles.read",
+    "notifications.manage",
+    "notifications.notice.send",
+)
+
 # The single-action keys split from ``user.manage`` (#3424, D2). Every default role
 # holding ``user.manage`` holds them, and migration usermanagesplits20261212 copies
 # them to every existing role that holds it, so nobody gains or loses access.

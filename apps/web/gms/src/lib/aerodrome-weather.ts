@@ -14,10 +14,14 @@ export type AerodromeWeatherResult =
  * the page then shows the reports alone). "unavailable" is never presented as
  * "no report".
  */
+// One shared fetch a minute: page views never reach FastAPI's per-address
+// limit, so visitors cannot exhaust it and blank the reports for everyone.
+const AERODROME_WEATHER_REVALIDATE_SECONDS = 60;
+
 export async function fetchAerodromeWeather(): Promise<AerodromeWeatherResult> {
   try {
     const response = await fetch(endpoint("aerodrome-weather", "aviationmet"), {
-      cache: "no-store",
+      next: { revalidate: AERODROME_WEATHER_REVALIDATE_SECONDS },
       credentials: "omit",
       redirect: "error",
       signal: AbortSignal.timeout(5000),

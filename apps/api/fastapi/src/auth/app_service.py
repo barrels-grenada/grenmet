@@ -42,6 +42,7 @@ from src.auth.app_schemas import (
     AppPasswordLogin,
     AppPhoneCodeStart,
     AppPhoneCodeVerify,
+    AppShelfPublic,
     ConnectionSource,
     NewsletterConfirm,
     NewsletterConfirmed,
@@ -1807,6 +1808,37 @@ async def list_account_apps(
             )
         )
     return apps
+
+
+async def list_shelf_apps(*, session: AsyncSession, user: User) -> AppShelfPublic:
+    """The signed-in person's apps for an app's Apps sheet (ADR-0072 decision 5).
+
+    ``user`` comes from the requesting app's own token, so only that person's rows
+    are read. A self-service app is listed while its connection is open and the
+    person can still use it; staff and admin-granted apps are not connections and
+    are listed when the person can use them now. The account app is the Barrels ID
+    link beside the sheet, not an entry on it. Keys only: no labels, sessions or
+    other personal data.
+    """
+    connected = set(
+        (
+            await session.scalars(
+                select(AppConnection.app_key).where(
+                    AppConnection.user_id == user.id,
+                    AppConnection.removed_at.is_(None),
+                )
+            )
+        ).all()
+    )
+    keys: list[str] = []
+    for app in registered_apps():
+        if app.key == ACCOUNT_APP_KEY:
+            continue
+        if _self_service(app) and app.key not in connected:
+            continue
+        if await _uses_app(session, user, app):
+            keys.append(app.key)
+    return AppShelfPublic(app_keys=keys)
 
 
 async def join_account_app(

@@ -1,13 +1,13 @@
 import "./globals.css";
 import { PreferencesStoreProvider } from "@barrelsgd/theme/components/preferences-provider";
 import { ThemeBootScript } from "@barrelsgd/theme/components/theme-boot";
-import { PREFERENCE_DEFAULTS } from "@barrelsgd/theme/lib/preferences-config";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import type { Metadata } from "next";
 import { Noto_Sans } from "next/font/google";
 import { headers } from "next/headers";
 import { connection } from "next/server";
+import { DISPLAY_DEFAULTS } from "@/lib/display-defaults";
 
 const notoSans = Noto_Sans({
   display: "swap",
@@ -38,9 +38,10 @@ export default async function RootLayout({
     sidebar_variant,
     theme_mode,
     theme_preset,
-  } = PREFERENCE_DEFAULTS;
-  // The skip link is drawn by the admin shell; the wall screen and the plain
-  // pages draw their own (components/shell.tsx), so there is never more than one.
+  } = DISPLAY_DEFAULTS;
+  // Light only (src/lib/display-defaults.ts). The admin shell draws its own skip
+  // link; the wall screen and the plain pages (sign-in, not found, error) draw
+  // theirs, so there is never more than one.
   return (
     <html
       className={notoSans.variable}
@@ -55,7 +56,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <ThemeBootScript nonce={nonce} />
+        <ThemeBootScript defaults={DISPLAY_DEFAULTS} nonce={nonce} />
       </head>
       <body className="bg-background text-foreground min-h-screen antialiased">
         <PublicEnvScript />

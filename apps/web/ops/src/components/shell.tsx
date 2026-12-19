@@ -120,7 +120,9 @@ export function Shell({
       breadcrumb={
         <span className="text-muted-foreground text-sm">{title}</span>
       }
+      layoutControls={false}
       navigation={opsNavigation(org)}
+      themeSwitcher={false}
       user={{
         user: { email, name: name ?? email },
         signOut: { action: "/auth/logout" },

@@ -3,11 +3,6 @@
 @import "@barrelsgd/ui/styles/app-feel";
 @import "@barrelsgd/ui/styles/globals";
 
-/* Theme presets for the shell's layout controls (as gaa-admin). */
-@import "@barrelsgd/theme/styles/presets/brutalist";
-@import "@barrelsgd/theme/styles/presets/soft-pop";
-@import "@barrelsgd/theme/styles/presets/tangerine";
-
 /* Ops is a GAA/GMS client surface: GMS palette, then the brand layer that
    rebrands the shared primitives (docs/design/ops.md). Order matters. */
 @import "@barrelsgd/gms/styles/foundation";

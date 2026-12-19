@@ -107,7 +107,7 @@ export function AdminAccountActions({
       setMode(null);
     } catch (error) {
       if (isStepUpRequired(error)) {
-        // Vouching needs a fresh two-step check (user.activation.vouch).
+        // Vouching needs a fresh two-step check (superuser-only action).
         if (afterStepUp) {
           setFailure({
             message: STEP_UP_AGAIN_MESSAGE,

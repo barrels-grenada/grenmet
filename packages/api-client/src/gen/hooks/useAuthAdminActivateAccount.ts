@@ -59,7 +59,7 @@ export function authAdminActivateAccountMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/auth/onboarding/{user_id}/admin-activate`
- * @description Holder of `user.activation.vouch` (a superuser holds it; a superuser needs an enrolled authenticator) vouches for an existing account whose email cannot be verified. Unlocks staff roles and owner/admin memberships (`require_verified_or_admin_activated`); does not set `email_verified_at` and does not clear the strict deposit and organiser-request gate. A reason is required and audited. Idempotent. Body also carries `expected_email`, which must match the account's address (409 otherwise) and is stored in the audit entry. Inactive and superuser accounts are refused (409). Needs a fresh step-up (403 `step_up_required`; the console or GMS portal session) and an MFA session.
+ * @description Superuser with an enrolled authenticator vouches for an existing account whose email cannot be verified. Unlocks staff roles and owner/admin memberships (`require_verified_or_admin_activated`); does not set `email_verified_at` and does not clear the strict deposit and organiser-request gate. A reason is required and audited. Idempotent. Body also carries `expected_email`, which must match the account's address (409 otherwise) and is stored in the audit entry. Inactive and superuser accounts are refused (409). Needs an MFA session and a fresh step-up (403 `step_up_required`; the console or GMS portal session). Not delegable.
  * @summary Vouch for an account (roles and memberships only)
  */
 export function useAuthAdminActivateAccount<TContext>(

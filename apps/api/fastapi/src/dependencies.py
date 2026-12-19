@@ -653,23 +653,32 @@ async def require_portal_holder_step_up(
 
 
 def require_global_permission_step_up(
-    permission_key: str, *, portal: bool = False
+    permission_key: str,
 ) -> Callable[..., Awaitable[User]]:
     """``require_global_permission`` plus a fresh step-up, for routes that were
-    superuser-only with step-up (#3424). Same definition-time checks on the key.
-
-    ``portal=True`` also accepts a step-up on a GMS portal (``gaa-admin``) session, for
-    the portal's account screens; the default asks for the admin console's."""
+    superuser-only with step-up (#3424). Same definition-time checks on the key."""
     holds_key = require_global_permission(permission_key)
-    gate = require_portal_holder_step_up if portal else require_holder_step_up
 
     async def dependency(
         user: Annotated[User, Depends(holds_key)],
-        _step_up: Annotated[None, Depends(gate)],
+        _step_up: Annotated[None, Depends(require_holder_step_up)],
     ) -> User:
         return user
 
     return dependency
+
+
+async def get_portal_step_up_superuser(
+    admin: AdminUser,
+    _step_up: Annotated[None, Depends(require_portal_holder_step_up)],
+) -> User:
+    """A superuser with an enrolled authenticator, an MFA-passed session and a fresh
+    step-up on the console or the GMS portal (#3424). For account actions that mint
+    access and so stay superuser-only: issuing an activation link and vouching."""
+    return admin
+
+
+PortalStepUpAdmin = Annotated[User, Depends(get_portal_step_up_superuser)]
 
 
 async def get_current_mfa_sign_in_setup_issuer(

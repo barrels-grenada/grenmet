@@ -27,7 +27,6 @@ from src.auth import (
     totp,
     usernames,
 )
-from src.auth.access import load_effective_roles
 from src.auth.config import auth_settings
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
@@ -42,7 +41,7 @@ from src.auth.onboarding_schemas import (
     OnboardingStatus,
     VerificationResend,
 )
-from src.auth.policy import has_permission, require_permission
+from src.auth.policy import require_permission
 from src.auth.utils import get_password_hash_async
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
@@ -51,19 +50,23 @@ PURPOSE = "staff_activation"
 LIFETIME_MINUTES = 30
 
 
-#: One global key per onboarding action (#3424). A superuser holds every one; no default
-#: role does. The routes check the key (and MFA or step-up) first; the service checks
+#: One global key per delegated onboarding action (#3424). A superuser holds every one; no
+#: default role does. Issue and vouch have none: they stay superuser-only. The routes check the key (and MFA or step-up) first; the service checks
 #: again so no other caller can skip it.
 KEY_CREATE = "user.onboarding_accounts.create"
 KEY_READ = "user.onboarding.read"
-KEY_ISSUE = "user.activation.issue"
 KEY_REVOKE = "user.activation.revoke"
-KEY_VOUCH = "user.activation.vouch"
 KEY_RESEND = "user.verification.resend"
 
 
 def require_key(actor: User, key: str) -> None:
     require_permission(current_user=actor, permission_key=key)
+
+
+def require_administrator(actor: User) -> None:
+    """Issuing a link and vouching mint access: superuser-only (#3424)."""
+    if not actor.is_superuser:
+        raise AppException("Only a superuser can approve account activation", 403)
 
 
 async def target_user(session: AsyncSession, user_id: uuid.UUID) -> User:
@@ -132,28 +135,10 @@ async def create_account(
     return user
 
 
-async def _issuer_may_still_issue(
-    session: AsyncSession, issuer: User, target: User
-) -> bool:
-    """The issuer still holds the issue key (a superuser always does) and, unless a
-    superuser, the account is still within their ceiling. Checked when the link is used."""
-    if not issuer.is_active:
-        return False
-    if not issuer.is_superuser:
-        await load_effective_roles(session, issuer)
-    if not has_permission(current_user=issuer, permission_key=KEY_ISSUE):
-        return False
-    try:
-        await sign_in_setup.require_within_ceiling(session, issuer, target)
-    except AppException:
-        return False
-    return True
-
-
 async def issue_activation(
     session: AsyncSession, actor: User, user_id: uuid.UUID, confirmed: bool
 ) -> ActivationLink:
-    require_key(actor, KEY_ISSUE)
+    require_administrator(actor)
     if not confirmed:
         raise AppException("Confirm the person's identity before issuing a link", 400)
     user = await target_user(session, user_id)
@@ -162,9 +147,6 @@ async def issue_activation(
             "Use account recovery for established accounts; inactive and superuser accounts cannot be activated here",
             409,
         )
-    # A holder who is not a superuser never reaches an owner or an account above their own
-    # access: the link would let them set that account's password.
-    await sign_in_setup.require_within_ceiling(session, actor, user)
     await session.execute(
         delete(AuthChallenge).where(
             AuthChallenge.user_id == user.id, AuthChallenge.purpose == PURPOSE
@@ -227,7 +209,7 @@ async def admin_activate(
     It never sets ``email_verified_at`` and never clears the strict deposit gate
     (``require_verified_email``). Idempotent: an account that is already verified
     or already administrator-activated is left untouched and not re-audited."""
-    require_key(actor, KEY_VOUCH)
+    require_administrator(actor)
     user = await target_user(session, user_id)
     if not _can_admin_activate(user):
         raise AppException(
@@ -347,7 +329,8 @@ async def confirm_activation(session: AsyncSession, body: ActivationConfirm) -> 
     if (
         not can_activate(user)
         or not issuer
-        or not await _issuer_may_still_issue(session, issuer, user)
+        or not issuer.is_active
+        or not issuer.is_superuser
         or user.email != challenge.data.get("email")
         or modern_service.digest(user.hashed_password)
         != challenge.data.get("credential")

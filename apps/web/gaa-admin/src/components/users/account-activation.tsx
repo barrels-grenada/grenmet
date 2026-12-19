@@ -69,7 +69,7 @@ function ActivationDetails({
       setLink(result);
       await status.refetch();
     } catch (caught) {
-      // Issuing a link needs a fresh two-step check (user.activation.issue).
+      // Issuing a link needs a fresh two-step check (superuser-only action).
       if (isStepUpRequired(caught)) {
         if (afterStepUp) setError(STEP_UP_AGAIN_MESSAGE);
         else stepUp.ask(() => generate(true));

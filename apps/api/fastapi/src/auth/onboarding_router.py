@@ -20,31 +20,26 @@ from src.auth.onboarding_schemas import (
 from src.auth.schemas import UserPublic
 from src.dependencies import (
     MfaSignInSetupIssuer,
+    PortalStepUpAdmin,
     SessionDep,
     require_global_permission,
-    require_global_permission_step_up,
 )
 from src.models import ApiError, Message
 from src.rate_limit import limiter
 
 router = APIRouter(prefix="/auth/onboarding", tags=["onboarding"])
 
-# One elevated global key per action (#3424, ADR-0070). A superuser holds every one and no
-# default role does. A holder who is not a superuser needs an MFA-passed session; the issue
-# and vouch keys also need a fresh step-up on the console or GMS portal session.
+# One elevated global key per delegated action (#3424, ADR-0070). A superuser holds every
+# one and no default role does. A holder who is not a superuser needs an MFA-passed session.
+# Issuing an activation link and vouching mint access, so they stay superuser-only with an
+# MFA session and a fresh step-up on the console or GMS portal session.
 Creator = Annotated[
     User, Depends(require_global_permission("user.onboarding_accounts.create"))
 ]
 Reader = Annotated[User, Depends(require_global_permission("user.onboarding.read"))]
-Issuer = Annotated[
-    User,
-    Depends(require_global_permission_step_up("user.activation.issue", portal=True)),
-]
+Issuer = PortalStepUpAdmin
 Revoker = Annotated[User, Depends(require_global_permission("user.activation.revoke"))]
-Voucher = Annotated[
-    User,
-    Depends(require_global_permission_step_up("user.activation.vouch", portal=True)),
-]
+Voucher = PortalStepUpAdmin
 Resender = Annotated[
     User,
     Depends(
@@ -104,12 +99,12 @@ async def status(
     status_code=201,
     operation_id="authIssueActivation",
     summary="Issue a one-use activation link",
-    description="Holder of `user.activation.issue` (a superuser holds it) confirms identity and delivers a 30-minute link directly. Needs a fresh step-up (403 `step_up_required`; the console or GMS portal session) and, for a holder who is not a superuser, an MFA session. A holder who is not a superuser cannot issue a link for an organisation owner or an account above their own access (403). The link stops working if the issuer loses the key before it is used. Replaces previous activation links. Never verifies email or grants roles.",
+    description="Superuser confirms identity and delivers a 30-minute link directly. Needs an enrolled authenticator, an MFA session and a fresh step-up (403 `step_up_required`; the console or GMS portal session). Not delegable: the link lets whoever holds it set the account's password. The link stops working if the issuer is no longer an active superuser. Replaces previous activation links. Never verifies email or grants roles.",
     responses={
         400: {"model": ApiError, "description": "Identity confirmation required"},
         403: {
             "model": ApiError,
-            "description": "`user.activation.issue` required, `step_up_required`, or the account is above the caller's access",
+            "description": "Superuser with an authenticator, MFA session and fresh step-up required (`step_up_required`)",
         },
         404: {"model": ApiError, "description": "Account not found"},
         409: {"model": ApiError, "description": "Use account recovery instead"},
@@ -238,18 +233,18 @@ async def revoke_sign_in_setup(
     operation_id="authAdminActivateAccount",
     summary="Vouch for an account (roles and memberships only)",
     description=(
-        "Holder of `user.activation.vouch` (a superuser holds it; a superuser needs an enrolled authenticator) vouches for an existing account "
+        "Superuser with an enrolled authenticator vouches for an existing account "
         "whose email cannot be verified. Unlocks staff roles and owner/admin "
         "memberships (`require_verified_or_admin_activated`); does not set "
         "`email_verified_at` and does not clear the strict deposit and "
         "organiser-request gate. A reason is required and audited. Idempotent. "
         "Body also carries `expected_email`, which must match the account's address (409 otherwise) and is stored in the audit entry. Inactive and superuser accounts are refused (409). "
-        "Needs a fresh step-up (403 `step_up_required`; the console or GMS portal session) and an MFA session."
+        "Needs an MFA session and a fresh step-up (403 `step_up_required`; the console or GMS portal session). Not delegable."
     ),
     responses={
         403: {
             "model": ApiError,
-            "description": "`user.activation.vouch` required, `step_up_required`, or a superuser without an authenticator (superuser_mfa_required)",
+            "description": "Superuser with an authenticator, MFA session and fresh step-up required (superuser_mfa_required, `step_up_required`)",
         },
         404: {"model": ApiError, "description": "Account not found"},
         409: {"model": ApiError, "description": "Inactive or superuser account"},

@@ -1,9 +1,10 @@
 """Account onboarding and CMS access behind global keys (#3424 slice 2).
 
-The onboarding routes and two ``PATCH /auth/users/{id}`` fields were superuser-only.
-Each action now has an elevated global key that a superuser holds implicitly and no
-default role holds. A holder who is not a superuser needs an MFA-passed session; issue and
-vouch also need a fresh step-up on the console or GMS portal session.
+The onboarding routes and ``cms_access`` on ``PATCH /auth/users/{id}`` were superuser-only.
+Create, read, revoke and resend now have an elevated global key that a superuser holds
+implicitly and no default role holds; a holder who is not a superuser needs an MFA-passed
+session. Issuing an activation link and vouching mint access, so they stay superuser-only,
+with an MFA session and a fresh step-up on the console or GMS portal session.
 """
 
 import uuid
@@ -15,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.delegation import ordinary_role
-from src.auth.models import Role, RoleAssignmentScope
+from src.auth.models import Role, RoleAssignmentScope, User
 from src.auth.permissions import (
     ALL_PERMISSION_KEYS,
     DEFAULT_ROLES,
@@ -39,13 +40,10 @@ REASON = "Checked with the person's manager"
 NEW_KEYS = (
     "user.onboarding_accounts.create",
     "user.onboarding.read",
-    "user.activation.issue",
     "user.activation.revoke",
-    "user.activation.vouch",
     "user.verification.resend",
     "cms.access.assign",
 )
-STEP_UP_KEYS = ("user.activation.issue", "user.activation.vouch")
 ACCOUNT = {
     "email": "new.person@example.com",
     "username": "new.person",
@@ -57,30 +55,34 @@ ACCOUNT = {
 ROUTES = (
     ("create", "POST", f"{BASE}/accounts", NEW_KEYS[0], ACCOUNT),
     ("read", "GET", BASE + "/{id}", NEW_KEYS[1], None),
-    (
-        "issue",
-        "POST",
-        BASE + "/{id}/activation",
-        NEW_KEYS[2],
-        {"identity_confirmed": True},
-    ),
-    ("revoke", "DELETE", BASE + "/{id}/activation", NEW_KEYS[3], None),
-    (
-        "vouch",
-        "POST",
-        BASE + "/{id}/admin-activate",
-        NEW_KEYS[4],
-        {"reason": REASON, "expected_email": "{email}"},
-    ),
+    ("revoke", "DELETE", BASE + "/{id}/activation", NEW_KEYS[2], None),
     (
         "resend",
         "POST",
         BASE + "/{id}/resend-verification",
-        NEW_KEYS[5],
+        NEW_KEYS[3],
         {"reason": REASON},
     ),
 )
+#: Superuser-only with a step-up: they mint access (#3424).
+SUPERUSER_ROUTES = (
+    (
+        "issue",
+        "POST",
+        BASE + "/{id}/activation",
+        None,
+        {"identity_confirmed": True},
+    ),
+    (
+        "vouch",
+        "POST",
+        BASE + "/{id}/admin-activate",
+        None,
+        {"reason": REASON, "expected_email": "{email}"},
+    ),
+)
 IDS = [route[0] for route in ROUTES]
+SUPERUSER_IDS = [route[0] for route in SUPERUSER_ROUTES]
 
 
 async def _target(db: AsyncSession):
@@ -126,7 +128,9 @@ def _step_up_required(response: httpx.Response) -> bool:
     )
 
 
-@pytest.mark.parametrize("route", ROUTES, ids=IDS)
+@pytest.mark.parametrize(
+    "route", [*ROUTES, *SUPERUSER_ROUTES], ids=[*IDS, *SUPERUSER_IDS]
+)
 async def test_a_superuser_with_a_stepped_up_portal_session_still_passes(
     async_client: httpx.AsyncClient, db_async: AsyncSession, route
 ) -> None:
@@ -140,7 +144,7 @@ async def test_a_superuser_with_a_stepped_up_portal_session_still_passes(
 async def test_a_holder_of_the_key_passes(
     async_client: httpx.AsyncClient, db_async: AsyncSession, route
 ) -> None:
-    holder = await _holder(db_async, route[3])
+    holder = await _holder(db_async, route[3], stepped_up=False)
     target = await _target(db_async)
     response = await _call(async_client, route, target, holder.headers)
     assert response.status_code < 400, response.text
@@ -155,7 +159,6 @@ async def test_a_user_without_the_key_is_refused(
     target = await _target(db_async)
     response = await _call(async_client, route, target, holder.headers)
     assert response.status_code == 403, response.text
-    assert not _step_up_required(response)
 
 
 @pytest.mark.parametrize("route", ROUTES, ids=IDS)
@@ -174,88 +177,79 @@ async def test_a_superuser_without_an_mfa_session_cannot_resend(
     """Resend asked a superuser for an authenticator and an MFA session before: still."""
     admin = await make_admin(db_async, app_name=PORTAL, mfa=False)
     target = await _target(db_async)
-    route = ROUTES[5]
+    response = await _call(async_client, ROUTES[3], target, admin.headers)
+    assert response.status_code == 403, response.text
+
+
+@pytest.mark.parametrize("route", SUPERUSER_ROUTES, ids=SUPERUSER_IDS)
+async def test_a_superuser_without_a_step_up_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, route
+) -> None:
+    admin = await make_admin(db_async, app_name=PORTAL, stepped_up=False)
+    target = await _target(db_async)
+    response = await _call(async_client, route, target, admin.headers)
+    assert _step_up_required(response), response.text
+
+
+@pytest.mark.parametrize("route", SUPERUSER_ROUTES, ids=SUPERUSER_IDS)
+async def test_a_superuser_without_an_mfa_session_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, route
+) -> None:
+    admin = await make_admin(db_async, app_name=PORTAL, mfa=False, stepped_up=True)
+    target = await _target(db_async)
     response = await _call(async_client, route, target, admin.headers)
     assert response.status_code == 403, response.text
 
 
-@pytest.mark.parametrize("key", STEP_UP_KEYS)
-async def test_issue_and_vouch_need_a_fresh_step_up(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, key: str
-) -> None:
-    route = next(r for r in ROUTES if r[3] == key)
-    holder = await _holder(db_async, key, stepped_up=False)
-    superuser = await make_admin(db_async, app_name=PORTAL)
-    target = await _target(db_async)
-    for headers in (holder.headers, superuser.headers):
-        response = await _call(async_client, route, target, headers)
-        assert _step_up_required(response), response.text
-
-
-@pytest.mark.parametrize("key", STEP_UP_KEYS)
+@pytest.mark.parametrize("route", SUPERUSER_ROUTES, ids=SUPERUSER_IDS)
 async def test_a_step_up_on_the_console_session_also_counts(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, key: str
+    async_client: httpx.AsyncClient, db_async: AsyncSession, route
 ) -> None:
-    route = next(r for r in ROUTES if r[3] == key)
-    holder = await _holder(db_async, key, app_name="barrels-admin")
+    admin = await make_admin(db_async, app_name="barrels-admin", stepped_up=True)
     target = await _target(db_async)
-    response = await _call(async_client, route, target, holder.headers)
+    response = await _call(async_client, route, target, admin.headers)
     assert response.status_code < 400, response.text
 
 
-@pytest.mark.parametrize("key", STEP_UP_KEYS)
+@pytest.mark.parametrize("route", SUPERUSER_ROUTES, ids=SUPERUSER_IDS)
 async def test_a_step_up_on_another_apps_session_does_not_count(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, key: str
+    async_client: httpx.AsyncClient, db_async: AsyncSession, route
 ) -> None:
-    route = next(r for r in ROUTES if r[3] == key)
-    holder = await _holder(db_async, key, app_name="hr")
+    admin = await make_admin(db_async, app_name="hr", stepped_up=True)
     target = await _target(db_async)
-    response = await _call(async_client, route, target, holder.headers)
+    response = await _call(async_client, route, target, admin.headers)
     assert _step_up_required(response), response.text
 
 
-async def test_the_other_keys_never_ask_for_a_step_up(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+@pytest.mark.parametrize("route", SUPERUSER_ROUTES, ids=SUPERUSER_IDS)
+async def test_a_holder_of_every_delegated_key_cannot_issue_or_vouch(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, route
 ) -> None:
-    for route in ROUTES:
-        if route[3] in STEP_UP_KEYS:
-            continue
-        holder = await _holder(db_async, route[3], stepped_up=False)
-        target = await _target(db_async)
-        response = await _call(async_client, route, target, holder.headers)
-        assert response.status_code < 400, (route[0], response.text)
-
-
-async def test_the_read_key_does_not_open_the_vouch_result_for_a_voucher(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
-) -> None:
-    """A voucher without the read key still gets the result of the vouch."""
-    route = ROUTES[4]
-    holder = await _holder(db_async, route[3])
+    holder = await _holder(db_async, *NEW_KEYS, stepped_up=True)
     target = await _target(db_async)
-    response = await _call(async_client, route, target, holder.headers)
-    assert response.status_code == 200, response.text
-    read = await _call(async_client, ROUTES[1], target, holder.headers)
-    assert read.status_code == 403
-
-
-async def test_a_holder_cannot_issue_a_link_for_a_privileged_account(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
-) -> None:
-    """The link lets whoever holds it set the password: never for an account above the
-    holder's own access."""
-    route = ROUTES[2]
-    holder = await _holder(db_async, route[3])
-    target = await _target(db_async)
-    role, _ = await make_role_with_permission(db_async, "user.activation.vouch")
-    await db_async.refresh(target, attribute_names=["roles"])
-    target.roles.append(role)
-    await db_async.commit()
     response = await _call(async_client, route, target, holder.headers)
     assert response.status_code == 403, response.text
-    superuser = await make_admin(db_async, app_name=PORTAL, stepped_up=True)
-    allowed = await _call(async_client, route, target, superuser.headers)
-    assert allowed.status_code == 201, allowed.text
+    assert not _step_up_required(response)
+
+
+async def test_creating_an_account_never_sets_or_reveals_a_password(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    holder = await _holder(db_async, NEW_KEYS[0], NEW_KEYS[1])
+    response = await async_client.post(
+        f"{BASE}/accounts", headers=holder.headers, json=ACCOUNT
+    )
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert not {key for key in body if "password" in key or "token" in key}
+    created = await db_async.scalar(select(User).where(User.email == ACCOUNT["email"]))
+    assert created is not None
+    assert created.password_setup_pending is True
+    assert created.roles == []
+    # With only the create and read keys there is no link to open.
+    status = await async_client.get(f"{BASE}/{created.id}", headers=holder.headers)
+    assert status.status_code == 200
+    assert "activation_url" not in status.text
 
 
 def _token(response: httpx.Response) -> str:
@@ -263,47 +257,36 @@ def _token(response: httpx.Response) -> str:
     return parse_qs(urlparse(response.json()["activation_url"]).fragment)["token"][0]
 
 
-async def test_a_link_stops_working_when_the_issuer_loses_the_key(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
-) -> None:
-    route = ROUTES[2]
-    holder = await _holder(db_async, route[3])
-    target = await _target(db_async)
-    kept = _token(await _call(async_client, route, target, holder.headers))
-    await db_async.refresh(holder.user, attribute_names=["roles"])
-    holder.user.roles = []
-    await db_async.commit()
-    refused = await async_client.post(
-        f"{BASE}/activate", json={"token": kept, "new_password": "My-new-password-123!"}
-    )
-    assert refused.status_code == 400, refused.text
-
-
-async def test_a_link_still_works_while_the_issuer_holds_the_key(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
-) -> None:
-    route = ROUTES[2]
-    holder = await _holder(db_async, route[3])
-    target = await _target(db_async)
-    token = _token(await _call(async_client, route, target, holder.headers))
-    done = await async_client.post(
-        f"{BASE}/activate",
-        json={"token": token, "new_password": "My-new-password-123!"},
-    )
-    assert done.status_code == 200, done.text
-
-
 async def test_a_superuser_issued_link_still_works(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     admin = await make_admin(db_async, app_name=PORTAL, stepped_up=True)
     target = await _target(db_async)
-    token = _token(await _call(async_client, ROUTES[2], target, admin.headers))
+    token = _token(
+        await _call(async_client, SUPERUSER_ROUTES[0], target, admin.headers)
+    )
     done = await async_client.post(
         f"{BASE}/activate",
         json={"token": token, "new_password": "My-new-password-123!"},
     )
     assert done.status_code == 200, done.text
+
+
+async def test_a_link_stops_working_when_the_issuer_is_no_longer_a_superuser(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, app_name=PORTAL, stepped_up=True)
+    target = await _target(db_async)
+    token = _token(
+        await _call(async_client, SUPERUSER_ROUTES[0], target, admin.headers)
+    )
+    admin.user.is_superuser = False
+    await db_async.commit()
+    refused = await async_client.post(
+        f"{BASE}/activate",
+        json={"token": token, "new_password": "My-new-password-123!"},
+    )
+    assert refused.status_code == 400, refused.text
 
 
 # PATCH /auth/users/{id}: CMS access (deactivation stays superuser-only).

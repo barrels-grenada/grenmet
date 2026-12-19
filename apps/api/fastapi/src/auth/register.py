@@ -67,7 +67,7 @@ DOMAIN = Domain(
         ),
         # Account onboarding (#3424 slice 2): were superuser-only. A superuser holds every
         # global key; no default role holds these. A holder who is not a superuser needs an
-        # MFA session; issue and vouch also need a fresh step-up.
+        # MFA session. Issuing an activation link and vouching stay superuser-only.
         PermissionDef(
             "user.onboarding_accounts.create",
             "Create an account for a person to activate, without choosing their password (needs two-step sign-in)",
@@ -79,18 +79,8 @@ DOMAIN = Domain(
             risk="elevated",
         ),
         PermissionDef(
-            "user.activation.issue",
-            "Issue a one-use activation link for a new account, never for an owner or an account above your own access (needs two-step sign-in and a fresh step-up)",
-            risk="elevated",
-        ),
-        PermissionDef(
             "user.activation.revoke",
             "Revoke an account's outstanding activation links (needs two-step sign-in)",
-            risk="elevated",
-        ),
-        PermissionDef(
-            "user.activation.vouch",
-            "Vouch for an account whose email cannot be verified so staff roles can be granted (audited with a reason; needs two-step sign-in and a fresh step-up)",
             risk="elevated",
         ),
         PermissionDef(

@@ -64,9 +64,7 @@ TWO_STEP_KEYS = {
     # Account onboarding, were superuser-only (#3424 slice 2).
     "user.onboarding_accounts.create",
     "user.onboarding.read",
-    "user.activation.issue",
     "user.activation.revoke",
-    "user.activation.vouch",
     "user.verification.resend",
     "cms.access.assign",
     "cap.delivery.retry",  # elevated for #907 (retry a failed CAP channel)
@@ -101,9 +99,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "auth.access_reviews.decide": "elevated",
         "user.onboarding_accounts.create": "elevated",
         "user.onboarding.read": "elevated",
-        "user.activation.issue": "elevated",
         "user.activation.revoke": "elevated",
-        "user.activation.vouch": "elevated",
         "user.verification.resend": "elevated",
         "cms.access.assign": "elevated",
         "app.barrels-admin.access": "privileged",

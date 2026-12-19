@@ -64,7 +64,7 @@ export function authIssueActivationMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/auth/onboarding/{user_id}/activation`
- * @description Holder of `user.activation.issue` (a superuser holds it) confirms identity and delivers a 30-minute link directly. Needs a fresh step-up (403 `step_up_required`; the console or GMS portal session) and, for a holder who is not a superuser, an MFA session. A holder who is not a superuser cannot issue a link for an organisation owner or an account above their own access (403). The link stops working if the issuer loses the key before it is used. Replaces previous activation links. Never verifies email or grants roles.
+ * @description Superuser confirms identity and delivers a 30-minute link directly. Needs an enrolled authenticator, an MFA session and a fresh step-up (403 `step_up_required`; the console or GMS portal session). Not delegable: the link lets whoever holds it set the account's password. The link stops working if the issuer is no longer an active superuser. Replaces previous activation links. Never verifies email or grants roles.
  * @summary Issue a one-use activation link
  */
 export function useAuthIssueActivation<TContext>(

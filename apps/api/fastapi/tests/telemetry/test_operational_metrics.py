@@ -57,7 +57,7 @@ async def test_timeout_is_bounded(monkeypatch):
     client = AsyncMock()
 
     async def hang(*_args):
-        await asyncio.sleep(10)
+        await asyncio.sleep(10)  # sleep-ok: stub that hangs
 
     client.eval.side_effect = hang
     await asyncio.wait_for(

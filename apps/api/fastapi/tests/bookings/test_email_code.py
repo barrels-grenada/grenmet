@@ -28,6 +28,7 @@ from tests.bookings.test_public_bookings import (
     _slots,
     _studio,
 )
+from tests.dependency_policy import missing_dependency
 from tests.events.roles import user_with_role
 from tests.factories import make_user
 from tests.organisations.support import headers_for
@@ -670,12 +671,12 @@ async def test_redis_counter_always_has_a_ttl() -> None:
 
     url = redis_config.REDIS_URL
     if not url:
-        pytest.skip("no Redis configured (#4341, review by 2027-01-31)")
+        missing_dependency("no Redis configured (#4341)")
     client = Redis.from_url(url, decode_responses=True)
     try:
         await client.ping()
     except Exception:
-        pytest.skip("Redis not reachable (#4341, review by 2027-01-31)")
+        missing_dependency("Redis not reachable (#4341)")
     key = f"bk:ec:test:{uuid.uuid4().hex}"
     store = email_code.RedisCodeStore(url)
     try:
@@ -703,9 +704,9 @@ class _DelayedRedis:
     async def get(self, _key: str) -> str:
         # Mirror the client's per-command socket timeout.
         if self.delay > self.limit:
-            await asyncio.sleep(self.limit)
+            await asyncio.sleep(self.limit)  # sleep-ok: stub redis latency
             raise TimeoutError("redis timed out")
-        await asyncio.sleep(self.delay)
+        await asyncio.sleep(self.delay)  # sleep-ok: stub redis latency
         return "stored"
 
 

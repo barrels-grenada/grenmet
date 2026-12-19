@@ -20,7 +20,7 @@ setup("the eRegister observer is signed in through the API", async () => {
   // skips instead of writing there.
   setup.skip(
     !(await isJourneyStack(API_URL)),
-    "Not the browser-journeys API (#4342, review by 2027-01-31)."
+    "Not the browser-journeys API (fails in CI, #4342)."
   );
   const [account] = accountPool(processEnv);
   if (!account) {

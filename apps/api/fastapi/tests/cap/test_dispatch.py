@@ -419,10 +419,12 @@ async def test_two_concurrent_runs_deliver_a_slow_job_once(
     from src.database import async_session_factory
 
     received: list[httpx.Request] = []
+    entered = asyncio.Event()
 
     async def slow(request: httpx.Request) -> httpx.Response:
         received.append(request)
-        await asyncio.sleep(0.5)
+        entered.set()
+        await asyncio.sleep(0.5)  # sleep-ok: the slow send under test
         return httpx.Response(200)
 
     await _add_webhook(db_async, "https://example.test/hook")
@@ -433,7 +435,7 @@ async def test_two_concurrent_runs_deliver_a_slow_job_once(
             return await process_due_jobs(session=session, http_client=client)
 
     first = asyncio.create_task(run())
-    await asyncio.sleep(0.2)  # the first run is now inside the slow send
+    await asyncio.wait_for(entered.wait(), 10)  # the first run is inside the send
     second = await run()
     await first
 

@@ -242,7 +242,7 @@ def slow_stripe(monkeypatch: pytest.MonkeyPatch, seconds: float = 0.3) -> None:
 
     def make(inner: Handler) -> Callable[[httpx.Request], Awaitable[httpx.Response]]:
         async def handler(request: httpx.Request) -> httpx.Response:
-            await asyncio.sleep(seconds)
+            await asyncio.sleep(seconds)  # sleep-ok: stub that answers slowly
             return inner(request)
 
         return handler

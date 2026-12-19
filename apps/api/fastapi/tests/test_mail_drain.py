@@ -15,6 +15,7 @@ import pytest
 
 from src import main
 from src.auth import app_service, devices, modern_service
+from tests.dependency_policy import missing_dependency
 
 
 def _track(
@@ -33,7 +34,7 @@ async def test_shutdown_waits_for_every_kind_of_scheduled_mail() -> None:
     finished: list[str] = []
 
     async def mail(name: str) -> None:
-        await asyncio.sleep(0.05)
+        await asyncio.sleep(0.05)  # sleep-ok: stub mail that takes a moment
         finished.append(name)
 
     _track(app_service._pending_code_emails, mail("code"))
@@ -92,9 +93,7 @@ def test_the_drain_fits_the_container_stop_budget() -> None:
     dockerfile = root / "apps/api/fastapi/Dockerfile.prod"
     compose = root / "infra/docker/docker-compose.deploy.yml"
     if not (dockerfile.exists() and compose.exists()):
-        pytest.skip(
-            "deploy files are not in this checkout (#4341, review by 2027-01-31)"
-        )
+        missing_dependency("deploy files are not in this checkout (#4341)")
     graceful = re.search(
         r'"--timeout-graceful-shutdown",\s*"(\d+)"', dockerfile.read_text()
     )

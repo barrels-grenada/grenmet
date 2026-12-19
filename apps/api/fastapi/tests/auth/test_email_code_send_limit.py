@@ -82,7 +82,7 @@ async def test_reply_does_not_wait_for_the_mail_provider(
 
     def slow_send(**kwargs):
         _ = kwargs
-        time.sleep(1.5)
+        time.sleep(1.5)  # sleep-ok: stub slow mail provider
 
     monkeypatch.setattr(app_service, "send_email", slow_send)
     started = time.perf_counter()

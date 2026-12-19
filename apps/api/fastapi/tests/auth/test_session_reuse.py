@@ -337,7 +337,7 @@ async def wait_until_blocked_by(probe: AsyncSession, blocker_pid: int) -> None:
         )
         if waiting:
             return
-        await asyncio.sleep(0.05)
+        await asyncio.sleep(0.05)  # sleep-ok: poll interval
     raise AssertionError(f"no backend ever waited on a lock held by {blocker_pid}")
 
 

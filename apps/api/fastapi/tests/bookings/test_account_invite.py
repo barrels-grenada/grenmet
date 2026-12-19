@@ -14,7 +14,6 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
-import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
@@ -30,6 +29,7 @@ from tests.bookings.test_public_bookings import (
     _slots,
     _studio,
 )
+from tests.dependency_policy import missing_dependency
 from tests.email_payload import card_html, payload_html
 from tests.factories import make_user
 from tests.organisations.support import headers_for
@@ -79,9 +79,7 @@ def test_the_api_and_the_web_apps_name_the_same_auth_address() -> None:
         Path(__file__).parents[5] / "infra" / "docker" / "docker-compose.deploy.yml"
     )
     if not compose.exists():
-        pytest.skip(
-            "deploy compose file not in this checkout (#4341, review by 2027-01-31)"
-        )
+        missing_dependency("deploy compose file not in this checkout (#4341)")
     text = compose.read_text()
     frontend = set(re.findall(r"^\s+AUTH_FRONTEND_URL:\s*(\S+)", text, re.M))
     app = set(re.findall(r"^\s+AUTH_APP_URL:\s*(\S+)", text, re.M))

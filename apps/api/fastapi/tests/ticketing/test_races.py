@@ -18,6 +18,7 @@ from src.ticketing.exceptions import TicketingConflict
 from src.ticketing.models import TicketingPairing, TicketingTicket
 from src.ticketing.schemas import TicketingImportReport
 from src.utils.datetime import utc_now
+from tests.utils.lock_waits import wait_until_blocked
 
 from .support import make_event, make_pairing, make_ticket
 
@@ -45,7 +46,7 @@ async def test_the_second_admission_is_refused_while_the_first_is_uncommitted(
         contender = asyncio.create_task(
             service._stamp_if_unadmitted(second, ticket.id, pairing, now)
         )
-        await asyncio.sleep(0.3)
+        await wait_until_blocked()
         assert not contender.done(), "the second UPDATE should wait on the row lock"
         await first.commit()
         won_second = await contender
@@ -68,7 +69,7 @@ async def test_a_void_racing_an_admission_loses_cleanly(
         void_attempt = asyncio.create_task(
             service.set_ticket_void(voiding, ticket.id, void=True)
         )
-        await asyncio.sleep(0.3)
+        await wait_until_blocked()
         assert not void_attempt.done(), "the void should wait on the admission"
         await admitting.commit()
         with pytest.raises(TicketingConflict) as refused:

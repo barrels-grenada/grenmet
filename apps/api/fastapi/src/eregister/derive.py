@@ -124,7 +124,7 @@ def relative_humidity_percent(dry_c: float, vapour_pressure_hpa: float) -> int:
 def _tenths(group: str | None) -> float | None:
     """TTT or snTTT (sign digit 0 or 1) in tenths of a degree to degrees."""
     value = (group or "").strip()
-    if not value.isdigit() or len(value) not in (THREE_DIGITS, FOUR_DIGITS):
+    if not value.isdecimal() or len(value) not in (THREE_DIGITS, FOUR_DIGITS):
         return None
     negative = False
     if len(value) == FOUR_DIGITS:
@@ -144,7 +144,7 @@ def temperature_group(celsius: float) -> str:
 
 def _station_pressure_hpa(group: str | None) -> float | None:
     value = (group or "").strip()
-    if not value.isdigit() or len(value) != FOUR_DIGITS:
+    if not value.isdecimal() or len(value) != FOUR_DIGITS:
         return None
     number = int(value)
     hpa = number / 10 + (0 if number >= BAROMETER_REFERENCE_CODE else 1000)
@@ -216,7 +216,7 @@ def parse_barometer(text: str | None) -> Decimal | None:
 def _group_hpa(group: str | None) -> Decimal | None:
     """A four-digit tenths group with the thousands omitted (3P0P0P0P0, 4PPPP)."""
     value = (group or "").strip()
-    if not value.isdigit() or len(value) != FOUR_DIGITS:
+    if not value.isdecimal() or len(value) != FOUR_DIGITS:
         return None
     number = int(value)
     return Decimal(number) / 10 + (0 if number >= BAROMETER_REFERENCE_CODE else 1000)
@@ -353,7 +353,7 @@ def visibility_km_from_code(code: str) -> Decimal | None:
     6 to 30 km, 81-88 are 35 to 70 km in fives. 00 is under 0.1 km and 89 is over
     70 km, so both are given as their limit. The coarse 90-99 bands are not read.
     """
-    if not (code.isdigit() and len(code) == 2):
+    if not (code.isdecimal() and len(code) == 2):
         return None
     vv = int(code)
     if vv <= 50:

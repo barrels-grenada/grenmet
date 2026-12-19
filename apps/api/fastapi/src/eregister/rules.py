@@ -201,7 +201,7 @@ class _Checker:
         value = self.raw(field)
         if not self.present(field):
             return None
-        if not value.isdigit():
+        if not value.isdecimal():
             self.add(field, "not_integer", f"{label} must be numeric.")
             return None
         if len(value) != width:
@@ -224,13 +224,13 @@ class _Checker:
         value = self.raw(field)
         if not self.present(field):
             return None
-        if not value.isdigit() or len(value) not in (
+        if not value.isdecimal() or len(value) not in (
             TWO_DIGIT_GROUP,
             THREE_DIGIT_GROUP,
         ):
             self.add(
                 field,
-                "wrong_length" if value.isdigit() else "not_integer",
+                "wrong_length" if value.isdecimal() else "not_integer",
                 f"{label} must be two digits, or three digits from 099 (group 00fff).",
             )
             return None
@@ -257,7 +257,7 @@ class _Checker:
         value = self.raw(field)
         if not self.present(field):
             return None
-        if not value.isdigit() or len(value) > THREE_DIGIT_GROUP:
+        if not value.isdecimal() or len(value) > THREE_DIGIT_GROUP:
             self.add(field, "invalid_format", f"{label} must be 0 to 100 per cent.")
             return None
         number = int(value)
@@ -271,7 +271,7 @@ class _Checker:
         value = self.raw(field)
         if not self.present(field):
             return None
-        if not value.isdigit() or len(value) not in (
+        if not value.isdecimal() or len(value) not in (
             THREE_DIGIT_GROUP,
             FOUR_DIGIT_GROUP,
         ):
@@ -307,7 +307,7 @@ class _Checker:
         value = self.raw(field)
         if not self.present(field):
             return None
-        if not value.isdigit() or len(value) != FOUR_DIGIT_GROUP:
+        if not value.isdecimal() or len(value) != FOUR_DIGIT_GROUP:
             self.add(
                 field,
                 "invalid_format",
@@ -339,7 +339,7 @@ def _visibility_metres(code: int) -> float:
 
 
 def _to_int(value: str) -> int | None:
-    return int(value) if value.isdigit() else None
+    return int(value) if value.isdecimal() else None
 
 
 def _tenths_or_none(value: str) -> float | None:
@@ -376,7 +376,7 @@ def _check_identification(c: _Checker) -> tuple[int | None, int | None]:
     station = c.raw("station_id")
     if station == "":
         c.add("station_id", "required", "Station identifier is required (B/C1.2.1).")
-    elif len(station) != STATION_ID_DIGITS or not station.isdigit():
+    elif len(station) != STATION_ID_DIGITS or not station.isdecimal():
         c.add(
             "station_id", "invalid_station", "Station identifier must be five digits."
         )
@@ -475,7 +475,7 @@ def _check_group_909(c: _Checker) -> None:
     if not c.present("s3_group_909"):
         return
     if not (
-        value.isdigit()
+        value.isdecimal()
         and len(value) == SUPPLEMENTARY_DIGITS
         and value.startswith("909")
     ):
@@ -777,7 +777,7 @@ def _check_precipitation(
     rainfall_24h = None
     rain = c.raw("s3_rainfall_24h")
     if c.present("s3_rainfall_24h"):
-        if not rain.isdigit() or len(rain) != FOUR_DIGIT_GROUP:
+        if not rain.isdecimal() or len(rain) != FOUR_DIGIT_GROUP:
             c.add(
                 "s3_rainfall_24h",
                 "invalid_format",
@@ -920,7 +920,7 @@ def _check_pressure_change_24h(c: _Checker) -> float | None:
     change = c.raw(field)
     if not c.present(field):
         return None
-    if not change.isdigit() or len(change) != FOUR_DIGIT_GROUP:
+    if not change.isdecimal() or len(change) != FOUR_DIGIT_GROUP:
         c.add(
             field,
             "invalid_format",
@@ -968,7 +968,7 @@ def _check_pressure_change_24h(c: _Checker) -> float | None:
 def _check_sunshine_and_ground(c: _Checker, air: float | None) -> None:
     sunshine = c.raw("s3_sunshine_24h")
     if c.present("s3_sunshine_24h"):
-        if not sunshine.isdigit() or len(sunshine) != SUNSHINE_DIGITS:
+        if not sunshine.isdecimal() or len(sunshine) != SUNSHINE_DIGITS:
             c.add(
                 "s3_sunshine_24h",
                 "invalid_format",
@@ -991,7 +991,7 @@ def _check_sunshine_and_ground(c: _Checker, air: float | None) -> None:
     state = c.integer("s3_ground_state", "State of the ground E", 0, 9, width=1)
     jjj = c.raw("s3_ground_jjj")
     if c.present("s3_ground_jjj"):
-        if not jjj.isdigit() or len(jjj) != GROUND_JJJ_DIGITS:
+        if not jjj.isdecimal() or len(jjj) != GROUND_JJJ_DIGITS:
             c.add(
                 "s3_ground_jjj",
                 "invalid_format",
@@ -1021,7 +1021,9 @@ def _check_sunshine_and_ground(c: _Checker, air: float | None) -> None:
 
 def _supplementary_group(token: str) -> bool:
     return (
-        token.isdigit() and len(token) == SUPPLEMENTARY_DIGITS and token.startswith("9")
+        token.isdecimal()
+        and len(token) == SUPPLEMENTARY_DIGITS
+        and token.startswith("9")
     )
 
 
@@ -1035,7 +1037,7 @@ def _check_supplementary(c: _Checker, speed: int | None) -> None:
         if wide_after is not None:
             owner, wide_after = wide_after, None
             if (
-                token.isdigit()
+                token.isdecimal()
                 and len(token) == SUPPLEMENTARY_DIGITS
                 and token.startswith(WIDE_SPEED_PREFIX)
             ):
@@ -1178,7 +1180,7 @@ def _supplementary_speed(tokens: list[str], code: str) -> int | None:
             ff = int(token[3:])
             if ff == WIND_FFF_MIN:
                 after = tokens[index + 1] if index + 1 < len(tokens) else ""
-                if after.isdigit() and after.startswith(WIDE_SPEED_PREFIX):
+                if after.isdecimal() and after.startswith(WIDE_SPEED_PREFIX):
                     return int(after[2:])
             return ff
     return None
@@ -1203,7 +1205,7 @@ def _check_pressure_and_weather(
     change = c.raw("pressure_change")
     amount: int | None = None
     if c.present("pressure_change"):
-        if not change.isdigit() or len(change) != THREE_DIGIT_GROUP:
+        if not change.isdecimal() or len(change) != THREE_DIGIT_GROUP:
             c.add(
                 "pressure_change",
                 "invalid_format",
@@ -1303,7 +1305,7 @@ def _decode_dew_point(
     value = c.raw("dew_point")
     if not (
         c.present("dew_point")
-        and value.isdigit()
+        and value.isdecimal()
         and len(value) == FOUR_DIGIT_GROUP
         and value[0] == HUMIDITY_SIGN
     ):
@@ -1609,7 +1611,7 @@ def check_observation_time(
         ("time_utc", "UTC hour", moment.hour),
     ):
         value = (getattr(workbook, field) or "").strip()
-        if value.isdigit() and int(value) != expected:
+        if value.isdecimal() and int(value) != expected:
             issues.append(
                 SynopValidationIssue(
                     field=field,

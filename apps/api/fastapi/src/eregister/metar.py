@@ -98,7 +98,7 @@ class Expected:
 
 def _digits(value: str | None, width: int) -> int | None:
     text = (value or "").strip()
-    return int(text) if text.isdigit() and len(text) == width else None
+    return int(text) if text.isdecimal() and len(text) == width else None
 
 
 def _scale_value(metres: float) -> int:
@@ -212,7 +212,7 @@ def _round_half_up(value: float) -> int:
 
 def _temperature_tokens(tenths: str | None) -> frozenset[str] | None:
     group = (tenths or "").strip()
-    if not group.isdigit() or len(group) not in (3, 4):
+    if not group.isdecimal() or len(group) not in (3, 4):
         return None
     negative = len(group) == 4 and group[0] == "1"
     return _degree_tokens((-1 if negative else 1) * int(group[-3:]) / 10)
@@ -236,7 +236,7 @@ def _wind(
 ) -> tuple[str | None, int | None, bool, int | None, int, int | None]:
     direction = _digits(workbook.wind_dir, 2)
     raw = (workbook.wind_speed or "").strip()
-    speed = int(raw) if raw.isdigit() and len(raw) in (2, 3) else None
+    speed = int(raw) if raw.isdecimal() and len(raw) in (2, 3) else None
     if direction is None or speed is None:
         return None, None, False, None, 0, None
     metres = (workbook.wind_indicator or "").strip() in ("0", "1")
@@ -244,7 +244,7 @@ def _wind(
     tolerance = 1 if metres else 0
     gust: int | None = None
     gust_raw = (workbook.wind_gust or "").strip()
-    if gust_raw.isdigit() and len(gust_raw) in (2, 3):
+    if gust_raw.isdecimal() and len(gust_raw) in (2, 3):
         gust_knots = (
             _round_half_up(int(gust_raw) * KNOTS_PER_MS) if metres else int(gust_raw)
         )
@@ -362,7 +362,7 @@ def text(
     want = want or expected(workbook, decoded)
     day = (workbook.day or "").strip().rjust(2, "0")
     hour = (workbook.time_utc or "").strip().rjust(2, "0")
-    if not (day.isdigit() and hour.isdigit() and want.wind):
+    if not (day.isdecimal() and hour.isdecimal() and want.wind):
         return None
     kind = f"METAR {COR_MODIFIER}" if correction else "METAR"
     parts = [f"{kind} {aerodrome or ICAO} {day}{hour}00Z", want.wind]

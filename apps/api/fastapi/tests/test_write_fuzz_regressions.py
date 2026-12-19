@@ -163,3 +163,65 @@ async def test_patch_role_null_is_ignored(
     assert response.status_code == 200, response.text
     assert response.json()["name"] == "fuzz-null-role"
     assert response.json()["description"] == "kept"
+
+
+@pytest.mark.parametrize("field", ["preferred_shifts", "restricted_shifts"])
+@pytest.mark.parametrize(
+    "codes",
+    [["a" * 11], ["A" * 5000], ["N" + NUL], [f"S{i}" for i in range(51)]],
+)
+async def test_patch_hr_profile_me_bad_shift_codes_are_422(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    field: str,
+    codes: list[str],
+) -> None:
+    """#4405: a shift code over the String(10) column, with NUL, or too many is a 422."""
+    response = await async_client.patch(
+        f"{API}/hr/profile/me",
+        headers=superuser_token_headers_async,
+        json={"roster_preferences": {field: codes}},
+    )
+    assert response.status_code == 422, response.text
+
+
+@pytest.mark.parametrize("name", ["first_name", "last_name"])
+async def test_patch_hr_profile_me_null_name_is_ignored(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    name: str,
+) -> None:
+    """#4405: a null name left the NOT NULL account name as it was, not a 500."""
+    before = await async_client.get(
+        f"{API}/hr/profile/me", headers=superuser_token_headers_async
+    )
+    assert before.status_code == 200, before.text
+    response = await async_client.patch(
+        f"{API}/hr/profile/me",
+        headers=superuser_token_headers_async,
+        json={"profile": {name: None, "date_of_birth": "2000-01-01"}},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["profile"][name] == before.json()["profile"][name]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"profile": {"nationality": "a" + NUL}},
+        {"profile": {"phone": "1" + NUL}},
+        {"address": {"line_1": NUL}},
+        {"address": {"city": "a" + NUL}},
+        {"emergency_contact": {"name": "a" + NUL}},
+    ],
+)
+async def test_patch_hr_profile_me_nul_text_is_422(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    body: dict[str, dict[str, str]],
+) -> None:
+    """#4405: NUL in profile text cannot be stored, so it is a 422."""
+    response = await async_client.patch(
+        f"{API}/hr/profile/me", headers=superuser_token_headers_async, json=body
+    )
+    assert response.status_code == 422, response.text

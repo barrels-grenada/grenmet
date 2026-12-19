@@ -1,14 +1,15 @@
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import AfterValidator, Field, field_validator, model_validator
 
 from src.auth.models import RoleAssignmentScope, Title
 from src.auth.schemas import clean_name
 from src.hr.leave.models import LeaveType
 from src.models import BaseModel, UtcDateTime
+from src.utils.text import bounded_text, refuse_nul
 
 from .models import (
     EmploymentStatus,
@@ -260,6 +261,27 @@ class UserProfilePublic(BaseModel):
     audit: ProfileAuditPublic
 
 
+# ``hr.roster_*_shift.shift_code`` is String(10); a list is capped so one save cannot
+# insert an unbounded number of rows. The validator keeps the OpenAPI schema as it was.
+SHIFT_CODE_MAX_LENGTH = 10
+MAX_SHIFT_CODES = 50
+ShiftCode = Annotated[str, bounded_text(SHIFT_CODE_MAX_LENGTH)]
+
+
+def _cap_shift_codes(codes: list[str]) -> list[str]:
+    if len(codes) > MAX_SHIFT_CODES:
+        raise ValueError(f"At most {MAX_SHIFT_CODES} shift codes")
+    return codes
+
+
+ShiftCodes = Annotated[list[ShiftCode], AfterValidator(_cap_shift_codes)]
+
+
+def _refuse_nul_in_text(value: object) -> object:
+    """PostgreSQL text columns cannot store NUL: refuse it with a 422, not a 500."""
+    return refuse_nul(value) if isinstance(value, str) else value
+
+
 class ProfileDetailsUpdate(BaseModel):
     title: Title | None = None
     first_name: str | None = Field(default=None, min_length=1, max_length=100)
@@ -282,6 +304,20 @@ class ProfileDetailsUpdate(BaseModel):
             return value
         return clean_name(value) or None
 
+    @field_validator("*", mode="after")
+    @classmethod
+    def _no_nul(cls, value: object) -> object:
+        return _refuse_nul_in_text(value)
+
+    @model_validator(mode="after")
+    def _null_name_means_unchanged(self) -> Self:
+        # ``user.first_name`` and ``user.last_name`` are NOT NULL: an explicit null
+        # leaves the stored name as it is (#4405).
+        for name in ("first_name", "last_name"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                self.model_fields_set.discard(name)
+        return self
+
 
 class AddressUpdate(BaseModel):
     line_1: str | None = Field(default=None, max_length=255)
@@ -291,11 +327,16 @@ class AddressUpdate(BaseModel):
     postal_code: str | None = Field(default=None, max_length=20)
     country: str | None = Field(default=None, max_length=100)
 
+    @field_validator("*", mode="after")
+    @classmethod
+    def _no_nul(cls, value: object) -> object:
+        return _refuse_nul_in_text(value)
+
 
 class RosterPreferencesUpdate(BaseModel):
     default_shift_pattern: ShiftPattern | None = None
-    preferred_shifts: list[str] | None = None
-    restricted_shifts: list[str] | None = None
+    preferred_shifts: ShiftCodes | None = None
+    restricted_shifts: ShiftCodes | None = None
     max_night_shifts_per_month: int | None = Field(default=None, ge=0, le=31)
 
     @model_validator(mode="after")
@@ -311,6 +352,11 @@ class EmergencyContactUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=255)
     phone: str | None = Field(default=None, max_length=30)
     relationship: str | None = Field(default=None, max_length=100)
+
+    @field_validator("*", mode="after")
+    @classmethod
+    def _no_nul(cls, value: object) -> object:
+        return _refuse_nul_in_text(value)
 
 
 class UserProfileUpdateMe(BaseModel):

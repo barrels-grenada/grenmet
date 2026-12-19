@@ -42,6 +42,14 @@ class _Transaction(Protocol):
     def multi(self) -> None: ...
 
 
+class _SetCommands(Protocol):
+    """The set commands on the asyncio client: redis-py types them as sync-or-async."""
+
+    async def sadd(self, name: str, *values: str) -> int: ...
+
+    async def spop(self, name: str) -> str | None: ...
+
+
 class StoreUnavailableError(Exception):
     """Redis is not configured or did not answer."""
 
@@ -195,7 +203,7 @@ async def queue(digest: str, request: dict[str, str]) -> None:
             nx=True,
             ex=PENDING_TTL_SECONDS,
         ):
-            await client.sadd(PENDING_SET, digest)  # type: ignore[misc]
+            await cast(_SetCommands, client).sadd(PENDING_SET, digest)
     except Exception as exc:
         raise StoreUnavailableError(type(exc).__name__) from exc
 
@@ -204,7 +212,7 @@ async def take() -> tuple[str, dict[str, str]] | None:
     """The next queued request, removed from the queue; ``None`` when there is none."""
     client = _require()
     try:
-        digest = await client.spop(PENDING_SET)  # type: ignore[misc]
+        digest = await cast(_SetCommands, client).spop(PENDING_SET)
         if digest is None:
             return None
         raw = await client.getdel(_pending_key(digest))

@@ -27,6 +27,7 @@ from src.feature_flags import service as flag_service
 from src.feature_flags.keys import AVIATIONMET_PLAIN_SUMMARY
 from src.feature_flags.models import FeatureFlag
 from src.utils.datetime import utc_now
+from tests.utils.lock_waits import wait_until
 
 pytestmark = pytest.mark.asyncio
 
@@ -71,7 +72,7 @@ class FakeModel:
     def __init__(self) -> None:
         self.calls = 0
         self.result = summary_client.Generation(good_text(), "ok")
-        self.delay = 0.0
+        self.gate: asyncio.Event | None = None
 
     async def __call__(
         self, *, api_key: str, taf: str, metar: str
@@ -79,8 +80,8 @@ class FakeModel:
         del taf, metar
         self.calls += 1
         assert api_key == "sk-test"
-        if self.delay:
-            await asyncio.sleep(self.delay)
+        if self.gate is not None:
+            await self.gate.wait()
         return self.result
 
 
@@ -205,17 +206,21 @@ async def test_a_new_report_is_summarised_again(
 async def test_concurrent_workers_for_one_report_make_one_call(
     model: FakeModel,
 ) -> None:
-    model.delay = 0.1
+    model.gate = asyncio.Event()
     taf, metar = reports()
     digest = "d" * 64
-    done = await asyncio.gather(
-        *(
+    workers = [
+        asyncio.create_task(
             summary._generate(
                 digest, api_key="sk-test", taf=taf.text, metar=metar.text, ttl=600
             )
-            for _ in range(8)
         )
-    )
+        for _ in range(8)
+    ]
+    # The lock holder is inside the model call; the other seven give up meanwhile.
+    await wait_until(lambda: model.calls == 1 and sum(w.done() for w in workers) == 7)
+    model.gate.set()
+    done = await asyncio.gather(*workers)
     assert model.calls == 1
     assert done.count(True) == 1
 
@@ -336,11 +341,12 @@ async def test_a_cached_summary_is_not_shown_once_its_report_has_expired(
 
 @pytest.mark.usefixtures("flag_on")
 async def test_the_worker_skips_a_report_that_expired_while_queued(
-    db_async: AsyncSession, model: FakeModel
+    db_async: AsyncSession, model: FakeModel, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     taf, metar = reports(valid_for=timedelta(seconds=1))
     await _ask(db_async, taf, metar)
-    await asyncio.sleep(1.1)
+    later = utc_now() + timedelta(seconds=5)
+    monkeypatch.setattr(summary, "utc_now", lambda: later)
     assert await _work(db_async) == 0
     assert model.calls == 0
 

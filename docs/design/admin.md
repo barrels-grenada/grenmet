@@ -24,15 +24,19 @@ modules, GMS tokens or client branding.
   (shadcn semantics such as `bg-background`, `text-muted-foreground`, `border`).
   The app defines no colours of its own, so dark mode and any future preset
   re-skin it for free. Name new tokens in the PR body.
-- **Layout:** the GMS portal shell (`apps/web/gaa-admin`), rebuilt from shared
-  primitives only: a collapsible inset sidebar (`@barrelsgd/ui` sidebar) with
-  the product name, grouped navigation (Platform, Billing, Settings; lucide
-  icons; the current page marked `aria-current`) and the signed-in user with
-  Sign out in the footer; a slim top bar with the sidebar toggle; content in a
-  padded full-width area. Navigation lives in `src/components/console-nav.ts`.
-  Page titles use `PageHeader`; Overview shows status tiles (icon chip, large
-  value, written status) and shortcut cards. Dense tables, usable at phone
-  width (the sidebar becomes a sheet).
+- **Layout:** the shared admin shell (`@barrelsgd/admin-kit`, ADR-0068;
+  `docs/web/admin-kit.md`): a collapsible inset sidebar on the brand surface
+  (`--sidebar: var(--brand-surface)`, a shared token) with the product name,
+  grouped navigation (Platform, Billing, Settings; lucide icons; the current page
+  marked `aria-current`; filtered by the person's keys) and the signed-in user with
+  Sign out in the footer; a slim top bar with the sidebar toggle and search; on
+  phones a bottom tab bar (Overview, Organisations, Moderation, Audit) and "More".
+  Light only: no theme switcher or layout controls. Navigation lives in
+  `src/components/console-nav.tsx`. Overview (`PageHeader`) shows status tiles
+  (OK, Problem or Unknown, then what was seen), "Needs a decision" (one list,
+  oldest first), "Audit" (last hour) and "Billing" (outstanding, overdue), each
+  only when the person holds its key and each saying so when a read fails. Dense
+  tables, usable at phone width (the sidebar becomes a sheet).
 - **Status:** every status is written out (OK, Problem, Unknown) next to a
   badge; colour is never the only signal. A status the API cannot report is
   `Unknown`, never a made-up green.

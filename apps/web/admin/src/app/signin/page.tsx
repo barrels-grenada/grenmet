@@ -1,6 +1,7 @@
 import { getSafeLocalReturnTo } from "@barrelsgd/auth/server";
 import type { Metadata, Route } from "next";
 import { redirect } from "next/navigation";
+import { PlainPage } from "@/components/plain-page";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -31,10 +32,7 @@ export default async function SignIn({ searchParams }: SignInPageProps) {
   if (first(params.sign_in) !== "expired") redirect(start as Route);
 
   return (
-    <main
-      className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6"
-      id="main-content"
-    >
+    <PlainPage className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6 outline-none">
       <h1 className="text-2xl font-semibold">Sign-in did not finish</h1>
       <p className="text-muted-foreground" role="alert">
         The sign-in link expired or was refused. This console is for Barrels
@@ -46,6 +44,6 @@ export default async function SignIn({ searchParams }: SignInPageProps) {
       >
         Try again
       </a>
-    </main>
+    </PlainPage>
   );
 }

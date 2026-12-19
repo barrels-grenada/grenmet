@@ -122,8 +122,23 @@ Zod schemas from `@barrelsgd/api-client` (`src/lib/api.ts`):
 - `/billing/customers`, `/billing/invoices` (+ `/issue`, `/void`, `/payments`, `/pdf`) and `/billing/receivables` (`billing.manage` or superuser; `src/lib/billing-api.ts`).
 - Status probes (`src/lib/status.ts`): `GET /utils/health-check/` and
   `GET /utils/ready/`. The API has no worker heartbeat or deploy-history
-  endpoint, so those cards say "Unknown"/"Not set". Add the endpoint first,
-  then the card.
+  endpoint, so the worker tile says "Unknown" and the release shows in the
+  page description. Add the endpoint first, then the tile.
+- **Shell and Overview (#4450, ADR-0068).** The console sits in the shared
+  `AdminShell` (`components/console-shell.tsx`; navigation `components/console-nav.tsx`,
+  filtered per person with `filterNavigation`). Plain pages outside it (sign-in,
+  root 404 and error, the refusal) use `PlainPage` for their own skip link and
+  `main`; inside the shell `(console)/not-found.tsx` and `error.tsx` add none.
+  Overview (`lib/dashboard-data.ts` reads, `lib/dashboard.ts` maps,
+  `components/dashboard-panels.tsx` draws) shows, each only for the keys that
+  open it: system status (OK, Problem, Unknown; `platform.health.read`), one
+  merged "Needs a decision" list (pending organiser verifications for superusers,
+  pending and flagged listings for `bookings.listing.approve`; oldest first,
+  undated listings last), the last hour of audit (`audit.entries.read`) and
+  billing (outstanding and overdue from receivables; `billing.manage`). A failed
+  read says so; it never shows as empty. Left out, no data source yet: email
+  delivery and worker queue status, access reviews due (no due date in the API),
+  invoiced and received per month, usage per product.
 
 ## Env and tests
 
@@ -146,4 +161,4 @@ with `SKIP_ENV_VALIDATION` and fixed values from `vitest.config.ts`.
 
 Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf` on port 3012; `src/lib/wrangler-vars.test.ts` keeps observability off and the vars right). Docker `web-admin` stays the live service until the owner cuts the domain over; `.github/workflows/deploy-admin-workers.yml` deploys it. Workers observability stays off: staff pages and redirects carry user ids, emails and organisation ids. Secrets are `BARRELS_ADMIN_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET`. Runbook: `docs/operations/admin-on-workers.md`.
 
-- Theme (#2506 audit): Light only for now: no theme provider and no dark palette. Adding dark is a design task, not part of #2506.
+- Theme (#2506 audit): Light only for now: no dark palette. The root layout mounts `PreferencesStoreProvider` and `ThemeBootScript` (CSP nonce via `scriptNonceFromHeaders`) with `theme_mode: "light"` (`src/lib/display-defaults.ts`); the shell's theme switcher and layout controls are off, because "system" would let the shared `.dark` rules show through. Adding dark is a design task.

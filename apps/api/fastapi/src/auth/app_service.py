@@ -1061,6 +1061,8 @@ async def phone_code_verify(
     )
     await _require_totp(session, user, body.totp_code)
     await _require_app_authenticator(session, app, user)
+    # Same rule as the handoff (#4047), before the code is spent.
+    await _require_current_terms(session, app, user)
     await session.delete(challenge)
     await session.commit()
     await ensure_member(session, user, app)

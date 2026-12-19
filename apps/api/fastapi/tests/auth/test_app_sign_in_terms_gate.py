@@ -150,3 +150,36 @@ async def test_join_passes_once_agreed(async_client, db_async):
     assert response.status_code == 200, response.text
     assert response.json()["joined"] is True
     assert await _connections(db_async, user) == 1
+
+
+async def _phone_sign_in(async_client, db_async, monkeypatch, user: User):
+    monkeypatch.setattr(auth_settings, "PHONE_OTP_PROVIDER", "console")
+    phone = "+14734401234"
+    user.phone_e164 = phone
+    await db_async.commit()
+    code = await app_service._issue_code(
+        db_async, purpose="phone:events", target=phone, user_id=user.id
+    )
+    await db_async.commit()
+    return await async_client.post(
+        "/api/v1/auth/apps/events/phone-code/verify",
+        json={"phone": phone, "code": code},
+    )
+
+
+@pytest.mark.parametrize("version", [None, "2020-01-01"])
+async def test_phone_code_sign_in_is_refused_and_grants_nothing(
+    async_client, db_async, monkeypatch, version
+):
+    user = await _account(db_async, version=version)
+    response = await _phone_sign_in(async_client, db_async, monkeypatch, user)
+    _assert_terms_required(response)
+    assert await _connections(db_async, user) == 0
+
+
+async def test_phone_code_sign_in_passes_once_agreed(
+    async_client, db_async, monkeypatch
+):
+    user = await _account(db_async, version=terms.CURRENT_TERMS_VERSION)
+    response = await _phone_sign_in(async_client, db_async, monkeypatch, user)
+    assert response.status_code == 200, response.text

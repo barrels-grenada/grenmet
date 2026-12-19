@@ -46,23 +46,57 @@ def _strip(text: str) -> str:
     ).strip()
 
 
-def plan_usernames(rows: list[tuple[object, str]]) -> list[tuple[object, str]]:
-    """``rows`` are (id, username) oldest account first. Returns (id, new name) for
-    the accounts whose name changes."""
+FALLBACK_BASES = ("user", "member", "person")
+MAX_NUMBER = 9999
+
+
+def make_blocked(held, deleted_hashes, *, is_well_formed, is_reserved, hash_name):
+    """The test for a candidate name (lower-case) an account may not be given: not in the
+    username format, reserved, held by another account's rename (90 days), or left
+    behind by a deleted account. ``held`` maps a held name to the ids of its holders."""
+
+    def blocked(name: str, user_id: object) -> bool:
+        return (
+            not is_well_formed(name)
+            or is_reserved(name)
+            or hash_name(name) in deleted_hashes
+            or any(holder != user_id for holder in held.get(name, ()))
+        )
+
+    return blocked
+
+
+def _choose(new, user_id, taken, blocked):
+    def free(candidate: str) -> bool:
+        lower = candidate.lower()
+        return lower not in taken and not blocked(lower, user_id)
+
+    if new and free(new):
+        return new
+    bases = ([(new, 2)] if new else []) + [(base, 1) for base in FALLBACK_BASES]
+    for base, start in bases:
+        for number in range(start, MAX_NUMBER):
+            suffix = str(number)
+            candidate = base[: MAX_USERNAME - len(suffix)] + suffix
+            if free(candidate):
+                return candidate
+    raise RuntimeError("no free username found for an account")
+
+
+def plan_usernames(rows, blocked):
+    """``rows`` are (id, username) oldest account first. Returns (id, new name) for the
+    accounts whose name changes. The new name keeps its case, is free (no other account,
+    ``blocked`` false) and passes the format; a name that cleans to nothing, or that
+    cannot be made free by a number, becomes ``user`` plus a number."""
     cleaned = {id_: _strip(name) for id_, name in rows}
     taken = {name.lower() for id_, name in rows if cleaned[id_] == name}
     changes: list[tuple[object, str]] = []
     for id_, name in rows:
-        new = cleaned[id_]
-        if new == name:
+        if cleaned[id_] == name:
             continue
-        candidate, number = new, 1
-        while candidate.lower() in taken:
-            number += 1
-            suffix = str(number)
-            candidate = new[: MAX_USERNAME - len(suffix)] + suffix
-        taken.add(candidate.lower())
-        changes.append((id_, candidate))
+        chosen = _choose(cleaned[id_], id_, taken, blocked)
+        taken.add(chosen.lower())
+        changes.append((id_, chosen))
     return changes
 
 
@@ -88,12 +122,42 @@ def plan_held(
 
 def upgrade() -> None:
     bind = op.get_bind()
+    # Application rules, imported here so the module loads without the app settings.
+    from src.auth import usernames
+    from src.utils.email_hash import hash_username
+
+    now = "now() AT TIME ZONE 'UTC'"
+    held_rows = bind.execute(
+        # migration-safety: no destructive ops
+        sa.text(
+            f"SELECT username_lower, user_id FROM held_username WHERE held_until > {now}"
+        )
+    ).all()
+    held: dict[str, set[object]] = {}
+    for name, holder in held_rows:
+        held.setdefault(name, set()).add(holder)
+    deleted_hashes = {
+        row[0]
+        for row in bind.execute(
+            # migration-safety: no destructive ops
+            sa.text(
+                f"SELECT name_hash FROM deleted_username_hold WHERE held_until > {now}"
+            )
+        )
+    }
+    blocked = make_blocked(
+        held,
+        deleted_hashes,
+        is_well_formed=usernames.is_well_formed,
+        is_reserved=usernames.is_reserved,
+        hash_name=hash_username,
+    )
     users = bind.execute(
         # migration-safety: no destructive ops
         sa.text('SELECT id, username FROM "user" ORDER BY created_at, id')
     ).all()
     changes = plan_usernames(
-        [(r[0], r[1]) for r in users]
+        [(r[0], r[1]) for r in users], blocked
     )  # migration-safety: no destructive ops
     for id_, name in changes:
         bind.execute(

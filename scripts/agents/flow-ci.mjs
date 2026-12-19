@@ -84,8 +84,34 @@ export function parseArgs(argv, now = new Date()) {
   if (opts.format !== "md" && opts.format !== "json") {
     throw new Error("--format must be md or json");
   }
+  if (!REPO_RE.test(opts.repo)) {
+    throw new Error("--repo must look like owner/name");
+  }
   windowBounds(opts);
   return opts;
+}
+
+const REPO_RE = /^[\w.-]+\/[\w.-]+$/u;
+const CONTROL_RE = /[^\x20-\x7e]+/gu;
+const TOKEN_PREFIX_RE =
+  /(?<![A-Za-z0-9])(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]+/gu;
+const BEARER_RE = /(?<![A-Za-z0-9])(?:Bearer|token)\s+\S+/giu;
+const SECRET_RE = /(?:TOKEN|SECRET|PASSWORD|KEY)[=:]\S+/giu;
+const URL_USER_RE = /\/\/[^/@\s]+@/gu;
+const COMMAND_LINE_RE = /^Command failed:[^\n]*\n?/u;
+const MAX_ERROR_CHARS = 300;
+
+/** Error text safe to print: no gh command line, no credentials, capped. */
+export function cleanError(error) {
+  const text = String(error instanceof Error ? error.message : error)
+    .replace(COMMAND_LINE_RE, "")
+    .replace(TOKEN_PREFIX_RE, "[redacted]")
+    .replace(BEARER_RE, "[redacted]")
+    .replace(SECRET_RE, "[redacted]")
+    .replace(URL_USER_RE, "//[redacted]@")
+    .replace(CONTROL_RE, " ")
+    .trim();
+  return text.slice(0, MAX_ERROR_CHARS) || "unknown error";
 }
 
 export function median(values) {
@@ -271,7 +297,7 @@ export function renderMarkdown(card) {
     ["PRs removed from merge queue", num(card.queue.removed)],
     ["Removed by reason", reasons(card.queue.removedByReason)],
     [
-      "Security review line coverage",
+      "Security review line (share of merged PRs)",
       Number.isFinite(card.review.coverage)
         ? `${pct(card.review.coverage)} (${card.review.withSecurityReview}/${card.review.total})`
         : UNKNOWN,
@@ -316,7 +342,7 @@ async function safe(label, fn) {
   try {
     return await fn();
   } catch (error) {
-    process.stderr.write(`warning: ${label} failed: ${error.message}\n`);
+    process.stderr.write(`warning: ${label} failed: ${cleanError(error)}\n`);
     return null;
   }
 }
@@ -525,7 +551,7 @@ async function main() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   main().catch((error) => {
-    process.stderr.write(`${error.message}\n`);
+    process.stderr.write(`${cleanError(error)}\n`);
     process.exit(1);
   });
 }

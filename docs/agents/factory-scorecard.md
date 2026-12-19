@@ -32,7 +32,7 @@ table. The CI and review section covers exactly `--since` to `--until`.
 | First-try CI pass rate | Of merged PRs whose first commit had a completed `CI` run, the share whose first attempt of the first run succeeded. Re-runs do not count; PRs with no `CI` run on that commit (path-filtered) are listed as "not evaluated" | The cleanest sign that agents run the checks before pushing. Falling means more CI round trips |
 | Merge queue runs | `CI` runs on `merge_group`, success and failure | A failure here is a PR that passed alone and broke in combination |
 | PRs removed from merge queue | `RemovedFromMergeQueueEvent` in the window, by reason (the normal `merged` exit is not counted) | `merge_conflict` means PRs touching the same files; `failed_checks` means the queue run failed |
-| Security review line coverage | Share of merged PRs whose body has `Security review: no open findings` | Coverage of the review rule in AGENTS.md. A PR may legitimately lack it (docs, bots), so watch the trend, not 100% |
+| Security review line (share of merged PRs) | Share of merged PRs whose body has the line `Security review: no open findings` | Every PR needs a clean `security-reviewer` pass, but the body line is required only on `risk:high` and agent-rules PRs (`docs/agents` changes count as agent-rules). This is the share of all merged PRs carrying it, not a compliance rate: watch the trend, not 100% |
 | Rework | Share of merged PRs with more than one commit dated after the PR was marked ready (or opened, if never draft) | A proxy for review findings and CI fixes. Commit dates, not push times: a rebase can hide or inflate it |
 | Dev CI runs failed on push | `CI` runs on `dev` push that failed | Dev broken means the next merge waits; it should be 0 |
 | Open PRs and issues at window end | Opened on or before `--until`, minus closed on or before it | Backlog size. Growing PRs mean review is the bottleneck; growing issues mean intake outruns the factory |
@@ -96,7 +96,7 @@ Failed or cancelled production deploys: 1; no deploy run found: 0; follow-up rel
 | Merge queue runs, failure | 30 |
 | PRs removed from merge queue | 62 |
 | Removed by reason | failed_checks: 45, invalid_merge_commit: 5, merge_conflict: 12 |
-| Security review line coverage | 77% (264/343) |
+| Security review line (share of merged PRs) | 77% (264/343) |
 | Rework (more than one commit after ready) | 36% (123/343) |
 | Dev CI runs failed on push | 0 |
 | Open PRs at window end | 38 |

@@ -14,6 +14,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   buildScorecard,
+  cleanError,
   collect,
   parseArgs,
   renderMarkdown,
@@ -78,7 +79,7 @@ async function main() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   main().catch((error) => {
-    process.stderr.write(`${error.message}\n`);
+    process.stderr.write(`${cleanError(error)}\n`);
     process.exit(1);
   });
 }

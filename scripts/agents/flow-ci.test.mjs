@@ -3,6 +3,7 @@ import test from "node:test";
 import { composeScorecard, daysSince, trimFlow } from "./factory-scorecard.mjs";
 import {
   buildScorecard,
+  cleanError,
   defaultWindow,
   devPushFailures,
   firstTryCi,
@@ -16,6 +17,7 @@ import {
   windowBounds,
 } from "./flow-ci.mjs";
 
+const REPO_ERROR_RE = /--repo/u;
 const NOT_UNKNOWN_RE = /NaN|undefined/u;
 const CI_UNKNOWN_RE = /First-try CI pass rate \| unknown/u;
 const OPEN_UNKNOWN_RE = /Open PRs at window end \| unknown/u;
@@ -203,4 +205,34 @@ test("wrapper composes sections and reports failed commands", () => {
   });
   assert.match(md, FLOW_SECTION_RE);
   assert.match(md, FAILED_RE);
+});
+
+test("cleanError drops the command line, redacts and caps", () => {
+  const fake = `ghp_${"a".repeat(20)}`;
+  const err = new Error(
+    `Command failed: gh api repos/o/r -H "Authorization: token ${fake}"\nHTTP 500\u0007 Bearer abc.def ${"x".repeat(400)}`
+  );
+  const out = cleanError(err);
+  for (const leak of [
+    "Command failed",
+    "gh api",
+    "ghp_",
+    "abc.def",
+    "\u0007",
+  ]) {
+    assert.equal(out.includes(leak), false, leak);
+  }
+  assert.ok(out.startsWith("HTTP 500"));
+  assert.ok(out.length <= 300);
+  assert.equal(cleanError(""), "unknown error");
+});
+
+test("parseArgs rejects a malformed --repo", () => {
+  for (const repo of ["x", "a/b/c", "a b/c", "a/b;rm", "--evil/x y"]) {
+    assert.throws(() => parseArgs(["--repo", repo]), REPO_ERROR_RE);
+  }
+  assert.equal(
+    parseArgs(["--repo", "o.w-n_1/re.po-2"]).repo,
+    "o.w-n_1/re.po-2"
+  );
 });

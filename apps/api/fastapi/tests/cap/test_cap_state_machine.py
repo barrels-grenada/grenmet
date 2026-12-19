@@ -40,6 +40,7 @@ from src.cap.service import (
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
 from tests.factories import make_user
+from tests.utils.lock_waits import wait_until_blocked
 
 # Minimal valid alert payload shared across tests
 _VALID_PAYLOAD_DICT = {
@@ -831,7 +832,7 @@ async def test_edit_waits_for_a_publish_in_progress_and_is_then_refused(
         session=db_async, alert_id=alert.id, for_update=True
     )
     editor = asyncio.create_task(edit())
-    await asyncio.sleep(0.5)
+    await wait_until_blocked()
     assert not editor.done(), "the edit must wait for the row lock"
 
     await _publish_approved(

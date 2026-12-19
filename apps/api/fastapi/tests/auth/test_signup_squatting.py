@@ -197,7 +197,7 @@ async def test_password_setup_reply_does_not_wait_for_the_mail_provider(
     monkeypatch.setattr(
         modern_service,
         "send_email",
-        lambda **_kwargs: time.sleep(1.5),
+        lambda **_kwargs: time.sleep(1.5),  # sleep-ok: stub slow mail provider
     )
     started = time.perf_counter()
     response = await async_client.post(

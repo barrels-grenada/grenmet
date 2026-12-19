@@ -208,7 +208,7 @@ class _SlowTransport(httpx.AsyncBaseTransport):
     """Answers only after a long wait, so the check's own timeout must end it."""
 
     async def handle_async_request(self, _request: httpx.Request) -> httpx.Response:
-        await asyncio.sleep(5)
+        await asyncio.sleep(5)  # sleep-ok: stub that hangs
         return httpx.Response(200, text="")
 
 

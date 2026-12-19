@@ -405,7 +405,7 @@ async def test_a_hook_that_runs_past_its_budget_is_a_failure(
     await _add_hook(db_async, "slow", "https://slow.example.test/hook")
 
     async def trickle(*_args: object, **_kwargs: object) -> httpx.Response:
-        await asyncio.sleep(1)
+        await asyncio.sleep(1)  # sleep-ok: stub that stalls
         return httpx.Response(200)
 
     monkeypatch.setattr(publishers, "HOOK_BUDGET_SECONDS", 0.05)
@@ -479,7 +479,7 @@ async def test_a_slow_dns_lookup_counts_against_the_hook_budget(
     past the batch deadline. The POST is never sent."""
 
     async def slow_lookup(_host: str) -> list[str]:
-        await asyncio.sleep(1)
+        await asyncio.sleep(1)  # sleep-ok: stub that stalls
         return [PUBLIC_V4]
 
     monkeypatch.setattr(publishers, "HOOK_BUDGET_SECONDS", 0.05)

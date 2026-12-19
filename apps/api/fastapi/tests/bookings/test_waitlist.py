@@ -52,6 +52,7 @@ from tests.email_payload import payload_html
 from tests.factories import make_user
 from tests.naive_time import naive_utc
 from tests.organisations.support import headers_for
+from tests.utils.lock_waits import wait_until_blocked
 
 GRENADA = zone("America/Grenada")
 NOTICE = "waitlist-slot:"
@@ -1192,7 +1193,7 @@ async def test_two_openings_for_one_date_notify_in_join_order(
     other = async_session_factory()
     try:
         task = asyncio.create_task(waitlist.notify_opened(other, second))
-        await asyncio.sleep(0.5)
+        await wait_until_blocked()
         assert not task.done(), "the second run must wait for the first to commit"
         await db_async.commit()
         assert await task == 3

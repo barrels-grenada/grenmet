@@ -28,6 +28,7 @@ from tests.payments.conftest import (
     wrap_stripe,
 )
 from tests.payments.test_payments import _create, _keyed, _org, _stripe_intent
+from tests.utils.lock_waits import wait_until_blocked
 
 API = "/api/v1/payments"
 WEBHOOK = f"{API}/public/webhooks/stripe"
@@ -247,6 +248,7 @@ async def test_a_checkout_completed_delivered_twice_at_once_credits_once(
     deliveries = 3
     located: list[Intent | None] = []
     all_located = asyncio.Event()
+    applied: list[ProviderEvent] = []
     real_locate = service._locate
     real_apply_success = service._apply_success
 
@@ -261,7 +263,13 @@ async def test_a_checkout_completed_delivered_twice_at_once_credits_once(
         session: AsyncSession, intent: Intent, event: ProviderEvent
     ) -> str:
         await asyncio.wait_for(all_located.wait(), timeout=10)
-        await asyncio.sleep(0.2)  # let the others reach FOR UPDATE and block
+        # ``apply_event`` locked the intent row before calling this, so the first
+        # delivery here holds it. Keep it until the other deliveries wait on that lock:
+        # each has already read the pre-payment intent in ``locate``.
+        first = not applied
+        applied.append(event)
+        if first:
+            await wait_until_blocked(count=deliveries - 1)
         return await real_apply_success(session, intent, event)
 
     monkeypatch.setattr(service, "_locate", locate)

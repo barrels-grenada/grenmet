@@ -34,7 +34,7 @@ async def test_shutdown_waits_for_every_kind_of_scheduled_mail() -> None:
     finished: list[str] = []
 
     async def mail(name: str) -> None:
-        await asyncio.sleep(0.05)
+        await asyncio.sleep(0.05)  # sleep-ok: stub mail that takes a moment
         finished.append(name)
 
     _track(app_service._pending_code_emails, mail("code"))

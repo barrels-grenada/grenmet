@@ -28,6 +28,7 @@ from src.wxproducts.schemas import (
     values_as_dict,
 )
 from tests.factories import make_role_with_permission, make_user
+from tests.utils.lock_waits import wait_until_blocked
 from tests.wxproducts.test_authoring import actor as actor
 from tests.wxproducts.test_authoring import weather_sessions as weather_sessions
 from tests.wxproducts.test_validation import body, complete
@@ -980,7 +981,7 @@ async def test_opposite_merges_queue_on_the_chain_lock_and_one_wins(
             {"k": tropical_systems.CHAIN_LOCK},
         )
         tasks = [asyncio.create_task(merge(a, b)), asyncio.create_task(merge(b, a))]
-        await asyncio.sleep(0.5)
+        await wait_until_blocked(count=2, session_factory=weather_sessions)
         # Both are waiting for the chain lock, so neither has read the chain yet.
         assert not any(task.done() for task in tasks)
         await holder.rollback()

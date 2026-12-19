@@ -33,6 +33,7 @@ from tests.events.roles import user_with_role
 from tests.factories import make_user
 from tests.organisations.support import headers_for
 from tests.storage.test_uploads import FakeStore
+from tests.utils.lock_waits import wait_until_blocked
 
 from .test_cleaner_api import WORK, _roster
 from .test_portal_api import BASE, MANAGER, ROOT, Accounts, _user
@@ -599,7 +600,7 @@ async def test_an_attach_in_flight_holds_the_link_until_it_commits(
                 ),
             )
         )
-        await asyncio.sleep(0.5)
+        await wait_until_blocked(session_factory=lambda: AsyncSession(engine))
         waiting = not link.done()
         gate.set()
         photo = await attach

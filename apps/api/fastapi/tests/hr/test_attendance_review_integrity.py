@@ -45,6 +45,7 @@ from tests.factories import (
     make_user,
 )
 from tests.hr.test_attendance import payload, setup_shift
+from tests.utils.lock_waits import wait_until_blocked
 
 # Fixture rosters are not under test for the roster rules (#380).
 FIXTURE_REASON = "Fixture roster; roster rules are not under test"
@@ -466,7 +467,7 @@ async def test_waiting_punch_rereads_committed_catalogue(
             )
         )
         try:
-            await asyncio.sleep(0.1)
+            await wait_until_blocked()
             assert not task.done()
             assert shift
             shift.category = ShiftCategory.OFF
@@ -504,7 +505,7 @@ async def test_new_assignment_waits_for_catalogue_edit(db_async: AsyncSession) -
             )
         )
         try:
-            await asyncio.sleep(0.1)
+            await wait_until_blocked()
             assert not task.done()
             assert shift
             shift.category = ShiftCategory.OFF

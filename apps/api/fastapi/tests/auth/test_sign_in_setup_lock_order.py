@@ -14,6 +14,7 @@ from src.auth.schemas import UserUpdate
 from src.database import async_session_factory
 from src.exceptions import AppException
 from tests.factories import make_user
+from tests.utils.lock_waits import wait_until_blocked
 
 pytestmark = pytest.mark.asyncio
 
@@ -44,7 +45,7 @@ async def test_issue_and_deactivate_do_not_deadlock(db_async: AsyncSession) -> N
             await superuser_invitation.lock_active_superusers(session)
             deactivator_ready.set()
             await issue_waiting.wait()
-            await asyncio.sleep(0.5)
+            await wait_until_blocked()  # the issue now waits on the superuser locks
             row = await session.get(User, target_id)
             assert row is not None
             await service.update_user(

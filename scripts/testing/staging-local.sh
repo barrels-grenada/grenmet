@@ -215,10 +215,10 @@ trap 'stop_apps; cleanup' EXIT
 trap 'stop_apps; cleanup; exit 143' INT TERM
 
 remove_stale_apps
-echo "== serve the built apps on their ports (docs/ports.md), on 127.0.0.1 only"
+echo "== serve the built apps on their ports (docs/ports.md), on loopback only"
 # A server already on a port (a dev server, an earlier run) would answer the readiness
 # check and the journeys would run against it, so a busy port stops the run.
-port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+port_busy() { (exec 3<>"/dev/tcp/localhost/$1") 2>/dev/null; }
 record_app() {
   app_pids+=("$1")
   app_port["$1"]="$2"
@@ -230,11 +230,12 @@ require_free_port() {
     exit 1
   fi
 }
+# next start --hostname localhost (loopback): 127.0.0.1 makes the 404 page fetch itself over IPv6 and fail with a 500.
 start_app() {
   local dir="$1" port="$2"
   shift 2
   require_free_port "$port"
-  (cd "apps/web/$dir" && exec setsid env "$@" pnpm exec next start --hostname 127.0.0.1 --port "$port") \
+  (cd "apps/web/$dir" && exec setsid env "$@" pnpm exec next start --hostname localhost --port "$port") \
     >"$log_dir/staging-local-$dir.log" 2>&1 &
   record_app "$!" "$port"
 }
@@ -268,7 +269,7 @@ for pid in "${app_pids[@]}"; do
   for _ in $(seq 1 60); do
     # The app this script started must still be running: a different server on the port must not count.
     kill -0 "$pid" 2>/dev/null || break
-    if curl -s -o /dev/null "http://127.0.0.1:$port/"; then up=true; break; fi
+    if curl -s -o /dev/null "http://localhost:$port/"; then up=true; break; fi
     sleep 2
   done
   [[ "$up" == true ]] || { echo "The app on :$port did not answer or exited (see $log_dir)." >&2; exit 1; }

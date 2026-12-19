@@ -51,10 +51,15 @@ async def test_create_persisted_session(
     assert set(payload["user"]) == {
         "email",
         "full_name",
+        "has_photo",
         "id",
         "is_active",
         "is_superuser",
+        "phone",
     }
+    # Profile fields stay empty without a consent grant (#2541, ADR-0072).
+    assert payload["user"]["phone"] is None
+    assert payload["user"]["has_photo"] is None
     assert payload["token_type"] == "bearer"
 
 

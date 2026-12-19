@@ -7,11 +7,11 @@
 
 Rule (owner, 15 Dec 2026): every Barrels product needs a Barrels account, there are no guest paths, and the aim is to maximise registration. Read-only information pages (marketing, published weather, public CAP alerts, docs, a public event or booking page that only shows information) stay public and indexed. A path where a person does something (books, buys, RSVPs, claims a ticket, joins a waitlist, submits a form that creates a record about them) needs an account.
 
-Method: every `POST`, `PUT`, `PATCH` and `DELETE` route that answers without a sign-in, taken from the `public` zone of `apps/api/fastapi/openapi.json` (ADR-0025) plus the routes outside that zone listed in `ALLOWED` in `apps/api/fastapi/tests/test_routes_require_auth.py`. That test calls every other write route with no credentials and requires 401 or 403, so the two lists are the complete set of anonymous writes. Web and PWA callers were found by searching the apps for the generated client operations and the raw paths. Re-run the audit by reading both lists again; a new anonymous write must be justified in that test file.
+Method (and its limits): every `POST`, `PUT`, `PATCH` and `DELETE` route that answers without a sign-in, taken from the `public` zone of `apps/api/fastapi/openapi.json` (ADR-0025) plus the routes outside that zone listed in `ALLOWED` in `apps/api/fastapi/tests/test_routes_require_auth.py`. That test calls every other write route with no credentials and requires 401 or 403, so the two lists cover anonymous writes that use the `public` zone or answer with no credential at all. They are not the complete set: see "Not covered by this method". Web and PWA callers were found by searching the apps for the generated client operations and the raw paths. Re-run the audit by reading both lists again; a new anonymous write must be justified in that test file.
 
 Classes: **(a)** must stay account-less by nature, **(b)** guest path that breaks the rule, **(c)** unclear, needs an owner decision.
 
-Totals after this change: 72 anonymous write routes. (a) 54, (b) 11, (c) 6, fixed in this PR 1 (was (b)).
+Totals: 72 anonymous write routes found. This PR fixes 1 (it was class (b)), leaving 71: (a) 54, (b) 11, (c) 6.
 
 ## Fixed in this change
 
@@ -59,13 +59,24 @@ Events RSVP, save, follow, group join, connections, blocks, reports, threads, ti
 
 ## Needs a build
 
-Not changed here: each is a product flow or widens or removes a public endpoint, so it needs its own task and, for the first two, an owner choice on conversion cost. Follow-up issues to be filed by the lead.
+Not changed here: each is a product flow or widens or removes a public endpoint, so it needs its own task. Follow-up issues to be filed by the lead.
 
-| Route / flow | App | Smallest proposed change | Effect on conversion |
-| --- | --- | --- | --- |
-| Booking and waitlist guest paths | Bookings web | Add a sign-in step before the slot form (reuse the one front door at `auth.barrels.gd`), move writes to a `me`-zone route, keep the public availability and business pages read-only. The claim-guest-bookings flow (#2225) covers existing guest bookings. Deprecate the public writes per ADR-0025 step 4 (new path, deprecated alias, move consumers, delete). | Highest friction of the list; biggest registration gain. |
-| Newsletter and email alert sign-up | GMS, Signal | Replace the box with "sign in to get alerts" and store the preference on the account (`subscriptions` already has list keys); keep the unsubscribe and confirm links. | Low friction, one email field becomes a sign-in. |
-| App "notify me" waitlist | Store | Same as above: waitlist entry from a signed-in account. | Same. |
-| Scan volunteer invite | Events Scanner | Require the invitee to sign in on first open, then bind the invite to the account instead of the device id. | Door volunteers need an account before the event. |
-| Data request form | GMS | Gate the form behind sign-in (if the owner chooses), prefill name and email from the account. | Small. |
-| Contact form, feedback, QR problem report, browser push | Various | Decide the (c) rows above; if any is made account-only, use a `me`-zone route plus a sign-in redirect. | Contact form: some lost enquiries. |
+| Route / flow | App | Smallest proposed change |
+| --- | --- | --- |
+| Booking and waitlist guest paths | Bookings web | Add a sign-in step before the slot form (reuse the one front door at `auth.barrels.gd`), move writes to a `me`-zone route, keep the public availability and business pages read-only. The claim-guest-bookings flow (#2225) covers existing guest bookings. Deprecate the public writes per ADR-0025 step 4 (new path, deprecated alias, move consumers, delete). |
+| Newsletter and email alert sign-up | GMS, Signal | Replace the box with "sign in to get alerts" and store the preference on the account (`subscriptions` already has list keys); keep the unsubscribe and confirm links. |
+| App "notify me" waitlist | Store | Same as above: waitlist entry from a signed-in account. |
+| Scan volunteer invite | Events Scanner | Require the invitee to sign in on first open, then bind the invite to the account instead of the device id. |
+| Data request form | GMS | Gate the form behind sign-in (if the owner chooses), prefill name and email from the account. |
+| Contact form, feedback, QR problem report, browser push | Various | Decide the (c) rows above; if any is made account-only, use a `me`-zone route plus a sign-in redirect. |
+
+## Not covered by this method
+
+These were not enumerated and need a follow-up pass:
+
+| Case | Why the method misses it |
+| --- | --- |
+| Writes behind a non-account credential outside the `public` zone: organisation API-key routes, `POST /events/scan-volunteer/open` (invite and device id) | They refuse a request with no credential, so the no-credential test passes them, yet no person account is involved. Only the volunteer route is classified above, in (b). The API-key routes are machine access by design but were not reviewed one by one. |
+| Hidden `/printix/public/*` aliases | Excluded from `openapi.json`, so the public-zone listing cannot see them. They need a source search of the legacy Printix router. |
+| `GET` routes that change state, such as `GET /subscriptions/confirm` and `GET /payments/public/returns/wipay` | The audit lists only `POST`, `PUT`, `PATCH` and `DELETE`. These are link and provider-return endpoints (likely class (a)), but not verified. |
+| Web routes that write without calling the API (CMS, Next.js route handlers) | Only API routes and their generated-client callers were searched. |

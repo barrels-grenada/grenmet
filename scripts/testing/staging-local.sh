@@ -187,21 +187,56 @@ pnpm exec playwright install chromium
 
 
 app_pids=()
+declare -A app_port=()
+# The process groups this script started, so the next run can remove what a SIGKILL
+# left behind. Only these recorded groups are signalled, never a pattern match.
+pid_file="$log_dir/staging-local-app-pids"
+remove_stale_apps() {
+  local pid
+  [[ -f "$pid_file" ]] || return 0
+  while read -r pid; do
+    [[ "$pid" =~ ^[0-9]+$ ]] || continue
+    # Only a group leader whose working directory is under this checkout: a recycled pid is left alone.
+    if [[ "$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ')" == "$pid" ]] \
+      && [[ "$(readlink "/proc/$pid/cwd" 2>/dev/null)" == "$PWD"/* ]]; then
+      echo "== removing leftover app (process group $pid) from an earlier run"
+      kill -- "-$pid" 2>/dev/null || true
+    fi
+  done <"$pid_file"
+  rm -f "$pid_file"
+}
 stop_apps() {
   for pid in "${app_pids[@]:-}"; do
     [[ -n "$pid" ]] && { kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true; }
   done
+  rm -f "$pid_file"
 }
 trap 'stop_apps; cleanup' EXIT
 trap 'stop_apps; cleanup; exit 143' INT TERM
 
-echo "== serve the built apps on their ports (docs/ports.md)"
+remove_stale_apps
+echo "== serve the built apps on their ports (docs/ports.md), on 127.0.0.1 only"
+# A server already on a port (a dev server, an earlier run) would answer the readiness
+# check and the journeys would run against it, so a busy port stops the run.
+port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+record_app() {
+  app_pids+=("$1")
+  app_port["$1"]="$2"
+  echo "$1" >>"$pid_file"
+}
+require_free_port() {
+  if port_busy "$1"; then
+    echo "Port $1 is already in use; stop that server first (this run starts its own app there)." >&2
+    exit 1
+  fi
+}
 start_app() {
   local dir="$1" port="$2"
   shift 2
-  (cd "apps/web/$dir" && exec setsid env "$@" pnpm exec next start --port "$port") \
+  require_free_port "$port"
+  (cd "apps/web/$dir" && exec setsid env "$@" pnpm exec next start --hostname 127.0.0.1 --port "$port") \
     >"$log_dir/staging-local-$dir.log" 2>&1 &
-  app_pids+=("$!")
+  record_app "$!" "$port"
 }
 start_app auth 3000 AUTH_API_URL="$E2E_API_ORIGIN" ACCOUNT_APP_URL=http://localhost:3018 ACCOUNT_SSO_ENABLED=true
 start_app account 3018 AUTH_APP_URL=http://localhost:3000 ACCOUNT_APP_URL=https://account.e2e.test ACCOUNT_SSO_CLIENT_SECRET="$ACCOUNT_SSO_CLIENT_SECRET"
@@ -222,17 +257,21 @@ class H(http.server.SimpleHTTPRequestHandler):
         if os.path.isdir(real) and os.path.exists(real + ".html"):
             return real + ".html"
         return real
-http.server.ThreadingHTTPServer(("", 3045), H).serve_forever()'
+http.server.ThreadingHTTPServer(("127.0.0.1", 3045), H).serve_forever()'
+require_free_port 3045
 (cd apps/web/games/out && exec setsid python3 -c "$games_server") \
   >"$log_dir/staging-local-games.log" 2>&1 &
-app_pids+=("$!")
-for port in 3000 3018 3001 3003 3010 3015 3045; do
+record_app "$!" 3045
+for pid in ""; do
+  port=""
   up=false
   for _ in $(seq 1 60); do
-    if curl -s -o /dev/null "http://localhost:$port/"; then up=true; break; fi
+    # The app this script started must still be running: a different server on the port must not count.
+    kill -0 "$pid" 2>/dev/null || break
+    if curl -s -o /dev/null "http://127.0.0.1:$port/"; then up=true; break; fi
     sleep 2
   done
-  [[ "$up" == true ]] || { echo "The app on :$port did not answer (see $log_dir)." >&2; exit 1; }
+  [[ "$up" == true ]] || { echo "The app on :$port did not answer or exited (see $log_dir)." >&2; exit 1; }
 done
 
 echo "== tests/staging against the local stack"

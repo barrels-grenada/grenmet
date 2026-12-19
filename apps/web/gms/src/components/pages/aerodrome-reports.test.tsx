@@ -3,7 +3,7 @@ import type {
   AerodromeWeatherPublic,
 } from "@barrelsgd/api-client";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   AerodromeReports,
   AerodromeSummaryCard,
@@ -105,5 +105,27 @@ describe("<AerodromeReports>", () => {
       />
     );
     expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("repeated items", () => {
+  it("renders the same line twice without a duplicate-key warning", () => {
+    const warn = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render(
+      <AerodromeSummaryCard
+        metar={metar}
+        now={NOW}
+        summary={{
+          ...summary,
+          next_hours: ["Showers.", "Showers."],
+          hazards: ["Thunderstorms", "Thunderstorms"],
+        }}
+        taf={taf}
+      />
+    );
+    expect(screen.getAllByText("Showers.")).toHaveLength(2);
+    expect(screen.getAllByText("Thunderstorms")).toHaveLength(2);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

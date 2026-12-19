@@ -25,7 +25,8 @@ Owner runbook, switches and cost: `docs/operations/aviation-plain-summary.md`.
 | `aerodrome` | Always `TGPY` today. |
 | `taf` | Current issued TAF or AMD, `{text, reported_at (issue time), valid_until (valid_to)}`, or null. Source `service_taf.latest_issued_for_gmspro(aerodrome="TGPY")`: the same issuer organisation rule as GMS Pro. |
 | `metar` | Current METAR or SPECI, `{text, reported_at (observed), valid_until (observed + 90 min)}`, or null. Source `src.aerodrome_reports.nearest` (wxproducts provides it; no new fetch, no module import). |
-| `summary` | `{headline, now, next_hours[], hazards[], generated_at}` or null. |
+| `summary_status` | `off`, `pending`, `ready` or `unavailable`. |
+| `summary` | `{headline, now, next_hours[], hazards[], generated_at}` or null (only with `ready`). |
 
 The reports are returned whatever the summary does. `summary` is null when the feature is
 off, either report is missing or expired, the daily cap is spent, Redis is unavailable,
@@ -33,44 +34,56 @@ or the model's answer was refused, cut off or failed a check.
 
 ### Generation (`summary.py`)
 
-1. No `ANTHROPIC_API_KEY` or the flag `aviationmet-plain-summary` off: null, no further work.
-2. Both reports needed and unexpired (the earlier `valid_until` is the limit).
-3. The open transaction is ended (`end_transaction`, #2596) before anything slow.
-4. Key `sha256(normalise(taf) + normalise(metar))` (`summary_check.fingerprint`; upper
-   case, single spaces, no `=`). Redis hit: return it. Stored "none": return null.
-5. Miss: `SET NX` lock (75 s). A caller that does not get it polls the cache up to 30 s and
-   never calls. The holder re-reads the cache, then reserves a call against the day's counter
-   (`summary_store.reserve_call`; past the cap the answer is null and remembered for 2 min).
-6. `summary_client.generate` (below). A clean answer must pass `summary_check.rejection_reason`.
-   Stored for `min(12 h, time to the earlier expiry)`; a refused, cut-off, invalid or rejected
-   answer is stored as "none" for 1 h, a provider error (rate limit, 5xx, timeout) for 2 min.
+A read never calls the model. `request_summary` returns the reports at once with a
+`summary_status` and never raises:
 
-Generated on a read, not by the worker: observations reach the store from outside the API and
-issuing a TAF publishes no event, so no hook says "a new report arrived". If one is added
-(an outbox event on METAR insert or TAF issue), call `summary.summarise` from that job and
-the route becomes read-only.
+1. No `AVIATIONMET_ANTHROPIC_API_KEY` or the flag `aviationmet-plain-summary` off: `off`.
+2. Both reports needed and unexpired (the earlier `valid_until` is the limit), else `off`.
+3. Key `sha256(normalise(taf) + normalise(metar))` (`summary_check.fingerprint`; upper
+   case, single spaces, no `=`). Redis hit: `ready` with it. Stored "none": `unavailable`.
+   A corrupt entry counts as a miss. Redis unavailable or any other fault: `off`, nothing queued.
+4. Miss: the pair is queued in Redis (`summary_store.queue`, once per pair) and the answer is
+   `pending`. The next read after the worker has run shows `ready`.
+
+The worker job `generate_summaries` (`jobs.py`, every 15 s, three pairs a run) calls
+`generate_queued`: it re-checks key and flag (off: the queue is dropped), then per pair reads the
+cache, takes the `SET NX` lock (75 s; no lock means another worker has it), reserves an attempt
+against the day's counter (`reserve_call`; past the cap nothing is called and "none" is
+remembered 2 min), calls `summary_client.generate` (below), checks the answer with
+`summary_check.rejection_reason` and stores it for `min(12 h, time to the earlier expiry)`, at
+least 1 s. A refused, cut-off, invalid or rejected answer is stored as "none" for 1 h, a provider
+error (rate limit, 5xx, timeout) for 2 min. The lock is released only if still ours (WATCH/MULTI).
+
+Why a Redis queue and a cron job: no ARQ enqueue-from-request helper exists, the platform outbox
+holds a row lock open during its handler (the model call would sit in a transaction, #2596) and
+observations and TAF issues publish no event to hook.
 
 ### Model call (`summary_client.py`)
 
-`anthropic.AsyncAnthropic(timeout=20, max_retries=2)`; `client.beta.messages.parse` with
-model `claude-opus-5-5`, `output_config={"effort": "low"}` (thinking is always on: no
-`thinking` argument), `max_tokens=4000`, `output_format=SummaryText`, `fallbacks="default"`
+`anthropic.AsyncAnthropic(api_key=<explicit>, base_url=<fixed>, timeout=20, max_retries=0)`
+(an explicit key means the SDK reads no other credential; no retries so the cap counts every
+attempt); `client.beta.messages.create` (not `parse`, which raises on a cut-off answer and hides the
+stop reason) with model `claude-opus-5-5`, `output_config` effort `low` plus a JSON-schema `format`
+from `anthropic.transform_schema(SummaryText)` (thinking is always on: no `thinking` argument),
+`max_tokens=4000`, `fallbacks="default"`
 with beta `server-side-fallback-2026-07-01`, and the fixed `SYSTEM` text in a cached block.
-`stop_reason` is read before the content: `refusal` and `max_tokens` give no summary.
-`RateLimitError`, `APITimeoutError`, `APIConnectionError`, `APIStatusError` and a failed
-schema validation are logged by class name only (ADR-0037) and give no summary. Each call logs
+`stop_reason` is read before the content: `refusal` and `max_tokens` are reported as such.
+`RateLimitError`, `APITimeoutError`, `APIConnectionError`, `APIStatusError`, any other
+`AnthropicError` and an unreadable answer are logged by class name only (ADR-0037) and give no summary. Each call logs
 input, output, cache-read and cache-write token counts.
 
 ### Checks (`summary_check.py`)
 
-Every number in the summary must come from the two reports (wind direction and speed, gust,
-visibility in metres or kilometres, cloud height in feet, temperature, dew point, pressure,
-a day, hour or minute, a probability); a converted or invented value rejects the whole
-summary. Advice wording (should, avoid, safe to, recommend, cleared) rejects it too. This is a
+Every number in the summary must come from the two reports. A number that names a unit is
+checked against that kind only (knots against wind speeds and gusts, degrees against wind
+directions, Celsius against temperatures with their sign, feet against cloud heights, km and
+metres against the visibility, CAVOK counting as 10 km, hPa against the pressure), so a direction
+of 180 does not allow "180 knots"; other numbers (day, hour, minute, probability) may be any time
+number in the reports. A converted or invented value rejects the whole summary. Advice wording (should, avoid, safe to, recommend, cleared) rejects it too. This is a
 light guard, not a decoder: a number written as a word is not seen, which the prompt forbids.
 
 ### Tests and eval
 
-`tests/aviationmet/test_summary.py` (service), `test_summary_check.py`, `test_summary_route.py`,
+`tests/aviationmet/test_summary.py` (queue, worker, cap, store), `test_summary_check.py`, `test_summary_route.py`,
 `test_summary_client.py`; fixtures `tests/fixtures/tgpy_reports.json` (ten real-format reports).
 `scripts/eval_taf_summary.py --i-accept-cost` is the billed offline eval; never run it from CI.

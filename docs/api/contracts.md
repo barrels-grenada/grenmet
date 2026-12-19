@@ -453,8 +453,8 @@ gmsdash app. Ingestion is off unless `MODELS_GUIDANCE_ENABLED`. See
 `GET /api/v1/aviationmet/public/aerodrome-weather` (`aviationmetPublicAerodromeWeather`) is anonymous
 and limited to 600 a minute per IP (429). It returns the current TGPY `taf` and `metar` as issued
 (`text`, `reported_at`, `valid_until`; either may be null) and `summary` (`headline`, `now`,
-`next_hours`, `hazards`, `generated_at`), which is null unless the flag `aviationmet-plain-summary`
-is on and `ANTHROPIC_API_KEY` is set, and never present for a missing or expired report. A client
+`next_hours`, `hazards`, `generated_at`) with `summary_status` (`off`, `pending`, `ready`, `unavailable`). The route never waits for the model: `pending` means the summary is queued for the worker. `summary` is null unless the flag `aviationmet-plain-summary`
+is on and `AVIATIONMET_ANTHROPIC_API_KEY` is set, and never present for a missing or expired report. A client
 always shows the official reports with it and the label "Plain-language summary written by AI from
 the official report. For flight planning use the official TAF/METAR." `Cache-Control: public,
 max-age=60`. See `docs/api/aviationmet-reference.md` and `docs/operations/aviation-plain-summary.md`.

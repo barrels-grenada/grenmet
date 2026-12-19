@@ -9,7 +9,7 @@ Why these settings (Claude API notes, Dec 2026):
   is set by ``output_config.effort = "low"`` and ``max_tokens`` leaves room for it.
 - The fixed instructions sit in ``system`` with ``cache_control``; the reports (the
   only variable text) are the user turn, so the prefix never changes.
-- Structured output through ``parse`` with the ``SummaryText`` model.
+- Structured output: ``output_config.format`` with the ``SummaryText`` JSON schema.
 - ``fallbacks="default"`` (beta ``server-side-fallback-2026-07-01``) re-runs a declined
   request on Anthropic's recommended fallback inside the same call.
 """
@@ -30,14 +30,18 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 #: Thinking tokens count toward this; the JSON answer itself is about 300 tokens.
 MAX_TOKENS = 4000
 TIMEOUT_SECONDS = 20.0
-MAX_RETRIES = 2
+#: Zero: the daily cap counts attempts, so the SDK must not make hidden ones. A transient
+#: failure is remembered for two minutes and tried again by the next read after that.
+MAX_RETRIES = 0
+#: The key never goes anywhere else, whatever ANTHROPIC_BASE_URL says in the environment.
+BASE_URL = "https://api.anthropic.com"
 
 #: Fixed text only: no dates, no aerodrome-specific values, nothing that varies per call.
 SYSTEM = """You turn an official aerodrome forecast (TAF) and observation (METAR) into a short plain-English summary for the general public. The reader is not a pilot and the summary is not used for flight planning.
 
 Rules:
 1. Restate only what the two reports say. Add nothing: no advice, no recommendation, no judgement about whether it is safe, no comparison with usual weather, no prediction beyond the TAF.
-2. Every number you write must appear in the reports or be the same value in other units: visibility in metres or kilometres, cloud height in feet, wind speed in knots, temperature in degrees Celsius, pressure in hPa. Write numbers as digits. Never calculate a new number: no durations, no averages, no sums, no conversions to mph or km/h, no counts.
+2. Every number you write must appear in the reports or be the same value in other units: visibility in metres or kilometres, cloud height in feet, wind speed in knots, temperature in degrees Celsius, pressure in hPa. Write numbers as digits. Never calculate a new number: no durations, no averages, no sums, no conversions to mph or km/h, no counts. Always give the unit: wind directions as "from 060 degrees", temperatures as "28 degrees Celsius" (keep a minus sign), speeds in knots, heights in feet.
 3. Give times as in the report in UTC, written HH:MM UTC, and name the day number only when the report does.
 4. "headline" is one plain sentence on the weather now, at most 120 characters.
 5. "now" describes the METAR: wind, visibility, weather, cloud, temperature, pressure.
@@ -61,8 +65,13 @@ class Generation:
 
 
 def make_client(api_key: str) -> anthropic.AsyncAnthropic:
+    """An explicit key is total: the SDK then reads no credential from the environment
+    (``ANTHROPIC_API_KEY``, ``ANTHROPIC_AUTH_TOKEN``) or from a CLI profile."""
     return anthropic.AsyncAnthropic(
-        api_key=api_key, timeout=TIMEOUT_SECONDS, max_retries=MAX_RETRIES
+        api_key=api_key,
+        base_url=BASE_URL,
+        timeout=TIMEOUT_SECONDS,
+        max_retries=MAX_RETRIES,
     )
 
 
@@ -82,10 +91,13 @@ def _log_usage(usage: Any) -> None:
 
 
 async def generate(*, api_key: str, taf: str, metar: str) -> Generation:
-    """One billed call. Never raises for a provider or output problem."""
+    """One billed attempt. Never raises for a provider or output problem.
+
+    ``create`` with a JSON schema rather than ``parse``: ``parse`` raises when the
+    text is cut off, which would hide the stop reason that says why."""
     client = make_client(api_key)
     try:
-        response = await client.beta.messages.parse(
+        response = await client.beta.messages.create(
             model=MODEL,
             max_tokens=MAX_TOKENS,
             system=[
@@ -96,8 +108,13 @@ async def generate(*, api_key: str, taf: str, metar: str) -> Generation:
                 }
             ],
             messages=[{"role": "user", "content": user_message(taf, metar)}],
-            output_config={"effort": "low"},
-            output_format=SummaryText,
+            output_config={
+                "effort": "low",
+                "format": {
+                    "type": "json_schema",
+                    "schema": anthropic.transform_schema(SummaryText),
+                },
+            },
             betas=[FALLBACK_BETA],
             fallbacks="default",
         )
@@ -110,29 +127,28 @@ async def generate(*, api_key: str, taf: str, metar: str) -> Generation:
     except anthropic.APIStatusError as exc:
         # 4xx other than 429 is a request or key problem and will not pass by itself.
         return _failed("api_error", exc, transient=exc.status_code >= 500)
-    except ValidationError as exc:
-        return _failed("invalid", exc, transient=False)
+    except anthropic.AnthropicError as exc:
+        # Anything else the SDK raises (a bad response body, a credential problem).
+        return _failed("api_error", exc, transient=False)
     finally:
         await client.close()
 
     _log_usage(response.usage)
     # stop_reason before content: a refusal or a cut-off answer has nothing to read.
-    if response.stop_reason == "refusal":
+    if response.stop_reason in ("refusal", "max_tokens"):
         logger.warning(
-            "aviationmet summary refused",
-            extra={"area": "aviationmet", "error_type": "refusal"},
+            "aviationmet summary not written: %s",
+            response.stop_reason,
+            extra={"area": "aviationmet", "error_type": str(response.stop_reason)},
         )
-        return Generation(None, "refusal")
-    if response.stop_reason == "max_tokens":
-        logger.warning(
-            "aviationmet summary cut off",
-            extra={"area": "aviationmet", "error_type": "max_tokens"},
-        )
-        return Generation(None, "max_tokens")
-    parsed = response.parsed_output
-    if not isinstance(parsed, SummaryText):
+        return Generation(None, str(response.stop_reason))
+    text = next((b.text for b in response.content if b.type == "text"), None)
+    if text is None:
         return Generation(None, "invalid")
-    return Generation(parsed, "ok")
+    try:
+        return Generation(SummaryText.model_validate_json(text), "ok")
+    except ValidationError as exc:
+        return _failed("invalid", exc, transient=False)
 
 
 def _failed(outcome: str, exc: Exception, *, transient: bool) -> Generation:

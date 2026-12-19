@@ -90,16 +90,26 @@ async def load(digest: str) -> Cached:
         raise StoreUnavailableError(type(exc).__name__) from exc
     if raw is None:
         return ("miss", None)
-    doc = json.loads(raw)
-    if doc.get("summary") is None:
-        return ("none", None)
-    return ("hit", PlainSummary.model_validate(doc["summary"]))
+    try:
+        doc = json.loads(raw)
+        if doc["summary"] is None:
+            return ("none", None)
+        return ("hit", PlainSummary.model_validate(doc["summary"]))
+    except ValueError, TypeError, KeyError:
+        # A corrupt or old-shaped entry is a miss (ValidationError is a ValueError):
+        # it is written again, never a 500.
+        logger.warning(
+            "summary cache entry unreadable; treated as a miss",
+            extra={"area": "aviationmet"},
+        )
+        return ("miss", None)
 
 
 async def save(digest: str, summary: PlainSummary | None, *, ttl: int) -> None:
     doc = {"summary": summary.model_dump(mode="json") if summary else None}
     try:
-        await _require().set(_summary_key(digest), json.dumps(doc), ex=ttl)
+        # Redis refuses an expiry below 1 s; a report about to expire still gets one.
+        await _require().set(_summary_key(digest), json.dumps(doc), ex=max(1, ttl))
     except Exception as exc:
         # Not stored means the next reader may call again; the daily cap still bounds it.
         logger.warning(
@@ -123,14 +133,21 @@ async def acquire_lock(digest: str) -> str | None:
 
 
 async def release_lock(digest: str, token: str) -> None:
+    """Delete the lock only if it is still ours (WATCH/MULTI compare-and-delete)."""
     client = _get_client()
     if client is None:
         return
+    key = _lock_key(digest)
     try:
-        if await client.get(_lock_key(digest)) == token:
-            await client.delete(_lock_key(digest))
+        async with client.pipeline(transaction=True) as pipe:
+            await pipe.watch(key)
+            if await pipe.get(key) == token:
+                pipe.multi()
+                pipe.delete(key)
+                await pipe.execute()
     except Exception:
-        logger.debug("summary lock release failed; it expires by itself")
+        # A changed key (WatchError) or Redis trouble: the lock expires by itself.
+        logger.debug("summary lock release skipped; it expires by itself")
 
 
 async def reserve_call(cap: int) -> bool:
@@ -151,3 +168,46 @@ async def reserve_call(cap: int) -> bool:
     except Exception as exc:
         raise StoreUnavailableError(type(exc).__name__) from exc
     return int(used) <= cap
+
+
+PENDING_SET = f"{PREFIX}:pending"
+#: A queued request that nothing took within this time is dropped; the next read asks again.
+PENDING_TTL_SECONDS = 600
+
+
+def _pending_key(digest: str) -> str:
+    return f"{PREFIX}:pending:{digest}"
+
+
+async def queue(digest: str, request: dict[str, str]) -> None:
+    """Ask the worker to write the summary of this report pair (idempotent per pair)."""
+    client = _require()
+    try:
+        if await client.set(
+            _pending_key(digest),
+            json.dumps(request),
+            nx=True,
+            ex=PENDING_TTL_SECONDS,
+        ):
+            await client.sadd(PENDING_SET, digest)  # type: ignore[misc]
+    except Exception as exc:
+        raise StoreUnavailableError(type(exc).__name__) from exc
+
+
+async def take() -> tuple[str, dict[str, str]] | None:
+    """The next queued request, removed from the queue; ``None`` when there is none."""
+    client = _require()
+    try:
+        digest = await client.spop(PENDING_SET)  # type: ignore[misc]
+        if digest is None:
+            return None
+        raw = await client.getdel(_pending_key(digest))
+    except Exception as exc:
+        raise StoreUnavailableError(type(exc).__name__) from exc
+    if raw is None:
+        return None
+    try:
+        doc = json.loads(raw)
+        return digest, {k: str(doc[k]) for k in ("taf", "metar", "expires_at")}
+    except ValueError, TypeError, KeyError:
+        return None

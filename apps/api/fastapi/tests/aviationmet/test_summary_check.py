@@ -98,3 +98,42 @@ def test_every_fixture_report_yields_numbers_of_its_own() -> None:
     for case in cases:
         numbers = summary_check.allowed_numbers(case["taf"], case["metar"])
         assert len(numbers) > 3, case["name"]
+
+
+def _reason(now: str, *, taf: str = TAF, metar: str = METAR) -> str | None:
+    return summary_check.rejection_reason(_summary(now=now), taf=taf, metar=metar)
+
+
+def test_cavok_allows_ten_kilometres() -> None:
+    metar = "METAR TGPY 191600Z 06012KT CAVOK 28/23 Q1013 NOSIG="
+    assert (
+        _reason("Visibility 10 km or more, no significant cloud.", metar=metar) is None
+    )
+    assert _reason("Visibility 8 km.", metar=metar) == "number not in report"
+
+
+def test_a_temperature_keeps_its_sign() -> None:
+    metar = "METAR TGPY 191600Z 06012KT CAVOK M02/M05 Q1013="
+    for text in (
+        "-2 degrees Celsius",
+        "minus 2 degrees Celsius",
+        "Dew point -5 degrees Celsius",
+    ):
+        assert _reason(text, metar=metar) is None, text
+    assert _reason("2 degrees Celsius", metar=metar) == "number not in report"
+    assert _reason("28 degrees Celsius", metar=METAR) is None
+    assert _reason("-28 degrees Celsius", metar=METAR) == "number not in report"
+
+
+def test_a_number_must_belong_to_its_unit() -> None:
+    metar = "METAR TGPY 191600Z 18012KT 9999 FEW018 28/23 Q1013="
+    assert _reason("Wind from 180 degrees at 12 knots.", metar=metar) is None
+    # 180 is the direction, not a speed; 12 is the speed, not a direction.
+    assert _reason("Wind at 180 knots.", metar=metar) == "number not in report"
+    assert _reason("Wind from 12 degrees.", metar=metar) == "number not in report"
+    # 18 is a cloud code (hundreds of feet): neither a speed nor a height in feet.
+    assert _reason("Wind at 18 knots.", metar=metar) == "number not in report"
+    assert _reason("Cloud at 18 feet.", metar=metar) == "number not in report"
+    assert _reason("Cloud at 1800 feet.", metar=metar) is None
+    assert _reason("Pressure 28 hPa.", metar=metar) == "number not in report"
+    assert _reason("Pressure 1013 hPa.", metar=metar) is None

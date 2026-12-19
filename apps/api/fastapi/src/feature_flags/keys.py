@@ -43,7 +43,7 @@ BOOKINGS_SELF_SIGNUP = "bookings-self-signup"
 NEWSLETTER_DIGEST = "newsletter-digest"
 
 #: Plain-language AI summary of the current TAF and METAR for TGPY on the public GMS
-#: site (``src/aviationmet/summary.py``). Both this flag and ``ANTHROPIC_API_KEY`` must be
+#: site (``src/aviationmet/summary.py``). Both this flag and ``AVIATIONMET_ANTHROPIC_API_KEY`` must be
 #: set, or no call is made and the summary is null. Anonymous subject: audience
 #: ``everyone`` restricted by ``environments``. The owner creates the row by hand with a
 #: success metric (docs/operations/aviation-plain-summary.md); no migration does.

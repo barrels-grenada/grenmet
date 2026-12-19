@@ -9,6 +9,16 @@ import { Provenance } from "@/components/pages/provenance";
 export const SUMMARY_LABEL =
   "Plain-language summary written by AI from the official report. For flight planning use the official TAF/METAR.";
 
+/** Stable keys for plain strings: the text and which time it has appeared. */
+function keyed(items: string[]) {
+  const seen = new Map<string, number>();
+  return items.map((item) => {
+    const nth = (seen.get(item) ?? 0) + 1;
+    seen.set(item, nth);
+    return { item, key: `${item}#${nth}` };
+  });
+}
+
 const isCurrent = (report: AerodromeReportPublic | null, now: Date) =>
   report !== null && new Date(report.valid_until).getTime() > now.getTime();
 
@@ -53,8 +63,8 @@ export function AerodromeSummaryCard({
           <div>
             <h3 className="text-gm-heading font-semibold">Coming up</h3>
             <ul className="list-disc pl-5">
-              {summary.next_hours.map((item) => (
-                <li key={item}>{item}</li>
+              {keyed(summary.next_hours).map(({ item, key }) => (
+                <li key={key}>{item}</li>
               ))}
             </ul>
           </div>
@@ -65,8 +75,8 @@ export function AerodromeSummaryCard({
               Hazards in the reports
             </h3>
             <ul className="list-disc pl-5">
-              {summary.hazards.map((item) => (
-                <li key={item}>{item}</li>
+              {keyed(summary.hazards).map(({ item, key }) => (
+                <li key={key}>{item}</li>
               ))}
             </ul>
           </div>

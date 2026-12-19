@@ -22,9 +22,16 @@ It needs both switches. With either missing, nothing is called.
 1. **Add the key.** Create an API key in the Anthropic Console
    (<https://console.anthropic.com/settings/keys>), set a monthly spend limit there
    first (a limit of 50 US dollars is far above the estimate below), and add it as the
-   API's `ANTHROPIC_API_KEY` secret in the staging environment first. Never put it in
-   a file in the repository.
-   - Deploy wiring: the API reads the variable `ANTHROPIC_API_KEY`
+   API's `AVIATIONMET_ANTHROPIC_API_KEY` secret in the **staging environment** first. Never put
+   it in a file in the repository.
+   - **Environment secret only, never a repository secret** (`docs/agents/factory.md` forbids
+     an Anthropic key in repository secrets). The reason: when a job names an environment
+     whose secret is missing, GitHub falls back to a repository secret of the same name, so a
+     repository copy would reach production without anyone adding it there. The name is
+     `AVIATIONMET_ANTHROPIC_API_KEY`, not `ANTHROPIC_API_KEY`, so a stray variable of the SDK's
+     own name (or a CLI login on a machine) is never picked up: the code passes this key to the
+     client explicitly and the SDK then reads no other credential.
+   - Deploy wiring: the API and the worker read the variable `AVIATIONMET_ANTHROPIC_API_KEY`
      (`apps/api/fastapi/src/aviationmet/config.py`). Passing a new secret into the
      container needs one line each in `scripts/production/render-env.py` (the optional
      secrets list), `.github/workflows/deploy.yml` and `scripts/ci/environment-settings.json`.
@@ -34,11 +41,13 @@ It needs both switches. With either missing, nothing is called.
    `aviationmet-plain-summary`: enabled, audience `everyone`, environments set to
    `staging` first, success metric "summary cards served per day, no wrong figure
    reported". The flag cache is 30 seconds.
-3. **Look at it.** Open `/services/aviation/metar-taf` on staging. The card appears
-   once both a current TAF and a current METAR exist. Read it against the reports. The
+3. **Look at it.** Open `/services/aviation/metar-taf` on staging. The reports show at once.
+   The first read of a new report pair queues the summary for the worker (a job that runs
+   every 15 seconds); reload after a minute and the card appears, once both a current TAF and
+   a current METAR exist. The worker needs the same key and flag as the API. Read it against the reports. The
    logs show one line per call: `aviationmet summary usage: input=… output=… cache_read=…`.
 4. **Run the eval once** (optional but recommended, billed, about 20 US cents):
-   `cd apps/api/fastapi && ANTHROPIC_API_KEY=… uv run --frozen --package fast-back python scripts/eval_taf_summary.py --i-accept-cost`.
+   `cd apps/api/fastapi && AVIATIONMET_ANTHROPIC_API_KEY=… uv run --frozen --package fast-back python scripts/eval_taf_summary.py --i-accept-cost`.
    It checks ten real-format reports and exits 1 if any summary holds a number that is
    not in its source.
 5. Add `production` to the flag's environments when you are satisfied.
@@ -48,7 +57,7 @@ It needs both switches. With either missing, nothing is called.
 Either one is enough, and neither needs a deploy:
 
 - Switch the flag `aviationmet-plain-summary` off (30 seconds), or
-- remove the `ANTHROPIC_API_KEY` secret, or
+- remove the `AVIATIONMET_ANTHROPIC_API_KEY` secret, or
 - set `AVIATIONMET_SUMMARY_DAILY_CALL_CAP=0`.
 
 The card disappears, the reports stay. Summaries already stored expire by themselves
@@ -60,8 +69,9 @@ and are not shown while it is off.
 | --- | --- |
 | Two switches | Flag and key both required; default off. |
 | Cache | One call per distinct pair of reports (sha256 of the normalised text), kept until the earlier report expires, at most 12 hours. A thousand visitors cost one call. |
-| One caller | A Redis lock: while one request is calling, the others wait for its answer. |
-| Daily cap | `AVIATIONMET_SUMMARY_DAILY_CALL_CAP`, default 200 calls a UTC day; then no summary until tomorrow. |
+| Never in a request | A page read only returns the reports and what is stored, and queues a missing summary for the worker job `generate_summaries`. A slow or failing model cannot slow or break the page. |
+| One caller | A Redis lock: while the worker is calling for a pair, nothing else calls for it. |
+| Daily cap | `AVIATIONMET_SUMMARY_DAILY_CALL_CAP`, default 200 attempts a UTC day, counted before each attempt (a failed or timed-out attempt uses its place; the client makes no hidden retries); then no summary until tomorrow. |
 | Memory of failure | A pair that was refused, cut off or rejected is not asked again for an hour; a provider error for two minutes. |
 | No Redis | No call at all (the counters cannot be read). |
 | Anthropic limit | The spend limit you set in the Console is the last line. |
@@ -82,7 +92,7 @@ replace this table.
 | Per day | 32 x 0.023 = about 0.74 US dollars |
 | Per month | 0.74 x 30 = about **22 US dollars** |
 | At the daily cap, typical calls | 200 x 0.023 = 4.60 a day = 138 a month |
-| Hard ceiling | cap 200 x (0.0029 + 4,000 output tokens x 20 / 1,000,000 = 0.080) = 16.6 a day = about 500 a month, only if every call used the whole 4,000-token limit |
+| Hard ceiling | cap 200 attempts x (0.0029 + 4,000 output tokens x 20 / 1,000,000 = 0.080) = 16.6 a day = about 500 a month, only if every attempt used the whole 4,000-token limit. Each attempt is one request with no SDK retry; a refusal that the API re-runs on its fallback model inside the same attempt is billed at that model's own rates, which this estimate does not include |
 
 If the first week shows more than about 40 calls a day, the cause is reports changing
 more often than expected; lower the cap rather than the quality.
@@ -97,4 +107,4 @@ more often than expected; lower the cap rather than the quality.
 - A wrong figure on the card: switch the flag off first, then tell engineering the
   report time so the pair can be checked.
 - Refused by the model (`refused` in the log): normal for an occasional request; the
-  API retries on Anthropic's fallback model inside the same call.
+  API re-runs it on Anthropic's fallback model inside the same attempt.

@@ -20,7 +20,7 @@ class AviationmetConfig(BaseSettings):
     # flag ``aviationmet-plain-summary`` is on and the owner adds the key. Empty
     # means no summary and no call. The owner adds it as a secret; nothing here
     # writes an env file.
-    ANTHROPIC_API_KEY: SecretStr = SecretStr("")
+    AVIATIONMET_ANTHROPIC_API_KEY: SecretStr = SecretStr("")
     # Hard ceiling on billed calls per UTC day; past it the summary is null.
     AVIATIONMET_SUMMARY_DAILY_CALL_CAP: int = Field(default=200, ge=0, le=10_000)
 

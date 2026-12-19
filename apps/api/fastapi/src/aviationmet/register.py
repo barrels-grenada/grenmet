@@ -44,6 +44,15 @@ DOMAIN = Domain(
             "src.aviationmet.jobs:expire_warnings",
             cron={"minute": set(range(0, 60, 5))},
         ),
+        # Plain-language summaries queued by the public route; a no-op while off.
+        WorkerJob(
+            "src.aviationmet.jobs:generate_summaries",
+            cron={
+                "second": {5, 20, 35, 50},
+                "timeout": 150,
+                "run_at_startup": False,
+            },
+        ),
     ),
     permissions=(
         PermissionDef(

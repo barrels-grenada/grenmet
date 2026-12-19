@@ -7,7 +7,7 @@ it by hand, once, before switching the feature on, and after any change to the p
 or the model:
 
     cd apps/api/fastapi
-    ANTHROPIC_API_KEY=... uv run --frozen --package fast-back \
+    AVIATIONMET_ANTHROPIC_API_KEY=... uv run --frozen --package fast-back \
         python scripts/eval_taf_summary.py --i-accept-cost
 
 For every fixture in ``tests/fixtures/tgpy_reports.json`` it asks the model for a
@@ -78,9 +78,12 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
-    api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    api_key = os.environ.get("AVIATIONMET_ANTHROPIC_API_KEY", "").strip()
     if not api_key:
-        print("ANTHROPIC_API_KEY is not set in the environment.", file=sys.stderr)
+        print(
+            "AVIATIONMET_ANTHROPIC_API_KEY is not set in the environment.",
+            file=sys.stderr,
+        )
         return 2
     return asyncio.run(_run(cases, api_key))
 

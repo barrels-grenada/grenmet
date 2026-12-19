@@ -10,7 +10,6 @@ from typing import Any
 import anthropic
 import httpx2
 import pytest
-from pydantic import ValidationError
 
 from src.aviationmet import summary_client
 from src.aviationmet.schemas_summary import SummaryText
@@ -24,11 +23,15 @@ TEXT = SummaryText(headline="Fine", now="Light winds.", next_hours=[], hazards=[
 
 
 def _response(
-    *, stop_reason: str = "end_turn", parsed: object = TEXT
+    *, stop_reason: str = "end_turn", text: str | None = None
 ) -> SimpleNamespace:
+    body = TEXT.model_dump_json() if text is None else text
     return SimpleNamespace(
         stop_reason=stop_reason,
-        parsed_output=parsed,
+        content=[
+            SimpleNamespace(type="thinking", text=None),
+            SimpleNamespace(type="text", text=body),
+        ],
         usage=SimpleNamespace(
             input_tokens=700,
             output_tokens=900,
@@ -43,9 +46,9 @@ class FakeClient:
         self.outcome = outcome
         self.sent: dict[str, Any] = {}
         self.closed = False
-        self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self._parse))
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
 
-    async def _parse(self, **kwargs: Any) -> object:
+    async def _create(self, **kwargs: Any) -> object:
         self.sent = kwargs
         if isinstance(self.outcome, Exception):
             raise self.outcome
@@ -73,9 +76,10 @@ async def test_happy_path_sends_the_documented_request(
     assert result == summary_client.Generation(TEXT, "ok")
     sent = fake.sent
     assert sent["model"] == "claude-opus-5-5"
-    assert sent["output_config"] == {"effort": "low"}
+    assert sent["output_config"]["effort"] == "low"
+    assert sent["output_config"]["format"]["type"] == "json_schema"
+    assert "headline" in sent["output_config"]["format"]["schema"]["properties"]
     assert "thinking" not in sent  # always on for this model; never disabled
-    assert sent["output_format"] is SummaryText
     assert sent["betas"] == ["server-side-fallback-2026-07-01"]
     assert sent["fallbacks"] == "default"
     [block] = sent["system"]
@@ -93,10 +97,25 @@ async def test_the_fixed_instructions_carry_nothing_that_varies() -> None:
         assert variable not in system
 
 
-async def test_the_client_has_the_documented_timeout_and_retries() -> None:
+async def test_the_client_has_the_documented_timeout_and_no_hidden_retries() -> None:
     client = summary_client.make_client("sk-test")
-    assert client.max_retries == 2
+    # Zero retries: the daily cap counts attempts, so the SDK makes none of its own.
+    assert client.max_retries == 0
     assert client.timeout == 20.0
+    await client.close()
+
+
+async def test_the_key_is_explicit_and_the_environment_is_not_consulted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-stray")
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "stray-token")
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://elsewhere.invalid")
+    client = summary_client.make_client("sk-ours")
+    assert client.api_key == "sk-ours"
+    assert client.auth_token is None
+    assert str(client.base_url).startswith("https://api.anthropic.com")
+    assert client.credentials is None  # no CLI profile or federation
     await client.close()
 
 
@@ -104,23 +123,21 @@ async def test_the_client_has_the_documented_timeout_and_retries() -> None:
 async def test_a_refusal_or_cut_off_answer_is_not_read(
     monkeypatch: pytest.MonkeyPatch, stop_reason: str
 ) -> None:
-    # parsed_output would be readable, but the stop reason is checked first.
-    _use(monkeypatch, _response(stop_reason=stop_reason))
-    result = await _generate()
-    assert result == summary_client.Generation(None, stop_reason)
+    # The text would be unparseable JSON, but the stop reason is checked first and
+    # is what is reported (not "invalid").
+    _use(monkeypatch, _response(stop_reason=stop_reason, text='{"headline": "Fi'))
+    assert await _generate() == summary_client.Generation(None, stop_reason)
 
 
-async def test_an_unparsed_answer_is_invalid(monkeypatch: pytest.MonkeyPatch) -> None:
-    _use(monkeypatch, _response(parsed=None))
+@pytest.mark.parametrize("text", ["not json", "{}", '{"headline": 1}', None])
+async def test_an_unreadable_answer_is_invalid(
+    monkeypatch: pytest.MonkeyPatch, text: str | None
+) -> None:
+    response = _response(text=text or "")
+    if text is None:
+        response.content = [SimpleNamespace(type="thinking", text=None)]
+    _use(monkeypatch, response)
     assert (await _generate()).outcome == "invalid"
-
-
-def _validation_error() -> ValidationError:
-    try:
-        SummaryText.model_validate({})
-    except ValidationError as exc:
-        return exc
-    raise AssertionError("an empty body must not validate")
 
 
 @pytest.mark.parametrize(
@@ -151,7 +168,8 @@ def _validation_error() -> ValidationError:
             "api_error",
             False,
         ),
-        (_validation_error(), "invalid", False),
+        # Any other SDK error (the base class) is caught too.
+        (anthropic.AnthropicError("something else"), "api_error", False),
     ],
 )
 async def test_a_provider_error_gives_no_summary_and_never_raises(

@@ -5,11 +5,22 @@ here are the limits the model is held to. The public never sees a summary withou
 official reports beside it.
 """
 
+from enum import Enum
+
 from pydantic import Field
 
 from src.models import BaseModel, UtcDateTime
 
 HEADLINE_MAX = 120
+
+
+class SummaryStatus(str, Enum):
+    """Why ``summary`` is or is not there."""
+
+    OFF = "off"  # switched off, or a report is missing or expired
+    PENDING = "pending"  # being written; the next read of the page may have it
+    READY = "ready"
+    UNAVAILABLE = "unavailable"  # refused, rejected, failed or over the daily limit
 
 
 class SummaryText(BaseModel):
@@ -63,6 +74,14 @@ class AerodromeWeatherPublic(BaseModel):
     )
     taf: AerodromeReportPublic | None = Field(
         description="The current issued TAF or AMD; null when none is current."
+    )
+    summary_status: SummaryStatus = Field(
+        description=(
+            "`ready` with a summary; `pending` while it is being written (reports "
+            "are returned at once, never held back); `off` when the feature is off "
+            "or a report is missing or expired; `unavailable` when no summary could "
+            "be made for these reports."
+        )
     )
     summary: PlainSummary | None = Field(
         description=(

@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import aerodrome_reports
 from src.aerodrome_reports import AerodromeReport
-from src.aviationmet import summary_client, summary_store
+from src.aviationmet import summary, summary_client, summary_store
 from src.aviationmet.config import aviationmet_settings
 from src.aviationmet.schemas_summary import SummaryText
 from src.feature_flags import service as flag_service
@@ -42,7 +42,9 @@ def station(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(aerodrome_reports, "nearest", nearest)
     client = FakeAsyncRedis(decode_responses=True)
     monkeypatch.setattr(summary_store, "_get_client", lambda: client)
-    monkeypatch.setattr(aviationmet_settings, "ANTHROPIC_API_KEY", SecretStr(""))
+    monkeypatch.setattr(
+        aviationmet_settings, "AVIATIONMET_ANTHROPIC_API_KEY", SecretStr("")
+    )
 
 
 @pytest.fixture
@@ -101,6 +103,7 @@ async def test_off_by_default_returns_the_raw_reports_and_no_summary(
     assert body["taf"]["text"].startswith("TAF TGPY ")
     assert body["metar"]["text"] == METAR
     assert body["summary"] is None
+    assert body["summary_status"] == "off"
     assert spy.calls == 0
     assert response.headers["cache-control"] == "public, max-age=60"
     assert str(world.forecaster.id) not in response.text
@@ -119,6 +122,7 @@ async def test_flag_on_without_a_key_stays_off(
     await _issued(async_client, world)
     body = (await async_client.get(URL)).json()
     assert body["summary"] is None
+    assert body["summary_status"] == "off"
     assert body["taf"] is not None
     assert spy.calls == 0
 
@@ -131,14 +135,26 @@ async def test_on_returns_the_summary_beside_the_official_reports(
 ) -> None:
     spy = Spy()
     monkeypatch.setattr(summary_client, "generate", spy)
-    monkeypatch.setattr(aviationmet_settings, "ANTHROPIC_API_KEY", SecretStr("sk-test"))
+    monkeypatch.setattr(
+        aviationmet_settings, "AVIATIONMET_ANTHROPIC_API_KEY", SecretStr("sk-test")
+    )
     world = await _world(db_async)
     _issuer_is(monkeypatch, world)
     await _issued(async_client, world)
 
+    # The read returns the reports at once and queues the summary: no model call.
+    pending = (await async_client.get(URL)).json()
+    assert pending["summary"] is None
+    assert pending["summary_status"] == "pending"
+    assert pending["taf"] is not None
+    assert pending["metar"]["text"] == METAR
+    assert spy.calls == 0
+    assert await summary.generate_queued(db_async) == 1
+
     first = (await async_client.get(URL)).json()
     second = (await async_client.get(URL)).json()
 
+    assert first["summary_status"] == "ready"
     assert first["summary"]["headline"] == "Fine weather"
     assert first["summary"]["hazards"] == []
     assert set(first["summary"]) == {
@@ -160,7 +176,9 @@ async def test_no_current_taf_means_no_summary(
 ) -> None:
     spy = Spy()
     monkeypatch.setattr(summary_client, "generate", spy)
-    monkeypatch.setattr(aviationmet_settings, "ANTHROPIC_API_KEY", SecretStr("sk-test"))
+    monkeypatch.setattr(
+        aviationmet_settings, "AVIATIONMET_ANTHROPIC_API_KEY", SecretStr("sk-test")
+    )
     monkeypatch.setattr(aviationmet_settings, "AVIATIONMET_ISSUER_ORGANISATION_ID", "")
     body = (await async_client.get(URL)).json()
     assert body["taf"] is None
@@ -181,3 +199,28 @@ async def test_an_old_metar_is_not_current(
 
     monkeypatch.setattr(aerodrome_reports, "nearest", old)
     assert (await async_client.get(URL)).json()["metar"] is None
+
+
+@pytest.mark.usefixtures("flag_on")
+async def test_a_fault_in_the_summary_never_hides_the_reports(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def boom(digest: str) -> object:
+        del digest
+        raise RuntimeError("redis returned nonsense")
+
+    monkeypatch.setattr(
+        aviationmet_settings, "AVIATIONMET_ANTHROPIC_API_KEY", SecretStr("sk-test")
+    )
+    monkeypatch.setattr(summary_store, "load", boom)
+    world = await _world(db_async)
+    _issuer_is(monkeypatch, world)
+    await _issued(async_client, world)
+    response = await async_client.get(URL)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["taf"] is not None
+    assert body["metar"]["text"] == METAR
+    assert body["summary"] is None

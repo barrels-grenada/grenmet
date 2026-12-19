@@ -401,6 +401,7 @@ Tests: `tests/auth/test_passkey_two_step.py`, `tests/auth/test_passkeys.py`.
 ADR-0070 section 3. `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<authenticator code>"}` on a `barrels-admin` session that already passed two-step sign-in (`mfa_verified_at`). Recovery codes are refused. A wrong code counts on the sign-in factor lockout (`lockout.factor_lockout`, 429 when locked). Success sets `session.step_up_verified_at`; success and failure write `step_up` and `step_up_failed` `account_security` audit rows. `rotate_session` carries the stamp.
 
 **Superuser-only on purpose (ADR-0070 section 1, lead decision 19 Dec 2026, #3424).** These stay behind `is_superuser` because moving them to a key needs a delegation ceiling and an owner decision:
+
 - Role bundle edits (`/auth/roles`, `PUT /hr/setup/roles/{id}`): a key holder could grant themselves anything.
 - Role grants and revokes: same reason; the assignment ceiling is not designed for key holders.
 - Superuser invitations and `POST`/`DELETE /auth/users`: they create or remove the highest-privilege identities.

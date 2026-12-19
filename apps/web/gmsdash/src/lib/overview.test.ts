@@ -123,6 +123,19 @@ describe("rainBetween with coarse steps", () => {
     );
   });
 
+  it("counts a first step after `from` in full", () => {
+    expect(rainBetween(at([1, 4]), [6, 6], T0, T0 + 12 * HOUR)).toBe(12);
+  });
+
+  it("ignores NaN times and NaN values instead of printing NaN", () => {
+    expect(
+      rainBetween([Number.NaN, T0 + 3 * HOUR], [5, 5], T0, T0 + 12 * HOUR)
+    ).toBeNull();
+    expect(rainBetween(at([1, 4]), [Number.NaN, 2], T0, T0 + 12 * HOUR)).toBe(
+      2
+    );
+  });
+
   it("is null when no step has a value in range", () => {
     expect(
       rainBetween(at([0, 3]), [null, null], T0, T0 + 12 * HOUR)

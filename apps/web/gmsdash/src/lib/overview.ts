@@ -107,8 +107,10 @@ function strongest(rows: readonly HourRow[]): OverviewSummary["peak"] {
 /**
  * Rain in (from, to]. Each step holds the accumulation over (previous step,
  * this step]; a step that straddles an edge is prorated by the overlap, which
- * assumes even rain within the step. The first step has no known start, so it
- * counts only when it falls wholly after `from`.
+ * assumes even rain within the step. The first step has no known start: it
+ * counts in full when it falls after `from` (and inside `to`), else not at
+ * all. `times` are assumed sorted ascending; a step with a non-finite time or
+ * value is skipped.
  */
 export function rainBetween(
   times: readonly number[],
@@ -120,11 +122,11 @@ export function rainBetween(
   let seen = false;
   times.forEach((end, i) => {
     const value = values[i] ?? null;
-    if (value === null) return;
+    if (value === null || !Number.isFinite(value)) return;
     const start = i === 0 ? from : (times[i - 1] ?? from);
     if (i === 0 && end <= from) return;
     const overlap = Math.min(end, to) - Math.max(start, from);
-    if (overlap <= 0 || end <= start) return;
+    if (!(overlap > 0 && end > start)) return;
     total += value * (overlap / (end - start));
     seen = true;
   });
@@ -133,8 +135,9 @@ export function rainBetween(
 
 /**
  * Reduce a stored model run: the step in force at `now` (the reading), and the
- * steps from `now` to `now + hours` (the window). Steps are whatever the model stores (hourly early on,
- * coarser later); values stay as stored, nothing is interpolated.
+ * steps from `now` to `now + hours` (the window). Steps are whatever the model
+ * stores (hourly early on, coarser later). Winds and gusts stay as stored;
+ * only rain is prorated (see `rainBetween`).
  */
 export function summariseRun(
   series: SeriesInput,

@@ -8,7 +8,7 @@ our own parsers with (``tests/test_aviation_real_corpus.py``).
 
 The messages are internationally exchanged operational reports; the source and the
 retrieval date are written into each file. Re-running replaces the corpus, so read the
-diff and re-baseline ``refused.json`` in the same change.
+diff and re-baseline ``baseline.json`` in the same change.
 """
 
 import json

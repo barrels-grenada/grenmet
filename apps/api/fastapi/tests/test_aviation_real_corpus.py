@@ -130,6 +130,21 @@ def test_most_real_home_tafs_are_accepted() -> None:
 # --- TAF: differential against the reference decode --------------------------------
 
 
+METRES_PER_STATUTE_MILE = 1609.344
+UNLIMITED_VISIBILITY_M = 9999
+
+
+def _reference_visibility(forecast: iwxxm_taf.Forecast) -> str:
+    """Our visibility as the reference writes it: statute miles, ``6+`` when unlimited."""
+    if forecast.cavok:
+        return "6+"
+    if forecast.visibility_m is None:
+        return ""
+    if forecast.visibility_m >= UNLIMITED_VISIBILITY_M:
+        return "6+"
+    return f"{round(forecast.visibility_m / METRES_PER_STATUTE_MILE, 2):g}"
+
+
 def _taf_differences(message: dict[str, Any], taf: iwxxm_taf.Taf) -> dict[str, Any]:
     found: dict[str, Any] = {}
 
@@ -152,18 +167,33 @@ def _taf_differences(message: dict[str, Any], taf: iwxxm_taf.Taf) -> dict[str, A
             forecast.indicator,
             INDICATORS[(reference["fcstChange"], reference["probability"])],
         )
-        # Only what the group itself states: the reference carries earlier values
-        # forward into BECMG groups, we keep each group as written.
-        if forecast.wind_knots is not None:
+        # The reference carries earlier values forward into a BECMG group and we keep
+        # each group as written, so there only what we read is compared. Every other
+        # group is compared both ways: a value the reference read and we dropped is a
+        # difference too.
+        carried = reference["fcstChange"] == "BECMG"
+        if forecast.wind_knots is not None or not carried:
             direction = "VRB" if forecast.wind_variable else forecast.wind_direction
             differ(f"{at} wind direction", direction, reference["wdir"])
             differ(f"{at} wind speed", forecast.wind_knots, reference["wspd"])
             differ(f"{at} gust", forecast.gust_knots, reference["wgst"])
-        if forecast.layers:
+        if forecast.layers or not carried:
             differ(
                 f"{at} cloud",
                 sorted([amount, base] for amount, base, _ in forecast.layers),
                 sorted(reference["clouds"]),
+            )
+        if forecast.visibility_m is not None or forecast.cavok or not carried:
+            differ(
+                f"{at} visibility",
+                _reference_visibility(forecast),
+                str(reference["visib"] or ""),
+            )
+        if forecast.weather or not carried:
+            differ(
+                f"{at} weather",
+                " ".join(forecast.weather) or None,
+                reference["wxString"],
             )
         if forecast.vertical_visibility_ft is not None:
             differ(
@@ -171,8 +201,6 @@ def _taf_differences(message: dict[str, Any], taf: iwxxm_taf.Taf) -> dict[str, A
                 forecast.vertical_visibility_ft,
                 reference["vertVis"] * 100,
             )
-        if forecast.weather:
-            differ(f"{at} weather", " ".join(forecast.weather), reference["wxString"])
     return found
 
 
@@ -331,6 +359,8 @@ PROPERTY = settings(max_examples=300, deadline=None, derandomize=True)
 ISSUED = datetime(2026, 12, 15, 5, 0, tzinfo=UTC)
 VALID_FROM = datetime(2026, 12, 15, 6, tzinfo=UTC)
 VALID_HOURS = 30
+# The weather words are the reader's own table, so this test checks structure and
+# order, not the vocabulary; the real corpus above checks the words that are used.
 WEATHER = sorted(iwxxm_taf.WEATHER_TOKENS)
 
 
@@ -506,5 +536,5 @@ def test_a_change_period_that_does_not_run_forward_is_refused(
         f"TAF {HOME} 150500Z {_hour(0)}/{_hour(VALID_HOURS)} 09010KT 9999 FEW020 "
         f"{word} {_hour(start)}/{_hour(end)} 4000 SHRA"
     )
-    with pytest.raises(iwxxm_taf.TafParseError):
+    with pytest.raises(iwxxm_taf.TafParseError, match="must end after it starts"):
         iwxxm_taf.parse(text, ISSUED)

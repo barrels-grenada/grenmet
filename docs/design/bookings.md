@@ -87,8 +87,9 @@ checks each value against the shared globals.
 
 - **The business leads.** On a public booking page the tenant's business name is
   the page title and the first thing read. Barrels appears as a small
-  "Booking by Barrels" credit in the footer, never in the header or as the
-  heading. The tenant's logo, when one exists, sits beside the name.
+  "Booking by Barrels" credit in the footer, and the shared Barrels header
+  (ADR-0087: "Bookings, from Barrels", app grid, Sign in or account menu) on
+  top; the business name stays the page heading. The tenant's logo, when one exists, sits beside the name.
 - **Booking is one task.** Each step has one question: pick a service, pick a
   time, give your details, confirm. Show the chosen service and time in a summary
   on every later step, and keep the primary action in the same place.
@@ -237,14 +238,16 @@ documented map (below).
   11.32, All / ink `#111827` 17.74. One source: `lib/business-type-colours.ts`,
   checked by its test.
 - "Run a business?": ink card, radius 36, white "Open the studio" pill.
-- Navigation: phones get a floating bottom pill with icons only (Home, Types of
-  business, For businesses; 48 px targets, the current one on a grey pill, each
-  with an `aria-label`) and a text "Sign in" at its end. From md up a fixed
-  left rail (vertically centred pill of the same icons) with a navy "B" home
-  mark above and a small "Sign in" pill below; the page keeps left padding for
-  it. "Sign in" links to `/signin?returnTo=/` (the page does not read the
-  session, so it always shows Sign in). "My bookings" and "Account" are added
-  once the account app's address is a typed setting here.
+- Navigation: the shared header (`components/bookings-header.tsx`, ADR-0087)
+  sits on top of the home page and of every business page: the Bookings mark
+  linking home, the app grid and, at the end, "Sign in" (`/auth/start`, back to
+  the same page) or the account menu. The pages are light only; the header
+  adds no theme switch. Phones get a floating bottom pill with icons only
+  (Home, Types of business, For businesses; 48 px targets, the current one on
+  a grey pill, each with an `aria-label`). From md up a fixed left rail
+  (vertically centred pill of the same icons); the page keeps left padding for
+  it. "My bookings" is added once the account app's address is a typed
+  setting here.
 - Motion (CSS only, transform and opacity only, all inside
   `prefers-reduced-motion: no-preference`): the hero fades and rises 12 px over
   400 ms, then rail cards and type tiles follow 50 ms apart (first six); two

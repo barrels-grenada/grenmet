@@ -3,6 +3,8 @@ import type { CapAlertPublic, CapLifecycleState } from "@barrelsgd/api-client";
 export interface BoardSection {
   alerts: CapAlertPublic[];
   empty: string;
+  /** The line under the title in a column (optional). */
+  hint?: string;
   state: CapLifecycleState;
   title: string;
 }

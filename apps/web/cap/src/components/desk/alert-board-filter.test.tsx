@@ -39,13 +39,13 @@ function board(
       alerts: overrides.APPROVED ?? [],
       empty: "Nothing approved and waiting.",
       state: "APPROVED",
-      title: "Approved, not yet published",
+      title: "Approved",
     },
     {
       alerts: overrides.PUBLISHED ?? [LIVE],
       empty: "No published alerts are in force.",
       state: "PUBLISHED",
-      title: "In force",
+      title: "In effect",
     },
   ];
 }
@@ -73,7 +73,7 @@ describe("AlertBoardFilter", () => {
       screen.getByRole("button", { name: "Drafts (1)" })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "In force (1)" })
+      screen.getByRole("button", { name: "In effect (1)" })
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Awaiting approval (0)" })
@@ -98,7 +98,7 @@ describe("AlertBoardFilter", () => {
     expect(
       screen.getByRole("heading", { name: "Drafts (1)" })
     ).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "In force (1)" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "In effect (1)" })).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent(
       "Showing Drafts only."
     );
@@ -113,7 +113,7 @@ describe("AlertBoardFilter", () => {
     fireEvent.click(screen.getByRole("button", { name: "Drafts (1)" }));
     fireEvent.click(screen.getByRole("button", { name: SHOW_ALL }));
     expect(
-      screen.getByRole("heading", { name: "In force (1)" })
+      screen.getByRole("heading", { name: "In effect (1)" })
     ).toBeInTheDocument();
   });
 

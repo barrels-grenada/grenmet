@@ -21,7 +21,6 @@ from src.rate_limit import account_address, limiter
 from src.streaming import release_before_streaming
 from src.utils import export_stream
 from src.utils.pdf_response import pdf_response
-from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
     advisories,
@@ -42,8 +41,6 @@ from .dependencies import (
 from .exceptions import ProductValidationError, WeatherUnavailable
 from .filenames import product_pdf_filename
 from .models import AviationDraft
-from .observation_service import list_observations
-from .observations import ObservationKind, ObservationList
 from .schemas import (
     AuthoredProducts,
     AviationDraftList,
@@ -77,36 +74,6 @@ router_tail = APIRouter()
 router_end = APIRouter()
 logger = logging.getLogger(__name__)
 NO_STORE = {"Cache-Control": "no-store"}
-
-
-@router.get(
-    "/wxproducts/observations",
-    response_model=ObservationList,
-    summary="List time-aligned meteorological observations",
-    description=(
-        "Read-only compatibility view for SYNOP, METAR and SPECI. "
-        "Original payloads and representation provenance are preserved."
-    ),
-    tags=["wxproducts"],
-    responses={401: {"model": AuthoringError}, 403: {"model": AuthoringError}},
-)
-async def load_observations(
-    *,
-    _author: AuthorDep,
-    session: AuthoringSessionDep,
-    response: Response,
-    kind: ObservationKind,
-    station: Annotated[SqlText | None, Query(min_length=1, max_length=32)] = None,
-    start: SqlDatetime | None = None,
-    end: SqlDatetime | None = None,
-    limit: Annotated[int, Query(ge=1, le=500)] = 100,
-) -> ObservationList:
-    response.headers.update(NO_STORE)
-    # AuthorDep authenticates staff access; observation ownership remains in SURFACE.
-    rows = await list_observations(
-        session, kind=kind, station=station, start=start, end=end, limit=limit
-    )
-    return ObservationList(observations=rows)
 
 
 @router.get(

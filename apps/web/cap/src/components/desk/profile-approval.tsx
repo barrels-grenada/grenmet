@@ -18,7 +18,7 @@ import type { DeskError } from "@/lib/desk/errors";
 import { approvalCheck } from "@/lib/desk/profiles";
 
 export interface ProfileApprovalProps {
-  permissions: { approve: boolean; libraryManage: boolean };
+  permissions: { libraryApprove: boolean };
   profile: CapProfilePublic;
   userId: string;
 }

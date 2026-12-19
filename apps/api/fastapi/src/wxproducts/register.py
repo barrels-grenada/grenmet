@@ -12,6 +12,9 @@ DOMAIN = Domain(
     name="wxproducts",
     mounts=(
         Mount("wxproducts.wxproducts", "src.wxproducts.router:router"),
+        # After the public forecast and the sector outlook (``forecasts``), which
+        # sat between the two; keeps the OpenAPI path order (#3001).
+        Mount("wxproducts.wxproducts_drafts", "src.wxproducts.router:router_drafts"),
         # After the aviation check (``aviation_reports``), which sat between
         # the two halves; keeps the OpenAPI path order (#3001).
         Mount("wxproducts.wxproducts_tail", "src.wxproducts.router:router_tail"),
@@ -19,16 +22,16 @@ DOMAIN = Domain(
         # between the two; keeps the OpenAPI path order (#3001).
         Mount("wxproducts.wxproducts_end", "src.wxproducts.router:router_end"),
     ),
-    # The newsletter forecast (subscriptions imports no wxProducts code, #2873).
     # The aerodrome report source moved to ``aviation_reports`` (#3001).
     registrations=(
-        "src.wxproducts.newsletter_source",
         # Day-ahead forecasts for forecast verification (#4102).
         "src.wxproducts.verification_source",
         # Saved GMS alert revisions for CAP escalation (#3249).
         "src.wxproducts.alert_source",
         # The current published outlook for the tropical systems module (#3001).
         "src.wxproducts.outlook_source",
+        # The published products and the weather session for the forecasts module (#3001).
+        "src.wxproducts.published_source",
     ),
     # Clears the name older aviation drafts kept for the person (#3423).
     account_deletion=("src.wxproducts.account_deletion:on_account_deleted",),

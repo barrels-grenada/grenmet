@@ -82,6 +82,7 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
         "climate_bulletins",
         "eregister",
         "events",
+        "forecasts",
         "forecast_verification",
         "hr",
         "incidents",

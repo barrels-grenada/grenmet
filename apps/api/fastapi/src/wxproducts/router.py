@@ -1,6 +1,6 @@
 import logging
 from collections import OrderedDict
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from functools import partial
 from typing import Annotated, Any, get_args
 from uuid import UUID, uuid4
@@ -11,6 +11,7 @@ from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
+from src import advisory_snapshot
 from src.audit import exports as audit_exports
 from src.auth.policy import require_permission
 from src.dependencies import SessionDep
@@ -23,9 +24,7 @@ from src.utils import export_stream
 from src.utils.pdf_response import pdf_response
 
 from . import (
-    advisories,
     export,
-    forecast,
     forecast_pdf,
     guidance,
     pdf,
@@ -57,16 +56,17 @@ from .schemas import (
     ProductPreview,
     ProductPreviewBody,
     ProductWriteBody,
-    PublicForecast,
     PublicProductDetail,
     PublicPublishedProduct,
     PublishedProducts,
-    SectorOutlook,
     StoredProduct,
     values_as_dict,
 )
 
 router = APIRouter()
+# The aviation draft routes, after the forecast routes (now in ``src/forecasts``),
+# on their own router so the OpenAPI path order stays as it was.
+router_drafts = APIRouter()
 # The routes after the aviation check (now in ``src/aviation_reports``) go on a
 # second router mounted after it, so the OpenAPI path order stays as it was.
 router_tail = APIRouter()
@@ -348,7 +348,7 @@ async def save_product(
     if body.action != "withdraw":
         body.guidance = await guidance.validate(body.guidance)
     snapshot = (
-        await advisories.snapshot(cap_session, session)
+        await advisory_snapshot.capture(cap_session, session)
         if body.kind in validation.ADVISORY_KINDS and body.action != "withdraw"
         else None
     )
@@ -391,56 +391,6 @@ async def load_history(
         raise WeatherUnavailable()
 
 
-@router.get(
-    "/wxproducts/public/sector-outlook",
-    response_model=SectorOutlook,
-    status_code=200,
-    summary="Alerts and warnings for the coming days, by sector",
-    description=(
-        "GMS alerts and CAP warnings in force from today for the requested number of "
-        "days, each with the sectors it affects. An item with no sectors affects "
-        "everyone. `complete` is false when a source could not be read."
-    ),
-    tags=["wxproducts"],
-)
-async def public_sector_outlook(
-    *,
-    cap_session: AdvisorySessionDep,
-    weather_session: WxProductsSessionDep,
-    response: Response,
-    days: Annotated[int, Query(ge=1, le=14)] = 7,
-) -> SectorOutlook:
-    response.headers.update(NO_STORE)
-    return await advisories.sector_outlook(
-        cap_session, weather_session, now=datetime.now(UTC), days=days
-    )
-
-
-@router.get(
-    "/wxproducts/public/forecast",
-    response_model=PublicForecast,
-    status_code=200,
-    summary="Select the public forecast periods",
-    description="Five forecast periods selected using the server clock, with source revisions and explicit UTC validity times.",
-    tags=["wxproducts"],
-    responses={503: {"model": ProductFeedError}},
-)
-async def public_forecast(
-    *, session: WxProductsSessionDep, response: Response
-) -> PublicForecast | JSONResponse:
-    response.headers.update(NO_STORE)
-    if session is not None:
-        try:
-            return await forecast.load_forecast(session, datetime.now(UTC))
-        except SQLAlchemyError, OSError, TimeoutError, ValidationError:
-            logger.warning("Public forecast unavailable")
-    return JSONResponse(
-        {"error": "Forecast information is unavailable"},
-        status_code=503,
-        headers=NO_STORE,
-    )
-
-
 def aviation_view(row: AviationDraft, names: dict[str, str]) -> AviationDraftRead:
     return AviationDraftRead(
         **row.content,
@@ -452,7 +402,7 @@ def aviation_view(row: AviationDraft, names: dict[str, str]) -> AviationDraftRea
     )
 
 
-@router.get(
+@router_drafts.get(
     "/wxproducts/aviation/drafts",
     response_model=AviationDraftList,
     tags=["wxproducts"],
@@ -478,7 +428,7 @@ async def load_aviation_drafts(
         raise WeatherUnavailable()
 
 
-@router.post(
+@router_drafts.post(
     "/wxproducts/aviation/drafts",
     response_model=AviationDraftRead,
     tags=["wxproducts"],
@@ -568,7 +518,7 @@ async def preview_product(
     body.guidance = await guidance.validate(body.guidance)
     response.headers.update(NO_STORE)
     snapshot = (
-        await advisories.snapshot(cap_session, weather_session)
+        await advisory_snapshot.capture(cap_session, weather_session)
         if body.kind in validation.ADVISORY_KINDS
         else None
     )
@@ -620,7 +570,7 @@ async def preview_product_pdf(
     if body.kind not in forecast_pdf.SHEET_KINDS:
         raise ProductValidationError(["PDF preview is not available for this product"])
     snapshot = (
-        await advisories.snapshot(cap_session, weather_session)
+        await advisory_snapshot.capture(cap_session, weather_session)
         if body.kind in validation.ADVISORY_KINDS
         else None
     )

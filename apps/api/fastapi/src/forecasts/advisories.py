@@ -10,23 +10,18 @@ applied at the time, without a live join. The snapshot is JSON in the
 import json
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal, cast, get_args
+from typing import Literal, cast, get_args
 from uuid import UUID
 
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import advisory_sources
+from src import advisory_sources, published_products
+from src.advisory_snapshot import ITEM_LIMIT, is_all_clear
 from src.sectors import SECTORS_PARAMETER, parse_sectors
 from src.utils.timezones import GRENADA
 
-from . import service
-from .schemas import (
-    BulletinNoticeType,
-    SectorOutlook,
-    SectorOutlookItem,
-    values_as_dict,
-)
+from .schemas import BulletinNoticeType, SectorOutlook, SectorOutlookItem
 
 logger = logging.getLogger(__name__)
 
@@ -60,19 +55,6 @@ IMPACT_FROM_SEVERITY = {
     "Extreme": "Severe",
 }
 TEXT_LIMIT = 400
-ITEM_LIMIT = 8
-
-
-def is_all_clear(item: dict[str, Any]) -> bool:
-    """A Green bulletin whose notice type is "All clear": information, not an
-    alert in effect (owner decision, 30 Oct 2026). At any other level it is
-    still an alert. Older snapshots may carry an unstripped notice value."""
-    notice = item.get("noticeType")
-    return (
-        item.get("colour") == "green"
-        and isinstance(notice, str)
-        and notice.strip() == "All clear"
-    )
 
 
 def _clip(text: str | None) -> str:
@@ -118,10 +100,10 @@ async def _cap_items(session: AsyncSession) -> list[dict[str, str]]:
 
 async def _bulletin_items(session: AsyncSession) -> list[dict[str, str]]:
     items = []
-    for product in await service.list_published_products(session, None):
+    for product in await published_products.list_current(session):
         if product.kind not in BULLETIN_TITLES:
             continue
-        values = values_as_dict(product.values)
+        values = product.values
         title = BULLETIN_TITLES[product.kind]
         items.append(
             {
@@ -180,14 +162,6 @@ async def snapshot(
         },
         ensure_ascii=False,
     )
-
-
-def parse(value: str) -> dict[str, Any]:
-    try:
-        data = json.loads(value) if value else {}
-    except ValueError:
-        return {"complete": False, "items": []}
-    return data if isinstance(data, dict) else {"complete": False, "items": []}
 
 
 def _moment(value: str) -> datetime | None:

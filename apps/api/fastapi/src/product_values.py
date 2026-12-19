@@ -8,8 +8,29 @@ importing wxproducts.
 import math
 import re
 from datetime import datetime
+from typing import Literal
 
 from src.utils.timezones import GRENADA
+
+ProductKind = Literal[
+    "morning",
+    "midday",
+    "evening",
+    "outlook",
+    "marine-forecast",
+    "climate-bulletin",
+    "cyclone",
+    "marine",
+    "flood",
+    "thunderstorm",
+    "wind",
+    "heat",
+    "dust",
+    "coastal",
+    "tsunami",
+]
+# The land forecasts issued once a day, with their Grenada issue hour.
+ISSUE_HOURS = {"morning": 7, "midday": 12, "evening": 18}
 
 
 def local_time(value: str) -> datetime:
@@ -46,3 +67,14 @@ def exceeds(pair: list[float | None]) -> bool:
     """True when both ends of a from/to pair are set and from is above to."""
     low, high = pair
     return low is not None and high is not None and low > high
+
+
+def period_values(values: dict[str, str], prefix: str) -> dict[str, str]:
+    """One outlook day's values with the prefix dropped (`day1Max` becomes `max`)."""
+    if not prefix:
+        return values
+    return {
+        key[len(prefix)].lower() + key[len(prefix) + 1 :]: value
+        for key, value in values.items()
+        if key.startswith(prefix) and len(key) > len(prefix)
+    }

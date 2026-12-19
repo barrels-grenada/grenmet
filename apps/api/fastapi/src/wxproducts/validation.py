@@ -9,18 +9,19 @@ from uuid import UUID
 
 from pydantic import TypeAdapter
 
-from src import product_rules
+from src import product_rules, synop_codes
+from src import weather_units as units
 from src.models import BaseModel
-from src.product_values import exceeds
+from src.product_values import ISSUE_HOURS as ISSUE_HOURS
+from src.product_values import ProductKind as ProductKind
+from src.product_values import exceeds, period_values
 from src.product_values import local_time as local_time
 from src.product_values import number as number
 from src.product_values import optional_number as optional_number
 from src.sectors import unknown_sectors
 from src.utils.timezones import GRENADA as GRENADA
 
-from . import synop_codes, units
 from .schemas import (
-    ProductKind,
     ProductPreview,
     ProductPreviewAdapter,
     ProductPreviewInput,
@@ -29,7 +30,6 @@ from .schemas import (
     values_as_dict,
 )
 
-ISSUE_HOURS = {"morning": 7, "midday": 12, "evening": 18}
 # Forecasts that import the CAP alerts and GMS bulletins in force when saved or
 # previewed (`advisories.snapshot`). Marine Forecast is a forecast too, but it
 # keeps its own 05:00 schedule (`_marine_schedule`), so it is not in ISSUE_HOURS
@@ -93,16 +93,6 @@ def forecast_periods(kind: ProductKind) -> list[tuple[str, str]]:
     """(key prefix, label) for each period with its own structured parameters."""
     days = [(f"day{day}", f"Day {day}: ") for day in range(1, 5)]
     return [("", ""), *(days if kind == "evening" else [])]
-
-
-def period_values(values: dict[str, str], prefix: str) -> dict[str, str]:
-    if not prefix:
-        return values
-    return {
-        key[len(prefix)].lower() + key[len(prefix) + 1 :]: value
-        for key, value in values.items()
-        if key.startswith(prefix) and len(key) > len(prefix)
-    }
 
 
 def compose_legacy_text(

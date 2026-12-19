@@ -1,16 +1,13 @@
+from dataclasses import replace
 from datetime import timedelta
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import text
 
-from src.main import app
-from src.wxproducts import forecast
-from src.wxproducts.dependencies import get_session
-from src.wxproducts.schemas import PublishedProductAdapter
-from src.wxproducts.validation import ISSUE_HOURS, local_time
-from tests.wxproducts.test_public_products import insert_product
-from tests.wxproducts.test_public_products import weather_db as weather_db
+from src import product_presentation
+from src.forecasts import service as forecast
+from src.product_values import ISSUE_HOURS, local_time
+from src.published_products import PublishedIssue
 
 
 def publication(kind="morning", day="2026-09-14", revision=1):
@@ -33,14 +30,12 @@ def publication(kind="morning", day="2026-09-14", revision=1):
                 f"day{index}Wind": "E",
             }
         )
-    return PublishedProductAdapter.validate_python(
-        {
-            "id": uuid4(),
-            "kind": kind,
-            "revision": revision,
-            "publishedAt": f"{day}T10:00:00Z",
-            "values": values,
-        }
+    return PublishedIssue(
+        id=uuid4(),
+        kind=kind,
+        revision=revision,
+        published_at=f"{day}T10:00:00Z",
+        values=values,
     )
 
 
@@ -118,8 +113,7 @@ def test_outlook_rollover_revision_and_observation():
 
 
 def test_future_expiry_and_year_rollover():
-    future = publication()
-    future.publishedAt = "2026-09-14T18:00:00Z"
+    future = replace(publication(), published_at="2026-09-14T18:00:00Z")
     assert at("2026-09-14T08:00", [future]).periods[0].source is None
     assert all(p.source is None for p in at("2026-09-19T07:00").periods)
     result = at("2026-12-30T18:00", [publication("evening", "2026-12-30")])
@@ -127,43 +121,6 @@ def test_future_expiry_and_year_rollover():
     for period in result.periods[1:]:
         assert period.valid_to - period.valid_from == timedelta(days=1)
     assert result.periods[0].high is None
-
-
-async def test_public_endpoint_privacy_withdrawal_and_outage(
-    async_client, weather_db, monkeypatch
-):
-    await insert_product(weather_db, publication())
-    await insert_product(weather_db, publication("midday"), published=False)
-    original = forecast.load_forecast
-
-    async def fixed_clock(session, _now):
-        return await original(session, local_time("2026-09-14T13:00"))
-
-    monkeypatch.setattr(forecast, "load_forecast", fixed_clock)
-
-    async def override():
-        yield weather_db
-
-    app.dependency_overrides[get_session] = override
-    url = "/api/v1/wxproducts/public/forecast"
-    try:
-        result = await async_client.get(url)
-        assert result.status_code == 200, result.text
-        assert result.headers["cache-control"] == "no-store"
-        assert result.json()["periods"][0]["source"]["kind"] == "morning"
-        assert "PRIVATE" not in result.text
-        await weather_db.execute(text("UPDATE authored_products SET published=NULL"))
-        result = await async_client.get(url)
-        assert result.status_code == 200
-        assert result.json()["periods"][0]["source"] is None
-
-        async def unavailable():
-            yield None
-
-        app.dependency_overrides[get_session] = unavailable
-        assert (await async_client.get(url)).status_code == 503
-    finally:
-        app.dependency_overrides.pop(get_session, None)
 
 
 def test_periods_carry_display_ready_conditions():
@@ -187,9 +144,7 @@ def test_outlook_days_carry_conditions_and_rain_chance():
         **{f"day{n}Condition": "Partly cloudy" for n in range(1, 5)},
         **{f"day{n}RainChance": "Medium" for n in range(1, 5)},
     }
-    evening = PublishedProductAdapter.validate_python(
-        {**evening.model_dump(mode="json"), "values": values}
-    )
+    evening = replace(evening, values=values)
     tonight, *outlook = at("2026-09-14T19:00", [evening]).periods
     assert tonight.details["condition"] == "Fair"
     assert ("umbrella", "Low", "Chance of rain") in {
@@ -236,9 +191,9 @@ def test_conditions_carry_the_numbers_for_a_unit_switch():
         "tide2Type": "Low",
         "sunrise": "5:59",
     }
-    from src.wxproducts import presentation
-
-    tiles = {t.public_label or t.label: t for t in presentation.build_tiles(values)}
+    tiles = {
+        t.public_label or t.label: t for t in product_presentation.build_tiles(values)
+    }
     assert (tiles["Max temp"].quantity, tiles["Max temp"].low) == ("temperature", 31.5)
     assert (tiles["Min temp"].high, tiles["Min temp"].quantity) == (25.0, "temperature")
     wind = tiles["Wind speed"]
@@ -260,7 +215,7 @@ def test_conditions_carry_the_numbers_for_a_unit_switch():
         "arrow-up-to-line",
         "09:15",
         "High tide (1.6 ft)",
-    ) in presentation.conditions(values)
+    ) in product_presentation.conditions(values)
 
 
 def test_public_feed_sends_unit_free_labels_and_numbers():

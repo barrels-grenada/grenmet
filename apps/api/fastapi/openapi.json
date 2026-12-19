@@ -108537,7 +108537,7 @@
           "approvals"
         ],
         "summary": "Drafts awaiting my approval",
-        "description": "Drafts that wait for a second forecaster and that the caller may approve: TAF and aerodrome or wind-shear warning drafts, and CAP alerts submitted for approval. The caller's own drafts are left out. Each kind appears only when the caller holds its approval key. Newest first.",
+        "description": "Drafts that wait for a second forecaster and that the caller may approve: TAF and aerodrome or wind-shear warning drafts, and CAP alerts submitted for approval. The caller's own drafts are left out. Each kind appears only when the caller holds its approval key. A caller holding none of aviationmet.tafs.check, aviationmet.warnings.check or cap.alert.approve with cap.alert.read gets 403. Newest first.",
         "operationId": "approvalsListPending",
         "security": [
           {

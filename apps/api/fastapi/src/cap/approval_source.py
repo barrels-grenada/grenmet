@@ -2,7 +2,7 @@
 
 Installed by ``register()`` from the manifest's ``registrations``, so ``approvals``
 imports no product code (``src/approvals/sources.py``). Listed only for a caller
-who holds ``cap.alert.approve``. CAP lets an author approve their own alert
+who holds cap.alert.approve and cap.alert.read. CAP lets an author approve their own alert
 (ADR-0023); the inbox still leaves a caller's own alerts out, because it lists
 work that waits for someone else.
 """
@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from src.organisations.dependencies import OrgContext
 
 APPROVE = "cap.alert.approve"
+READ = "cap.alert.read"
 ALERT_PATH = "/cap/admin"
 
 
@@ -30,7 +31,10 @@ async def pending(
     # Imported here: registration runs while src.database loads.
     from src.auth.policy import has_permission
 
-    if not has_permission(current_user=caller.user, permission_key=APPROVE):
+    if not (
+        has_permission(current_user=caller.user, permission_key=APPROVE)
+        and has_permission(current_user=caller.user, permission_key=READ)
+    ):
         return []
     headline = (
         select(CapInfo.headline)

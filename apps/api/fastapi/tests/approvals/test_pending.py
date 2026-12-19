@@ -16,7 +16,7 @@ from src.cap.models import (
     CapSeverity,
     CapUrgency,
 )
-from src.organisations.models import MembershipRole
+from src.organisations import service as org_service
 from src.utils.datetime import utc_now
 from tests.aviationmet.test_taf import _body as taf_body
 from tests.aviationmet.test_warning_routes import (
@@ -76,8 +76,11 @@ async def _submitted_alert(
     return alert
 
 
-async def _give_cap_approval(db: AsyncSession, user: User, _org_id: str) -> None:
-    role, _ = await make_role_with_permission(db, "cap.alert.approve")
+async def _give_cap_approval(
+    db: AsyncSession, user: User, _org_id: str, *, read: bool = True
+) -> None:
+    keys = ["cap.alert.approve", *(["cap.alert.read"] if read else [])]
+    role, _ = await make_role_with_permission(db, *keys)
     await assign_role(db, user=user, role=role, scope=RoleAssignmentScope.ALL)
 
 
@@ -148,9 +151,9 @@ async def test_a_kind_is_hidden_without_its_permission(
     plain = await _pending(async_client, world, world.plain)
     assert {str(i["kind"]) for i in plain} == {"cap_alert"}
 
-    # A second forecaster-only member (no check key) sees no aviation drafts.
-    forecaster = await _pending(async_client, world, world.other_forecaster)
-    assert forecaster == []
+    # A forecaster-only member (no check key, no CAP key) is refused.
+    refused = await async_client.get(URL, headers=world.h(world.other_forecaster))
+    assert refused.status_code == 403
 
 
 async def test_checked_and_ended_drafts_are_not_listed(
@@ -216,4 +219,57 @@ async def test_limit_cuts_the_merged_list(
     assert len(found.json()["data"]) == 2
 
 
-_ = MembershipRole
+async def test_a_plain_member_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    await _draft_warning(async_client, world, world.forecaster)
+    refused = await async_client.get(URL, headers=world.h(world.plain))
+    assert refused.status_code == 403
+    # cap.alert.approve alone (no read) does not admit either.
+    await _give_cap_approval(db_async, world.plain, world.org_id, read=False)
+    again = await async_client.get(URL, headers=world.h(world.plain))
+    assert again.status_code == 403
+
+
+async def test_another_organisations_drafts_are_excluded(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    mine = await _world(db_async)
+    theirs = await _world(db_async)
+    await _draft_taf(async_client, theirs, theirs.forecaster)
+    await _draft_warning(async_client, theirs, theirs.forecaster)
+    assert await _pending(async_client, mine, mine.checker) == []
+    own = await _draft_warning(async_client, mine, mine.forecaster)
+    items = await _pending(async_client, mine, mine.checker)
+    assert [i["id"] for i in items] == [own]
+
+
+async def test_without_the_entitlement_no_aviation_items(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    await _draft_taf(async_client, world, world.forecaster)
+    await _submitted_alert(db_async, world.forecaster)
+    await _give_cap_approval(db_async, world.checker, world.org_id)
+    before = await _pending(async_client, world, world.checker)
+    assert {str(i["kind"]) for i in before} == {"taf", "cap_alert"}
+    await org_service.set_app_enabled(
+        db_async, organisation_id=world.org_id, app_key="aviationmet", enabled=False
+    )
+    await db_async.commit()
+    after = await async_client.get(URL, headers=world.h(world.checker))
+    # The aviation keys no longer resolve; only the CAP staff keys remain.
+    assert after.status_code == 200, after.text
+    assert {str(i["kind"]) for i in after.json()["data"]} == {"cap_alert"}
+
+
+async def test_cap_approve_without_read_sees_no_cap_items(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    await _submitted_alert(db_async, world.forecaster)
+    await _draft_taf(async_client, world, world.forecaster)
+    await _give_cap_approval(db_async, world.checker, world.org_id, read=False)
+    items = await _pending(async_client, world, world.checker)
+    assert {str(i["kind"]) for i in items} == {"taf"}

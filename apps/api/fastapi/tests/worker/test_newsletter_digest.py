@@ -143,7 +143,7 @@ async def test_fan_out_reaches_confirmed_unsuppressed_subscribers_only(
     assert mail.transactional is False
     assert mail.subject == "Weather alert: Yellow heavy rain warning - 28 Oct 2026"
     assert mail.props["alerts"][0]["headline"] == "Yellow heavy rain warning"
-    assert mail.props["listName"] == "GMS climate newsletter"
+    assert mail.props["listName"] == "GMS Weather Brief"
     # The footer links to the preferences page, with this reader's own token.
     preferences = mail.props["preferencesLink"]
     assert preferences.startswith("http")

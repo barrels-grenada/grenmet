@@ -152,7 +152,7 @@ NewsletterEmail.PreviewProps = {
   forecastLines: ["2026-10-28: high 31 °C, low 24 °C"],
   headline: "Today's update",
   hurricaneMode: false,
-  listName: "GMS climate newsletter",
+  listName: "GMS Weather Brief",
   posts: [
     {
       summary: "Rainfall was above normal across the island.",

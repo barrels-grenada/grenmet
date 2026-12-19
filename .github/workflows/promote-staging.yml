@@ -43,6 +43,36 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # A red Staging Smoke blocks the cut (owner, 17 Dec 2026): staging stays
+      # on the failing commit until its smoke is re-run green. To unblock when
+      # the fix has to ship through a promotion, set the repository variable
+      # PROMOTE_STAGING_SMOKE_GATE to "off" (remove it to restore the gate).
+      - name: Staging smoke gate
+        # Only when the promote step would actually cut a PR: dry runs, held
+        # runs and a disabled workflow stay green.
+        if: ${{ inputs.dry_run != true && vars.PROMOTE_STAGING_ENABLED == 'true' && vars.PROMOTE_STAGING_HOLD != 'true' }}
+        env:
+          # PROMOTE_STAGING_TOKEN carries actions: read; the job token has none.
+          GH_TOKEN: ${{ secrets.PROMOTE_STAGING_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SMOKE_GATE: ${{ vars.PROMOTE_STAGING_SMOKE_GATE }}
+        run: |
+          if [ "$SMOKE_GATE" = "off" ]; then
+            echo "Staging smoke gate is off (PROMOTE_STAGING_SMOKE_GATE=off)."
+            exit 0
+          fi
+          # Staging Smoke is a workflow_run run: it reports main as its branch.
+          run=$(gh run list --workflow staging-smoke.yml --branch main \
+            --event workflow_run --status completed --limit 1 \
+            --json conclusion,url --jq '.[0] // {conclusion: "none", url: ""} | "\(.conclusion) \(.url)"')
+          conclusion=${run%% *}
+          url=${run#* }
+          if [ "$conclusion" != "success" ] && [ "$conclusion" != "none" ]; then
+            echo "::error::Promotion blocked: the latest completed Staging Smoke run ended '${conclusion}' (${url}). Re-run it green (gh run rerun <run> --failed), or set the repository variable PROMOTE_STAGING_SMOKE_GATE=off to let a fix through."
+            exit 1
+          fi
+          echo "Latest completed Staging Smoke: ${conclusion}."
+
       # GITHUB_TOKEN cannot do this job: a PR it creates does not trigger the
       # CI workflows, so the staging ruleset's required checks would never run
       # and auto-merge would wait forever. A fine-grained token or app token

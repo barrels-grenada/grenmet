@@ -25,6 +25,7 @@ const PAGES = [
   { name: "users", path: "/users", who: SUPERUSER },
   { name: "roles", path: "/roles", who: SUPERUSER },
   { name: "weather products", path: "/wxproducts", who: SUPERUSER },
+  { name: "hourly WIS2 register", path: "/wxproducts/hourly", who: SUPERUSER },
   { name: "quality limits", path: "/quality-limits", who: SUPERUSER },
   { name: "HR home", path: "/hr", who: EMPLOYEE },
   { name: "HR leave", path: "/hr/leave", who: EMPLOYEE },

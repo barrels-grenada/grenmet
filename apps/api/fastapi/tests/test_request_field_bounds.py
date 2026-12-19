@@ -7,7 +7,17 @@ properties, and reports:
 1. ``string`` fields with no ``maxLength``, other than enums, constants,
    patterns and fixed-format values (date, time, uuid, ip address).
 2. Open maps or untyped values (``dict[str, Any]``, ``Any``, bare ``dict``):
-   an object without ``properties``, or a schema with no type at all.
+   an object without ``properties``, an object with ``additionalProperties``
+   beside its properties (``extra="allow"``; the extra values are walked too,
+   under ``X{}``), or a schema with no type at all.
+3. Binary files (``format: binary``: raw uploads, rewritten to the named
+   ``BinaryFile`` component): a schema cannot carry a size cap, so every one
+   is listed. Multipart ``UploadFile`` fields carry no ``format: binary`` here
+   and land under rule 1.
+
+A violation at the root of a shared schema (``JsonValue``, ``BinaryFile``) is
+keyed by where it is used (``POST /x>BinaryFile``, ``Model.x>JsonValue``), so an
+allowlist entry never covers a second use.
 
 A bounded ``dict[str, str]`` is still reported: its keys and values need
 bounds too, and a typed model is the fix.
@@ -77,7 +87,8 @@ def _walk(
         if name in seen:
             return
         seen = seen | {name}
-        path = name
+        # A shared leaf schema keeps the referring path in the key.
+        path = name if "properties" in node or not path else f"{path}>{name}"
     for key in ("anyOf", "oneOf", "allOf"):
         for branch in node.get(key, []):
             _walk(spec, branch, path, seen, out)
@@ -85,8 +96,8 @@ def _walk(
         return
     kind = node.get("type")
     if kind == "string" and node.get("format") == "binary":
-        # A raw or multipart file: the schema cannot carry a size cap, so every
-        # upload is listed until a size limit is proven elsewhere.
+        # A raw file body: the schema cannot carry a size cap, so every upload
+        # is listed until a size limit is proven elsewhere.
         out[UNBOUNDED_BINARY].add(path)
     elif kind == "string":
         bounded = (
@@ -131,6 +142,32 @@ def _violations(spec: dict[str, Any]) -> dict[str, list[str]]:
             for media in operation.get("requestBody", {}).get("content", {}).values():
                 _walk(spec, media.get("schema", {}), root, frozenset(), out)
     return {rule: sorted(entries) for rule, entries in out.items() if entries}
+
+
+def test_binary_bodies_are_reported_per_route() -> None:
+    from fastapi import FastAPI
+    from fastapi.openapi.utils import get_openapi
+
+    from src.main import _name_binary_bodies
+
+    raw = {
+        "requestBody": {
+            "content": {
+                "application/octet-stream": {
+                    "schema": {"type": "string", "format": "binary"}
+                }
+            }
+        }
+    }
+    tiny = FastAPI()
+    for route in ("/one", "/two"):
+        tiny.post(route, openapi_extra=raw)(lambda: None)
+    spec = get_openapi(title="t", version="1", routes=tiny.routes)
+    _name_binary_bodies(spec)
+    assert spec["components"]["schemas"]["BinaryFile"]["format"] == "binary"
+    assert _violations(spec) == {
+        UNBOUNDED_BINARY: ["POST /one>BinaryFile", "POST /two>BinaryFile"]
+    }
 
 
 def test_checker_reports_each_kind_of_violation() -> None:

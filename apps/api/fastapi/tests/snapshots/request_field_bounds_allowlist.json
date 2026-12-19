@@ -207,8 +207,9 @@
     "CapPredefinedAreaUpdate.geometry",
     "CaseRiskGridUpdate.cells",
     "DerivationInput.options",
+    "DerivationInput.options{}>JsonValue",
     "ImageInput.raw_metadata",
-    "JsonValue",
+    "ImageInput.raw_metadata{}>JsonValue",
     "LegacyProductPreviewInput.values",
     "LegacyProductWrite.values",
     "PasskeyCeremonyVerify.credential",
@@ -226,6 +227,6 @@
     "StepUpCeremonyVerify.credential"
   ],
   "unbounded binary upload": [
-    "BinaryFile"
+    "PUT /api/v1/profile-images/me>BinaryFile"
   ]
 }

@@ -456,14 +456,8 @@ Scripts in `.claude/hooks/`, wired in `.claude/settings.json` (Claude Code) and
   // and the same entry added to the existing "PostToolUse" list with matcher "Bash"
   ```
 
-  ```toml
-  # .codex/config.toml
-  [[hooks.PostToolUse]]
-  matcher = "^Bash$"
-  [[hooks.PostToolUse.hooks]]
-  type = "command"
-  command = 'hook_root=$(git rev-parse --show-toplevel) && node "$hook_root/scripts/agents/failure-budget.mjs"'
-  timeout = 10
-  ```
+  In `.codex/config.toml`, copy the existing `Stop` hook block, rename
+  `Stop` to `PostToolUse`, add `matcher = "^Bash$"` and point its command at
+  `scripts/agents/failure-budget.mjs` (same `hook_root` form, timeout 10).
 
 - Extend the git blocklist in `DANGEROUS_PATTERNS` with a case in `agent-hook-behavior.test.mjs`.

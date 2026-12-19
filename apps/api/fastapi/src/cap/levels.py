@@ -18,10 +18,19 @@ carries ``awareness_level``. Every other product must, and the CAP
 """
 
 from collections.abc import Iterable, Sequence
-from enum import Enum
 
 from src.cap.models import CapCertainty, CapSeverity, CapUrgency
 from src.cap.schemas import CapNameValue
+from src.hazard_library.levels import (
+    AWARENESS_SPACE,
+    GmsColour,
+    GmsProduct,
+    awareness_code,
+    awareness_pattern,
+    awareness_value,
+    parse_awareness,
+    severity_for,
+)
 from src.sectors import SECTORS_PARAMETER, unknown_sectors
 
 AWARENESS_PARAMETER = "awareness_level"
@@ -32,103 +41,28 @@ OVERRIDE_REASON = "GMS:override-reason"
 # the public JSON feeds or a duplicated alert.
 INTERNAL_PARAMETERS = frozenset({OVERRIDE_REASON})
 
-
-class GmsProduct(str, Enum):
-    OUTLOOK = "Outlook"
-    WATCH = "Watch"
-    WARNING = "Warning"
-    ADVISORY = "Advisory"
-
-
-class GmsColour(str, Enum):
-    GREEN = "green"
-    YELLOW = "yellow"
-    ORANGE = "orange"
-    RED = "red"
-
-
-# MeteoAlarm awareness code and the CAP severity each colour asserts.
-_AWARENESS: dict[GmsColour, tuple[int, CapSeverity]] = {
-    GmsColour.GREEN: (1, CapSeverity.MINOR),
-    GmsColour.YELLOW: (2, CapSeverity.MODERATE),
-    GmsColour.ORANGE: (3, CapSeverity.SEVERE),
-    GmsColour.RED: (4, CapSeverity.EXTREME),
-}
-
-
-def severity_for(colour: GmsColour) -> CapSeverity:
-    return _AWARENESS[colour][1]
-
-
-def awareness_code(colour: GmsColour) -> int:
-    return _AWARENESS[colour][0]
-
-
-def awareness_value(colour: GmsColour) -> str:
-    code, severity = _AWARENESS[colour]
-    return f"{code}; {colour.value}; {severity.value}"
-
-
-def _case_insensitive(text: str) -> str:
-    """``text`` with each letter as a ``[oO]`` class (POSIX regex has no inline ``(?i:)``)."""
-    return "".join(
-        f"[{char.lower()}{char.upper()}]" if char.isalpha() else char for char in text
-    )
-
-
-# Every character ``str.isspace()`` is true for: what ``str.strip()`` removes in
-# ``parse_awareness``. Listed explicitly so the SQL class does not depend on the
-# database locale (``\s`` may leave out U+00A0 and others). ``test_levels``
-# checks this set against Python's own ``isspace``.
-_SPACE_CODE_POINTS = (
-    # tab, line feed, vertical tab, form feed, carriage return
-    *range(0x09, 0x0E),
-    # file, group, record and unit separators
-    *range(0x1C, 0x20),
-    0x20,  # space
-    0x85,  # next line
-    0xA0,  # no-break space
-    0x1680,  # ogham space mark
-    # en quad through hair space
-    *range(0x2000, 0x200B),
-    0x2028,  # line separator
-    0x2029,  # paragraph separator
-    0x202F,  # narrow no-break space
-    0x205F,  # medium mathematical space
-    0x3000,  # ideographic space
-)
-AWARENESS_SPACE = "".join(map(chr, _SPACE_CODE_POINTS))
-
-
-def awareness_pattern(colour: GmsColour) -> str:
-    """A POSIX regular expression (SQL ``~``) matching what ``parse_awareness`` reads as ``colour``.
-
-    Whitespace around each part is any character ``str.strip()`` removes (the same
-    set in both places), and the colour word is case-insensitive; the code and the
-    severity are exact, as in ``parse_awareness``. The statistics tests compare the
-    SQL result with ``parse_awareness``; change both together.
-    """
-    code, severity = _AWARENESS[colour]
-    space = f"[{AWARENESS_SPACE}]*"
-    return (
-        rf"^{space}{code}{space};{space}{_case_insensitive(colour.value)}{space};"
-        rf"{space}{severity.value}{space}$"
-    )
-
-
-def parse_awareness(value: str) -> GmsColour | None:
-    """``"3; orange; Severe"`` → ORANGE; anything malformed → None."""
-    parts = [part.strip() for part in value.split(";")]
-    if len(parts) != 3:
-        return None
-    try:
-        colour = GmsColour(parts[1].lower())
-    except ValueError:
-        return None
-    code, severity = _AWARENESS[colour]
-    if parts[0] != str(code) or parts[2] != severity.value:
-        return None
-    return colour
+# The colour and product rules live in ``src.hazard_library.levels`` (#3002);
+# these are the same objects, re-exported so ``cap.levels.<name>`` keeps working.
+__all__ = [
+    "AWARENESS_PARAMETER",
+    "AWARENESS_SPACE",
+    "INTERNAL_PARAMETERS",
+    "OVERRIDE_REASON",
+    "PRODUCT_PARAMETER",
+    "GmsColour",
+    "GmsProduct",
+    "awareness_code",
+    "awareness_pattern",
+    "awareness_value",
+    "level_parameters",
+    "outlook_defaults",
+    "parse_awareness",
+    "read_level",
+    "severity_for",
+    "validate_level",
+    "validate_sectors",
+    "with_level_parameters",
+]
 
 
 def level_parameters(

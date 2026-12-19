@@ -10,7 +10,7 @@
 ## Invariants
 - Imports the kernel and platform modules (`subscriptions`, `notifications`, `organisations`, `audit`), never a product. `subscriptions` and `notifications` never import this module: `hooks.py` installs, from the manifest's `registrations`, what makes an `app-open-` list special through `src/subscriptions/list_hooks.py` (list names, the store site for links, the status page query, dropping a queued mail on unsubscribe, the send-time check).
 - Everything else about these lists (sign-up, double opt-in, one-list unsubscribe, preferences, expiry purge) is the generic code in `src/subscriptions`. The settings `APP_OPEN_BATCH_SIZE` and `APP_OPEN_SEND_SPACING_SECONDS` stay in `subscriptions_settings`.
-- `COMING_SOON_APP_NAMES` and `LAUNCHED_APPS` mirror the catalogue; `scripts/guardrails/app-waitlist-parity.test.mjs` fails on drift. Launch rules and the mail's behaviour: `src/subscriptions/AGENTS.md` (section "Notify me when a coming-soon app opens").
+- `COMING_SOON_APP_NAMES` and `LAUNCHED_APPS` mirror the catalogue; `scripts/guardrails/app-waitlist-parity.test.mjs` fails on drift. Launch rules and the mail's behaviour: `docs/api/subscriptions-reference.md` (section "Notify me when a coming-soon app opens").
 
 ## Tests
 `tests/app_waitlists/`: sign-up, cap and recipients (`test_app_waitlist.py`), the "now open" send, audit and unsubscribe release (`test_app_open.py`).

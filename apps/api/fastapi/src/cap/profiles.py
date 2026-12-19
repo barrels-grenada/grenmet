@@ -17,15 +17,15 @@ from src.cap.levels import (
     severity_for,
 )
 from src.cap.models import CapCertainty, CapHazardProfile, CapSeverity, CapUrgency
-from src.cap.profile_schemas import (
+from src.cap.schemas import CapAlertCreate, CapAlertPublic, CapInfoCreate, CapNameValue
+from src.exceptions import AuthorizationError, NotFoundError
+from src.hazard_library.schemas import (
     CapProfileDefinition,
     CapProfileDraftRequest,
     CapProfilePublic,
     CapProfileSave,
     CapProfileSubtype,
 )
-from src.cap.schemas import CapAlertCreate, CapAlertPublic, CapInfoCreate, CapNameValue
-from src.exceptions import AuthorizationError, NotFoundError
 from src.utils import risk_matrix as ibf
 from src.utils.datetime import utc_now
 

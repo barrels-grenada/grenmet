@@ -76,6 +76,9 @@ async def read_picture(
                 severity=row.severity,
                 occurred_at=row.occurred_at,
                 valid_until=row.valid_until,
+                location=row.location,
+                checks_done=row.checks_done,
+                checks_total=row.checks_total,
             )
         )
     return OpsPicture(

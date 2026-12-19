@@ -748,6 +748,7 @@ async def set_check(
         check.done_at = None
         check.done_by = None
     await session.flush()
+    await incident_events.publish_checklist_updated(session, incident)
     return check
 
 

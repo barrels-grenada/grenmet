@@ -36,6 +36,7 @@ def _event(
     organisation_id: str | None,
     incident_id: str,
     occurred_at: datetime | None = None,
+    **details,
 ) -> IntegrationEvent:
     return IntegrationEvent(
         id=uuid.uuid4(),
@@ -45,7 +46,10 @@ def _event(
         organisation_id=organisation_id,
         occurred_at=occurred_at or utc_now(),
         data=IncidentEvent(
-            incident_id=incident_id, title="Runway lights out", severity="high"
+            incident_id=incident_id,
+            title="Runway lights out",
+            severity="high",
+            **details,
         ),
     )
 
@@ -58,7 +62,7 @@ async def _incidents(client: httpx.AsyncClient, user, org: str) -> dict:
 
 
 def test_the_manifest_consumes_the_three_incident_events() -> None:
-    assert {c.event for c in DOMAIN.consumes if "incident" in c.event} == {
+    assert {c.event for c in DOMAIN.consumes if "incident_" in c.event} == {
         OPENED,
         CLOSED,
         REOPENED,
@@ -171,3 +175,78 @@ async def test_a_reopening_alone_shows_the_incident(db_async: AsyncSession) -> N
     await db_async.commit()
     [row] = [r for r in await _items(db_async, org) if r.source_id == "inc-7"]
     assert row.active is True
+
+
+CHECKLIST = "incidents.checklist_updated"
+
+
+async def test_the_item_carries_location_and_checklist_progress(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    org, _, reader, _ = await _org(db_async, "opspicture", "incidents")
+    t0 = utc_now()
+    await handlers.on_incident(
+        db_async,
+        _event(
+            OPENED, org, "inc-d", t0, location="Gate 3", checks_done=0, checks_total=4
+        ),
+    )
+    await handlers.on_checklist(
+        db_async,
+        _event(
+            CHECKLIST,
+            org,
+            "inc-d",
+            t0 + timedelta(minutes=2),
+            checks_done=2,
+            checks_total=4,
+        ),
+    )
+    await db_async.commit()
+    section = await _incidents(async_client, reader, org)
+    [item] = section["items"]
+    assert (item["location"], item["checks_done"], item["checks_total"]) == (
+        "Gate 3",
+        2,
+        4,
+    )
+
+
+async def test_an_older_checklist_event_never_overwrites_a_newer_one(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    org, _, reader, _ = await _org(db_async, "opspicture", "incidents")
+    t0 = utc_now()
+    await handlers.on_incident(
+        db_async, _event(OPENED, org, "inc-e", t0, checks_total=3)
+    )
+    for minutes, done in ((3, 3), (1, 1)):  # the older one arrives last
+        await handlers.on_checklist(
+            db_async,
+            _event(
+                CHECKLIST,
+                org,
+                "inc-e",
+                t0 + timedelta(minutes=minutes),
+                checks_done=done,
+                checks_total=3,
+            ),
+        )
+    await db_async.commit()
+    [item] = (await _incidents(async_client, reader, org))["items"]
+    assert (item["checks_done"], item["checks_total"]) == (3, 3)
+
+
+async def test_a_checklist_event_before_the_opening_adds_nothing(
+    db_async: AsyncSession,
+) -> None:
+    org, *_ = await _org(db_async, "opspicture", "incidents")
+    await handlers.on_checklist(
+        db_async, _event(CHECKLIST, org, "inc-f", checks_done=1, checks_total=2)
+    )
+    await db_async.commit()
+    assert [r for r in await _items(db_async, org) if r.source_id == "inc-f"] == []
+
+
+async def test_the_manifest_consumes_the_checklist_event() -> None:
+    assert CHECKLIST in {c.event for c in DOMAIN.consumes}

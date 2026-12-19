@@ -90,6 +90,7 @@ async def test_the_manifest_follows_every_declared_warning_event() -> None:
     assert {c.handler for c in DOMAIN.consumes} == {
         "src.opspicture.handlers:on_aviationmet_warning",
         "src.opspicture.handlers:on_incident",
+        "src.opspicture.handlers:on_checklist",
         "src.opspicture.handlers:on_opslog_entry",
     }
 

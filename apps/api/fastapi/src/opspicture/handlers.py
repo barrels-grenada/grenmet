@@ -8,7 +8,9 @@ An event it does not know is ignored, so a new step a publisher adds (such as
 
 import logging
 from datetime import datetime
+from typing import Any
 
+from sqlalchemy import case, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 AVIATIONMET = "aviationmet"
 INCIDENTS = "incidents"
+INCIDENT_CHECKLIST_UPDATED = "incidents.checklist_updated"
 #: Incident event name to whether the incident is active afterwards.
 _INCIDENT_STEPS = {
     "incidents.incident_opened": True,
@@ -126,6 +129,53 @@ async def on_aviationmet_warning(
         )
 
 
+def _details(data: dict[str, Any], event: IntegrationEvent) -> dict[str, Any]:
+    location = data.get("location")
+    return {
+        "location": str(location)[:200] if location else None,
+        "checks_done": data.get("checks_done"),
+        "checks_total": data.get("checks_total"),
+        "details_at": _naive(event.occurred_at),
+    }
+
+
+async def on_checklist(session: AsyncSession, event: IntegrationEvent) -> None:
+    """Update the checklist progress of an incident item already in the picture.
+    The newest event wins; it never adds an item or changes its state or time,
+    and one that arrives before the opening is ignored (the opening carries the
+    progress as of then)."""
+    data = event.data.model_dump()
+    incident_id = data.get("incident_id")
+    organisation_id = event.organisation_id
+    if (
+        event.name != INCIDENT_CHECKLIST_UPDATED
+        or not organisation_id
+        or not incident_id
+    ):
+        logger.info(
+            "Ops picture ignored an event it has no handler for",
+            extra={"area": "opspicture"},
+        )
+        return
+    moment = _naive(event.occurred_at)
+    await session.execute(
+        update(PictureItem)
+        .where(
+            PictureItem.organisation_id == organisation_id,
+            PictureItem.section == INCIDENTS,
+            PictureItem.source_id == str(incident_id),
+            PictureItem.details_at.is_not(None),
+            PictureItem.details_at <= moment,
+        )
+        .values(
+            checks_done=data.get("checks_done"),
+            checks_total=data.get("checks_total"),
+            details_at=moment,
+            updated_at=utc_now(),
+        )
+    )
+
+
 async def on_incident(session: AsyncSession, event: IntegrationEvent) -> None:
     """Keep the incidents section: an opening adds the item, a closing ends it, a
     reopening brings it back. The newest step by event time wins, so a step that
@@ -159,15 +209,32 @@ async def on_incident(session: AsyncSession, event: IntegrationEvent) -> None:
         valid_until=None,
         active=active,
         updated_at=now,
+        **_details(data, event),
+    )
+    # The details follow the newest event that carried them (a checklist tick
+    # may be newer than the step being applied).
+    excluded = statement.excluded
+    newer = PictureItem.details_at.is_(None) | (
+        PictureItem.details_at <= excluded.details_at
     )
     statement = statement.on_conflict_do_update(
         index_elements=_KEY,
         set_={
-            "title": statement.excluded.title,
-            "severity": statement.excluded.severity,
-            "occurred_at": statement.excluded.occurred_at,
+            "title": excluded.title,
+            "severity": excluded.severity,
+            "occurred_at": excluded.occurred_at,
             "active": active,
             "updated_at": now,
+            "location": case((newer, excluded.location), else_=PictureItem.location),
+            "checks_done": case(
+                (newer, excluded.checks_done), else_=PictureItem.checks_done
+            ),
+            "checks_total": case(
+                (newer, excluded.checks_total), else_=PictureItem.checks_total
+            ),
+            "details_at": case(
+                (newer, excluded.details_at), else_=PictureItem.details_at
+            ),
         },
         where=PictureItem.occurred_at <= statement.excluded.occurred_at,
     )

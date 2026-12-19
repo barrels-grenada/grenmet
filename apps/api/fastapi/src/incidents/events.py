@@ -13,13 +13,15 @@ publish nothing.
 
 from datetime import datetime
 
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events
 from src.models import BaseModel
+from src.utils.datetime import utc_now
 
-from .models import Incident
-from .register import CLOSED, OPENED, PUBLISHER, REOPENED
+from .models import Incident, IncidentCheck
+from .register import CHECKLIST_UPDATED, CLOSED, OPENED, PUBLISHER, REOPENED
 
 #: Incidents carry no severity of their own yet; every one shows as a warning.
 DEFAULT_SEVERITY = "warning"
@@ -32,6 +34,23 @@ class IncidentEvent(BaseModel):
     reference: str | None = None
     title: str
     severity: str = DEFAULT_SEVERITY
+    #: Where it is (a place, never a person) and checklist lines done of the
+    #: total as of the event (#4459).
+    location: str | None = None
+    checks_done: int = 0
+    checks_total: int = 0
+
+
+async def _progress(session: AsyncSession, incident: Incident) -> tuple[int, int]:
+    await session.flush()
+    row = (
+        await session.execute(
+            select(func.count(IncidentCheck.done_at), func.count()).where(
+                IncidentCheck.incident_id == incident.id
+            )
+        )
+    ).one()
+    return int(row[0]), int(row[1])
 
 
 async def _publish(
@@ -43,6 +62,7 @@ async def _publish(
 ) -> None:
     if incident.exercise:
         return
+    done, total = await _progress(session, incident)
     await integration_events.publish(
         session,
         publisher=PUBLISHER,
@@ -51,6 +71,9 @@ async def _publish(
             incident_id=incident.id,
             reference=incident.reference,
             title=incident.title,
+            location=incident.location,
+            checks_done=done,
+            checks_total=total,
         ),
         key=key,
         organisation_id=incident.organisation_id,
@@ -82,5 +105,18 @@ async def publish_reopened(
         incident,
         REOPENED,
         f"{incident.id}:reopen:{moment.isoformat()}",
+        moment,
+    )
+
+
+async def publish_checklist_updated(session: AsyncSession, incident: Incident) -> None:
+    """Publish the new checklist progress in the caller's transaction (no commit).
+    Every tick is its own event (the key carries the time); the newest wins."""
+    moment = utc_now()
+    await _publish(
+        session,
+        incident,
+        CHECKLIST_UPDATED,
+        f"{incident.id}:checklist:{moment.isoformat()}",
         moment,
     )

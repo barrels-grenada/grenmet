@@ -38,12 +38,26 @@ describe("pickHomePoint", () => {
 });
 
 describe("summariseRun", () => {
-  it("takes the step in force and the next 12 hours", () => {
-    const s = summariseRun(run(48), T0 + 5 * HOUR + 600_000);
-    expect(s.hours).toHaveLength(13);
-    expect(s.hours[0]?.time).toBe(T0 + 5 * HOUR);
+  it("reads the step in force but windows from now to now + 12 h", () => {
+    const now = T0 + 5 * HOUR + 600_000;
+    const s = summariseRun(run(48), now);
+    expect(s.start?.time).toBe(T0 + 5 * HOUR);
     expect(s.start?.windKt).toBe(14);
     expect(s.start?.directionDeg).toBe(80);
+    expect(s.hours[0]?.time).toBe(T0 + 6 * HOUR);
+    expect(s.hours.at(-1)?.time).toBe(T0 + 17 * HOUR);
+    expect(
+      s.hours.every((h) => h.time >= now && h.time <= now + 12 * HOUR)
+    ).toBe(true);
+  });
+
+  it("counts the next step's rain in full and skips a step at or before now", () => {
+    const r = run(48);
+    const rain: Record<number, number> = { 5: 9, 6: 2 };
+    r.precipitation_mm = r.precipitation_mm.map((_, n) => rain[n] ?? 0);
+    expect(summariseRun(r, T0 + 5 * HOUR + 600_000).rainMm).toBe(2);
+    expect(summariseRun(r, T0 + 5 * HOUR).rainMm).toBe(2);
+    expect(summariseRun(r, T0 + 4 * HOUR + 600_000).rainMm).toBe(11);
   });
 
   it("finds the strongest gust and totals rain without the first step", () => {

@@ -48,7 +48,7 @@ export interface OverviewSummary {
   peak: { kt: number; time: number } | null;
   /** Total rain over the window, mm; null when the model has no values. */
   rainMm: Nullable;
-  /** The step nearest to `now`: model wind used as the "now" reading. */
+  /** The step in force at `now` (or the next one): the model "now" reading. */
   start: {
     directionDeg: Nullable;
     gustKt: Nullable;
@@ -111,8 +111,8 @@ function totalRain(values: readonly Nullable[]): Nullable {
 }
 
 /**
- * Reduce a stored model run to the next `hours` hours from `now` (inclusive of
- * the step in force). Steps are whatever the model stores (hourly early on,
+ * Reduce a stored model run: the step in force at `now` (the reading), and the
+ * steps from `now` to `now + hours` (the window). Steps are whatever the model stores (hourly early on,
  * coarser later); values stay as stored, nothing is interpolated.
  */
 export function summariseRun(
@@ -124,35 +124,30 @@ export function summariseRun(
   const first = startIndex(times, now);
   if (first === -1) return { hours: [], peak: null, rainMm: null, start: null };
 
-  const end = (times[first] ?? now) + hours * HOUR_MS;
-  const indices: number[] = [];
-  for (
-    let i = first;
-    i < times.length && (times[i] ?? end + 1) <= end;
-    i += 1
-  ) {
-    indices.push(i);
-  }
+  const end = now + hours * HOUR_MS;
+  const indices = times
+    .map((time, index) => ({ index, time }))
+    .filter(({ time }) => time >= now && time <= end)
+    .map(({ index }) => index);
   const rows = indices.map((i) => buildRow(series, i, times[i] ?? now));
-  // The first step's accumulation ended before the window: skip it.
+  // Precipitation is accumulated over the interval ending at each step, so a
+  // step after `now` counts in full; one at or before `now` ended already.
   const rainMm = totalRain(
-    indices.slice(1).map((i) => at(series.precipitation_mm, i))
+    indices
+      .filter((i) => (times[i] ?? 0) > now)
+      .map((i) => at(series.precipitation_mm, i))
   );
-  const peak = strongest(rows);
-
-  const head = rows[0];
+  const current = buildRow(series, first, times[first] ?? now);
   return {
     hours: rows,
-    peak,
+    peak: strongest(rows),
     rainMm,
-    start: head
-      ? {
-          directionDeg: at(series.wind_direction_deg, first),
-          gustKt: head.gustKt,
-          temperatureC: at(series.temperature_c, first),
-          time: head.time,
-          windKt: head.windKt,
-        }
-      : null,
+    start: {
+      directionDeg: at(series.wind_direction_deg, first),
+      gustKt: current.gustKt,
+      temperatureC: at(series.temperature_c, first),
+      time: current.time,
+      windKt: current.windKt,
+    },
   };
 }

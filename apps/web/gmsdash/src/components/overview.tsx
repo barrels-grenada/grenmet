@@ -111,7 +111,7 @@ function ModelTiles({ summary }: Readonly<{ summary: OverviewSummary }>) {
       />
       <StatTile
         icon={<Gauge />}
-        label="Strongest gust, next 12 h"
+        label="Model gust, next 12 h"
         status={
           peak ? `At ${peakHour(summary, peak.time)} Grenada time` : undefined
         }
@@ -119,7 +119,7 @@ function ModelTiles({ summary }: Readonly<{ summary: OverviewSummary }>) {
       />
       <StatTile
         icon={<CloudRain />}
-        label="Rain, next 12 h"
+        label="Model rain, next 12 h"
         value={rainMm === null ? "No value" : `${rainMm} mm`}
       />
       <StatTile
@@ -185,7 +185,6 @@ export function Overview({
     run !== null && summary !== null && summary.hours.length > 0;
   return (
     <div className="space-y-6">
-      {hasGuidance ? <ModelTiles summary={summary} /> : null}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3">
           {hasGuidance ? (
@@ -194,6 +193,7 @@ export function Overview({
               source={`${run.label}, run of ${formatLocal(Date.parse(run.runTime))}`}
               title={`Meteogram, ${run.pointName}`}
             >
+              <ModelTiles summary={summary} />
               <WindBars hours={summary.hours} />
             </ModelGuidance>
           ) : (

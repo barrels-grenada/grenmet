@@ -54,6 +54,11 @@ describe("Overview", () => {
     expect(screen.getByText("1.5 mm")).toBeInTheDocument();
     expect(screen.getByText("29 °C")).toBeInTheDocument();
     expect(screen.getByText(NOT_OFFICIAL)).toBeInTheDocument();
+    // Tiles sit inside the model guidance frame, with its attribution.
+    const frame = document.querySelector('[data-slot="model-guidance"]');
+    expect(frame).toContainElement(screen.getByText("Model gust, next 12 h"));
+    expect(frame).toContainElement(screen.getByText("Model rain, next 12 h"));
+    expect(frame).toContainElement(screen.getByText("1.5 mm"));
     expect(screen.getByText(run.attribution)).toBeInTheDocument();
     expect(screen.getByText(TAF_TEXT)).toBeInTheDocument();
     expect(screen.getByText(GMS_ISSUER)).toBeInTheDocument();

@@ -33,7 +33,7 @@ export default async function Home() {
     return (
       <>
         <PageHeader
-          description={`${organisation?.name} · Maurice Bishop International Airport (TGPY)`}
+          description={`${organisation?.name} · ${overview.run?.pointName ?? "GMS Pro"}`}
           title="Overview"
         />
         <Overview {...overview} />

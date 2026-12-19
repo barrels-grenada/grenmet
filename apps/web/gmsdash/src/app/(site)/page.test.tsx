@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listMyOrganisations } from "@/lib/api";
+import { loadOverview } from "@/lib/load-overview";
 import { getSession } from "@/lib/session";
 import Home, { metadata } from "./page";
 
@@ -34,11 +35,13 @@ describe("home page states", () => {
   beforeEach(() => {
     vi.mocked(getSession).mockReset();
     vi.mocked(listMyOrganisations).mockReset();
+    vi.mocked(loadOverview).mockClear();
   });
 
   it("signed out: offers sign-in and no access notice", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     render(await Home());
+    expect(loadOverview).not.toHaveBeenCalled();
     expect(
       screen.getByRole("link", { name: "Sign in to get started" })
     ).toBeInTheDocument();
@@ -71,6 +74,7 @@ describe("home page states", () => {
       },
     ]);
     render(await Home());
+    expect(loadOverview).not.toHaveBeenCalled();
     expect(screen.getByText(ENABLE)).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Request access" })
@@ -90,6 +94,7 @@ describe("home page states", () => {
       },
     ]);
     render(await Home());
+    expect(loadOverview).toHaveBeenCalledWith("token", "org-2");
     expect(
       screen.getByRole("heading", { level: 1, name: "Overview" })
     ).toBeInTheDocument();

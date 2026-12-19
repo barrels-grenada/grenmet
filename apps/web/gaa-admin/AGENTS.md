@@ -47,7 +47,7 @@ Consumes FastAPI endpoints (HR, auth, CAP, wxproducts, wxwatch, stores, transpor
 ```text
 src/app/
   (admin)/           ← main authenticated layout (`GmsAdminShell` wraps `@barrelsgd/admin-kit` `AdminShell`)
-    page.tsx         ← GMS operations dashboard (live panels in `_components/`)
+    page.tsx         ← GMS operations dashboard (#4445): next issues (schedule), active CAP warnings, HR approvals, latest TGPY METAR (eregister), duty, WxWatch imagery; panels in `_components/`
     quality-metrics/ ← QMS targets vs measured values (`eregister.qms.read`; GET form for the date range)
     quality-limits/  ← automatic value-check limits and flagged values (`eregister.qc_limits.read`; edit form needs `.set` and scripts)
     climate/ hr/ hr-setup/ it-tickets/ resources/ roles/ (notice plus organisation, workflow, permission-set panels; roles and access reviews moved to admin, #2274; nav entry "Organisation settings"; its writes, and the Staff manage dialog, show the step-up prompt `users/use-step-up-retry.tsx` on 403 `step_up_required`, #4203); the prompt's "Use your passkey" runs `app/passkey-step-up-actions.ts` (request cookie, redirect to the auth site) and `components/passkey-step-up-return.tsx` on `(admin)/page.tsx` redeems it and returns to the page, #4185 roster/ salesbus/ users/ wxwatch/ wxproducts/   ← GMS routes

@@ -901,7 +901,9 @@ earlier `code_sign_in`, `totp_enabled`, `totp_disabled`, `recovery_code_used`,
   with no account writes nothing.
 - The write runs in a savepoint: a failure is logged (action and user id only) and the
   sign-in carries on. Failure paths that end in an error commit their own row.
-- No retention job purges `audit_entry` today.
+- No retention job purges `audit_entry` today. The table is append-only in the database
+  (#2920): a trigger refuses DELETE, and UPDATE except a redaction of values through
+  `audit.service.redact_changes` (`src/audit/AGENTS.md`).
 
 ## Error Shape
 

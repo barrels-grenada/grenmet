@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import func, literal, select, tuple_
+from sqlalchemy import func, literal, select, text, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -54,6 +54,32 @@ def set_actor_session(session: AsyncSession, *, app: str | None) -> None:
 def clear_actor_session(session: AsyncSession) -> None:
     """Forget the sign-in kind (the request turned out to have no signed-in actor)."""
     session.info.pop(ACTOR_SESSION_KEY, None)
+
+
+#: Transaction-local setting the ``audit_entry`` trigger honours for redaction (#2920).
+REDACT_SETTING = "audit.redact_changes"
+
+
+async def redact_changes(
+    session: AsyncSession, *, entry_id: uuid.UUID, changes: list[dict[str, Any]]
+) -> None:
+    """Rewrite the values inside one entry's ``changes`` (#2920): the one way an
+    ``audit_entry`` row may change after it is written.
+
+    ``audit_entry`` is append-only in the database: its trigger refuses DELETE, and
+    UPDATE unless this transaction set ``audit.redact_changes`` and only ``changes``
+    differs, with the same fields in the same order. The setting is switched on for
+    this one statement and off again, in the caller's transaction. Used by account
+    deletion and the HR retention job to replace personal values."""
+    await session.execute(
+        text("SELECT set_config(:name, 'on', true)"), {"name": REDACT_SETTING}
+    )
+    await session.execute(
+        update(AuditEntry).where(AuditEntry.id == entry_id).values(changes=changes)
+    )
+    await session.execute(
+        text("SELECT set_config(:name, '', true)"), {"name": REDACT_SETTING}
+    )
 
 
 def stage_entry(

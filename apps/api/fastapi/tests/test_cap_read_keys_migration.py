@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.database import engine
+from tests.audit_triggers import audit_trigger_lifted
 from tests.database_target import require_owned_database
 
 REVISION = "capreadkeys20261217"
@@ -94,21 +95,23 @@ async def holders(db_async: AsyncSession) -> AsyncIterator[Holders]:
             ),
             {"ids": list(by_old.values()), "keys": NEW_KEYS},
         )
-        connection.execute(
-            text(
-                "DELETE FROM audit_entry WHERE record_type = 'role_permission' "
-                "AND entity_id = ANY(:ids)"
-            ),
-            {"ids": [str(v) for v in by_old.values()]},
-        )
+        with audit_trigger_lifted(connection):
+            connection.execute(
+                text(
+                    "DELETE FROM audit_entry WHERE record_type = 'role_permission' "
+                    "AND entity_id = ANY(:ids)"
+                ),
+                {"ids": [str(v) for v in by_old.values()]},
+            )
         try:
             yield connection, target.module, by_old, bystander
         finally:
             ids = [str(v) for v in (*by_old.values(), bystander)]
-            connection.execute(
-                text("DELETE FROM audit_entry WHERE entity_id = ANY(:ids)"),
-                {"ids": ids},
-            )
+            with audit_trigger_lifted(connection):
+                connection.execute(
+                    text("DELETE FROM audit_entry WHERE entity_id = ANY(:ids)"),
+                    {"ids": ids},
+                )
             for role_id in (*by_old.values(), bystander):
                 connection.execute(
                     text("DELETE FROM role_permission WHERE role_id = :id"),

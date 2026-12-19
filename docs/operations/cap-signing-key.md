@@ -1,5 +1,7 @@
 # CAP signing key: generate, store, rotate
 
+**Status:** Active runbook; signing is off until the keys below are set
+**Last updated:** 2026-12-19
 **Owner:** Barrels Grenada engineering for the code; GMS owns the certificate and publishes its fingerprint.
 **Decision:** [ADR-0089](../adr/0089-cap-xml-signing.md), #914. Owner decision of 17 Dec 2026: sign CAP with a
 self-signed GMS key now and publish its fingerprint; move to a CA document-signing certificate later.

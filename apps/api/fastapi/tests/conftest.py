@@ -430,6 +430,14 @@ def test_database() -> Generator[None]:
 def disable_rate_limiting() -> Generator[None]:
     """Disable rate limiting during tests to prevent 429 errors from rapid login calls."""
     limiter.enabled = False
+    # One key prefix per test process: RedisStorage.reset() deletes every key under its
+    # prefix, so under pytest-xdist with one shared Redis a test that calls
+    # ``limiter.reset()`` wiped the counters of other workers mid-test (the eleventh
+    # upload answered 200). The in-memory fallback is per process already, and the
+    # sign-in lockout counters live in their own store, so neither is affected.
+    storage = getattr(limiter, "_storage", None)
+    if storage is not None and hasattr(storage, "key_prefix"):
+        storage.key_prefix = f"LIMITS_{os.getpid()}"
     yield
     limiter.enabled = True
 

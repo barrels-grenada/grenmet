@@ -5,6 +5,8 @@ Feeds and entries are served by ``httpx.MockTransport``: no network. The host ch
 exercises it directly.
 """
 
+import logging
+
 import httpx
 import pytest
 from sqlalchemy import select
@@ -263,3 +265,25 @@ async def test_an_entry_from_a_private_address_is_skipped(
         )
 
     assert result == {"created": 0, "skipped": 1}
+
+
+async def test_only_the_first_entries_of_a_poll_are_read(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(cap_service, "MAX_FEED_ENTRIES", 2)
+    su = await make_user(db_async, superuser=True)
+    feed = await _feed_row(db_async)
+    urls = [f"https://feeds.test/{n}.xml" for n in range(5)]
+    bodies = dict.fromkeys(urls, _ENTRY_XML)
+    async with httpx.AsyncClient(transport=_feed_handler(urls, bodies)) as client:
+        with caplog.at_level(logging.WARNING, logger="src.cap.service"):
+            result = await cap_service.ingest_feed(
+                session=db_async, feed=feed, system_user=su, http_client=client
+            )
+
+    assert result["created"] + result["skipped"] == 2
+    record = next(r for r in caplog.records if "more entries" in r.getMessage())
+    assert record.__dict__["skipped"] == 3
+    assert record.__dict__["feed_id"] == str(feed.id)

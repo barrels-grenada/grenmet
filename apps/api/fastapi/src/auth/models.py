@@ -18,7 +18,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ENUM
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from src.orm import Base
 from src.utils.datetime import utc_now
@@ -88,6 +88,8 @@ class User(Base):
         ),
         # Usernames are unique ignoring case (#2680).
         Index("uq_user_username_lower", text("lower(username)"), unique=True),
+        # Emails are unique ignoring case (#4008) and stored lower-case.
+        Index("uq_user_email_lower", text("lower(email)"), unique=True),
         # No outer whitespace (#2693): a candidate is trimmed before it is compared,
         # so an untrimmed stored name would let a look-alike be chosen.
         CheckConstraint(
@@ -98,6 +100,12 @@ class User(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+
+    @validates("email")
+    def _store_email_lower_case(self, _key: str, value: str) -> str:
+        """Every ORM write of the address stores it trimmed and lower-case (#4008)."""
+        return value.strip().lower()
+
     username: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     # Null until the person picks their own name (#2680); every sign-up and every
     # account that existed before the feature starts null, so each gets one free choice.

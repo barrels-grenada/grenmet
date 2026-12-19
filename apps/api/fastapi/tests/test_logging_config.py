@@ -1,0 +1,153 @@
+"""The JSON log line is a contract: dashboards and Sentry Logs read these keys (#2627).
+
+Pinned against python-json-logger's output before it was replaced by the small
+formatter in ``src/logging_config.py``; the same assertions passed on both.
+"""
+
+import datetime
+import decimal
+import enum
+import json
+import logging
+import re
+import sys
+import uuid
+from dataclasses import dataclass
+
+from src.logging_config import _ContextJsonFormatter
+
+ASCTIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
+
+
+class Colour(enum.Enum):
+    RED = "red"
+
+
+@dataclass
+class Point:
+    x: int
+
+
+def _line(
+    msg: object = "hello",
+    args: tuple[object, ...] = (),
+    *,
+    extra: dict[str, object] | None = None,
+    exc_info: object = None,
+    stack_info: str | None = None,
+) -> dict[str, object]:
+    formatter = _ContextJsonFormatter(
+        fmt="%(asctime)s %(levelname)s %(name)s %(message)s",
+        datefmt="%Y-%m-%dT%H:%M:%S",
+    )
+    record = logging.LogRecord(
+        "src.test", logging.WARNING, __file__, 1, msg, args or None, exc_info
+    )
+    record.stack_info = stack_info
+    for key, value in (extra or {}).items():
+        setattr(record, key, value)
+    return json.loads(formatter.format(record))
+
+
+def test_the_base_keys_and_their_order() -> None:
+    line = _line("hi %s", ("there",))
+    assert list(line) == ["asctime", "levelname", "name", "message"]
+    assert ASCTIME.fullmatch(str(line["asctime"]))
+    assert line["levelname"] == "WARNING"
+    assert line["name"] == "src.test"
+    assert line["message"] == "hi there"
+
+
+def test_extra_fields_follow_the_message() -> None:
+    line = _line(extra={"feed_id": "f1", "error_type": "ValueError"})
+    assert list(line) == [
+        "asctime",
+        "levelname",
+        "name",
+        "message",
+        "feed_id",
+        "error_type",
+    ]
+
+
+def test_context_ids_are_kept_when_set_and_dropped_when_dashes() -> None:
+    kept = _line(extra={"request_id": "req-1", "organisation_id": "org-1"})
+    assert kept["request_id"] == "req-1"
+    assert kept["organisation_id"] == "org-1"
+    # The request filter sets "-" outside a request: the old formatter left that
+    # stored value in place, so it still shows.
+    dashes = _line(extra={"request_id": "-", "organisation_id": "-"})
+    assert dashes["request_id"] == "-"
+    assert dashes["organisation_id"] == "-"
+
+
+def test_value_shapes() -> None:
+    line = _line(
+        extra={
+            "u": uuid.UUID(int=1),
+            "at": datetime.datetime(2026, 1, 1, 9, 30, tzinfo=datetime.UTC),
+            "day": datetime.date(2026, 1, 1),
+            "clock": datetime.time(9, 30),
+            "dec": decimal.Decimal("1.5"),
+            "colour": Colour.RED,
+            "colours": Colour,
+            "items": {1, 2},
+            "kind": object,
+            "nothing": None,
+            "raw": b"\xfb\xff",
+            "pair": (1, 2),
+            "point": Point(3),
+            "err": ValueError("bad"),
+        }
+    )
+    assert line["u"] == "00000000-0000-0000-0000-000000000001"
+    assert line["at"] == "2026-01-01T09:30:00+00:00"
+    assert line["day"] == "2026-01-01"
+    assert line["clock"] == "09:30:00"
+    assert line["dec"] == "1.5"
+    assert line["colour"] == "red"
+    assert line["colours"] == ["red"]
+    assert line["items"] == "{1, 2}"
+    assert line["kind"] == "object"
+    assert line["nothing"] is None
+    assert line["raw"] == "-_8="
+    assert line["pair"] == [1, 2]
+    assert line["point"] == {"x": 3}
+    assert line["err"] == "ValueError: bad"
+
+
+def test_an_unprintable_value_does_not_break_the_line() -> None:
+    class Broken:
+        def __str__(self) -> str:
+            raise RuntimeError("no")
+
+        def __repr__(self) -> str:
+            raise RuntimeError("no")
+
+    assert _line(extra={"x": Broken()})["x"] == "__could_not_encode__"
+
+
+def test_exception_and_stack_text() -> None:
+    try:
+        raise ZeroDivisionError("boom")
+    except ZeroDivisionError:
+        line = _line("failed", exc_info=sys.exc_info())
+    assert list(line)[-1] == "exc_info"
+    assert str(line["exc_info"]).startswith("Traceback (most recent call last):")
+    assert str(line["exc_info"]).endswith("ZeroDivisionError: boom")
+    assert _line(stack_info="Stack (most recent call last):\n  x")["stack_info"] == (
+        "Stack (most recent call last):\n  x"
+    )
+
+
+def test_a_dict_message_is_merged_into_the_line() -> None:
+    line = _line({"a": 1})
+    assert line["message"] == ""
+    assert line["a"] == 1
+
+
+def test_non_ascii_is_escaped() -> None:
+    assert "\\u00e9" in json.dumps(_line("café"), ensure_ascii=True)
+    formatter = _ContextJsonFormatter(fmt="%(message)s")
+    record = logging.LogRecord("n", logging.INFO, "p", 1, "café", None, None)
+    assert "\\u00e9" in formatter.format(record)

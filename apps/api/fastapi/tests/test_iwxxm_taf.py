@@ -10,10 +10,11 @@ from datetime import UTC, datetime
 import pytest
 from defusedxml import ElementTree as safe_et
 
-from src.eregister.encoders import iwxxm, iwxxm_taf
+from src.iwxxm import document as iwxxm_document
+from src.iwxxm import taf as iwxxm_taf
 from tests.iwxxm_support import require_schemas
 
-NS = {"i": iwxxm.IWXXM_NAMESPACE, "g": iwxxm.GML_NAMESPACE}
+NS = {"i": iwxxm_document.IWXXM_NAMESPACE, "g": iwxxm_document.GML_NAMESPACE}
 ISSUED = datetime(2026, 12, 15, 5, 0, tzinfo=UTC)
 
 BASE_TAF = (
@@ -133,7 +134,7 @@ def test_unknown_aerodrome_is_a_gap_not_a_document() -> None:
 
 def test_base_forecast_structure() -> None:
     root = encoded(BASE_TAF)
-    assert root.tag == f"{{{iwxxm.IWXXM_NAMESPACE}}}TAF"
+    assert root.tag == f"{{{iwxxm_document.IWXXM_NAMESPACE}}}TAF"
     assert root.get("reportStatus") == "NORMAL"
     assert root.get("isCancelReport") is None
     begin = root.find("i:validPeriod/g:TimePeriod/g:beginPosition", NS)
@@ -248,7 +249,7 @@ def test_document_validates_against_the_iwxxm_xsd(text: str) -> None:
     record = iwxxm_taf.record_for_taf(text=text, issued_at=ISSUED)
     assert record["errors"] == []
     assert record["valid"] is True
-    assert record["version"] == iwxxm.IWXXM_VERSION
+    assert record["version"] == iwxxm_document.IWXXM_VERSION
     assert record["xml"] is not None
 
 
@@ -256,16 +257,16 @@ def test_a_broken_document_fails_the_xsd() -> None:
     require_schemas()
     record = iwxxm_taf.record_for_taf(text=BASE_TAF, issued_at=ISSUED)
     broken = str(record["xml"]).replace("<iwxxm:validPeriod>", "<iwxxm:bogus>", 1)
-    assert iwxxm.schema_errors(broken)
+    assert iwxxm_document.schema_errors(broken)
 
 
 def test_record_without_schemas_is_kept_with_a_note(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(iwxxm, "schemas_installed", lambda: False)
+    monkeypatch.setattr(iwxxm_document, "schemas_installed", lambda: False)
     record = iwxxm_taf.record_for_taf(text=BASE_TAF, issued_at=ISSUED)
     assert record["valid"] is None
-    assert record["note"] == iwxxm.SCHEMAS_MISSING_NOTE
+    assert record["note"] == iwxxm_document.SCHEMAS_MISSING_NOTE
     assert record["xml"] is not None
 
 

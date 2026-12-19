@@ -5,6 +5,14 @@ import { getSession } from "@/lib/session";
 import Home, { metadata } from "./page";
 
 vi.mock("@/lib/api", () => ({ listMyOrganisations: vi.fn() }));
+vi.mock("@/lib/load-overview", () => ({
+  loadOverview: vi.fn().mockResolvedValue({
+    guidanceNote: "No model run yet.",
+    run: null,
+    summary: null,
+    tafs: [],
+  }),
+}));
 vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
 
 const SIGNED_IN = {
@@ -82,6 +90,10 @@ describe("home page states", () => {
       },
     ]);
     render(await Home());
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Overview" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("No model run yet.")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Open meteogram" })
     ).toBeInTheDocument();

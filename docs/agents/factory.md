@@ -25,10 +25,13 @@ flowchart LR
   I[Issue or owner request] --> C[Context: AGENTS.md + nested briefing]
   C --> B[Builder in its own worktree]
   B -->|hooks: blocked git, protected files, failure budget| B
-  B --> P[Draft PR into dev]
-  P --> R[Fresh-context security review]
+  B --> P[PR into dev, marked ready]
+  P --> R[Fresh-context review + security-reviewer pass]
   R -->|finding| B
-  R -->|clean: Security review line| Q[Merge queue: full CI on dev + PR]
+  R -->|clean| G[review-gate.mjs: Security review line on risk:high and agent-rules PRs]
+  G -->|enforcement files: hooks, settings, .github, package.json, scripts/agents| OM[Owner merges]
+  G -->|everything else| Q[Merge queue: full CI on dev + PR]
+  OM --> Q
   Q -->|red| B
   Q -->|green| D[dev]
   D --> S[staging, promoted on a schedule]
@@ -49,7 +52,8 @@ Three ideas carry the whole design:
    guardrail test or a CI gate, because prose can be skipped and a check
    cannot.
 3. **The owner holds the irreversible doors.** Agents automate everything up
-   to `dev`; production, secrets, money and deletions stay with the owner.
+   to `dev` except changes to enforcement files, which the owner merges;
+   production, secrets, money and deletions stay with the owner.
 
 ## Layers
 

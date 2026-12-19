@@ -22,7 +22,7 @@ export interface BoardStage {
 export const BOARD_STAGES: readonly BoardStage[] = [
   {
     empty: "No drafts.",
-    hint: "Only the author and approvers see these",
+    hint: "Visible to everyone on the desk",
     reads: ["DRAFT"],
     title: "Drafts",
   },
@@ -40,7 +40,7 @@ export const BOARD_STAGES: readonly BoardStage[] = [
   },
   {
     empty: "No published alerts are in force.",
-    hint: "Public, on every feed",
+    hint: "Published; public feeds carry Actual, Public alerts",
     reads: ["PUBLISHED"],
     title: "In effect",
   },

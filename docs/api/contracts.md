@@ -448,6 +448,17 @@ entitlement. `GET /models/organisations` and `GET /models/access` support the
 gmsdash app. Ingestion is off unless `MODELS_GUIDANCE_ENABLED`. See
 `apps/api/fastapi/src/models_guidance/AGENTS.md`.
 
+## Public aerodrome weather and AI summary (additive, 19 Dec 2026)
+
+`GET /api/v1/aviationmet/public/aerodrome-weather` (`aviationmetPublicAerodromeWeather`) is anonymous
+and limited to 600 a minute per IP (429). It returns the current TGPY `taf` and `metar` as issued
+(`text`, `reported_at`, `valid_until`; either may be null) and `summary` (`headline`, `now`,
+`next_hours`, `hazards`, `generated_at`), which is null unless the flag `aviationmet-plain-summary`
+is on and `ANTHROPIC_API_KEY` is set, and never present for a missing or expired report. A client
+always shows the official reports with it and the label "Plain-language summary written by AI from
+the official report. For flight planning use the official TAF/METAR." `Cache-Control: public,
+max-age=60`. See `docs/api/aviationmet-reference.md` and `docs/operations/aviation-plain-summary.md`.
+
 ## Public weather products
 
 `GET /api/v1/wxproducts/public/products` is anonymous. Optional `kind` filters

@@ -1,0 +1,183 @@
+"""GET /aviationmet/public/aerodrome-weather: public, raw reports always, summary only when on."""
+
+from collections.abc import AsyncIterator
+from datetime import datetime, timedelta
+
+import httpx
+import pytest
+from fakeredis import FakeAsyncRedis
+from pydantic import SecretStr
+from sqlalchemy import delete
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import aerodrome_reports
+from src.aerodrome_reports import AerodromeReport
+from src.aviationmet import summary_client, summary_store
+from src.aviationmet.config import aviationmet_settings
+from src.aviationmet.schemas_summary import SummaryText
+from src.feature_flags import service as flag_service
+from src.feature_flags.keys import AVIATIONMET_PLAIN_SUMMARY
+from src.feature_flags.models import FeatureFlag
+from src.utils.datetime import utc_now
+from tests.aviationmet.test_gmspro_tafs import _issuer_is
+from tests.aviationmet.test_taf import _issued
+from tests.aviationmet.test_warning_routes import _world
+
+pytestmark = pytest.mark.asyncio
+
+URL = "/api/v1/aviationmet/public/aerodrome-weather"
+METAR = "METAR TGPY 191600Z 06012KT 9999 FEW018 SCT100 28/23 Q1013 NOSIG="
+
+
+@pytest.fixture(autouse=True)
+def station(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One METAR 20 minutes old, and Redis in memory; nothing else is reachable."""
+
+    async def nearest(station: str, at: datetime) -> AerodromeReport | None:
+        assert station == "TGPY"
+        return AerodromeReport(
+            station=station, observed_at=at - timedelta(minutes=20), text=METAR
+        )
+
+    monkeypatch.setattr(aerodrome_reports, "nearest", nearest)
+    client = FakeAsyncRedis(decode_responses=True)
+    monkeypatch.setattr(summary_store, "_get_client", lambda: client)
+    monkeypatch.setattr(aviationmet_settings, "ANTHROPIC_API_KEY", SecretStr(""))
+
+
+@pytest.fixture
+async def flag_on(db_async: AsyncSession) -> AsyncIterator[None]:
+    db_async.add(
+        FeatureFlag(
+            key=AVIATIONMET_PLAIN_SUMMARY, enabled=True, audience={"everyone": True}
+        )
+    )
+    await db_async.commit()
+    flag_service.clear_cache()
+    yield
+    await db_async.execute(
+        delete(FeatureFlag).where(FeatureFlag.key == AVIATIONMET_PLAIN_SUMMARY)
+    )
+    await db_async.commit()
+    flag_service.clear_cache()
+
+
+class Spy:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def __call__(
+        self, *, api_key: str, taf: str, metar: str
+    ) -> summary_client.Generation:
+        del api_key, taf, metar
+        self.calls += 1
+        return summary_client.Generation(
+            SummaryText(
+                headline="Fine weather",
+                now="Light winds and good visibility.",
+                next_hours=[],
+                hazards=[],
+            ),
+            "ok",
+        )
+
+
+async def test_off_by_default_returns_the_raw_reports_and_no_summary(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    spy = Spy()
+    monkeypatch.setattr(summary_client, "generate", spy)
+    world = await _world(db_async)
+    _issuer_is(monkeypatch, world)
+    await _issued(async_client, world)
+
+    response = await async_client.get(URL)  # no authentication
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["aerodrome"] == "TGPY"
+    assert body["taf"]["text"].startswith("TAF TGPY ")
+    assert body["metar"]["text"] == METAR
+    assert body["summary"] is None
+    assert spy.calls == 0
+    assert response.headers["cache-control"] == "public, max-age=60"
+    assert str(world.forecaster.id) not in response.text
+
+
+@pytest.mark.usefixtures("flag_on")
+async def test_flag_on_without_a_key_stays_off(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    spy = Spy()
+    monkeypatch.setattr(summary_client, "generate", spy)
+    world = await _world(db_async)
+    _issuer_is(monkeypatch, world)
+    await _issued(async_client, world)
+    body = (await async_client.get(URL)).json()
+    assert body["summary"] is None
+    assert body["taf"] is not None
+    assert spy.calls == 0
+
+
+@pytest.mark.usefixtures("flag_on")
+async def test_on_returns_the_summary_beside_the_official_reports(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    spy = Spy()
+    monkeypatch.setattr(summary_client, "generate", spy)
+    monkeypatch.setattr(aviationmet_settings, "ANTHROPIC_API_KEY", SecretStr("sk-test"))
+    world = await _world(db_async)
+    _issuer_is(monkeypatch, world)
+    await _issued(async_client, world)
+
+    first = (await async_client.get(URL)).json()
+    second = (await async_client.get(URL)).json()
+
+    assert first["summary"]["headline"] == "Fine weather"
+    assert first["summary"]["hazards"] == []
+    assert set(first["summary"]) == {
+        "headline",
+        "now",
+        "next_hours",
+        "hazards",
+        "generated_at",
+    }
+    assert first["metar"]["text"] == METAR
+    assert second == first
+    assert spy.calls == 1
+
+
+@pytest.mark.usefixtures("flag_on")
+async def test_no_current_taf_means_no_summary(
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    spy = Spy()
+    monkeypatch.setattr(summary_client, "generate", spy)
+    monkeypatch.setattr(aviationmet_settings, "ANTHROPIC_API_KEY", SecretStr("sk-test"))
+    monkeypatch.setattr(aviationmet_settings, "AVIATIONMET_ISSUER_ORGANISATION_ID", "")
+    body = (await async_client.get(URL)).json()
+    assert body["taf"] is None
+    assert body["metar"]["text"] == METAR
+    assert body["summary"] is None
+    assert spy.calls == 0
+
+
+@pytest.mark.usefixtures("db_async")
+async def test_an_old_metar_is_not_current(
+    async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def old(station: str, at: datetime) -> AerodromeReport | None:
+        del at
+        return AerodromeReport(
+            station=station, observed_at=utc_now() - timedelta(hours=2), text=METAR
+        )
+
+    monkeypatch.setattr(aerodrome_reports, "nearest", old)
+    assert (await async_client.get(URL)).json()["metar"] is None

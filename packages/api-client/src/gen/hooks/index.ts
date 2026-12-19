@@ -923,6 +923,12 @@ export {
   aviationmetNextTafWindowQueryOptions,
   useAviationmetNextTafWindow,
 } from "./useAviationmetNextTafWindow.js";
+export type { AviationmetPublicAerodromeWeatherQueryKey } from "./useAviationmetPublicAerodromeWeather.js";
+export {
+  aviationmetPublicAerodromeWeatherQueryKey,
+  aviationmetPublicAerodromeWeatherQueryOptions,
+  useAviationmetPublicAerodromeWeather,
+} from "./useAviationmetPublicAerodromeWeather.js";
 export {
   aviationmetUpdateSettingsMutationKey,
   aviationmetUpdateSettingsMutationOptions,

@@ -49,6 +49,8 @@ export { adminUsernameChangeSchema } from "./adminUsernameChangeSchema.js";
 export { adminUsernameResultSchema } from "./adminUsernameResultSchema.js";
 export { admissionCreateSchema } from "./admissionCreateSchema.js";
 export { admissionPublicSchema } from "./admissionPublicSchema.js";
+export { aerodromeReportPublicSchema } from "./aerodromeReportPublicSchema.js";
+export { aerodromeWeatherPublicSchema } from "./aerodromeWeatherPublicSchema.js";
 export { ageingBucketPublicSchema } from "./ageingBucketPublicSchema.js";
 export { ageingBucketSchema } from "./ageingBucketSchema.js";
 export { airResponseSchema } from "./airResponseSchema.js";
@@ -2115,6 +2117,13 @@ export {
   aviationmetNextTafWindowStatus404Schema,
   aviationmetNextTafWindowStatus422Schema,
 } from "./aviationmetNextTafWindowSchema.js";
+export {
+  aviationmetPublicAerodromeWeatherErrorSchema,
+  aviationmetPublicAerodromeWeatherResponseSchema,
+  aviationmetPublicAerodromeWeatherStatus200Schema,
+  aviationmetPublicAerodromeWeatherStatus422Schema,
+  aviationmetPublicAerodromeWeatherStatus429Schema,
+} from "./aviationmetPublicAerodromeWeatherSchema.js";
 export {
   aviationmetUpdateSettingsBodySchema,
   aviationmetUpdateSettingsErrorSchema,
@@ -12414,6 +12423,7 @@ export { photoLinkSchema } from "./photoLinkSchema.js";
 export { photoUploadSetupSchema } from "./photoUploadSetupSchema.js";
 export { pictureItemPublicSchema } from "./pictureItemPublicSchema.js";
 export { pictureSectionSchema } from "./pictureSectionSchema.js";
+export { plainSummarySchema } from "./plainSummarySchema.js";
 export { plansPublicSchema } from "./plansPublicSchema.js";
 export { platformMemberAddSchema } from "./platformMemberAddSchema.js";
 export { platformMemberRemoveSchema } from "./platformMemberRemoveSchema.js";

@@ -1,0 +1,100 @@
+"""The light checks between the model's words and the public (no I/O)."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from src.aviationmet import summary_check
+from src.aviationmet.schemas_summary import SummaryText
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "tgpy_reports.json"
+METAR = "METAR TGPY 191600Z 06012KT 9999 FEW018 SCT100 28/23 Q1013 NOSIG="
+TAF = (
+    "TAF TGPY 191100Z 1912/2012 07010KT 9999 FEW020 SCT250 "
+    "BECMG 1922/2000 05006KT TEMPO 2006/2010 SHRA SCT018="
+)
+
+
+def _fields(**changes: object) -> dict[str, object]:
+    fields: dict[str, object] = {
+        "headline": "Fine, with a steady breeze",
+        "now": (
+            "Wind from 060 degrees at 12 knots, visibility 10 km or more, few clouds "
+            "at 1800 feet and scattered at 10000 feet, 28 degrees Celsius, pressure "
+            "1013 hPa."
+        ),
+        "next_hours": [
+            "From 22:00 UTC wind easing to 6 knots from 050 degrees.",
+            "Occasional showers with scattered cloud at 1800 feet at times.",
+        ],
+        "hazards": [],
+    }
+    fields.update(changes)
+    return fields
+
+
+def _summary(**changes: object) -> SummaryText:
+    return SummaryText.model_validate(_fields(**changes))
+
+
+def test_a_faithful_summary_passes() -> None:
+    assert summary_check.rejection_reason(_summary(), taf=TAF, metar=METAR) is None
+
+
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        ({"now": "Wind from 060 degrees at 18 knots."}, "number not in report"),
+        ({"now": "Visibility 4 km under cloud at 1800 feet."}, "number not in report"),
+        ({"now": "Cloud at 2500 feet, 28 degrees."}, "number not in report"),
+        ({"headline": "Fine, 30 degrees"}, "number not in report"),
+        ({"next_hours": ["Wind of 25 knots at 14:00 UTC."]}, "number not in report"),
+        ({"hazards": ["Gusts to 35 knots"]}, "number not in report"),
+        ({"headline": "Fine, but you should avoid the tarmac"}, "advice"),
+        ({"hazards": ["It is safe to fly"]}, "advice"),
+        ({"now": "  "}, "empty field"),
+    ],
+)
+def test_an_invented_value_or_advice_is_rejected(
+    changes: dict[str, object], reason: str
+) -> None:
+    # model_construct: the limits of SummaryText are not what is under test here.
+    summary = SummaryText.model_construct(**_fields(**changes))
+    assert summary_check.rejection_reason(summary, taf=TAF, metar=METAR) == reason
+
+
+def test_a_converted_unit_is_not_a_number_of_the_report() -> None:
+    # 12 knots is about 14 mph; the model must not convert.
+    summary = _summary(now="Wind 14 mph from 060 degrees.")
+    assert (
+        summary_check.rejection_reason(summary, taf=TAF, metar=METAR)
+        == "number not in report"
+    )
+
+
+def test_visibility_in_metres_or_kilometres_is_allowed() -> None:
+    taf = "TAF TGPY 191100Z 1912/2012 4000 SHRA="
+    metar = "METAR TGPY 191600Z 3000 BR="
+    for text in ("visibility 4 km", "visibility 4000 metres", "visibility 3 km"):
+        summary = _summary(now=text, next_hours=[], headline="Mist")
+        assert summary_check.rejection_reason(summary, taf=taf, metar=metar) is None
+
+
+def test_thousands_separator_does_not_invent_a_number() -> None:
+    summary = _summary(now="Scattered cloud at 10,000 feet, few at 1,800 feet.")
+    assert summary_check.rejection_reason(summary, taf=TAF, metar=METAR) is None
+
+
+def test_fingerprint_ignores_case_spacing_and_the_end_sign() -> None:
+    same = summary_check.fingerprint(TAF.lower().replace(" ", "  "), METAR.rstrip("="))
+    assert same == summary_check.fingerprint(TAF, METAR)
+    assert same != summary_check.fingerprint(TAF, METAR.replace("06012", "06013"))
+
+
+def test_every_fixture_report_yields_numbers_of_its_own() -> None:
+    cases = json.loads(FIXTURES.read_text())
+    assert len(cases) >= 10
+    for case in cases:
+        numbers = summary_check.allowed_numbers(case["taf"], case["metar"])
+        assert len(numbers) > 3, case["name"]

@@ -185,6 +185,7 @@ export { aviationmetListSigmetCoordination } from "./clients/aviationmetListSigm
 export { aviationmetListTafs } from "./clients/aviationmetListTafs.js";
 export { aviationmetListWarnings } from "./clients/aviationmetListWarnings.js";
 export { aviationmetNextTafWindow } from "./clients/aviationmetNextTafWindow.js";
+export { aviationmetPublicAerodromeWeather } from "./clients/aviationmetPublicAerodromeWeather.js";
 export { aviationmetUpdateSettings } from "./clients/aviationmetUpdateSettings.js";
 export { aviationmetUpdateTaf } from "./clients/aviationmetUpdateTaf.js";
 export { aviationmetUpdateWarning } from "./clients/aviationmetUpdateWarning.js";
@@ -2055,6 +2056,12 @@ export {
   aviationmetNextTafWindowQueryOptions,
   useAviationmetNextTafWindow,
 } from "./hooks/useAviationmetNextTafWindow.js";
+export type { AviationmetPublicAerodromeWeatherQueryKey } from "./hooks/useAviationmetPublicAerodromeWeather.js";
+export {
+  aviationmetPublicAerodromeWeatherQueryKey,
+  aviationmetPublicAerodromeWeatherQueryOptions,
+  useAviationmetPublicAerodromeWeather,
+} from "./hooks/useAviationmetPublicAerodromeWeather.js";
 export {
   aviationmetUpdateSettingsMutationKey,
   aviationmetUpdateSettingsMutationOptions,
@@ -7257,6 +7264,8 @@ export type { AdminUsernameChange } from "./models/AdminUsernameChange.js";
 export type { AdminUsernameResult } from "./models/AdminUsernameResult.js";
 export type { AdmissionCreate } from "./models/AdmissionCreate.js";
 export type { AdmissionPublic } from "./models/AdmissionPublic.js";
+export type { AerodromeReportPublic } from "./models/AerodromeReportPublic.js";
+export type { AerodromeWeatherPublic } from "./models/AerodromeWeatherPublic.js";
 export type { AgeingBucket } from "./models/AgeingBucket.js";
 export { ageingBucket } from "./models/AgeingBucket.js";
 export type { AgeingBucketPublic } from "./models/AgeingBucketPublic.js";
@@ -8463,6 +8472,7 @@ export type { PhotoLink } from "./models/PhotoLink.js";
 export type { PhotoUploadSetup } from "./models/PhotoUploadSetup.js";
 export type { PictureItemPublic } from "./models/PictureItemPublic.js";
 export type { PictureSection } from "./models/PictureSection.js";
+export type { PlainSummary } from "./models/PlainSummary.js";
 export type { PlansPublic } from "./models/PlansPublic.js";
 export type { PlatformMemberAdd } from "./models/PlatformMemberAdd.js";
 export type { PlatformMemberRemove } from "./models/PlatformMemberRemove.js";
@@ -9313,6 +9323,8 @@ export { adminUsernameChangeSchema } from "./zod/adminUsernameChangeSchema.js";
 export { adminUsernameResultSchema } from "./zod/adminUsernameResultSchema.js";
 export { admissionCreateSchema } from "./zod/admissionCreateSchema.js";
 export { admissionPublicSchema } from "./zod/admissionPublicSchema.js";
+export { aerodromeReportPublicSchema } from "./zod/aerodromeReportPublicSchema.js";
+export { aerodromeWeatherPublicSchema } from "./zod/aerodromeWeatherPublicSchema.js";
 export { ageingBucketPublicSchema } from "./zod/ageingBucketPublicSchema.js";
 export { ageingBucketSchema } from "./zod/ageingBucketSchema.js";
 export { airResponseSchema } from "./zod/airResponseSchema.js";
@@ -11379,6 +11391,13 @@ export {
   aviationmetNextTafWindowStatus404Schema,
   aviationmetNextTafWindowStatus422Schema,
 } from "./zod/aviationmetNextTafWindowSchema.js";
+export {
+  aviationmetPublicAerodromeWeatherErrorSchema,
+  aviationmetPublicAerodromeWeatherResponseSchema,
+  aviationmetPublicAerodromeWeatherStatus200Schema,
+  aviationmetPublicAerodromeWeatherStatus422Schema,
+  aviationmetPublicAerodromeWeatherStatus429Schema,
+} from "./zod/aviationmetPublicAerodromeWeatherSchema.js";
 export {
   aviationmetUpdateSettingsBodySchema,
   aviationmetUpdateSettingsErrorSchema,
@@ -21678,6 +21697,7 @@ export { photoLinkSchema } from "./zod/photoLinkSchema.js";
 export { photoUploadSetupSchema } from "./zod/photoUploadSetupSchema.js";
 export { pictureItemPublicSchema } from "./zod/pictureItemPublicSchema.js";
 export { pictureSectionSchema } from "./zod/pictureSectionSchema.js";
+export { plainSummarySchema } from "./zod/plainSummarySchema.js";
 export { plansPublicSchema } from "./zod/plansPublicSchema.js";
 export { platformMemberAddSchema } from "./zod/platformMemberAddSchema.js";
 export { platformMemberRemoveSchema } from "./zod/platformMemberRemoveSchema.js";

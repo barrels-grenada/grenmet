@@ -107382,6 +107382,56 @@
         }
       }
     },
+    "/api/v1/aviationmet/public/aerodrome-weather": {
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Current TAF and METAR for Maurice Bishop International (TGPY)",
+        "description": "No authentication. The current issued TAF and the current METAR as issued, and, when the feature is switched on, a plain-language summary written by AI from those two reports (`summary` is null when it is off, a report is missing or expired, or the model's answer failed a check). The summary is not for flight planning; the official reports are authoritative.",
+        "operationId": "aviationmetPublicAerodromeWeather",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AerodromeWeatherPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Aviationmetpublicaerodromeweather"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/aviationmet/org/settings": {
       "get": {
         "tags": [
@@ -110728,6 +110778,85 @@
           "admitted_at"
         ],
         "title": "AdmissionPublic"
+      },
+      "AerodromeReportPublic": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The coded report as issued; the official version."
+          },
+          "reported_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reported At",
+            "description": "TAF issue time, or METAR observation time."
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid Until",
+            "description": "TAF: end of validity. METAR: observation time plus 90 minutes, after which it is no longer current."
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "reported_at",
+          "valid_until"
+        ],
+        "title": "AerodromeReportPublic",
+        "description": "One official report exactly as issued or observed."
+      },
+      "AerodromeWeatherPublic": {
+        "properties": {
+          "aerodrome": {
+            "type": "string",
+            "title": "Aerodrome",
+            "description": "ICAO location indicator."
+          },
+          "metar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AerodromeReportPublic"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The current METAR or SPECI; null when none is current."
+          },
+          "taf": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AerodromeReportPublic"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The current issued TAF or AMD; null when none is current."
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlainSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain-language summary written by AI from the two reports above. Null when the feature is off, a report is missing or expired, the daily limit is reached, or the model's answer failed a check. Never for flight planning."
+          }
+        },
+        "type": "object",
+        "required": [
+          "aerodrome",
+          "metar",
+          "taf",
+          "summary"
+        ],
+        "title": "AerodromeWeatherPublic"
       },
       "AgeingBucket": {
         "type": "string",
@@ -154238,6 +154367,57 @@
         ],
         "title": "PictureSection",
         "description": "One section of the picture. ``enabled`` is false when the organisation\ndoes not hold the entitlement that feeds it; ``items`` is then empty."
+      },
+      "PlainSummary": {
+        "properties": {
+          "headline": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Headline",
+            "description": "One plain sentence on the weather now, at most 120 characters."
+          },
+          "now": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Now",
+            "description": "Current conditions from the METAR in plain English."
+          },
+          "next_hours": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Next Hours",
+            "description": "Changes the TAF forecasts, one short item each, in time order."
+          },
+          "hazards": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Hazards",
+            "description": "Hazards the reports state (thunderstorm, low visibility); empty if none."
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At",
+            "description": "When the summary was written, not when the reports were issued."
+          }
+        },
+        "type": "object",
+        "required": [
+          "headline",
+          "now",
+          "next_hours",
+          "hazards",
+          "generated_at"
+        ],
+        "title": "PlainSummary"
       },
       "PlansPublic": {
         "properties": {

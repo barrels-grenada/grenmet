@@ -68,7 +68,7 @@ CAP operations rely on permission keys:
 | `cap.alert.escalate`          | Raise a saved GMS alert to a warning draft (split from create, #3424)                                                                 |
 | `cap.alert.edit`              | Edit draft, submitted, or approved alerts                                                                                             |
 | `cap.alert.submit`            | Move draft alerts to submitted for approval (ADR-0023)                                                                                |
-| `cap.alert.approve`           | Approve submitted alerts; never the author (ADR-0023). Privileged MFA applies                                                         |
+| `cap.alert.approve`           | Approve submitted alerts; the author may approve their own (ADR-0023 as amended). Privileged MFA applies                              |
 | `cap.alert.review`            | Record a colleague review of an alert (split from approve, #3424). Privileged MFA applies                                             |
 | `cap.alert.publish`           | Publish approved alerts (a Cancel message also needs `cap.alert.cancel`). Privileged MFA applies                                      |
 | `cap.alert.cancel`            | Cancel a published alert. Privileged MFA applies, like publish                                                                        |

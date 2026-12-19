@@ -239,7 +239,8 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
     {
         "bookings-member": (
             "Customer notes and list",
-            "See the customer list and read and write the private notes about customers.",
+            "See the customer list and read and write the private notes about customers. "
+            "Customer contact details stay visible through the contacts bundle too.",
         ),
         "rewards-member": (
             "See rewards activity",

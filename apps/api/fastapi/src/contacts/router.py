@@ -1,7 +1,9 @@
 """Contacts routes (ADR-0028).
 
 Organisation routes (`/contacts/org/*`) act for ``X-Barrels-Organisation`` and need the
-``contacts`` entitlement: members read, admins and owners write, merge and erase.
+``contacts`` entitlement: reads need ``contacts.contacts.read`` / ``contacts.consents.read``
+(held by members through the ``contacts-member`` bundle), admins and owners write, merge
+and erase.
 `/contacts/admin/*` is a superuser read across organisations. There are no public
 routes. Routers commit; service functions flush.
 """

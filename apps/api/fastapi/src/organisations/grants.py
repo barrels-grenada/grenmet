@@ -298,7 +298,8 @@ async def ensure_default_grants(
     admin revoked (``revoke_all_for_membership`` deletes the live default rows when a
     member leaves), so an admin's removal sticks and a member who leaves and rejoins
     gets the bundle back. Flushes; the caller commits. The Bookings migration
-    ``bookingsmembergrants20261211`` writes the same rows for existing members."""
+    ``bookingsmembergrants20261211`` writes the same rows for existing members, and
+    ``memberreadgrants20270106`` does the same for the Rewards and Contacts bundles."""
     written = 0
     now = utc_now()
     for app_key, role_key in role_bundles.DEFAULT_BUNDLES.items():

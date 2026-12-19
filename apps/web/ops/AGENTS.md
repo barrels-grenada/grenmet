@@ -12,7 +12,7 @@ Port **3044** (`docs/ports.md`), future host `ops.barrels.gd/<org>` (GAA at `/ga
 - Wall-screen mode (#3785): `/<org>?wall=1`, large type, no forms or chrome, Escape exits, wake lock where supported. Runbook and the 12-point checklist: `docs/operations/ops-runbook.md`.
 - Every page needs a Barrels account: no guest path. `src/proxy.ts` sends a missing cookie to `/signin`; the polling route answers 401 instead of redirecting.
 - `/` lists the person's organisations (`/organisations/mine`; one organisation redirects to its page). `/<org>` is the Now view; `<org>` is the organisation slug, and a slug the person does not belong to is a plain 404 (never confirms it exists). `/api/picture/<org>` is the same read for the 15 s poll (`POLL_MS` in `src/components/now-view.tsx`, half the 30 s acceptance); a failed poll keeps the last picture and says so.
-- Active met warnings (section `aviationmet`) are the banner; other sections are cards. A section the organisation has not switched on says "Not switched on", never "empty".
+- Active met warnings (section `aviationmet`) are the banner; other sections are cards: incidents as linked cards with the severity written out, the ops log as a timeline (desk view only; the wall keeps plain lists and no links, #4448). Flights are left out: no data source. A section the organisation has not switched on says "Not switched on", never "empty".
 
 ## Shell (ADR-0068)
 

@@ -1,9 +1,11 @@
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Depends, Response
 from starlette.requests import Request
 
 from src.auth import onboarding, sign_in_setup
+from src.auth.models import User
 from src.auth.onboarding_schemas import (
     ActivationAccountCreate,
     ActivationConfirm,
@@ -16,11 +18,36 @@ from src.auth.onboarding_schemas import (
     VerificationResend,
 )
 from src.auth.schemas import UserPublic
-from src.dependencies import CurrentUser, MfaAdminUser, MfaSignInSetupIssuer, SessionDep
+from src.dependencies import (
+    MfaSignInSetupIssuer,
+    PortalStepUpAdmin,
+    SessionDep,
+    require_global_permission,
+)
 from src.models import ApiError, Message
 from src.rate_limit import limiter
 
 router = APIRouter(prefix="/auth/onboarding", tags=["onboarding"])
+
+# One elevated global key per delegated action (#3424, ADR-0070). A superuser holds every
+# one and no default role does. A holder who is not a superuser needs an MFA-passed session.
+# Issuing an activation link and vouching mint access, so they stay superuser-only with an
+# MFA session and a fresh step-up on the console or GMS portal session.
+Creator = Annotated[
+    User, Depends(require_global_permission("user.onboarding_accounts.create"))
+]
+Reader = Annotated[User, Depends(require_global_permission("user.onboarding.read"))]
+Issuer = PortalStepUpAdmin
+Revoker = Annotated[User, Depends(require_global_permission("user.activation.revoke"))]
+Voucher = PortalStepUpAdmin
+Resender = Annotated[
+    User,
+    Depends(
+        require_global_permission(
+            "user.verification.resend", superuser_mfa_session=True
+        )
+    ),
+]
 
 
 @router.post(
@@ -29,14 +56,17 @@ router = APIRouter(prefix="/auth/onboarding", tags=["onboarding"])
     status_code=201,
     operation_id="authCreateOnboardingAccount",
     summary="Create an account for activation",
-    description="Superuser creates an account without choosing or sharing its password. Does not grant app roles.",
+    description="Holder of `user.onboarding_accounts.create` (a superuser holds it) creates an account without choosing or sharing its password. Does not grant app roles.",
     responses={
-        403: {"model": ApiError, "description": "Superuser required"},
+        403: {
+            "model": ApiError,
+            "description": "`user.onboarding_accounts.create` required, or an MFA session for a non-superuser holder",
+        },
         409: {"model": ApiError, "description": "Account exists"},
     },
 )
 async def create_account(
-    *, session: SessionDep, current_user: CurrentUser, body: ActivationAccountCreate
+    *, session: SessionDep, current_user: Creator, body: ActivationAccountCreate
 ) -> UserPublic:
     user = await onboarding.create_account(session, current_user, body)
     return UserPublic.model_validate(user, from_attributes=True)
@@ -48,14 +78,17 @@ async def create_account(
     status_code=200,
     operation_id="authGetOnboardingStatus",
     summary="Explain account and app readiness",
-    description="Superuser view of account activation and staff/CMS access blockers. Domain workflow readiness remains domain-owned.",
+    description="View of account activation and staff/CMS access blockers for a holder of `user.onboarding.read` (a superuser holds it). Domain workflow readiness remains domain-owned.",
     responses={
-        403: {"model": ApiError, "description": "Superuser required"},
+        403: {
+            "model": ApiError,
+            "description": "`user.onboarding.read` required, or an MFA session for a non-superuser holder",
+        },
         404: {"model": ApiError, "description": "Account not found"},
     },
 )
 async def status(
-    *, session: SessionDep, current_user: CurrentUser, user_id: uuid.UUID
+    *, session: SessionDep, current_user: Reader, user_id: uuid.UUID
 ) -> OnboardingStatus:
     return await onboarding.status(session, current_user, user_id)
 
@@ -66,10 +99,13 @@ async def status(
     status_code=201,
     operation_id="authIssueActivation",
     summary="Issue a one-use activation link",
-    description="Superuser confirms identity and delivers a 30-minute link directly. Replaces previous activation links. Never verifies email or grants roles.",
+    description="Superuser confirms identity and delivers a 30-minute link directly. Needs an enrolled authenticator, an MFA session and a fresh step-up (403 `step_up_required`; the console or GMS portal session). Not delegable: the link lets whoever holds it set the account's password. The link stops working if the issuer is no longer an active superuser. Replaces previous activation links. Never verifies email or grants roles.",
     responses={
         400: {"model": ApiError, "description": "Identity confirmation required"},
-        403: {"model": ApiError, "description": "Superuser required"},
+        403: {
+            "model": ApiError,
+            "description": "Superuser with an authenticator, MFA session and fresh step-up required (`step_up_required`)",
+        },
         404: {"model": ApiError, "description": "Account not found"},
         409: {"model": ApiError, "description": "Use account recovery instead"},
     },
@@ -80,7 +116,7 @@ async def issue(
     request: Request,
     response: Response,
     session: SessionDep,
-    current_user: CurrentUser,
+    current_user: Issuer,
     user_id: uuid.UUID,
     body: ActivationIssue,
 ) -> ActivationLink:
@@ -96,14 +132,17 @@ async def issue(
     status_code=204,
     operation_id="authRevokeActivation",
     summary="Revoke an activation link",
-    description="Superuser invalidates outstanding activation links for an account.",
+    description="Holder of `user.activation.revoke` (a superuser holds it) invalidates outstanding activation links for an account.",
     responses={
-        403: {"model": ApiError, "description": "Superuser required"},
+        403: {
+            "model": ApiError,
+            "description": "`user.activation.revoke` required, or an MFA session for a non-superuser holder",
+        },
         404: {"model": ApiError, "description": "Account not found"},
     },
 )
 async def revoke(
-    *, session: SessionDep, current_user: CurrentUser, user_id: uuid.UUID
+    *, session: SessionDep, current_user: Revoker, user_id: uuid.UUID
 ) -> None:
     await onboarding.revoke_activation(session, current_user, user_id)
 
@@ -199,12 +238,13 @@ async def revoke_sign_in_setup(
         "memberships (`require_verified_or_admin_activated`); does not set "
         "`email_verified_at` and does not clear the strict deposit and "
         "organiser-request gate. A reason is required and audited. Idempotent. "
-        "Body also carries `expected_email`, which must match the account's address (409 otherwise) and is stored in the audit entry. Inactive and superuser accounts are refused (409)."
+        "Body also carries `expected_email`, which must match the account's address (409 otherwise) and is stored in the audit entry. Inactive and superuser accounts are refused (409). "
+        "Needs an MFA session and a fresh step-up (403 `step_up_required`; the console or GMS portal session). Not delegable."
     ),
     responses={
         403: {
             "model": ApiError,
-            "description": "Superuser with an authenticator required (superuser_mfa_required)",
+            "description": "Superuser with an authenticator, MFA session and fresh step-up required (superuser_mfa_required, `step_up_required`)",
         },
         404: {"model": ApiError, "description": "Account not found"},
         409: {"model": ApiError, "description": "Inactive or superuser account"},
@@ -216,7 +256,7 @@ async def admin_activate(
     request: Request,
     response: Response,
     session: SessionDep,
-    admin: MfaAdminUser,
+    admin: Voucher,
     user_id: uuid.UUID,
     body: AdminActivation,
 ) -> OnboardingStatus:
@@ -234,14 +274,14 @@ async def admin_activate(
     operation_id="authAdminResendVerification",
     summary="Send an existing account its verification email again",
     description=(
-        "Superuser with an enrolled authenticator re-sends the verification link. "
+        "Holder of `user.verification.resend` (a superuser holds it; a superuser needs an enrolled authenticator and an MFA session) re-sends the verification link. "
         "Reports `delivered: false` when mail is not configured or fails. A "
         "reason is required and audited."
     ),
     responses={
         403: {
             "model": ApiError,
-            "description": "Superuser with an authenticator required (superuser_mfa_required)",
+            "description": "`user.verification.resend` required, an MFA session, or a superuser without an authenticator (superuser_mfa_required)",
         },
         404: {"model": ApiError, "description": "Account not found"},
         409: {"model": ApiError, "description": "Inactive account"},
@@ -253,7 +293,7 @@ async def resend_verification(
     request: Request,
     response: Response,
     session: SessionDep,
-    admin: MfaAdminUser,
+    admin: Resender,
     user_id: uuid.UUID,
     body: SuperuserActionReason,
 ) -> VerificationResend:

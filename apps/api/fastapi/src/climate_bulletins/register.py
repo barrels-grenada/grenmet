@@ -10,5 +10,5 @@ from src.domain_manifest import Domain
 
 DOMAIN = Domain(
     name="climate_bulletins",
-    registrations=("src.climate_bulletins.sheet",),
+    registrations=("src.climate_bulletins.sheet", "src.climate_bulletins.rules"),
 )

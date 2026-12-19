@@ -1,0 +1,59 @@
+import { AdminShell } from "@barrelsgd/admin-kit/components/admin-shell";
+import { Logo } from "@barrelsgd/gms/components/logo";
+import { CircleUser } from "lucide-react";
+import type { ReactNode } from "react";
+import { NotificationBell } from "@/components/notifications/notification-bell";
+import { getCapDeskUrl } from "@/lib/env";
+import { fontOptions } from "@/lib/fonts/registry";
+import { CapDeskNavigation } from "@/navigation/cap-desk-navigation";
+import { offNavSearchEntries, sidebarItems } from "@/navigation/sidebar-items";
+
+export interface GmsAdminShellUser {
+  readonly avatar?: string;
+  readonly email: string;
+  readonly name: string;
+}
+
+/**
+ * The GMS Admin frame: the shared admin shell (`@barrelsgd/admin-kit`,
+ * ADR-0068) with the GMS wordmark as the brand, the portal navigation (items
+ * hidden while the focus is GMS-only are already filtered out), the
+ * notification bell in the top bar and the two sign-out choices. The kit draws
+ * the sidebar, search, layout controls and theme switch.
+ */
+export function GmsAdminShell({
+  children,
+  user,
+}: Readonly<{ children: ReactNode; user: GmsAdminShellUser }>) {
+  return (
+    <CapDeskNavigation deskUrl={getCapDeskUrl()}>
+      <AdminShell
+        brand={{
+          collapsedLogo: <Logo className="size-7 shrink-0" variant="icon" />,
+          hideName: true,
+          href: "/",
+          logo: <Logo className="h-7 w-auto" priority variant="primary" />,
+          name: "GMS Admin",
+        }}
+        layoutControls={{ fontOptions }}
+        navigation={sidebarItems}
+        notifications={<NotificationBell />}
+        search={{
+          extraEntries: offNavSearchEntries,
+          fallbackGroup: "Other",
+          placeholder: "Search admin…",
+        }}
+        user={{
+          links: [{ href: "/profile", icon: <CircleUser />, label: "Profile" }],
+          signOut: [
+            { action: "/auth/logout", label: "Log out" },
+            { action: "/auth/logout-all", label: "Log out of all apps" },
+          ],
+          user,
+        }}
+      >
+        {children}
+      </AdminShell>
+    </CapDeskNavigation>
+  );
+}

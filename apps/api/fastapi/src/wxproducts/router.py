@@ -21,7 +21,6 @@ from src.rate_limit import account_address, limiter
 from src.streaming import release_before_streaming
 from src.utils import export_stream
 from src.utils.pdf_response import pdf_response
-from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
     advisories,
@@ -31,11 +30,9 @@ from . import (
     guidance,
     pdf,
     service,
-    tropical_systems,
     validation,
 )
 from .dependencies import (
-    SYSTEM_CREATE_KEY,
     AdvisorySessionDep,
     AuthorDep,
     AuthoringSessionDep,
@@ -43,9 +40,7 @@ from .dependencies import (
 )
 from .exceptions import ProductValidationError, WeatherUnavailable
 from .filenames import product_pdf_filename
-from .models import AviationDraft, TropicalSystem, TropicalSystemEntry
-from .observation_service import list_observations
-from .observations import ObservationKind, ObservationList
+from .models import AviationDraft
 from .schemas import (
     AuthoredProducts,
     AviationDraftList,
@@ -68,17 +63,6 @@ from .schemas import (
     PublishedProducts,
     SectorOutlook,
     StoredProduct,
-    TropicalSystemCreate,
-    TropicalSystemEntryRead,
-    TropicalSystemHistory,
-    TropicalSystemList,
-    TropicalSystemPublic,
-    TropicalSystemPublicEntry,
-    TropicalSystemPublicHistory,
-    TropicalSystemPublicList,
-    TropicalSystemRead,
-    TropicalSystemStatus,
-    TropicalSystemUpdate,
     values_as_dict,
 )
 
@@ -86,38 +70,10 @@ router = APIRouter()
 # The routes after the aviation check (now in ``src/aviation_reports``) go on a
 # second router mounted after it, so the OpenAPI path order stays as it was.
 router_tail = APIRouter()
+# The export route comes after the tropical systems (now in ``src/tropical_systems``).
+router_end = APIRouter()
 logger = logging.getLogger(__name__)
 NO_STORE = {"Cache-Control": "no-store"}
-
-
-@router.get(
-    "/wxproducts/observations",
-    response_model=ObservationList,
-    summary="List time-aligned meteorological observations",
-    description=(
-        "Read-only compatibility view for SYNOP, METAR and SPECI. "
-        "Original payloads and representation provenance are preserved."
-    ),
-    tags=["wxproducts"],
-    responses={401: {"model": AuthoringError}, 403: {"model": AuthoringError}},
-)
-async def load_observations(
-    *,
-    _author: AuthorDep,
-    session: AuthoringSessionDep,
-    response: Response,
-    kind: ObservationKind,
-    station: Annotated[SqlText | None, Query(min_length=1, max_length=32)] = None,
-    start: SqlDatetime | None = None,
-    end: SqlDatetime | None = None,
-    limit: Annotated[int, Query(ge=1, le=500)] = 100,
-) -> ObservationList:
-    response.headers.update(NO_STORE)
-    # AuthorDep authenticates staff access; observation ownership remains in SURFACE.
-    rows = await list_observations(
-        session, kind=kind, station=station, start=start, end=end, limit=limit
-    )
-    return ObservationList(observations=rows)
 
 
 @router.get(
@@ -750,229 +706,13 @@ STAFF_ERRORS: dict[int | str, dict[str, Any]] = {
 }
 
 
-def system_view(system: TropicalSystem) -> TropicalSystemRead:
-    return TropicalSystemRead.model_validate(system)
-
-
-def public_identity(
-    system: TropicalSystem, entry: TropicalSystemEntry
-) -> dict[str, object]:
-    """Public identity comes from the published issue, not the live row.
-
-    Name, type and NHC storm id are as saved with that issue; only the status is
-    live (a closed system stays listed until the outlook stops listing it).
-    """
-    return {
-        **system_view(system).model_dump(),
-        "name": entry.name,
-        "feature_type": entry.feature_type,
-        "nhc_storm_id": entry.nhc_storm_id,
-    }
-
-
-@router_tail.get(
-    "/wxproducts/tropical-systems",
-    response_model=TropicalSystemList,
-    status_code=200,
-    summary="List tracked tropical systems",
-    description="Tracked systems newest first, optionally filtered by status and season. Needs product access to the outlook.",
-    tags=["wxproducts"],
-    responses=STAFF_ERRORS,
-)
-async def list_tropical_systems(
-    *,
-    author: AuthorDep,
-    session: AuthoringSessionDep,
-    response: Response,
-    status_filter: Annotated[TropicalSystemStatus | None, Query(alias="status")] = None,
-    season: Annotated[int | None, Query(ge=2000, le=2100)] = None,
-    limit: Annotated[int, Query(ge=1, le=200)] = 100,
-    offset: Annotated[int, Query(ge=0, le=10000)] = 0,
-) -> TropicalSystemList:
-    response.headers.update(NO_STORE)
-    author.require_kind(tropical_systems.TRACKED_KIND)
-    try:
-        rows = await tropical_systems.list_systems(
-            session, status=status_filter, season=season, limit=limit, offset=offset
-        )
-    except SQLAlchemyError, OSError, TimeoutError:
-        raise WeatherUnavailable()
-    return TropicalSystemList(systems=[system_view(row) for row in rows])
-
-
-@router_tail.post(
-    "/wxproducts/tropical-systems",
-    response_model=TropicalSystemRead,
-    status_code=status.HTTP_201_CREATED,
-    summary="Start tracking a tropical system",
-    description="Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'. Needs outlook access and `wxproducts.systems.create`.",
-    tags=["wxproducts"],
-    responses={
-        **STAFF_ERRORS,
-        409: {"model": AuthoringError, "description": "NHC storm identifier in use"},
-        422: {"model": AuthoringError, "description": "Invalid system"},
-    },
-)
-async def create_tropical_system(
-    *,
-    author: AuthorDep,
-    session: AuthoringSessionDep,
-    response: Response,
-    body: TropicalSystemCreate,
-) -> TropicalSystemRead:
-    response.headers.update(NO_STORE)
-    author.require_kind(tropical_systems.TRACKED_KIND)
-    author.require_key(SYSTEM_CREATE_KEY)
-    try:
-        system = await tropical_systems.create_system(session, body, author.user)
-    except SQLAlchemyError, OSError, TimeoutError:
-        raise WeatherUnavailable()
-    return system_view(system)
-
-
-@router_tail.patch(
-    "/wxproducts/tropical-systems/{system_id}",
-    response_model=TropicalSystemRead,
-    status_code=200,
-    summary="Update a tracked tropical system",
-    description="Rename it, link NHC identifiers, close it (dissipated, merged, out of area or duplicate) or reopen it. A merged system names the system it continues as.",
-    tags=["wxproducts"],
-    responses={
-        **STAFF_ERRORS,
-        404: {"model": AuthoringError, "description": "Tracked system not found"},
-        409: {"model": AuthoringError, "description": "NHC storm identifier in use"},
-        422: {"model": AuthoringError, "description": "Invalid change"},
-    },
-)
-async def update_tropical_system(
-    *,
-    author: AuthorDep,
-    session: AuthoringSessionDep,
-    response: Response,
-    system_id: UUID,
-    body: TropicalSystemUpdate,
-) -> TropicalSystemRead:
-    response.headers.update(NO_STORE)
-    author.require_kind(tropical_systems.TRACKED_KIND)
-    try:
-        system = await tropical_systems.update_system(
-            session, system_id, body, author.user
-        )
-    except SQLAlchemyError, OSError, TimeoutError:
-        raise WeatherUnavailable()
-    return system_view(system)
-
-
-@router_tail.get(
-    "/wxproducts/tropical-systems/{system_id}/history",
-    response_model=TropicalSystemHistory,
-    status_code=200,
-    summary="Load a tracked system's history",
-    description="Every outlook entry for the system, oldest first, drafts included.",
-    tags=["wxproducts"],
-    responses={
-        **STAFF_ERRORS,
-        404: {"model": AuthoringError, "description": "Tracked system not found"},
-    },
-)
-async def load_tropical_system_history(
-    *,
-    author: AuthorDep,
-    session: AuthoringSessionDep,
-    response: Response,
-    system_id: UUID,
-) -> TropicalSystemHistory:
-    response.headers.update(NO_STORE)
-    author.require_kind(tropical_systems.TRACKED_KIND)
-    try:
-        system = await tropical_systems.get_system(session, system_id)
-        entries = await tropical_systems.history(
-            session, system_id, published_only=False
-        )
-    except SQLAlchemyError, OSError, TimeoutError:
-        raise WeatherUnavailable()
-    return TropicalSystemHistory(
-        system=system_view(system),
-        entries=[TropicalSystemEntryRead.model_validate(entry) for entry in entries],
-    )
-
-
-@router_tail.get(
-    "/wxproducts/public/tropical-systems",
-    response_model=TropicalSystemPublicList,
-    status_code=200,
-    summary="List active tropical systems",
-    description="Anonymous list of active tracked systems that appear in a published outlook, each with its latest published entry. Drafts are never shown.",
-    tags=["wxproducts"],
-    responses={503: {"model": AuthoringError}},
-)
-async def list_public_tropical_systems(
-    *, session: AuthoringSessionDep, response: Response
-) -> TropicalSystemPublicList:
-    response.headers.update(NO_STORE)
-    try:
-        # The public tracker agrees with the published product: it lists the
-        # systems in the most recent current outlook and nothing else.
-        current = await service.latest_current_outlook(session)
-        rows = (
-            await tropical_systems.public_active(session, current.id, current.revision)
-            if current
-            else []
-        )
-    except SQLAlchemyError, OSError, TimeoutError:
-        raise WeatherUnavailable()
-    return TropicalSystemPublicList(
-        systems=[
-            TropicalSystemPublic.model_validate(
-                {
-                    **public_identity(system, entry),
-                    "latest": TropicalSystemPublicEntry.model_validate(entry),
-                }
-            )
-            for system, entry in rows
-        ]
-    )
-
-
-@router_tail.get(
-    "/wxproducts/public/tropical-systems/{system_id}",
-    response_model=TropicalSystemPublicHistory,
-    status_code=200,
-    summary="Get one tropical system's published history",
-    description="Anonymous history of positions and formation chances from published outlooks only, oldest first. A system that was never published is 404.",
-    tags=["wxproducts"],
-    responses={404: {"model": AuthoringError}, 503: {"model": AuthoringError}},
-)
-async def get_public_tropical_system(
-    *, session: AuthoringSessionDep, response: Response, system_id: UUID
-) -> TropicalSystemPublicHistory:
-    response.headers.update(NO_STORE)
-    try:
-        system = await tropical_systems.get_system(session, system_id)
-        entries = await tropical_systems.history(
-            session, system_id, published_only=True
-        )
-    except SQLAlchemyError, OSError, TimeoutError:
-        raise WeatherUnavailable()
-    if not entries:
-        raise NotFoundError("Tracked system not found")
-    return TropicalSystemPublicHistory.model_validate(
-        {
-            **public_identity(system, entries[-1]),
-            "entries": [
-                TropicalSystemPublicEntry.model_validate(entry) for entry in entries
-            ],
-        }
-    )
-
-
 async def _finished(export_id: UUID, user_id: UUID, rows: int) -> None:
     await audit_exports.record_done(
         scope="wxproducts", export_id=export_id, actor_id=user_id, rows=rows
     )
 
 
-@router_tail.get(
+@router_end.get(
     "/wxproducts/export",
     response_model=None,
     status_code=200,

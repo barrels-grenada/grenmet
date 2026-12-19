@@ -2,6 +2,7 @@ import "server-only";
 import type { HrMeOrganisationPublic } from "@barrelsgd/api-client";
 import { hrGetMyOrganisationsStatus200Schema } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
+import { cache } from "react";
 import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
@@ -30,15 +31,19 @@ export function fetchMyOrganisations(
 
 /**
  * Wraps the read for pages. A failure is shown as "could not load" (never as an
- * empty list) and reported, so an outage cannot look like no access.
+ * empty list) and reported, so an outage cannot look like no access. Cached per
+ * request, so the shell layout and the page share one read and one report.
  */
-export async function loadMyOrganisations(
-  accessToken: string
-): Promise<OrganisationLoad> {
-  try {
-    return { ok: true, organisations: await fetchMyOrganisations(accessToken) };
-  } catch (error) {
-    reportError(error, "hr-organisations");
-    return { ok: false };
+export const loadMyOrganisations = cache(
+  async (accessToken: string): Promise<OrganisationLoad> => {
+    try {
+      return {
+        ok: true,
+        organisations: await fetchMyOrganisations(accessToken),
+      };
+    } catch (error) {
+      reportError(error, "hr-organisations");
+      return { ok: false };
+    }
   }
-}
+);

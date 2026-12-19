@@ -1,10 +1,10 @@
 import "./globals.css";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 
-import { SkipLink } from "@barrelsgd/ui/components/ui/skip-link";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { connection } from "next/server";
+import { RootSkipLink } from "@/components/root-skip-link";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -29,11 +29,13 @@ export default async function RootLayout({
   // deploy time has no nonce, and its scripts would be blocked, so render
   // every route per request.
   await connection();
+  // suppressHydrationWarning on <html>: the boot script (`@barrelsgd/theme`)
+  // sets display attributes before hydration.
   return (
-    <html className={inter.variable} lang="en">
+    <html className={inter.variable} lang="en" suppressHydrationWarning>
       <body className="bg-background text-foreground min-h-screen font-sans antialiased">
         <PublicEnvScript />
-        <SkipLink />
+        <RootSkipLink />
         {children}
       </body>
     </html>

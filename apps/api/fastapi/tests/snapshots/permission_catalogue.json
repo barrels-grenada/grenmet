@@ -912,13 +912,21 @@
       "audit_reads": false,
       "description": "Read the CAP integrations status page"
     },
+    "cap.library.approve": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Approve a hazard library version written by someone else"
+    },
     "cap.library.manage": {
       "binding": "global",
       "entitlement": "cap",
       "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval needs a different reviewer holding cap.library.manage and cap.alert.approve"
+      "description": "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval is cap.library.approve"
     },
     "cap.postevent.record": {
       "binding": "global",
@@ -951,6 +959,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Register, change and disable CAP webhooks"
+    },
+    "cms.access.assign": {
+      "binding": "global",
+      "entitlement": "cms",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Choose an account's content (CMS) access: writer, publisher or none (needs two-step sign-in and a fresh step-up)"
     },
     "cms.article.create": {
       "binding": "global",
@@ -2872,6 +2888,14 @@
       "audit_reads": false,
       "description": "Deactivate an account; still superuser-only until an organisation route uses it"
     },
+    "user.activation.revoke": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Revoke an account's outstanding activation links (needs two-step sign-in)"
+    },
     "user.date_of_birth.override": {
       "binding": "global",
       "entitlement": "user",
@@ -2895,6 +2919,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Manage staff profiles in scope and delegate bounded ordinary roles; global account security requires a superuser"
+    },
+    "user.onboarding.read": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See whether an account is activated and what blocks its staff and content access (needs two-step sign-in)"
+    },
+    "user.onboarding_accounts.create": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create an account for a person to activate, without choosing their password (needs two-step sign-in)"
     },
     "user.read.all": {
       "binding": "global",
@@ -2935,6 +2975,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)"
+    },
+    "user.verification.resend": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Send an account its verification email again (audited with a reason; needs two-step sign-in)"
     },
     "webhooks.admin.disable": {
       "binding": "global",
@@ -3064,6 +3112,14 @@
       "audit_reads": false,
       "description": "View workflow templates"
     },
+    "wxproducts.access.manage": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Choose which GMS grades may author each weather product (needs two-step sign-in and a fresh step-up)"
+    },
     "wxproducts.products.draft": {
       "binding": "global",
       "entitlement": "wxproducts",
@@ -3164,6 +3220,7 @@
         "cap.feed.read",
         "cap.integrations.manage",
         "cap.integrations.read",
+        "cap.library.approve",
         "cap.library.manage",
         "cap.postevent.record",
         "cap.settings.manage",
@@ -3479,6 +3536,7 @@
         "cap.alert.approve",
         "cap.alert.read",
         "cap.alert.review",
+        "cap.library.approve",
         "cap.library.manage",
         "eregister.missing_hours.read",
         "eregister.missing_hours.recover",

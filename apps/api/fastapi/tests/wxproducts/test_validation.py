@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
+from src.climate_bulletins.rules import CLIMATE_BOUNDS
 from src.wxproducts import validation
 from src.wxproducts.schemas import ProductKind, ProductWrite, ProductWriteAdapter
 
@@ -13,8 +14,8 @@ NOW = datetime(2026, 9, 8, 23, tzinfo=UTC)
 
 def _plausible_number(kind: str, key: str) -> str:
     """A number inside the Climate Bulletin's plausibility bounds, else the usual 25."""
-    if kind == "climate-bulletin" and key in validation.CLIMATE_BOUNDS:
-        low, high = validation.CLIMATE_BOUNDS[key]
+    if kind == "climate-bulletin" and key in CLIMATE_BOUNDS:
+        low, high = CLIMATE_BOUNDS[key]
         return str(int((low + high) / 2))
     return "25"
 

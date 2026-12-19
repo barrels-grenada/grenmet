@@ -86,14 +86,10 @@ export const NESTED_AGENTS_MAX_BYTES = 12_000;
 // Files over the limit on 19 Dec 2026, capped at that size: they may shrink,
 // never grow. Delete an entry once its file is under the limit; never raise one.
 const NESTED_AGENTS_CEILINGS = new Map([
-  ["apps/api/fastapi/src/bookings/AGENTS.md", 37_038],
-  ["apps/api/fastapi/src/hr/AGENTS.md", 29_540],
   ["apps/web/gaa-admin/AGENTS.md", 29_090],
   ["apps/web/bookings/AGENTS.md", 28_470],
-  ["apps/api/fastapi/src/organisations/AGENTS.md", 26_265],
   ["apps/web/gms/AGENTS.md", 25_180],
   ["apps/web/account/AGENTS.md", 24_759],
-  ["apps/api/fastapi/src/auth/AGENTS.md", 24_502],
   ["apps/web/hr/AGENTS.md", 21_770],
   ["apps/web/events/AGENTS.md", 18_170],
   ["apps/api/fastapi/src/billing/AGENTS.md", 17_251],

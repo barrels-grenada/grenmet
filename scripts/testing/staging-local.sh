@@ -2,7 +2,7 @@
 # Runs the tests/staging specs against a locally built journeys stack before
 # merge (#4367, docs/testing.md, "Staging journeys, locally"): disposable
 # PostgreSQL, Redis and Mailpit on free ports, the API from source, production
-# builds of auth, account, gms, gaa-admin, cap and bookings, then
+# builds of auth, account, gms, gaa-admin, cap, bookings and games, then
 # `STAGING_TARGET=local playwright test -c tests/staging/playwright.config.ts`.
 # Specs tagged @staging-only are left out by the config. Its own containers are
 # removed on exit; the host dev stack is never touched. Heavy: run it through
@@ -137,6 +137,16 @@ if [[ -z "${ACCOUNT_SSO_CLIENT_SECRET:-}" ]]; then
   export ACCOUNT_SSO_CLIENT_SECRET
 fi
 
+# Single sign-on needs a secret on both sides for every app a journey signs in to:
+# the API registers an app only when it has one (src/auth/apps.py), and the app
+# presents the same one to redeem the handoff code. Random per run, never written.
+for name in GAA_ADMIN CAP BOOKINGS; do
+  var="${name}_SSO_CLIENT_SECRET"
+  if [[ -z "${!var:-}" ]]; then
+    export "$var=$(openssl rand -hex 32)"
+  fi
+done
+
 # e2e-api.sh rejects a RESEND_API_KEY in its own environment, so it runs without it.
 api_script() { env -u RESEND_API_KEY bash scripts/verification/e2e-api.sh "$@"; }
 
@@ -168,7 +178,8 @@ pnpm exec turbo run build --concurrency=1 \
   --filter=@barrelsgd/web-bookings \
   --filter=@barrelsgd/web-cap \
   --filter=@barrelsgd/web-gaa-admin \
-  --filter=@barrelsgd/web-gms
+  --filter=@barrelsgd/web-gms \
+  --filter=@barrelsgd/web-games
 
 echo "== Chromium"
 # Browser only: system libraries need sudo and are installed once by the owner.
@@ -188,17 +199,21 @@ echo "== serve the built apps on their ports (docs/ports.md)"
 start_app() {
   local dir="$1" port="$2"
   shift 2
-  (cd "apps/web/$dir" && exec env "$@" pnpm exec next start --port "$port") \
+  (cd "apps/web/$dir" && exec setsid env "$@" pnpm exec next start --port "$port") \
     >"$log_dir/staging-local-$dir.log" 2>&1 &
   app_pids+=("$!")
 }
 start_app auth 3000 AUTH_API_URL="$E2E_API_ORIGIN" ACCOUNT_APP_URL=http://localhost:3018 ACCOUNT_SSO_ENABLED=true
-start_app account 3018 AUTH_APP_URL=http://localhost:3000 ACCOUNT_APP_URL=http://localhost:3018 ACCOUNT_SSO_CLIENT_SECRET="$ACCOUNT_SSO_CLIENT_SECRET"
+start_app account 3018 AUTH_APP_URL=http://localhost:3000 ACCOUNT_APP_URL=https://account.e2e.test ACCOUNT_SSO_CLIENT_SECRET="$ACCOUNT_SSO_CLIENT_SECRET"
 start_app gaa-admin 3001
 start_app gms 3003
 start_app cap 3010
 start_app bookings 3015
-for port in 3000 3018 3001 3003 3010 3015; do
+# Games is a static export (output: "export", for Pages), so its files are served as they are.
+(cd apps/web/games/out && exec setsid python3 -m http.server 3045) \
+  >"$log_dir/staging-local-games.log" 2>&1 &
+app_pids+=("$!")
+for port in 3000 3018 3001 3003 3010 3015 3045; do
   up=false
   for _ in $(seq 1 60); do
     if curl -s -o /dev/null "http://localhost:$port/"; then up=true; break; fi

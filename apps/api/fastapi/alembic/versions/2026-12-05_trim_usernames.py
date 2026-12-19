@@ -125,7 +125,7 @@ LIVE_HOLD_OF_ANOTHER = (
     sa.select(sa.literal(1))
     .select_from(HELD.join(HOLDER, HOLDER.c.id == HELD.c.user_id))
     .where(
-        HELD_TRIMMED == sa.func.lower(TRIMMED),
+        sa.func.lower(TRIMMED) == HELD_TRIMMED,
         HELD.c.user_id != ACCOUNT.c.id,
         HELD.c.held_until > sa.func.timezone("UTC", sa.func.now()),
     )

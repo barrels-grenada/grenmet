@@ -90,6 +90,39 @@ upstream UI libraries unless our composition or custom behavior introduces risk.
 
 Mutation testing (#3277, #3294) changes the code under test and counts how many changes a test catches. The frontend side is StrykerJS on `packages/auth`, weekly (`.github/workflows/mutation-testing.yml`, baseline score 61.06%). The API side is Cosmic Ray, nightly (`.github/workflows/mutation-api-nightly.yml`): mutmut cannot run because the API imports everything as `src.*`, and Cosmic Ray, run from `apps/api/fastapi`, does not mind. Scope and test command are in `apps/api/fastapi/mutation/cosmic-ray.toml` (first module: `src/utils/signed_token.py`; widen one module at a time, pairing it with its fast tests). Locally, from `apps/api/fastapi`: `cosmic-ray init mutation/cosmic-ray.toml mutation/session.sqlite`, then `cosmic-ray baseline mutation/cosmic-ray.toml`, `cosmic-ray exec ...`, `cr-rate mutation/session.sqlite` (the share of survivors) and `cr-report mutation/session.sqlite --surviving-only`, each prefixed with `uv run --frozen --package fast-back`. Both runs only report; there is no failing threshold yet.
 
+### Whole-CI rehearsal on marcus100: `pnpm ci:local`
+
+`pnpm ci:local` runs most of the checks GitHub CI runs, in CI order, on this machine,
+to catch failures before a push. It is a rehearsal, not a replacement: GitHub CI
+stays the required gate, and a local pass says nothing about the checks it lists
+under "Not covered locally (GitHub CI only)". Stages: `preflight` (Docker daemon
+identity, free ports, disk and memory, frozen and strict-peer lockfiles), `static`
+(Biome, type-check, ruff and mypy), `rules` (guardrail, delivery, verification,
+monitoring and docs tests, the range guardrails, commit trailers, Docker workspace
+and module tier list checks against `--base`, design-system drift and contrast,
+client drift, type-check and build, breaking-change check), `web` (`pnpm test`),
+`api` (the full FastAPI suite with coverage on a disposable PostgreSQL, with CI's API
+environment: no `REDIS_URL`, the same mail settings, UTC like GitHub's runners; then the collector suites),
+`fuzz` (optional), `browser` (its own disposable PostgreSQL, Redis and Mailpit at
+CI's pinned image digests, `e2e-api.sh prepare`, the app builds and each Playwright
+suite) and `coverage` (the floors). It stops at the first failure; `--keep-going`
+runs on, `--only static,rules` or `--from api` narrows it, `--with-fuzz` adds the
+fuzz stage, `--base <ref>` sets the base the range checks use (default `origin/dev`;
+fetch it first) and `--list` prints the plan and the not-covered list. Each stage
+runs through `~/.local/bin/heavy`, writes `reports/ci-local/<short-sha>/<stage>.log`
+and the run ends with `reports/ci-local/<short-sha>/index.html` (stage, status,
+duration, log, links to the Playwright and coverage HTML). The final summary and the
+report both print the "Not covered locally (GitHub CI only)" list from one table in
+`ci-local.mjs`, which a unit test pins: CodeQL, dependency-review, secret-scan,
+ai-review, rulesets drift, smokeshow, staging-smoke, live-contract, deploys, the API
+endpoint ledger, the `alembic upgrade head` smoke and CMS migration rollback test,
+the Trivy scan, Docker image builds and smoke, core storage integration,
+`openapi.json` freshness, the pull-request UI smoke and SURFACE. Run `pnpm ci:local`
+directly: it wraps each step in `heavy` itself with a three-hour limit. Started under
+a plain `heavy` (one-hour limit) a long run is refused; use
+`HEAVY_MAX_SECONDS=10800 ~/.local/bin/heavy pnpm ci:local`. Details:
+`scripts/verification/README.md`.
+
 Share scripts where the checks are equivalent. Keep separate commands where
 infrastructure, credentials, side effects or purpose differ. Required checks must
 fail when required services/configuration are missing. An optional local skip

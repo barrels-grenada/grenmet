@@ -173,6 +173,18 @@ const API_ENV = "../../../scripts/agents/api-env.sh";
 const WITH_FUZZ = ["-m", "'fuzz or not fuzz'"];
 const FUZZ_TEST = "tests/test_api_fuzz.py";
 
+// Ruff (lint and format) and mypy over the API, as ci-api.yml's quality job
+// runs them. Shared with scripts/verification/ci-local.mjs.
+export function apiLintCheck() {
+  const lint = [
+    API_SYNC,
+    `${UV_RUN} ruff check src scripts tests`,
+    `${UV_RUN} ruff format src scripts tests --check`,
+    `${UV_RUN} mypy src`,
+  ].join(" && ");
+  return check("api lint+types", API_ENV, ["bash", "-c", lint], API);
+}
+
 function apiChecks(files, testFiles, { workers = 1, full = false } = {}) {
   const apiFiles = files.filter(
     (f) =>
@@ -180,13 +192,7 @@ function apiChecks(files, testFiles, { workers = 1, full = false } = {}) {
       (f.startsWith(API) && (f.endsWith(".py") || f.startsWith(`${API}tests/`)))
   );
   if (apiFiles.length === 0 && !full) return [];
-  const lint = [
-    API_SYNC,
-    `${UV_RUN} ruff check src scripts tests`,
-    `${UV_RUN} ruff format src scripts tests --check`,
-    `${UV_RUN} mypy src`,
-  ].join(" && ");
-  const checks = [check("api lint+types", API_ENV, ["bash", "-c", lint], API)];
+  const checks = [apiLintCheck()];
   // --full runs everything, including the fuzz suite that local runs skip.
   const targets = full ? [] : apiPytestTargets(apiFiles, testFiles);
   if (targets) {

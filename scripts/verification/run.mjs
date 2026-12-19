@@ -53,6 +53,7 @@ try {
     run,
     inContainer: existsSync("/.dockerenv"),
     env: process.env,
+    backendArgs: process.argv.slice(3),
     log: (message) => console.log(message),
   });
 } catch (error) {

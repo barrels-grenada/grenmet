@@ -10,16 +10,9 @@ import { intendedUseSchema } from "./intendedUseSchema.js";
 
 /**
  * DataRequestCreate
+ * Deprecated anonymous request (`POST /contact/data-requests`).
  */
 export const dataRequestCreateSchema = z.object({
-  /**
-   * Name
-   */
-  name: z.string().min(2).max(120),
-  /**
-   * Email
-   */
-  email: z.email().max(254),
   /**
    * Organisation
    */
@@ -56,6 +49,14 @@ export const dataRequestCreateSchema = z.object({
    * Consent
    */
   consent: z.boolean(),
+  /**
+   * Name
+   */
+  name: z.string().min(2).max(120),
+  /**
+   * Email
+   */
+  email: z.email().max(254),
   /**
    * Website
    */

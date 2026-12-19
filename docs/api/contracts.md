@@ -284,9 +284,14 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
 - `POST /api/v1/contact/messages` (`contactSendContactMessage`, **deprecated**; use the site route): stores a
   website message and emails it to the inbox of its `site` (`mbia` by default,
   or `barrels`). `turnstile_token` is verified when `TURNSTILE_ENABLED` (400 "Verification failed").
-- `POST /api/v1/contact/data-requests` (`contactSendDataRequest`): GMS climate
-  data request (structured fields, required `consent`, hidden `website`
-  honeypot). Emails `GMS_DATA_REQUEST_RECIPIENT` and confirms to the requester.
+- `POST /api/v1/contact/me/data-requests` (`contactSendMyDataRequest`): GMS
+  climate data request from a signed-in account or a GMS site (`weather`)
+  session (structured fields, required `consent`; name and email are the
+  account's, not the body's; 401 signed out). Emails `GMS_DATA_REQUEST_RECIPIENT`
+  and confirms to the requester.
+- `POST /api/v1/contact/data-requests` (`contactSendDataRequest`, **deprecated**;
+  use the `me` route): the anonymous form (hidden `website` honeypot, Turnstile).
+  Deleted once no caller is left.
 - `POST /api/v1/feedback` (`feedbackSendPageFeedback`): anonymous "Was this page
   helpful?" answer (`site`, `page_path`, `helpful`, optional `comment` up to
   1000 characters); 10/min per IP; stores no personal data.

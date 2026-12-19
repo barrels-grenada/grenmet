@@ -11,7 +11,7 @@ Method (and its limits): every `POST`, `PUT`, `PATCH` and `DELETE` route that an
 
 Classes: **(a)** must stay account-less by nature, **(b)** guest path that breaks the rule, **(c)** unclear, needs an owner decision.
 
-Totals: 72 anonymous write routes found. This PR fixes 1 (it was class (b)), leaving 71: (a) 54, (b) 11, (c) 6.
+Totals: 72 anonymous write routes found. This PR fixes 1 (it was class (b)), leaving 71: (a) 54, (b) 11, (c) 6, now decided (see (c)).
 
 ## Fixed in this change
 
@@ -43,15 +43,17 @@ All need a build. Smallest proposed change for each is in "Needs a build".
 | `POST /subscriptions/public/apps/{app_id}/notify` | Store "notify me when open" | Waitlist by email address only. No in-repo web caller found. |
 | `POST /events/scan-volunteer/open` | Events Scanner PWA (`/volunteer#invite=`) | A volunteer scans tickets at the door with an invite link and a device id, no account. |
 
-## (c) Unclear, owner decision
+## (c) Decided (lead, 19 Dec 2026)
 
-| Route | App | Question |
+Owner delegated reversible calls on 17 Dec; owner rules applied: every action that creates a record about a person needs an account, safety first, maximise registration. Source: #4067 comment.
+
+| Route | Decision | Why |
 | --- | --- | --- |
-| `POST /contact/public/{site_key}/messages`, `POST /contact/messages` (deprecated) | Organisation sites (for example the MBIA site) | A contact form creates a record about the sender. Information-request forms are usually kept open; decide whether a site contact form is exempt. |
-| `POST /contact/data-requests` | GMS climate data request | Creates a request tied to a named person and gets a reply. Likely wants an account (also a registration driver), but it sits on a public information site. |
-| `POST /feedback` | Docs site ("Was this page helpful?") | Anonymous yes/no answers, no personal data. Probably exempt. |
-| `POST /janitorial/public/problems` | QR label on a building area | Reports a problem about a place; no reporter is stored. Probably exempt; no in-repo web caller found (the label points elsewhere). |
-| `POST /push/subscriptions` | GMS site (CAP and weather push) | A browser push endpoint, no account (`push` domain: "Public, no accounts"). Weather safety alerts argue for keeping it open. |
+| `POST /contact/data-requests` (GMS climate data request) | **Account required.** Build: sign-in step, `me`-zone route, prefill name and email, deprecate the public route per ADR-0025 step 4. | Creates a named request that gets a reply; GMS Pro needs sign-in; registration driver. |
+| `POST /contact/public/{site_key}/messages`, `POST /contact/messages` (deprecated) | **Stays open** (Turnstile stays). | An organisation's "contact us" is an information request to a client, not a Barrels product action. |
+| `POST /feedback` | **Stays open.** | Anonymous yes/no, no personal data. |
+| `POST /janitorial/public/problems` | **Stays open.** | Passers-by scanning a QR label; no reporter stored. |
+| `POST /push/subscriptions` | **Stays open.** | Weather and CAP safety alerts must reach people without accounts. |
 
 ## Signed-in already (checked, no change)
 
@@ -67,8 +69,8 @@ Not changed here: each is a product flow or widens or removes a public endpoint,
 | Newsletter and email alert sign-up | GMS, Signal | Replace the box with "sign in to get alerts" and store the preference on the account (`subscriptions` already has list keys); keep the unsubscribe and confirm links. |
 | App "notify me" waitlist | Store | Same as above: waitlist entry from a signed-in account. |
 | Scan volunteer invite | Events Scanner | Require the invitee to sign in on first open, then bind the invite to the account instead of the device id. |
-| Data request form | GMS | Gate the form behind sign-in (if the owner chooses), prefill name and email from the account. |
-| Contact form, feedback, QR problem report, browser push | Various | Decide the (c) rows above; if any is made account-only, use a `me`-zone route plus a sign-in redirect. |
+| Data request form | GMS | **Done in #4067 (first slice).** New `POST /contact/me/data-requests` (account or GMS site session; name and email from the account); the form shows "Sign in to request data" through the one front door and locks name and email. `POST /contact/data-requests` is deprecated, not yet deleted: remove it once the GMS site has shipped on it (ADR-0025 step 4). |
+| Contact form, feedback, QR problem report, browser push | Various | None: decided to stay open (see (c)). |
 
 ## Not covered by this method
 

@@ -57634,7 +57634,7 @@
           "contact"
         ],
         "summary": "Send a climate data request",
-        "description": "Public GMS climate data request form. Stores the request, emails it to the configured inbox and sends the requester a confirmation. Verifies the Turnstile token when enforcement is enabled.",
+        "description": "Deprecated: use `POST /contact/me/data-requests` (needs a Barrels account). Anonymous GMS climate data request form. Stores the request, emails it to the configured inbox and sends the requester a confirmation. Verifies the Turnstile token when enforcement is enabled.",
         "operationId": "contactSendDataRequest",
         "requestBody": {
           "content": {
@@ -57677,7 +57677,75 @@
               }
             }
           }
-        }
+        },
+        "deprecated": true
+      }
+    },
+    "/api/v1/contact/me/data-requests": {
+      "post": {
+        "tags": [
+          "contact"
+        ],
+        "summary": "Send a climate data request as the signed-in user",
+        "description": "GMS climate data request from a signed-in Barrels account. The name and email are the account's, not the body's. Stores the request, emails it to the configured inbox and sends the requester a confirmation.",
+        "operationId": "contactSendMyDataRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataRequestMeCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactMessageAccepted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
       }
     },
     "/api/v1/feedback": {
@@ -130371,18 +130439,6 @@
       },
       "DataRequestCreate": {
         "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 2,
-            "title": "Name"
-          },
-          "email": {
-            "type": "string",
-            "maxLength": 254,
-            "format": "email",
-            "title": "Email"
-          },
           "organisation": {
             "type": "string",
             "maxLength": 200,
@@ -130430,6 +130486,18 @@
             "type": "boolean",
             "title": "Consent"
           },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "title": "Email"
+          },
           "website": {
             "anyOf": [
               {
@@ -130457,8 +130525,73 @@
         },
         "type": "object",
         "required": [
+          "organisation",
+          "purpose",
+          "parameters",
+          "stations",
+          "period_start",
+          "period_end",
+          "data_format",
+          "intended_use",
+          "consent",
           "name",
-          "email",
+          "email"
+        ],
+        "title": "DataRequestCreate",
+        "description": "Deprecated anonymous request (`POST /contact/data-requests`)."
+      },
+      "DataRequestMeCreate": {
+        "properties": {
+          "organisation": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Organisation"
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Purpose"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/DataParameter"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Parameters"
+          },
+          "stations": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Stations"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "data_format": {
+            "$ref": "#/components/schemas/DataFormat"
+          },
+          "intended_use": {
+            "$ref": "#/components/schemas/IntendedUse"
+          },
+          "consent": {
+            "type": "boolean",
+            "title": "Consent"
+          }
+        },
+        "type": "object",
+        "required": [
           "organisation",
           "purpose",
           "parameters",
@@ -130469,7 +130602,8 @@
           "intended_use",
           "consent"
         ],
-        "title": "DataRequestCreate"
+        "title": "DataRequestMeCreate",
+        "description": "Signed-in request: name and email come from the account, never the body."
       },
       "DateOfBirthStaffSet": {
         "properties": {

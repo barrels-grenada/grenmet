@@ -6,12 +6,18 @@ Port **3003**. Public weather dashboard for Spice Island (Grenada) — daily for
 
 ## Auth pattern
 
-**No public sign-in.** The weather site has no
-sign-in at all. There is no account button in the header or the nav drawer, no
-"Your account" block, and no `/auth/*` routes or `src/lib/auth-config.ts`. Every
-page is readable without an account. Do not add a sign-in entry point here
-without a new owner decision. The `weather` registry key (ADR-0017) is not
-used by this app.
+**No public sign-in, with one exception.** The weather site has no account
+button in the header or nav drawer and no "Your account" block. Every page is
+readable without an account. The one place that needs an account is the climate
+data request form (`/climate/data-request`, lead decision on #4067): signed out it
+shows "Sign in to request data", a link to `/auth/start?returnTo=...` that goes
+through the one front door (auth.barrels.gd, ADR-0017, registry key `weather`,
+host-only cookie `WEATHER_SESSION_COOKIE_NAME`, secret `WEATHER_SSO_CLIENT_SECRET`).
+Routes: `src/app/auth/{start,callback,me}`, `src/lib/auth-config.ts`. The form reads
+`/auth/me` in the browser (the page stays static), locks name and email to the
+account, and `POST /api/data-request` forwards to `POST /contact/me/data-requests`
+with the account's token. Do not add other sign-in entry points without a new owner
+decision. 
 
 ## Data sources — no database
 

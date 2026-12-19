@@ -339,6 +339,17 @@ async def get_confirm_identity_user(session: SessionDep, token: TokenDep) -> Use
     return await _own_account_any_user(session, token, CONFIRM_IDENTITY_APPS)
 
 
+#: Apps whose own sessions may send a climate data request (#4067): the GMS site
+#: (registry key ``weather``) signs people in through single sign-on and posts for
+#: them. Used by that route only; never widen ``OWN_ACCOUNT_APPS`` for this.
+DATA_REQUEST_APPS = ("account", "weather")
+
+
+async def get_data_request_user(session: SessionDep, token: TokenDep) -> User:
+    """``get_own_account_any_user`` for the climate data request route only."""
+    return await _own_account_any_user(session, token, DATA_REQUEST_APPS)
+
+
 #: Apps whose own sessions may open and sync a Scan job (ADR-0076 amendment 2,
 #: access tier 1): the Scan PWA signs in as ``ticketing``. Used by the Scan routes
 #: only; never widen ``OWN_ACCOUNT_APPS`` for this.
@@ -435,6 +446,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 AccountUser = Annotated[User, Depends(get_account_user)]
 OwnAccountUser = Annotated[User, Depends(get_own_account_user)]
 OwnAccountAnyUser = Annotated[User, Depends(get_own_account_any_user)]
+DataRequestUser = Annotated[User, Depends(get_data_request_user)]
 ScanUser = Annotated[User, Depends(get_scan_user)]
 ConfirmIdentityUser = Annotated[User, Depends(get_confirm_identity_user)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]

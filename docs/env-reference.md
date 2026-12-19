@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-386 variables.
+387 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -43,7 +43,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `AUTH_ALLOWED_RETURN_HOSTS` | web: auth | no | no | `""` |
 | `AUTH_API_URL` | web: account, admin, auth, bookings, cap, cms, events, gaa-admin, gms, gmsdash, hr, ops | no | no | `"http://localhost:8000"` |
 | `AUTH_API_V1_STR` | web: account, admin, auth, bookings, cap, events, gaa-admin, gms, gmsdash, hr, ops | no | no | `"/api/v1"` |
-| `AUTH_APP_URL` | web: account, admin, auth, bookings, cap, cms, events, gaa-admin, gmsdash, hr, ops | no | no | `"http://localhost:3000"` |
+| `AUTH_APP_URL` | web: account, admin, auth, bookings, cap, cms, events, gaa-admin, gms, gmsdash, hr, ops | no | no | `"http://localhost:3000"` |
 | `AUTH_FRONTEND_URL` | api: auth | no | no | `"http://localhost:3000"` |
 | `AUTH_PRIVILEGED_MFA_MODE` | api: auth | no | no | unset |
 | `AUTH_SESSION_COOKIE_NAME` | web: auth | no | no | `"auth_session"` |
@@ -383,7 +383,8 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `VITE_API_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
 | `VITE_AUTH_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
 | `WEATHER_APP_URL` | api: auth | no | no | `"http://localhost:3003"` |
-| `WEATHER_SSO_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
+| `WEATHER_SESSION_COOKIE_NAME` | web: gms | no | no | `"weather_session"` |
+| `WEATHER_SSO_CLIENT_SECRET` | api: auth; web: gms | yes | no | hidden (secret) |
 | `WEBPUSH_CONTACT` | api: push | no | no | unset |
 | `WEBPUSH_MAX_FAILURES` | api: push | no | no | `10` |
 | `WEBPUSH_VAPID_PRIVATE_KEY` | api: push | yes | no | hidden (secret) |

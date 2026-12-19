@@ -26,6 +26,7 @@ combine modules; modules don't combine each other.
 ## Evidence
 
 **Facts (origin/dev `087ff4ac`, 7 Dec 2026, counted with `ast` by the new test):**
+
 - 42 packages under `src/`. 10 self-register through a manifest (ADR-0031).
 - 9 kernel files (`src/*.py`, `src/utils`) import a module, for example
   `config.py → auth` and `rate_limit.py → worker`.
@@ -74,6 +75,7 @@ Every package under `src/` is in exactly one layer, recorded in
    product.
 
 **How modules cooperate without importing each other:**
+
 - **Hooks.** A platform module defines a small registry, for example "staff
   profile provider", "user deleted", "files still in use" or "scheduled job". A
   product registers into it from its `register.py`, and the platform calls
@@ -88,6 +90,7 @@ Every package under `src/` is in exactly one layer, recorded in
 
 **The goal, as a test (owner, 7 Dec):** "we can delete a module and everything
 else should operate properly."
+
 - Deleting any product module, meaning its package and its one registration
   line, leaves the app starting and every other module's tests passing.
 - A platform module is a foundation. It can be deleted once no product uses it.
@@ -96,6 +99,7 @@ else should operate properly."
 
 **Enforcement:** `tests/test_module_boundaries.py` reads every file with `ast`,
 so nothing is imported, and fails when:
+
 - a package is unclassified;
 - a new violation appears;
 - an allowlisted violation no longer happens (delete it).

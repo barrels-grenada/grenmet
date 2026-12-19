@@ -53,6 +53,17 @@ def _held(connection: Connection, role_id: uuid.UUID) -> set[str]:
     return {row[0] for row in rows}
 
 
+def _audit_count(connection: Connection, role_id: uuid.UUID) -> int:
+    return connection.execute(
+        text(
+            "SELECT count(*) FROM audit_entry WHERE entity_type = 'role' "
+            "AND entity_id = :id AND action = 'MIGRATION_GRANT' "
+            "AND record_id = :key"
+        ),
+        {"id": str(role_id), "key": NEW_KEY},
+    ).scalar_one()
+
+
 @pytest.fixture
 async def roles(
     db_async: AsyncSession,
@@ -107,7 +118,7 @@ def test_the_revision_follows_the_previous_head() -> None:
     script = ScriptDirectory.from_config(Config("alembic.ini"))
     target = script.get_revision(REVISION)
     assert target is not None
-    assert target.down_revision == "memberreadgrants20270106"
+    assert target.down_revision == "opspictureincdetails20270107"
 
 
 def test_only_roles_that_could_approve_gain_the_key(
@@ -127,3 +138,13 @@ def test_a_rerun_changes_nothing(
     _run(connection, migration.upgrade)
     _run(connection, migration.upgrade)
     assert _held(connection, ids["both"]) == {*OLD_KEYS, NEW_KEY}
+    assert _audit_count(connection, ids["both"]) == 1
+
+
+def test_one_audit_row_per_granted_role_and_none_for_the_rest(
+    roles: tuple[Connection, ModuleType, dict[str, uuid.UUID]],
+) -> None:
+    connection, migration, ids = roles
+    _run(connection, migration.upgrade)
+    for name, role_id in ids.items():
+        assert _audit_count(connection, role_id) == (1 if name == "both" else 0), name

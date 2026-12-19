@@ -59,4 +59,4 @@ For cross-form attendance, roster and PDF alignment, follow `docs/hr/end-to-end-
 `tests/hr/` — service tests per sub-domain, `test_authz.py`, `test_organisation_boundary.py`, workflow tests. Use real JWT fixtures and `db_async`.
 
 ## Related
-ADR-0008, ADR-0009, `apps/web/gaa-admin/AGENTS.md` (`/hr` routes), `docs/hr/`.
+ADR-0008, ADR-0009, `docs/web/gaa-admin-reference.md` (`/hr`), `docs/hr/`.

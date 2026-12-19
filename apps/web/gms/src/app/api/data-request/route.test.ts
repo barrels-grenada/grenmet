@@ -13,13 +13,21 @@ vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
 }));
 const readSessionCookie = vi.hoisted(() => vi.fn());
 const exchangeSessionForAccessToken = vi.hoisted(() => vi.fn());
+const isSameOrigin = vi.hoisted(() => vi.fn());
 
 vi.mock("@barrelsgd/auth/server", () => ({
   readSessionCookie,
   exchangeSessionForAccessToken,
+  isSameOrigin,
 }));
 vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
-vi.mock("@/lib/env", () => ({ env: { AUTH_API_URL: "http://api.test" } }));
+vi.mock("@/lib/env", () => ({
+  env: {
+    AUTH_API_URL: "http://api.test",
+    TRUSTED_WEB_SECRET: "trusted-web-secret-01",
+    VISITOR_IP_PROXY_HOPS: 1,
+  },
+}));
 vi.mock("@/lib/report-error", () => ({ reportError }));
 
 import { POST } from "./route";
@@ -57,6 +65,7 @@ function responseError(status: number) {
 beforeEach(() => {
   contactSendMyDataRequest.mockReset();
   reportError.mockReset();
+  isSameOrigin.mockReset().mockReturnValue(true);
   readSessionCookie.mockReset().mockResolvedValue("session-secret");
   exchangeSessionForAccessToken
     .mockReset()
@@ -112,6 +121,33 @@ describe("POST /api/data-request", () => {
     );
     expect(call.body).not.toHaveProperty("name");
     expect(call.body).not.toHaveProperty("email");
+  });
+
+  it("answers 403 for a cross-origin request, and calls nothing", async () => {
+    isSameOrigin.mockReturnValue(false);
+    const response = await POST(request(valid));
+    expect(response.status).toBe(403);
+    expect(readSessionCookie).not.toHaveBeenCalled();
+    expect(contactSendMyDataRequest).not.toHaveBeenCalled();
+  });
+
+  it("forwards the visitor address so the rate limit keys on the visitor", async () => {
+    contactSendMyDataRequest.mockReturnValue({
+      unwrap: () => Promise.resolve({ ok: true }),
+    });
+    await POST(
+      new Request("https://gms.example.test/api/data-request", {
+        method: "POST",
+        headers: { "x-forwarded-for": "203.0.113.7" },
+        body: JSON.stringify(valid),
+      })
+    );
+    const call = contactSendMyDataRequest.mock.calls[0]?.[0] as {
+      client: { getConfig: () => { headers: Record<string, string> } };
+    };
+    const headers = call.client.getConfig().headers;
+    expect(headers.Authorization).toBe("Bearer access-1");
+    expect(Object.values(headers).join(" ")).toContain("203.0.113.7");
   });
 
   it("answers 401 sign-in required without a session, and calls nothing", async () => {

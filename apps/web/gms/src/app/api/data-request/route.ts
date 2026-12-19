@@ -6,6 +6,7 @@ import {
 import { isAuthApiError } from "@barrelsgd/auth";
 import {
   exchangeSessionForAccessToken,
+  isSameOrigin,
   readSessionCookie,
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
@@ -13,6 +14,7 @@ import { getAuthConfig } from "@/lib/auth-config";
 import { dataRequestSchema } from "@/lib/data-request";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
+import { visitorHeaders } from "@/lib/visitor-headers";
 
 const SIGN_IN_REQUIRED = "Sign in with your Barrels account to request data.";
 
@@ -54,6 +56,10 @@ async function readAccessToken(): Promise<string | null> {
  * rate-limits, emails the GMS inbox and confirms to the requester.
  */
 export async function POST(request: Request) {
+  // A page on another *.barrels.gd host must not send requests as this visitor.
+  if (!isSameOrigin(request.headers)) {
+    return new NextResponse("Forbidden", { status: 403 });
+  }
   let accessToken: string | null;
   try {
     accessToken = await readAccessToken();
@@ -85,7 +91,15 @@ export async function POST(request: Request) {
     await contactSendMyDataRequest({
       client: createClient({
         baseURL: env.AUTH_API_URL,
-        headers: { Authorization: `Bearer ${accessToken}` },
+        // The visitor address keys FastAPI's 5/min limit per visitor, not per server.
+        headers: {
+          ...visitorHeaders(
+            request.headers,
+            env.TRUSTED_WEB_SECRET,
+            env.VISITOR_IP_PROXY_HOPS
+          ),
+          Authorization: `Bearer ${accessToken}`,
+        },
       }),
       body: {
         organisation: data.organisation,

@@ -251,3 +251,27 @@ async def test_me_route_accepts_the_gms_site_session_and_refuses_other_apps(
         _ME_URL, json=_me_payload(), headers={"Authorization": f"Bearer {events}"}
     )
     assert refused.status_code == 401
+
+
+async def test_me_route_stores_a_long_account_name_without_truncating(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    normal_user_token_headers_async: dict[str, str],
+) -> None:
+    """First plus last name can reach 201 characters; the column holds 255."""
+    user = await auth_service.get_user_by_email(
+        session=db_async, email=email_settings.EMAIL_TEST_USER
+    )
+    assert user is not None
+    user.first_name = "A" * 100
+    user.last_name = "B" * 100
+    db_async.add(user)
+    await db_async.commit()
+    payload = _me_payload()
+    resp = await async_client.post(
+        _ME_URL, json=payload, headers=normal_user_token_headers_async
+    )
+    assert resp.status_code == 202, resp.text
+    stored = await _stored(db_async, str(payload["organisation"]))
+    assert stored is not None
+    assert stored.name == f"{'A' * 100} {'B' * 100}"

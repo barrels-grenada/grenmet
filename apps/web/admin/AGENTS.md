@@ -27,7 +27,8 @@ This file holds the rules in short form. How each console section works (organis
 - API access is server-side only, through `authApiFetch` with the session's access token and Zod schemas from `@barrelsgd/api-client` (`src/lib/api.ts`). Typed env in `src/lib/env.ts`.
 - **CSP:** this app sends an enforcing nonce-based Content-Security-Policy (`NONCE_APPS` in `packages/ui/src/lib/content-security-policy.ts`, set per request in `src/proxy.ts`; `script-src` has `'nonce-<n>' 'strict-dynamic'`, no `'unsafe-inline'`, so pages render dynamically; `style-src` keeps `'unsafe-inline'`). Never add an inline `<script>` without the nonce; the proxy adds `no-transform` to `Cache-Control` so Cloudflare injects no un-nonced script (Email Obfuscation, #2348). Do not add a third-party origin without listing it there; see `docs/security.md`.
 - **Workers (ADR-0073, #2654):** Workers observability stays off: staff pages and redirects carry user ids, emails and organisation ids. Docker `web-admin` stays the live service until the owner cuts the domain over.
-- Theme (#2506 audit): Light only for now: no theme provider and no dark palette. Adding dark is a design task, not part of #2506.
+- Theme (#2506 audit): Light only for now: no dark palette; `theme_mode: "light"` (`src/lib/display-defaults.ts`) and the shell's theme switcher and layout controls stay off. Adding dark is a design task.
+- **Shell (#4450, ADR-0068):** the console sits in the shared `AdminShell` from `@barrelsgd/admin-kit` (`components/console-shell.tsx`; never fork it). Pages inside it draw no skip link or `main`; plain pages outside it use `PlainPage`. A failed Overview read says so; it never shows as empty.
 
 ## Read before you change
 
@@ -39,6 +40,7 @@ This file holds the rules in short form. How each console section works (organis
 | `/invoices`, `/receivables`, `/customers`, `/payments` | Boundary (Invoicing; Payments) |
 | `/flags`, `/superusers`, `/mailing-lists`, `/access-reviews`, `/audit` | Boundary (Feature flags; Superusers; Mailing lists; Access reviews; Audit log) |
 | `console-access.ts`, staff gate, sidebar | Boundary (Key-aware console); Auth |
+| `console-shell.tsx`, `console-nav.tsx`, Overview | API consumption (Shell and Overview) |
 | API calls, status probes | API consumption |
 | Env, tests | Env and tests |
 | Compose, CSP, SSO secret, Workers | Deployment; Cloudflare Workers |

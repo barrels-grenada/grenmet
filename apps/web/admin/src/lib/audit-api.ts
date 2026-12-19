@@ -24,3 +24,21 @@ export function listAuditEntries(
     { accessToken }
   );
 }
+
+/** The newest entries since an instant (the overview's "last hour"). No filters, one page. */
+export function listAuditEntriesSince(
+  accessToken: string,
+  since: Date,
+  limit: number
+) {
+  const params = new URLSearchParams({
+    created_from: since.toISOString(),
+    limit: String(limit),
+  });
+  return authApiFetch(
+    getAuthConfig(),
+    `/audit/admin/entries?${params}`,
+    auditListAdminAuditEntriesResponseSchema,
+    { accessToken }
+  );
+}

@@ -107,10 +107,11 @@ function strongest(rows: readonly HourRow[]): OverviewSummary["peak"] {
 /**
  * Rain in (from, to]. Each step holds the accumulation over (previous step,
  * this step]; a step that straddles an edge is prorated by the overlap, which
- * assumes even rain within the step. The first step has no known start: it
- * counts in full when it falls after `from` (and inside `to`), else not at
- * all. `times` are assumed sorted ascending; a step with a non-finite time or
- * value is skipped.
+ * assumes even rain within the step. The first step has no known start, so it
+ * is treated as starting at `from`: it counts in full when it falls inside
+ * (from, to], is prorated when it ends after `to`, and is dropped when it is
+ * at or before `from`. `times` are assumed sorted ascending. A NaN time or a
+ * non-finite value skips that step (and, for a NaN time, the step after it).
  */
 export function rainBetween(
   times: readonly number[],

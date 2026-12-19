@@ -2,7 +2,7 @@
 
 **Status:** Active checklist, partly done (names re-read on 11 Dec 2026). Steps 1, 4 and 8 are done and step 5 is mostly done (`MONITORING_SECRET_EXPIRY_DATES` is not set). The runner opens and closes the five issues itself, so read their state on GitHub rather than here  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-11
 
 The five daily monitoring issues
 ([#644](https://github.com/barrels-grenada/grenmet/issues/644) sentry,
@@ -115,8 +115,8 @@ first time a job references it. So create both environments and their
 workflow first runs.
 
 - [ ] Create `staging-monitoring` and `production-monitoring` (Settings,
-  Environments, New environment). No required reviewers. Under Deployment
-  branches and tags choose **Selected branches and tags** and add `main` only.
+      Environments, New environment). No required reviewers. Under Deployment
+      branches and tags choose **Selected branches and tags** and add `main` only.
 
 The same from a terminal (repeat with `production-monitoring`):
 
@@ -136,10 +136,10 @@ gh api repos/barrels-grenada/grenmet/environments/production-monitoring/deployme
 ```
 
 - [ ] Confirm workflows from fork pull requests need approval before they run
-  (Settings, Actions, General, "Approval for running fork pull request
-  workflows from contributors"; choose at least "Require approval for
-  first-time contributors", or stricter). This repository is public and its
-  runners sit on the droplets.
+      (Settings, Actions, General, "Approval for running fork pull request
+      workflows from contributors"; choose at least "Require approval for
+      first-time contributors", or stricter). This repository is public and its
+      runners sit on the droplets.
 
 ### Step 2: create the read-only database role (once per droplet)
 
@@ -155,9 +155,9 @@ query in `BEGIN READ ONLY` with a 3 second timeout.
 `infra/docker/<environment>.env`). The eRegister database needs no grant.
 
 - [ ] On each droplet, open `psql` as the database superuser in the app
-  database. If the role already exists from an earlier version of this step
-  (roles are shared by the whole database server), skip `CREATE ROLE` and the
-  two `ALTER ROLE` lines and run only the grants.
+      database. If the role already exists from an earlier version of this step
+      (roles are shared by the whole database server), skip `CREATE ROLE` and the
+      two `ALTER ROLE` lines and run only the grants.
 
 ```bash
 # staging droplet (production: project grenmet, database app_prod)
@@ -176,10 +176,10 @@ GRANT SELECT (status, target, next_retry_at, created_at, refused_by_policy)
   ON public.eregister_send TO grenmet_monitor;
 ```
 
-  Migration `eregsendpolicy20261208` also grants `refused_by_policy` to the role when it exists, so a deploy applies it. If that grant is missing, the audit's send query falls back to counting every failed send (refusals included) instead of reporting the source unavailable.
+Migration `eregsendpolicy20261208` also grants `refused_by_policy` to the role when it exists, so a deploy applies it. If that grant is missing, the audit's send query falls back to counting every failed send (refusals included) instead of reporting the source unavailable.
 
-  `CONNECT` on the app database comes from PostgreSQL's default grant to
-  `PUBLIC`, so there is no `GRANT CONNECT` line.
+`CONNECT` on the app database comes from PostgreSQL's default grant to
+`PUBLIC`, so there is no `GRANT CONNECT` line.
 
 - [ ] Confirm it can count the sends:
 
@@ -188,28 +188,28 @@ docker exec -i "$db" psql -U grenmet_monitor -d app_staging -c "SELECT COUNT(*) 
 ```
 
 - [ ] Confirm three negative checks. Another table in the app database is
-  denied:
+      denied:
 
 ```bash
 docker exec -i "$db" psql -U grenmet_monitor -d app_staging -c "SELECT COUNT(*) FROM public.alembic_version"  # permission denied
 ```
 
-  A column other than the five is denied:
+A column other than the five is denied:
 
 ```bash
 docker exec -i "$db" psql -U grenmet_monitor -d app_staging -c "SELECT last_error FROM public.eregister_send LIMIT 1"  # permission denied
 ```
 
-  And a network (non-socket) login fails. This connects to the container's own
-  network address, not the local socket, without a password:
+And a network (non-socket) login fails. This connects to the container's own
+network address, not the local socket, without a password:
 
 ```bash
 docker exec -i "$db" sh -c 'psql -w -h "$(hostname -i | cut -d" " -f1)" -U grenmet_monitor -d app_staging -c "SELECT 1"'
 # fe_sendauth: no password supplied (or password authentication failed)
 ```
 
-  If any of these commands succeeds instead, stop and tell engineering before
-  going on.
+If any of these commands succeeds instead, stop and tell engineering before
+going on.
 
 To use a different role name, set `MONITORING_DB_ROLE` (step 5).
 
@@ -219,18 +219,18 @@ Production only for now: staging has no backup bucket, so skip this step for
 staging (its backups are "not applicable", see step 5).
 
 - [ ] DigitalOcean control panel, Spaces Object Storage, Access Keys, Create
-  Access Key. Choose **Limited Access**, select only the backup bucket, and give it
-  **Read** permission. Name it `grenmet-monitoring-read-staging` (and
-  `-production`). Copy the key ID and secret straight into the environment
-  secrets in step 5. Never reuse the backup job's write key.
+      Access Key. Choose **Limited Access**, select only the backup bucket, and give it
+      **Read** permission. Name it `grenmet-monitoring-read-staging` (and
+      `-production`). Copy the key ID and secret straight into the environment
+      secrets in step 5. Never reuse the backup job's write key.
 
 ### Step 4: create a read-only Sentry token (done: `MONITORING_SENTRY_TOKEN` exists in both environments)
 
 - [ ] Sentry, Settings, Developer Settings, Custom Integrations, Create New
-  Integration, **Internal Integration**, named `grenmet-monitoring-read`.
-  Permissions: Project **Read**, Issue & Event **Read**, Organization **Read**,
-  everything else No Access. No webhooks, no alert rule actions. Save and copy
-  its token into `MONITORING_SENTRY_TOKEN` (step 5).
+      Integration, **Internal Integration**, named `grenmet-monitoring-read`.
+      Permissions: Project **Read**, Issue & Event **Read**, Organization **Read**,
+      everything else No Access. No webhooks, no alert rule actions. Save and copy
+      its token into `MONITORING_SENTRY_TOKEN` (step 5).
 - [ ] Do not reuse the deploy token `SENTRY_AUTH_TOKEN`; it can write releases.
 
 The collector counts, per project, unresolved issues first seen in the last 24
@@ -244,56 +244,56 @@ unless the table says otherwise. Use `gh variable set <name> --env <environment>
 --body <value>` for variables, and `gh secret set <name> --env <environment>`
 (it prompts for the value, so it stays out of shell history) for secrets.
 
-| Name | Kind | Value |
-| --- | --- | --- |
-| `MONITORING_SENTRY_ORG` | variable | Sentry organisation slug |
-| `MONITORING_SENTRY_PROJECT` | variable | `grenmet-staging` in staging, `grenmet-production` in production |
-| `MONITORING_SENTRY_TOKEN` | secret | Token from step 4 |
-| `MONITORING_SENTRY_URL` | variable, optional | Only if the organisation lives on a regional address such as `https://de.sentry.io`; default `https://sentry.io` |
-| `MONITORING_SPACES_BUCKET` | secret | Backup bucket name |
-| `MONITORING_SPACES_ENDPOINT` | secret | Spaces endpoint, for example `https://<region>.digitaloceanspaces.com` (no bucket, no path) |
-| `MONITORING_SPACES_KEY_ID` | secret | Key ID from step 3 |
-| `MONITORING_SPACES_SECRET_KEY` | secret | Secret from step 3 |
-| `MONITORING_SPACES_REGION` | variable, optional | Spaces region; default `us-east-1`, which Spaces accepts |
-| `MONITORING_BACKUP_KINDS` | variable | **Production: required.** Comma-separated kinds that are genuinely backed up in that environment: any of `core`, `weather`, `objects`, `sutron` (start with `core`). Listing a kind that is not backed up fails the check. **Staging: leave unset** (and skip the four `MONITORING_SPACES_*` secrets there): backups are then "not applicable" on staging and #648 follows production alone. If staging ever gets backups, set the kinds and the Spaces secrets there and it is checked like production. Unset or empty in production is never a skip: #648 stays open |
-| `MONITORING_SECRET_EXPIRY_DATES` | variable | Comma-separated expiry dates of every credential in that environment that expires, each an ISO timestamp with a timezone, for example `2027-01-31T00:00:00Z,2027-03-15T00:00:00Z`. Dates only, never names. Any date within 21 days counts as a failure |
-| `MONITORING_DB_ROLE` | variable, optional | Role from step 2; default `grenmet_monitor` |
-| `MONITORING_DAILY_ENABLED` | variable | `true`, set last (step 8) |
+| Name                             | Kind               | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MONITORING_SENTRY_ORG`          | variable           | Sentry organisation slug                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `MONITORING_SENTRY_PROJECT`      | variable           | `grenmet-staging` in staging, `grenmet-production` in production                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `MONITORING_SENTRY_TOKEN`        | secret             | Token from step 4                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `MONITORING_SENTRY_URL`          | variable, optional | Only if the organisation lives on a regional address such as `https://de.sentry.io`; default `https://sentry.io`                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `MONITORING_SPACES_BUCKET`       | secret             | Backup bucket name                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `MONITORING_SPACES_ENDPOINT`     | secret             | Spaces endpoint, for example `https://<region>.digitaloceanspaces.com` (no bucket, no path)                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `MONITORING_SPACES_KEY_ID`       | secret             | Key ID from step 3                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `MONITORING_SPACES_SECRET_KEY`   | secret             | Secret from step 3                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `MONITORING_SPACES_REGION`       | variable, optional | Spaces region; default `us-east-1`, which Spaces accepts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `MONITORING_BACKUP_KINDS`        | variable           | **Production: required.** Comma-separated kinds that are genuinely backed up in that environment: any of `core`, `weather`, `objects`, `sutron` (start with `core`). Listing a kind that is not backed up fails the check. **Staging: leave unset** (and skip the four `MONITORING_SPACES_*` secrets there): backups are then "not applicable" on staging and #648 follows production alone. If staging ever gets backups, set the kinds and the Spaces secrets there and it is checked like production. Unset or empty in production is never a skip: #648 stays open |
+| `MONITORING_SECRET_EXPIRY_DATES` | variable           | Comma-separated expiry dates of every credential in that environment that expires, each an ISO timestamp with a timezone, for example `2027-01-31T00:00:00Z,2027-03-15T00:00:00Z`. Dates only, never names. Any date within 21 days counts as a failure                                                                                                                                                                                                                                                                                                                |
+| `MONITORING_DB_ROLE`             | variable, optional | Role from step 2; default `grenmet_monitor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `MONITORING_DAILY_ENABLED`       | variable           | `true`, set last (step 8)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ### Step 6: turn on worker telemetry (#646)
 
 - [x] Set variable `TELEMETRY_ENABLED=true` in the existing **deploy**
-  environments `staging` and `production` (read by `deploy.yml`), then deploy.
-  `production` was already set; `staging` was set on 2026-11-28.
-  Read the environment rather than trusting dates in this table, which were
-  stale for two weeks and sent an agent down the wrong path. Ask for a full page
-  or the count: the API returns only the first 10 variables by default, which
-  cuts the list off before `SENTRY_*` and `TELEMETRY_*` and reads as absent.
+      environments `staging` and `production` (read by `deploy.yml`), then deploy.
+      `production` was already set; `staging` was set on 2026-11-28.
+      Read the environment rather than trusting dates in this table, which were
+      stale for two weeks and sent an agent down the wrong path. Ask for a full page
+      or the count: the API returns only the first 10 variables by default, which
+      cuts the list off before `SENTRY_*` and `TELEMETRY_*` and reads as absent.
 
   ```bash
   gh api 'repos/barrels-grenada/grenmet/environments/<env>/variables?per_page=100' \
     --jq '.total_count, [.variables[] | "\(.name)=\(.value)"]'
   ```
 - [ ] Wait one full UTC day. The worker-jobs check reads the previous, fully
-  elapsed UTC day of job counters, and needs every tracked job
-  (`process_cap_jobs`, `ingest_cap_feeds`, `send_notification_emails`,
-  `run_notification_sweeps`, which runs once a day at 10:00 UTC, and
-  `purge_scan_log`, which runs nightly at 03:40 UTC) to have run.
-  The first complete receipt is the morning after the first full day.
+      elapsed UTC day of job counters, and needs every tracked job
+      (`process_cap_jobs`, `ingest_cap_feeds`, `send_notification_emails`,
+      `run_notification_sweeps`, which runs once a day at 10:00 UTC, and
+      `purge_scan_log`, which runs nightly at 03:40 UTC) to have run.
+      The first complete receipt is the morning after the first full day.
 
 ### Step 7: switch the WSL auditor to runner mode
 
 - [ ] If the WSL daily timer is enabled, add `"dailySources": "runner"` to
-  `~/.config/grenmet-factory/audit.json` (mode 0600). The WSL daily run then
-  keeps its health and certificate probes but leaves the seven sources to the
-  runners. Without this it reopens the issues at 05:30 with "needs configuration".
+      `~/.config/grenmet-factory/audit.json` (mode 0600). The WSL daily run then
+      keeps its health and certificate probes but leaves the seven sources to the
+      runners. Without this it reopens the issues at 05:30 with "needs configuration".
 
 ### Step 8: enable (done: `MONITORING_DAILY_ENABLED` is set in both environments)
 
 - [ ] The workflow only runs from `main`, so it starts once this change has been
-  promoted to `main`.
+      promoted to `main`.
 - [ ] Set `MONITORING_DAILY_ENABLED=true` in `staging-monitoring`, and in
-  `production-monitoring` when its inputs are ready.
+      `production-monitoring` when its inputs are ready.
 
 ### Step 9: run it once by hand and confirm the issues close
 
@@ -304,10 +304,10 @@ gh run watch "$(gh run list --workflow monitoring-daily.yml --limit 1 --json dat
 ```
 
 - [ ] In the run's summary, each `collect` job lists all seven sources as
-  complete `yes`. A `no` shows a fixed reason, for example `backup marker
+      complete `yes`. A `no` shows a fixed reason, for example `backup marker
   unavailable` or `Sentry read token unavailable`; fix that input and repeat. The
-  `publish` summary lists every `coverage:daily:*` observation as `pass` and the
-  issues it would close.
+      `publish` summary lists every `coverage:daily:*` observation as `pass` and the
+      issues it would close.
 
 ```bash
 # 2. Publish.
@@ -317,19 +317,19 @@ for n in 644 645 646 647 648; do gh issue view "$n" --json number,state --jq '"\
 ```
 
 - [ ] Any new `codex-audit` issue such as "production eregister-sends needs
-  attention" is a real problem, not a configuration problem; follow its runbook
-  below. From now on the 04:50 UTC schedule keeps the issues current.
+      attention" is a real problem, not a configuration problem; follow its runbook
+      below. From now on the 04:50 UTC schedule keeps the issues current.
 
 ## Per-monitor detail
 
 ### #644 sentry
 
-| Field | Detail |
-| --- | --- |
-| Inputs | `MONITORING_SENTRY_ORG`, `MONITORING_SENTRY_PROJECT`, `MONITORING_SENTRY_TOKEN` (steps 4 and 5). |
-| What is counted | Unresolved issues first seen in the last 24 hours plus unresolved regressed issues seen in the last 24 hours, per environment project. Count only. |
+| Field                         | Detail                                                                                                                                                                                                                                                                                         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inputs                        | `MONITORING_SENTRY_ORG`, `MONITORING_SENTRY_PROJECT`, `MONITORING_SENTRY_TOKEN` (steps 4 and 5).                                                                                                                                                                                               |
+| What is counted               | Unresolved issues first seen in the last 24 hours plus unresolved regressed issues seen in the last 24 hours, per environment project. Count only.                                                                                                                                             |
 | Also needed for the live path | Sentry projects `grenmet-staging` and `grenmet-production`; production secret `SENTRY_DSN_PRODUCTION`; the five alert rules in [analytics and monitoring](analytics-monitoring.md#sentry-releases-crons-and-alert-rules); organisation hardening from [Sentry hardening](sentry-hardening.md). |
-| Alert to owner | Sentry issue and metric alert rules by email; #644 and "\<environment\> sentry needs attention" as GitHub issues. |
+| Alert to owner                | Sentry issue and metric alert rules by email; #644 and "\<environment\> sentry needs attention" as GitHub issues.                                                                                                                                                                              |
 
 ### #645 eregister-sends
 
@@ -337,50 +337,50 @@ The issue covers two sources, `eregister-sends` (email) and `wis2-sends`, both
 read from the `eregister_send` table in the app database (`POSTGRES_DB`:
 `app_staging` or `app_prod`), not the eRegister database.
 
-| Field | Detail |
-| --- | --- |
-| Inputs | The read-only role (step 2); optional `MONITORING_DB_ROLE`. |
+| Field           | Detail                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Inputs          | The read-only role (step 2); optional `MONITORING_DB_ROLE`.                                                                                                                                                                                                                                                                                                                                                                                |
 | What is counted | `failed` sends created in the last 7 days (refusals by design, `refused_by_policy`, are left out; a refusal for a missing configuration still counts, except on staging, where it is a refusal by design (#2788); the query reads only the five granted columns) plus `queued` sends older than 15 minutes, per target and environment. Non-zero is a real delivery problem: follow [WIS2 publishing runbook](wis2-publishing-runbook.md). |
-| Alert to owner | #645 as a GitHub issue. There is no live email alert for a stuck send; eRegister staff see failed sends in the app. |
+| Alert to owner  | #645 as a GitHub issue. There is no live email alert for a stuck send; eRegister staff see failed sends in the app.                                                                                                                                                                                                                                                                                                                        |
 
 ### #646 worker-jobs
 
 The issue covers `worker-jobs` and `notification-sweeps`.
 
-| Field | Detail |
-| --- | --- |
-| Inputs | `TELEMETRY_ENABLED=true` in the deploy environments (step 6). No Redis credential: the runner reads one key, `telemetry:v1:<environment>:jobs:<previous UTC day>`, from the Redis container with a single `HGETALL`. |
+| Field           | Detail                                                                                                                                                                                                                     |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inputs          | `TELEMETRY_ENABLED=true` in the deploy environments (step 6). No Redis credential: the runner reads one key, `telemetry:v1:<environment>:jobs:<previous UTC day>`, from the Redis container with a single `HGETALL`.       |
 | What is counted | Failed runs of the four tracked jobs on the previous full UTC day. The report is complete only when all four recorded an outcome. Counters are best effort (a dropped increment is possible), so a count is a lower bound. |
-| Alert to owner | Better Stack worker heartbeat (1 minute period, 2 minute grace) by email; Sentry cron monitors if `SENTRY_CRONS_ENABLED=true` reaches the worker; #646 as a GitHub issue. |
+| Alert to owner  | Better Stack worker heartbeat (1 minute period, 2 minute grace) by email; Sentry cron monitors if `SENTRY_CRONS_ENABLED=true` reaches the worker; #646 as a GitHub issue.                                                  |
 
 ### #647 secrets
 
-| Field | Detail |
-| --- | --- |
-| Inputs | `MONITORING_SECRET_EXPIRY_DATES` per environment (step 5). |
-| What is counted | How many listed dates fall within 21 days. Add a calendar reminder for rotation so the issue is never the first warning, and update the list after each rotation. |
-| Alert to owner | #647 as a GitHub issue. Better Stack also alerts 14 days before TLS certificate expiry. Rotation procedure for the authenticator key: [privileged MFA](privileged-mfa.md#encryption-key-rotation). |
+| Field           | Detail                                                                                                                                                                                             |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inputs          | `MONITORING_SECRET_EXPIRY_DATES` per environment (step 5).                                                                                                                                         |
+| What is counted | How many listed dates fall within 21 days. Add a calendar reminder for rotation so the issue is never the first warning, and update the list after each rotation.                                  |
+| Alert to owner  | #647 as a GitHub issue. Better Stack also alerts 14 days before TLS certificate expiry. Rotation procedure for the authenticator key: [privileged MFA](privileged-mfa.md#encryption-key-rotation). |
 
 ### #648 backups
 
-| Field | Detail |
-| --- | --- |
-| Inputs | `MONITORING_BACKUP_KINDS` and the four `MONITORING_SPACES_*` secrets in production (steps 3 and 5). Staging needs none of them: with no backup kinds there, staging is "not applicable" and the issue closes on production's result alone. |
-| What is counted | Each kind's `latest-success.json` marker in Spaces, checked by the same rules as `scripts/production/check-backup-age.py` (under 24 hours old, full coverage). A readable but stale or incomplete marker is a failure; an unreadable marker leaves the issue open as "needs configuration". |
-| Production backup workflow inputs | Environment `production-backup` already holds `DO_SPACES_*` and `POSTGRES_USER`. Still unset on 11 Dec 2026: variable `BACKUP_MARKERS_ENABLED`, and variables `WEATHER_BACKUP_ENABLED` and `SUTRON_BACKUP_ENABLED` if those backups are wanted. Variable `CMS_BACKUP_ENABLED` exists. |
-| Maintenance workflow inputs | Production: the three variables and `MAINTENANCE_HEARTBEAT_URL` are set in `production-backup` (8 Dec 2026); production maintenance runs only when dispatched by hand (scheduled runs select staging). `staging-backup` holds nothing, so staging maintenance is off. In general `monitoring-maintenance.yml` (scheduled backup and weekly restore test) is off until variables `MONITORING_MAINTENANCE_ENABLED`, `MONITORING_REVISION` (a full approved commit SHA that matches the installed monitoring revision) and `MONITORING_STORAGE_VERIFIED=true` are set, and the heartbeat secret exists. Production maintenance runs in the `production-backup` environment (`production` accepts only release tags, and this workflow runs only from `main`, #1582): put the three variables there with secret `MAINTENANCE_HEARTBEAT_URL`, the "Production · maintenance" heartbeat. It is separate from the `BACKUP_HEARTBEAT_URL` that `backup-database.yml` pings from the same environment, and the workflow never falls back to it; the `DO_SPACES_*` secrets are already there. Staging maintenance runs in the `staging-backup` environment (no branch rule, because schedules run from `main`, which the `staging` environment refuses): put the variables and the backup-storage secrets (`DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT`, `DO_SPACES_ACCESS_KEY_ID`, `DO_SPACES_SECRET_ACCESS_KEY`, `DO_SPACES_REGION`, `BACKUP_HEARTBEAT_URL`) there. Staging maintenance is off by the owner's decision (#648). The restore check needs 1 GiB of available memory (the throwaway container is capped at 768 MiB with no swap, `--oom-score-adj 1000` so the kernel kills it before a live service, Postgres run with `shared_buffers=64MB` and `maintenance_work_mem=32MB`, plus a 256 MiB margin) and max(5 GiB, 10x the dump size) free disk; a memory refusal reports only `capacity: memory` and writes the needed and available MiB to the server log (#1582). The workflow runs the revision in `MONITORING_REVISION`, which must equal `/opt/grenmet/monitoring-revision`: after a change to `scripts/monitoring` merges, the next production deploy with `MONITORING_DEPLOY_ENABLED=true` installs it, then set `MONITORING_REVISION` in `production-backup` to the deployed full SHA (the file's content) and run the restore manually. |
-| Alert to owner | Better Stack backup heartbeat (24 hour period, 2 hour grace) by email; #648 as a GitHub issue. |
+| Field                             | Detail                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inputs                            | `MONITORING_BACKUP_KINDS` and the four `MONITORING_SPACES_*` secrets in production (steps 3 and 5). Staging needs none of them: with no backup kinds there, staging is "not applicable" and the issue closes on production's result alone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| What is counted                   | Each kind's `latest-success.json` marker in Spaces, checked by the same rules as `scripts/production/check-backup-age.py` (under 24 hours old, full coverage). A readable but stale or incomplete marker is a failure; an unreadable marker leaves the issue open as "needs configuration".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Production backup workflow inputs | Environment `production-backup` already holds `DO_SPACES_*` and `POSTGRES_USER`. Still unset on 11 Dec 2026: variable `BACKUP_MARKERS_ENABLED`, and variables `WEATHER_BACKUP_ENABLED` and `SUTRON_BACKUP_ENABLED` if those backups are wanted. Variable `CMS_BACKUP_ENABLED` exists.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Maintenance workflow inputs       | Production: the three variables and `MAINTENANCE_HEARTBEAT_URL` are set in `production-backup` (8 Dec 2026); production maintenance runs only when dispatched by hand (scheduled runs select staging). `staging-backup` holds nothing, so staging maintenance is off. In general `monitoring-maintenance.yml` (scheduled backup and weekly restore test) is off until variables `MONITORING_MAINTENANCE_ENABLED`, `MONITORING_REVISION` (a full approved commit SHA that matches the installed monitoring revision) and `MONITORING_STORAGE_VERIFIED=true` are set, and the heartbeat secret exists. Production maintenance runs in the `production-backup` environment (`production` accepts only release tags, and this workflow runs only from `main`, #1582): put the three variables there with secret `MAINTENANCE_HEARTBEAT_URL`, the "Production · maintenance" heartbeat. It is separate from the `BACKUP_HEARTBEAT_URL` that `backup-database.yml` pings from the same environment, and the workflow never falls back to it; the `DO_SPACES_*` secrets are already there. Staging maintenance runs in the `staging-backup` environment (no branch rule, because schedules run from `main`, which the `staging` environment refuses): put the variables and the backup-storage secrets (`DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT`, `DO_SPACES_ACCESS_KEY_ID`, `DO_SPACES_SECRET_ACCESS_KEY`, `DO_SPACES_REGION`, `BACKUP_HEARTBEAT_URL`) there. Staging maintenance is off by the owner's decision (#648). The restore check needs 1 GiB of available memory (the throwaway container is capped at 768 MiB with no swap, `--oom-score-adj 1000` so the kernel kills it before a live service, Postgres run with `shared_buffers=64MB` and `maintenance_work_mem=32MB`, plus a 256 MiB margin) and max(5 GiB, 10x the dump size) free disk; a memory refusal reports only `capacity: memory` and writes the needed and available MiB to the server log (#1582). The workflow runs the revision in `MONITORING_REVISION`, which must equal `/opt/grenmet/monitoring-revision`: after a change to `scripts/monitoring` merges, the next production deploy with `MONITORING_DEPLOY_ENABLED=true` installs it, then set `MONITORING_REVISION` in `production-backup` to the deployed full SHA (the file's content) and run the restore manually. |
+| Alert to owner                    | Better Stack backup heartbeat (24 hour period, 2 hour grace) by email; #648 as a GitHub issue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ## Optional: the WSL advisory path
 
 The WSL auditor can still collect these sources itself if the runner path is off.
 It reads three private, local-only files (mode 0600, outside any repository):
 
-| Local input | Purpose |
-| --- | --- |
-| `~/.config/grenmet-factory/audit.json` | Main auditor config. Shape: `scripts/agents/audit-config.example.json`. Needs `operationsConfig` (path of the next file) and, for Sentry, `receipts.sentry`. Leave out `dailySources` for this path. |
-| The operations config file named by `operationsConfig` | Per-environment (`staging`, `production`) read-only `databaseUrl`, `telemetryRedisUrl`, `backupKinds`, and `secrets` expiry dates. |
-| `~/.config/grenmet-factory/audit-operations.conf` | systemd `EnvironmentFile` with the read-only Spaces credentials (`DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`). |
+| Local input                                            | Purpose                                                                                                                                                                                              |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `~/.config/grenmet-factory/audit.json`                 | Main auditor config. Shape: `scripts/agents/audit-config.example.json`. Needs `operationsConfig` (path of the next file) and, for Sentry, `receipts.sentry`. Leave out `dailySources` for this path. |
+| The operations config file named by `operationsConfig` | Per-environment (`staging`, `production`) read-only `databaseUrl`, `telemetryRedisUrl`, `backupKinds`, and `secrets` expiry dates.                                                                   |
+| `~/.config/grenmet-factory/audit-operations.conf`      | systemd `EnvironmentFile` with the read-only Spaces credentials (`DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`).                      |
 
 This path needs network access from the WSL host to both private databases and
 Redis instances, and only runs while the host is awake; that is why the runner
@@ -392,17 +392,17 @@ These are not read by the five audit issues but they are what actually tells the
 owner something is down. Status on 11 Dec 2026 is from `gh secret list` and
 `gh variable list` names only (values never read).
 
-| Environment | Name | Kind | State |
-| --- | --- | --- | --- |
-| production | `BETTERSTACK_API_TOKEN` | secret | present (set 2026-11-09; was missing on 2026-10-30) |
-| production | `PROBE_HEARTBEAT_URL` | secret | present (set 2026-11-14) |
-| production-backup | `BACKUP_HEARTBEAT_URL` | secret | present (set 2026-11-14; read by `backup-database.yml`) |
-| production | `WORKER_HEARTBEAT_URL` | secret | present (set 2026-11-14) |
-| production | `TELEMETRY_ENABLED` | variable | **present, `true`** on `production` and, since 2026-11-28, on `staging` too |
-| production | `MONITORING_DEPLOY_ENABLED` | variable | set to `false` on `production` (2026-12-01), so production deploys skip the monitoring install; not set on `staging`, where the deploy step failed with "sudo: a password is required" on 2026-11-14 ([known gap](analytics-monitoring.md#known-gap-staging-probes-and-the-monitoring-install-2026-11-14)) |
-| production | `SENTRY_CRONS_ENABLED` | variable (reaches the worker) | **present, `true`** on both `production` and `staging`, and `SENTRY_DSN_<ENV>` reaches the worker (`render-env.py` includes `worker`), so every ARQ cron job does send Sentry check-ins |
-| production | `AUTH_TOTP_ENCRYPTION_KEYS`, `AUTH_PRIVILEGED_MFA_MODE` | secret, variable | the secret is present; the variable is not set (11 Dec 2026), so nothing is enforced; see [privileged MFA](privileged-mfa.md) |
-| production | `SENTRY_AUTH_TOKEN`, `SENTRY_DSN_PRODUCTION` | secrets | present |
+| Environment       | Name                                                    | Kind                          | State                                                                                                                                                                                                                                                                                                      |
+| ----------------- | ------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| production        | `BETTERSTACK_API_TOKEN`                                 | secret                        | present (set 2026-11-09; was missing on 2026-10-30)                                                                                                                                                                                                                                                        |
+| production        | `PROBE_HEARTBEAT_URL`                                   | secret                        | present (set 2026-11-14)                                                                                                                                                                                                                                                                                   |
+| production-backup | `BACKUP_HEARTBEAT_URL`                                  | secret                        | present (set 2026-11-14; read by `backup-database.yml`)                                                                                                                                                                                                                                                    |
+| production        | `WORKER_HEARTBEAT_URL`                                  | secret                        | present (set 2026-11-14)                                                                                                                                                                                                                                                                                   |
+| production        | `TELEMETRY_ENABLED`                                     | variable                      | **present, `true`** on `production` and, since 2026-11-28, on `staging` too                                                                                                                                                                                                                                |
+| production        | `MONITORING_DEPLOY_ENABLED`                             | variable                      | set to `false` on `production` (2026-12-01), so production deploys skip the monitoring install; not set on `staging`, where the deploy step failed with "sudo: a password is required" on 2026-11-14 ([known gap](analytics-monitoring.md#known-gap-staging-probes-and-the-monitoring-install-2026-11-14)) |
+| production        | `SENTRY_CRONS_ENABLED`                                  | variable (reaches the worker) | **present, `true`** on both `production` and `staging`, and `SENTRY_DSN_<ENV>` reaches the worker (`render-env.py` includes `worker`), so every ARQ cron job does send Sentry check-ins                                                                                                                    |
+| production        | `AUTH_TOTP_ENCRYPTION_KEYS`, `AUTH_PRIVILEGED_MFA_MODE` | secret, variable              | the secret is present; the variable is not set (11 Dec 2026), so nothing is enforced; see [privileged MFA](privileged-mfa.md)                                                                                                                                                                              |
+| production        | `SENTRY_AUTH_TOKEN`, `SENTRY_DSN_PRODUCTION`            | secrets                       | present                                                                                                                                                                                                                                                                                                    |
 
 The Better Stack production apply is done: ten monitors and three heartbeats are
 running ([analytics and monitoring](analytics-monitoring.md#production-monitoring-as-code-2026-10-20)).

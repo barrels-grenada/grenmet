@@ -4,7 +4,9 @@ Off by default. ``TEST_SHUFFLE_SEED=random`` picks and prints a seed;
 ``TEST_SHUFFLE_SEED=<int>`` replays one (``--shuffle-seed`` does the same). Test
 files are shuffled, then the tests inside each file, so a hidden dependency on
 rows an earlier test left behind shows up as a failure. A failing run is
-reproduced with the printed seed on the same selection of tests.
+reproduced with the printed seed on the same selection of tests. Under xdist the
+controller resolves ``random`` once and hands the number to the workers
+(``tests/conftest.py``), so every worker collects the same order.
 """
 
 import os

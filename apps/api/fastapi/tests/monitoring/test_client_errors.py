@@ -486,6 +486,7 @@ async def test_a_repeated_report_id_is_accepted_but_forwarded_once(
     assert "0a1b2c3d" not in str(sentry.events)
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_a_report_kept_back_is_not_remembered_so_its_retry_is_forwarded(
     async_client: httpx.AsyncClient,
@@ -508,6 +509,7 @@ async def test_a_report_kept_back_is_not_remembered_so_its_retry_is_forwarded(
     assert len(sentry) == 1
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 @pytest.mark.parametrize("bad", ["short", "x" * 65, "has space here", "a/b/c/d/e/f/g"])
 async def test_rejects_a_report_id_outside_its_rule(
@@ -556,6 +558,7 @@ async def test_one_noisy_app_cannot_use_another_apps_reserve(
     assert quiet is True
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_accepts_a_timestamp_slightly_ahead_within_the_clock_skew(
     async_client: httpx.AsyncClient, sentry: _Captured

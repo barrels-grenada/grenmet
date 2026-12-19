@@ -660,7 +660,8 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 class _Shuffler:
-    """Shuffles the selected tests last, after the shard selection (#2602)."""
+    """Shuffles the tests (#2602). Shard selection is by whole file, so it gives the
+    same result whether it runs before or after this hook."""
 
     def __init__(self, seed: int) -> None:
         self.seed = seed
@@ -706,8 +707,18 @@ def pytest_configure(config: pytest.Config) -> None:
     if shard:
         index, total = parse_shard(shard)
         config.pluginmanager.register(_ShardSelector(index, total), "shard-selector")
-    seed = resolve_seed(config.getoption("--shuffle-seed"), env_seed())
+    # An xdist worker re-reads the original command line ("random"), so it takes the
+    # number its controller pinned in the environment instead.
+    is_worker = hasattr(config, "workerinput")
+    seed = resolve_seed(
+        None if is_worker else config.getoption("--shuffle-seed"), env_seed()
+    )
     if seed is not None:
+        # One seed for the controller and every xdist worker: workers read the option
+        # and the environment, so pin the resolved number in both (a worker that
+        # drew its own "random" seed would collect a different order and xdist stops).
+        config.option.shuffle_seed = str(seed)
+        os.environ["TEST_SHUFFLE_SEED"] = str(seed)
         config.pluginmanager.register(_Shuffler(seed), "shuffler")
 
 

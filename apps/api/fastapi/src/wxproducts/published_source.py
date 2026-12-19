@@ -6,6 +6,7 @@ the ``forecasts`` module imports no wxproducts code (see
 """
 
 from collections.abc import AsyncGenerator
+from contextlib import aclosing
 from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,8 +42,9 @@ async def list_current(
 async def weather_session() -> AsyncGenerator[AsyncSession | None]:
     from .dependencies import get_session
 
-    async for session in get_session():
-        yield session
+    async with aclosing(get_session()) as sessions:
+        async for session in sessions:
+            yield session
 
 
 def register() -> None:

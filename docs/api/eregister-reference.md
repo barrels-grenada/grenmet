@@ -1,6 +1,8 @@
 # eRegister reference
 
-Owner: GMS (data). Barrels maintains the code.
+**Status:** Active reference  
+**Owner:** GMS (data); Barrels maintains the code  
+**Last updated:** 2026-12-19
 
 How each eRegister feature works, moved out of `apps/api/fastapi/src/eregister/AGENTS.md`
 so agents load it only when they work on that feature. The AGENTS.md file keeps the

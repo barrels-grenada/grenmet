@@ -11,7 +11,7 @@ switched off) the answer is an empty list and there is no session.
 """
 
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from contextlib import AbstractAsyncContextManager, aclosing, asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Annotated
@@ -96,8 +96,9 @@ async def weather_session() -> AsyncGenerator[AsyncSession | None]:
     if _session is None:
         yield None
         return
-    async for session in _session():
-        yield session
+    async with aclosing(_session()) as sessions:
+        async for session in sessions:
+            yield session
 
 
 def open_session() -> AbstractAsyncContextManager[AsyncSession | None]:

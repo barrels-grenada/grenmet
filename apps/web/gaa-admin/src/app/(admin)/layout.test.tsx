@@ -19,8 +19,8 @@ vi.mock("@/lib/server-session", () => ({
 vi.mock("@/lib/auth-config", () => ({
   getAuthConfig: () => ({ authAppUrl: "https://auth.example.com" }),
 }));
-vi.mock("@/components/layout/app-shell", () => ({
-  AppShell: ({ children }: { children: React.ReactNode }) => (
+vi.mock("@/components/layout/gms-admin-shell", () => ({
+  GmsAdminShell: ({ children }: { children: React.ReactNode }) => (
     <div>{children}</div>
   ),
 }));

@@ -1,4 +1,4 @@
-"""Who may read issued products in GMS Pro.
+"""Who may read products in GMS Pro.
 
 Same rule as the models-guidance routes (ADR-0077 forbids importing that product
 from here, so the rule is restated on platform modules): a member of an

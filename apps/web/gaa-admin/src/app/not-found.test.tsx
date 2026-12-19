@@ -10,3 +10,12 @@ it("offers a real link home, not a button", () => {
   expect(home.getAttribute("data-slot")).toBe("button");
   expect(screen.queryByRole("button", { name: "Go back home" })).toBeNull();
 });
+
+it("has a main landmark and a skip link that targets it", () => {
+  render(<NotFound />);
+  const main = screen.getByRole("main");
+  expect(main.id).toBe("main-content");
+  expect(
+    screen.getByRole("link", { name: "Skip to content" }).getAttribute("href")
+  ).toBe("#main-content");
+});

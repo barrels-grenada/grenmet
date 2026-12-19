@@ -11,6 +11,7 @@ from sqlalchemy import update
 
 from src import climate_labels as climate
 from src.climate_bulletins.context import climate_bulletin_context
+from src.climate_bulletins.rules import previous_month
 from src.main import app
 from src.wxproducts import forecast_pdf, pdf, service, validation
 from src.wxproducts.dependencies import ProductAuthor, get_author
@@ -549,7 +550,7 @@ def _issued_recently(**changes):
     return (
         bulletin(
             issuedAt=now.strftime("%Y-%m-%dT%H:%M"),
-            month=validation.previous_month(now.date()),
+            month=previous_month(now.date()),
             **TEXT_LAYOUT,
         )
         | changes
@@ -616,3 +617,30 @@ def test_climate_kind_is_unsupported_when_no_module_draws_it(monkeypatch):
     monkeypatch.setattr(sheet_renderers, "_renderers", {})
     with pytest.raises(UnsupportedSheetKind):
         forecast_pdf.render_document("climate-bulletin", {}, status="", revision="r1")
+
+
+def test_climate_rules_are_installed_by_the_module_manifest():
+    from src import product_rules
+
+    found = product_rules.rules("climate-bulletin")
+    assert found is not None
+    assert found.prose_may_say_example is True
+    with pytest.raises(ValueError, match="already has rules"):
+        product_rules.register(
+            "climate-bulletin",
+            product_rules.KindRules(normalize=dict, errors=_no_errors),
+        )
+
+
+def test_climate_kind_is_refused_when_no_module_holds_its_rules(monkeypatch):
+    from src import product_rules
+
+    monkeypatch.setattr(product_rules, "_rules", {})
+    values = validation.normalize("climate-bulletin", {"issuedAt": "2026-11-15T10:00"})
+    assert "month" not in values
+    errors = validation.validate(body("climate-bulletin", action="draft"), now=NOW)
+    assert errors == ["This product kind is not available"]
+
+
+def _no_errors(_values, **_rest):
+    return []

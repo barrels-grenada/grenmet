@@ -9,9 +9,10 @@ PUBLISHER = "incidents"
 OPENED = f"{PUBLISHER}.incident_opened"
 CLOSED = f"{PUBLISHER}.incident_closed"
 REOPENED = f"{PUBLISHER}.incident_reopened"
+CHECKLIST_UPDATED = f"{PUBLISHER}.checklist_updated"
 EVENTS = tuple(
     EventDef(name, "src.incidents.events:IncidentEvent")
-    for name in (OPENED, CLOSED, REOPENED)
+    for name in (OPENED, CLOSED, REOPENED, CHECKLIST_UPDATED)
 )
 
 DOMAIN = Domain(

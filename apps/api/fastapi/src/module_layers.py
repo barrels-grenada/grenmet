@@ -46,6 +46,7 @@ PLATFORM_MODULES: frozenset[str] = frozenset(
         "feature_flags",
         "feedback",
         "flights",
+        "hazard_library",
         "iwxxm",
         "monitoring",
         "notifications",

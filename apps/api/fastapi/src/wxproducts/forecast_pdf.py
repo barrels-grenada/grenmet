@@ -8,16 +8,20 @@ WeasyPrint; this module prepares the data and the design tokens.
 
 import logging
 import re
-from datetime import date, datetime
+from collections.abc import Callable
+from datetime import date
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+from jinja2 import BaseLoader, Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
-from src import climate_labels as climate
+from src import sheet_renderers
 from src.nhc.schemas import ProductGuidance
+from src.sheet_format import local as _local
+from src.sheet_format import span_text as _span_text
+from src.sheet_format import when as _when
 from src.utils.risk_matrix import IMPACTS, LIKELIHOODS, WMO_MATRIX
 
 from . import advisories, units
@@ -25,10 +29,8 @@ from .exceptions import UnsupportedSheetKind
 from .presentation import conditions as _conditions
 from .presentation import weather_text
 from .validation import (
-    CLIMATE_SECTORS,
     FIELDS,
     GRENADA,
-    LEGACY_CLIMATE_FIELDS,
     LEGACY_MARINE_FIELDS,
     MARINE_FORECAST_AREA,
     SUPERSEDED,
@@ -127,27 +129,6 @@ def _icon_svg(name: str) -> str:
     return (ASSETS / "icons" / f"{name}.svg").read_text()
 
 
-def _local(value: str) -> datetime | None:
-    try:
-        return datetime.fromisoformat(value) if value else None
-    except ValueError:
-        return None
-
-
-def _when(value: str, *, with_date: bool = True) -> str:
-    parsed = _local(value)
-    if parsed is None:
-        return value or "—"
-    return parsed.strftime("%H:%M, %a %-d %b %Y" if with_date else "%H:%M")
-
-
-def _span_text(start: str, end: str) -> str:
-    a, b = _local(start), _local(end)
-    if not (a and b):
-        return "—"
-    return f"{a:%H:%M %a %-d %b} to {b:%H:%M %a %-d %b}"
-
-
 def _advisory_valid(item: dict[str, str]) -> str:
     def fmt(value: str) -> str:
         parsed = _local(value.replace("Z", "+00:00")) if value else None
@@ -198,10 +179,21 @@ def tone_for(colour: str | None) -> str:
     return {"orange": "amber"}.get(colour or "", colour or "grey")
 
 
+class _SheetLoader(BaseLoader):
+    """wxproducts' templates, then those of every module that registered a sheet."""
+
+    def get_source(
+        self, environment: Environment, template: str
+    ) -> tuple[str, str | None, Callable[[], bool] | None]:
+        return FileSystemLoader(
+            [TEMPLATES, *sheet_renderers.template_dirs()]
+        ).get_source(environment, template)
+
+
 @cache
 def _environment() -> Environment:
     env = Environment(
-        loader=FileSystemLoader(TEMPLATES),
+        loader=_SheetLoader(),
         autoescape=select_autoescape(["html", "j2"]),
         trim_blocks=True,
         lstrip_blocks=True,
@@ -441,152 +433,6 @@ def marine_forecast_context(
     }
 
 
-CLIMATE_VERIFICATION = (
-    ("verifyRainfall", "Rainfall (mm)"),
-    ("verifyWetDays", "Wet days"),
-    ("verifyWetSpell", "7-day wet spell"),
-    ("verifyTmax", "Tmax (°C)"),
-    ("verifyTmin", "Tmin (°C)"),
-)
-
-
-def _issue_date(values: dict[str, str]) -> date | None:
-    try:
-        return date.fromisoformat(values.get("issuedAt", "")[:10])
-    except ValueError:
-        return None
-
-
-def _text(values: dict[str, str], key: str) -> str:
-    return values.get(key, "").strip()
-
-
-def climate_bulletin_context(
-    values: dict[str, str], *, status: str, revision: str
-) -> dict[str, Any]:
-    """Grenada National Climate Bulletin: two pages from the owner's examples.
-
-    Period labels come from the month reviewed and the issue date
-    (`src/climate_labels.py`); the intro, disclaimer and closing statement are fixed
-    template text. Optional parts (temperature table, sector table, general
-    implications, trivia) print only when filled in. The precipitation and mean
-    temperature maps are not stored yet, so the sheet marks where they go.
-    """
-    month = _text(values, "month")
-    issued = _issue_date(values)
-    code, season_label = climate.season(issued) if issued else ("", "")
-    v = {key: _text(values, key) for key in values}
-
-    def pair(key: str, unit: str = "", *, up_to: bool = False) -> str:
-        return climate.range_text(
-            v.get(f"{key}Min", ""), v.get(f"{key}Max", ""), unit, up_to_when_zero=up_to
-        )
-
-    rows = [
-        ("Wet days", "wetDays", "Usually there are", False),
-        ("7-day wet spells (20% wettest)", "wetSpells", "Historically", False),
-        (
-            "Extreme 3-day wet spells (1% wettest)",
-            "extremeSpells",
-            "Historically",
-            True,
-        ),
-    ]
-    spells = [
-        {
-            "title": title,
-            "outlook": v.get(f"{key}Outlook", ""),
-            "range_label": label,
-            "range": pair(key, up_to=up_to),
-            "implication": v.get(f"{key}Implication", ""),
-        }
-        for title, key, label, up_to in rows
-    ]
-    temperature_table = bool(v.get("heatStress") or v.get("extremeHeat"))
-    day_range = pair("tempMaxRange", "°C")
-    night_range = pair("tempMinRange", "°C")
-    return {
-        "title": "Grenada National Climate Bulletin",
-        "subtitle": " / ".join(
-            part
-            for part in (
-                f"Vol {v['volume']}" if v.get("volume") else "",
-                f"Issue {v['issue']}" if v.get("issue") else "",
-            )
-            if part
-        ),
-        "issue_month": f"{issued:%B %Y}" if issued else "",
-        "issued": _when(values.get("issuedAt", "")),
-        "valid": _span_text(values.get("validFrom", ""), values.get("validTo", "")),
-        "status": "" if status == "PUBLISHED ISSUE" else status,
-        "revision": revision,
-        "monitoring_label": climate.window_label(month, 1),
-        "season_code": code,
-        "season_year": climate.season_year(issued) if issued else "",
-        "season_label": season_label,
-        "contacts": [
-            line.strip()
-            for line in values.get("contacts", "").splitlines()
-            if line.strip()
-        ],
-        "enso": v.get("enso", ""),
-        "sst": v.get("sst", ""),
-        "spi": [
-            {
-                "period": climate.window_label(month, months),
-                "category": v.get(key) or "—",
-            }
-            for months, key in climate.SPI_WINDOWS
-        ],
-        "pet": v.get("pet", ""),
-        "pet_ratio": v.get("petRatio", ""),
-        "precip_outlook": v.get("precipOutlook", ""),
-        "precip_range": pair("precipRange", "mm"),
-        "spells": spells,
-        "temp_mean": v.get("tempMeanOutlook", ""),
-        "temperature_table": temperature_table,
-        "temperature_rows": [
-            ("Daytime temperatures", v.get("tempMaxOutlook", ""), day_range),
-            ("Night-time temperatures", v.get("tempMinOutlook", ""), night_range),
-            *(
-                (label, text, "")
-                for label, text in (
-                    ("Potential heat stress", v.get("heatStress", "")),
-                    ("Extreme heat", v.get("extremeHeat", "")),
-                )
-                if text
-            ),
-        ],
-        "temp_max": v.get("tempMaxOutlook", ""),
-        "temp_max_range": day_range,
-        "temp_min": v.get("tempMinOutlook", ""),
-        "temp_min_range": night_range,
-        "drought": v.get("droughtOutlook", ""),
-        "sectors": [(label, v[key]) for key, label in CLIMATE_SECTORS if v.get(key)],
-        "general": v.get("generalImplications", ""),
-        "verification_label": climate.verification_label(month),
-        "verification": [
-            {
-                "label": label,
-                "outlook": v.get(f"{key}Outlook", ""),
-                "range": pair(f"{key}Range"),
-                "observed": v.get(f"{key}Observed", "") or "—",
-            }
-            for key, label in CLIMATE_VERIFICATION
-        ],
-        "trivia_answer": v.get("triviaAnswer", ""),
-        "trivia_question": v.get("triviaQuestion", ""),
-        "legacy": [
-            (label, v[key]) for key, label in LEGACY_CLIMATE_FIELDS if v.get(key)
-        ],
-        "area": v.get("area", ""),
-        "forecaster": v.get("forecaster", ""),
-        "product_code": "GMS-CLB",
-        "next_update": "15th of next month",
-        "contact": CONTACT,
-    }
-
-
 def render_forecast_document(
     kind: str, values: dict[str, str], *, status: str, revision: str
 ) -> Document:
@@ -784,11 +630,14 @@ def render_document(
             "marine.html.j2",
             marine_forecast_context(values, status=status, revision=revision),
         )
+    elif sheet := sheet_renderers.renderer(kind):
+        # A sheet another module draws (climate_bulletins, #3001); without it the
+        # kind is unsupported, like any kind outside SHEET_KINDS.
+        template = sheet.template
+        context = sheet.context(values, status=status, revision=revision)
+        context["contact"] = CONTACT
     elif kind == "climate-bulletin":
-        template, context = (
-            "climate.html.j2",
-            climate_bulletin_context(values, status=status, revision=revision),
-        )
+        raise UnsupportedSheetKind(kind)
     elif kind == "outlook":
         template, context = (
             "outlook.html.j2",

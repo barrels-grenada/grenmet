@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import {
-  decide,
-  nightConclusion,
-  previousConclusions,
-  runsPath,
-  SWEEP_STEP_NAME,
-} from "./contract-alert.mjs";
+import { decide, previousConclusions, runsPath } from "./contract-alert.mjs";
 
 const PRODUCTION_JOB_NAME = /\n {2}production:\n {4}name: (.+)\n/u;
 const ALERT_JOB_NAME = /JOB_NAME: (.+)\n/u;
@@ -118,69 +112,5 @@ test("the workflow names the production job exactly as the alert looks it up", (
     alertName?.trim(),
     job.trim(),
     "JOB_NAME must equal the production job name, or the streak silently breaks"
-  );
-});
-
-test("a passed sweep with a failed reporting step counts as a pass", () => {
-  const job = {
-    name: "prod",
-    conclusion: "failure",
-    steps: [
-      { name: SWEEP_STEP_NAME, conclusion: "success" },
-      { name: "Report the result", conclusion: "failure" },
-    ],
-  };
-  assert.equal(nightConclusion(job), "success");
-});
-
-test("a failed sweep step counts as a fail", () => {
-  const job = {
-    name: "prod",
-    conclusion: "failure",
-    steps: [{ name: SWEEP_STEP_NAME, conclusion: "failure" }],
-  };
-  assert.equal(nightConclusion(job), "failure");
-});
-
-test("a missing sweep step falls back to the job conclusion", () => {
-  assert.equal(
-    nightConclusion({ name: "prod", conclusion: "failure", steps: [] }),
-    "failure"
-  );
-  assert.equal(
-    nightConclusion({ name: "prod", conclusion: "success" }),
-    "success"
-  );
-});
-
-test("previousConclusions reads the sweep step of each earlier run", () => {
-  const jobsByRun = {
-    1: [
-      {
-        name: "prod",
-        conclusion: "failure",
-        steps: [{ name: SWEEP_STEP_NAME, conclusion: "success" }],
-      },
-    ],
-  };
-  assert.deepEqual(
-    previousConclusions({
-      runs: [{ id: 1 }],
-      jobsByRun,
-      jobName: "prod",
-      currentRunId: 2,
-    }),
-    ["success"]
-  );
-});
-
-test("the workflow has a step named as the alert reads it", () => {
-  const workflow = readFileSync(
-    new URL("../../.github/workflows/live-contract.yml", import.meta.url),
-    "utf8"
-  );
-  assert.ok(
-    workflow.includes(`- name: ${SWEEP_STEP_NAME}\n`),
-    "SWEEP_STEP_NAME must match a step in live-contract.yml"
   );
 });

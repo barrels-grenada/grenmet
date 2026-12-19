@@ -13,9 +13,6 @@ import { fileURLToPath } from "node:url";
 
 export const DEFAULT_THRESHOLD = 2;
 
-/** Name of the sweep step in live-contract.yml; a guard test checks it exists there. */
-export const SWEEP_STEP_NAME = "Run the production sweep";
-
 /**
  * @param {object} input
  * @param {boolean} input.failed this run's sweep failed
@@ -45,31 +42,21 @@ export function decide({
   return { action: streak >= threshold ? "open" : "hold", streak };
 }
 
-/**
- * A night's result: the sweep step's own conclusion, so a passed sweep followed
- * by a failed reporting call still counts as a pass. Falls back to the job
- * conclusion when the step is missing or has no conclusion.
- */
-export function nightConclusion(job, sweepStepName = SWEEP_STEP_NAME) {
-  const step = (job.steps ?? []).find((s) => s.name === sweepStepName);
-  return step?.conclusion || job.conclusion;
-}
-
 /** Conclusions of the named job in earlier completed runs of this workflow, newest first. */
 export function previousConclusions({
   runs,
   jobsByRun,
   jobName,
   currentRunId,
-  sweepStepName = SWEEP_STEP_NAME,
 }) {
   return runs
     .filter((run) => Number(run.id) < Number(currentRunId))
     .sort((a, b) => Number(b.id) - Number(a.id))
-    .map((run) => {
-      const job = (jobsByRun[run.id] ?? []).find((j) => j.name === jobName);
-      return job ? nightConclusion(job, sweepStepName) : undefined;
-    })
+    .map(
+      (run) =>
+        (jobsByRun[run.id] ?? []).find((job) => job.name === jobName)
+          ?.conclusion
+    )
     .filter(Boolean);
 }
 

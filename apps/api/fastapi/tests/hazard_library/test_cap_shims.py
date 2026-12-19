@@ -14,6 +14,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateIndex, CreateTable
 
 from src.hazard_library.models import CapHazardProfile
+from src.module_layers import PRODUCT_MODULES
 from src.orm import Base
 
 SRC = Path(__file__).resolve().parents[2] / "src"
@@ -124,9 +125,9 @@ def test_escalation_reads_the_library_not_ibf_suggest() -> None:
 
 def test_the_library_imports_no_product_module() -> None:
     for path in sorted((SRC / "hazard_library").glob("*.py")):
-        modules = {
+        imported = {
             name.split(".")[1]
             for name in _imported_modules(path)
-            if name.startswith("src.") and name.count(".") >= 1
+            if name.startswith("src.")
         }
-        assert "cap" not in modules, path.name
+        assert not imported & PRODUCT_MODULES, path.name

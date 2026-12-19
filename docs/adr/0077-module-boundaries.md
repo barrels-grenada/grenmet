@@ -130,9 +130,28 @@ table `cap.hazard_profile`, no migration), the GMS product and colour rules
 `cap.models`, `cap.levels` and `cap.ibf_suggest` re-export the moved names as the
 same objects, so callers and OpenAPI component names do not change, and
 `cap/escalation.py` reads the library through `hazard_library.matrix` instead of
-`ibf_suggest`. The CAP-parameter half of `levels.py` stays in `cap`. This is
-slice 0: the IBF and hazard profile routes move in later slices. No allowlist
+`ibf_suggest`. The CAP-parameter half of `levels.py` stays in `cap`. No allowlist
 entry was added.
+
+This is slice 0, a transitional stage, and it carries two stated exceptions to
+this ADR:
+
+- **`cap` still uses the library's table.** `cap/profiles.py` reads and writes
+  `CapHazardProfile` rows and `cap/transitions.py` holds the profile state
+  machine (`PROFILE_TRANSITIONS`), although modules do not use another module's
+  tables. It is acceptable for now because the code and the table were one module
+  until this change, nothing else writes the table, and moving the writers in the
+  same change would have moved routes and permission keys too. Slice 2 of #3002
+  ends it: `profiles.py`, `profile_router.py` and `PROFILE_TRANSITIONS` move into
+  `hazard_library`, and `cap` keeps only `create_draft`.
+- **Only `cap` imports the library today.** The rule above is "product unless
+  several unrelated products need it". The library is platform now because a
+  product package would make the `cap` shims product-to-product imports, which
+  the ratchet refuses. Slice 1 of #3002 ends it: the library gets a manifest and
+  mounts the IBF routes, which both the CAP desk and the wxproducts desk call.
+
+Slice 3 deletes the shims. If slices 1 and 2 are dropped, this amendment is
+revisited, not left standing.
 
 ## Consequences
 

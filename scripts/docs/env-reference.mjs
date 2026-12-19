@@ -497,6 +497,29 @@ function defaultCell(readers) {
     .join("; ");
 }
 
+const HEADER = ["Name", "Read by", "Secret", "Required", "Default"];
+
+// Pad every column to its widest cell, as Biome's Markdown formatter does, so
+// the rendered file is already formatted and `biome check` passes on it.
+function table(rows) {
+  const width = (text) => [...text].length;
+  const widths = HEADER.map((_, column) =>
+    Math.max(
+      3,
+      ...[HEADER, ...rows].map((cellsOfRow) => width(cellsOfRow[column]))
+    )
+  );
+  const line = (cellsOfRow) =>
+    `| ${cellsOfRow
+      .map((cell, column) => cell + " ".repeat(widths[column] - width(cell)))
+      .join(" | ")} |`;
+  return [
+    line(HEADER),
+    `| ${widths.map((columnWidth) => "-".repeat(columnWidth)).join(" | ")} |`,
+    ...rows.map(line),
+  ];
+}
+
 /** The whole docs/env-reference.md text. */
 export function renderEnvReference(environment) {
   const byName = new Map();
@@ -535,16 +558,19 @@ export function renderEnvReference(environment) {
     "",
     `${names.length} variables.`,
     "",
-    "| Name | Read by | Secret | Required | Default |",
-    "| --- | --- | --- | --- | --- |",
   ];
-  for (const name of names) {
+  const rows = names.map((name) => {
     const readers = byName.get(name);
     const secret = readers.some((row) => row.secret) ? "yes" : "no";
-    lines.push(
-      `| \`${name}\` | ${readersCell(readers)} | ${secret} | ${requiredCell(name, readers, environment)} | ${defaultCell(readers)} |`
-    );
-  }
+    return [
+      `\`${name}\``,
+      readersCell(readers),
+      secret,
+      requiredCell(name, readers, environment),
+      defaultCell(readers),
+    ];
+  });
+  lines.push(...table(rows));
   return `${lines.join("\n")}\n`;
 }
 

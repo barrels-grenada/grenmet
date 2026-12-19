@@ -130,8 +130,9 @@ def stage_setup_entry(
 ) -> None:
     """Add one administrator setup change to the caller's transaction (#3243).
 
-    Replaces the ``baseline_audit`` row: entity ``setup`` (id: the person the change
-    is about, else ``global``), record type the action, one ``details`` change.
+    Entity ``setup`` (id: the person the change is about, else ``global``), record
+    type the action, one ``details`` change. It replaced the ``baseline_audit`` table,
+    whose rows migration ``auditretiresetupaudit20261230`` copied here (#3916).
     The details are stored sensitive, so only readers with ``audit.view_sensitive``
     see them. ``organisation_id`` is the organisation the change belongs to (the
     global log filters on it); leave it None for a change that spans organisations."""

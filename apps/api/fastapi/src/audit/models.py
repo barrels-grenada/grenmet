@@ -44,24 +44,3 @@ class AuditEntry(Base):
     actor_app: Mapped[str | None] = mapped_column(String(40), nullable=True)
     changes: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
-
-
-class SetupAudit(Base):
-    """One administrator change to staff, access or HR setup (who, whom, what).
-
-    Read-only since #3243: new setup changes go to ``audit_entry`` (entity
-    ``setup``) through ``audit.service.stage_setup_entry``. Existing rows stay
-    here until a reader needs them and the owner approves retiring the table. The
-    table keeps its first name, ``baseline_audit`` (#2873).
-    """
-
-    __tablename__ = "baseline_audit"
-
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    actor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
-    subject_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id"), nullable=True
-    )
-    action: Mapped[str] = mapped_column(String(100))
-    details: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
-    created_at: Mapped[datetime] = mapped_column(default=utc_now)

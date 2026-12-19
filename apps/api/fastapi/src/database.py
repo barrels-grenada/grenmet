@@ -12,7 +12,7 @@ from src import setup_steps as _setup_steps  # baseline_step table
 
 # Import all models so their SQLAlchemy tables are registered before startup.
 from src.audit import listener as _audit_listener  # flush hook
-from src.audit.models import AuditEntry, SetupAudit
+from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.auth.modern_models import AuthChallenge, ExternalIdentity
 from src.baseline.models import ApprovalPolicy

@@ -175,3 +175,21 @@ async def test_missing_columns_and_non_admins_are_rejected(
             _request("employee_number,leave_type,balance\nX,VACATION,1\n", apply=False),
         )
     assert denied.value.status_code == 403
+
+
+async def test_row_with_more_columns_than_the_header_is_a_row_error(
+    db_async: AsyncSession,
+) -> None:
+    admin = await make_user(db_async, superuser=True)
+    number = f"BI-{random_lower_string()[:6]}"
+    await _employee(db_async, number)
+    result = await import_opening_balances(
+        db_async,
+        admin,
+        _request(
+            f"employee_number,leave_type,balance\n{number},VACATION,5,stray,cells\n",
+            apply=True,
+        ),
+    )
+    assert (result.applied, result.valid, result.invalid) == (False, 0, 1)
+    assert result.rows[0].message == "Row has more columns than the header"

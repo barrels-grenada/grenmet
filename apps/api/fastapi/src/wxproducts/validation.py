@@ -3,13 +3,18 @@
 import json
 import math
 import re
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
 from pydantic import TypeAdapter
 
+from src import product_rules
 from src.models import BaseModel
+from src.product_values import exceeds
+from src.product_values import local_time as local_time
+from src.product_values import number as number
+from src.product_values import optional_number as optional_number
 from src.sectors import unknown_sectors
 from src.utils.timezones import GRENADA as GRENADA
 
@@ -39,20 +44,11 @@ DAILY_ISSUE_HOURS = {**ISSUE_HOURS, "marine-forecast": MARINE_ISSUE_HOUR}
 # issue time, so a future issue time may be published.
 SCHEDULED_KINDS = {*ISSUE_HOURS, "marine-forecast"}
 LEGACY_MARINE_FIELDS = ("smallCraft", "smallCraftNotes")
-# Fields of the first climate sheet (before the owner's bulletin examples).
-# Older revisions keep them: writes drop them, the PDF prints them under
-# "Earlier format". One source for both.
-LEGACY_CLIMATE_FIELDS = (
-    ("summary", "Summary of the month"),
-    ("rainfallComment", "Rainfall"),
-    ("temperatureComment", "Temperature"),
-    ("notableEvents", "Notable events"),
-    ("outlook", "Outlook for the coming months"),
-)
 MARINE_FORECAST_AREA = "Waters of Grenada, Carriacou and Petite Martinique"
 MARINE_FORECAST_VALIDITY = "05:00 today to 05:00 tomorrow"
-CLIMATE_ISSUE_DAY = 15
-MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+# Kinds whose rules a product module installs (src/product_rules.py); without it
+# the kind is refused, never saved unchecked.
+MODULE_KINDS = frozenset({"climate-bulletin"})
 
 
 class FieldRule(BaseModel):
@@ -77,12 +73,6 @@ MARINE_KINDS = frozenset({"marine", "marine-forecast"})
 SUPERSEDED = "superseded by the next issue"
 
 
-def local_time(value: str) -> datetime:
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", value):
-        raise ValueError("Invalid local time")
-    return datetime.fromisoformat(value).replace(tzinfo=GRENADA)
-
-
 def timestamp(value: str) -> float:
     try:
         return local_time(value).timestamp()
@@ -90,32 +80,8 @@ def timestamp(value: str) -> float:
         return math.nan
 
 
-def number(value: str) -> float:
-    try:
-        cleaned = value.strip()
-        if not cleaned:
-            return 0
-        if re.fullmatch(r"0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+", cleaned):
-            return float(int(cleaned, 0))
-        if not re.fullmatch(
-            r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", cleaned
-        ):
-            return math.nan
-        return float(cleaned)
-    except ValueError, OverflowError:
-        return math.nan
-
-
 FORECAST_AREA = "Grenada, Carriacou and Petite Martinique"
 TIME_OF_DAY = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
-
-
-def optional_number(values: dict[str, str], key: str) -> float | None:
-    raw = values.get(key, "").strip()
-    if not raw:
-        return None
-    parsed = number(raw)
-    return parsed if math.isfinite(parsed) else None
 
 
 def parameter_key(prefix: str, name: str) -> str:
@@ -238,12 +204,9 @@ def normalize(
         if advisories is not None:
             result["advisories"] = advisories
         return _marine_schedule(result)
-    if kind == "climate-bulletin":
-        # First-version text fields: stored revisions keep them (and still
-        # render), but the desk posts stored values back, so writes drop them.
-        for key, _label in LEGACY_CLIMATE_FIELDS:
-            result.pop(key, None)
-        return _climate_schedule(result)
+    if kind in MODULE_KINDS:
+        hook = product_rules.rules(kind)
+        return hook.normalize(result) if hook else result
     if kind not in ISSUE_HOURS:
         return result
     result["area"] = FORECAST_AREA
@@ -335,36 +298,6 @@ def _marine_schedule(result: dict[str, str]) -> dict[str, str]:
     return result
 
 
-def previous_month(day: date) -> str:
-    first = day.replace(day=1) - timedelta(days=1)
-    return first.strftime("%Y-%m")
-
-
-def next_climate_issue(day: date) -> date:
-    """The 15th after ``day`` (the following month's 15th from the 15th on)."""
-    if day.day < CLIMATE_ISSUE_DAY:
-        return day.replace(day=CLIMATE_ISSUE_DAY)
-    following = (day.replace(day=28) + timedelta(days=4)).replace(day=1)
-    return following.replace(day=CLIMATE_ISSUE_DAY)
-
-
-def _climate_schedule(result: dict[str, str]) -> dict[str, str]:
-    """Climate Bulletin: reviews the month before issue, valid until the next 15th."""
-    try:
-        issued = local_time(result.get("issuedAt", ""))
-    except ValueError, OverflowError:
-        return result
-    if not MONTH.fullmatch(result.get("month", "").strip()):
-        result["month"] = previous_month(issued.date())
-    end = next_climate_issue(issued.date() + timedelta(days=1))
-    result.update(
-        validFrom=issued.strftime("%Y-%m-%dT%H:%M"),
-        validTo=f"{end.isoformat()}T23:59",
-        validity="Until the next monthly bulletin",
-    )
-    return result
-
-
 RANGES = {
     "windSpeedMin": (0, 200),
     "windSpeedMax": (0, 200),
@@ -394,12 +327,6 @@ RANGE_LABELS = {
 }
 
 
-def _exceeds(pair: list[float | None]) -> bool:
-    """True when both ends of a from/to pair are set and from is above to."""
-    low, high = pair
-    return low is not None and high is not None and low > high
-
-
 def parameter_errors(values: dict[str, str]) -> list[str]:
     """Physical plausibility and ordering of structured forecast parameters."""
     errors = []
@@ -409,17 +336,17 @@ def parameter_errors(values: dict[str, str]) -> list[str]:
             label = RANGE_LABELS.get(key, key)
             errors.append(f"{label}: must be between {low} and {high}")
     speeds = [optional_number(values, k) for k in ("windSpeedMin", "windSpeedMax")]
-    if _exceeds(speeds):
+    if exceeds(speeds):
         errors.append("Wind: 'speed from' exceeds 'speed to'")
     gust = optional_number(values, "windGust")
     fastest = max((s for s in speeds if s is not None), default=None)
     if gust is not None and fastest is not None and gust < fastest:
         errors.append("Wind: gusts must be at least the highest sustained speed")
     waves = [optional_number(values, k) for k in ("waveHeightMin", "waveHeightMax")]
-    if _exceeds(waves):
+    if exceeds(waves):
         errors.append("Marine: 'wave height from' exceeds 'wave height to'")
     seen = [optional_number(values, k) for k in ("visibilityMin", "visibilityMax")]
-    if _exceeds(seen):
+    if exceeds(seen):
         errors.append("Visibility: 'from' exceeds 'to'")
     states = list(units.SEA_STATES)
     start, end = values.get("seaStateFrom", ""), values.get("seaStateTo", "")
@@ -432,85 +359,6 @@ def parameter_errors(values: dict[str, str]) -> list[str]:
 
 
 _ABOVE_GREEN_NOTICES = ("Watch", "Warning")
-
-# Climate Bulletin ranges: (key prefix, label). `<prefix>Min` must not exceed `<prefix>Max`.
-CLIMATE_RANGES = (
-    ("precipRange", "Normal range for the season"),
-    ("wetDays", "Usual number of wet days"),
-    ("wetSpells", "Historical number of 7-day wet spells"),
-    ("extremeSpells", "Historical number of extreme 3-day wet spells"),
-    ("tempMaxRange", "Normal maximum temperature"),
-    ("tempMinRange", "Normal minimum temperature"),
-    ("verifyRainfallRange", "Rainfall, normal range"),
-    ("verifyWetDaysRange", "Wet days, normal range"),
-    ("verifyWetSpellRange", "7-day wet spell, normal range"),
-    ("verifyTmaxRange", "Tmax, normal range"),
-    ("verifyTminRange", "Tmin, normal range"),
-)
-# The implications table's sector rows, in print order (key, row label).
-CLIMATE_SECTORS = (
-    ("impactAgriculture", "Agriculture"),
-    ("impactWater", "Water"),
-    ("impactHealth", "Health"),
-    ("impactTourism", "Tourism"),
-    ("impactDrm", "Disaster Risk Management"),
-    ("impactEnergy", "Energy"),
-    ("impactFisheries", "Fisheries"),
-    ("impactInfrastructure", "Infrastructure"),
-)
-CLIMATE_SECTOR_KEYS = tuple(key for key, _label in CLIMATE_SECTORS)
-
-
-def _climate_bounds() -> dict[str, tuple[float, float]]:
-    """Plausible limits for the typed climate numbers (mm, counts, degrees Celsius)."""
-    bounds: dict[str, tuple[float, float]] = {
-        "pet": (0, 20),  # mm/day
-        "petRatio": (0, 100),  # demand over supply
-    }
-    degrees = (10.0, 45.0)
-    counts = (0.0, 10_000.0)
-    temperatures = {
-        "tempMaxRange",
-        "tempMinRange",
-        "verifyTmaxRange",
-        "verifyTminRange",
-    }
-    for prefix, _ in CLIMATE_RANGES:
-        limit = degrees if prefix in temperatures else counts
-        bounds[f"{prefix}Min"] = bounds[f"{prefix}Max"] = limit
-    for prefix in ("verifyRainfall", "verifyWetDays", "verifyWetSpell"):
-        bounds[f"{prefix}Observed"] = counts
-    for prefix in ("verifyTmax", "verifyTmin"):
-        bounds[f"{prefix}Observed"] = degrees
-    return bounds
-
-
-CLIMATE_BOUNDS = _climate_bounds()
-
-
-def _climate_errors(values: dict[str, str], *, publish: bool) -> list[str]:
-    errors = []
-    labels = {rule.key: rule.label for rule in FIELDS["climate-bulletin"]}
-    for key, (low, high) in CLIMATE_BOUNDS.items():
-        found = optional_number(values, key)
-        if found is not None and not low <= found <= high:
-            errors.append(f"{labels[key]}: enter a value from {low:g} to {high:g}")
-    for prefix, label in CLIMATE_RANGES:
-        if _exceeds(
-            [
-                optional_number(values, f"{prefix}Min"),
-                optional_number(values, f"{prefix}Max"),
-            ]
-        ):
-            errors.append(f"{label}: 'from' exceeds 'to'")
-    if publish and not (
-        values.get("generalImplications", "").strip()
-        or any(values.get(key, "").strip() for key in CLIMATE_SECTOR_KEYS)
-    ):
-        errors.append(
-            "Implications: fill in the sector table or the general implications"
-        )
-    return errors
 
 
 def validate(body: ProductWrite, *, now: datetime | None = None) -> list[str]:
@@ -526,6 +374,8 @@ def validate(body: ProductWrite, *, now: datetime | None = None) -> list[str]:
         )
     publish = body.action == "publish"
     errors: list[str] = []
+    if kind in MODULE_KINDS and product_rules.rules(kind) is None:
+        return ["This product kind is not available"]
     for rule in rules:
         value = values.get(rule.key, "").strip()
         if publish and rule.requiredOnPublish and not value:
@@ -574,22 +424,16 @@ def validate(body: ProductWrite, *, now: datetime | None = None) -> list[str]:
         errors.append("Validity must end after the issue time")
     if values.get("nextUpdate") and timestamp(values["nextUpdate"]) <= issue:
         errors.append("Next update must follow the issue time")
-    if (
-        kind == "climate-bulletin"
-        and values.get("month")
-        and not MONTH.fullmatch(values["month"].strip())
-    ):
-        errors.append("Month reviewed: enter the month as YYYY-MM")
-    if kind == "climate-bulletin" and MONTH.fullmatch(values.get("month", "").strip()):
-        issued_day = (
-            local_time(values["issuedAt"]).date() if math.isfinite(issue) else None
-        )
-        if issued_day and values["month"].strip() > previous_month(issued_day):
-            errors.append(
-                "Month reviewed: cannot be later than the month before the issue date"
+    hook = product_rules.rules(kind) if kind in MODULE_KINDS else None
+    if hook:
+        errors.extend(
+            hook.errors(
+                values,
+                publish=publish,
+                issue=issue,
+                labels={rule.key: rule.label for rule in rules},
             )
-    if kind == "climate-bulletin":
-        errors.extend(_climate_errors(values, publish=publish))
+        )
     if kind == "evening" and publish and math.isfinite(issue):
         for day in range(1, 5):
             expected = (
@@ -618,7 +462,7 @@ def validate(body: ProductWrite, *, now: datetime | None = None) -> list[str]:
         # long free-text fields, where "for example" is ordinary prose.
         long_text = (
             {r.key for r in rules if r.type == "textarea"}
-            if kind == "climate-bulletin"
+            if hook and hook.prose_may_say_example
             else set()
         )
         if any(

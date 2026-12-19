@@ -10,6 +10,8 @@ import pytest
 from sqlalchemy import update
 
 from src import climate_labels as climate
+from src.climate_bulletins.context import climate_bulletin_context
+from src.climate_bulletins.rules import previous_month
 from src.main import app
 from src.wxproducts import forecast_pdf, pdf, service, validation
 from src.wxproducts.dependencies import ProductAuthor, get_author
@@ -18,6 +20,12 @@ from src.wxproducts.schemas import ProductPdfSourceAdapter, ProductPreviewInputA
 from tests.wxproducts.test_authoring import actor as actor
 from tests.wxproducts.test_authoring import weather_sessions as weather_sessions
 from tests.wxproducts.test_validation import NOW, body, complete
+
+
+def _html(context: dict) -> str:
+    """The sheet as render_document draws it: wxproducts adds the contact block."""
+    template = forecast_pdf._environment().get_template("climate.html.j2")
+    return template.render(**context, contact=forecast_pdf.CONTACT)
 
 
 def prose(length: int) -> str:
@@ -223,7 +231,7 @@ def test_unknown_spi_category_is_refused():
 
 def test_sheet_context_derives_labels_and_tables():
     values = validation.normalize("climate-bulletin", bulletin(**TABLE_LAYOUT))
-    context = forecast_pdf.climate_bulletin_context(values, status="", revision="r1")
+    context = climate_bulletin_context(values, status="", revision="r1")
     assert context["title"] == "Grenada National Climate Bulletin"
     assert context["subtitle"] == "Vol 07 / Issue 03"
     assert context["issue_month"] == "October 2026"
@@ -266,10 +274,10 @@ def test_sheet_context_derives_labels_and_tables():
 
 def test_text_layout_omits_the_unused_parts():
     values = validation.normalize("climate-bulletin", bulletin(**TEXT_LAYOUT))
-    context = forecast_pdf.climate_bulletin_context(values, status="", revision="r1")
+    context = climate_bulletin_context(values, status="", revision="r1")
     assert context["temperature_table"] is False
     assert context["sectors"] == []
-    html = forecast_pdf._environment().get_template("climate.html.j2").render(**context)
+    html = _html(context)
     assert "General implications" in html
     assert "Potential climate implications" not in html
     assert "Normal range for minimum temperature (OND)" in html
@@ -308,7 +316,7 @@ def test_older_climate_revision_still_renders():
             "current_publication": True,
         }
     )
-    context = forecast_pdf.climate_bulletin_context(old, status="", revision="r1")
+    context = climate_bulletin_context(old, status="", revision="r1")
     assert ("Rainfall", "Earlier rainfall note.") in context["legacy"]
     assert pdf.render_product_pdf(source).startswith(b"%PDF-")
 
@@ -414,20 +422,18 @@ def test_the_temperature_table_names_the_season_and_its_years():
         "climate-bulletin",
         bulletin(issuedAt="2026-11-15T10:00", month="2026-10", **TABLE_LAYOUT),
     )
-    context = forecast_pdf.climate_bulletin_context(nov, status="", revision="r1")
+    context = climate_bulletin_context(nov, status="", revision="r1")
     assert context["season_code"] == "NDJ"
     assert context["season_year"] == "2026-27"
-    html = forecast_pdf._environment().get_template("climate.html.j2").render(**context)
+    html = _html(context)
     assert "NDJ 2026-27 outlook" in html
     oct_values = validation.normalize("climate-bulletin", bulletin(**TABLE_LAYOUT))
-    context = forecast_pdf.climate_bulletin_context(
-        oct_values, status="", revision="r1"
-    )
+    context = climate_bulletin_context(oct_values, status="", revision="r1")
     assert context["season_year"] == "2026"
-    unknown = forecast_pdf.climate_bulletin_context(
+    unknown = climate_bulletin_context(
         dict(oct_values) | {"issuedAt": ""}, status="", revision="r1"
     )
-    html = forecast_pdf._environment().get_template("climate.html.j2").render(**unknown)
+    html = _html(unknown)
     assert "<th>Outlook</th>" in html
 
 
@@ -450,8 +456,8 @@ def test_a_four_line_trivia_question_still_fits_two_pages(layout):
         "climate-bulletin", values, status="", revision="r1"
     )
     assert sheet.pages == 2
-    context = forecast_pdf.climate_bulletin_context(values, status="", revision="r1")
-    html = forecast_pdf._environment().get_template("climate.html.j2").render(**context)
+    context = climate_bulletin_context(values, status="", revision="r1")
+    html = _html(context)
     # The trivia card follows the page break, so page one's slack is not its to use.
     assert html.index("cb-page-two") < html.index("Trivia")
 
@@ -544,7 +550,7 @@ def _issued_recently(**changes):
     return (
         bulletin(
             issuedAt=now.strftime("%Y-%m-%dT%H:%M"),
-            month=validation.previous_month(now.date()),
+            month=previous_month(now.date()),
             **TEXT_LAYOUT,
         )
         | changes
@@ -592,3 +598,49 @@ async def test_published_legacy_climate_revision_can_be_withdrawn(
         withdrawn = await service.write_product(session, withdraw, actor)
         assert withdrawn.published is None
         assert withdrawn.draft["values"]["summary"] == LEGACY["summary"]
+
+
+def test_sheet_is_registered_with_the_kernel_registry():
+    from src import sheet_renderers
+
+    found = sheet_renderers.renderer("climate-bulletin")
+    assert found is not None
+    assert found.template == "climate.html.j2"
+    assert found.context is climate_bulletin_context
+    assert (found.templates / found.template).is_file()
+
+
+def test_climate_kind_is_unsupported_when_no_module_draws_it(monkeypatch):
+    from src import sheet_renderers
+    from src.wxproducts.exceptions import UnsupportedSheetKind
+
+    monkeypatch.setattr(sheet_renderers, "_renderers", {})
+    with pytest.raises(UnsupportedSheetKind):
+        forecast_pdf.render_document("climate-bulletin", {}, status="", revision="r1")
+
+
+def test_climate_rules_are_installed_by_the_module_manifest():
+    from src import product_rules
+
+    found = product_rules.rules("climate-bulletin")
+    assert found is not None
+    assert found.prose_may_say_example is True
+    with pytest.raises(ValueError, match="already has rules"):
+        product_rules.register(
+            "climate-bulletin",
+            product_rules.KindRules(normalize=dict, errors=_no_errors),
+        )
+
+
+def test_climate_kind_is_refused_when_no_module_holds_its_rules(monkeypatch):
+    from src import product_rules
+
+    monkeypatch.setattr(product_rules, "_rules", {})
+    values = validation.normalize("climate-bulletin", {"issuedAt": "2026-11-15T10:00"})
+    assert "month" not in values
+    errors = validation.validate(body("climate-bulletin", action="draft"), now=NOW)
+    assert errors == ["This product kind is not available"]
+
+
+def _no_errors(_values, **_rest):
+    return []

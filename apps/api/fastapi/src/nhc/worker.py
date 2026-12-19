@@ -68,6 +68,7 @@ def import_run(root: Path, manifest: str) -> dict[str, Any]:
             drivername="postgresql+psycopg"
         ),
         connect_args=db_timeouts.sync_connect_args("worker"),
+        hide_parameters=True,
     )
     try:
         outcome = nhc_import.import_manifest(root, manifest, engine=engine)

@@ -73025,7 +73025,7 @@
           "events"
         ],
         "summary": "Suggest a missing event",
-        "description": "Anyone may suggest an event; suggestions are reviewed before anything is published.",
+        "description": "A signed-in member may suggest an event; suggestions are reviewed before anything is published.",
         "operationId": "eventsCreateSuggestion",
         "requestBody": {
           "content": {
@@ -73058,6 +73058,26 @@
               }
             }
           },
+          "401": {
+            "description": "Sign in to Barrels Events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limit exceeded",
             "content": {
@@ -73072,16 +73092,6 @@
                     }
                   ],
                   "title": "Response 429 Eventscreatesuggestion"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }

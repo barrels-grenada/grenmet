@@ -293,15 +293,11 @@ export async function sendMessage(threadId: string, body: string) {
   });
 }
 
-/** Visitors may suggest events too, so no session is required. */
+/** Signed-in members only: a visitor is sent to sign in (account-required rule). */
 export async function suggestEvent(suggestion: SuggestionCreate) {
-  return await run(
-    "events-suggest",
-    async (options) => {
-      await eventsCreateSuggestion({ ...options, body: suggestion });
-    },
-    { requireSession: false }
-  );
+  return await run("events-suggest", async (options) => {
+    await eventsCreateSuggestion({ ...options, body: suggestion });
+  });
 }
 
 export async function updateProfile(update: ProfileUpdate) {

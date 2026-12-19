@@ -35,7 +35,7 @@ difference is written down and accepted.
 
 | # | Action | Old desk (gms.../cap) | New desk (cap.../desk) | Check |
 |---|---|---|---|---|
-| 1 | Sign in, sign out | GMS Admin sign-in | Try the new desk → board; **Log out** top right | Log out of the new desk does not sign you out of GMS Admin. A colleague without a CAP role sees "No access to CAP warnings". |
+| 1 | Sign in, sign out | GMS Admin sign-in | Try the new desk → board; your name at the bottom of the sidebar → **Sign out** | Signing out of the new desk does not sign you out of GMS Admin. A colleague without a CAP role sees "No access to CAP warnings". |
 | 2 | Board | Alerts tab | Board | Same drafts, waiting, approved and in-force alerts. Empty sections still show. |
 | 3 | Create a draft | Editor → New | **New warning** | Status Exercise, Heavy Rainfall Watch, Yellow, St. Andrew + St. David, an expiry tomorrow. Saving with a field missing says what is missing. The saved alert opens. Severity reads Moderate (from the colour). |
 | 4 | Edit the draft | not available | Alert page → **Edit draft** | Change the headline, add St. Patrick, change the colour to Orange. Save. The alert page shows the new headline, three parishes and Severe. Nothing else changed (sender, contact, sectors, source bulletin). |

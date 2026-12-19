@@ -1202,6 +1202,9 @@ importers:
 
   apps/web/cap:
     dependencies:
+      '@barrelsgd/admin-kit':
+        specifier: workspace:*
+        version: link:../../../packages/admin-kit
       '@barrelsgd/api-client':
         specifier: workspace:*
         version: link:../../../packages/api-client
@@ -1211,6 +1214,9 @@ importers:
       '@barrelsgd/gms':
         specifier: workspace:*
         version: link:../../../packages/gms
+      '@barrelsgd/theme':
+        specifier: workspace:*
+        version: link:../../../packages/theme
       '@barrelsgd/ui':
         specifier: workspace:*
         version: link:../../../packages/ui

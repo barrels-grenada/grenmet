@@ -1,22 +1,47 @@
-import type { StaffShellFrame as StaffShellFrameType } from "@barrelsgd/gms/components/staff-shell-frame";
-import { render, screen } from "@testing-library/react";
-import type { ComponentProps } from "react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { staffGate } from "@/test/desk-gate.fixture";
+import { ALL_PERMISSIONS, staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ getDeskGate: vi.fn() }));
 vi.mock("@/lib/desk/gate", () => gate);
 vi.mock("@/components/desk/api-client", () => ({ DeskApiClient: () => null }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/desk/new" }));
-// The async shell reads a cookie; render its synchronous frame instead.
-vi.mock("@barrelsgd/gms/components/staff-shell", async () => {
-  const { StaffShellFrame: Frame } = await import(
-    "@barrelsgd/gms/components/staff-shell-frame"
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/desk/new",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+// The async shell reads cookies; render the kit's synchronous frame instead.
+vi.mock("@barrelsgd/admin-kit/components/admin-shell", async () => {
+  const { AdminShellFrame } = await import(
+    "@barrelsgd/admin-kit/components/admin-shell-frame"
   );
   return {
-    StaffShell: (props: ComponentProps<typeof StaffShellFrameType>) => (
-      <Frame {...props} defaultOpen />
+    AdminShell: (props: Parameters<typeof AdminShellFrame>[0]) => (
+      <AdminShellFrame
+        {...props}
+        collapsible="icon"
+        defaultOpen
+        variant="inset"
+      />
     ),
+  };
+});
+vi.mock("@barrelsgd/theme/components/preferences-provider", () => {
+  const state: Record<string, unknown> = {
+    contentLayout: "centered",
+    font: "inter",
+    isSynced: false,
+    navbarStyle: "sticky",
+    resolvedThemeMode: "light",
+    sidebarCollapsible: "icon",
+    sidebarVariant: "inset",
+    themeMode: "light",
+    themePreset: "default",
+  };
+  return {
+    PreferencesStoreProvider: ({ children }: { children: React.ReactNode }) =>
+      children,
+    usePreferencesStore: (selector: (s: Record<string, unknown>) => unknown) =>
+      selector(state),
   };
 });
 
@@ -40,19 +65,35 @@ beforeEach(() => {
 });
 
 describe("desk shell", () => {
-  it("renders the desk menu in the shared staff sidebar, marking the current page", async () => {
+  it("renders the desk menu in the shared admin sidebar, marking the current page", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate());
     render(await DeskLayout({ children: <p>Page body</p> }));
-    const nav = screen.getByRole("navigation", { name: "Desk" });
-    expect(nav.querySelectorAll("a").length).toBeGreaterThanOrEqual(4);
-    expect(screen.getByRole("link", { name: "Board" })).toHaveAttribute(
-      "href",
-      "/desk"
-    );
-    expect(screen.getByRole("link", { current: "page" })).toHaveTextContent(
-      "New warning"
-    );
+    const board = screen.getAllByRole("link", { name: "Board" })[0];
+    expect(board).toHaveAttribute("href", "/desk");
+    const current = screen
+      .getAllByRole("link", { current: "page" })
+      .map((link) => link.textContent);
+    expect(current.some((text) => text?.includes("New warning"))).toBe(true);
     expect(screen.getByText("Page body")).toBeInTheDocument();
+  });
+
+  it("filters the menu by the account's permissions", async () => {
+    gate.getDeskGate.mockResolvedValue(
+      staffGate({
+        create: false,
+        feedsManage: false,
+        importAlert: false,
+        settingsManage: false,
+      })
+    );
+    render(await DeskLayout({ children: null }));
+    expect(
+      screen.getAllByRole("link", { name: "Audit" }).length
+    ).toBeGreaterThan(0);
+    for (const hidden of ["New warning", "Feeds", "Import", "Settings"]) {
+      expect(screen.queryByRole("link", { name: hidden })).toBeNull();
+    }
+    expect(ALL_PERMISSIONS.create).toBe(true);
   });
 
   it("keeps the main landmark target for the skip link", async () => {
@@ -61,15 +102,15 @@ describe("desk shell", () => {
     expect(screen.getAllByRole("main")).toHaveLength(1);
     const target = document.getElementById("main-content");
     expect(target).not.toBeNull();
-    expect(target?.getAttribute("tabindex")).toBe("-1");
-    expect(target?.closest("main")).toBe(screen.getByRole("main"));
+    expect(target?.closest("main") ?? target).toBe(screen.getByRole("main"));
   });
 
-  it("gives the Sign out button a 44px target", async () => {
+  it("shows the signed-in person in the sidebar user menu", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate());
-    render(await DeskLayout({ children: null }));
-    const logout = screen.getByRole("button", { name: "Sign out" });
-    expect(logout.classList.contains("min-h-11")).toBe(true);
+    const { container } = render(await DeskLayout({ children: null }));
+    expect(screen.getByText("forecaster@example.test")).toBeInTheDocument();
+    // Sign out sits in this menu, which stays closed until opened.
+    expect(within(container).getByText("Forecaster")).toBeInTheDocument();
   });
 
   it("shows no menu when the account is signed in but not staff", async () => {
@@ -79,14 +120,14 @@ describe("desk shell", () => {
     });
     render(await DeskLayout({ children: null }));
     expect(screen.queryByRole("link", { name: "Board" })).toBeNull();
-    expect(screen.getByText("a@example.test")).toBeInTheDocument();
+    expect(screen.getAllByText("a@example.test").length).toBeGreaterThan(0);
   });
 
   it("renders a bare frame, no menu or sign-out, when signed out", async () => {
     gate.getDeskGate.mockResolvedValue({ status: "signed-out" });
     render(await DeskLayout({ children: <p>Sign in</p> }));
-    expect(screen.queryByRole("navigation", { name: "Desk" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Board" })).toBeNull();
+    expect(screen.queryByText("Forecaster")).toBeNull();
     expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
   });
 });

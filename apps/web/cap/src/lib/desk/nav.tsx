@@ -1,5 +1,22 @@
-import type { StaffNavGroup } from "@barrelsgd/gms/staff-nav";
+import type { AdminNavGroup } from "@barrelsgd/admin-kit/lib/navigation";
+import { filterNavigation } from "@barrelsgd/admin-kit/lib/navigation";
+import {
+  BellRing,
+  ChartColumn,
+  FilePlus,
+  FileText,
+  Globe,
+  Grid3x3,
+  History,
+  LayoutDashboard,
+  MapPin,
+  Plug,
+  Rss,
+  Settings,
+  Upload,
+} from "lucide-react";
 import type { Route } from "next";
+import type { ReactNode } from "react";
 import type { DeskPermissions } from "./permissions";
 
 export type DeskNavGroupId =
@@ -99,6 +116,23 @@ export const DESK_NAV_ITEMS: readonly DeskNavItem[] = [
   { group: "public", href: "/", label: "Public alerts" },
 ];
 
+/** Sidebar icon and phone tab-bar flag for each item, by href. */
+const ITEM_LOOK: Record<string, { icon: ReactNode; tab?: true }> = {
+  "/desk": { icon: <LayoutDashboard />, tab: true },
+  "/desk/new": { icon: <FilePlus />, tab: true },
+  "/desk/escalations": { icon: <BellRing />, tab: true },
+  "/desk/areas": { icon: <MapPin /> },
+  "/desk/audit": { icon: <History />, tab: true },
+  "/desk/statistics": { icon: <ChartColumn /> },
+  "/desk/feeds": { icon: <Rss /> },
+  "/desk/integrations": { icon: <Plug /> },
+  "/desk/settings": { icon: <Settings /> },
+  "/desk/matrix": { icon: <Grid3x3 /> },
+  "/desk/profiles": { icon: <FileText /> },
+  "/desk/import": { icon: <Upload /> },
+  "/": { icon: <Globe /> },
+};
+
 /** The menu items this account may see, in the same order. */
 export function deskNavItems(
   permissions: DeskPermissions,
@@ -108,24 +142,43 @@ export function deskNavItems(
 }
 
 /**
- * The menu as shell sidebar groups. Ids are the hrefs; the Board and the
- * public hub match their own path only.
+ * The menu as admin-kit sidebar groups (ADR-0068). Every item carries its
+ * href as `requires`; `filterNavigation` then keeps only the items this
+ * account's permissions allow, and drops groups left empty. The Board stays
+ * current on alert pages; it and the public hub otherwise match their own
+ * path only.
  */
 export function deskNavGroups(
   permissions: DeskPermissions,
   items: readonly DeskNavItem[] = DESK_NAV_ITEMS
-): StaffNavGroup[] {
-  const visible = deskNavItems(permissions, items);
-  return GROUP_ORDER.map((id) => ({
+): AdminNavGroup[] {
+  const allowed = new Set<string>(
+    deskNavItems(permissions, items).map((item) => item.href)
+  );
+  const groups: AdminNavGroup[] = GROUP_ORDER.map((id) => ({
     id,
-    items: visible
+    items: items
       .filter((item) => item.group === id)
-      .map((item) => ({
-        exact: item.href === "/desk" || item.href === "/",
-        href: item.href,
-        id: item.href,
-        title: item.label,
-      })),
+      .map((item) => {
+        const look = ITEM_LOOK[item.href];
+        return {
+          activeMatch:
+            item.href === "/desk" || item.href === "/" ? "exact" : "prefix",
+          ...(item.href === "/desk"
+            ? { activePrefixes: ["/desk/alerts"] }
+            : {}),
+          icon: look?.icon,
+          id: item.href,
+          requires: item.href,
+          ...(look?.tab ? { tab: true as const } : {}),
+          title: item.label,
+          url: item.href,
+        };
+      }),
     label: GROUP_LABELS[id],
-  })).filter((group) => group.items.length > 0);
+  }));
+  return filterNavigation(
+    groups,
+    (item) => item.requires !== undefined && allowed.has(item.requires)
+  );
 }

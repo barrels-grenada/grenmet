@@ -138,7 +138,7 @@ describe("desk menu", () => {
 
   it("groups every visible item once, and drops empty groups", () => {
     const groups = deskNavGroups(ALL);
-    const hrefs = groups.flatMap((group) => group.items.map((i) => i.href));
+    const hrefs = groups.flatMap((group) => group.items.map((i) => i.url));
     expect([...hrefs].sort()).toEqual(
       DESK_NAV_ITEMS.map((item) => item.href).sort()
     );
@@ -152,7 +152,9 @@ describe("desk menu", () => {
 
   it("matches the board and the public hub on their own path only", () => {
     const items = deskNavGroups(ALL).flatMap((group) => group.items);
-    const exact = items.filter((item) => item.exact).map((item) => item.href);
+    const exact = items
+      .filter((item) => item.activeMatch === "exact")
+      .map((item) => item.url);
     expect(exact.sort()).toEqual(["/", "/desk"]);
   });
 });

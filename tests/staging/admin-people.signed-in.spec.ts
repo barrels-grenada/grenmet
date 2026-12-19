@@ -1,4 +1,8 @@
-import { ADMIN_ERROR_BOUNDARY, openAdminConsole } from "./admin";
+import {
+  ADMIN_ERROR_BOUNDARY,
+  openAdminConsole,
+  requireAdminTestAccount,
+} from "./admin";
 import { expect, test, watchPageErrors } from "./staging";
 
 const PEOPLE_HEADING = /^people$/iu;
@@ -9,18 +13,16 @@ const PEOPLE_HEADING = /^people$/iu;
  * until STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are set.
  */
 test.describe("Admin console, people", {
-  tag: "@journey-admin-people",
+  // @staging-only: the admin console (3012) is not in the journeys stack and sits behind Access on staging.
+  tag: ["@journey-admin-people", "@staging-only"],
 }, () => {
   test("an admin opens the people list", async ({
     page,
     adminAccount,
+    requireAdminAccount,
     stagingDomain,
   }) => {
-    test.skip(
-      !adminAccount,
-      "STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are not set"
-    );
-    if (!adminAccount) return;
+    if (!requireAdminTestAccount(adminAccount, requireAdminAccount)) return;
     const errors = watchPageErrors(page);
     await openAdminConsole(page, adminAccount, stagingDomain, "/people");
     await expect(

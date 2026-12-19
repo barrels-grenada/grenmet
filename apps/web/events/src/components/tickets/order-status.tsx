@@ -6,7 +6,8 @@ import { cn } from "@barrelsgd/ui/lib/utils";
 import { Check, Clock, RotateCcw, TimerOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 import type { MyOrder } from "@/domain/types";
 import { formatTime } from "@/lib/datetime";
 import {

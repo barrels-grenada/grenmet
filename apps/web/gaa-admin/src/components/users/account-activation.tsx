@@ -1,8 +1,10 @@
 "use client";
+import type {
+  AccessBlocker,
+  ActivationLink,
+  UserPublic,
+} from "@barrelsgd/api-client";
 import {
-  type AccessBlocker,
-  type ActivationLink,
-  type UserPublic,
   useAuthGetOnboardingStatus,
   useAuthIssueActivation,
   useAuthRevokeActivation,

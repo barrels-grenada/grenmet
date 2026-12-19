@@ -1,10 +1,7 @@
 import type { ReactNode } from "react";
 import { errorBoxClass } from "@/components/form-styles";
-import {
-  classifyFailure,
-  FAILURE_TEXT,
-  type FailureKind,
-} from "@/lib/org-rewards-errors";
+import type { FailureKind } from "@/lib/org-rewards-errors";
+import { classifyFailure, FAILURE_TEXT } from "@/lib/org-rewards-errors";
 import { reportError } from "@/lib/report-error";
 
 /** Shared pieces for the rewards admin sections: loading, empty, failed. */

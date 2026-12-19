@@ -4,7 +4,7 @@ import { safeEqual, stagingGate } from "./staging-gate";
 const CREDENTIAL = "probe:staging-test-pass-01";
 
 function basic(value: string): Request {
-  return new Request("https://gmsdash.staging.barrels.gd/_next/static/a.js", {
+  return new Request("https://gmspro.staging.barrels.gd/_next/static/a.js", {
     headers: { authorization: `Basic ${btoa(value)}` },
   });
 }
@@ -12,7 +12,7 @@ function basic(value: string): Request {
 describe("stagingGate", () => {
   it("challenges a request with no credentials", async () => {
     const res = await stagingGate(
-      new Request("https://gmsdash.staging.barrels.gd/"),
+      new Request("https://gmspro.staging.barrels.gd/"),
       CREDENTIAL
     );
     expect(res?.status).toBe(401);

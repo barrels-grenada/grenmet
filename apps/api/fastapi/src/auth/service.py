@@ -430,6 +430,7 @@ async def redact_account_edit_audit(
     Same rule as the username rows (#2692): the rows, fields, actions, actors and
     times stay; the old and new values become ``[redacted]``. Idempotent, and run
     in the deletion's transaction."""
+    from src.audit import service as audit
     from src.audit.models import AuditEntry
 
     rows = await session.execute(
@@ -445,11 +446,7 @@ async def redact_account_edit_audit(
             {**c, "old": usernames.REDACTED, "new": usernames.REDACTED} for c in changes
         ]
         if redacted != list(changes):
-            await session.execute(
-                update(AuditEntry)
-                .where(AuditEntry.id == entry_id)
-                .values(changes=redacted)
-            )
+            await audit.redact_changes(session, entry_id=entry_id, changes=redacted)
             count += 1
     return count
 
@@ -471,6 +468,7 @@ async def redact_phone_audit(session: AsyncSession, *, user_id: uuid.UUID) -> in
     row with other changes) are left as they are, and
     other people's rows are never selected. Idempotent, and run in the deletion's
     transaction."""
+    from src.audit import service as audit
     from src.audit.models import AuditEntry
 
     rows = await session.execute(
@@ -490,11 +488,7 @@ async def redact_phone_audit(session: AsyncSession, *, user_id: uuid.UUID) -> in
             for c in changes
         ]
         if redacted != list(changes):
-            await session.execute(
-                update(AuditEntry)
-                .where(AuditEntry.id == entry_id)
-                .values(changes=redacted)
-            )
+            await audit.redact_changes(session, entry_id=entry_id, changes=redacted)
             count += 1
     return count
 
@@ -574,7 +568,10 @@ async def update_user_me(
     )
     session.add(current_user)
     await session.commit()
+    from src.auth.access import load_effective_roles
+
     await session.refresh(current_user)
+    await load_effective_roles(session, current_user)
     return current_user
 
 
@@ -1160,6 +1157,11 @@ async def delete_user(
             totp_last_step=None,
             mfa_recovery_hashes=[],
             known_device_keys=[],
+            # Access flags: a reactivation or grant committed after the unlocked read
+            # must not survive the anonymisation (#3629).
+            is_active=False,
+            is_superuser=False,
+            cms_access="none",
             **dict.fromkeys(ADDRESS_FIELDS),
         )
     )

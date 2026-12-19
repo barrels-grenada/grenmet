@@ -1,5 +1,6 @@
 import { fetchPublicAlert } from "@/lib/cap";
-import { type AlertsResult, severityLevel } from "@/lib/cap-alerts";
+import type { AlertsResult } from "@/lib/cap-alerts";
+import { severityLevel } from "@/lib/cap-alerts";
 
 /**
  * When the earliest take-action (red) warning in effect was issued, in epoch

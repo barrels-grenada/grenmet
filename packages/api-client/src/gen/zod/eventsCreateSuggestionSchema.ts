@@ -22,6 +22,12 @@ export const eventsCreateSuggestionStatus201Schema = messageSchema;
 export const eventsCreateSuggestionStatus401Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCreateSuggestionStatus404Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -41,6 +47,7 @@ export const eventsCreateSuggestionResponseSchema =
 
 export const eventsCreateSuggestionErrorSchema = z.union([
   eventsCreateSuggestionStatus401Schema,
+  eventsCreateSuggestionStatus404Schema,
   eventsCreateSuggestionStatus422Schema,
   eventsCreateSuggestionStatus429Schema,
 ]);

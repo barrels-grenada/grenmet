@@ -1,12 +1,14 @@
 "use client";
 
+import type {
+  RoleAssignmentScope,
+  RolePublic,
+  UserPublic,
+} from "@barrelsgd/api-client";
 import {
   authGetOnboardingStatusQueryKey,
   authGetRoleAssignmentsQueryKey,
   authGetUsersQueryKey,
-  type RoleAssignmentScope,
-  type RolePublic,
-  type UserPublic,
   useAuthCreateRoleAssignment,
   useAuthDeleteRoleAssignment,
   useAuthGetRoleAssignments,

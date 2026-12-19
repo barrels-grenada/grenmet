@@ -62,7 +62,7 @@ in CI and `pnpm test:verification` (also included in `pnpm verify:release`).
 ## Shared Turbo task results
 
 CI and local runs share Turbo task results through the signed remote cache
-(ADR-0053; setup in [web development](development.md#shared-task-cache)). One caveat
+on Cloudflare R2 (ADR-0053; setup in [web development](development.md#shared-task-cache)). One caveat
 remains: `docs`, `mbia` and `signal` generate `.content-collections` during
 type-check, and the `type-check` task declares no outputs, so replaying a cached
 type-check does not restore those generated files. Database integration tests and

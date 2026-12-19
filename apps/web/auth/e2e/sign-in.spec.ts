@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { accountPool, processEnv } from "../../../../tests/kit";
 import { agreeIfAsked } from "./agree";
 import { requireJourneyApi } from "./journey-guard";

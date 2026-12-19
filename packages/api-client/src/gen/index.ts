@@ -76,6 +76,7 @@ export { authEmailConfirm } from "./clients/authEmailConfirm.js";
 export { authEmailRequest } from "./clients/authEmailRequest.js";
 export { authExchangeSessionForAccessToken } from "./clients/authExchangeSessionForAccessToken.js";
 export { authGetAccessReviews } from "./clients/authGetAccessReviews.js";
+export { authGetAccountAppConsent } from "./clients/authGetAccountAppConsent.js";
 export { authGetAccountSecurity } from "./clients/authGetAccountSecurity.js";
 export { authGetAppIdentity } from "./clients/authGetAppIdentity.js";
 export { authGetAppSignInOptions } from "./clients/authGetAppSignInOptions.js";
@@ -103,6 +104,7 @@ export { authIssueSignInSetup } from "./clients/authIssueSignInSetup.js";
 export { authJoinAccountApp } from "./clients/authJoinAccountApp.js";
 export { authLeaveAccountApp } from "./clients/authLeaveAccountApp.js";
 export { authListAccountApps } from "./clients/authListAccountApps.js";
+export { authListAppShelf } from "./clients/authListAppShelf.js";
 export { authListAssignableRoles } from "./clients/authListAssignableRoles.js";
 export { authListPasskeys } from "./clients/authListPasskeys.js";
 export { authListSuperuserInvitations } from "./clients/authListSuperuserInvitations.js";
@@ -170,8 +172,10 @@ export { aviationmetDiscardTaf } from "./clients/aviationmetDiscardTaf.js";
 export { aviationmetDiscardWarning } from "./clients/aviationmetDiscardWarning.js";
 export { aviationmetGetBriefing } from "./clients/aviationmetGetBriefing.js";
 export { aviationmetGetMyAccess } from "./clients/aviationmetGetMyAccess.js";
+export { aviationmetGetSettings } from "./clients/aviationmetGetSettings.js";
 export { aviationmetGetSigmetCoordination } from "./clients/aviationmetGetSigmetCoordination.js";
 export { aviationmetGetTaf } from "./clients/aviationmetGetTaf.js";
+export { aviationmetGetTafIwxxm } from "./clients/aviationmetGetTafIwxxm.js";
 export { aviationmetGetWarning } from "./clients/aviationmetGetWarning.js";
 export { aviationmetGmsProLatestTafs } from "./clients/aviationmetGmsProLatestTafs.js";
 export { aviationmetIssueTaf } from "./clients/aviationmetIssueTaf.js";
@@ -181,6 +185,7 @@ export { aviationmetListSigmetCoordination } from "./clients/aviationmetListSigm
 export { aviationmetListTafs } from "./clients/aviationmetListTafs.js";
 export { aviationmetListWarnings } from "./clients/aviationmetListWarnings.js";
 export { aviationmetNextTafWindow } from "./clients/aviationmetNextTafWindow.js";
+export { aviationmetUpdateSettings } from "./clients/aviationmetUpdateSettings.js";
 export { aviationmetUpdateTaf } from "./clients/aviationmetUpdateTaf.js";
 export { aviationmetUpdateWarning } from "./clients/aviationmetUpdateWarning.js";
 export { billingCreateAppSubscriptionCheckout } from "./clients/billingCreateAppSubscriptionCheckout.js";
@@ -411,6 +416,7 @@ export { environmentGetAir } from "./clients/environmentGetAir.js";
 export { environmentGetClimateDaily } from "./clients/environmentGetClimateDaily.js";
 export { environmentGetEarthquakes } from "./clients/environmentGetEarthquakes.js";
 export { environmentGetMarine } from "./clients/environmentGetMarine.js";
+export { environmentGetNaturalEvents } from "./clients/environmentGetNaturalEvents.js";
 export { environmentGetSpaceWeather } from "./clients/environmentGetSpaceWeather.js";
 export { eregisterAcceptRegisterObservation } from "./clients/eregisterAcceptRegisterObservation.js";
 export { eregisterAddStation } from "./clients/eregisterAddStation.js";
@@ -436,6 +442,7 @@ export { eregisterPublicCurrentConditions } from "./clients/eregisterPublicCurre
 export { eregisterPublicMonthSummary } from "./clients/eregisterPublicMonthSummary.js";
 export { eregisterPublishRegisterObservation } from "./clients/eregisterPublishRegisterObservation.js";
 export { eregisterPutQcLimits } from "./clients/eregisterPutQcLimits.js";
+export { eregisterPutStationSending } from "./clients/eregisterPutStationSending.js";
 export { eregisterPutStationSettings } from "./clients/eregisterPutStationSettings.js";
 export { eregisterRecoverMissingHour } from "./clients/eregisterRecoverMissingHour.js";
 export { eregisterRejectRegisterObservation } from "./clients/eregisterRejectRegisterObservation.js";
@@ -857,6 +864,7 @@ export { organisationsCreateAdminSite } from "./clients/organisationsCreateAdmin
 export { organisationsCreateApiKey } from "./clients/organisationsCreateApiKey.js";
 export { organisationsCreateInvitation } from "./clients/organisationsCreateInvitation.js";
 export { organisationsCreateOne } from "./clients/organisationsCreateOne.js";
+export { organisationsCreatePushAgentPairingCode } from "./clients/organisationsCreatePushAgentPairingCode.js";
 export { organisationsDeleteMember } from "./clients/organisationsDeleteMember.js";
 export { organisationsDeleteMemberAdmin } from "./clients/organisationsDeleteMemberAdmin.js";
 export { organisationsGetCurrent } from "./clients/organisationsGetCurrent.js";
@@ -877,13 +885,17 @@ export { organisationsListMembersAdmin } from "./clients/organisationsListMember
 export { organisationsListMine } from "./clients/organisationsListMine.js";
 export { organisationsListOrgApiKeys } from "./clients/organisationsListOrgApiKeys.js";
 export { organisationsListOrgSites } from "./clients/organisationsListOrgSites.js";
+export { organisationsListPushAgentDevices } from "./clients/organisationsListPushAgentDevices.js";
 export { organisationsListRoleBundles } from "./clients/organisationsListRoleBundles.js";
 export { organisationsListTeamMembers } from "./clients/organisationsListTeamMembers.js";
 export { organisationsMyTeamCapabilities } from "./clients/organisationsMyTeamCapabilities.js";
+export { organisationsPairPushAgent } from "./clients/organisationsPairPushAgent.js";
+export { organisationsPushAgentHeartbeat } from "./clients/organisationsPushAgentHeartbeat.js";
 export { organisationsRevokeAdminApiKey } from "./clients/organisationsRevokeAdminApiKey.js";
 export { organisationsRevokeInvitation } from "./clients/organisationsRevokeInvitation.js";
 export { organisationsRevokeMemberGrant } from "./clients/organisationsRevokeMemberGrant.js";
 export { organisationsRevokeOrgApiKey } from "./clients/organisationsRevokeOrgApiKey.js";
+export { organisationsRevokePushAgentDevice } from "./clients/organisationsRevokePushAgentDevice.js";
 export { organisationsRotateApiKey } from "./clients/organisationsRotateApiKey.js";
 export { organisationsSetApp } from "./clients/organisationsSetApp.js";
 export { organisationsUnverifyOne } from "./clients/organisationsUnverifyOne.js";
@@ -1460,6 +1472,11 @@ export {
   authGetAccessReviewsQueryOptions,
   useAuthGetAccessReviews,
 } from "./hooks/useAuthGetAccessReviews.js";
+export {
+  authGetAccountAppConsentMutationKey,
+  authGetAccountAppConsentMutationOptions,
+  useAuthGetAccountAppConsent,
+} from "./hooks/useAuthGetAccountAppConsent.js";
 export type { AuthGetAccountSecurityQueryKey } from "./hooks/useAuthGetAccountSecurity.js";
 export {
   authGetAccountSecurityQueryKey,
@@ -1614,6 +1631,12 @@ export {
   authListAccountAppsMutationOptions,
   useAuthListAccountApps,
 } from "./hooks/useAuthListAccountApps.js";
+export type { AuthListAppShelfQueryKey } from "./hooks/useAuthListAppShelf.js";
+export {
+  authListAppShelfQueryKey,
+  authListAppShelfQueryOptions,
+  useAuthListAppShelf,
+} from "./hooks/useAuthListAppShelf.js";
 export type { AuthListAssignableRolesQueryKey } from "./hooks/useAuthListAssignableRoles.js";
 export {
   authListAssignableRolesQueryKey,
@@ -1956,6 +1979,12 @@ export {
   aviationmetGetMyAccessQueryOptions,
   useAviationmetGetMyAccess,
 } from "./hooks/useAviationmetGetMyAccess.js";
+export type { AviationmetGetSettingsQueryKey } from "./hooks/useAviationmetGetSettings.js";
+export {
+  aviationmetGetSettingsQueryKey,
+  aviationmetGetSettingsQueryOptions,
+  useAviationmetGetSettings,
+} from "./hooks/useAviationmetGetSettings.js";
 export type { AviationmetGetSigmetCoordinationQueryKey } from "./hooks/useAviationmetGetSigmetCoordination.js";
 export {
   aviationmetGetSigmetCoordinationQueryKey,
@@ -1968,6 +1997,12 @@ export {
   aviationmetGetTafQueryOptions,
   useAviationmetGetTaf,
 } from "./hooks/useAviationmetGetTaf.js";
+export type { AviationmetGetTafIwxxmQueryKey } from "./hooks/useAviationmetGetTafIwxxm.js";
+export {
+  aviationmetGetTafIwxxmQueryKey,
+  aviationmetGetTafIwxxmQueryOptions,
+  useAviationmetGetTafIwxxm,
+} from "./hooks/useAviationmetGetTafIwxxm.js";
 export type { AviationmetGetWarningQueryKey } from "./hooks/useAviationmetGetWarning.js";
 export {
   aviationmetGetWarningQueryKey,
@@ -2020,6 +2055,11 @@ export {
   aviationmetNextTafWindowQueryOptions,
   useAviationmetNextTafWindow,
 } from "./hooks/useAviationmetNextTafWindow.js";
+export {
+  aviationmetUpdateSettingsMutationKey,
+  aviationmetUpdateSettingsMutationOptions,
+  useAviationmetUpdateSettings,
+} from "./hooks/useAviationmetUpdateSettings.js";
 export {
   aviationmetUpdateTafMutationKey,
   aviationmetUpdateTafMutationOptions,
@@ -3270,6 +3310,12 @@ export {
   environmentGetMarineQueryOptions,
   useEnvironmentGetMarine,
 } from "./hooks/useEnvironmentGetMarine.js";
+export type { EnvironmentGetNaturalEventsQueryKey } from "./hooks/useEnvironmentGetNaturalEvents.js";
+export {
+  environmentGetNaturalEventsQueryKey,
+  environmentGetNaturalEventsQueryOptions,
+  useEnvironmentGetNaturalEvents,
+} from "./hooks/useEnvironmentGetNaturalEvents.js";
 export type { EnvironmentGetSpaceWeatherQueryKey } from "./hooks/useEnvironmentGetSpaceWeather.js";
 export {
   environmentGetSpaceWeatherQueryKey,
@@ -3411,6 +3457,11 @@ export {
   eregisterPutQcLimitsMutationOptions,
   useEregisterPutQcLimits,
 } from "./hooks/useEregisterPutQcLimits.js";
+export {
+  eregisterPutStationSendingMutationKey,
+  eregisterPutStationSendingMutationOptions,
+  useEregisterPutStationSending,
+} from "./hooks/useEregisterPutStationSending.js";
 export {
   eregisterPutStationSettingsMutationKey,
   eregisterPutStationSettingsMutationOptions,
@@ -5682,6 +5733,11 @@ export {
   useOrganisationsCreateOne,
 } from "./hooks/useOrganisationsCreateOne.js";
 export {
+  organisationsCreatePushAgentPairingCodeMutationKey,
+  organisationsCreatePushAgentPairingCodeMutationOptions,
+  useOrganisationsCreatePushAgentPairingCode,
+} from "./hooks/useOrganisationsCreatePushAgentPairingCode.js";
+export {
   organisationsDeleteMemberMutationKey,
   organisationsDeleteMemberMutationOptions,
   useOrganisationsDeleteMember,
@@ -5798,6 +5854,12 @@ export {
   organisationsListOrgSitesQueryOptions,
   useOrganisationsListOrgSites,
 } from "./hooks/useOrganisationsListOrgSites.js";
+export type { OrganisationsListPushAgentDevicesQueryKey } from "./hooks/useOrganisationsListPushAgentDevices.js";
+export {
+  organisationsListPushAgentDevicesQueryKey,
+  organisationsListPushAgentDevicesQueryOptions,
+  useOrganisationsListPushAgentDevices,
+} from "./hooks/useOrganisationsListPushAgentDevices.js";
 export type { OrganisationsListRoleBundlesQueryKey } from "./hooks/useOrganisationsListRoleBundles.js";
 export {
   organisationsListRoleBundlesQueryKey,
@@ -5816,6 +5878,16 @@ export {
   organisationsMyTeamCapabilitiesQueryOptions,
   useOrganisationsMyTeamCapabilities,
 } from "./hooks/useOrganisationsMyTeamCapabilities.js";
+export {
+  organisationsPairPushAgentMutationKey,
+  organisationsPairPushAgentMutationOptions,
+  useOrganisationsPairPushAgent,
+} from "./hooks/useOrganisationsPairPushAgent.js";
+export {
+  organisationsPushAgentHeartbeatMutationKey,
+  organisationsPushAgentHeartbeatMutationOptions,
+  useOrganisationsPushAgentHeartbeat,
+} from "./hooks/useOrganisationsPushAgentHeartbeat.js";
 export {
   organisationsRevokeAdminApiKeyMutationKey,
   organisationsRevokeAdminApiKeyMutationOptions,
@@ -5836,6 +5908,11 @@ export {
   organisationsRevokeOrgApiKeyMutationOptions,
   useOrganisationsRevokeOrgApiKey,
 } from "./hooks/useOrganisationsRevokeOrgApiKey.js";
+export {
+  organisationsRevokePushAgentDeviceMutationKey,
+  organisationsRevokePushAgentDeviceMutationOptions,
+  useOrganisationsRevokePushAgentDevice,
+} from "./hooks/useOrganisationsRevokePushAgentDevice.js";
 export {
   organisationsRotateApiKeyMutationKey,
   organisationsRotateApiKeyMutationOptions,
@@ -7202,6 +7279,11 @@ export type { ApiKeyPublic } from "./models/ApiKeyPublic.js";
 export type { ApiKeyRotate } from "./models/ApiKeyRotate.js";
 export type { ApiKeyScopeCatalogue } from "./models/ApiKeyScopeCatalogue.js";
 export type { AppAccessStatus } from "./models/AppAccessStatus.js";
+export type { AppConsentPublic } from "./models/AppConsentPublic.js";
+export type { AppConsentPublicPropertiesFieldsItemsEnum } from "./models/AppConsentPublicPropertiesFieldsItemsEnum.js";
+export { appConsentPublicPropertiesFieldsItemsEnum } from "./models/AppConsentPublicPropertiesFieldsItemsEnum.js";
+export type { AppConsentPublicPropertiesGrantedFieldsItemsEnum } from "./models/AppConsentPublicPropertiesGrantedFieldsItemsEnum.js";
+export { appConsentPublicPropertiesGrantedFieldsItemsEnum } from "./models/AppConsentPublicPropertiesGrantedFieldsItemsEnum.js";
 export type { AppEmailCodeStart } from "./models/AppEmailCodeStart.js";
 export type { AppEmailCodeVerify } from "./models/AppEmailCodeVerify.js";
 export type { AppEntitlementUpdate } from "./models/AppEntitlementUpdate.js";
@@ -7221,6 +7303,7 @@ export { appPhoneCodeStartPropertiesChannelEnum } from "./models/AppPhoneCodeSta
 export type { AppPhoneCodeVerify } from "./models/AppPhoneCodeVerify.js";
 export type { AppPublic } from "./models/AppPublic.js";
 export type { ApprovalLine } from "./models/ApprovalLine.js";
+export type { AppShelfPublic } from "./models/AppShelfPublic.js";
 export type { AppSubscriptionChannel } from "./models/AppSubscriptionChannel.js";
 export { appSubscriptionChannel } from "./models/AppSubscriptionChannel.js";
 export type { AppSubscriptionCheckoutCreate } from "./models/AppSubscriptionCheckoutCreate.js";
@@ -7268,6 +7351,8 @@ export type { AviationIssue } from "./models/AviationIssue.js";
 export type { AviationIssuePropertiesSeverityEnum } from "./models/AviationIssuePropertiesSeverityEnum.js";
 export { aviationIssuePropertiesSeverityEnum } from "./models/AviationIssuePropertiesSeverityEnum.js";
 export type { AviationRevisionRead } from "./models/AviationRevisionRead.js";
+export type { AviationSettingsPublic } from "./models/AviationSettingsPublic.js";
+export type { AviationSettingsUpdate } from "./models/AviationSettingsUpdate.js";
 export type { AviationValidationRequest } from "./models/AviationValidationRequest.js";
 export type { AviationValidationResponse } from "./models/AviationValidationResponse.js";
 export type { AwcCrosscheckList } from "./models/AwcCrosscheckList.js";
@@ -7637,6 +7722,8 @@ export type { ClientErrorReport } from "./models/ClientErrorReport.js";
 export type { ClimateDailyResponse } from "./models/ClimateDailyResponse.js";
 export type { ClimateDay } from "./models/ClimateDay.js";
 export type { ClimateIndices } from "./models/ClimateIndices.js";
+export type { ClimateIndicesPropertiesIncompleteItemsEnum } from "./models/ClimateIndicesPropertiesIncompleteItemsEnum.js";
+export { climateIndicesPropertiesIncompleteItemsEnum } from "./models/ClimateIndicesPropertiesIncompleteItemsEnum.js";
 export type { ClimateIndicesResponse } from "./models/ClimateIndicesResponse.js";
 export type { ClimateIndicesYear } from "./models/ClimateIndicesYear.js";
 export type { ClockConflictBody } from "./models/ClockConflictBody.js";
@@ -8106,6 +8193,8 @@ export type { MyProfilePropertiesIntentsItemsEnum } from "./models/MyProfileProp
 export { myProfilePropertiesIntentsItemsEnum } from "./models/MyProfilePropertiesIntentsItemsEnum.js";
 export type { MyProfilePropertiesVisibilityEnum } from "./models/MyProfilePropertiesVisibilityEnum.js";
 export { myProfilePropertiesVisibilityEnum } from "./models/MyProfilePropertiesVisibilityEnum.js";
+export type { NaturalEventItem } from "./models/NaturalEventItem.js";
+export type { NaturalEventsResponse } from "./models/NaturalEventsResponse.js";
 export type { NetworkPublic } from "./models/NetworkPublic.js";
 export type { NewPassword } from "./models/NewPassword.js";
 export type { NewsletterChoice } from "./models/NewsletterChoice.js";
@@ -8468,6 +8557,14 @@ export { publicWarningPropertiesColourAnyOfEnum } from "./models/PublicWarningPr
 export type { PublicWarnings } from "./models/PublicWarnings.js";
 export type { PublishedProducts } from "./models/PublishedProducts.js";
 export type { PushAccepted } from "./models/PushAccepted.js";
+export type { PushAgentDeviceListPublic } from "./models/PushAgentDeviceListPublic.js";
+export type { PushAgentDevicePublic } from "./models/PushAgentDevicePublic.js";
+export type { PushAgentHeartbeatPublic } from "./models/PushAgentHeartbeatPublic.js";
+export type { PushAgentHeartbeatRequest } from "./models/PushAgentHeartbeatRequest.js";
+export type { PushAgentPaired } from "./models/PushAgentPaired.js";
+export type { PushAgentPairingCodeCreate } from "./models/PushAgentPairingCodeCreate.js";
+export type { PushAgentPairingCodeCreated } from "./models/PushAgentPairingCodeCreated.js";
+export type { PushAgentPairingRequest } from "./models/PushAgentPairingRequest.js";
 export type { PushKeys } from "./models/PushKeys.js";
 export type { PushSubscribeRequest } from "./models/PushSubscribeRequest.js";
 export type { PushUnsubscribeRequest } from "./models/PushUnsubscribeRequest.js";
@@ -8768,6 +8865,7 @@ export type { StationRecord } from "./models/StationRecord.js";
 export type { StationRecordList } from "./models/StationRecordList.js";
 export type { StationRecordPropertiesScheduleEnum } from "./models/StationRecordPropertiesScheduleEnum.js";
 export { stationRecordPropertiesScheduleEnum } from "./models/StationRecordPropertiesScheduleEnum.js";
+export type { StationSendingUpdate } from "./models/StationSendingUpdate.js";
 export type { StationSettings } from "./models/StationSettings.js";
 export type { StationSettingsPropertiesPendingItemsEnum } from "./models/StationSettingsPropertiesPendingItemsEnum.js";
 export { stationSettingsPropertiesPendingItemsEnum } from "./models/StationSettingsPropertiesPendingItemsEnum.js";
@@ -8849,6 +8947,7 @@ export type { TafCheck } from "./models/TafCheck.js";
 export type { TafCreate } from "./models/TafCreate.js";
 export type { TafForecast } from "./models/TafForecast.js";
 export type { TafGroup } from "./models/TafGroup.js";
+export type { TafIwxxm } from "./models/TafIwxxm.js";
 export type { TafMessageType } from "./models/TafMessageType.js";
 export { tafMessageType } from "./models/TafMessageType.js";
 export type { TafNextWindow } from "./models/TafNextWindow.js";
@@ -9297,6 +9396,9 @@ export { apiKeyPublicSchema } from "./zod/apiKeyPublicSchema.js";
 export { apiKeyRotateSchema } from "./zod/apiKeyRotateSchema.js";
 export { apiKeyScopeCatalogueSchema } from "./zod/apiKeyScopeCatalogueSchema.js";
 export { appAccessStatusSchema } from "./zod/appAccessStatusSchema.js";
+export { appConsentPublicPropertiesFieldsItemsEnumSchema } from "./zod/appConsentPublicPropertiesFieldsItemsEnumSchema.js";
+export { appConsentPublicPropertiesGrantedFieldsItemsEnumSchema } from "./zod/appConsentPublicPropertiesGrantedFieldsItemsEnumSchema.js";
+export { appConsentPublicSchema } from "./zod/appConsentPublicSchema.js";
 export { appEmailCodeStartSchema } from "./zod/appEmailCodeStartSchema.js";
 export { appEmailCodeVerifySchema } from "./zod/appEmailCodeVerifySchema.js";
 export { appEntitlementUpdateSchema } from "./zod/appEntitlementUpdateSchema.js";
@@ -9315,6 +9417,7 @@ export { appPhoneCodeStartSchema } from "./zod/appPhoneCodeStartSchema.js";
 export { appPhoneCodeVerifySchema } from "./zod/appPhoneCodeVerifySchema.js";
 export { appPublicSchema } from "./zod/appPublicSchema.js";
 export { approvalLineSchema } from "./zod/approvalLineSchema.js";
+export { appShelfPublicSchema } from "./zod/appShelfPublicSchema.js";
 export { appSubscriptionChannelSchema } from "./zod/appSubscriptionChannelSchema.js";
 export { appSubscriptionCheckoutCreateSchema } from "./zod/appSubscriptionCheckoutCreateSchema.js";
 export { appSubscriptionCheckoutPublicSchema } from "./zod/appSubscriptionCheckoutPublicSchema.js";
@@ -10040,6 +10143,17 @@ export {
   authGetAccessReviewsStatus422Schema,
 } from "./zod/authGetAccessReviewsSchema.js";
 export {
+  authGetAccountAppConsentBodySchema,
+  authGetAccountAppConsentErrorSchema,
+  authGetAccountAppConsentPathAppSchema,
+  authGetAccountAppConsentPathSchema,
+  authGetAccountAppConsentResponseSchema,
+  authGetAccountAppConsentStatus200Schema,
+  authGetAccountAppConsentStatus401Schema,
+  authGetAccountAppConsentStatus404Schema,
+  authGetAccountAppConsentStatus422Schema,
+} from "./zod/authGetAccountAppConsentSchema.js";
+export {
   authGetAccountSecurityErrorSchema,
   authGetAccountSecurityResponseSchema,
   authGetAccountSecurityStatus200Schema,
@@ -10307,6 +10421,17 @@ export {
   authListAccountAppsStatus401Schema,
   authListAccountAppsStatus422Schema,
 } from "./zod/authListAccountAppsSchema.js";
+export {
+  authListAppShelfErrorSchema,
+  authListAppShelfPathAppSchema,
+  authListAppShelfPathSchema,
+  authListAppShelfResponseSchema,
+  authListAppShelfStatus200Schema,
+  authListAppShelfStatus401Schema,
+  authListAppShelfStatus404Schema,
+  authListAppShelfStatus422Schema,
+  authListAppShelfStatus429Schema,
+} from "./zod/authListAppShelfSchema.js";
 export {
   authListAssignableRolesErrorSchema,
   authListAssignableRolesQueryOrganisationIdSchema,
@@ -11060,6 +11185,18 @@ export {
   aviationmetGetMyAccessStatus422Schema,
 } from "./zod/aviationmetGetMyAccessSchema.js";
 export {
+  aviationmetGetSettingsErrorSchema,
+  aviationmetGetSettingsHeadersSchema,
+  aviationmetGetSettingsHeaderXBarrelsOrganisationSchema,
+  aviationmetGetSettingsResponseSchema,
+  aviationmetGetSettingsStatus200Schema,
+  aviationmetGetSettingsStatus400Schema,
+  aviationmetGetSettingsStatus401Schema,
+  aviationmetGetSettingsStatus403Schema,
+  aviationmetGetSettingsStatus404Schema,
+  aviationmetGetSettingsStatus422Schema,
+} from "./zod/aviationmetGetSettingsSchema.js";
+export {
   aviationmetGetSigmetCoordinationErrorSchema,
   aviationmetGetSigmetCoordinationHeadersSchema,
   aviationmetGetSigmetCoordinationHeaderXBarrelsOrganisationSchema,
@@ -11073,6 +11210,21 @@ export {
   aviationmetGetSigmetCoordinationStatus404Schema,
   aviationmetGetSigmetCoordinationStatus422Schema,
 } from "./zod/aviationmetGetSigmetCoordinationSchema.js";
+export {
+  aviationmetGetTafIwxxmErrorSchema,
+  aviationmetGetTafIwxxmHeadersSchema,
+  aviationmetGetTafIwxxmHeaderXBarrelsOrganisationSchema,
+  aviationmetGetTafIwxxmPathSchema,
+  aviationmetGetTafIwxxmPathTafIdSchema,
+  aviationmetGetTafIwxxmResponseSchema,
+  aviationmetGetTafIwxxmStatus200Schema,
+  aviationmetGetTafIwxxmStatus400Schema,
+  aviationmetGetTafIwxxmStatus401Schema,
+  aviationmetGetTafIwxxmStatus403Schema,
+  aviationmetGetTafIwxxmStatus404Schema,
+  aviationmetGetTafIwxxmStatus409Schema,
+  aviationmetGetTafIwxxmStatus422Schema,
+} from "./zod/aviationmetGetTafIwxxmSchema.js";
 export {
   aviationmetGetTafErrorSchema,
   aviationmetGetTafHeadersSchema,
@@ -11228,6 +11380,19 @@ export {
   aviationmetNextTafWindowStatus422Schema,
 } from "./zod/aviationmetNextTafWindowSchema.js";
 export {
+  aviationmetUpdateSettingsBodySchema,
+  aviationmetUpdateSettingsErrorSchema,
+  aviationmetUpdateSettingsHeadersSchema,
+  aviationmetUpdateSettingsHeaderXBarrelsOrganisationSchema,
+  aviationmetUpdateSettingsResponseSchema,
+  aviationmetUpdateSettingsStatus200Schema,
+  aviationmetUpdateSettingsStatus400Schema,
+  aviationmetUpdateSettingsStatus401Schema,
+  aviationmetUpdateSettingsStatus403Schema,
+  aviationmetUpdateSettingsStatus404Schema,
+  aviationmetUpdateSettingsStatus422Schema,
+} from "./zod/aviationmetUpdateSettingsSchema.js";
+export {
   aviationmetUpdateTafBodySchema,
   aviationmetUpdateTafErrorSchema,
   aviationmetUpdateTafHeadersSchema,
@@ -11260,6 +11425,8 @@ export {
   aviationmetUpdateWarningStatus422Schema,
 } from "./zod/aviationmetUpdateWarningSchema.js";
 export { aviationRevisionReadSchema } from "./zod/aviationRevisionReadSchema.js";
+export { aviationSettingsPublicSchema } from "./zod/aviationSettingsPublicSchema.js";
+export { aviationSettingsUpdateSchema } from "./zod/aviationSettingsUpdateSchema.js";
 export { aviationValidationRequestSchema } from "./zod/aviationValidationRequestSchema.js";
 export { aviationValidationResponseSchema } from "./zod/aviationValidationResponseSchema.js";
 export { awcCrosscheckListSchema } from "./zod/awcCrosscheckListSchema.js";
@@ -13903,6 +14070,7 @@ export { clientErrorAppSchema } from "./zod/clientErrorAppSchema.js";
 export { clientErrorReportSchema } from "./zod/clientErrorReportSchema.js";
 export { climateDailyResponseSchema } from "./zod/climateDailyResponseSchema.js";
 export { climateDaySchema } from "./zod/climateDaySchema.js";
+export { climateIndicesPropertiesIncompleteItemsEnumSchema } from "./zod/climateIndicesPropertiesIncompleteItemsEnumSchema.js";
 export { climateIndicesResponseSchema } from "./zod/climateIndicesResponseSchema.js";
 export { climateIndicesSchema } from "./zod/climateIndicesSchema.js";
 export { climateIndicesYearSchema } from "./zod/climateIndicesYearSchema.js";
@@ -14663,6 +14831,16 @@ export {
   environmentGetMarineStatus422Schema,
 } from "./zod/environmentGetMarineSchema.js";
 export {
+  environmentGetNaturalEventsErrorSchema,
+  environmentGetNaturalEventsQueryCategorySchema,
+  environmentGetNaturalEventsQueryDaysSchema,
+  environmentGetNaturalEventsQueryLimitSchema,
+  environmentGetNaturalEventsQuerySchema,
+  environmentGetNaturalEventsResponseSchema,
+  environmentGetNaturalEventsStatus200Schema,
+  environmentGetNaturalEventsStatus422Schema,
+} from "./zod/environmentGetNaturalEventsSchema.js";
+export {
   environmentGetSpaceWeatherErrorSchema,
   environmentGetSpaceWeatherQueryHoursSchema,
   environmentGetSpaceWeatherQueryLimitSchema,
@@ -14960,6 +15138,18 @@ export {
   eregisterPutQcLimitsStatus422Schema,
 } from "./zod/eregisterPutQcLimitsSchema.js";
 export {
+  eregisterPutStationSendingBodySchema,
+  eregisterPutStationSendingErrorSchema,
+  eregisterPutStationSendingPathSchema,
+  eregisterPutStationSendingPathStationIdSchema,
+  eregisterPutStationSendingResponseSchema,
+  eregisterPutStationSendingStatus200Schema,
+  eregisterPutStationSendingStatus401Schema,
+  eregisterPutStationSendingStatus403Schema,
+  eregisterPutStationSendingStatus404Schema,
+  eregisterPutStationSendingStatus422Schema,
+} from "./zod/eregisterPutStationSendingSchema.js";
+export {
   eregisterPutStationSettingsBodySchema,
   eregisterPutStationSettingsErrorSchema,
   eregisterPutStationSettingsPathSchema,
@@ -15226,6 +15416,7 @@ export {
   eventsCreateSuggestionResponseSchema,
   eventsCreateSuggestionStatus201Schema,
   eventsCreateSuggestionStatus401Schema,
+  eventsCreateSuggestionStatus404Schema,
   eventsCreateSuggestionStatus422Schema,
   eventsCreateSuggestionStatus429Schema,
 } from "./zod/eventsCreateSuggestionSchema.js";
@@ -19994,6 +20185,7 @@ export {
   monitoringReportClientErrorBodySchema,
   monitoringReportClientErrorErrorSchema,
   monitoringReportClientErrorResponseSchema,
+  monitoringReportClientErrorStatus202Schema,
   monitoringReportClientErrorStatus204Schema,
   monitoringReportClientErrorStatus413Schema,
   monitoringReportClientErrorStatus422Schema,
@@ -20006,6 +20198,8 @@ export { myMembershipPublicSchema } from "./zod/myMembershipPublicSchema.js";
 export { myProfilePropertiesIntentsItemsEnumSchema } from "./zod/myProfilePropertiesIntentsItemsEnumSchema.js";
 export { myProfilePropertiesVisibilityEnumSchema } from "./zod/myProfilePropertiesVisibilityEnumSchema.js";
 export { myProfileSchema } from "./zod/myProfileSchema.js";
+export { naturalEventItemSchema } from "./zod/naturalEventItemSchema.js";
+export { naturalEventsResponseSchema } from "./zod/naturalEventsResponseSchema.js";
 export { networkPublicSchema } from "./zod/networkPublicSchema.js";
 export { newPasswordSchema } from "./zod/newPasswordSchema.js";
 export { newsletterChoiceSchema } from "./zod/newsletterChoiceSchema.js";
@@ -20539,6 +20733,16 @@ export {
   organisationsCreateOneStatus422Schema,
 } from "./zod/organisationsCreateOneSchema.js";
 export {
+  organisationsCreatePushAgentPairingCodeBodySchema,
+  organisationsCreatePushAgentPairingCodeErrorSchema,
+  organisationsCreatePushAgentPairingCodeResponseSchema,
+  organisationsCreatePushAgentPairingCodeStatus201Schema,
+  organisationsCreatePushAgentPairingCodeStatus401Schema,
+  organisationsCreatePushAgentPairingCodeStatus403Schema,
+  organisationsCreatePushAgentPairingCodeStatus404Schema,
+  organisationsCreatePushAgentPairingCodeStatus422Schema,
+} from "./zod/organisationsCreatePushAgentPairingCodeSchema.js";
+export {
   organisationsDeleteMemberAdminBodySchema,
   organisationsDeleteMemberAdminErrorSchema,
   organisationsDeleteMemberAdminPathMembershipIdSchema,
@@ -20792,6 +20996,18 @@ export {
   organisationsListOrgSitesStatus422Schema,
 } from "./zod/organisationsListOrgSitesSchema.js";
 export {
+  organisationsListPushAgentDevicesErrorSchema,
+  organisationsListPushAgentDevicesQueryOrganisationIdSchema,
+  organisationsListPushAgentDevicesQueryPageSchema,
+  organisationsListPushAgentDevicesQuerySchema,
+  organisationsListPushAgentDevicesQuerySizeSchema,
+  organisationsListPushAgentDevicesResponseSchema,
+  organisationsListPushAgentDevicesStatus200Schema,
+  organisationsListPushAgentDevicesStatus401Schema,
+  organisationsListPushAgentDevicesStatus403Schema,
+  organisationsListPushAgentDevicesStatus422Schema,
+} from "./zod/organisationsListPushAgentDevicesSchema.js";
+export {
   organisationsListRoleBundlesErrorSchema,
   organisationsListRoleBundlesHeadersSchema,
   organisationsListRoleBundlesHeaderXBarrelsOrganisationSchema,
@@ -20830,6 +21046,30 @@ export {
   organisationsMyTeamCapabilitiesStatus404Schema,
   organisationsMyTeamCapabilitiesStatus422Schema,
 } from "./zod/organisationsMyTeamCapabilitiesSchema.js";
+export {
+  organisationsPairPushAgentBodySchema,
+  organisationsPairPushAgentErrorSchema,
+  organisationsPairPushAgentResponseSchema,
+  organisationsPairPushAgentStatus201Schema,
+  organisationsPairPushAgentStatus401Schema,
+  organisationsPairPushAgentStatus403Schema,
+  organisationsPairPushAgentStatus404Schema,
+  organisationsPairPushAgentStatus409Schema,
+  organisationsPairPushAgentStatus410Schema,
+  organisationsPairPushAgentStatus422Schema,
+  organisationsPairPushAgentStatus429Schema,
+} from "./zod/organisationsPairPushAgentSchema.js";
+export {
+  organisationsPushAgentHeartbeatBodySchema,
+  organisationsPushAgentHeartbeatErrorSchema,
+  organisationsPushAgentHeartbeatResponseSchema,
+  organisationsPushAgentHeartbeatStatus200Schema,
+  organisationsPushAgentHeartbeatStatus401Schema,
+  organisationsPushAgentHeartbeatStatus403Schema,
+  organisationsPushAgentHeartbeatStatus404Schema,
+  organisationsPushAgentHeartbeatStatus422Schema,
+  organisationsPushAgentHeartbeatStatus429Schema,
+} from "./zod/organisationsPushAgentHeartbeatSchema.js";
 export {
   organisationsRevokeAdminApiKeyErrorSchema,
   organisationsRevokeAdminApiKeyPathKeyIdSchema,
@@ -20886,6 +21126,17 @@ export {
   organisationsRevokeOrgApiKeyStatus404Schema,
   organisationsRevokeOrgApiKeyStatus422Schema,
 } from "./zod/organisationsRevokeOrgApiKeySchema.js";
+export {
+  organisationsRevokePushAgentDeviceErrorSchema,
+  organisationsRevokePushAgentDevicePathDeviceIdSchema,
+  organisationsRevokePushAgentDevicePathSchema,
+  organisationsRevokePushAgentDeviceResponseSchema,
+  organisationsRevokePushAgentDeviceStatus200Schema,
+  organisationsRevokePushAgentDeviceStatus401Schema,
+  organisationsRevokePushAgentDeviceStatus403Schema,
+  organisationsRevokePushAgentDeviceStatus404Schema,
+  organisationsRevokePushAgentDeviceStatus422Schema,
+} from "./zod/organisationsRevokePushAgentDeviceSchema.js";
 export {
   organisationsRotateApiKeyBodySchema,
   organisationsRotateApiKeyErrorSchema,
@@ -21582,6 +21833,14 @@ export { publicWarningSchema } from "./zod/publicWarningSchema.js";
 export { publicWarningsSchema } from "./zod/publicWarningsSchema.js";
 export { publishedProductsSchema } from "./zod/publishedProductsSchema.js";
 export { pushAcceptedSchema } from "./zod/pushAcceptedSchema.js";
+export { pushAgentDeviceListPublicSchema } from "./zod/pushAgentDeviceListPublicSchema.js";
+export { pushAgentDevicePublicSchema } from "./zod/pushAgentDevicePublicSchema.js";
+export { pushAgentHeartbeatPublicSchema } from "./zod/pushAgentHeartbeatPublicSchema.js";
+export { pushAgentHeartbeatRequestSchema } from "./zod/pushAgentHeartbeatRequestSchema.js";
+export { pushAgentPairedSchema } from "./zod/pushAgentPairedSchema.js";
+export { pushAgentPairingCodeCreatedSchema } from "./zod/pushAgentPairingCodeCreatedSchema.js";
+export { pushAgentPairingCodeCreateSchema } from "./zod/pushAgentPairingCodeCreateSchema.js";
+export { pushAgentPairingRequestSchema } from "./zod/pushAgentPairingRequestSchema.js";
 export { pushKeysSchema } from "./zod/pushKeysSchema.js";
 export { pushSubscribeRequestSchema } from "./zod/pushSubscribeRequestSchema.js";
 export {
@@ -22441,6 +22700,7 @@ export { stationCreateSchema } from "./zod/stationCreateSchema.js";
 export { stationRecordListSchema } from "./zod/stationRecordListSchema.js";
 export { stationRecordPropertiesScheduleEnumSchema } from "./zod/stationRecordPropertiesScheduleEnumSchema.js";
 export { stationRecordSchema } from "./zod/stationRecordSchema.js";
+export { stationSendingUpdateSchema } from "./zod/stationSendingUpdateSchema.js";
 export { stationSettingsPropertiesPendingItemsEnumSchema } from "./zod/stationSettingsPropertiesPendingItemsEnumSchema.js";
 export { stationSettingsSchema } from "./zod/stationSettingsSchema.js";
 export { stationSettingsUpdateSchema } from "./zod/stationSettingsUpdateSchema.js";
@@ -22948,6 +23208,7 @@ export { tafCheckSchema } from "./zod/tafCheckSchema.js";
 export { tafCreateSchema } from "./zod/tafCreateSchema.js";
 export { tafForecastSchema } from "./zod/tafForecastSchema.js";
 export { tafGroupSchema } from "./zod/tafGroupSchema.js";
+export { tafIwxxmSchema } from "./zod/tafIwxxmSchema.js";
 export { tafMessageTypeSchema } from "./zod/tafMessageTypeSchema.js";
 export { tafNextWindowSchema } from "./zod/tafNextWindowSchema.js";
 export { tafPageSchema } from "./zod/tafPageSchema.js";

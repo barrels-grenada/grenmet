@@ -1,19 +1,20 @@
 import { readSessionCookie } from "@barrelsgd/auth/server";
 import type { Metadata } from "next";
 import { AccountPage } from "@/components/account-page";
+import type { ShelfKind } from "@/components/app-gallery/app-tile";
 import {
   APPS_DESCRIPTION,
   AppDetails,
   AppTile,
   CLOSE_CLASS,
   SHELF_GRID,
-  type ShelfKind,
   STORE_LINK,
 } from "@/components/app-gallery/app-tile";
 import { textLinkClass } from "@/components/form-styles";
 import { accountAppUrls } from "@/lib/account-app-urls";
 import { listAccountApps } from "@/lib/account-apps";
-import { type GalleryAccountApp, galleryTile } from "@/lib/app-gallery";
+import type { GalleryAccountApp } from "@/lib/app-gallery";
+import { galleryTile } from "@/lib/app-gallery";
 import { getAuthConfig } from "@/lib/auth-config";
 import { requireSession } from "@/lib/session";
 import { joinAppFromAccount, leaveAppFromAccount } from "./actions";

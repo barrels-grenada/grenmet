@@ -7,11 +7,11 @@ import {
 } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { getAuthConfig } from "@/lib/auth-config";
+import type { ClaimState } from "@/lib/claim-bookings";
 import {
   ALL_FIELD,
   BOOKING_FIELD,
   CLAIM_PATH,
-  type ClaimState,
   EMAIL_VERIFICATION_REQUIRED_CODE,
   FAILED_MESSAGE,
   INTENT_ALL,

@@ -9,7 +9,8 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { Logo } from "@/components/Logo";
 import { Navigation } from "@/components/Navigation";
-import { type Section, SectionProvider } from "@/components/SectionProvider";
+import type { Section } from "@/components/SectionProvider";
+import { SectionProvider } from "@/components/SectionProvider";
 
 export function Layout({
   children,

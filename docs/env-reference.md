@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-376 variables.
+386 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -143,6 +143,13 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `ENVIRONMENT_FORECAST_HOURS` | api: environmental | no | no | `120` |
 | `ENVIRONMENT_REQUEST_TIMEOUT_SECONDS` | api: environmental | no | no | `600` |
 | `ENVIRONMENT_STALE_AFTER_HOURS` | api: environmental | no | no | `12` |
+| `EONET_BASE_URL` | api: environmental | no | no | `"https://eonet.gsfc.nasa.gov/api/v3/events"` |
+| `EONET_CONNECT_TIMEOUT_SECONDS` | api: environmental | no | no | `10.0` |
+| `EONET_ENABLED` | api: environmental | no | no | `false` |
+| `EONET_LOOKBACK_DAYS` | api: environmental | no | no | `30` |
+| `EONET_RADIUS_KM` | api: environmental | no | no | `1000.0` |
+| `EONET_READ_TIMEOUT_SECONDS` | api: environmental | no | no | `30.0` |
+| `EONET_STALE_AFTER_HOURS` | api: environmental | no | no | `8` |
 | `EREGISTER_DATABASE_URL` | api: eregister | yes | no | hidden (secret) |
 | `EREGISTER_DB_NAME` | api: eregister/migrations/env | no | no | `"eregister"` |
 | `EREGISTER_OBS_RECIPIENTS` | api: eregister | no | no | `""` |
@@ -166,6 +173,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `FRONTEND_HOST` | api: settings | no | no | unset |
 | `GAA_ADMIN_APP_URL` | api: auth; web: hr | no | no | `"http://localhost:3001"` |
 | `GAA_ADMIN_SSO_CLIENT_SECRET` | api: auth; web: gaa-admin | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
+| `GAMES_SITE_URL` | web: games | no | no | see `apps/web/games/src/env.ts` |
 | `GMSDASH_APP_URL` | api: auth | no | no | `"http://localhost:3013"` |
 | `GMSDASH_SESSION_COOKIE_NAME` | web: gmsdash | no | no | `"gmsdash_session"` |
 | `GMSDASH_SSO_CLIENT_SECRET` | api: auth; web: gmsdash | yes | no | hidden (secret) |
@@ -227,6 +235,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEWSLETTER_POSTS_FEED_URL` | api: subscriptions | no | no | unset |
 | `NEXT_PHASE` | web: account | no | no | unset |
 | `NEXT_PUBLIC_API_URL` | web: docs, gaa-admin, mbia, signal; pwa: janitor, salesbus, shopkeeper | no | no | web docs, web mbia, web signal: `"http://localhost:8000"`; web gaa-admin: `""`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
+| `NEXT_PUBLIC_AUTH_APP_URL` | web: games | no | no | see `apps/web/games/src/env.ts` |
 | `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY` | web: auth | no | no | `""` |
 | `NEXT_PUBLIC_AUTH_URL` | pwa: janitor, salesbus, shopkeeper | no | no | pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | web: gms | no | no | `""` |
@@ -257,6 +266,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `OPS_APP_URL` | api: auth | no | no | `"http://localhost:3044"` |
 | `OPS_SESSION_COOKIE_NAME` | web: ops | no | no | `"ops_session"` |
 | `OPS_SSO_CLIENT_SECRET` | api: auth; web: ops | yes | no | hidden (secret) |
+| `ORG_PUSH_AGENTS_ENABLED` | api: organisations | no | no | `false` |
 | `ORG_SECRET_ENCRYPTION_KEYS` | api: organisations | yes | no | hidden (secret) |
 | `OUTBOX_ALERT_THRESHOLD` | api: worker | no | no | `0` |
 | `OUTBOX_DEAD_WINDOW_HOURS` | api: worker | no | no | `24` |

@@ -1,9 +1,7 @@
 "use client";
 
-import {
-  eregisterOverrideRegisterObservationBufr,
-  type RegisterObservationRead,
-} from "@barrelsgd/api-client";
+import type { RegisterObservationRead } from "@barrelsgd/api-client";
+import { eregisterOverrideRegisterObservationBufr } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
   Dialog,

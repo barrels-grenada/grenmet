@@ -3,8 +3,8 @@
 The schemas are not committed to this repository: the upstream project declares no
 licence and WMO asks for permission to reproduce its materials. Instead this script
 downloads each pinned file from the wmo-im/iwxxm tag v2025-2, checks it against the
-SHA-256 manifest committed in src/eregister/iwxxm_schema_manifest.json, and writes the
-files into src/eregister/iwxxm_xsd/2025-2, which is gitignored.
+SHA-256 manifest committed in src/iwxxm/iwxxm_schema_manifest.json, and writes the
+files into src/iwxxm/iwxxm_xsd/2025-2, which is gitignored.
 
     python -m scripts.fetch_iwxxm_schemas          # fetch when missing or changed
     python -m scripts.fetch_iwxxm_schemas --check  # verify what is installed; no network
@@ -43,8 +43,8 @@ from typing import Any
 import httpx
 
 API_ROOT = Path(__file__).resolve().parents[1]
-MANIFEST_PATH = API_ROOT / "src" / "eregister" / "iwxxm_schema_manifest.json"
-DESTINATION = API_ROOT / "src" / "eregister" / "iwxxm_xsd" / "2025-2"
+MANIFEST_PATH = API_ROOT / "src" / "iwxxm" / "iwxxm_schema_manifest.json"
+DESTINATION = API_ROOT / "src" / "iwxxm" / "iwxxm_xsd" / "2025-2"
 TIMEOUT_SECONDS = 60
 MAX_FILE_BYTES = 8 * 1024 * 1024
 CHUNK_BYTES = 1024 * 1024

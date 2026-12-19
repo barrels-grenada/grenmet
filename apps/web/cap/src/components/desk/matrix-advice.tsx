@@ -3,7 +3,8 @@
 import type { IbfSuggestion } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
-import { type FormEvent, useId, useState, useTransition } from "react";
+import type { FormEvent } from "react";
+import { useId, useState, useTransition } from "react";
 import { suggestIbfAction } from "@/app/desk/matrix/actions";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import type { DeskError } from "@/lib/desk/errors";

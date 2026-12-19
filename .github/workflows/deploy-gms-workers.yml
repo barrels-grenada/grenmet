@@ -97,6 +97,9 @@ jobs:
         working-directory: apps/web/gms
         env:
           NEXT_PUBLIC_RELEASE: sha-${{ github.sha }}
+          # Baked into the build so the CSP connect-src allows the Sentry ingest
+          # origin (next.config.ts); the deploy --var alone is too late for it.
+          NEXT_PUBLIC_SENTRY_DSN: ${{ vars.SENTRY_DSN_GMS }}
           # Source maps go to the matching Sentry project; the build plugin
           # skips the upload with a warning when the token is absent (forks).
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}

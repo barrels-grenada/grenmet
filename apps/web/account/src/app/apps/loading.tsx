@@ -1,10 +1,10 @@
 import { Skeleton } from "@barrelsgd/ui/components/ui/skeleton";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { AccountPageSkeleton } from "@/components/account-page-skeleton";
+import type { ShelfKind } from "@/components/app-gallery/app-tile";
 import {
   APPS_DESCRIPTION,
   SHELF_GRID,
-  type ShelfKind,
   STORE_LINK,
   TILE_HEIGHTS,
 } from "@/components/app-gallery/app-tile";

@@ -7,6 +7,7 @@ so nothing leaves the process.
 import json
 import logging
 import threading
+from collections.abc import Iterator
 from typing import Any
 
 import anyio
@@ -17,6 +18,7 @@ from resend.exceptions import ResendError
 
 from src import email as email_module
 from src.email_config import email_settings
+from tests.utils.lock_waits import wait_until
 
 # Captured before conftest swaps both for recorders that never reach the SDK.
 _real_send_email = email_module.send_email
@@ -28,6 +30,12 @@ class _Reply:
         self.status_code = status
         self.content = json.dumps(body).encode()
         self.headers = {"content-type": "application/json"}
+
+    def iter_content(self, **_options: Any) -> Iterator[bytes]:
+        yield self.content
+
+    def close(self) -> None:
+        pass
 
 
 class _FakeHttp:
@@ -191,9 +199,9 @@ async def test_run_send_runs_at_most_the_slot_count_at_once(
     async with anyio.create_task_group() as group:
         group.start_soon(one, "a@example.com")
         group.start_soon(one, "b@example.com")
-        await anyio.sleep(0.05)
+        await wait_until(lambda: len(started) == 2)
         group.start_soon(one, "c@example.com")
-        await anyio.sleep(0.4)
+        await wait_until(lambda: "busy" in outcomes)
         release.set()
 
     assert sorted(started) == ["a@example.com", "b@example.com"]
@@ -218,3 +226,29 @@ async def test_run_send_frees_the_slot_when_the_send_fails(
 
     await email_module.run_send(record, email_to="a@example.com", subject="s")
     assert sent == [{"email_to": "a@example.com", "subject": "s"}]
+
+
+def test_a_slow_dribbling_answer_hits_the_total_deadline(
+    resend_http: _FakeHttp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every read is inside the per-operation timeout, yet the send as a whole is cut
+    off: the failure is the retryable HttpClientError, not an endless wait (#2065)."""
+    now = [1000.0]
+    monkeypatch.setattr("src.email.time.monotonic", lambda: now[0])
+
+    class _Dribble(_Reply):
+        def iter_content(self, **_options: Any) -> Iterator[bytes]:
+            for _ in range(10_000):
+                now[0] += 5.0  # a byte every 5 s: never a 10 s read timeout
+                yield b" "
+
+    resend_http.replies.append(_Dribble(200, {}))
+
+    with pytest.raises(ResendError) as caught:
+        _real_send_email(email_to="reader@example.com", subject="Hi", html_content="x")
+
+    assert caught.value.error_type == "HttpClientError"
+    assert email_module.classify_send_failure(caught.value) is (
+        email_module.SendFailure.RETRYABLE
+    )
+    assert now[0] < 1000.0 + email_module.RESEND_TOTAL_DEADLINE_SECONDS + 10

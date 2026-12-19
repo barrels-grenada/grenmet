@@ -10,10 +10,9 @@ import {
   frontDoorKey,
 } from "@/components/front-door-apps";
 import { accountPageHref } from "@/lib/account-links";
+import type { HandoffRequest, HandoffResult } from "@/lib/handoff";
 import {
   continuePath,
-  type HandoffRequest,
-  type HandoffResult,
   parseHandoffRequest,
   pkceFromQuery,
   startHandoff,

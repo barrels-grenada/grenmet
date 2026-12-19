@@ -8,7 +8,7 @@ import pytest
 
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
-from src.eregister import rules
+from src.eregister import derive, metar, rules
 from src.eregister.encoders import encode
 from src.eregister.schemas import SynopDecoded, SynopValidationIssue, SynopWorkbook
 from src.main import app
@@ -41,6 +41,24 @@ def check(**changes: str) -> tuple[dict[str, str], SynopDecoded]:
     workbook = SynopWorkbook.model_validate({**PAPER_ROW, **changes})
     issues, decoded = rules.validate_synop(workbook)
     return {f"{i.severity}:{i.field}": i.code for i in issues}, decoded
+
+
+# Characters that ``str.isdigit()`` accepts but ``int()`` refuses (superscripts), and
+# decimal digits from other scripts that ``int()`` accepts (#4406).
+NON_ASCII_DIGITS = ["\u00b2", "\u0663", "\uff11", "\u2460", "\u0e53"]
+
+
+@pytest.mark.parametrize("char", NON_ASCII_DIGITS)
+@pytest.mark.parametrize("field", list(SynopWorkbook.model_fields))
+def test_non_ascii_digit_in_any_field_never_raises(field: str, char: str) -> None:
+    """#4406: a superscript or foreign digit in a coded group is an issue, not a crash."""
+    base = dict(PAPER_ROW)
+    workbook = SynopWorkbook.model_validate({**base, field: char})
+    workbook = derive.apply_to_workbook(workbook, None)
+    issues, decoded, want = rules.validate_synop_expected(workbook, None, {})
+    assert isinstance(issues, list)
+    if want is not None:
+        metar.text(workbook, decoded, aerodrome=None)
 
 
 def test_paper_register_row_is_valid_and_decodes_to_si() -> None:
@@ -751,3 +769,10 @@ def test_identical_errors_on_different_fields_are_all_kept() -> None:
         for name in ("low_cloud_type", "mid_cloud_type", "high_cloud_type")
     ]
     assert rules.once_per_row(issues) == issues
+
+
+@pytest.mark.parametrize("char", ["\u0663", "\uff11", "\u0e53"])
+def test_non_ascii_decimal_digit_is_a_validation_error(char: str) -> None:
+    """#4406: Arabic-Indic, fullwidth and Thai digits are refused, not copied into the text."""
+    issues, _ = check(wind_speed=char + char)
+    assert "error:wind_speed" in issues

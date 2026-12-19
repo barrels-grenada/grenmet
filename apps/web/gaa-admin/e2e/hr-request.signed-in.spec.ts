@@ -1,4 +1,5 @@
-import { type BrowserContext, expect, test } from "@playwright/test";
+import type { BrowserContext } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { processEnv } from "../../../../tests/kit";
 import { freshStorageState } from "./fresh-session";
 import { ACCOUNTS, APPROVER_INDEX, REQUESTER_INDEX } from "./hr-accounts";
@@ -28,7 +29,7 @@ test("an employee's leave request is approved and the employee sees it", {
 }, async ({ browser }) => {
   test.skip(
     !(await isJourneyStack(API_URL)),
-    "Runs only against the browser-journeys API (scripts/verification/e2e-api.sh)."
+    "Runs only against the browser-journeys API (scripts/verification/e2e-api.sh; fails in CI, #4342)."
   );
   const requester = await browser.newContext({
     storageState: await freshStorageState(

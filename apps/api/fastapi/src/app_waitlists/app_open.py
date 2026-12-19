@@ -26,23 +26,16 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import exists, func, or_, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
-from src.auth import placeholders
 from src.email_config import email_settings
 from src.email_layout import CARD_TEMPLATE, Action, EmailCard, to_props
 from src.notifications import dispatch
 from src.notifications import service as notification_service
-from src.notifications.models import (
-    EmailSuppression,
-    OutboundEmail,
-    OutboundEmailStatus,
-)
 from src.subscriptions import service
 from src.subscriptions.config import subscriptions_settings
-from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 
 from . import app_waitlist
@@ -67,27 +60,6 @@ def _mail_key(app_id: str, row_id: uuid.UUID) -> str:
     return f"app-open:{app_id}:{row_id}"
 
 
-def _suppressed() -> Any:
-    # New suppressions keep only the keyed hash; legacy rows the plaintext address.
-    # Plaintext is compared trimmed and lower-cased, as notification_service.
-    # normalise_email does for the address it checks at send time.
-    return exists().where(
-        or_(
-            EmailSuppression.email_hash == ListSubscription.email_hash,
-            func.lower(func.trim(EmailSuppression.email))
-            == func.lower(func.trim(ListSubscription.email)),
-        )
-    )
-
-
-def _confirmed_on(app_id: str) -> tuple[Any, ...]:
-    return (
-        ListSubscription.list_key == app_waitlist.list_key(app_id),
-        ListSubscription.status == SubscriptionStatus.CONFIRMED.value,
-        ListSubscription.email.is_not(None),
-    )
-
-
 def _naive(moment: datetime) -> datetime:
     """Outbox timestamps are naive UTC (``src.utils.datetime.utc_now``)."""
     return moment.astimezone(UTC).replace(tzinfo=None) if moment.tzinfo else moment
@@ -95,38 +67,13 @@ def _naive(moment: datetime) -> datetime:
 
 async def counts(session: AsyncSession, app_id: str) -> AppOpenCounts:
     """What a run would do, read only. Nothing is claimed or queued."""
-    suppressed = _suppressed()
-    unsent = (
-        ListSubscription.notified_at.is_(None),
-        ListSubscription.set_aside.is_(None),
-    )
-    row = (
-        await session.execute(
-            select(
-                func.count(ListSubscription.id)
-                .filter(*unsent, ~suppressed)
-                .label("to_send"),
-                func.count(ListSubscription.id)
-                .filter(ListSubscription.notified_at.is_not(None))
-                .label("already_sent"),
-                func.count(ListSubscription.id)
-                .filter(*unsent, suppressed)
-                .label("suppressed"),
-                func.count(ListSubscription.id)
-                .filter(ListSubscription.set_aside == "suppressed")
-                .label("set_aside_suppressed"),
-                func.count(ListSubscription.id)
-                .filter(ListSubscription.set_aside == "deduped")
-                .label("set_aside_deduped"),
-            ).where(*_confirmed_on(app_id))
-        )
-    ).one()
+    found = await service.send_counts(session, app_waitlist.list_key(app_id))
     return AppOpenCounts(
-        to_send=int(row.to_send),
-        already_sent=int(row.already_sent),
-        suppressed=int(row.suppressed),
-        set_aside_suppressed=int(row.set_aside_suppressed),
-        set_aside_deduped=int(row.set_aside_deduped),
+        to_send=found.to_send,
+        already_sent=found.already_sent,
+        suppressed=found.suppressed,
+        set_aside_suppressed=found.set_aside_suppressed,
+        set_aside_deduped=found.set_aside_deduped,
     )
 
 
@@ -169,21 +116,6 @@ async def request_send(
     )
 
 
-def _claim_statement(app_id: str, limit: int) -> Any:
-    return (
-        select(ListSubscription)
-        .where(
-            *_confirmed_on(app_id),
-            ListSubscription.notified_at.is_(None),
-            ListSubscription.set_aside.is_(None),
-            ~_suppressed(),
-        )
-        .order_by(ListSubscription.confirmed_at, ListSubscription.id)
-        .limit(limit)
-        .with_for_update(skip_locked=True)
-    )
-
-
 def _mail_props(name: str, url: str, unsubscribe_link: str) -> dict[str, Any]:
     card = EmailCard(
         subject=f"{name} is now open",
@@ -217,11 +149,11 @@ async def send_batch(session: AsyncSession, message: outbox.OutboxMessage) -> No
     base = max(now, datetime.fromisoformat(not_before)) if not_before else now
     spacing = timedelta(seconds=subscriptions_settings.APP_OPEN_SEND_SPACING_SECONDS)
     batch = subscriptions_settings.APP_OPEN_BATCH_SIZE
-    rows = (await session.scalars(_claim_statement(app_id, batch))).all()
+    rows = await service.claim_unsent(session, app_waitlist.list_key(app_id), batch)
     queued = 0
     for index, row in enumerate(rows):
         if row.email is None:  # unreachable after the claim; narrows the type
-            row.set_aside = "no_address"
+            service.set_aside_row(row, "no_address", now)
             continue
         created = await notification_service.enqueue_email_once(
             session=session,
@@ -235,8 +167,7 @@ async def send_batch(session: AsyncSession, message: outbox.OutboxMessage) -> No
             run_at=_naive(base + index * spacing),
         )
         if created:
-            row.notified_at = now
-            row.updated_at = now
+            service.mark_notified(row, now)
             queued += 1
             continue
         # Not queued: set aside so the next claim moves on. Only a row whose mail is
@@ -245,8 +176,7 @@ async def send_batch(session: AsyncSession, message: outbox.OutboxMessage) -> No
         suppressed_now = await notification_service.is_suppressed(
             session=session, email=row.email
         )
-        row.set_aside = "suppressed" if suppressed_now else "deduped"
-        row.updated_at = now
+        service.set_aside_row(row, "suppressed" if suppressed_now else "deduped", now)
     await session.flush()
     # Every claimed row is now marked (sent or set aside), so claims always shrink and
     # the chain ends on a short batch. A full batch always continues it.
@@ -281,20 +211,17 @@ async def still_wanted(session: AsyncSession, dedupe_key: str) -> bool:
         row_id = uuid.UUID(parts[2])
     except ValueError:
         return False
-    row = await session.get(ListSubscription, row_id)
-    if (
-        row is None
-        or row.status != SubscriptionStatus.CONFIRMED.value
-        or row.list_key != app_waitlist.list_key(parts[1])
-        or row.email is None
-    ):
+    row = await service.get_confirmed_row(
+        session, row_id, app_waitlist.list_key(parts[1])
+    )
+    if row is None or row.email is None:
         return False
     return not await notification_service.is_suppressed(
         session=session, email=row.email
     )
 
 
-async def release_queued_mail(session: AsyncSession, row: ListSubscription) -> None:
+async def release_queued_mail(session: AsyncSession, row: app_waitlist.ListRow) -> None:
     """Drop the queued "now open" mail of one row that unsubscribed or was erased.
 
     The mail is marked skipped and its address and content are cleared, so nothing
@@ -303,25 +230,8 @@ async def release_queued_mail(session: AsyncSession, row: ListSubscription) -> N
     if not row.list_key.startswith(app_waitlist.LIST_KEY_PREFIX):
         return
     app_id = row.list_key[len(app_waitlist.LIST_KEY_PREFIX) :]
-    mails = (
-        await session.scalars(
-            select(OutboundEmail)
-            .where(
-                OutboundEmail.dedupe_key == _mail_key(app_id, row.id),
-                or_(
-                    OutboundEmail.status == OutboundEmailStatus.PENDING.value,
-                    (OutboundEmail.status == OutboundEmailStatus.FAILED.value)
-                    & OutboundEmail.next_retry_at.is_not(None),
-                ),
-            )
-            .with_for_update()
-        )
-    ).all()
-    for mail in mails:
-        dispatch.drop_unsent(
-            mail,
-            reason="Unsubscribed before sending",
-            placeholder=placeholders.placeholder_email(
-                placeholders.new_placeholder_token()
-            ),
-        )
+    await dispatch.drop_unsent_by_key(
+        session,
+        dedupe_key=_mail_key(app_id, row.id),
+        reason="Unsubscribed before sending",
+    )

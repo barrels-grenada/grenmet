@@ -1,8 +1,7 @@
 "use client";
 
+import type { TafNextWindow, TafPublic } from "@barrelsgd/api-client";
 import {
-  type TafNextWindow,
-  type TafPublic,
   useAviationmetCreateTaf,
   useAviationmetUpdateTaf,
 } from "@barrelsgd/api-client";
@@ -10,17 +9,19 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { useState } from "react";
+import type {
+  ChangeValues,
+  GroupErrors,
+  GroupValues,
+  TafFormErrors,
+  TafFormValues,
+  TafMode,
+} from "@/lib/aviationmet/taf";
 import {
   CHANGE_INDICATORS,
-  type ChangeValues,
   EMPTY_CHANGE,
   EMPTY_TAF_FORM,
-  type GroupErrors,
-  type GroupValues,
   MAX_CHANGES,
-  type TafFormErrors,
-  type TafFormValues,
-  type TafMode,
   tafActionError,
   validateTafForm,
   valuesFromTaf,

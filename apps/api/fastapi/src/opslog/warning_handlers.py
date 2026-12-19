@@ -79,3 +79,60 @@ async def on_aviationmet_warning(
             "record": {"kind": RECORD_KIND, "id": str(warning_id)},
         },
     )
+
+
+#: A CAP warning is national and its events carry no organisation, so this one
+#: organisation records them in its ops log: the Grenada Airports Authority (id as
+#: seeded by ``baseline``; not imported, opslog follows other modules through events).
+CAP_ORGANISATION_ID = "gaa"
+_CAP_STEPS = {
+    "cap.alert_issued": ("issued", "issue"),
+    "cap.alert_updated": ("updated", "update"),
+    "cap.alert_cancelled": ("cancelled", "cancel"),
+}
+#: The CAP events this module follows, for the manifest.
+CAP_EVENT_NAMES = tuple(_CAP_STEPS)
+CAP_RECORD_KIND = "cap.alert"
+
+
+async def on_cap_alert(session: AsyncSession, event: IntegrationEvent) -> None:
+    """One entry per CAP warning step, like ``on_aviationmet_warning``.
+
+    The dedupe key is ``cap.<step>:<alert id>``: one entry per alert and step even
+    if the event arrives twice. Publishing already limits events to status Actual."""
+    step = _CAP_STEPS.get(event.name)
+    data = event.data.model_dump()
+    alert_id = data.get("alert_id")
+    if step is None or not alert_id:
+        logger.info(
+            "Ops log ignored a CAP event it has no handler for",
+            extra={"area": "opslog"},
+        )
+        return
+    label, key = step
+    subject = (
+        data.get("headline")
+        or data.get("event")
+        or data.get("references_identifier")
+        or data.get("identifier")
+    )
+    text = f"CAP warning {label}: {subject}"
+    if data.get("severity"):
+        text += f" ({data['severity']})"
+    if data.get("area_desc"):
+        text += f", {data['area_desc']}"
+    if key != "cancel" and data.get("expires"):
+        text += f", until {_zulu(data['expires'])}"
+    if key == "cancel" and data.get("note"):
+        text += f". Reason: {data['note']}"
+    await outbox.enqueue(
+        session,
+        topic=ENTRY_POST_TOPIC,
+        organisation_id=CAP_ORGANISATION_ID,
+        dedupe_key=f"cap.{key}:{alert_id}",
+        payload={
+            "text": text[:5000],
+            "occurred_at": event.occurred_at.isoformat(),
+            "record": {"kind": CAP_RECORD_KIND, "id": str(alert_id)},
+        },
+    )

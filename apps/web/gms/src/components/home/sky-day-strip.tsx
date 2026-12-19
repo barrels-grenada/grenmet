@@ -3,10 +3,8 @@ import { SkyGlyph } from "@/components/home/sky-glyph";
 import { Temperature } from "@/components/measure";
 import type { ForecastDay } from "@/lib/forecast-days";
 import { cn } from "@/lib/utils";
-import {
-  WEATHER_CONDITION_LABEL,
-  type WeatherCondition,
-} from "@/lib/weather-icons";
+import type { WeatherCondition } from "@/lib/weather-icons";
+import { WEATHER_CONDITION_LABEL } from "@/lib/weather-icons";
 
 export interface StripDay extends ForecastDay {
   href: string;

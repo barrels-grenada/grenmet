@@ -1,8 +1,6 @@
 import "server-only";
-import {
-  type ClimateIndicesYear,
-  climateIndicesResponseSchema,
-} from "@barrelsgd/api-client";
+import type { ClimateIndicesYear } from "@barrelsgd/api-client";
+import { climateIndicesResponseSchema } from "@barrelsgd/api-client";
 import { cache } from "react";
 import { endpoint } from "@/lib/products";
 import { reportError } from "@/lib/report-error";

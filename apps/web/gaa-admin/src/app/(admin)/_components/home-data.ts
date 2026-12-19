@@ -1,9 +1,6 @@
 import type { WeatherImage } from "@barrelsgd/api-client";
-import {
-  type ProductKind,
-  type PublishedProduct,
-  productTitle,
-} from "@barrelsgd/gms/products";
+import type { ProductKind, PublishedProduct } from "@barrelsgd/gms/products";
+import { productTitle } from "@barrelsgd/gms/products";
 import type { ImagesBySynoptic } from "@/db/wxwatch/queries";
 
 /** Synoptic slots WxWatch collects per image source in a UTC day. */

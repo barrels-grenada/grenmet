@@ -1,4 +1,5 @@
-import { type AbsenceReason, absenceReasonSchema } from "@barrelsgd/api-client";
+import type { AbsenceReason } from "@barrelsgd/api-client";
+import { absenceReasonSchema } from "@barrelsgd/api-client";
 
 export interface AbsenteeReportState {
   message: string;

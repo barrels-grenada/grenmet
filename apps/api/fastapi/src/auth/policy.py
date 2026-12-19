@@ -1,5 +1,6 @@
 import logging
 import uuid
+import weakref
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
@@ -13,7 +14,7 @@ from src.auth.models import (
     User,
     UserRoleAssignment,
 )
-from src.auth.permissions import ORGANISATION_BOUND_KEYS
+from src.auth.permissions import ORGANISATION_BOUND_KEYS, SCOPE_BOUNDED_KEYS
 from src.exceptions import AuthorizationError
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
@@ -172,23 +173,58 @@ def _short_circuit(*, user: User, permission_key: str) -> bool | None:
     return None
 
 
-def _roles_grant(roles: Iterable[Role], permission_key: str) -> bool:
+# Roles a loaded user holds only through DEPARTMENT or SELF assignments (#4255), by
+# ``id(user)``. They stay on ``user.roles`` for the scoped checks (HR, payroll,
+# workflow read the assignment scope themselves) but never satisfy an
+# organisation-wide key check. Filled by ``access.load_effective_roles``.
+_SCOPED_ONLY_ROLE_IDS: dict[int, frozenset[uuid.UUID]] = {}
+
+
+def note_scoped_only_roles(user: User, role_ids: Iterable[uuid.UUID]) -> None:
+    ids = frozenset(role_ids)
+    key = id(user)
+    if not ids:
+        _SCOPED_ONLY_ROLE_IDS.pop(key, None)
+        return
+    if key not in _SCOPED_ONLY_ROLE_IDS:
+        weakref.finalize(user, _SCOPED_ONLY_ROLE_IDS.pop, key, None)
+    _SCOPED_ONLY_ROLE_IDS[key] = ids
+
+
+def _roles_grant(
+    roles: Iterable[Role],
+    permission_key: str,
+    excluded_role_ids: frozenset[uuid.UUID] = frozenset(),
+) -> bool:
     wanted = permission_key.strip().lower()
     return any(
         permission.key.lower() == wanted
         for role in roles
+        if role.id not in excluded_role_ids
         for permission in role.permissions
+    )
+
+
+def _org_wide_grant(user: User, permission_key: str) -> bool:
+    if permission_key.strip().lower() in SCOPE_BOUNDED_KEYS:
+        return _roles_grant(user.roles, permission_key)
+    return _roles_grant(
+        user.roles,
+        permission_key,
+        _SCOPED_ONLY_ROLE_IDS.get(id(user), frozenset()),
     )
 
 
 def has_permission(*, current_user: User, permission_key: str) -> bool:
     """Whether the user holds a global key through the roles loaded on the user.
 
-    The synchronous form of ``can`` (no session, so no scope); the same decision."""
+    The synchronous form of ``can`` (no session, so no scope); the same decision.
+    A role held only through DEPARTMENT or SELF assignments grants nothing here
+    (#4255): scoped holders pass the scoped checks, never an organisation-wide key."""
     decided = _short_circuit(user=current_user, permission_key=permission_key)
     if decided is not None:
         return decided
-    return _roles_grant(current_user.roles, permission_key)
+    return _org_wide_grant(current_user, permission_key)
 
 
 @dataclass(frozen=True)
@@ -267,13 +303,17 @@ async def can(
     if decided is not None:
         return decided
     if role_source == "effective":
-        from src.auth.access import effective_roles
+        from src.auth.access import effective_roles, org_wide_roles
 
-        return _roles_grant(await effective_roles(session, user), key)
+        if key.strip().lower() in SCOPE_BOUNDED_KEYS:
+            return _roles_grant(await effective_roles(session, user), key)
+        return _roles_grant(await org_wide_roles(session, user), key)
+    if scope is None or scope.target_user_id is None:
+        return _org_wide_grant(user, key)
+    # Acting on a person is the scoped question: the assignment's own scope decides
+    # (``_may_act_on_target``), so a DEPARTMENT or SELF holder is still admitted here.
     if not _roles_grant(user.roles, key):
         return False
-    if scope is None or scope.target_user_id is None:
-        return True
     return await _may_act_on_target(
         session=session,
         user=user,

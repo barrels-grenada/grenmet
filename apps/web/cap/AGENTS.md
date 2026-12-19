@@ -12,6 +12,7 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   `/auth` has no sign-in, never reads cookies or headers, and keeps the edge
   cache header. Pages live in the `(public)` route group (header and footer);
   the root layout is the document shell only.
+- **Desk shell (#4376).** `app/desk/layout.tsx` renders signed-in staff in `StaffShell` from `@barrelsgd/gms/components/staff-shell` (the GMS Pro sidebar and header, shared with gmsdash); the menu is `deskNavGroups` in `lib/desk/nav.ts`. A signed-out visitor (the sign-in page) gets a bare frame with no menu.
 - **Staff warning desk under `/desk` (ADR-0054).** Registry key `cap`, staff
   scope (ADR-0017): `/desk/signin` -> `/auth/start` -> auth.barrels.gd ->
   `/auth/callback` (needs `CAP_SSO_CLIENT_SECRET`; unset, sign-in says it is
@@ -129,6 +130,8 @@ alerts" page. The API side exists and is not built in this app: `src/subscriptio
 push for the same list) serve it, and the GMS app has the sign-up routes
 (`apps/web/gms/src/app/api/alerts/subscribe` and `.../push`). Adding a screen here
 means calling the same API endpoints from this app.
+
+- Theme (#2506 audit): Light only for now: no theme provider and no dark palette. Adding dark is a design task, not part of #2506.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

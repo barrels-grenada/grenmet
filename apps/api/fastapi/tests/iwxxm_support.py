@@ -5,21 +5,16 @@ GitHub Actions) it fails, because CI fetches the schemas before pytest and a ski
 there would hide a broken fetch step.
 """
 
-import os
-
-import pytest
-
-from src.eregister.encoders import iwxxm
+from src.iwxxm import document as iwxxm_document
+from tests.dependency_policy import missing_dependency
 
 MISSING_MESSAGE = (
     "IWXXM XSD schemas not installed: run `python -m scripts.fetch_iwxxm_schemas` "
-    "in apps/api/fastapi"
+    "in apps/api/fastapi (#4341)"
 )
 
 
 def require_schemas() -> None:
-    if iwxxm.schemas_installed():
+    if iwxxm_document.schemas_installed():
         return
-    if os.environ.get("CI"):
-        pytest.fail(MISSING_MESSAGE)
-    pytest.skip(MISSING_MESSAGE)
+    missing_dependency(MISSING_MESSAGE)

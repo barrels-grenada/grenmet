@@ -1,9 +1,8 @@
 import "server-only";
-
+import type { InvoiceStatus } from "@barrelsgd/api-client";
 import {
   customerListPublicSchema,
   customerPublicSchema,
-  type InvoiceStatus,
   invoiceDetailPublicSchema,
   invoiceListPublicSchema,
   organisationAdminListPublicSchema,

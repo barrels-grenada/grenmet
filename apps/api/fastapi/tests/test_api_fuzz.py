@@ -191,7 +191,7 @@ def throwaway_database_only() -> None:
 
 @pytest.mark.skipif(
     os.environ.get("FUZZ_WRITES") != "1",
-    reason="write fuzz runs nightly with FUZZ_WRITES=1 (#3074)",
+    reason="write fuzz runs nightly with FUZZ_WRITES=1 (#3074, review by 2027-01-31)",
 )
 @writes.parametrize()
 @settings(

@@ -14,6 +14,7 @@
     "./styles/*": "./src/styles/*.css",
     "./products": "./src/products.ts",
     "./nav-sections": "./src/nav-sections.ts",
+    "./staff-nav": "./src/staff-nav.ts",
     "./linkable-pages": "./src/linkable-pages.ts",
     "./link-recognition": "./src/link-recognition.ts",
     "./sectors": "./src/sectors.ts",

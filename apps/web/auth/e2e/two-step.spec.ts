@@ -22,7 +22,7 @@ test("a two-step account signs in with its password and an authenticator code", 
 }, async ({ page }) => {
   test.skip(
     !twoStepAccount?.totpSecret,
-    "no account in the pool has a TOTP secret"
+    "no account in the pool has a TOTP secret; the staging release gate covers the code step through STAGING_E2E_TOTP_SECRET (#4344, docs/testing.md)"
   );
   if (!twoStepAccount?.totpSecret) return;
   await requireJourneyApi();

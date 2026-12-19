@@ -92,6 +92,62 @@ async def effective_roles(session: AsyncSession, user: User) -> list[Role]:
     )
 
 
+async def _scoped_only_role_ids(session: AsyncSession, user: User) -> set[uuid.UUID]:
+    """Roles the user holds only through scoped (DEPARTMENT/SELF) live assignments,
+    or whose ALL assignment is not live while a scoped history exists."""
+    all_ids = {
+        grant.role_id
+        for grant in await _active_assignments(session=session, user_id=user.id)
+        if grant.scope == RoleAssignmentScope.ALL
+    }
+    ever_assigned = set(
+        await session.scalars(
+            select(UserRoleAssignment.role_id).where(
+                UserRoleAssignment.user_id == user.id
+            )
+        )
+    )
+    return ever_assigned - all_ids
+
+
+async def org_wide_roles(session: AsyncSession, user: User) -> list[Role]:
+    """Effective roles that may satisfy an organisation-wide key (#4255)."""
+    excluded = await _scoped_only_role_ids(session, user)
+    return [r for r in await effective_roles(session, user) if r.id not in excluded]
+
+
+async def org_wide_permission_keys(session: AsyncSession, user: User) -> set[str]:
+    """Lower-case keys the user holds organisation-wide (#4255): every key of the
+    ALL or never-scoped roles, plus the scope-bounded keys of any effective role."""
+    from src.auth.permissions import SCOPE_BOUNDED_KEYS
+
+    keys = {
+        p.key.lower()
+        for role in await org_wide_roles(session, user)
+        for p in role.permissions
+    }
+    keys |= {
+        p.key.lower()
+        for role in await effective_roles(session, user)
+        for p in role.permissions
+        if p.key.lower() in SCOPE_BOUNDED_KEYS
+    }
+    return keys
+
+
+async def load_effective_roles(session: AsyncSession, user: User) -> list[Role]:
+    """Put the effective roles on ``user.roles`` and remember which are scoped-only,
+    so ``has_permission`` refuses them for organisation-wide keys (#4255)."""
+    from sqlalchemy.orm.attributes import set_committed_value
+
+    from src.auth.policy import note_scoped_only_roles
+
+    roles = await effective_roles(session, user)
+    set_committed_value(user, "roles", roles)
+    note_scoped_only_roles(user, await _scoped_only_role_ids(session, user))
+    return roles
+
+
 async def all_scope_permission_keys(session: AsyncSession, user: User) -> list[str]:
     """Project live ALL grants and unchanged, never-scoped legacy authority.
 

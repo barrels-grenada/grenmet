@@ -1,6 +1,7 @@
 "use client";
 
-import { type ReactNode, type RefObject, useId, useState } from "react";
+import type { ReactNode, RefObject } from "react";
+import { useId, useState } from "react";
 import { Drawer } from "vaul";
 
 interface SheetProps {

@@ -1,13 +1,14 @@
 import "server-only";
+import type { CapAlertPublicView } from "@barrelsgd/api-client";
 import {
-  type CapAlertPublicView,
   capAlertListPublicViewSchema,
   capAlertPublicViewSchema,
 } from "@barrelsgd/api-client";
 import { cache } from "react";
 import { z } from "zod";
 import { env } from "@/lib/env";
-import { createFeedClient, type FeedResult } from "@/lib/feed-client";
+import type { FeedResult } from "@/lib/feed-client";
+import { createFeedClient } from "@/lib/feed-client";
 import { reportError } from "@/lib/report-error";
 
 export type { FeedResult } from "@/lib/feed-client";

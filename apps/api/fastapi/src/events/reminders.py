@@ -20,7 +20,7 @@ links to the staff portal and has no Events reminder preference to honour. The
 ``NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS`` guard is applied here because the
 ``email.send`` handler does not apply it.
 
-TODO(ADR-0047): listings will get occurrences; this query then moves from
+Planned by ADR-0047 (no issue yet): listings will get occurrences; this query then moves from
 ``Listing.starts_at`` to the occurrence start and keys on the occurrence id.
 """
 

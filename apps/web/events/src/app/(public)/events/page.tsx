@@ -11,12 +11,8 @@ import Link from "next/link";
 import { EventCard } from "@/components/discovery/event-card";
 import { FilterBar } from "@/components/discovery/filter-bar";
 import { MonthGrid } from "@/components/discovery/month-grid";
-import {
-  type DayGroup,
-  groupByDay,
-  isTonight,
-  parseFilters,
-} from "@/data/discovery";
+import type { DayGroup } from "@/data/discovery";
+import { groupByDay, isTonight, parseFilters } from "@/data/discovery";
 import { listEvents } from "@/data/events-api";
 import type { PublicEvent } from "@/domain/types";
 import { formatDayKey, grenadaDateKey } from "@/lib/datetime";

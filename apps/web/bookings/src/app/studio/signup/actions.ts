@@ -6,8 +6,8 @@
 // the person check). Success goes straight to the new business's agenda, where
 // "Complete your setup" takes over.
 
+import type { BookingSignupCreate } from "@barrelsgd/api-client";
 import {
-  type BookingSignupCreate,
   bookingSignupCreatePropertiesTemplateAnyOfEnum,
   ResponseError,
 } from "@barrelsgd/api-client";

@@ -1,13 +1,12 @@
 "use client";
 
+import type { TransmissionPublic, WarningDetail } from "@barrelsgd/api-client";
 import {
   aviationmetGetWarningQueryKey,
-  type TransmissionPublic,
   useAviationmetCancelWarning,
   useAviationmetCheckWarning,
   useAviationmetGetWarning,
   useAviationmetIssueWarning,
-  type WarningDetail,
 } from "@barrelsgd/api-client";
 import {
   AlertDialog,
@@ -22,16 +21,17 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useState } from "react";
+import type { DeskAccess } from "@/lib/aviationmet/warnings";
 import {
   actionErrorMessage,
   checkRule,
-  type DeskAccess,
   errorStatus,
   formatDesk,
   issueRule,
   statusLabel,
   validateCancelReason,
 } from "@/lib/aviationmet/warnings";
+import { useSecondPerson } from "./use-second-person";
 
 export function who(id: string | null | undefined, me: string | null): string {
   if (!id) return "";
@@ -169,10 +169,11 @@ function ReviewControls({
   options: Options;
   warning: WarningDetail;
 }) {
+  const secondPerson = useSecondPerson(headers["X-Barrels-Organisation"]);
   const check = useAviationmetCheckWarning();
   const issue = useAviationmetIssueWarning();
-  const checkState = checkRule(warning, me, now);
-  const issueState = issueRule(warning, me, now);
+  const checkState = checkRule(warning, me, now, secondPerson);
+  const issueState = issueRule(warning, me, now, secondPerson);
   const path = { warning_id: warning.id };
   const working = check.isPending || issue.isPending;
   return (

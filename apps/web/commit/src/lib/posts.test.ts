@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type PostSummary, publishedPosts } from "@/lib/posts";
+import type { PostSummary } from "@/lib/posts";
+import { publishedPosts } from "@/lib/posts";
 import { allPosts } from "../../.content-collections/generated";
 
 const post = (overrides: Partial<PostSummary>): PostSummary => ({

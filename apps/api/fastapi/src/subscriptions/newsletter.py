@@ -214,7 +214,7 @@ async def fetch_flagged_posts(
 
 def _subject(alerts: list[DigestAlert], day: date, *, test: bool) -> str:
     if not alerts:
-        head = "GMS climate newsletter"
+        head = "GMS Weather Brief"
     elif len(alerts) == 1:
         head = f"Weather alert: {alerts[0].headline}"
     else:

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import {
-  type AccountOrganisationPath,
-  type AccountPagePath,
-  accountPageUrl,
+import type {
+  AccountOrganisationPath,
+  AccountPagePath,
 } from "@/lib/account-links";
+import { accountPageUrl } from "@/lib/account-links";
 
 /**
  * A 308 from an old auth account path to its account page (ADR-0057). If the

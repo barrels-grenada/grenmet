@@ -12,11 +12,8 @@ import {
 } from "@barrelsgd/ui/components/ui/table";
 import Link from "next/link";
 import { ConsolePager } from "@/components/console-pager";
-import {
-  PEOPLE_PAGE_SIZE,
-  type PeopleQuery,
-  peopleHref,
-} from "@/lib/people-form";
+import type { PeopleQuery } from "@/lib/people-form";
+import { PEOPLE_PAGE_SIZE, peopleHref } from "@/lib/people-form";
 import { listPeople } from "@/lib/roles-api";
 import { unreadable } from "@/lib/roles-errors";
 

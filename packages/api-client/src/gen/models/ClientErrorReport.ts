@@ -42,4 +42,8 @@ export type ClientErrorReport = {
    * @maximum 50
    */
   count: number;
+  /**
+   * @default null
+   */
+  id?: string | null;
 };

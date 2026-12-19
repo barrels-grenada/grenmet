@@ -5,6 +5,7 @@
 // fetchActiveAlerts reaches the network. That made the "unavailable" cases pass
 // for the wrong reason — they would have passed with the fetch logic removed.
 import { afterEach, describe, expect, it } from "vitest";
+import type { PublicAlert } from "@/lib/cap";
 import {
   alertsLevel,
   alertsSummary,
@@ -13,7 +14,6 @@ import {
   fetchPastAlerts,
   fetchPastAlertsResult,
   fetchPublicAlert,
-  type PublicAlert,
 } from "@/lib/cap";
 
 function alert(overrides: Partial<PublicAlert> = {}): PublicAlert {

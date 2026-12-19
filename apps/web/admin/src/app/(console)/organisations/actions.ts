@@ -9,8 +9,8 @@ import {
   setAppEntitlement,
   updateOrganisation,
 } from "@/lib/api";
+import type { NoticeCode } from "@/lib/organisation-form";
 import {
-  type NoticeCode,
   noticeForStatus,
   parseCreate,
   parseEdit,

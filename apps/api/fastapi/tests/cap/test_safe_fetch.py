@@ -204,7 +204,7 @@ class TrickleTransport(httpx.AsyncBaseTransport):
         async def trickle():
             for _ in range(100):
                 yield b"<"
-                await asyncio.sleep(0.05)
+                await asyncio.sleep(0.05)  # sleep-ok: stub that stalls
 
         return httpx.Response(200, content=trickle(), request=request)
 
@@ -238,7 +238,7 @@ async def test_a_slow_host_lookup_counts_against_the_deadline(
     from src.cap import service as cap_service
 
     async def slow_lookup(_host: str) -> str:
-        await asyncio.sleep(5)
+        await asyncio.sleep(5)  # sleep-ok: stub that stalls
         return "203.0.113.10"
 
     monkeypatch.setattr(cap_service, "ensure_public_host", slow_lookup)

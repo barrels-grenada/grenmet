@@ -1,10 +1,8 @@
 import "server-only";
-
+import type { LeaveRequestPublic, LeaveType } from "@barrelsgd/api-client";
 import {
   hrCreateLeaveRequestStatus201Schema,
   hrGetWorkingDaysStatus200Schema,
-  type LeaveRequestPublic,
-  type LeaveType,
   leaveRequestCreateSchema,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";

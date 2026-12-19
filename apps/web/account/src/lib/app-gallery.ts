@@ -1,9 +1,9 @@
 import { appById } from "@barrelsgd/ui/lib/app-catalogue";
-import {
-  type LauncherAppMeta,
-  type LauncherUrls,
-  launcherAppMeta,
+import type {
+  LauncherAppMeta,
+  LauncherUrls,
 } from "@barrelsgd/ui/lib/app-launcher";
+import { launcherAppMeta } from "@barrelsgd/ui/lib/app-launcher";
 import { appIdForAuthKey } from "@barrelsgd/ui/lib/app-status";
 import { formatDate } from "@/lib/format-date";
 

@@ -22,6 +22,7 @@ from .schemas_taf import (
     TafCancel,
     TafCheck,
     TafCreate,
+    TafIwxxm,
     TafNextWindow,
     TafPage,
     TafPublic,
@@ -153,6 +154,28 @@ async def get_taf(*, session: SessionDep, org: Reader, taf_id: str) -> Any:
     )
 
 
+@router.get(
+    "/org/tafs/{taf_id}/iwxxm",
+    response_model=TafIwxxm,
+    summary="IWXXM document of an issued TAF",
+    description=(
+        "The IWXXM 2025-2 XML of an issued TAF, AMD or CNL, built from the text as "
+        "issued and checked against the XSD and Schematron rules. `valid` says whether "
+        "it passed (null when the schemas are not installed). A draft or checked TAF "
+        "has none (409). Nothing is sent."
+    ),
+    operation_id="aviationmetGetTafIwxxm",
+    responses=WRITE_ERRORS,
+)
+async def get_taf_iwxxm(*, session: SessionDep, org: Reader, taf_id: str) -> Any:
+    taf, record = await service_taf.iwxxm_record(
+        session, organisation_id=org.organisation_id, taf_id=taf_id
+    )
+    return TafIwxxm.model_validate(
+        {"taf_id": taf.id, "message_type": taf.message_type, **record}
+    )
+
+
 @router.put(
     "/org/tafs/{taf_id}",
     response_model=TafPublic,
@@ -181,7 +204,7 @@ async def update_taf(
 @router.post(
     "/org/tafs/{taf_id}/check",
     response_model=TafPublic,
-    summary="Check a draft TAF (second person)",
+    summary="Check a draft TAF",
     description=(
         "Send the `revision` you read; an edit since answers 409. The drafter "
         "cannot check their own TAF (403)."

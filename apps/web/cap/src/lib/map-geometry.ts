@@ -1,5 +1,6 @@
 import { GRENADA_PARISH_BOUNDARIES } from "@/data/grenada-boundaries";
-import { type Severity, severityLevel, type WarningLevel } from "@/lib/alerts";
+import type { Severity, WarningLevel } from "@/lib/alerts";
+import { severityLevel } from "@/lib/alerts";
 import type { AlertFeature } from "@/lib/cap-api";
 
 // Server-side projection of CAP geometry to inline SVG. No map library and no

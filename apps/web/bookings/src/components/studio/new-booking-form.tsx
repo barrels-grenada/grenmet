@@ -28,10 +28,10 @@ import {
 } from "@barrelsgd/ui/components/ui/native-select";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useActionState, useEffect, useRef, useState } from "react";
+import type { WalkInTimesState } from "@/app/studio/[orgSlug]/bookings/new/actions";
 import {
   createBookingAction,
   loadWalkInTimesAction,
-  type WalkInTimesState,
 } from "@/app/studio/[orgSlug]/bookings/new/actions";
 import { keepValuesOnSubmit } from "@/lib/keep-values";
 import { IDLE } from "@/lib/studio-action-state";

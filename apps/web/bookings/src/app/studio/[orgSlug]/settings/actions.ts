@@ -8,12 +8,12 @@
 // so a repeat is harmless (a repeated create adds a second row, which the
 // page shows). Sentry gets the error only, never the form values.
 
-import {
-  type BookingPaymentMode,
-  type BookingProfilePublic,
-  type BookingProfileUpdate,
-  ResponseError,
+import type {
+  BookingPaymentMode,
+  BookingProfilePublic,
+  BookingProfileUpdate,
 } from "@barrelsgd/api-client";
+import { ResponseError } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -28,29 +28,22 @@ import { isLogoFileId, LOGO_MAX_BYTES, LOGO_TYPES } from "@/lib/brand-logo";
 import { checkContacts, contactFieldErrors } from "@/lib/business-contact";
 import { parseBusinessType } from "@/lib/business-types";
 import type { CalendarFeedState } from "@/lib/calendar-feed";
+import type { ClosureFieldErrors, ClosureState } from "@/lib/closures";
 import {
   affectedBookings,
   CLOSURE_REASON_MAX,
-  type ClosureFieldErrors,
-  type ClosureState,
   closureFieldErrors,
   closureWindow,
 } from "@/lib/closures";
 import { depositHoldField } from "@/lib/deposit-hold";
 import { DEPOSIT_INSTRUCTIONS_MAX } from "@/lib/deposit-instructions";
 import { depositRuleFields, minimumPriceFields } from "@/lib/deposit-rule";
-import {
-  GALLERY_MAX_BYTES,
-  GALLERY_MAX_LABEL,
-  type GalleryPhotoView,
-} from "@/lib/gallery-photo";
+import type { GalleryPhotoView } from "@/lib/gallery-photo";
+import { GALLERY_MAX_BYTES, GALLERY_MAX_LABEL } from "@/lib/gallery-photo";
 import { graceMinutes, lateFeeMinor } from "@/lib/late-fee";
 import { KEPT_BY_API_UNLESS_NAMED } from "@/lib/profile-kept-fields";
-import {
-  type OfferFieldErrors,
-  type OfferState,
-  offerInput,
-} from "@/lib/provider-offers";
+import type { OfferFieldErrors, OfferState } from "@/lib/provider-offers";
+import { offerInput } from "@/lib/provider-offers";
 import { checkReminderLead } from "@/lib/reminder-lead";
 import { reportError } from "@/lib/report-error";
 import { checkExpiry, checkMaxOpen } from "@/lib/request-hygiene";
@@ -84,19 +77,15 @@ import {
   updateProvider,
   updateService,
 } from "@/lib/studio-api";
+import type { StudioFailure } from "@/lib/studio-errors";
 import {
   logoUploadFailure,
   SETTINGS_ADMIN_REQUIRED,
-  type StudioFailure,
   settingsFailure,
 } from "@/lib/studio-errors";
 import { canManageBookings, isUuid } from "@/lib/studio-view";
-import {
-  type TimeOffFieldErrors,
-  type TimeOffState,
-  timeOffFieldErrors,
-  timeOffWindow,
-} from "@/lib/time-off";
+import type { TimeOffFieldErrors, TimeOffState } from "@/lib/time-off";
+import { timeOffFieldErrors, timeOffWindow } from "@/lib/time-off";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/u;
 const BOOKING_ADDRESS = /^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$/u;

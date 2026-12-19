@@ -1,11 +1,7 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
 import type { ComponentType, ReactNode } from "react";
-import {
-  type AppSlug,
-  AVAILABILITY_LABELS,
-  type Availability,
-  appLabel,
-} from "@/lib/apps";
+import type { AppSlug, Availability } from "@/lib/apps";
+import { AVAILABILITY_LABELS, appLabel } from "@/lib/apps";
 import { slugify } from "@/lib/heading-links";
 
 // MDX components for structured release entries (server components only).

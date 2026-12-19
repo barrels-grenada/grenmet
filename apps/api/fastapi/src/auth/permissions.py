@@ -63,6 +63,103 @@ TWO_STEP_PERMISSION_KEYS: tuple[str, ...] = tuple(
 )
 
 
+# Keys whose routes bound the action by the assignment's scope themselves (#4255):
+# a DEPARTMENT or SELF assignment of one of these passes ``has_permission`` and the
+# route then limits it to the department, the organisation or the person
+# (``permitted_departments``, ``require_organisation_permission``,
+# ``can_act_on_user``, the HR access modules, ``require_setup_organisation``,
+# ``require_organisation_wide``, stores ``scoped_departments``). Every other key is
+# organisation-wide: a scoped assignment of it grants nothing through
+# ``has_permission`` / ``require_permission`` / ``can``. An explicit list on purpose:
+# ``tests/auth/test_scoped_grants_strict.py`` pins it, so a new entry is a deliberate
+# edit that must show its route reads the scope. Platform-wide keys (``user.read.all``,
+# ``user.username.change``, ``user.date_of_birth.*``, ``user.support.manage``,
+# ``hr.organisations.create``, ``app.*.access`` but ``account``, ``stores.view``)
+# are not listed. ``app.account.access`` is held through the SELF ``account-member`` role.
+SCOPE_BOUNDED_KEYS: frozenset[str] = frozenset(
+    {
+        "absentee.report.create",
+        "absentee.report.read.department",
+        "app.account.access",
+        "attendance.punches.approve",
+        "attendance.punches.reject",
+        "attendance.sites.manage",
+        "attendance.terminals.manage",
+        "calendar.event.create",
+        "calendar.manage",
+        "calendar.view",
+        "hr.approval_policy.weaken",
+        "hr.catalogue.apply",
+        "hr.departments.manage",
+        "hr.document.create",
+        "hr.document.manage",
+        "hr.document.read.department",
+        "hr.employment.end",
+        "hr.employment.grade",
+        "hr.employment.manage",
+        "hr.employment.transfer",
+        "hr.payroll.approve",
+        "hr.payroll.export",
+        "hr.payroll.prepare",
+        "hr.payroll.rates.manage",
+        "hr.payroll.read.amounts",
+        "hr.payroll.read.department",
+        "hr.payroll.read.self",
+        "hr.payroll.tables.confirm",
+        "hr.setup.manage",
+        "hr.staff.approve_registration",
+        "hr.staff.offboard",
+        "hr.staff.read",
+        "hr.training.manage",
+        "hr.training.read.department",
+        "leave.request.action",
+        "leave.request.create.self",
+        "parking.permit.create",
+        "parking.permit.issue",
+        "parking.permit.read.department",
+        "roster.import",
+        "roster.manage",
+        "roster.period.close",
+        "roster.period.publish",
+        "roster.rules.manage",
+        "roster.view",
+        "shift_swap.request.action",
+        "shift_swap.request.create.self",
+        "status.report.create",
+        "status.report.read",
+        "stores.approve",
+        "stores.manage",
+        "stores.request",
+        "timesheet.approve",
+        "timesheet.read.department",
+        "timesheet.review.reject",
+        "timesheet.review.return",
+        "timesheet.submit.proxy",
+        "timesheet.submit.self",
+        "user.accounts.create",
+        "user.accounts.deactivate",
+        "user.manage",
+        "user.roles.assign",
+        "user.sign_in_setup.issue",
+        "workflow.instance.action",
+        "workflow.instance.view",
+        "workflow.template.manage",
+        "workflow.template.view",
+    }
+)
+
+# Keys whose service checks read the assignment scope although the key is not in
+# ``SCOPE_BOUNDED_KEYS`` (#4255): ``_organisation_assignment_grants`` needs an ALL
+# assignment when no department is named (``require_organisation_permission``). A
+# role holding one of them is never widened to ALL scope by Add Staff or the scope
+# migration, because that would grant new power. Pinned by
+# ``tests/auth/test_scoped_grants_strict.py``.
+SCOPE_READING_KEYS: tuple[str, ...] = (
+    "auth.roles.read",
+    "notifications.manage",
+    "notifications.notice.send",
+)
+
 # The single-action keys split from ``user.manage`` (#3424, D2). Every default role
 # holding ``user.manage`` holds them, and migration usermanagesplits20261212 copies
 # them to every existing role that holds it, so nobody gains or loses access.
@@ -78,6 +175,12 @@ USER_MANAGE_SPLIT_KEYS: tuple[str, ...] = (
 # migration hremploymentrostersplits20261217 copies them to existing roles.
 EMPLOYMENT_SPLIT_KEYS: tuple[str, ...] = ("hr.employment.transfer", "hr.employment.end")
 ROSTER_SPLIT_KEYS: tuple[str, ...] = ("roster.period.publish", "roster.period.close")
+# Clock points and terminal punches, split from ``roster.manage`` (#3424); migration
+# attendancekeysplits20270103 copies them to existing roles.
+ATTENDANCE_SPLIT_KEYS: tuple[str, ...] = (
+    "attendance.sites.manage",
+    "attendance.terminals.manage",
+)
 # Single-action keys split from ``feature_flags.manage`` (#3424): read, write and
 # delete. Holders of manage hold all three (migration featureflagkeysplits20261220
 # copies existing roles).
@@ -267,6 +370,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "roster.view",
             "roster.manage",
             *ROSTER_SPLIT_KEYS,
+            *ATTENDANCE_SPLIT_KEYS,
             "roster.import",
             "roster.rules.manage",
             "timesheet.approve",
@@ -358,9 +462,11 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.integrations.manage",
             "cap.integrations.read",
             "cap.webhooks.manage",
+            "cap.settings.read",
             "cap.settings.manage",
             "cap.areas.manage",
             "cap.library.manage",
+            "cap.feed.read",
             "cap.feed.manage",
             "cap.feed.delete",
         ),
@@ -445,6 +551,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             *EREGISTER_SEND_KEYS,
             "eregister.bufr.override",
             "eregister.stations.manage",
+            "eregister.stations.sending",
             "eregister.days.review",
         ),
     ),
@@ -603,6 +710,7 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             *EMPLOYMENT_SPLIT_KEYS,
             "roster.manage",
             *ROSTER_SPLIT_KEYS,
+            *ATTENDANCE_SPLIT_KEYS,
             "roster.import",
             "hr.training.manage",
         )

@@ -1,13 +1,7 @@
-import {
-  type FlightBoardResponse,
-  flightsGetFlightBoard,
-} from "@barrelsgd/api-client";
-import {
-  type Board,
-  type Flight,
-  type FlightData,
-  SAMPLE_DATA,
-} from "@/lib/flights";
+import type { FlightBoardResponse } from "@barrelsgd/api-client";
+import { flightsGetFlightBoard } from "@barrelsgd/api-client";
+import type { Board, Flight, FlightData } from "@/lib/flights";
+import { SAMPLE_DATA } from "@/lib/flights";
 import { reportError } from "@/lib/report-error";
 
 const TIME_ZONE = "America/Grenada";

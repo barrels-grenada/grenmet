@@ -89,6 +89,7 @@ async def _redact_audit(
     employment record, so their history is kept with them). Rows, actions, actors and
     times stay; other fields of a row and other people's rows are not touched.
     Idempotent, in the deletion's transaction."""
+    from src.audit import service as audit_service
     from src.audit.models import AuditEntry
     from src.auth.usernames import REDACTED
 
@@ -112,8 +113,6 @@ async def _redact_audit(
             for c in changes
         ]
         if redacted != list(changes):
-            await session.execute(
-                update(AuditEntry)
-                .where(AuditEntry.id == entry_id)
-                .values(changes=redacted)
+            await audit_service.redact_changes(
+                session, entry_id=entry_id, changes=redacted
             )

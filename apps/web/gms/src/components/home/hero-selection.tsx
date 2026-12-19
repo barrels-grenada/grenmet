@@ -2,11 +2,9 @@
 import type { Route } from "next";
 
 import Link from "next/link";
+import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import {
-  type ComponentProps,
   createContext,
-  type MouseEvent,
-  type ReactNode,
   useCallback,
   useContext,
   useMemo,

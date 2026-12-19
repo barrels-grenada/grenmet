@@ -19,13 +19,14 @@ import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.
 type EventsCreateSuggestionResponses = {
   "201": Message;
   "401": ApiError;
+  "404": ApiError;
   "422": ValidationErrorResponse;
   "429": ApiError | ErrorMessage;
 };
 
 /**
  * `POST /api/v1/events/suggestions`
- * @description Anyone may suggest an event; suggestions are reviewed before anything is published.
+ * @description A signed-in member may suggest an event; suggestions are reviewed before anything is published.
  * @summary Suggest a missing event
  */
 export function eventsCreateSuggestion<ThrowOnError extends boolean = true>(

@@ -10,12 +10,11 @@
 import { ResponseError } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import {
-  calendarFailure,
-  type ExternalCalendarAction,
-  type ExternalCalendarState,
-  feedErrorMessage,
+import type {
+  ExternalCalendarAction,
+  ExternalCalendarState,
 } from "@/lib/external-calendar";
+import { calendarFailure, feedErrorMessage } from "@/lib/external-calendar";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
 import {

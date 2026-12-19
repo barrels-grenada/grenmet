@@ -4,7 +4,8 @@ import type { ClockResult } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
-import { type ClockState, clockAction } from "@/app/[orgSlug]/me/clock/actions";
+import type { ClockState } from "@/app/[orgSlug]/me/clock/actions";
+import { clockAction } from "@/app/[orgSlug]/me/clock/actions";
 
 const IDLE: ClockState = { status: "idle", message: "" };
 

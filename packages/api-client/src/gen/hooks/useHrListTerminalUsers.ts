@@ -68,7 +68,7 @@ export function hrListTerminalUsersQueryOptions(
 
 /**
  * `GET /api/v1/hr/attendance/terminal-users`
- * @description Device user IDs mapped to employees in a department. Requires roster.manage in the department scope.
+ * @description Device user IDs mapped to employees in a department. Requires roster.manage and attendance.terminals.manage in the department scope.
  * @summary List terminal user mappings
  */
 export function useHrListTerminalUsers<

@@ -1,4 +1,5 @@
-import { Logo, type LogoVariant } from "@barrelsgd/gms/components/logo";
+import type { LogoVariant } from "@barrelsgd/gms/components/logo";
+import { Logo } from "@barrelsgd/gms/components/logo";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 

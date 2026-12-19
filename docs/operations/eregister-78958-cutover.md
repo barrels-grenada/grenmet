@@ -15,7 +15,8 @@ recorded in another system today. The owner has decided (14, 15 and 16 Dec 2026)
 - eRegister is already the source of truth that publishes 78958 to WIS2 (#619, #2221);
   the old system does not publish under this identifier.
 
-This page is the plan. Code facts are in `apps/api/fastapi/src/eregister/AGENTS.md`;
+This page is the plan; the day-by-day checks, pass and fail criteria, the sending switch,
+rollback and communications are in `eregister-78958-parallel-run-runbook.md`. Code facts are in `apps/api/fastapi/src/eregister/AGENTS.md`;
 the WMO rules are in `docs/operations/eregister-wmo-conformance.md`. It names no
 person and no contact: roles only, because this repository is public.
 
@@ -114,12 +115,15 @@ eRegister, by the observer on duty.
 2. "Save and approve" accepts in the same step (`.../accept`); a wrong accepted entry
    is fixed with `.../correct`, never overwritten (a `COR`/CCx label is added to the
    report, #4107 covers BUFR and CSV not carrying it yet).
-3. Approving queues the sends: `.../accept` (also "Save and approve") calls the
-   send dispatch for every role, observers included, so WIS2 (once per hour, by the
-   publish gate) and email are queued without a separate press. The senders'
-   `.../publish` and `.../email` buttons are for resends. Until #4228 decides what
-   is transmitted, either approvals in eRegister are accepted as sends, or the hour
-   is not approved there during the run.
+3. Sending is off for the run, on at cutover (#4228): before the first hour, a holder of
+   `eregister.stations.sending` (`eregister-qc`) sets `PUT /stations/78958/sending`
+   with `{"enabled": false}`, so approving records the hour without queuing WIS2 or
+   email (no duplicate reports to WMO while the old route still sends). At cutover
+   the same call with `{"enabled": true}` turns sending on. The default is on; with it
+   off, hand sends (`.../publish`, `.../email`) are refused too (409, audited as
+   `eregister_send_refused`): 78958 is record only until it is turned on. With it
+   on, `.../accept` queues WIS2 (once per hour, by the publish gate) and email for
+   every role, observers included.
 4. Daily, the reviewer reads the day: `GET /observations`, `POST
    /observations/review-day`, and `GET /eregister/wmo-deliveries` (expected, on time,
    late, missing per UTC day).
@@ -141,7 +145,7 @@ eRegister, by the observer on duty.
 All true, else log the reason:
 
 - Every hour of the UTC day has an accepted SYNOP (`missing-hours`: none `missing`).
-- Every hour's send is `sent` within 30 minutes (`wmo-deliveries`), or the hour is
+- Every hour's send is `sent` within 30 minutes (`wmo-deliveries`; hours unsent while sending was off show as `sending_off`), or the hour is
   deliberately record-only per #4228.
 - No send is `failed` for a reason other than policy (`GET .../sends`; the failed-send
   duty alert is the backstop).

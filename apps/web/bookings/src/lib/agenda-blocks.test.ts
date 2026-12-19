@@ -3,8 +3,8 @@ import type {
   BookingExceptionPublic,
 } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
+import type { BlockBooking } from "./agenda-blocks";
 import {
-  type BlockBooking,
   blockBounds,
   blockPartLabel,
   blockPartOn,

@@ -18,7 +18,8 @@ import {
 import { getMyUser } from "@/lib/account-user-api";
 import { getMyUsernameStatus } from "@/lib/account-username-api";
 import { formatDate } from "@/lib/format-date";
-import { fullName, type UsernameState } from "@/lib/profile-checklist";
+import type { UsernameState } from "@/lib/profile-checklist";
+import { fullName } from "@/lib/profile-checklist";
 import { formatAddress, SAVED_NOTICES } from "@/lib/profile-form";
 import { getMyProfilePhotoOnce } from "@/lib/profile-photo-api";
 import { reportError } from "@/lib/report-error";

@@ -6,6 +6,7 @@ Kubb-generated TypeScript client for FastAPI. **`src/gen/` is generated and comm
 1. FastAPI change → regenerate `apps/api/fastapi/openapi.json` (command in root `AGENTS.md`).
 2. `pnpm generate:api-client` runs `kubb.config.ts`: input `../../apps/api/fastapi/openapi.json` → `src/gen/{models,clients,hooks,zod}`.
 3. `pnpm check:drift` must pass (CI fails on drift).
+4. Merge conflict in `src/gen/` or `openapi.json`: never hand-merge; run `node scripts/agents/merge-dev.mjs` or follow `.claude/skills/api-change/SKILL.md` step 8.
 
 ## Using it
 - Types: `models/`; fetch functions: `clients/`; TanStack Query hooks: `hooks/`; Zod schemas: `zod/`. Import from `@barrelsgd/api-client`.

@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { sql } from "@payloadcms/db-postgres/drizzle";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
-import { buildConfig, getPayload, type Payload } from "payload";
+import type { Payload } from "payload";
+import { buildConfig, getPayload } from "payload";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PUBLISH_KEYS } from "../access";
 import { DeskUpdates } from "../collections/desk-updates";
@@ -26,6 +27,8 @@ const ALL_PUBLISH_KEYS = Object.values(PUBLISH_KEYS);
 
 // Feed reads against real Postgres: the where clauses are not checked by the
 // unit tests, which use a fake payload. Trial content lives in an isolated schema.
+// Skipped without CMS_TEST_DATABASE_URL (the plain unit run); the ci-web.yml storage job
+// runs it through scripts/verification/storage.sh (#4344).
 describe.skipIf(!testDatabaseUrl)("newsletter feed in Postgres", () => {
   let payload: Payload;
   let editor: User;

@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { appConsentPublicPropertiesGrantedFieldsItemsEnumSchema } from "./appConsentPublicPropertiesGrantedFieldsItemsEnumSchema.js";
 
 /**
  * AppHandoffStart
@@ -44,4 +45,19 @@ export const appHandoffStartSchema = z.object({
    * Redirect Uri
    */
   redirect_uri: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Consent Fields
+   */
+  consent_fields: z
+    .union([
+      z.array(appConsentPublicPropertiesGrantedFieldsItemsEnumSchema).max(2),
+      z.null().nullable(),
+    ])
+    .optional(),
+  /**
+   * Consent Version
+   */
+  consent_version: z
+    .union([z.string().min(1).max(200), z.null().nullable()])
+    .optional(),
 });

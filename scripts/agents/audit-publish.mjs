@@ -3,9 +3,9 @@ import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { command } from "./audit-process.mjs";
 import { publishObservations } from "./audit-report.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 // Keep the cause visible in publication.log without leaking credentials.
 export function cleanError(error) {

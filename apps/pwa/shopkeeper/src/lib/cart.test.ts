@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { CartLine } from "@/lib/cart";
 import {
   addLine,
-  type CartLine,
   cartTotal,
   itemCount,
   MAX_QUANTITY,

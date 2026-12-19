@@ -1,6 +1,7 @@
 import { LevelMap } from "@/components/map/level-map";
 import { PartyDot } from "@/components/party-chip";
-import { currentHouse, type SeatOutlook } from "@/data/election-2026";
+import type { SeatOutlook } from "@/data/election-2026";
+import { currentHouse } from "@/data/election-2026";
 import { partyColor, partyInfo } from "@/data/parties";
 import type { GeoFile } from "@/data/types";
 

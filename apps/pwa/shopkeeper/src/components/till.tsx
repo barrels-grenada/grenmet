@@ -2,22 +2,21 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { InstallAfterSale } from "@/components/install-after-sale";
-import { IDLE_SALE, PayPanel, type SaleState } from "@/components/pay-panel";
+import type { SaleState } from "@/components/pay-panel";
+import { IDLE_SALE, PayPanel } from "@/components/pay-panel";
 import { ReceiptView } from "@/components/receipt-view";
 import { SellScreen } from "@/components/sell-screen";
 import { TodayScreen } from "@/components/today-screen";
 import { ALERT, BUTTON, NOTICE } from "@/components/ui";
-import { type Cart, toSaleBody } from "@/lib/cart";
-import { type Problem, problemMessage } from "@/lib/problems";
+import type { Cart } from "@/lib/cart";
+import { toSaleBody } from "@/lib/cart";
+import type { Problem } from "@/lib/problems";
+import { problemMessage } from "@/lib/problems";
 import { saleSlot } from "@/lib/sale-attempt";
-import {
-  type Catalogue,
-  getSale,
-  loadCatalogue,
-  type Receipt,
-  recordSale,
-} from "@/lib/sales-api";
-import { browserLocalStorage, type ShopSession } from "@/lib/session";
+import type { Catalogue, Receipt } from "@/lib/sales-api";
+import { getSale, loadCatalogue, recordSale } from "@/lib/sales-api";
+import type { ShopSession } from "@/lib/session";
+import { browserLocalStorage } from "@/lib/session";
 import type { BusinessChoice } from "@/lib/shop-api";
 
 type View =

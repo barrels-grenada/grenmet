@@ -6,9 +6,8 @@ import { redirect } from "next/navigation";
 import { addPrintixMember, setPrintixAccess } from "@/lib/api";
 import { parseMembershipId } from "@/lib/member-form";
 import { parseOrganisationId } from "@/lib/organisation-form";
+import type { PrintixAction, PrintixNoticeCode } from "@/lib/printix-form";
 import {
-  type PrintixAction,
-  type PrintixNoticeCode,
   parsePrintixAccess,
   parsePrintixAdd,
   printixNoticeForError,

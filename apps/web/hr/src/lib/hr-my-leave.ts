@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  hrGetMyLeaveRequestsStatus200Schema,
-  type LeaveRequestListPublic,
-} from "@barrelsgd/api-client";
+import type { LeaveRequestListPublic } from "@barrelsgd/api-client";
+import { hrGetMyLeaveRequestsStatus200Schema } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";

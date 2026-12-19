@@ -10,5 +10,11 @@ from src.domain_manifest import Domain, Mount
 
 DOMAIN = Domain(
     name="organisations",
-    mounts=(Mount("organisations.organisations", "src.organisations.router:router"),),
+    mounts=(
+        Mount("organisations.organisations", "src.organisations.router:router"),
+        Mount(
+            "organisations.push_agents",
+            "src.organisations.push_agents_router:router",
+        ),
+    ),
 )

@@ -1,22 +1,16 @@
 "use client";
 
-import {
-  type RefObject,
-  useActionState,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import type { RefObject } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import {
   startPasskeyStepUpAction,
   verifyStepUpAction,
 } from "@/app/(console)/step-up-actions";
+import type { StepUpFormState } from "@/lib/step-up";
 import {
   PASSKEY_PENDING_KEY,
   STEP_UP_CODE_PATTERN,
   STEP_UP_IDLE,
-  type StepUpFormState,
   stepUpMessage,
 } from "@/lib/step-up";
 

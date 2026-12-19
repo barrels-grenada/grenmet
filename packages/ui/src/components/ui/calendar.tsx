@@ -8,12 +8,8 @@ import {
   ChevronRightIcon,
 } from "lucide-react";
 import * as React from "react";
-import {
-  type DayButton,
-  DayPicker,
-  getDefaultClassNames,
-  type Locale,
-} from "react-day-picker";
+import type { DayButton, Locale } from "react-day-picker";
+import { DayPicker, getDefaultClassNames } from "react-day-picker";
 
 function Calendar({
   className,

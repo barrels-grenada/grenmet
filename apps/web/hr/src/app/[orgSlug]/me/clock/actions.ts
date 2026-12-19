@@ -20,7 +20,7 @@ export interface ClockState {
 const NO_ACCESS = "You cannot clock in for this organisation.";
 const TRY_AGAIN = "Could not record your clock-in. Try again.";
 /** How long an unknown outcome pins the key. Later, a press is a new punch, not a retry. */
-export const KEY_HOLD_MS = 60_000;
+const KEY_HOLD_MS = 60_000;
 const KEY_RE = /^[A-Za-z0-9._:-]{8,100}$/u;
 
 function newKey(): string {

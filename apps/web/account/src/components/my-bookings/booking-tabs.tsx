@@ -1,6 +1,7 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
-import { BOOKING_TABS, type BookingView, VIEW_PARAM } from "@/lib/booking-tabs";
+import type { BookingView } from "@/lib/booking-tabs";
+import { BOOKING_TABS, VIEW_PARAM } from "@/lib/booking-tabs";
 
 interface BookingTabsProps {
   current: BookingView;

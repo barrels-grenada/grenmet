@@ -10,11 +10,8 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 import { saveUsernameAction } from "@/app/profile/actions";
-import {
-  USERNAME_RULES,
-  USERNAME_WARNING,
-  type UsernameFormState,
-} from "@/lib/profile-form";
+import type { UsernameFormState } from "@/lib/profile-form";
+import { USERNAME_RULES, USERNAME_WARNING } from "@/lib/profile-form";
 
 interface UsernameFormProps {
   /** The last day of the one allowed change, already formatted; null for the first choice. */

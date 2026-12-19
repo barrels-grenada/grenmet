@@ -11,7 +11,8 @@ import {
   changeStatusAction,
   moveStaffAction,
 } from "@/app/[orgSlug]/staff/[userId]/actions";
-import { SETUP_FORM_IDLE, type SetupFormState } from "@/lib/setup-form-state";
+import type { SetupFormState } from "@/lib/setup-form-state";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
 const SELECT_CLASS =
   "border-input bg-background block min-h-11 w-full rounded-md border px-3";

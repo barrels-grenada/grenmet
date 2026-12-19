@@ -1,7 +1,5 @@
-import {
-  type PersonnelStatus,
-  personnelStatusSchema,
-} from "@barrelsgd/api-client";
+import type { PersonnelStatus } from "@barrelsgd/api-client";
+import { personnelStatusSchema } from "@barrelsgd/api-client";
 import { isIsoDate } from "@/lib/absentee-report-state";
 
 export interface DailyStatusState {

@@ -62,7 +62,7 @@ def test_a_deadlock_with_another_connection_is_retried(caplog):
                 probe.rollback()
                 if waiting:
                     break
-                time.sleep(0.05)
+                time.sleep(0.05)  # sleep-ok: poll interval
         go.set()
 
     def setup(connection) -> None:

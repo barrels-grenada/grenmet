@@ -1,24 +1,27 @@
 "use client";
+import type { RoleConfiguration } from "@barrelsgd/api-client";
 import {
   authGetPermissions,
   hrGetRoleConfiguration,
   hrUpdateRoleConfiguration,
-  type RoleConfiguration,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { isStepUpRequired } from "../users/superuser-action-error";
 import { useStepUpRetry } from "../users/use-step-up-retry";
+import type { CatalogPermission } from "./group-permissions";
+import { groupPermissions } from "./group-permissions";
 
 function PermissionEditor({
   role,
   catalog,
 }: {
   role: RoleConfiguration;
-  catalog: { key?: string | null; description?: string }[];
+  catalog: CatalogPermission[];
 }) {
   const client = useQueryClient();
+  const groups = useMemo(() => groupPermissions(catalog), [catalog]);
   const [keys, setKeys] = useState(role.permission_keys);
   const stepUp = useStepUpRetry();
   const retried = useRef(false);
@@ -52,35 +55,51 @@ function PermissionEditor({
         Changes affect everyone holding this role. Department scope is set on
         each assignment.
       </p>
-      <div className="grid gap-2 py-3 md:grid-cols-2">
-        {catalog.map((permission) =>
-          permission.key ? (
-            <label
-              className="flex items-start gap-2 text-sm"
-              key={permission.key}
+      <div className="space-y-2 py-3">
+        {groups.map((group) => {
+          const held = group.permissions.filter((permission) =>
+            keys.includes(permission.key)
+          ).length;
+          return (
+            <details
+              className="rounded-md border p-3"
+              data-testid={`permission-group-${group.domain}`}
+              key={group.domain}
             >
-              <input
-                checked={keys.includes(permission.key)}
-                onChange={(event) => {
-                  const key = permission.key;
-                  if (key)
-                    setKeys((current) =>
-                      event.target.checked
-                        ? [...current, key]
-                        : current.filter((value) => value !== key)
-                    );
-                }}
-                type="checkbox"
-              />
-              <span>
-                {permission.key}
-                <span className="text-muted-foreground block">
-                  {permission.description}
-                </span>
-              </span>
-            </label>
-          ) : null
-        )}
+              <summary className="cursor-pointer text-sm font-medium">
+                {group.label} · {held} of {group.permissions.length}
+              </summary>
+              <div className="grid gap-2 pt-2 md:grid-cols-2">
+                {group.permissions.map((permission) => (
+                  <label
+                    className="flex items-start gap-2 text-sm"
+                    key={permission.key}
+                  >
+                    <input
+                      checked={keys.includes(permission.key)}
+                      onChange={(event) =>
+                        setKeys((current) =>
+                          event.target.checked
+                            ? [...current, permission.key]
+                            : current.filter(
+                                (value) => value !== permission.key
+                              )
+                        )
+                      }
+                      type="checkbox"
+                    />
+                    <span>
+                      {permission.key}
+                      <span className="text-muted-foreground block">
+                        {permission.description}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </details>
+          );
+        })}
       </div>
       <Button disabled={save.isPending} onClick={() => save.mutate()}>
         Save {role.name} permissions

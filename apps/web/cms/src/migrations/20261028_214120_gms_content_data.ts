@@ -1,8 +1,5 @@
-import {
-  type MigrateDownArgs,
-  type MigrateUpArgs,
-  sql,
-} from "@payloadcms/db-postgres";
+import type { MigrateDownArgs, MigrateUpArgs } from "@payloadcms/db-postgres";
+import { sql } from "@payloadcms/db-postgres";
 
 /**
  * GMS Content, step 2 of 2: carry existing posts and Homepage settings over.

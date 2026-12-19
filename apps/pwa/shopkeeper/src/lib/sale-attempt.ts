@@ -7,12 +7,8 @@
 // after 24 hours and is swept on sign-out. Never IndexedDB (AGENTS.md).
 
 import { saleCreateSchema } from "@barrelsgd/api-client";
-import {
-  type Cart,
-  type CartLine,
-  MAX_QUANTITY,
-  MAX_SALE_LINES,
-} from "@/lib/cart";
+import type { Cart, CartLine } from "@/lib/cart";
+import { MAX_QUANTITY, MAX_SALE_LINES } from "@/lib/cart";
 import { MAX_AMOUNT_MINOR } from "@/lib/money";
 import { reportError } from "@/lib/report-error";
 import type { SessionStorageLike } from "@/lib/session";

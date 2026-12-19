@@ -41,6 +41,8 @@ const INTAKE_PATH = "/api/v1/monitoring/public/client-errors";
 const STAGING_PROFILE = /^ {4}profiles: \["staging"\]$/mu;
 const ORIGIN_GATE = /^origin-gate/u;
 const UNUSED_ROUTER = /^unused-(planned|host)/u;
+// The old gmsdash.* host redirects to gmspro.* (#4264), so it carries that middleware.
+const REDIRECT_ROUTER = /^web-gmsdash-old/u;
 const HOST_RULE = /Host\(`([^`]+)`\)/gu;
 const HOMEPAGE = "https://barrels.gd/";
 const TLS_DOMAIN_MAIN = /^tls\.domains\[\d+\]\.main$/u;
@@ -471,6 +473,7 @@ test("production web routers carry no middlewares and no empty chain", () => {
   for (const [name, router] of websecureRouters("production")) {
     // Upload routers carry a body limit; the unused-host routers a redirect.
     if (UPLOAD_ROUTER.test(name) || UNUSED_ROUTER.test(name)) continue;
+    if (REDIRECT_ROUTER.test(name)) continue;
     if (STREAM_ROUTER.test(name)) continue;
     assert.equal(router.middlewares, undefined, `${name} middlewares label`);
   }

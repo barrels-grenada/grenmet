@@ -1,10 +1,12 @@
 "use client";
 
+import type {
+  NotificationParams,
+  NotificationSettingPublic,
+  NotificationSettingsPublic,
+  NotificationSettingUpdate,
+} from "@barrelsgd/api-client";
 import {
-  type NotificationParams,
-  type NotificationSettingPublic,
-  type NotificationSettingsPublic,
-  type NotificationSettingUpdate,
   notificationsGetNotificationSettingsQueryKey,
   useNotificationsGetNotificationSettings,
   useNotificationsUpdateNotificationSetting,

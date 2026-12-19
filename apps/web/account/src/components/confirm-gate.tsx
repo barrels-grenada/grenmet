@@ -1,6 +1,7 @@
 "use client";
 
-import { type ReactNode, useCallback, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ConfirmItsYou } from "@/components/confirm-its-you";
 import type { GuardedResult } from "@/lib/security-types";
 

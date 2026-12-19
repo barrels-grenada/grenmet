@@ -1,9 +1,9 @@
+import type { ObservationSend } from "@barrelsgd/api-client";
 import {
   createClient,
   eregisterEmailRegisterObservation,
   eregisterListObservationSends,
   eregisterPublishRegisterObservation,
-  type ObservationSend,
 } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useState } from "react";
 

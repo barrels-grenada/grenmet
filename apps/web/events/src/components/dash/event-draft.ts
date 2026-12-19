@@ -8,11 +8,11 @@ import type {
   Parish,
 } from "@/domain/types";
 import { addDaysToKey, grenadaDateKey, grenadaWallClock } from "@/lib/datetime";
+import type { RefundDeadline } from "@/lib/refund-terms";
 import {
   DEFAULT_CUSTOM_HOURS,
   deadlineFromHours,
   deadlineHours,
-  type RefundDeadline,
 } from "@/lib/refund-terms";
 
 export interface TierDraft {

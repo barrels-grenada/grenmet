@@ -14,10 +14,10 @@ import {
 } from "@barrelsgd/ui/components/ui/native-select";
 import { Pencil, Plus } from "lucide-react";
 import { useId, useState } from "react";
+import type { SpaceType } from "@/lib/janitorial/catalogue";
 import {
   APPA_LEVEL_LABELS,
   SPACE_TYPE_LABELS,
-  type SpaceType,
 } from "@/lib/janitorial/catalogue";
 import { saveArea, saveTask } from "./api";
 import { ActiveCheckbox, SaveDialog } from "./save-dialog";

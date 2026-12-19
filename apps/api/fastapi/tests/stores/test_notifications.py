@@ -40,6 +40,8 @@ async def approver_with_role(db: AsyncSession, department_id: str) -> User:
             "stores.approve",
             role_name="stores-approver",
         )
+    view_role, _ = await make_role_with_permission(db, "stores.view")
+    await assign_role(db, user=user, role=view_role, scope=RoleAssignmentScope.ALL)
     await assign_role(
         db,
         user=user,

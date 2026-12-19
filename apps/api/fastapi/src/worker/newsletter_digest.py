@@ -14,6 +14,8 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.feature_flags import service as flag_service
+from src.feature_flags.keys import NEWSLETTER_DIGEST
 from src.notifications import service as notification_service
 from src.notifications.models import EmailSuppression
 from src.subscriptions import newsletter
@@ -94,7 +96,11 @@ async def run_daily(
     posts_loader: newsletter.PostsLoader | None = None,
 ) -> int:
     """Compose today's digest and queue it. Returns how many mails were queued."""
-    if not subscriptions_settings.NEWSLETTER_DIGEST_ENABLED:
+    if not await flag_service.is_enabled_or(
+        session,
+        NEWSLETTER_DIGEST,
+        fallback=subscriptions_settings.NEWSLETTER_DIGEST_ENABLED,
+    ):
         return 0
     now = now or utc_now()
     digest = await newsletter.compose(

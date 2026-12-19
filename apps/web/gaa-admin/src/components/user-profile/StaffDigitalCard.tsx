@@ -1,5 +1,6 @@
 "use client";
-import { type StaffCard, useHrGetStaffCard } from "@barrelsgd/api-client";
+import type { StaffCard } from "@barrelsgd/api-client";
+import { useHrGetStaffCard } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { BadgeCheck, Copy, ShieldCheck } from "lucide-react";
 import Image from "next/image";

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { EvidenceCitation } from "@/components/learn/evidence";
 import { PageHead, Section } from "@/components/section";
 import { eventSlug, eventSource } from "@/data/events";
-import { EVIDENCE, type EvidenceId } from "@/data/evidence";
+import type { EvidenceId } from "@/data/evidence";
+import { EVIDENCE } from "@/data/evidence";
 import {
   data,
   discrepancies as discrepanciesJson,

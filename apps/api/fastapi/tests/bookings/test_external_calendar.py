@@ -705,7 +705,7 @@ class _SlowDrip(httpx.AsyncByteStream):
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
         yield b"BEGIN:VCALENDAR\n"
-        await asyncio.sleep(5)
+        await asyncio.sleep(5)  # sleep-ok: stub that stalls
         yield b"END:VCALENDAR\n"
 
 
@@ -879,7 +879,7 @@ def _slow_routed_client(
             in_flight[0] += 1
             in_flight[1] = max(in_flight[1], in_flight[0])
         try:
-            await asyncio.sleep(delay)
+            await asyncio.sleep(delay)  # sleep-ok: stub that stalls
         finally:
             if in_flight is not None:
                 in_flight[0] -= 1
@@ -1067,7 +1067,7 @@ async def test_dns_resolution_is_inside_the_fetch_deadline(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def slow_dns(_host: str) -> list[str]:
-        await asyncio.sleep(5)
+        await asyncio.sleep(5)  # sleep-ok: stub that stalls
         return [PUBLIC_ADDRESS]
 
     monkeypatch.setattr(ssrf, "resolve_host", slow_dns)

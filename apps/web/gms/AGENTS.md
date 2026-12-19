@@ -16,9 +16,10 @@ used by this app.
 ## Data sources — no database
 
 No DB access. Two backends, never gaa-admin (it only authors into FastAPI):
+
 - **FastAPI = weather data** (`AUTH_API_URL` + `AUTH_API_V1_STR`, no cookies):
   forecast, current conditions, the MBIA month summary behind Grenada in data
-  (`fetchMonthSummary`, mapped by `src/lib/month-summary.ts`), NASA POWER daily rainfall and solar for `/climate/historical` climate indices (TXx, TNn, Rx1day, R10mm, CDD, CWD per month and year, `src/lib/climate-indices.ts`, `components/pages/climate-indices.tsx`; `?year=` GET form, null shown as a dash, provisional marked, #992); `/climate/rainfall` (`src/lib/climate-daily.ts`, `ClimateDailyNasa`; satellite estimate, credited, never a GMS product, unavailable shown as such, #2425), published products (`src/lib/products.ts`,
+  (`fetchMonthSummary`, mapped by `src/lib/month-summary.ts`), NASA POWER daily rainfall and solar for `/climate/historical` climate indices (TXx, TNn, Rx1day, R10mm, CDD, CWD, R20mm, PRCPTOT, SDII, Rx5day, TXge30, TXge35, TMm per month and year, `src/lib/climate-indices.ts`, `components/pages/climate-indices.tsx`; `?year=` GET form, null shown as a dash, a withheld value as the word Incomplete with a note "not enough days reported: N of M" (ETCCDI missing-data rule, distinct from provisional), #992); `/climate/rainfall` (`src/lib/climate-daily.ts`, `ClimateDailyNasa`; satellite estimate, credited, never a GMS product, unavailable shown as such, #2425), published products (`src/lib/products.ts`,
   `src/lib/weather-snapshot.ts`); CAP alerts via `CAP_API_URL` (`src/lib/cap.ts`); OCHA event icons and their credit from `/api/cap/event-icons` (`src/lib/event-icons.ts`, empty while the `cap-oasis-event-terms` flag is off; `LiveAlertGroups` and the warning page draw them, #1308).
   Types/validators come from `@barrelsgd/api-client`; new data = new FastAPI
   public endpoint.
@@ -220,7 +221,7 @@ src/app/
   `src/lib/search.ts`. New menu pages are searchable automatically. `SiteSearch` is only the button and the key; the dialog (`site-search-dialog.tsx`) is fetched on first use with a plain `import()` the component holds (warmed on hover or focus), so the command list and dialog code stay out of every page's first load. Not `next/dynamic` or `lazy`: those cache a failed download and throw it into the page. While it loads the button is `aria-busy` with a polite "Loading search…" status; a failed download is reported and sends the visitor to `/search`, and the next open tries again.
 - **Dark mode:** `<html class="gm-site">` scopes the GMS dark
   palette. The site opens in light (`ThemeBootScript` defaults to `light` in
-  `layout.tsx`) and does not follow the device. `ThemeToggle` (main bar beside search
+  `layout.tsx`) and does not follow the device. It is the one deliberate exception to the follow-the-device rule (owner, #2506) until a dark design exists. `ThemeToggle` (main bar beside search
   and the alert pill, and the drawer) switches between light and dark only; there is
   no Auto or system choice. A stored old `system` choice is moved to light on the
   first load (`theme-toggle.tsx`). Shared theme state comes from `@barrelsgd/theme`. Headings use
@@ -275,7 +276,7 @@ src/app/
 
 `/climate/data-request` renders `DataRequestForm` (`components/pages/data-request-form.tsx`), which posts to `src/app/api/data-request/route.ts`, a validate-and-proxy handler for FastAPI `POST /api/v1/contact/data-requests` (stored, emailed to `GMS_DATA_REQUEST_RECIPIENT`, confirmation to the requester). Schema in `src/lib/data-request.ts`; hidden honeypot field `website`; consent is required.
 
-`/climate/newsletter` has the daily climate newsletter sign-up (`NewsletterSignup` -> `src/app/api/newsletter/subscribe/route.ts` -> FastAPI list `gms-newsletter`, double opt-in, Turnstile when enabled; the consent wording is `NEWSLETTER_CONSENT` in `src/lib/newsletter-signup.ts`; accepted sign-ups count as `newsletter_signup_submitted`). `/alerts/get-alerts` has email sign-up (`AlertEmailSignup` -> `src/app/api/alerts/subscribe/route.ts` -> FastAPI list `gms-alerts`, double opt-in) and a "Get browser notifications" button (`BrowserNotifications` -> `src/app/api/alerts/push/route.ts`, service worker `public/sw.js`). The service worker is registered and permission asked only on the button click. The confirm and unsubscribe links redirect to `/subscribe/status?result=`, which `ROUTE_MOVES` sends to `/alerts/get-alerts` (query kept) where `AlertSignupResult` shows the outcome. CAP stays the source; WhatsApp and SMS are not offered.
+`/climate/newsletter` has the GMS Weather Brief sign-up (the daily newsletter; name decided 5 Dec 2026, #1240) (`NewsletterSignup` -> `src/app/api/newsletter/subscribe/route.ts` -> FastAPI list `gms-newsletter`, double opt-in, Turnstile when enabled; the consent wording is `NEWSLETTER_CONSENT` in `src/lib/newsletter-signup.ts`; accepted sign-ups count as `newsletter_signup_submitted`). `/alerts/get-alerts` has email sign-up (`AlertEmailSignup` -> `src/app/api/alerts/subscribe/route.ts` -> FastAPI list `gms-alerts`, double opt-in) and a "Get browser notifications" button (`BrowserNotifications` -> `src/app/api/alerts/push/route.ts`, service worker `public/sw.js`). The service worker is registered and permission asked only on the button click. The confirm and unsubscribe links redirect to `/subscribe/status?result=`, which `ROUTE_MOVES` sends to `/alerts/get-alerts` (query kept) where `AlertSignupResult` shows the outcome. CAP stays the source; WhatsApp and SMS are not offered.
 
 ## Key dependencies (unique to this app)
 

@@ -1,18 +1,14 @@
+import type { EventIconCatalogue } from "@barrelsgd/gms/components/event-icon";
 import {
   EventIcon,
-  type EventIconCatalogue,
   EventIconsCredit,
   eventIconFor,
 } from "@barrelsgd/gms/components/event-icon";
 import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import {
-  type AlertsResult,
-  type HazardGroup,
-  type PublicAlert,
-  severityLevel,
-} from "@/lib/cap-alerts";
+import type { AlertsResult, HazardGroup, PublicAlert } from "@/lib/cap-alerts";
+import { severityLevel } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
 import {
   formatWarningTime,

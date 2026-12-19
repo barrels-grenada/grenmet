@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  hrGetMyTimesheetsStatus200Schema,
-  type TimesheetListPublic,
-} from "@barrelsgd/api-client";
+import type { TimesheetListPublic } from "@barrelsgd/api-client";
+import { hrGetMyTimesheetsStatus200Schema } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";

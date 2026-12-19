@@ -1,9 +1,8 @@
 "use client";
 
+import type { OnboardingStatus, UserPublic } from "@barrelsgd/api-client";
 import {
   authGetOnboardingStatusQueryKey,
-  type OnboardingStatus,
-  type UserPublic,
   useAuthAdminActivateAccount,
   useAuthAdminResendVerification,
 } from "@barrelsgd/api-client";
@@ -13,10 +12,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { reportError } from "@/lib/report-error";
 import { useSecurityUrl } from "./security-url";
-import {
-  describeSuperuserFailure,
-  type SuperuserActionFailure,
-} from "./superuser-action-error";
+import type { SuperuserActionFailure } from "./superuser-action-error";
+import { describeSuperuserFailure } from "./superuser-action-error";
 
 const MIN_REASON = 10;
 const MAX_REASON = 500;

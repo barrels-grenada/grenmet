@@ -1,12 +1,14 @@
 "use client";
+import type {
+  RoleConfiguration,
+  WorkflowConfigurationPublic,
+  WorkflowStepTemplateCreate,
+} from "@barrelsgd/api-client";
 import {
   authGetUsers,
   hrGetRoleConfiguration,
   hrGetWorkflowConfiguration,
   hrSaveWorkflowConfiguration,
-  type RoleConfiguration,
-  type WorkflowConfigurationPublic,
-  type WorkflowStepTemplateCreate,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";

@@ -206,6 +206,24 @@ class TafPublic(BaseModel):
     created_at: UtcDateTime
 
 
+class TafIwxxm(BaseModel):
+    """The IWXXM 2025-2 document of an issued TAF, AMD or CNL, with its checks."""
+
+    taf_id: str
+    message_type: TafMessageType
+    #: IWXXM schema version of ``xml``.
+    version: str
+    #: The IWXXM XML; null when the message could not be encoded.
+    xml: str | None
+    #: True when the XML passes the XSD and Schematron rules and no gap was found; false
+    #: when it does not; null when the schema bundle is not installed on this server.
+    valid: bool | None
+    errors: list[str]
+    note: str | None
+    #: ``passed``, ``failed`` or ``not_run``.
+    schematron: str
+
+
 class TafNextWindow(BaseModel):
     """The next routine TAF: issue it by ``issue_at`` for this validity."""
 

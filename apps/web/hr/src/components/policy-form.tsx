@@ -6,7 +6,8 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
 import { savePolicyAction } from "@/app/[orgSlug]/setup/policies/actions";
 import { CheckboxField, SetupMessage } from "@/components/setup-field";
-import { SETUP_FORM_IDLE, type SetupFormState } from "@/lib/setup-form-state";
+import type { SetupFormState } from "@/lib/setup-form-state";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
 /**
  * One approval policy: two ticks and a Save. A plain form with a Server Action,

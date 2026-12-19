@@ -16,15 +16,13 @@ import type { MapLayerMouseEvent } from "react-map-gl/maplibre";
 import { Layer, Source } from "react-map-gl/maplibre";
 import { useGmsCatalogue } from "@/components/desk/gms-catalogue";
 import { GRENADA_PARISH_BOUNDARIES } from "@/data/grenada-boundaries";
-import {
-  type AreaSelection,
-  restoreAreaSelection,
-} from "@/lib/desk/area-restore";
+import type { AreaSelection } from "@/lib/desk/area-restore";
+import { restoreAreaSelection } from "@/lib/desk/area-restore";
+import type { CircleArea } from "@/lib/desk/cap/cap-areas";
 import {
   buildCircleArea,
   buildGeocodeArea,
   buildPolygonArea,
-  type CircleArea,
   circleToRingCoordinates,
   parishNames,
 } from "@/lib/desk/cap/cap-areas";

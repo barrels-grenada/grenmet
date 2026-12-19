@@ -17,17 +17,14 @@ import {
   TableRow,
 } from "@barrelsgd/ui/components/ui/table";
 import { cn } from "@barrelsgd/ui/lib/utils";
-import {
-  flexRender,
-  type RowData,
-  type SortingState,
-} from "@tanstack/react-table";
+import type { RowData, SortingState } from "@tanstack/react-table";
+import { flexRender } from "@tanstack/react-table";
+import type { LegacyColumnDef } from "@tanstack/react-table/legacy";
 import {
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
-  type LegacyColumnDef,
   useLegacyTable,
 } from "@tanstack/react-table/legacy";
 import {
@@ -38,15 +35,16 @@ import {
   ChevronRight,
   Search,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import {
-  type ReactNode,
   useId,
   useLayoutEffect,
   useMemo,
   useState,
   useSyncExternalStore,
 } from "react";
-import { EmptyState, type EmptyStateProps } from "./empty-state";
+import type { EmptyStateProps } from "./empty-state";
+import { EmptyState } from "./empty-state";
 
 /** A column, as TanStack Table describes it: `{ accessorKey: "name", header: "Name" }`. Give text headers so cards can label values. */
 export type DataTableColumn<TData extends RowData> = LegacyColumnDef<TData>;

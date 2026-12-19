@@ -2,7 +2,8 @@ import {
   fullPageOnlyResponse,
   isClientFetch,
 } from "@barrelsgd/ui/lib/full-page-only";
-import { type NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { eventExists } from "@/lib/event-exists";
 
 /** Next's own not-found route: rendered on the server, status 404. */

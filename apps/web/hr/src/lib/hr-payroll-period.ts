@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  hrGetPayPeriodStatus200Schema,
-  type PayPeriodDetail,
-} from "@barrelsgd/api-client";
+import type { PayPeriodDetail } from "@barrelsgd/api-client";
+import { hrGetPayPeriodStatus200Schema } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";

@@ -55,7 +55,7 @@ def column(
 
 
 def Relationship(*, back_populates: str) -> Any:
-    return relationship(back_populates=back_populates)
+    return relationship(back_populates=back_populates, lazy="raise")
 
 
 class CapLifecycleState(str, Enum):
@@ -201,6 +201,12 @@ class CapAlert(Base):
     schema_error: Mapped[str | None] = column(default=None, max_length=1000)
     # "feed" or "manual" for an imported alert; None for one authored here.
     import_source: Mapped[str | None] = column(default=None, max_length=16)
+    # Set at publish (ADR-0089): ``signed`` when the stored XML carries a verified
+    # XMLDSig signature; ``signing_failed`` when signing is configured but failed and
+    # an emergency publish or cancellation went out unsigned. Receivers read both
+    # from the public JSON view and the V2-signed webhook body, never from the XML.
+    signed: Mapped[bool] = column(default=False)
+    signing_failed: Mapped[bool] = column(default=False)
     created_by_user_id: Mapped[uuid.UUID] = column(foreign_key="user.id", index=True)
     updated_by_user_id: Mapped[uuid.UUID | None] = column(
         default=None, foreign_key="user.id"

@@ -8,7 +8,8 @@
 # `prepare` runs the same prestart script the API container runs (migrations,
 # the sign-in catalogue, the first superuser) and then the Babydoll bookings
 # seed, the two HR accounts (scripts/seed_e2e_hr.py), the CAP approval policy
-# (scripts/seed_e2e_cap.py), the journey account name and the Janitor cleaner
+# (scripts/seed_e2e_cap.py), the ops journey's GAA membership and log
+# (scripts/seed_e2e_ops.py), the journey account name and the Janitor cleaner
 # (scripts/seed_e2e_account.py, scripts/seed_e2e_janitor.py) and the eRegister register database
 # (scripts/e2e_wis2.py), so the journeys use the repository's own seed data and
 # nothing else.
@@ -158,6 +159,8 @@ case "${1:-}" in
     "${run[@]}" python scripts/seed_e2e_hr.py
     # The CAP approval policy the warning desk needs (apps/web/gaa-admin/e2e).
     "${run[@]}" python scripts/seed_e2e_cap.py
+    # The journey account as an owner of GAA, the ops entitlements and one log (tests/journeys/ops).
+    "${run[@]}" python scripts/seed_e2e_ops.py
     # The journey account's real name (tests/journeys/account).
     "${run[@]}" python scripts/seed_e2e_account.py
     # The cleaner, contractor organisation and today's shift (tests/journeys/janitor).

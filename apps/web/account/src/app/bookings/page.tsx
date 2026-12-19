@@ -9,13 +9,10 @@ import { BookingList } from "@/components/my-bookings/booking-list";
 import { BookingTabs } from "@/components/my-bookings/booking-tabs";
 import { ListPager } from "@/components/my-bookings/list-pager";
 import { env } from "@/env";
-import {
-  type BookingTab,
-  PAGE_PARAM,
-  tabFor,
-  VIEW_PARAM,
-} from "@/lib/booking-tabs";
-import { getMyBookings, type MyBookingsQuery } from "@/lib/my-bookings-api";
+import type { BookingTab } from "@/lib/booking-tabs";
+import { PAGE_PARAM, tabFor, VIEW_PARAM } from "@/lib/booking-tabs";
+import type { MyBookingsQuery } from "@/lib/my-bookings-api";
+import { getMyBookings } from "@/lib/my-bookings-api";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
 

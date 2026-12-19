@@ -25,11 +25,8 @@ import {
   createCalendarFeedAction,
   rotateCalendarFeedAction,
 } from "@/app/studio/[orgSlug]/settings/actions";
-import {
-  CALENDAR_FEED_IDLE,
-  type CalendarFeedState,
-  webcalUrl,
-} from "@/lib/calendar-feed";
+import type { CalendarFeedState } from "@/lib/calendar-feed";
+import { CALENDAR_FEED_IDLE, webcalUrl } from "@/lib/calendar-feed";
 import { SettingsResult } from "./settings-ui";
 
 const SECTION =

@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  hrListMyDeductionsStatus200Schema,
-  type MyDeductionPublic,
-} from "@barrelsgd/api-client";
+import type { MyDeductionPublic } from "@barrelsgd/api-client";
+import { hrListMyDeductionsStatus200Schema } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";

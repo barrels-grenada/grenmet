@@ -136,8 +136,10 @@ Rows are upserted on that key, so a rerun is safe.
   organiser. Before slice 3 pulls anything, the vocabulary gains an opaque
   organisation reference property (reviewed list, no personal data) on events
   that belong to a business. A PostHog total from the Barrels project without that property is stored
-  with organisation Barrels, never shown to a business and never reassigned
-  afterwards, so historical events stay unattributed. Business order counts
+  as `unattributed`, never shown to a business and never reassigned
+  afterwards, so historical events stay unattributed. Unattributed totals are
+  excluded from Barrels' own rows, totals and dashboards: they can include
+  events-organiser orders and anonymous visits that are not Barrels' own. Business order counts
   come from the `server` source, which knows the owner.
   GAA and GMS totals come from their own PostHog projects (one per data
   controller, slice 3) and are mapped to that controller's organisation
@@ -159,9 +161,10 @@ for its own sites.
 No subtraction: a total must not let a grant holder work out another
 organisation's exact count. A Barrels total cell (day range, app, event,
 dimension) is returned only when at least 5 organisations contribute to it,
-otherwise it is withheld. Where a named organisation is also shown for the
-same cell, the total is withheld unless at least 5 organisations other than
-the named one contribute. The threshold of 5 is a proposal for the owner,
+otherwise it is withheld. Where one or more named organisations are also shown for the
+same cell (including every live sharing grant that covers it), the grantees
+together could narrow the remainder, so the total is withheld unless at least
+5 organisations that are neither named nor granted contribute. The threshold of 5 is a proposal for the owner,
 like the small-count rule in section 3.
 
 The default is no sharing. A client opts in through `analytics.sharing_grant`,

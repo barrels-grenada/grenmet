@@ -1,11 +1,13 @@
 "use client";
 
+import type {
+  PersonnelStatus,
+  StatusReportCreate,
+  StatusReportPublic,
+  StatusStaffingEntry,
+} from "@barrelsgd/api-client";
 import {
   hrGetStatusReportsQueryKey,
-  type PersonnelStatus,
-  type StatusReportCreate,
-  type StatusReportPublic,
-  type StatusStaffingEntry,
   useHrCreateStatusReport,
   useHrGetHrProfileMe,
   useHrGetStatusReport,
@@ -50,9 +52,11 @@ import type { SubmissionMetadata } from "@/components/hr/submission-date";
 import { useEditorPrefill } from "@/components/hr/use-editor-prefill";
 import { hrFormFilename } from "@/lib/pdf-filename";
 import { reportError } from "@/lib/report-error";
+import type {
+  DailyStatusEntry,
+  DailyStatusValues,
+} from "./daily-status-values";
 import {
-  type DailyStatusEntry,
-  type DailyStatusValues,
   EMPTY_DAILY_STATUS,
   SHIFT_OPTIONS,
   YES_NO,

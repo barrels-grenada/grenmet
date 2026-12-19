@@ -9,12 +9,8 @@ import {
   publicApps,
 } from "./app-catalogue";
 import { LAUNCHER_APPS } from "./app-launcher";
-import {
-  APP_STATUS,
-  type AppId,
-  appStatus,
-  type PublicAppId,
-} from "./app-status";
+import type { AppId, PublicAppId } from "./app-status";
+import { APP_STATUS, appStatus } from "./app-status";
 
 // Counted from the owner's choices of 3 Dec 2026 (#2475), plus Janitor, a
 // Barrels product since ADR-0079 (7 Dec 2026, #2891). Apps the owner chose not

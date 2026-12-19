@@ -5,18 +5,14 @@
 // (`photo-store.ts`) and as `photo` jobs here.
 
 import type { CleanerProblemPropertiesCategoryEnum } from "@barrelsgd/api-client";
+import type { WorkJob, WorkResult } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import {
   isWorkJobExpired,
-  type WorkJob,
-  type WorkResult,
   webStorageWorkStore,
 } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import { completeVisit, reportProblem, startVisit } from "@/lib/cleaner-api";
-import {
-  indexedDbPhotos,
-  type PhotoStore,
-  purgeUnreferencedPhotos,
-} from "@/lib/photo-store";
+import type { PhotoStore } from "@/lib/photo-store";
+import { indexedDbPhotos, purgeUnreferencedPhotos } from "@/lib/photo-store";
 import { attachPhoto, uploadPhoto } from "@/lib/photo-upload";
 import type { Problem } from "@/lib/problems";
 import type { JanitorSession } from "@/lib/session";

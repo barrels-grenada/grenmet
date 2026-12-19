@@ -1,12 +1,8 @@
 import { MapPinIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import {
-  enabledLocations,
-  LOCATIONS,
-  locationHref,
-  type SiteLocation,
-} from "@/lib/locations";
+import type { SiteLocation } from "@/lib/locations";
+import { enabledLocations, LOCATIONS, locationHref } from "@/lib/locations";
 import { cn } from "@/lib/utils";
 
 /**

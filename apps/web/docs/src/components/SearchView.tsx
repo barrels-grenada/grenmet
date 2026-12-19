@@ -2,7 +2,8 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { DocsSearchForm } from "@/components/DocsSearchForm";
-import { type DocPage, MAX_QUERY_LENGTH, searchPages } from "@/lib/page-search";
+import type { DocPage } from "@/lib/page-search";
+import { MAX_QUERY_LENGTH, searchPages } from "@/lib/page-search";
 
 /**
  * The search results for `query`. Plain markup with no hooks, so it renders on

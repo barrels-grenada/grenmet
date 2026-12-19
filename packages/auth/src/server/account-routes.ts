@@ -1,7 +1,8 @@
 import "server-only";
-
-import { type NextRequest, NextResponse } from "next/server";
-import { type AuthConfig, isAuthApiError } from "../types";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
+import type { AuthConfig } from "../types";
+import { isAuthApiError } from "../types";
 import {
   clearSessionCookieOnResponse,
   readSessionCookie,

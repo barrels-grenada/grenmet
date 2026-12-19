@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import type { DayForecast } from "@/lib/forecast-data";
 import {
   DAY_CONDITIONS,
   DAY_FORECASTS,
-  type DayForecast,
   REFERENCE_DATE,
 } from "@/lib/forecast-data";
 import {

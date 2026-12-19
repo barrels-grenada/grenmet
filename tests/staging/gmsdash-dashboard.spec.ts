@@ -18,7 +18,8 @@ const RAW_GUIDANCE_NOTE = /raw model guidance/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
 
 test.describe("GMS Pro home", {
-  tag: "@journey-gmsdash-dashboard",
+  // @staging-only: gmsdash (3013) is a Cloudflare Worker behind Access on staging, not in the journeys stack.
+  tag: ["@journey-gmsdash-dashboard", "@staging-only"],
 }, () => {
   test("a signed-in member opens the dashboard and sees the organisations section", async ({
     page,
@@ -35,14 +36,14 @@ test.describe("GMS Pro home", {
     }
     test.skip(
       !account,
-      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set"
+      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set (#4343, review by 2027-01-31)"
     );
     if (!account) return;
     const errors = watchPageErrors(page);
 
-    await signInThroughApp(page, account, stagingDomain, "gmsdash", "/signin");
+    await signInThroughApp(page, account, stagingDomain, "gmspro", "/signin");
 
-    const response = await page.goto(host(stagingDomain, "gmsdash", "/"));
+    const response = await page.goto(host(stagingDomain, "gmspro", "/"));
     expect(response?.status()).toBeLessThan(400);
     await expect(
       page.getByRole("heading", { level: 1, name: DASHBOARD_HEADING })

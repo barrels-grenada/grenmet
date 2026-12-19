@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from src.eregister import encodings
-from src.eregister.encoders import iwxxm
+from src.iwxxm import document as iwxxm_document
 
 FAILED = {"valid": False, "errors": ["failed"]}
 
@@ -31,17 +31,17 @@ async def test_run_encoder_turns_any_crash_into_the_failed_record(
 def test_preload_does_nothing_without_the_schemas(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(iwxxm, "schemas_installed", lambda: False)
-    assert iwxxm.preload_schema_in_background() is None
+    monkeypatch.setattr(iwxxm_document, "schemas_installed", lambda: False)
+    assert iwxxm_document.preload_schema_in_background() is None
 
 
 def test_preload_loads_the_schema_on_a_background_thread(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     loaded: list[str] = []
-    monkeypatch.setattr(iwxxm, "schemas_installed", lambda: True)
-    monkeypatch.setattr(iwxxm, "_load_schema", lambda: loaded.append("loaded"))
-    thread = iwxxm.preload_schema_in_background()
+    monkeypatch.setattr(iwxxm_document, "schemas_installed", lambda: True)
+    monkeypatch.setattr(iwxxm_document, "_load_schema", lambda: loaded.append("loaded"))
+    thread = iwxxm_document.preload_schema_in_background()
     assert thread is not None
     thread.join(timeout=5)
     assert loaded == ["loaded"]

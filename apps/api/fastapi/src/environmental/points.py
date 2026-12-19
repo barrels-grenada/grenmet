@@ -52,6 +52,14 @@ ATTRIBUTION_QUAKES = (
     "revised. Not a GMS product and never a replacement for official warnings."
 )
 
+ATTRIBUTION_EONET = (
+    "Natural event data from NASA's Earth Observatory Natural Event Tracker "
+    "(EONET), compiled from public sources such as the Smithsonian Global "
+    "Volcanism Program. Locations are approximate and events can be revised or "
+    "closed. Not a GMS product and never a replacement for official warnings."
+)
+
+
 ATTRIBUTION_SWPC = (
     "Space weather scales and alerts from the NOAA Space Weather Prediction Center "
     "(SWPC), U.S. public domain. Scales run 0 (none) to 5 (extreme): G geomagnetic "

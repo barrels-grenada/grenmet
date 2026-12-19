@@ -3,21 +3,17 @@ import { ticketingScanOutcome } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { decideOffline } from "@/lib/offline-check";
 import { createBarcodeHasher, pairingTag } from "@/lib/offline-hash";
-import {
-  type Conflict,
-  createOfflineStore,
-  type OfflineSnapshot,
-  type OfflineStore,
+import type {
+  Conflict,
+  OfflineSnapshot,
+  OfflineStore,
 } from "@/lib/offline-store";
-import { refreshList, type SyncResult, syncQueue } from "@/lib/offline-sync";
+import { createOfflineStore } from "@/lib/offline-store";
+import type { SyncResult } from "@/lib/offline-sync";
+import { refreshList, syncQueue } from "@/lib/offline-sync";
 import { reportError } from "@/lib/report-error";
-import {
-  type Connection,
-  type Failure,
-  type PairingProblem,
-  readOfflineList,
-  sendOfflineAdmissions,
-} from "@/lib/scan-api";
+import type { Connection, Failure, PairingProblem } from "@/lib/scan-api";
+import { readOfflineList, sendOfflineAdmissions } from "@/lib/scan-api";
 import type { Source, Verdict } from "@/lib/scan-outcome";
 
 /** A fresh list every five minutes while online. */

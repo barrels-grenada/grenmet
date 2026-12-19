@@ -1,9 +1,9 @@
-import {
-  type DeductionLinePublic,
-  type EmployeePaySummary,
-  type PaySummaryPublic,
-  payPeriodStatus,
+import type {
+  DeductionLinePublic,
+  EmployeePaySummary,
+  PaySummaryPublic,
 } from "@barrelsgd/api-client";
+import { payPeriodStatus } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
 import { issueBlockers } from "./issue-blockers";
 

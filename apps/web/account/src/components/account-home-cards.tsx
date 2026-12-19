@@ -2,11 +2,8 @@ import { IconTile } from "@barrelsgd/ui/components/ui/icon-tile";
 import { ChevronRight } from "@barrelsgd/ui/lib/icons";
 import type { Route } from "next";
 import Link from "next/link";
-import {
-  type AccountGroup,
-  type AccountRow,
-  DELETE_ACCOUNT_ROW,
-} from "@/lib/account-sections";
+import type { AccountGroup, AccountRow } from "@/lib/account-sections";
+import { DELETE_ACCOUNT_ROW } from "@/lib/account-sections";
 
 const ROW_CLASS = "flex min-h-16 items-center gap-3 px-4 py-3 text-left";
 

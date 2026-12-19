@@ -1,12 +1,8 @@
 // The CMS item routes live outside (pages) so a missing item is a real 404,
 // not a 200 with "Page not found" (see ./layout.tsx).
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  fetchContentBySlug,
-  fetchQuestions,
-  fetchQuizzes,
-  type PublishedContent,
-} from "@/lib/cms";
+import type { PublishedContent } from "@/lib/cms";
+import { fetchContentBySlug, fetchQuestions, fetchQuizzes } from "@/lib/cms";
 import QuestionPage from "./explore/explained/[slug]/page";
 import NewsPage from "./explore/news/[...slug]/page";
 import QuizPage from "./explore/quiz/[slug]/page";

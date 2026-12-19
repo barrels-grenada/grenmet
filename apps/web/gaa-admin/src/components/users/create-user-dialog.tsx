@@ -1,8 +1,8 @@
 "use client";
 
+import type { RolePublic } from "@barrelsgd/api-client";
 import {
   hrGetOrganisationCatalogue,
-  type RolePublic,
   useAuthCreateRoleAssignment,
   useAuthCreateUser,
   useHrCreateHrEmployment,

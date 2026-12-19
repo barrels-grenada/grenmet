@@ -1,4 +1,5 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
 import { processEnv } from "../../../../tests/kit/env";
 import { createMailbox, mailboxUrl } from "../../../../tests/kit/mailbox";
 import { chooseService } from "./service-choice";

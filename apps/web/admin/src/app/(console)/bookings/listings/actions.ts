@@ -4,9 +4,9 @@ import { isAuthApiError } from "@barrelsgd/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { approveListing, withdrawListing } from "@/lib/bookings-listing-api";
+import type { ListingAction } from "@/lib/bookings-listing-form";
 import {
   LISTING_NOTICE_OK,
-  type ListingAction,
   listingNoticeForError,
   listingsHref,
   parseListingPage,

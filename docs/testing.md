@@ -6,7 +6,38 @@ End-to-end journeys (browser to API, database, worker and email), the release ga
 
 **Owner:** Barrels Grenada engineering
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-17
+
+## Which test do I write?
+
+Start here. Find your change in the first column; the rest of the row says what
+to write, where it goes, how to run it and which CI job will run it. Commands
+run from the repository root unless noted. Each new feature or logic change
+ships with its tests in the same pull request.
+
+| If you changed... | Write | It lives in | Run it locally | CI job that runs it |
+| --- | --- | --- | --- | --- |
+| API logic, a route, a permission, a model | A pytest domain test that calls the route with HTTPX against a real Postgres | `apps/api/fastapi/tests/<domain>/test_*.py` | `scripts/agents/test-db.sh up`, then in `apps/api/fastapi`: `../../../scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/<domain>` | `API Tests (shard i/8)` in `ci-api.yml` (a pull request that touches one domain runs only the affected tests) |
+| A function or hook in a web app or shared package | A Vitest unit test next to the file (`*.test.ts`) | `apps/web/<app>/src/`, `packages/<pkg>/src/` | `pnpm --filter <package name> test` | `TypeScript Tests` and `gaa-admin Tests` in `ci-web.yml`; `Coverage floors (<app>)` for the apps that have a floor |
+| A React component or interaction | A Vitest test with Testing Library (`*.test.tsx`) | Next to the component | Same as above | Same as above |
+| A page or flow inside one web app | A Playwright journey tagged `@journey-<name>`, plus `@smoke` if it must run on every pull request | `apps/web/<app>/e2e/*.spec.ts`, `apps/pwa/<app>/e2e` | `scripts/verification/e2e-api.sh` to start the journeys API, then that app's Playwright config (`docs/web/development.md`, "Browser journeys") | `Browser journeys` in `e2e.yml` |
+| A flow that crosses apps (sign-in then another app, account or janitor flows) | A journey in the shared journeys folder | `tests/journeys/<name>/` (`account`, `janitor`, `admin`, `gmsdash`) | `pnpm exec playwright test -c tests/journeys/<name>/playwright.config.ts` against the journeys API | `Browser journeys` in `e2e.yml` (account and janitor today) |
+| Something only a deployed environment shows (hosts, redirects, real email links) | A read-only staging spec | `tests/staging/*.spec.ts` | `pnpm e2e:staging` (needs the `STAGING_E2E_*` variables) | `Staging journeys` in `staging-smoke.yml`, after each staging deploy |
+| Page layout, colour or focus on a public or signed-in page | An axe-core check with `blockingAxeViolations` from `tests/kit/axe.ts`, inside a journey | `apps/web/<app>/e2e/*a11y*.spec.ts`, `tests/staging/a11y.spec.ts` | Same as the journey it sits in | `Browser journeys` (journeys stack) and `Staging journeys` (staging) |
+| An API route's shape, a request or response field | Nothing by hand: regenerate `openapi.json`, then the client and routes (`pnpm generate:api-client`, `pnpm generate:api-routes`) and commit the result | `apps/api/fastapi/openapi.json`, `packages/api-client/src/gen/` | `pnpm check:drift`, `pnpm check:api-routes` | `Repository Drift` in `ci-web.yml`, the API client workflow (`ci-api-client.yml`) and `API Endpoint Ledger` in `ci-api.yml` |
+| A repository rule, a script in `scripts/`, an agent or CI config | A `node --test` file beside the script | `scripts/**/*.test.mjs` | `pnpm test:guardrails` (rules and agents), `pnpm test:delivery` (CI, production and ops scripts), `pnpm test:docs` (docs checks) | `Repository Guardrails` and `Repository Drift` in `ci-web.yml` |
+| A code or calculation (SYNOP, BUFR, METAR, humidity) | A Hypothesis property test, with example tests for known cases | `apps/api/fastapi/tests/test_eregister_properties.py` and its domain | The pytest command above | `API Tests (shard i/8)` |
+
+Rules of thumb:
+
+- Write the smallest test that would have caught the bug: a unit test before a
+  browser journey, a domain test before a staging spec.
+- A bug fix starts with a test that fails for the bug.
+- Do not make a test pass by skipping it. A skip needs an issue number and a
+  review date in its reason (`(#1234, review by 2027-01-31)`); the owner of the
+  skip is the issue.
+- `pnpm verify:changed --dry-run` lists the gates your diff needs;
+  `docs/agents/workflow.md` has the blast-radius table.
 
 ## Purpose
 
@@ -52,10 +83,45 @@ upstream UI libraries unless our composition or custom behavior introduces risk.
 | Dev and pull-request CI | Unit/component/API/integration checks, contract drift, lint/types, required aggregate gates |
 | Docker build | Check actual runtime imports, entrypoints, assets, migration dependencies and image vulnerabilities |
 | Staging | Deployed readiness and representative authenticated workflows using owned synthetic data; verify PDF generation, storage and cross-app authentication |
-| Browser journeys (pull requests) | The `Browser journeys` workflow (`.github/workflows/e2e.yml`) runs each app's `apps/web/<app>/e2e` Playwright suite against the API started from source and production builds of auth, bookings, cap, gaa-admin and gms: password sign-in with the seeded first superuser, a guest booking and its manage link, desk caching, the staff sign-in redirect, the public weather pages and the gate scanner (`apps/pwa/printix/e2e`, built with the API address and served by `vite preview`: pair, type a ticket number, admitted once, then refused as already admitted; the event, ticket and pairing come from `src/ticketing/e2e_seed.py`, run by `e2e-api.sh prepare`). Also `apps/pwa/salesbus/e2e` has a spec that no workflow runs yet (ADR-0081, step 5). Not required yet; a booking with a deposit (emailed code, Stripe) is not covered. Running it locally: `docs/web/development.md`, Browser journeys |
+| Browser journeys (pull requests) | The `Browser journeys` workflow (`.github/workflows/e2e.yml`) runs each app's `apps/web/<app>/e2e` Playwright suite against the API started from source and production builds of auth, bookings, cap, gaa-admin and gms: password sign-in with the seeded first superuser, a guest booking and its manage link, desk caching, the staff sign-in redirect, the public weather pages and the gate scanner (`apps/pwa/printix/e2e`, built with the API address and served by `vite preview`: pair, type a ticket number, admitted once, then refused as already admitted; the event, ticket and pairing come from `src/ticketing/e2e_seed.py`, run by `e2e-api.sh prepare`). The Salesbus driver's day (`apps/pwa/salesbus/e2e`, answered by the test, no API stack) and the shared account and janitor journeys (`tests/journeys/account`, `tests/journeys/janitor`) run in the same workflow. Not required yet; a booking with a deposit (emailed code, Stripe) is not covered. Running it locally: `docs/web/development.md`, Browser journeys |
 | Staging journeys | `tests/staging/` (Playwright, `pnpm e2e:staging`), run after each staging deploy by the Staging Smoke workflow on the commit staging deployed (not the default branch's copy). The run reads the deployed release from the API ready response (`release`), stops untested when it is not that commit, and fails as "staging changed" if a deploy lands mid-run (#3063, the end-to-end testing decision (#3077)): a read-only smoke of the maintained sites (`sites.spec.ts`, hosts in `sites.ts`: barrels.gd, Commit, Babydoll and Elections on Cloudflare Pages are read in production, GET only, tagged `@production-site` and run only by the non-gating `production-sites` job (`SITE_SMOKE=production`; the release gate skips them, #3306), matching the page title and main landmark rather than copy, with analytics requests blocked so the run sends no analytics and is not counted as a visitor; docs, CMS, MBIA and Signal on staging; #2903), public pages on desktop and phone with no page errors or broken images, the issued-products RSS, sign-in and the staff-portal redirect, and in every journey an automatic page-health check (`page-health.ts`, the auto fixture `pageHealth` in `staging.ts`): the journey fails on an uncaught page error, a console error, a CSP violation, or a failed or 5xx request to a `barrels.gd` host, listing each message and URL; a small reviewed allowlist covers third-party noise only, `test.use({ pageHealthExpectedStatuses: [404] })` covers a journey that asserts a real 404, and `test.use({ pageHealthOptOut: "reason" })` opts out with a stated reason, a read-only signed-in journey (needs the `STAGING_E2E_EMAIL`/`STAGING_E2E_PASSWORD` secrets, #933, and `STAGING_E2E_TOTP_SECRET` while the test account has two-step verification on, #2899), axe-core WCAG 2.1 A/AA checks on the homepage, alerts, issued forecasts and sign-in, and (#2904) light and dark axe checks of the public pages of cap, gmsdash, admin, docs, Signal and MBIA, failing on serious and critical findings only. A read-only auth journey (`auth-sign-out.spec.ts`, `@journey-auth-sign-out`, #3748): password sign-in, sign out, and a protected page asks for sign-in again (it ends this browser's session only, so it cannot sign out the other journeys sharing the test account; email-code sign-in stays on the journeys stack, no staging mailbox). Two phone-app journeys (#2697, `pwa-app.ts`): Shop Keeper signs in through auth, records a one-dollar cash sale and voids it (`shopkeeper-sale.spec.ts`, `@journey-shopkeeper-sale`; a write to the test account's own business), and Salesbus signs in and opens Today, read-only (`salesbus-today.spec.ts`, `@journey-salesbus-today`); both need the test account to belong to a business with that app on, and skip or (release gate) fail without the account. Read-only signed-out permission checks of the cap desk and gmsdash on staging (`cap-desk-signed-out.spec.ts`, `gmsdash-signed-out.spec.ts`: a signed-out visit goes to sign-in and shows no staff page; #2902). Read-only signed-out journeys for GMS Admin (`gms-admin-signed-out.spec.ts`), Events beyond its home page (`events-signed-out.spec.ts`) and HR (`hr-signed-out.spec.ts`, skips while `hr.` is only an edge redirect): the entry page and each protected page reach the Barrels sign-in with no page errors or broken images. Signed-in staff pages need the throwaway journeys stack, not staging: the cap desk board and new warning (`apps/web/cap/e2e/`, `@journey-cap-desk-board`, `@journey-cap-desk-new-warning`, #2902) and the GMS portal (gaa-admin). The gmsdash signed-in journeys (dashboard, meteogram) are held until gmsdash joins `e2e.yml` (owner-merge, #2902). Admin is not covered yet. Automation finds roughly a third of WCAG issues; keep a manual keyboard and screen-reader pass before releases |
 | Production | Safe readiness/public checks, release-linked error monitoring and operational alerts; no general mutation/fuzzing suite against live business records |
 | Scheduled operations | Restore drills, broader security checks and performance testing against designated test targets |
+
+Mutation testing (#3277, #3294) changes the code under test and counts how many changes a test catches. The frontend side is StrykerJS on `packages/auth`, weekly (`.github/workflows/mutation-testing.yml`, baseline score 61.06%). The API side is Cosmic Ray, nightly (`.github/workflows/mutation-api-nightly.yml`): mutmut cannot run because the API imports everything as `src.*`, and Cosmic Ray, run from `apps/api/fastapi`, does not mind. Scope and test command are in `apps/api/fastapi/mutation/cosmic-ray.toml` (first module: `src/utils/signed_token.py`; widen one module at a time, pairing it with its fast tests). Locally, from `apps/api/fastapi`: `cosmic-ray init mutation/cosmic-ray.toml mutation/session.sqlite`, then `cosmic-ray baseline mutation/cosmic-ray.toml`, `cosmic-ray exec ...`, `cr-rate mutation/session.sqlite` (the share of survivors) and `cr-report mutation/session.sqlite --surviving-only`, each prefixed with `uv run --frozen --package fast-back`. Both runs only report; there is no failing threshold yet.
+
+### Whole-CI rehearsal on marcus100: `pnpm ci:local`
+
+`pnpm ci:local` runs most of the checks GitHub CI runs, in CI order, on this machine,
+to catch failures before a push. It is a rehearsal, not a replacement: GitHub CI
+stays the required gate, and a local pass says nothing about the checks it lists
+under "Not covered locally (GitHub CI only)". Stages: `preflight` (Docker daemon
+identity, free ports, disk and memory, frozen and strict-peer lockfiles), `static`
+(Biome, type-check, ruff and mypy), `rules` (guardrail, delivery, verification,
+monitoring and docs tests, the range guardrails, commit trailers, Docker workspace
+and module tier list checks against `--base`, design-system drift and contrast,
+client drift, type-check and build, breaking-change check), `web` (`pnpm test`),
+`api` (the full FastAPI suite with coverage on a disposable PostgreSQL, with CI's API
+environment: no `REDIS_URL`, the same mail settings, UTC like GitHub's runners; then the collector suites),
+`fuzz` (optional), `browser` (its own disposable PostgreSQL, Redis and Mailpit at
+CI's pinned image digests, `e2e-api.sh prepare`, the app builds and each Playwright
+suite) and `coverage` (the floors). It stops at the first failure; `--keep-going`
+runs on, `--only static,rules` or `--from api` narrows it, `--with-fuzz` adds the
+fuzz stage, `--base <ref>` sets the base the range checks use (default `origin/dev`;
+fetch it first) and `--list` prints the plan and the not-covered list. Each stage
+runs through `~/.local/bin/heavy`, writes `reports/ci-local/<short-sha>/<stage>.log`
+and the run ends with `reports/ci-local/<short-sha>/index.html` (stage, status,
+duration, log, links to the Playwright and coverage HTML). The final summary and the
+report both print the "Not covered locally (GitHub CI only)" list from one table in
+`ci-local.mjs`, which a unit test pins: CodeQL, dependency-review, secret-scan,
+ai-review, rulesets drift, smokeshow, staging-smoke, live-contract, deploys, the API
+endpoint ledger, the `alembic upgrade head` smoke and CMS migration rollback test,
+the Trivy scan, Docker image builds and smoke, core storage integration,
+`openapi.json` freshness, the pull-request UI smoke and SURFACE. Run `pnpm ci:local`
+directly: it wraps each step in `heavy` itself with a three-hour limit. Started under
+a plain `heavy` (one-hour limit) a long run is refused; use
+`HEAVY_MAX_SECONDS=10800 ~/.local/bin/heavy pnpm ci:local`. Details:
+`scripts/verification/README.md`.
 
 Share scripts where the checks are equivalent. Keep separate commands where
 infrastructure, credentials, side effects or purpose differ. Required checks must
@@ -173,7 +239,7 @@ call every route with dummy input, so they are not recorded. Each pytest process
 
 ```bash
 cd apps/api/fastapi
-API_COVERAGE_LEDGER_DIR=/tmp/ledger scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/hr -q
+API_COVERAGE_LEDGER_DIR=/tmp/ledger ../../../scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/hr -q
 uv run --frozen --package fast-back python -m tests.endpoint_ledger report /tmp/ledger --module hr
 uv run --frozen --package fast-back python -m tests.endpoint_ledger check /tmp/ledger   # CI form
 ```
@@ -193,6 +259,21 @@ pass. To regenerate it from a full run (only when reviewing a justified change):
 names only existing operations. In CI each non-fuzz test shard writes its ledger and
 uploads it; the `API Endpoint Ledger` job in `ci-api.yml` merges them and runs `check`
 (#3111), so it runs on every pull request that runs the API suites.
+
+### Partial check
+
+`check` needs the whole suite. After a run of a subset of the tests (a targeted pull
+request), use the sound form, which never fails a route merely because it was not run:
+
+```bash
+git show origin/dev:apps/api/fastapi/openapi.json > /tmp/base-openapi.json
+uv run --frozen --package fast-back python -m tests.endpoint_ledger check /tmp/ledger --partial --base-openapi /tmp/base-openapi.json
+```
+
+It fails on (1) an allowlisted operation that a test in the run called (stale entry:
+delete the line) and (2) an operation in `openapi.json` but not in the base one that no
+test in the run called and the allowlist does not name. The merge-queue `check` stays
+the full gate.
 
 ## CI test sharding
 
@@ -296,6 +377,27 @@ stays at the committed value.
 `cms`, `elections`, `docs`, `account` and `hr` have no coverage provider yet (`docs` has
 Vitest and `node --test` suites but no coverage report); adding one is a separate change.
 
+## Conditional tests: where each one runs (skip hygiene, #4340 to #4344)
+
+A test that skips when a dependency is missing is not acceptance evidence. The rule:
+the suite that owns the dependency fails when it is missing in CI (`CI` is set by
+GitHub Actions) and skips only on a developer machine, with the issue number in the
+reason. Run `pytest -rs` or Playwright's list reporter to see what skipped.
+
+| Test | Skips when | Runs in CI | Missing in CI |
+| --- | --- | --- | --- |
+| API: `test_account_invite`, `test_mail_drain` (deploy compose file and Dockerfile), `wxproducts/test_synop_codes`, `wxproducts/test_forecast_pdf` (monorepo packages), `test_email_code` and `monitoring/test_client_errors` (Redis), `bookings/test_row_level_security` (superuser login), `iwxxm_support` (XSD schemas) | the API-only container lacks the file, service or role | `API Tests (shard i/8)` in `ci-api.yml`: full checkout, the Redis and Postgres (`app`, a superuser) services, the fetched IWXXM schemas | fails: `tests/dependency_policy.py` (`missing_dependency`) |
+| API: `almanac/test_astro.py::test_sun_and_moon_match_usno_within_tolerance` | `tests/almanac/fixtures/usno_oneday_grenada.json` is missing | nowhere until the fixture is committed (#4340: the US Naval Observatory API refused every connection from both build machines on 19 Dec 2026) | still skips |
+| Journeys: cap and GMS Admin specs, `*.setup.ts`, `tests/journeys/ops` (reason "Not the browser-journeys API") | the API on `E2E_API_URL` is not the journeys stack | `Browser journeys` in `e2e.yml`. A pull request runs only the `@smoke` journeys of the apps it touches (cap: `cap-desk-board`; GMS Admin: both setups and `eregister-wis2`, none skipped in the run of 19 Dec 2026); the other cap and GMS Admin specs run when the workflow is dispatched by hand (all apps, no `@smoke` filter) | fails: `isJourneyStack` throws when the marker is absent and `CI` is set (`scripts/guardrails/e2e-kit.test.mjs`). `tests/journeys/ops` is not wired into `e2e.yml` yet |
+| Staging: every signed-in spec in `tests/staging` (`STAGING_E2E_EMAIL`, `STAGING_E2E_PASSWORD`) | the account secrets are unset | `Staging journeys` in `staging-smoke.yml`, the release gate; it requires the secrets and sets `STAGING_REQUIRE_ACCOUNT=1` | fails (`requireAccount`) |
+| Staging: the three admin console specs (`STAGING_ADMIN_EMAIL`, `STAGING_ADMIN_PASSWORD`) | the admin account secrets are unset | not yet: the repository has no admin secrets and the workflow does not pass them | fails when `STAGING_REQUIRE_ADMIN_ACCOUNT=1`; the owner sets that in the release gate once the secrets exist |
+| Staging: `a11y.spec.ts` for `admin` | the host redirects to Cloudflare Access and the journeys hold no service token for it | never (accepted exception: the other six maintained sites are checked) | skips; any other host behind Access fails |
+| Staging: `printix-rehearsal.spec.ts` (`PRINTIX_REHEARSAL=1`, `PRINTIX_TOTP_FILE`) | a manual hardware rehearsal, never part of the release gate | never, by design | skips |
+| CMS: `editorial.integration`, `newsletter-feed.integration`, `publication-log-rollback` (`CMS_TEST_DATABASE_URL`) | the plain `pnpm test` run has no database | the `storage` job of `ci-web.yml`, through `scripts/verification/storage.sh` (the rollback test gets its own `cms_scratch_` database) | the unit run skips; the storage job fails if a suite does not pass |
+| Auth: `two-step.spec.ts` | no account in `E2E_ACCOUNTS` has a TOTP secret | the code step runs in the staging release gate (`STAGING_E2E_TOTP_SECRET`); the journeys stack has no two-step account | skips |
+| GMS Admin: `aviation-warnings.signed-in.spec.ts` (`E2E_AVIATION_STATE_A`, `E2E_AVIATION_STATE_B`) | two staging forecaster sessions are not supplied | nowhere: a manual journey no workflow runs | skips |
+| API: `cap/test_cap_transitions.py` | never: supersede and revert-to-draft are side effects of other actions and are excluded from the parametrization, with the tests that cover them named | `API Tests (shard i/8)` | not applicable |
+
 ## Current gaps and follow-up
 
 Work that remains:
@@ -351,6 +453,10 @@ approved synthetic event without introducing real user data.
 - [Testing Library principles](https://testing-library.com/docs/guiding-principles/)
 - [Vitest network mocking](https://vitest.dev/guide/mocking/requests)
 - [Playwright best practices](https://playwright.dev/docs/best-practices)
+
+## Staging journeys, locally
+
+The `tests/staging/` specs also run before merge against the locally built journeys stack (#4367): `STAGING_TARGET=local pnpm exec playwright test -c tests/staging/playwright.config.ts`, after `bash scripts/verification/e2e-api.sh prepare` and serving the apps of `e2e.yml`. The `local` project uses loopback origins (`host()` maps each app to its port in `docs/ports.md`), no basic auth, no Cloudflare Access headers and no authenticator code, signs in as the seeded superuser, and checks the journeys-stack marker instead of the deployed release. Specs written for a real edge or an app the stack does not build carry `@staging-only` with a one-line reason; the local project skips them, and `scripts/testing/check-browser-tests.mjs` caps their count so it can only shrink (`scripts/guardrails/staging-only-cap.test.mjs`, in `test:guardrails`, checks the count against the committed cap; the merge-base ratchet runs only when someone runs `node scripts/testing/check-browser-tests.mjs`, as no workflow calls it yet). Name hosts with `appUrl`, `isOnApp` and `onApp` from `staging.ts`, never a hostname regex. `scripts/guardrails/staging-spec-list.test.mjs` (in `test:guardrails`) lists both targets so a spec that does not load fails in review. Unset, `STAGING_TARGET` changes nothing for the real staging run.
 
 ## Flaky tests
 

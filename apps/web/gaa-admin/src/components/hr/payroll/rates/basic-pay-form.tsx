@@ -1,15 +1,14 @@
 "use client";
 
-import {
-  type PayBasis,
-  useHrCreateEmployeeBasicPay,
-} from "@barrelsgd/api-client";
+import type { PayBasis } from "@barrelsgd/api-client";
+import { useHrCreateEmployeeBasicPay } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import type { FormEvent } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { describePayrollFailure } from "../payroll-failure";

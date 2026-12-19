@@ -1,10 +1,10 @@
-import {
-  type Access,
-  APIError,
-  type CollectionBeforeChangeHook,
-  type CollectionBeforeValidateHook,
-  type Where,
+import type {
+  Access,
+  CollectionBeforeChangeHook,
+  CollectionBeforeValidateHook,
+  Where,
 } from "payload";
+import { APIError } from "payload";
 import {
   canPublish,
   hasPermission,
@@ -15,7 +15,8 @@ import {
 import { includeInNewsletterField } from "../fields/common";
 import { enforceReview } from "../fields/workflow";
 import { isNoteScope, NOTE_KIND, stampDutyNote } from "../lib/duty-note";
-import { checkMediaLink, type MediaKind } from "../lib/media-links";
+import type { MediaKind } from "../lib/media-links";
+import { checkMediaLink } from "../lib/media-links";
 import { PUBLISHED } from "../lib/publication-status";
 import { editorialCollection } from "./editorial";
 

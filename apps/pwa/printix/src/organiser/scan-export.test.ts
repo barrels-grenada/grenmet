@@ -11,9 +11,9 @@ import {
 } from "@/organiser/scan-export";
 import { OrganiserSession, parseLogin } from "@/organiser/session";
 import { ANALYTICS } from "@/test/fixtures";
+import type { Handler } from "@/test/organiser-fetch";
 import {
   countCalls,
-  type Handler,
   json,
   loginBody,
   ORIGIN,

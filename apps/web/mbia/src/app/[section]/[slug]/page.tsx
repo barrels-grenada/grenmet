@@ -6,7 +6,8 @@ import { MdxContent } from "@/components/mdx-content";
 import { SectionHero } from "@/components/section-hero";
 import { getPage, getSectionPages } from "@/lib/content";
 import { formatDate } from "@/lib/content-utils";
-import { SECTION_LABELS, SECTIONS, type Section } from "@/lib/nav";
+import type { Section } from "@/lib/nav";
+import { SECTION_LABELS, SECTIONS } from "@/lib/nav";
 
 export function generateStaticParams() {
   return allPages

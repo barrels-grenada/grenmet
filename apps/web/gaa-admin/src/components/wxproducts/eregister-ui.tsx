@@ -14,15 +14,16 @@ import {
 } from "@barrelsgd/ui/components/ui/table";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import type { LucideIcon } from "lucide-react";
-import { type StationSettings, settingsPending } from "./eregister-derived";
-import {
-  cellValue,
-  type FieldColumn,
-  type RegisterColumn,
-  type RegisterGroup,
-  TIME_MARKS,
+import type { StationSettings } from "./eregister-derived";
+import { settingsPending } from "./eregister-derived";
+import type {
+  FieldColumn,
+  RegisterColumn,
+  RegisterGroup,
 } from "./eregister-layout";
-import { READINGS, type ReadingContext } from "./eregister-readings";
+import { cellValue, TIME_MARKS } from "./eregister-layout";
+import type { ReadingContext } from "./eregister-readings";
+import { READINGS } from "./eregister-readings";
 
 export const GRID_CELL = "border-border border-r last:border-r-0";
 export const HEAD_ROW = "bg-muted/50 hover:bg-muted/50";

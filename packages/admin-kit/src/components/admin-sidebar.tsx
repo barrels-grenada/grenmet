@@ -15,8 +15,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { AdminNavGroup } from "../lib/navigation";
 import { NavMain } from "./nav-main";
-import type { NavUserData } from "./nav-user";
-import { NavUser, type NavUserLink, type NavUserSignOut } from "./nav-user";
+import type { NavUserData, NavUserLink, NavUserSignOut } from "./nav-user";
+import { NavUser } from "./nav-user";
 
 /** The product's name and mark. The kit has no logo of its own. */
 export interface AdminBrand {

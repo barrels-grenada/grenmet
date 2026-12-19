@@ -1,0 +1,14 @@
+{
+  // Turborepo remote cache backed by R2 (ADR-0053, #2615). Never deployed from CI.
+  // Runbook: docs/operations/turbo-remote-cache.md
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "turbo-cache",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // The workers.dev URL is the value of the repository variable TURBO_API.
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "r2_buckets": [{ "binding": "CACHE", "bucket_name": "turbo-cache" }]
+  // Secrets READ_TOKEN and WRITE_TOKEN are set with `wrangler secret put`, never here.
+}

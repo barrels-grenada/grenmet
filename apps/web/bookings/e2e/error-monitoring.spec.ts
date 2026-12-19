@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 // Browser error monitoring loads after the page is usable (#2745; the pattern
 // comes from the sign-in app, #2718). These run against the home page, which

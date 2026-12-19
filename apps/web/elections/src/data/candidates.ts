@@ -5,11 +5,11 @@
  * differ or races are more than 16 years apart. This is a heuristic and is
  * flagged as such wherever a person's record is shown.
  */
+import type { ElectionEvent } from "@/data/model";
 import {
   CODES,
   constituencyName,
   contestStats,
-  type ElectionEvent,
   EVENTS,
   slugify,
 } from "@/data/model";

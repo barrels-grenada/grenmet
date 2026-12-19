@@ -1,4 +1,5 @@
-import { type PublishedQuestion, TOPIC_LABELS } from "@/lib/cms";
+import type { PublishedQuestion } from "@/lib/cms";
+import { TOPIC_LABELS } from "@/lib/cms";
 
 /** Questions grouped by their first topic, in the CMS topic order. */
 export function groupByTopic(questions: PublishedQuestion[]) {

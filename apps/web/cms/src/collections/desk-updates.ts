@@ -6,7 +6,8 @@ import {
   socialField,
   summaryField,
 } from "../fields/common";
-import { checkMediaLink, type MediaKind } from "../lib/media-links";
+import type { MediaKind } from "../lib/media-links";
+import { checkMediaLink } from "../lib/media-links";
 import { editorialCollection } from "./editorial";
 
 /** "From the Desk": the forecast office blogging about what it issues. */

@@ -395,15 +395,40 @@ async def purge_expired_data(ctx: dict[str, Any]) -> int:
     return result.total
 
 
-async def backfill_erased_contact_copies(ctx: dict[str, Any]) -> dict[str, int]:
+_BACKFILL_CURSOR_KEY = "backfill_erased_contact_copies:mail_cursor"
+_BACKFILL_CURSOR_TTL_SECONDS = 7 * 24 * 3600
+
+
+async def backfill_erased_contact_copies(ctx: dict[str, Any]) -> dict[str, Any]:
     """One-off (enqueued by hand, not a cron): apply erasure's clearing rules to contacts
     erased before they existed (#2028). Idempotent; counts per table are the result.
-    See src/contacts/erasure_backfill.py."""
+    The mail pass stops at a deadline: enqueue the job again until ``mail_complete`` is
+    true. Its resume point (organisation, mail row id) holds no address; it lives in Redis, not
+    in the logs or the job result. See src/contacts/erasure_backfill.py."""
+    import json
+
     from src.contacts import erasure_backfill
     from src.database import async_session_factory
 
+    redis = ctx.get("redis")
+    cursor: list[str] | None = None
+    if redis is not None:
+        saved = await redis.get(_BACKFILL_CURSOR_KEY)
+        if saved:
+            cursor = json.loads(saved)
     async with async_session_factory() as session:
-        result = await erasure_backfill.backfill_erased_copies(session)
+        result = await erasure_backfill.backfill_erased_copies(
+            session, mail_cursor=cursor
+        )
+    if redis is not None:
+        if result.mail_complete or result.mail_cursor is None:
+            await redis.delete(_BACKFILL_CURSOR_KEY)
+        else:
+            await redis.set(
+                _BACKFILL_CURSOR_KEY,
+                json.dumps(list(result.mail_cursor)),
+                ex=_BACKFILL_CURSOR_TTL_SECONDS,
+            )
     logger.info(
         "backfill_erased_contact_copies job_id=%s counts=%s",
         ctx.get("job_id", ""),
@@ -561,6 +586,21 @@ async def fetch_space_weather_environment(ctx: dict[str, Any]) -> int:
     return stored
 
 
+@monitored(schedule="40 */3 * * *", checkin_margin=20, max_runtime=5)
+async def fetch_eonet_environment(ctx: dict[str, Any]) -> int:
+    """Fetch NASA EONET natural events near Grenada. No-op unless enabled."""
+    from src.database import async_session_factory
+    from src.environmental import service as environmental_service
+    from src.environmental.config import environmental_settings
+
+    if not environmental_settings.EONET_ENABLED:
+        return 0
+    async with async_session_factory() as session:
+        stored = await environmental_service.refresh_natural_events(session)
+    await operational_metrics.record_feed_success(ctx.get("redis"), "nasa_eonet")
+    return stored
+
+
 # Jobs that domain manifests contribute (ADR-0031 step 5), with their schedules.
 _DOMAIN_JOBS = worker_jobs()
 _DOMAIN_SCHEDULES = [
@@ -604,6 +644,7 @@ class WorkerSettings:
         fetch_air_environment,
         fetch_climate_environment,
         fetch_quakes_environment,
+        fetch_eonet_environment,
         fetch_space_weather_environment,
         # Jobs listed in domain manifests (ADR-0031).
         *(function for function, _ in _DOMAIN_JOBS),
@@ -686,6 +727,15 @@ class WorkerSettings:
         cron(
             fetch_quakes_environment,
             minute=10,
+            run_at_startup=False,
+            timeout=300,
+        ),
+        # NASA EONET natural events near Grenada, every 3 hours at :40; no-op
+        # unless EONET_ENABLED is set (#2430).
+        cron(
+            fetch_eonet_environment,
+            hour={0, 3, 6, 9, 12, 15, 18, 21},
+            minute=40,
             run_at_startup=False,
             timeout=300,
         ),

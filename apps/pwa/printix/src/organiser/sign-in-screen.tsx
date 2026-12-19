@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { type Problem, problemMessage } from "@/organiser/errors";
+import type { Problem } from "@/organiser/errors";
+import { problemMessage } from "@/organiser/errors";
 import { ALERT, BUTTON_PRIMARY, NOTE, PAGE } from "@/organiser/styles";
 
 interface SignInScreenProps {

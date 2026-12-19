@@ -9,11 +9,8 @@ import {
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { addDays, localDay } from "../lib/booking-format";
-import {
-  WAITLIST_CONFIRMATION,
-  type WaitlistActions,
-  waitlistFailure,
-} from "../lib/waitlist";
+import type { WaitlistActions } from "../lib/waitlist";
+import { WAITLIST_CONFIRMATION, waitlistFailure } from "../lib/waitlist";
 import { WaitlistJoin } from "./waitlist-join";
 
 const TZ = "America/Grenada";

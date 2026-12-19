@@ -1,14 +1,7 @@
 import { readFile } from "node:fs/promises";
-import {
-  type Browser,
-  type BrowserContext,
-  chromium,
-  type Download,
-  devices,
-  type Page,
-  webkit,
-} from "@playwright/test";
-import { expect, host, signInWithPassword, test } from "./staging";
+import type { Browser, BrowserContext, Download, Page } from "@playwright/test";
+import { chromium, devices, webkit } from "@playwright/test";
+import { expect, host, isOnApp, signInWithPassword, test } from "./staging";
 
 /**
  * Staging rehearsal of the Printix printed-ticket flow (#2802, part of #2538).
@@ -176,7 +169,10 @@ function parseCsv(text: string): Record<string, string>[] {
 
 test.describe.configure({ mode: "serial" });
 
-test("Printix printed-ticket flow on staging", async ({
+// @staging-only: a rehearsal on the real staging gate with phone hardware and the printer.
+test("Printix printed-ticket flow on staging", {
+  tag: "@staging-only",
+}, async ({
   page,
   browser,
   account,
@@ -186,7 +182,7 @@ test("Printix printed-ticket flow on staging", async ({
 }) => {
   test.skip(
     !printixRehearsal,
-    "PRINTIX_REHEARSAL is not 1, or PRINTIX_TOTP_FILE is unset"
+    "a manual hardware rehearsal, never the release gate: set PRINTIX_REHEARSAL=1 and PRINTIX_TOTP_FILE to run it (#4343)"
   );
   if (!printixRehearsal) {
     return;
@@ -220,12 +216,12 @@ test("Printix printed-ticket flow on staging", async ({
     await page
       .getByRole("button", { name: "Sign in with Barrels", exact: true })
       .click();
-    await page.waitForURL((url) => url.hostname.startsWith("auth."));
+    await page.waitForURL((url) => isOnApp(url, "auth"));
     await signInWithPassword(page, {
       ...account,
       totpSecret: (await readFile(totpFile, "utf8")).trim(),
     });
-    await page.waitForURL((url) => url.hostname.startsWith("scan."));
+    await page.waitForURL((url) => isOnApp(url, "scan"));
     await expect(page.getByText("Printix organiser").first()).toBeVisible();
     await expect(
       page.getByText(`Signed in as ${account.email}`).first()

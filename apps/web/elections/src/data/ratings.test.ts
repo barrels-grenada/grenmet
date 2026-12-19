@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CODES } from "@/data/model";
+import type { UserRating } from "@/data/ratings";
 import {
   decodeMap,
   encodeMap,
@@ -7,7 +8,6 @@ import {
   ratingFromResult,
   ratingsFor,
   tally,
-  type UserRating,
 } from "@/data/ratings";
 import type { ConstituencyCode } from "@/data/types";
 

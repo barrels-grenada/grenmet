@@ -1,11 +1,9 @@
+import type { NavGroup, NavLink, NavSection } from "@/lib/nav-sections";
 import {
   FOOTER_GROUP,
   FOOTER_GROUP_SECTION,
   groupId,
   NAV_SECTIONS,
-  type NavGroup,
-  type NavLink,
-  type NavSection,
 } from "@/lib/nav-sections";
 
 export interface Crumb {

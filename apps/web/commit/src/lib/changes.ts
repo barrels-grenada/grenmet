@@ -4,7 +4,8 @@
 // filtering and per-app pages and feeds. Pure helpers over post front matter
 // and raw MDX, so tests can feed them fixtures.
 
-import { APPS, type AppSlug, type Availability } from "@/lib/apps";
+import type { AppSlug, Availability } from "@/lib/apps";
+import { APPS } from "@/lib/apps";
 import { PULL_REFERENCE } from "@/lib/pull-links";
 
 export const CHANGE_TYPES = ["new", "improved", "fixed", "breaking"] as const;

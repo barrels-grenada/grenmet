@@ -13,6 +13,7 @@ from src.advisory_sources import ActiveWarning
 from src.main import app
 from src.wxproducts import advisories, forecast_pdf, presentation, validation
 from src.wxproducts.dependencies import ProductAuthor, get_author
+from tests.dependency_policy import missing_dependency
 from tests.wxproducts.test_authoring import actor as actor
 from tests.wxproducts.test_preview import payload
 from tests.wxproducts.test_validation import complete
@@ -56,7 +57,9 @@ ITEM = {
 
 def test_palette_mirrors_design_tokens():
     if not FOUNDATION.exists():
-        pytest.skip("monorepo design tokens not mounted (API-only container)")
+        missing_dependency(
+            "monorepo design tokens not mounted (API-only container, #4341)"
+        )
     css = FOUNDATION.read_text()
     for name, hex_value in forecast_pdf.PALETTE.items():
         match = re.search(rf"--gm-{name}:\s*(#[0-9a-fA-F]{{6}})", css)

@@ -1,12 +1,14 @@
 import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { afterEach, describe, expect, it } from "vitest";
+import type {
+  ListMeta,
+  QueuedAdmission,
+  StoredTicket,
+} from "@/lib/offline-store";
 import {
   createOfflineStore,
   forgetOfflineData,
-  type ListMeta,
-  type QueuedAdmission,
-  type StoredTicket,
   unsentCount,
 } from "@/lib/offline-store";
 

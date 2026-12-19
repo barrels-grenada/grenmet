@@ -52,4 +52,10 @@ export const clientErrorReportSchema = z.strictObject({
    * Count
    */
   count: z.int().min(1).max(50),
+  /**
+   * Id
+   */
+  id: z
+    .union([z.string().regex(/^[A-Za-z0-9-]{8,64}$/), z.null().nullable()])
+    .optional(),
 });

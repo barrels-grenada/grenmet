@@ -9,7 +9,8 @@ import { portalHref } from "@/lib/advanced-links";
 import { loadCoApproverChoices } from "@/lib/hr-co-approvers";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { loadMySignature } from "@/lib/hr-my-signature";
-import { type HrSession, requireSession } from "@/lib/session";
+import type { HrSession } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 
 /** Where the person saves a signature until this app has its own screen. */
 const SIGNATURE_PORTAL_PATH = "/profile?tab=signature";

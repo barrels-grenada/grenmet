@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import {
   isoWeek,
   parseArgs,
@@ -10,7 +11,6 @@ import {
   summarise,
 } from "./factory-week.mjs";
 import { formatRecord } from "./run-record.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const BAD_DATE = /YYYY-MM-DD/u;
 const COULD_NOT_LIST = /could not list/u;

@@ -60,6 +60,14 @@ export function previousConclusions({
     .filter(Boolean);
 }
 
+/**
+ * The run-history query. Only the nightly schedule on main counts as a night:
+ * a manual dispatch or a branch run must not extend or break a streak (#3894).
+ */
+export function runsPath({ repo, threshold }) {
+  return `repos/${repo}/actions/workflows/live-contract.yml/runs?status=completed&branch=main&event=schedule&per_page=${threshold + 3}`;
+}
+
 function gh(args) {
   return JSON.parse(execFileSync("gh", args, { encoding: "utf8" }));
 }
@@ -80,7 +88,7 @@ function main() {
   if (failed && !EXISTING) {
     const { workflow_runs: runs } = gh([
       "api",
-      `repos/${GH_REPO}/actions/workflows/live-contract.yml/runs?status=completed&per_page=${threshold + 3}`,
+      runsPath({ repo: GH_REPO, threshold }),
     ]);
     const jobsByRun = {};
     for (const run of runs.filter((r) => Number(r.id) < Number(RUN_ID))) {

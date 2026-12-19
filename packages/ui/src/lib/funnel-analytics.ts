@@ -14,7 +14,8 @@
  * (`posthog-provider.tsx`). This module is separate and does not run there.
  */
 import { POSTHOG_INGEST_HOSTS } from "./content-security-policy";
-import { type PublicEnvKey, readPublicEnv } from "./public-env";
+import type { PublicEnvKey } from "./public-env";
+import { readPublicEnv } from "./public-env";
 
 export const FUNNEL_APPS = ["bookings", "events", "account"] as const;
 export type FunnelApp = (typeof FUNNEL_APPS)[number];

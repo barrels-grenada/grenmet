@@ -7,7 +7,8 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useActionState, useId } from "react";
 import { saveNotificationAction } from "@/app/[orgSlug]/setup/notifications/actions";
 import { CheckboxField, SetupMessage } from "@/components/setup-field";
-import { SETUP_FORM_IDLE, type SetupFormState } from "@/lib/setup-form-state";
+import type { SetupFormState } from "@/lib/setup-form-state";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
 const PARAM_LABEL = {
   escalate_after_days: "Escalate after (days)",

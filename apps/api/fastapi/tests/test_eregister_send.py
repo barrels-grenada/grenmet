@@ -26,6 +26,9 @@ from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.eregister import (
+    database as register_database,
+)
+from src.eregister import (
     derive,
     entries,
     gate,
@@ -47,6 +50,7 @@ from src.notifications.models import OutboundEmail
 from tests.eregister_split_keys import keys_after_split
 from tests.factories import assign_role, make_role_with_permission, make_user
 from tests.iwxxm_support import require_schemas
+from tests.utils.lock_waits import wait_until_blocked
 
 ROOT = Path(__file__).resolve().parents[1]
 OBSERVED = datetime(2026, 3, 30, 12, 0, tzinfo=UTC)
@@ -251,6 +255,12 @@ async def send_client(
         async with AsyncSession(engine, expire_on_commit=False) as value:
             yield value
 
+    # The publisher opens its own register session; it fails closed without one.
+    monkeypatch.setattr(
+        register_database,
+        "create_session",
+        lambda: AsyncSession(engine, expire_on_commit=False),
+    )
     user = await make_user(db_async, superuser=True)
     app.dependency_overrides[get_session] = register_session
     app.dependency_overrides[get_browser_or_token_user] = lambda: user
@@ -1846,7 +1856,7 @@ async def test_an_original_paused_after_claiming_the_hour_cannot_overtake_its_co
             qc_url(original, "correct"), json={"body": fixed_body, "reason": "typo"}
         )
     )
-    await asyncio.sleep(0.5)
+    await wait_until_blocked()
     assert not fixing.done()
     proceed.set()
     assert (await asyncio.wait_for(accepting, 20)).status_code == 200

@@ -6,10 +6,8 @@ import {
 } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
-import {
-  MODERATION_PAGE_SIZE,
-  type ModerationStatus,
-} from "@/lib/moderation-form";
+import type { ModerationStatus } from "@/lib/moderation-form";
+import { MODERATION_PAGE_SIZE } from "@/lib/moderation-form";
 
 // Organiser verification moderation (apps/api/fastapi/src/events/moderation_router.py).
 // Reads: moderators and superusers. Decisions: MFA superusers only; FastAPI

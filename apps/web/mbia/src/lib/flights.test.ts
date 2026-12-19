@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type Flight, flightsFor, isAirportCode, isBoard } from "@/lib/flights";
+import type { Flight } from "@/lib/flights";
+import { flightsFor, isAirportCode, isBoard } from "@/lib/flights";
 
 const make = (overrides: Partial<Flight>): Flight => ({
   airline: "Test Air",

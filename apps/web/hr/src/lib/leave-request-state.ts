@@ -1,4 +1,5 @@
-import { type LeaveType, leaveTypeSchema } from "@barrelsgd/api-client";
+import type { LeaveType } from "@barrelsgd/api-client";
+import { leaveTypeSchema } from "@barrelsgd/api-client";
 
 export interface LeaveRequestState {
   message: string;

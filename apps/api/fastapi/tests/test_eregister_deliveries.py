@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
-from src.auth.models import User
+from src.auth.models import RoleAssignmentScope, User
 from src.auth.utils import create_access_token
 from src.eregister import deliveries
 from src.eregister.deliveries import summarise
@@ -160,7 +160,7 @@ async def test_loader_counts_only_sent_wis2_rows_for_the_station(
 async def _holder(db_async: AsyncSession, key: str) -> User:
     user = await make_user(db_async)
     role, _ = await make_role_with_permission(db_async, key)
-    await assign_role(db_async, user=user, role=role)
+    await assign_role(db_async, user=user, role=role, scope=RoleAssignmentScope.ALL)
     return user
 
 
@@ -229,3 +229,71 @@ async def test_route_refuses_an_app_scoped_token(reader: User) -> None:
     # A gmsdash session token must not reach the register, key or no key.
     response = await _get(reader, app_key="gmsdash")
     assert response.status_code == 401
+
+
+def test_unsent_hours_while_sending_was_off_are_not_missing() -> None:
+    """Record only by design (#4288): not late, not missing, not expected."""
+    rows = [(at(10, h), at(10, h, 5)) for h in range(0, 6)]
+    off = [(at(10, 6, 30), at(10, 12))]
+    day = {
+        item.day: item
+        for item in summarise(rows, now=at(11, 12), days=2, off_periods=off)
+    }[date(2026, 12, 10)]
+    # Hours 6 to 11: each fell due (its on-time limit) after the switch went off.
+    assert day.sending_off == 6
+    assert day.on_time == 6
+    assert day.missing == 24 - 6 - 6
+    assert day.expected == day.on_time + day.late + day.missing
+
+
+def test_an_open_off_period_covers_every_later_unsent_hour() -> None:
+    day = {
+        item.day: item
+        for item in summarise(
+            [], now=at(11, 12), days=2, off_periods=[(at(10, 20), None)]
+        )
+    }
+    assert day[date(2026, 12, 10)].sending_off == 4
+    assert day[date(2026, 12, 11)].sending_off == 12 - 0  # hours 00 to 11 due by 12:00
+    assert day[date(2026, 12, 11)].missing == 0
+
+
+def test_a_send_recorded_while_sending_was_off_still_counts_as_sent() -> None:
+    rows = [(at(10, 8), at(10, 8, 2))]
+    day = {
+        item.day: item
+        for item in summarise(
+            rows, now=at(11, 12), days=2, off_periods=[(at(10, 0), None)]
+        )
+    }[date(2026, 12, 10)]
+    assert (day.on_time, day.sending_off) == (1, 23)
+
+
+async def test_deliveries_read_the_switch_history_from_the_audit_log(
+    db_async: AsyncSession,
+) -> None:
+    from src.audit import service as audit_service
+
+    for enabled in (False, True, False):
+        await audit_service.record_change(
+            db_async,
+            entity_type="eregister_station_settings",
+            entity_id="78958",
+            record_type="eregister_station_settings",
+            record_id="78958",
+            action="update",
+            changes={"sends_enabled": (not enabled, enabled)},
+        )
+        await db_async.commit()
+    periods = await deliveries.off_periods(
+        db_async, station_id="78958", until=datetime.now(UTC) + timedelta(minutes=1)
+    )
+    assert len(periods) == 2
+    assert periods[0][1] is not None
+    assert periods[1][1] is None
+    assert (
+        await deliveries.off_periods(
+            db_async, station_id="99999", until=datetime.now(UTC) + timedelta(minutes=1)
+        )
+        == []
+    )

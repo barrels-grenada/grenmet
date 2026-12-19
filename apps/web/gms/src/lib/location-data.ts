@@ -1,6 +1,7 @@
 import type { AlertsResult } from "@/lib/cap-alerts";
 import type { WeatherSnapshot } from "@/lib/forecast-data";
-import { alertCoversLocation, type SiteLocation } from "@/lib/locations";
+import type { SiteLocation } from "@/lib/locations";
+import { alertCoversLocation } from "@/lib/locations";
 
 /**
  * The weather shown for a place. The default place gets the national snapshot

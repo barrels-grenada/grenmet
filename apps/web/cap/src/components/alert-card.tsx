@@ -1,6 +1,6 @@
 import Link from "next/link";
+import type { AlertView } from "@/lib/alerts";
 import {
-  type AlertView,
   endedTime,
   formatWhen,
   isInForce,

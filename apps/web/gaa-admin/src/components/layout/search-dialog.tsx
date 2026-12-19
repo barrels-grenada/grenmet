@@ -15,7 +15,8 @@ import { FileBarChart, LayoutGrid, Search } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
-import { type NavMainItem, sidebarItems } from "@/navigation/sidebar-items";
+import type { NavMainItem } from "@/navigation/sidebar-items";
+import { sidebarItems } from "@/navigation/sidebar-items";
 
 interface SearchItem {
   disabled?: boolean;

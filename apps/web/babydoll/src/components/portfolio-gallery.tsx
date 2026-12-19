@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { PORTFOLIO, type PortfolioCategory } from "@/data/site";
+import type { PortfolioCategory } from "@/data/site";
+import { PORTFOLIO } from "@/data/site";
 
 const FILTERS: { id: PortfolioCategory | "all"; label: string }[] = [
   { id: "all", label: "All" },

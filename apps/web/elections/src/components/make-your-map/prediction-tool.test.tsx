@@ -1,9 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  type PredictionSeat,
-  PredictionTool,
-} from "@/components/make-your-map/prediction-tool";
+import type { PredictionSeat } from "@/components/make-your-map/prediction-tool";
+import { PredictionTool } from "@/components/make-your-map/prediction-tool";
 import { CODES } from "@/data/model";
 
 const OWNER_NOTE = /Owner confirmed; public source pending/u;

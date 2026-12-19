@@ -1,8 +1,5 @@
-import {
-  configureApiClient,
-  type RolePublic,
-  type UserPublic,
-} from "@barrelsgd/api-client";
+import type { RolePublic, UserPublic } from "@barrelsgd/api-client";
+import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

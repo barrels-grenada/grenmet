@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 // Explicit checks for a phone-sized customer (375 px, docs/design/bookings.md).
 // axe finds only part of WCAG; these cover the rest of the BK-29 list: target

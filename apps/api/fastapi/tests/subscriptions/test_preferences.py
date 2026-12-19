@@ -107,7 +107,7 @@ async def test_preferences_show_only_the_confirmed_lists_of_that_address(
     assert resp.status_code == 200
     lists = {item["list_key"]: item["list_name"] for item in resp.json()["lists"]}
     assert lists == {
-        NEWSLETTER_LIST_KEY: "GMS climate newsletter",
+        NEWSLETTER_LIST_KEY: "GMS Weather Brief",
         "signal": "Grenada Signal",
     }
 

@@ -3,13 +3,8 @@ import "server-only";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { redirect } from "next/navigation";
 import { reportError } from "@/lib/report-error";
-import {
-  nextRoleState,
-  noticeCodeFor,
-  type RoleFormState,
-  type RoleFormValues,
-  refusalFor,
-} from "@/lib/roles-form";
+import type { RoleFormState, RoleFormValues } from "@/lib/roles-form";
+import { nextRoleState, noticeCodeFor, refusalFor } from "@/lib/roles-form";
 import {
   STEP_UP_NOTICE,
   STEP_UP_PROBLEM_TEXT,

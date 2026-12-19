@@ -28,23 +28,19 @@ import {
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import Link from "next/link";
-import {
-  type FormEvent,
-  useActionState,
-  useCallback,
-  useEffect,
-  useId,
-  useState,
-} from "react";
+import type { FormEvent } from "react";
+import { useActionState, useCallback, useEffect, useId, useState } from "react";
 import {
   reopenClosureAction,
   saveClosureAction,
 } from "@/app/studio/[orgSlug]/settings/actions";
+import type {
+  ClosureAffectedBooking,
+  ClosureFieldErrors,
+  ClosureState,
+} from "@/lib/closures";
 import {
   CLOSURE_REASON_MAX,
-  type ClosureAffectedBooking,
-  type ClosureFieldErrors,
-  type ClosureState,
   closureSpanLabel,
   closureWindow,
   upcomingClosures,

@@ -74,7 +74,7 @@ async def _newsletter_mails(db: AsyncSession, address: str) -> list[OutboundEmai
 
 def test_newsletter_list_has_its_own_name_and_site_origin() -> None:
     assert NEWSLETTER_LIST_KEY == "gms-newsletter"
-    assert MAILING_LISTS[NEWSLETTER_LIST_KEY].name == "GMS climate newsletter"
+    assert MAILING_LISTS[NEWSLETTER_LIST_KEY].name == "GMS Weather Brief"
     assert "gms-newsletter" in subscriptions_settings.SUBSCRIPTIONS_SITE_URLS
 
 
@@ -91,8 +91,8 @@ async def test_newsletter_sign_up_is_pending_and_names_its_own_list(
         select(OutboundEmail).where(OutboundEmail.to_email == address)
     )
     assert mail is not None
-    assert mail.subject == "Confirm your subscription to GMS climate newsletter"
-    assert mail.props["listName"] == "GMS climate newsletter"
+    assert mail.subject == "Confirm your subscription to GMS Weather Brief"
+    assert mail.props["listName"] == "GMS Weather Brief"
 
 
 async def test_get_unsubscribe_never_unsubscribes(
@@ -124,7 +124,7 @@ async def test_manage_page_names_the_list_and_changes_nothing(
     )
     assert resp.status_code == 200
     assert resp.headers["content-type"].startswith("text/html")
-    assert "GMS climate newsletter" in resp.text
+    assert "GMS Weather Brief" in resp.text
     assert "/api/v1/subscriptions/unsubscribe?token=" in resp.text
     assert 'method="post"' in resp.text
     row = await _row(db_async, reader.id)
@@ -142,7 +142,7 @@ async def test_post_unsubscribe_stops_the_list_one_click(
         f"{_URL}/unsubscribe", params={"token": _unsubscribe_token(reader)}
     )
     assert resp.status_code == 200
-    assert "You are unsubscribed from GMS climate newsletter" in resp.text
+    assert "You are unsubscribed from GMS Weather Brief" in resp.text
     row = await _row(db_async, reader.id)
     assert row is not None
     assert row.status == SubscriptionStatus.UNSUBSCRIBED.value
@@ -197,7 +197,7 @@ async def test_newsletter_mail_is_sent_with_one_click_list_headers(
         template=NEWSLETTER_TEMPLATE,
         props={
             "projectName": "Barrels Grenada",
-            "listName": "GMS climate newsletter",
+            "listName": "GMS Weather Brief",
             "headline": "Today",
             "unsubscribeLink": service.unsubscribe_link(reader.id),
             "alerts": [],

@@ -1,8 +1,6 @@
 import { Paper } from "@/components/document/paper";
-import {
-  SubmissionDate,
-  type SubmissionMetadata,
-} from "@/components/hr/submission-date";
+import type { SubmissionMetadata } from "@/components/hr/submission-date";
+import { SubmissionDate } from "@/components/hr/submission-date";
 
 export interface TimesheetRow {
   actualHours: string;

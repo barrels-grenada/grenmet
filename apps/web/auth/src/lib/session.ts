@@ -8,10 +8,8 @@ export type {
 } from "@barrelsgd/auth";
 export { AuthApiError, isAuthApiError } from "@barrelsgd/auth";
 
-import {
-  type PasswordResetSignInResponse,
-  passwordResetSignInResponseSchema,
-} from "@barrelsgd/api-client";
+import type { PasswordResetSignInResponse } from "@barrelsgd/api-client";
+import { passwordResetSignInResponseSchema } from "@barrelsgd/api-client";
 import type {
   MessageResponse,
   SessionAccessTokenResponse,

@@ -7,7 +7,8 @@ import {
   formatMoney,
   formatPrice,
 } from "../lib/booking-format";
-import { type BookingStep, STEP_COUNT, STEP_NAMES } from "./use-booking-steps";
+import type { BookingStep } from "./use-booking-steps";
+import { STEP_COUNT, STEP_NAMES } from "./use-booking-steps";
 
 const STEPS: readonly BookingStep[] = [1, 2, 3];
 

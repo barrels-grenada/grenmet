@@ -14,11 +14,8 @@ import {
 import { StaffEdit } from "@/components/staff-edit";
 import { StaffFact, StaffStatusBadge } from "@/components/staff-status";
 import { loadSetupDepartments } from "@/lib/hr-setup";
-import {
-  loadOrganisationGrades,
-  loadStaffRecord,
-  type StaffRecordLoad,
-} from "@/lib/hr-staff";
+import type { StaffRecordLoad } from "@/lib/hr-staff";
+import { loadOrganisationGrades, loadStaffRecord } from "@/lib/hr-staff";
 import {
   employmentTypeLabel,
   formatRecordDate,

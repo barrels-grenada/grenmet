@@ -16,12 +16,8 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import {
-  accessForPath,
-  type ConsoleHolder,
-  canOpen,
-  type SectionAccess,
-} from "@/lib/console-access";
+import type { ConsoleHolder, SectionAccess } from "@/lib/console-access";
+import { accessForPath, canOpen } from "@/lib/console-access";
 
 export interface ConsoleNavItem {
   readonly access: SectionAccess;

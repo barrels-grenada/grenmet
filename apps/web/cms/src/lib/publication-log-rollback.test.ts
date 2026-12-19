@@ -58,6 +58,8 @@ function migrationNamed(name: string) {
 
 // Only a scratch database (name starts with cms_scratch_) is ever reset. The
 // shared gms_cms database is refused, so this test cannot touch live content.
+// Skipped without CMS_TEST_DATABASE_URL (the plain unit run); the ci-web.yml storage job
+// runs it through scripts/verification/storage.sh (#4344).
 describe.skipIf(!testDatabaseUrl)(
   "publication log migration rolls back on a scratch database",
   () => {

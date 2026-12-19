@@ -4,23 +4,24 @@
 // business by its slug, because this app serves any tenant.
 
 import "server-only";
-
+import type {
+  BookingAvailability,
+  BookingEmailCodeConfirm,
+  BookingEmailCodeRequest,
+  BookingEmailCodeSent,
+  BookingEmailProof,
+  BookingMyChoices,
+  BookingPublicDetail,
+  BookingPublicReceipt,
+  BookingStorefront,
+  BookingWaitlistCodeConfirm,
+  BookingWaitlistCodeRequest,
+  BookingWaitlistCodeSent,
+  BookingWaitlistJoin,
+  BookingWaitlistProof,
+  BookingWaitlistReceipt,
+} from "@barrelsgd/api-client";
 import {
-  type BookingAvailability,
-  type BookingEmailCodeConfirm,
-  type BookingEmailCodeRequest,
-  type BookingEmailCodeSent,
-  type BookingEmailProof,
-  type BookingMyChoices,
-  type BookingPublicDetail,
-  type BookingPublicReceipt,
-  type BookingStorefront,
-  type BookingWaitlistCodeConfirm,
-  type BookingWaitlistCodeRequest,
-  type BookingWaitlistCodeSent,
-  type BookingWaitlistJoin,
-  type BookingWaitlistProof,
-  type BookingWaitlistReceipt,
   bookingsCancelPublicBooking,
   bookingsConfirmEmailCode,
   bookingsConfirmWaitlistCode,

@@ -5,8 +5,10 @@
 // API yet; it arrives with issue #2892, and Today calls nothing until then.
 
 import { redeemCode } from "@barrelsgd/pwa-kit/lib/sign-in-client";
-import { failed, type Outcome } from "@/lib/problems";
-import { type JanitorSession, type Person, parseLogin } from "@/lib/session";
+import type { Outcome } from "@/lib/problems";
+import { failed } from "@/lib/problems";
+import type { JanitorSession, Person } from "@/lib/session";
+import { parseLogin } from "@/lib/session";
 
 /** The app's key in the registry (`AppDefinition.key`). */
 export const JANITOR_APP = "janitor";

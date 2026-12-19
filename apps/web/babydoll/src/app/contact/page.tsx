@@ -3,7 +3,8 @@ import { Address, Appointments } from "@/components/appointments";
 import { NewTabNote } from "@/components/new-tab-note";
 import { PageHead } from "@/components/sections";
 import { CONTACT_CHANNELS, MAPS_URL, SOCIALS } from "@/data/site";
-import { type CtaLink, siteBookingLink } from "@/lib/book-link";
+import type { CtaLink } from "@/lib/book-link";
+import { siteBookingLink } from "@/lib/book-link";
 
 /** One contact card. Web links open a new tab; phone and email do not. */
 interface Channel {

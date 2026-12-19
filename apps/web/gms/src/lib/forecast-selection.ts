@@ -5,7 +5,8 @@ import type {
   TodayIssue,
   WeatherSnapshot,
 } from "@/lib/forecast-data";
-import { DEFAULT_UNITS, formatMeasure, type Measure } from "@/lib/units";
+import type { Measure } from "@/lib/units";
+import { DEFAULT_UNITS, formatMeasure } from "@/lib/units";
 import type { WeatherCondition } from "@/lib/weather-icons";
 
 const ISSUE_LABELS: Record<string, string> = {

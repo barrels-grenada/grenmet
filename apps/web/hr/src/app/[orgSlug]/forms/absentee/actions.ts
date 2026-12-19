@@ -2,9 +2,9 @@
 
 import { absenceReasonSchema } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
+import type { AbsenteeReportState } from "@/lib/absentee-report-state";
 import {
   ABSENTEE_NOTES_MAX_LENGTH,
-  type AbsenteeReportState,
   CONTACT_METHOD_MAX_LENGTH,
   checkAbsenteeFields,
   SHIFT_CODE_MAX_LENGTH,

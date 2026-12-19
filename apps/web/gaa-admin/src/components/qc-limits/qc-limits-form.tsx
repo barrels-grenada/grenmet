@@ -1,18 +1,15 @@
 "use client";
 
-import { eregisterPutQcLimits, type QcLimitsRead } from "@barrelsgd/api-client";
+import type { QcLimitsRead } from "@barrelsgd/api-client";
+import { eregisterPutQcLimits } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import type { FormEvent } from "react";
+import { useState } from "react";
 import { useEregisterCan } from "@/components/wxproducts/eregister-access";
-import {
-  EMPTY_FORM,
-  type FieldKey,
-  type FormTexts,
-  formFromRow,
-  parseForm,
-} from "@/lib/qc-limits/form";
+import type { FieldKey, FormTexts } from "@/lib/qc-limits/form";
+import { EMPTY_FORM, formFromRow, parseForm } from "@/lib/qc-limits/form";
 
 const FIELDS: { help: string; key: FieldKey; label: string }[] = [
   { help: "Below this is flagged", key: "range_min", label: "Lowest value" },

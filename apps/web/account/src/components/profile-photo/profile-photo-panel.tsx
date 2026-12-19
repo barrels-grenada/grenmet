@@ -1,7 +1,7 @@
 "use client";
 
+import type { ProfileImagePublic } from "@barrelsgd/api-client";
 import {
-  type ProfileImagePublic,
   useProfileImagesRemoveMine,
   useProfileImagesSetMine,
 } from "@barrelsgd/api-client";
@@ -19,13 +19,14 @@ import {
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { type ChangeEvent, useId, useState } from "react";
+import type { ChangeEvent } from "react";
+import { useId, useState } from "react";
 import { ensureSameOriginApiClient } from "@/lib/api-client-setup";
 import { initialsFor } from "@/lib/initials";
 import { profilePhotoErrorMessage } from "@/lib/profile-photo-error";
+import type { ProfilePhotoType } from "@/lib/profile-photo-rules";
 import {
   PROFILE_PHOTO_ACCEPT,
-  type ProfilePhotoType,
   profilePhotoProblem,
   profilePhotoType,
 } from "@/lib/profile-photo-rules";

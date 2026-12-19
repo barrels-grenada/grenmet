@@ -21,16 +21,16 @@ import type {
   EmailProof,
   SlotList,
 } from "@barrelsgd/bookings-web/lib/booking-types";
-import {
-  type WaitlistCodeConfirmInput,
-  type WaitlistCodeRequestInput,
-  type WaitlistCodeSent,
-  type WaitlistJoined,
-  type WaitlistJoinInput,
-  type WaitlistOutcome,
-  type WaitlistProof,
-  waitlistFailure,
+import type {
+  WaitlistCodeConfirmInput,
+  WaitlistCodeRequestInput,
+  WaitlistCodeSent,
+  WaitlistJoined,
+  WaitlistJoinInput,
+  WaitlistOutcome,
+  WaitlistProof,
 } from "@barrelsgd/bookings-web/lib/waitlist";
+import { waitlistFailure } from "@barrelsgd/bookings-web/lib/waitlist";
 import {
   confirmEmailCode as confirmCode,
   confirmWaitlistCode as confirmWaitlistCodeApi,

@@ -1,5 +1,12 @@
-import { StaffShell } from "@barrelsgd/gms/components/staff-shell";
-import { MAIN_CONTENT_ID } from "@barrelsgd/ui/components/ui/skip-link";
+import { AdminShell } from "@barrelsgd/admin-kit/components/admin-shell";
+import { Logo } from "@barrelsgd/gms/components/logo";
+import { PreferencesStoreProvider } from "@barrelsgd/theme/components/preferences-provider";
+import { ThemeBootScript } from "@barrelsgd/theme/components/theme-boot";
+import { PREFERENCE_DEFAULTS } from "@barrelsgd/theme/lib/preferences-config";
+import {
+  MAIN_CONTENT_ID,
+  SkipLink,
+} from "@barrelsgd/ui/components/ui/skip-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -12,11 +19,17 @@ export const metadata: Metadata = {
   title: { default: "Warning desk", template: "%s | Warning desk" },
 };
 
+// The desk is light only (the GMS palette has no dark values yet), so the
+// boot script and the store start in light mode and the switch is hidden.
+const DESK_DEFAULTS = { navbar_style: "sticky", theme_mode: "light" } as const;
+
 /**
- * The staff warning desk's chrome: the GMS staff shell shared with GMS Pro
- * (`@barrelsgd/gms`, #4376). Each page checks the gate itself (layouts and
- * pages render in parallel); this only shows who is signed in. Signed-out
- * visitors (the sign-in page) get a bare frame with no menu.
+ * The staff warning desk's chrome: the shared admin shell (`@barrelsgd/admin-kit`,
+ * ADR-0068) in the GMS palette from the app's globals. The shell and its
+ * preferences are mounted here, not in the root layout, so the public pages
+ * stay cookie-free and edge-cacheable. Each page checks the gate itself
+ * (layouts and pages render in parallel); this only shows who is signed in.
+ * Signed-out visitors (the sign-in page) get a bare frame with no menu.
  */
 export default async function DeskLayout({
   children,
@@ -29,6 +42,7 @@ export default async function DeskLayout({
     return (
       <>
         <DeskApiClient />
+        <SkipLink />
         <header className="bg-card border-b">
           <div className="mx-auto flex max-w-6xl items-center px-4 py-3">
             <Link
@@ -50,22 +64,44 @@ export default async function DeskLayout({
     );
   }
 
+  const email = gate.email;
+  const name = gate.status === "staff" ? gate.name : gate.email;
+  const mark = (
+    <Logo
+      alt="Grenada Meteorological Service"
+      className="h-7 w-auto"
+      variant="monogram"
+    />
+  );
+
   return (
     <>
       <DeskApiClient />
-      <StaffShell
-        contentClassName="max-w-6xl"
-        email={gate.status === "staff" ? gate.name : gate.email}
-        headerText="Warning desk"
-        homeHref="/desk"
-        navGroups={
-          gate.status === "staff" ? deskNavGroups(gate.permissions) : []
-        }
-        navLabel="Desk"
-        title="GMS warning desk"
+      <ThemeBootScript defaults={DESK_DEFAULTS} />
+      <PreferencesStoreProvider
+        contentLayout={PREFERENCE_DEFAULTS.content_layout}
+        font={PREFERENCE_DEFAULTS.font}
+        navbarStyle={DESK_DEFAULTS.navbar_style}
+        themeMode={DESK_DEFAULTS.theme_mode}
+        themePreset={PREFERENCE_DEFAULTS.theme_preset}
       >
-        {children}
-      </StaffShell>
+        <AdminShell
+          brand={{
+            collapsedLogo: mark,
+            href: "/desk",
+            logo: mark,
+            name: "GMS warning desk",
+          }}
+          layoutControls={false}
+          navigation={
+            gate.status === "staff" ? deskNavGroups(gate.permissions) : []
+          }
+          themeSwitcher={false}
+          user={{ signOut: { action: "/auth/logout" }, user: { email, name } }}
+        >
+          <div className="mx-auto w-full max-w-6xl">{children}</div>
+        </AdminShell>
+      </PreferencesStoreProvider>
     </>
   );
 }

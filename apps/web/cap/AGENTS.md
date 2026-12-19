@@ -12,7 +12,7 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   `/auth` has no sign-in, never reads cookies or headers, and keeps the edge
   cache header. Pages live in the `(public)` route group (header and footer);
   the root layout is the document shell only.
-- **Desk shell (#4376).** `app/desk/layout.tsx` renders signed-in staff in `StaffShell` from `@barrelsgd/gms/components/staff-shell` (the GMS Pro sidebar and header, shared with gmsdash); the menu is `deskNavGroups` in `lib/desk/nav.ts`. A signed-out visitor (the sign-in page) gets a bare frame with no menu.
+- **Desk shell (#918, ADR-0068).** `app/desk/layout.tsx` renders signed-in staff in `AdminShell` from `@barrelsgd/admin-kit` (sidebar, top bar, user menu with Sign out, phone tab bar; the GMS palette from `globals.css`, which has an `@source` for the kit). `PreferencesStoreProvider` and `ThemeBootScript` from `@barrelsgd/theme` are mounted in that layout, not the root, so public pages stay cookie-free and edge-cacheable. Light only: the theme switch and layout controls are off. The menu is `deskNavGroups` in `lib/desk/nav.tsx`, filtered by `filterNavigation()` on the permission checks (`need`). A signed-out visitor (the sign-in page) gets a bare frame with no menu. Tests mock `AdminShell` with the kit's `AdminShellFrame` (see `app/desk/layout.test.tsx`). Do not go back to `StaffShell` (still used by gmsdash).
 - **Staff warning desk under `/desk` (ADR-0054).** Registry key `cap`, staff
   scope (ADR-0017): `/desk/signin` -> `/auth/start` -> auth.barrels.gd ->
   `/auth/callback` (needs `CAP_SSO_CLIENT_SECRET`; unset, sign-in says it is
@@ -30,7 +30,7 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   (`lib/desk/proxy-rules.ts`), a same-origin check for changes, minimal
   headers, the token added server-side. Add a rule there before using a new
   endpoint from the desk. Server reads live in `lib/desk/`.
-- **Desk scope.** Board, new warning, edit draft (PATCH), validate, submit,
+- **Desk scope.** Board (`app/desk/page.tsx`: outbound channel chips from `GET /cap/integrations` when the account holds `cap.integrations.read`, then columns Drafts, Awaiting approval, Approved, In effect and Ended; mapping in `lib/desk/board.ts`), new warning, edit draft (PATCH), validate, submit,
   review, approve, publish, emergency publish, cancel, expire and Issue update
   (`POST /cap/alerts/{id}/updates`). Imported alerts are flagged and need the
   "checked against the source" tick (`confirm_imported`). The editor reads the

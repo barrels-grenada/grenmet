@@ -12,10 +12,10 @@ from typing import Any
 from fastapi import APIRouter
 
 from src.dependencies import SessionDep
+from src.gmspro.access import GmsProReader
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, NOT_FOUND
 
 from . import service_taf
-from .gmspro_access import GmsProReader
 from .models import TafMessageType
 from .schemas_gmspro import GmsProTaf, GmsProTafList
 

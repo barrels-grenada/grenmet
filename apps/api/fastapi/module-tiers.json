@@ -22,6 +22,7 @@
   "feedback": "high",
   "flights": "high",
   "forecast_verification": "high",
+  "gmspro": "high",
   "hazard_library": "high",
   "hr": "high",
   "incidents": "high",

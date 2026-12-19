@@ -50065,6 +50065,93 @@
         }
       }
     },
+    "/api/v1/cap/gmspro/warnings": {
+      "get": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Warnings in effect (GMS Pro)",
+        "description": "Published public CAP alerts that have not expired, newest first, each with the fields a list needs. `aviation` marks the aviation events of the hazard catalogue. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
+        "operationId": "capGmsProWarnings",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GmsProWarningList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cap/ibf/matrix": {
       "get": {
         "tags": [
@@ -61263,6 +61350,93 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/gmspro/metar/latest": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Latest accepted METAR at TGPY (GMS Pro)",
+        "description": "The newest accepted METAR of Maurice Bishop International (TGPY): the text, the observation time and the decoded wind, visibility, ceiling and flight category. `metar` is null when none is accepted. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
+        "operationId": "eregisterGmsProLatestMetar",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GmsProLatestMetar"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -135352,6 +135526,129 @@
         ],
         "title": "GmsColour"
       },
+      "GmsProLatestMetar": {
+        "properties": {
+          "metar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GmsProMetar"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "GmsProLatestMetar"
+      },
+      "GmsProMetar": {
+        "properties": {
+          "icao": {
+            "type": "string",
+            "title": "Icao"
+          },
+          "raw_text": {
+            "type": "string",
+            "title": "Raw Text"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          },
+          "wind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GmsProMetarWind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibility_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visibility M"
+          },
+          "ceiling_ft": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ceiling Ft"
+          },
+          "flight_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GmsProMetarPropertiesFlightCategoryAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flight Category"
+          }
+        },
+        "type": "object",
+        "required": [
+          "icao",
+          "raw_text",
+          "observed_at"
+        ],
+        "title": "GmsProMetar"
+      },
+      "GmsProMetarWind": {
+        "properties": {
+          "direction_deg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction Deg"
+          },
+          "variable": {
+            "type": "boolean",
+            "title": "Variable",
+            "default": false
+          },
+          "speed_kt": {
+            "type": "integer",
+            "title": "Speed Kt"
+          },
+          "gust_kt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gust Kt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "speed_kt"
+        ],
+        "title": "GmsProMetarWind"
+      },
       "GmsProTaf": {
         "properties": {
           "aerodrome": {
@@ -135407,6 +135704,136 @@
           "data"
         ],
         "title": "GmsProTafList"
+      },
+      "GmsProWarning": {
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "title": "Identifier"
+          },
+          "sent": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Sent"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "headline": {
+            "type": "string",
+            "title": "Headline"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/CapSeverity"
+          },
+          "urgency": {
+            "$ref": "#/components/schemas/CapUrgency"
+          },
+          "certainty": {
+            "$ref": "#/components/schemas/CapCertainty"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CapCategory"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "aviation": {
+            "type": "boolean",
+            "title": "Aviation"
+          },
+          "effective": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective"
+          },
+          "onset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onset"
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires"
+          },
+          "areas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Areas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identifier",
+          "sent",
+          "event",
+          "headline",
+          "description",
+          "severity",
+          "urgency",
+          "certainty",
+          "categories",
+          "aviation",
+          "areas"
+        ],
+        "title": "GmsProWarning"
+      },
+      "GmsProWarningList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/GmsProWarning"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "GmsProWarningList"
       },
       "GoogleChallengePublic": {
         "properties": {
@@ -185681,6 +186108,15 @@
           "tsunami"
         ]
       },
+      "GmsProMetarPropertiesFlightCategoryAnyOfEnum": {
+        "type": "string",
+        "enum": [
+          "VFR",
+          "MVFR",
+          "IFR",
+          "LIFR"
+        ]
+      },
       "GroupDetailPropertiesCategoryEnum": {
         "type": "string",
         "enum": [
@@ -186673,14 +187109,14 @@
         "in": "header",
         "name": "Authorization"
       },
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      },
       "APIKeyCookie": {
         "type": "apiKey",
         "in": "cookie",
         "name": "admin_session"
-      },
-      "HTTPBearer": {
-        "type": "http",
-        "scheme": "bearer"
       },
       "TicketingPairing": {
         "type": "apiKey",

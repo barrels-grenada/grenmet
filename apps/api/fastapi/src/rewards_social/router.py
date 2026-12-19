@@ -18,7 +18,11 @@ from src.openapi_responses import (
     ResponseMap,
 )
 from src.rewards.config import rewards_settings
-from src.rewards.dependencies import RewardsOrgAdmin, RewardsOrgMember
+from src.rewards.dependencies import (
+    ChallengesReader,
+    LeaderboardReader,
+    RewardsOrgAdmin,
+)
 
 from . import service
 from .models import ChallengeMetric, ChallengeStatus, ScopeKind
@@ -199,7 +203,7 @@ async def get_leaderboard(
 async def org_get_leaderboard(
     *,
     session: SessionDep,
-    org: RewardsOrgMember,
+    org: LeaderboardReader,
     metric: MetricQuery = ChallengeMetric.VENUE_CHECK_INS,
     limit: LimitQuery = 10,
 ) -> Any:
@@ -231,7 +235,7 @@ async def org_get_leaderboard(
     operation_id="rewardsOrgListChallenges",
     responses={**ERRORS},
 )
-async def org_list_challenges(*, session: SessionDep, org: RewardsOrgMember) -> Any:
+async def org_list_challenges(*, session: SessionDep, org: ChallengesReader) -> Any:
     await service.require_social_flag(
         session,
         service.FLAG_CHALLENGES,

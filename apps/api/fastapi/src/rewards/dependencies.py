@@ -6,7 +6,11 @@ from src.auth.models import User
 from src.auth.policy import require_permission
 from src.dependencies import CurrentUser
 from src.organisations.api_key_auth import OrgAccess, org_or_key
-from src.organisations.dependencies import OrgContext, require_org_app
+from src.organisations.dependencies import (
+    OrgContext,
+    require_org_app,
+    require_org_permission,
+)
 from src.organisations.models import MembershipRole
 
 
@@ -25,8 +29,41 @@ RewardsManager = Annotated[User, Depends(get_rewards_manager)]
 ACCOUNT_APP = "account"
 
 # Organisation routes require the "rewards" entitlement (org.organisation_app).
-RewardsOrgMember = Annotated[
-    OrgContext, Depends(require_org_app("rewards", session_app=ACCOUNT_APP))
+# Reads each need their own key (#4346); owners and admins hold them all, members through
+# the default bundle ``rewards-member``.
+VenuesReader = Annotated[
+    OrgContext,
+    Depends(require_org_permission("rewards.venues.read", session_app=ACCOUNT_APP)),
+]
+TrailsReader = Annotated[
+    OrgContext,
+    Depends(require_org_permission("rewards.trails.read", session_app=ACCOUNT_APP)),
+]
+AchievementsReader = Annotated[
+    OrgContext,
+    Depends(
+        require_org_permission("rewards.achievements.read", session_app=ACCOUNT_APP)
+    ),
+]
+LeaderboardReader = Annotated[
+    OrgContext,
+    Depends(
+        require_org_permission("rewards.leaderboard.read", session_app=ACCOUNT_APP)
+    ),
+]
+ChallengesReader = Annotated[
+    OrgContext,
+    Depends(require_org_permission("rewards.challenges.read", session_app=ACCOUNT_APP)),
+]
+EntriesReader = Annotated[
+    OrgContext,
+    Depends(require_org_permission("rewards.entries.read", session_app=ACCOUNT_APP)),
+]
+RedemptionsReader = Annotated[
+    OrgContext,
+    Depends(
+        require_org_permission("rewards.redemptions.read", session_app=ACCOUNT_APP)
+    ),
 ]
 RewardsOrgAdmin = Annotated[
     OrgContext,

@@ -64,10 +64,6 @@ REFUSED = 403
 # (method, path template relative to the API prefix) -> reason. This list may only
 # shrink; never add a route to make the test pass.
 
-MEMBERS = (
-    "organisation route admitted by membership alone: any active member of an "
-    "entitled organisation is served and no key is checked (known gap, #4346)"
-)
 FLAG_OFF = (
     "answers 404 because its feature flag is off in tests (the flag dependency runs "
     "before the key check)"
@@ -105,24 +101,38 @@ EXCEPTIONS: dict[tuple[str, str], str] = {
     ("POST", "/subscriptions/admin/newsletter/test"): VALIDATES_FIRST,
 }
 
-#: Routes a plain member is served, observed from the matrix run (see ``MEMBERS``).
-MEMBER_ROUTES: tuple[tuple[str, str], ...] = (
-    ("GET", "/rewards/org/venues"),
-    ("GET", "/rewards/org/trails"),
-    ("GET", "/rewards/org/achievements"),
-    ("GET", "/rewards/org/leaderboard"),
-    ("GET", "/rewards/org/challenges"),
-    ("GET", "/rewards/org/entries"),
-    ("GET", "/rewards/org/redemptions"),
-    ("GET", "/bookings/org/customers"),
-    ("GET", "/organisations/org/team/me"),
-    ("GET", "/feature-flags/org/evaluate"),
-    ("GET", "/contacts/org/contacts"),
-    ("GET", "/contacts/org/contacts/{contact_id}"),
-    ("GET", "/contacts/org/contacts/{contact_id}/consents"),
-    ("GET", "/profile-images/org/{user_id}"),
+#: Self-service reads that name no key on purpose (#4346): each answers only about the
+#: caller or hands out what every member of the organisation may already see.
+MEMBER_ROUTES: tuple[tuple[str, str, str], ...] = (
+    (
+        "GET",
+        "/organisations/org/team/me",
+        "the caller's own team capabilities (role, products they may manage); a plain "
+        "member gets an empty list, so the answer is about themselves and a key would "
+        "only hide the screen that explains why they have none (a `me`-zone read in "
+        "all but name; moving it is an API change, left for its own task)",
+    ),
+    (
+        "GET",
+        "/feature-flags/org/evaluate",
+        "flags the product marks exposed, evaluated for the caller in their own "
+        "organisation: client-visible by design, the same on/off any page of the "
+        "product shows (a `me`-zone read in all but name; moving it is an API change)",
+    ),
+    (
+        "GET",
+        "/profile-images/org/{user_id}",
+        "visibility is decided per photo in the service (the person, superusers and "
+        "people who share an organisation or HR organisation with them, else 404); "
+        "there is no organisation-wide action to key, the path segment is a zone name "
+        "only",
+    ),
 )
-EXCEPTIONS.update(dict.fromkeys(MEMBER_ROUTES, MEMBERS))
+EXCEPTIONS.update({(method, path): why for method, path, why in MEMBER_ROUTES})
+
+#: Organisation routes still served by membership alone (#4346). Rewards, Contacts and
+#: the Bookings customer list left this list for their own keys; the Bookings reads
+#: below remain, and may only shrink.
 
 #: Bookings reads served to a member or an ``bookings.read`` API key (#4346).
 BOOKINGS_READ_ROUTES: tuple[tuple[str, str], ...] = tuple(

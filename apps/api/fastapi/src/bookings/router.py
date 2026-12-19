@@ -487,6 +487,14 @@ BookingsOrgMember = Annotated[
     OrgContext,
     Depends(with_tenant(require_org_app("bookings", session_app="bookings"))),
 ]
+CustomersRead = Annotated[
+    OrgContext,
+    Depends(
+        with_tenant(
+            require_org_permission("bookings.customers.read", session_app="bookings")
+        )
+    ),
+]
 BookingsOrgAdmin = Annotated[
     OrgContext,
     Depends(
@@ -1512,8 +1520,9 @@ async def list_customers(
     *,
     request: Request,
     session: SessionDep,
-    # A signed-in member only: an API key never reads the customer list.
-    org: BookingsOrgMember,
+    # A signed-in member holding bookings.customers.read: an API key never reads
+    # the customer list.
+    org: CustomersRead,
     q: Annotated[
         str | None,
         Query(max_length=100, description="Part of a name, email or phone."),

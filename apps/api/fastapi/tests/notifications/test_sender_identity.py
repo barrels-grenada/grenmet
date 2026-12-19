@@ -20,6 +20,8 @@ from src.email import (
     business_sender_name,
     safe_reply_to,
     sender_header,
+    staff_sender_identity,
+    staff_sender_name,
 )
 from src.email_config import email_settings
 from src.notifications import dispatch
@@ -108,6 +110,44 @@ def test_business_sender_name_is_the_business_via_barrels() -> None:
     assert (
         business_sender_name("Babydoll Beauty Bar") == "Babydoll Beauty Bar via Barrels"
     )
+
+
+def test_staff_sender_name_is_first_name_from_barrels() -> None:
+    assert staff_sender_name("Preet") == "Preet from Barrels"
+    assert staff_sender_name("  Preet  Kaur ") == "Preet from Barrels"
+
+
+@pytest.mark.parametrize("name", [None, "", "   ", "<>"])
+def test_staff_sender_name_is_empty_without_a_usable_name(name: str | None) -> None:
+    assert staff_sender_name(name) == ""
+
+
+@pytest.mark.parametrize("name", HOSTILE_NAMES)
+def test_a_hostile_staff_name_makes_one_safe_sender(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", _FROM)
+    header = sender_header(staff_sender_name(name))
+    assert _addresses(header) == [_FROM]
+    assert "\n" not in header
+    assert "\r" not in header
+
+
+def test_a_long_staff_name_keeps_the_suffix() -> None:
+    assert staff_sender_name("A" * 200).endswith(" from Barrels")
+    assert len(staff_sender_name("A" * 200)) <= email_module.MAX_DISPLAY_NAME
+
+
+def test_staff_identity_carries_the_name_and_the_staff_reply_to() -> None:
+    identity = staff_sender_identity("Preet", "preet@barrels.gd")
+    assert identity.from_name == "Preet from Barrels"
+    assert identity.reply_to == "preet@barrels.gd"
+
+
+def test_staff_identity_drops_a_bad_name_or_reply_to() -> None:
+    identity = staff_sender_identity("", "not an address")
+    assert identity.from_name is None
+    assert identity.reply_to is None
 
 
 def test_sample_header_for_a_business_is_name_then_the_barrels_address(

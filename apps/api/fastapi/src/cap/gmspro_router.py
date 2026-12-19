@@ -6,6 +6,7 @@ Outside the ``org`` zone like the aviationmet TAF read: gated by
 through the same query, as a narrow list; nothing staff-only leaves.
 """
 
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Response
@@ -13,6 +14,7 @@ from fastapi import APIRouter, Response
 from src.dependencies import SessionDep
 from src.gmspro.access import GmsProReader
 from src.openapi_responses import AUTHENTICATED
+from src.utils.datetime import utc_now
 
 from . import service
 from .catalogue import HAZARD_GROUPS
@@ -30,11 +32,21 @@ _AVIATION_EVENTS = frozenset(
 )
 
 
+def _naive(value: datetime) -> datetime:
+    """Stored times are naive UTC; compare aware ones on the same footing."""
+    return value.astimezone(UTC).replace(tzinfo=None) if value.tzinfo else value
+
+
 def _row(alert: CapAlertPublic) -> GmsProWarning | None:
-    """One list row from the alert's first information block (None: it has none)."""
-    if not alert.info:
+    """One list row from the alert's first unexpired information block.
+
+    None when it has no unexpired block (the public query keeps an alert while any
+    block is unexpired, so a first block may be over while a later one is active)."""
+    now = utc_now()
+    active = [i for i in alert.info if i.expires is None or _naive(i.expires) > now]
+    if not active:
         return None
-    info = alert.info[0]
+    info = active[0]
     return GmsProWarning(
         identifier=alert.identifier,
         sent=alert.sent,
@@ -46,7 +58,7 @@ def _row(alert: CapAlertPublic) -> GmsProWarning | None:
         urgency=info.urgency,
         certainty=info.certainty,
         categories=info.categories,
-        aviation=any(item.event in _AVIATION_EVENTS for item in alert.info),
+        aviation=any(item.event in _AVIATION_EVENTS for item in active),
         effective=info.effective,
         onset=info.onset,
         expires=info.expires,

@@ -1,5 +1,7 @@
 """GMS Pro reads the warnings in effect (#4449)."""
 
+from datetime import UTC, datetime
+
 import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -124,3 +126,26 @@ def test_a_public_event_is_not_and_an_alert_without_info_has_no_row() -> None:
     assert row is not None
     assert row.aviation is False
     assert _row(_alert().model_copy(update={"info": []})) is None
+
+
+def test_the_first_unexpired_block_is_shown_when_the_first_has_ended() -> None:
+    alert = _alert(event="Heavy Rainfall", expires="2020-01-01T00:00:00Z")
+    later = alert.info[0].model_copy(
+        update={
+            "event": "Airport Emergency",
+            "headline": "Later",
+            "expires": datetime(2999, 1, 1, tzinfo=UTC),
+        }
+    )
+    ended = alert.info[0]
+    row = _row(alert.model_copy(update={"info": [ended, later]}))
+    assert row is not None
+    assert row.headline == "Later"
+    assert row.aviation is True
+    # An ended block does not make the warning aviation.
+    other = later.model_copy(update={"event": "Heavy Rainfall"})
+    ended_aviation = ended.model_copy(update={"event": "Airport Emergency"})
+    row = _row(alert.model_copy(update={"info": [ended_aviation, other]}))
+    assert row is not None
+    assert row.aviation is False
+    assert _row(alert.model_copy(update={"info": [ended]})) is None

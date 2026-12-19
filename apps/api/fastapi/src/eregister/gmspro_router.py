@@ -62,7 +62,7 @@ _LATEST_METAR = text(
     responses={**AUTHENTICATED},
 )
 async def latest_metar(
-    *, session: RegisterSession, caller: GmsProReader, response: Response
+    *, caller: GmsProReader, session: RegisterSession, response: Response
 ) -> Any:
     del caller
     response.headers["Cache-Control"] = "private, no-store"

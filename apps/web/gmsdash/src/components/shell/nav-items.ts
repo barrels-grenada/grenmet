@@ -1,8 +1,5 @@
-import {
-  isStaffNavItemActive,
-  type StaffNavGroup,
-  type StaffNavItem,
-} from "@barrelsgd/gms/staff-nav";
+import type { StaffNavGroup, StaffNavItem } from "@barrelsgd/gms/staff-nav";
+import { isStaffNavItemActive } from "@barrelsgd/gms/staff-nav";
 
 export type NavItem = StaffNavItem;
 export type NavGroup = StaffNavGroup;

@@ -1,10 +1,12 @@
 import "server-only";
+import type {
+  EarthquakesResponse,
+  NaturalEventsResponse,
+  SpaceWeatherResponse,
+} from "@barrelsgd/api-client";
 import {
-  type EarthquakesResponse,
   earthquakesResponseSchema,
-  type NaturalEventsResponse,
   naturalEventsResponseSchema,
-  type SpaceWeatherResponse,
   spaceWeatherResponseSchema,
 } from "@barrelsgd/api-client";
 import type { ZodType } from "zod";

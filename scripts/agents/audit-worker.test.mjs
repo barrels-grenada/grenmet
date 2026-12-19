@@ -3,12 +3,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hourly, runWithRetry, sixHourlyPlan } from "./audit-checks.mjs";
 import { aggregateReceipt, DAILY_SOURCES, daily } from "./audit-daily.mjs";
 import { testEnvironment } from "./audit-process.mjs";
 import { groupKey } from "./audit-security.mjs";
 import { cleanCheckout, executePlan, SCHEDULES } from "./audit-worker.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
+
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&");
 
 const sha = "a".repeat(40);
@@ -16,11 +17,10 @@ const NOT_RUN_PATTERN = /not run/u;
 const PRIVATE_OUTPUT_PATTERN = /private failure output|private details/u;
 const FAILURE_NAMES_PATTERN = /lint \/ frontend/u;
 const API_TESTS_PATTERN = /API tests/u;
-const WORKFLOW_EVIDENCE_PATTERN =
-  new RegExp(
-    `Evidence: https://github\\.com/${escapeRegExp(GRENMET_REPO)}/actions/runs/77`,
-    "u"
-  );
+const WORKFLOW_EVIDENCE_PATTERN = new RegExp(
+  `Evidence: https://github\\.com/${escapeRegExp(GRENMET_REPO)}/actions/runs/77`,
+  "u"
+);
 const UNSAFE_JOB_NAME_PATTERN = /secret-name|with newline/u;
 const DAILY_ENDPOINT_LEAK_PATTERN =
   /user:pass|token=do-not-print|plain\.example|query\.example|prod\.example/u;
@@ -182,15 +182,13 @@ test("hourly failed workflow reports exact failing checks and a run evidence lin
               id: 770,
               name: "lint / frontend",
               conclusion: "failure",
-              html_url:
-                `https://github.com/${GRENMET_REPO}/actions/runs/77/job/770`,
+              html_url: `https://github.com/${GRENMET_REPO}/actions/runs/77/job/770`,
             },
             {
               id: 771,
               name: "API tests",
               conclusion: "timed_out",
-              html_url:
-                `https://github.com/${GRENMET_REPO}/actions/runs/77/job/771`,
+              html_url: `https://github.com/${GRENMET_REPO}/actions/runs/77/job/771`,
             },
             {
               id: 772,

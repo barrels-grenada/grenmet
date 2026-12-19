@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { aggregateReceipt, NOT_APPLICABLE } from "./audit-daily.mjs";
 import {
   BOT_LOGIN,
@@ -19,7 +20,6 @@ import {
   readEnvironmentReceipts,
   runnerObservations,
 } from "./audit-runner-publish.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const CLOSED_FIRST_LIVE_ISSUE = /closed: #644/u;
 const NOT_CHECKED_ON_STAGING =

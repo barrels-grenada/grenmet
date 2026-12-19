@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
+import type { StagingAccount } from "./staging";
 import {
   appUrl,
   expect,
   host,
   isOnApp,
-  type StagingAccount,
   signInWithPassword,
   test,
 } from "./staging";

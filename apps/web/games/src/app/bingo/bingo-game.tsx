@@ -15,17 +15,20 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import { type CSSProperties, useEffect, useState } from "react";
+import type { CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import styles from "./bingo.module.css";
+import type {
+  BingoChannelMessage,
+  BingoSnapshot,
+  PatternType,
+} from "./bingo-state";
 import {
   BINGO_BALLS,
   BINGO_CHANNEL,
   BINGO_STORAGE_KEY,
-  type BingoChannelMessage,
-  type BingoSnapshot,
   DEFAULT_SNAPSHOT,
   isSnapshotMessage,
-  type PatternType,
   readSnapshot,
 } from "./bingo-state";
 

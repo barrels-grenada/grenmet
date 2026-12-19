@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { publishObservations as publish } from "./audit-report.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
+import { publishObservations as publish } from "./audit-report.mjs";
+
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&");
 
 const commit = "0123456789abcdef0123456789abcdef01234567";
@@ -14,11 +15,10 @@ const EVIDENCE_COMMAND_PATTERN =
 const SANITIZED_LEAK_PATTERN =
   /ghp_abcdefghijklmnopqrstuvwxyz1234567890|secret=abc|Bearer abcdefghijklmnop|\/home\/eugine/u;
 const REPO_RELATIVE_COMMAND_PATTERN = /pnpm --dir apps\/web\/gms test/u;
-const PUBLIC_GITHUB_RUN_PATTERN =
-  new RegExp(
-    `https://github\\.com/${escapeRegExp(GRENMET_REPO)}/actions/runs/77`,
-    "u"
-  );
+const PUBLIC_GITHUB_RUN_PATTERN = new RegExp(
+  `https://github\\.com/${escapeRegExp(GRENMET_REPO)}/actions/runs/77`,
+  "u"
+);
 const EMAIL_AND_SECRET_LEAK_PATTERN =
   /private\.user@example\.test|visible-secret-value|hunter2|token=abc123/u;
 const REDACTED_EMAIL_PATTERN = /\[redacted email\]/u;
@@ -573,8 +573,7 @@ test("preserves safe repository-relative commands and public audit run links", a
     observations: [
       observation({
         command: "pnpm --dir apps/web/gms test",
-        summary:
-          `Evidence: https://github.com/${GRENMET_REPO}/actions/runs/77`,
+        summary: `Evidence: https://github.com/${GRENMET_REPO}/actions/runs/77`,
       }),
     ],
     repo: GRENMET_REPO,

@@ -6,6 +6,7 @@
 // The only third-party script is Cloudflare Turnstile, loaded on pages with
 // a form and only when a site key was configured at build time.
 
+import { API_ORIGIN as BUILD_API_ORIGIN } from "./api-config.mjs";
 import { APP_NAMES } from "./app-names.mjs";
 import {
   awaitingToken,
@@ -18,7 +19,6 @@ import {
   statusPageText,
   withToken,
 } from "./form-logic.mjs";
-import { API_ORIGIN as BUILD_API_ORIGIN } from "./api-config.mjs";
 import { TURNSTILE_SITE_KEY } from "./turnstile-config.mjs";
 
 // The build chooses the API (api-origin.mjs): production only for the main

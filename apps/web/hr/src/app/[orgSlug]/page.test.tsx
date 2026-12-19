@@ -45,6 +45,13 @@ function params(orgSlug: string) {
 
 beforeEach(() => {
   vi.mocked(loadMyOrganisations).mockReset();
+  for (const loader of [
+    loadLeaveWaiting,
+    loadPayrollSection,
+    loadRosterCover,
+  ]) {
+    vi.mocked(loader).mockClear();
+  }
 });
 
 describe("organisation home (/<orgSlug>)", () => {
@@ -73,6 +80,7 @@ describe("organisation home (/<orgSlug>)", () => {
       loadRosterCover,
     ]) {
       expect(loader).toHaveBeenCalledWith("tok-1", GAA.id);
+      expect(loader).not.toHaveBeenCalledWith("tok-1", GMS.id);
     }
   });
 

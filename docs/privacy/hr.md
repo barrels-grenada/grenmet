@@ -1,0 +1,29 @@
+# Barrels HR: data protection statement
+
+**Status:** Draft for owner approval (#1318)
+**Owner:** Barrels Grenada engineering (GAA/GMS own the data they put in it)
+**Last updated:** 2026-12-19
+
+Common parts (processing place, other companies, never collected, how to ask): [README.md](README.md). Code: `apps/api/fastapi/src/hr/` (`models.py`, `AGENTS.md`, `register.py`, `retention.py`).
+
+**Who is responsible.** Barrels HR is a Barrels product (ADR-0079). For GAA and GMS staff, GAA (with GMS) owns and controls the data and Barrels processes it under agreement (ADR-0033 amendment, item 1). Another organisation using HR controls its own staff data. HR never reads safety reports (`NEVER_IMPORTS` rule, ADR-0079 decision 9).
+
+| Data | Why | Kept |
+| --- | --- | --- |
+| Name, email, contact phone (from the account) | To identify staff and notify them | While the account exists; cleared on deletion |
+| HR profile: phone, date of birth, nationality, gender, emergency contact name, phone and relationship (`user_profile`) | Staff record and emergency contact | Phone, nationality, gender and emergency contact are cleared on account deletion. Date of birth: see address |
+| Home address (`user_address`) | Staff record, statutory pay records | Deleted on account deletion unless the person has an employment record; then 6 years after employment ends (provisional, pending GAA's confirmation; daily job `hr/retention.py`) |
+| Employment records: department, grade, status, start and end dates | Roles, roster, pay | Not yet set: never deleted; account deletion anonymises the person and keeps the record |
+| Leave requests and balances, roster, attendance and clock punches, timesheets | Leave, rostering, hours | Not yet set: kept, pointing at the anonymous account |
+| Pay inputs, gross pay, deductions, payslips (`hr/payroll`) | Pay input for GAA's payroll of record | Not yet set; financial records follow the law. No NIS number or bank account is stored |
+| Terminal punches: device user id and time | Attendance import | Not yet set; never biometric data |
+| Documents, signatures, training records | Staff file, signed forms | Not yet set |
+| Change history of these records (`audit_entry`) | Accountability | Not yet set: 7 years (owner decision) against 10 years minimum (data-architecture.md). Values of deleted fields are replaced with `[redacted]` |
+
+**Who can see it.** Each person sees their own record. Access to others is by key and only inside the person's organisation and department (`docs/hr/organisation-boundary.md`): for example `hr.employment.manage` (employment), `roster.view`, `timesheet.read.department`, `leave.request.action`, `hr.payroll.read.self`, `hr.payroll.read.department` and `hr.payroll.read.amounts` (pay), `hr.training.read.department`, `hr.document.read.department` and `hr.document.read.restricted` (documents), `audit.view_sensitive` (old values in the change history). Restricted documents and special duties are appointed separately (`docs/hr/department-authority.md`).
+
+**Other companies.** Resend (leave, roster and timesheet emails). Payroll runs in GAA's own system (HrPlus), which receives pay inputs by the organisation's own export, not from a Barrels vendor. No HR data goes to analytics or Sentry.
+
+**Asking for deletion.** A person cannot delete their account while an employment record is live (403 until HR ends the employment). After that, **Delete my account** anonymises it as above. A copy or correction of staff data: ask the organisation's HR team, which decides; Barrels carries it out for the organisation.
+
+**Not yet set:** retention for employment, leave, attendance, pay, documents and training records, and the audit period. These are for GAA to confirm, and for the owner to approve here.

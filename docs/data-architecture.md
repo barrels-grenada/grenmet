@@ -83,7 +83,7 @@ The workflow uses custom-format `pg_dump`, verifies each dump by restoring into 
 
 ## Personal data inventory and vendors
 
-First draft for #2355 (part of the #2341 security audit), derived from the models, the domain `AGENTS.md` files, [ADR-0058](adr/0058-shared-profile-fundamentals-and-loyalty.md) and [security.md](security.md) "Data retention". It names categories and vendors only, never people or account identifiers. This is the single list the public privacy policy is checked against (the comparison is in `docs/privacy-policy-gap.md` (added by #2354)). Anything not confirmed from the repository is marked **to confirm**.
+First draft for #2355 (part of the #2341 security audit), derived from the models, the domain `AGENTS.md` files, [ADR-0058](adr/0058-shared-profile-fundamentals-and-loyalty.md) and [security.md](security.md) "Data retention". It names categories and vendors only, never people or account identifiers. This is the single list the public privacy policy is checked against (the comparison is in `docs/privacy-policy-gap.md` (added by #2354)). Anything not confirmed from the repository is marked **to confirm**. The per-product statements built from it are in [privacy/README.md](privacy/README.md).
 
 ### Where personal data lives
 

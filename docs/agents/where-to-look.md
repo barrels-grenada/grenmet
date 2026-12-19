@@ -30,6 +30,7 @@ the few rows every task needs. Paths are drift-tested by `pnpm test:docs`.
 | Troubleshooting | `docs/troubleshooting.md` |
 | Design system and workflow | `docs/design-system.md` |
 | Data architecture and governance | `docs/data-architecture.md` |
+| Data protection statement per product (Bookings, Events, HR) | `docs/privacy/README.md` |
 | GMS programme / SOPs | `docs/internal/` |
 | HR forms and new form modules | `docs/hr/adding-a-form-module.md` |
 | HR forms, roster, attendance and timesheet alignment | `docs/hr/end-to-end-alignment.md` |

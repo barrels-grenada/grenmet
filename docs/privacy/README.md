@@ -1,0 +1,43 @@
+# Data protection statements
+
+**Status:** Draft for owner approval (#1318); each statement is published only once the owner approves it
+**Owner:** Barrels Grenada engineering
+**Last updated:** 2026-12-19
+
+One short statement per product: who is responsible for the data, what is stored and why, how long it is kept, who can see it, what leaves our servers and how to ask for a copy or deletion. Every row comes from the product's models and `AGENTS.md`, from [ADR-0033](../adr/0033-data-ownership.md) and [ADR-0037](../adr/0037-monitoring-vendors.md), and from the single inventory in [data-architecture.md](../data-architecture.md) ("Personal data inventory and vendors"). That inventory stays the source: when it changes, update the statement in the same pull request. These are engineering statements of what the code does, not legal wording.
+
+| Product | Statement | Public page it should link from |
+| --- | --- | --- |
+| Barrels Bookings | [bookings.md](bookings.md) | Barrels privacy page (`apps/web/barrels/privacy/index.html`); Bookings has no page of its own yet |
+| Barrels Events | [events.md](events.md) | `apps/web/events/src/app/(public)/privacy/page.tsx` |
+| Barrels HR | [hr.md](hr.md) | None: HR is a signed-in staff product, with no public page yet |
+
+Order set by the owner on 29 Nov 2026: Bookings first, then Events, then HR.
+
+## What is the same in every product
+
+**Who is responsible.** Barrels Grenada owns the software and runs the platform. In Barrels' own products (Bookings, Events) each business controls its own records on it (ADR-0033 amendment, item 3). GAA and GMS own their data and Barrels only processes it for them (ADR-0033 amendment, item 1): where a statement says GAA, that is the case.
+
+**Where it is processed.** On Barrels' own servers at DigitalOcean (region `nyc1`, [infrastructure.md](../infrastructure.md)), behind Cloudflare. Daily database backups are kept 30 days on the production runner and on DigitalOcean Spaces (bucket rule `production-30-days`, infrastructure.md). A deleted record stays in a backup until that backup expires.
+
+**What goes to other companies** (full list: data-architecture.md "Vendors that touch personal data"; public list: `apps/web/barrels/privacy/subprocessors/index.html`).
+
+| Company | Gets | Personal data? |
+| --- | --- | --- |
+| Sentry | Error reports. Names, emails, phone numbers, message and booking contents and request bodies are never sent; internal account and organisation ids may be (ADR-0037) | No names or contact details |
+| Better Stack | Uptime checks | None by design |
+| Resend | Recipient address and text of each email we send | Yes, to deliver the email |
+| Stripe, WiPay | Payment details typed on their pages and payment status; we keep ids, amounts and dates, never card numbers | Yes, only where a product takes payment |
+| PostHog, Google Analytics | Page and funnel counts, only after consent on public sites; no autocapture, no recording, GeoIP off | No profile of a person |
+| Cloudflare | Visitor network address and request details for every proxied request; spam check on forms | Yes, as host and proxy |
+
+**Never collected** (from the code): card numbers; biometric data (the HR terminal import stores only a device user id and a punch time); NIS numbers and bank account numbers (HR payroll); the person's country (always Grenada); a date of birth the person did not choose to give (optional, never asked at sign-up).
+
+**How to ask for a copy, a correction or deletion.**
+- Delete: a person signs in to the Account app and uses **Delete my account** (`apps/web/account/src/app/delete-account/page.tsx`, API `DELETE /auth/users/me`). It needs a sign-in from the last 10 minutes. Deletion anonymises the account (name, email, phone, address, photo, sessions, roles are removed), as described in [security.md](../security.md) "Account deletion (anonymisation)". What each product keeps is in its statement.
+- Copy or correction: there is no self-serve export yet. Email support@barrels.gd, the address the Barrels privacy page gives. Name, email and phone can be corrected in the Account app.
+- Staff of GAA and GMS: ask the HR team of the organisation; it is the controller, and Barrels carries the request out on its instructions (ADR-0033 amendment).
+
+## Retention decisions the owner has recorded
+
+Owner, 29 Nov 2026 ([backlog-queue.md](../exec-plans/backlog-queue.md), #1318 comment): queued and sent mail 90 days; event records 2 years; audit log 7 years; newsletter subscriptions and pending invitations erased when an account is deleted; legal and financial records stay as the law requires. Mail, subscriptions and invitations are enforced in code (security.md "Data retention"). The 2-year event rule and the 7-year audit rule are **not yet enforced by any purge**, and data-architecture.md still says "10 years minimum" for the audit log. The statements say "not yet set" where the periods disagree or no code applies them, and the owner confirms the final values when approving.

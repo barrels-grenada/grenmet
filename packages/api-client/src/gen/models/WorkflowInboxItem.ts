@@ -38,4 +38,10 @@ export type WorkflowInboxItem = {
    * @default 'Approval'
    */
   label?: string;
+  organisation_id?: string | null;
+  department_name?: string | null;
+  leave_type?: string | null;
+  starts_on?: string | null;
+  ends_on?: string | null;
+  days?: string | null;
 };

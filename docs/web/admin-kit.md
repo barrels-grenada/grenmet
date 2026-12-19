@@ -42,13 +42,13 @@ blocks. It never redefines the shell. Decision: ADR-0068.
 
 ## Shell (`AdminShell`)
 
-| Part | Behaviour |
-| --- | --- |
-| Skip link | The first focusable element; jumps to `#main-content`. |
-| Sidebar | Collapsible and inset, from the `@barrelsgd/ui` sidebar. Variant and collapse mode come from `@barrelsgd/theme` preferences: `inset`/`sidebar`/`floating`, `icon`/`offcanvas`. Top: the product logo and name. Middle: navigation groups. Bottom: `NavUser`. On phones it becomes a sheet. |
-| Top bar | 48 px high. Contains: the sidebar toggle, the page context (optional breadcrumb slot), search (`AdminSearch`, opened with ⌘K or Ctrl K), and the optional slots for notifications, theme switcher and layout controls. It can be set to sticky. |
-| Content | Padded. "Centred" caps the width at `max-w-screen-2xl`; data pages opt into full width (`WideContent`). |
-| Phone tab bar | Optional, phones only. Carries up to four primary destinations and "More", which opens the sidebar sheet. Fixed to the bottom with the safe-area inset. From the Bookings Studio. |
+| Part          | Behaviour                                                                                                                                                                                                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Skip link     | The first focusable element; jumps to `#main-content`.                                                                                                                                                                                                                                     |
+| Sidebar       | Collapsible and inset, from the `@barrelsgd/ui` sidebar. Variant and collapse mode come from `@barrelsgd/theme` preferences: `inset`/`sidebar`/`floating`, `icon`/`offcanvas`. Top: the product logo and name. Middle: navigation groups. Bottom: `NavUser`. On phones it becomes a sheet. |
+| Top bar       | 48 px high. Contains: the sidebar toggle, the page context (optional breadcrumb slot), search (`AdminSearch`, opened with ⌘K or Ctrl K), and the optional slots for notifications, theme switcher and layout controls. It can be set to sticky.                                            |
+| Content       | Padded. "Centred" caps the width at `max-w-screen-2xl`; data pages opt into full width (`WideContent`).                                                                                                                                                                                    |
+| Phone tab bar | Optional, phones only. Carries up to four primary destinations and "More", which opens the sidebar sheet. Fixed to the bottom with the safe-area inset. From the Bookings Studio.                                                                                                          |
 
 ## Navigation (`AdminNavGroup[]`)
 
@@ -69,16 +69,16 @@ blocks. It never redefines the shell. Decision: ADR-0068.
 
 ## Page blocks
 
-| Block | Use |
-| --- | --- |
-| `PageHeader` | One `h1`, a one-line description, and actions on the right (they wrap under the title on phones). |
-| `PageSection` | A titled card section with an optional description and actions. Its empty state is built in. |
-| `StatTile` | An icon chip, a large value, a label and a written status or change. Never colour alone. |
-| `EmptyState` | An icon, one sentence on what is missing, and the next step as a link or button. |
-| `DataTable` | TanStack Table: sortable columns, a search box, pagination, row actions and a phone-friendly card view under `sm`. Loading and empty states are built in. |
+| Block           | Use                                                                                                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PageHeader`    | One `h1`, a one-line description, and actions on the right (they wrap under the title on phones).                                                         |
+| `PageSection`   | A titled card section with an optional description and actions. Its empty state is built in.                                                              |
+| `StatTile`      | An icon chip, a large value, a label and a written status or change. Never colour alone.                                                                  |
+| `EmptyState`    | An icon, one sentence on what is missing, and the next step as a link or button.                                                                          |
+| `DataTable`     | TanStack Table: sortable columns, a search box, pagination, row actions and a phone-friendly card view under `sm`. Loading and empty states are built in. |
 | `ConfirmAction` | Recorded or destructive actions sit behind a dialog that says what will change, with an optional reason field. The result comes back as a written notice. |
-| `FormSection` | Label, description and field in a grid. Errors sit next to the field. |
-| `SaveButton` | Shows its pending state ("Saving…") and never double-submits. |
+| `FormSection`   | Label, description and field in a grid. Errors sit next to the field.                                                                                     |
+| `SaveButton`    | Shows its pending state ("Saving…") and never double-submits.                                                                                             |
 
 ## Preferences
 

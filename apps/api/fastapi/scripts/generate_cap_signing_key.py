@@ -1,6 +1,6 @@
 """Dev-only: make a self-signed CAP signing key and certificate (ADR-0089, #914).
 
-    uv run python scripts/generate_cap_signing_key.py --out /tmp/cap-signing-dev
+    uv run python scripts/generate_cap_signing_key.py --out ~/cap-signing-dev
 
 Writes ``cap-signing.key`` (mode 0600) and ``cap-signing.crt`` into ``--out``, which
 must be outside the repository, and prints the certificate's SHA-256 fingerprint.
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import os
 import sys
 from pathlib import Path
 
@@ -74,6 +75,14 @@ def fingerprint(cert_pem: bytes) -> str:
     return cert.fingerprint(hashes.SHA256()).hex(":").upper()
 
 
+def _write_new(path: Path, data: bytes, mode: int) -> None:
+    """Create ``path`` exclusively (never follows a symlink) and write ``data``."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+    fd = os.open(path, flags, mode)
+    with os.fdopen(fd, "wb") as handle:
+        handle.write(data)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Make a dev CAP signing key pair.")
     parser.add_argument(
@@ -91,15 +100,27 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     key_path = out / "cap-signing.key"
     cert_path = out / "cap-signing.crt"
-    if key_path.exists() or cert_path.exists():
-        print("Refusing: key or certificate already exists there.", file=sys.stderr)
-        return 2
+    if out.exists():
+        info = out.stat()
+        if not out.is_dir() or info.st_uid != os.getuid() or info.st_mode & 0o022:
+            print(
+                "Refusing: the folder is not yours or is group/world-writable.",
+                file=sys.stderr,
+            )
+            return 2
+    else:
+        out.mkdir(mode=0o700, parents=True)
 
     key_pem, cert_pem = make_key_pair(args.cn, args.days)
-    out.mkdir(parents=True, exist_ok=True)
-    key_path.touch(mode=0o600)
-    key_path.write_bytes(key_pem)
-    cert_path.write_bytes(cert_pem)
+    try:
+        _write_new(key_path, key_pem, 0o600)
+        _write_new(cert_path, cert_pem, 0o644)
+    except FileExistsError:
+        print("Refusing: key or certificate already exists there.", file=sys.stderr)
+        return 2
+    except OSError:
+        print("Refusing: could not create the files safely.", file=sys.stderr)
+        return 2
     print(f"Wrote {key_path} (0600) and {cert_path}")
     print(f"SHA-256 fingerprint: {fingerprint(cert_pem)}")
     return 0

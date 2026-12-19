@@ -48,3 +48,33 @@ def test_refuses_to_overwrite(tmp_path: Path) -> None:
 
 def test_refuses_output_inside_the_repository() -> None:
     assert gen.main(["--out", str(gen.REPO_ROOT / "cap-key-test")]) == 2
+
+
+def test_refuses_a_dangling_symlink_at_the_key_path(tmp_path: Path) -> None:
+    out = tmp_path / "keys"
+    out.mkdir(mode=0o700)
+    target = tmp_path / "elsewhere"
+    (out / "cap-signing.key").symlink_to(target)
+    assert gen.main(["--out", str(out)]) == 2
+    assert not target.exists()
+
+
+def test_refuses_an_existing_key_file(tmp_path: Path) -> None:
+    out = tmp_path / "keys"
+    out.mkdir(mode=0o700)
+    (out / "cap-signing.key").write_text("keep")
+    assert gen.main(["--out", str(out)]) == 2
+    assert (out / "cap-signing.key").read_text() == "keep"
+
+
+def test_refuses_a_group_writable_folder(tmp_path: Path) -> None:
+    out = tmp_path / "keys"
+    out.mkdir()
+    out.chmod(0o770)
+    assert gen.main(["--out", str(out)]) == 2
+
+
+def test_new_folder_is_private(tmp_path: Path) -> None:
+    out = tmp_path / "keys"
+    assert gen.main(["--out", str(out)]) == 0
+    assert out.stat().st_mode & 0o777 == 0o700

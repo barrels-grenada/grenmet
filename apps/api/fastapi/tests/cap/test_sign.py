@@ -230,3 +230,36 @@ def test_unsigned_publish_logs_a_warning(
     with caplog.at_level("WARNING", logger="src.cap.sign"):
         assert sign.sign_and_verify(_XML) == _XML
     assert "publishing unsigned" in caplog.text
+
+
+def test_signature_uses_exclusive_canonicalisation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from lxml import etree
+
+    cert_pem, key_pem = _self_signed()
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_CERT", cert_pem)
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_KEY", key_pem)
+
+    root = etree.fromstring(sign.sign_xml(_XML).encode())
+    ns = {"ds": "http://www.w3.org/2000/09/xmldsig#"}
+    algorithms = root.xpath(
+        "//ds:SignedInfo/ds:CanonicalizationMethod/@Algorithm", namespaces=ns
+    )
+    assert algorithms == ["http://www.w3.org/2001/10/xml-exc-c14n#"]
+
+
+def test_signed_alert_verifies_inside_an_outer_element_with_extra_namespace(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cert_pem, key_pem = _self_signed()
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_CERT", cert_pem)
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_KEY", key_pem)
+
+    signed = sign.sign_xml(_XML).replace('<?xml version="1.0"?>', "")
+    wrapped = f'<wrapper xmlns:x="urn:example:extra">{signed}</wrapper>'
+    from lxml import etree
+    from signxml import XMLVerifier  # type: ignore[attr-defined]
+
+    inner = etree.fromstring(wrapped.encode())[0]
+    XMLVerifier().verify(inner, x509_cert=cert_pem)

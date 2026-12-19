@@ -9,7 +9,7 @@ This file holds the rules in short form. How each part works (public flow, host 
 - `/` is public (businesses that opted in); `/[slug]` is the public booking page for one business (the name comes from the API, never typed here); `/studio` is staff only, behind a Barrels sign-in.
 - Backend logic stays in FastAPI (`/bookings/public/*`, `/bookings/org/*`). Route handlers only validate, proxy or render. Never add database access or booking rules here.
 - Server Components by default; Client Components only for interaction; React Query only for client mutations and polling. Types and clients come from `@barrelsgd/api-client`.
-- Reserved paths `studio`, `signin`, `auth`, `api` (and `signup` under studio) win over `/[slug]`.
+- Reserved paths `studio`, `signin`, `auth` and `api` win over `/[slug]`. `signup` is reserved only under `/studio` and does not win over `/[slug]`.
 
 ## Invariants
 
@@ -23,7 +23,7 @@ This file holds the rules in short form. How each part works (public flow, host 
 - **Auth (ADR-0016/0017):** Registry key `bookings`; sign-in only completes where the API has both `BOOKINGS_APP_URL` and `BOOKINGS_SSO_CLIENT_SECRET` set. The sign-in links go straight to `/auth/start?returnTo=<safe path>`; the proxy sends a signed-out `/studio` visit to `/signin`, which redirects on to `/auth/start` with the same `returnTo` (default `/`, never `/studio` unasked). Do not point the proxy straight at `/auth/start`. `/auth/callback` redeems the code with `BOOKINGS_SSO_CLIENT_SECRET`; without it the callback returns 503. `POST /auth/logout` ends this app's session only and answers 303 to this app's own public home `/` (owner decision, 15 Dec 2026), never auth's `/signed-out`. Session cookie `bookings_session`, host-only. `src/proxy.ts` checks only that the cookie exists for `/studio`; `src/lib/session.ts` (`requireSession`) exchanges it on the server for an app-scoped access token (`app = "bookings"`).
 - Bookings has no sign-in form of its own (the studio's step-up "Confirm it's you" form is separate, #3618).
 - Studio calls to FastAPI: send that token as the bearer plus `X-Barrels-Organisation: <organisation id>`. Membership, role and entitlement are decided by FastAPI each call; this app never decides access. The organisation id always comes from the person's own list, never the URL. A 403 shows plain wording, not a retry.
-- Reserved paths: `studio`, `signin`, `auth` and `api` are app routes and win over `/[slug]`, so a business with one of those slugs would be unreachable.
+- Reserved paths: `studio`, `signin`, `auth` and `api` are app routes and win over `/[slug]`, so a business with one of those slugs would be unreachable. `signup` under `/studio` is a reserved name too, so no organisation slug shadows it. The API currently rejects only `bookings` (`RESERVED_SLUGS` in `src/bookings/schemas.py`); extending it is pending.
 - Never read `process.env` outside `src/env.ts` (plus the Sentry and `next.config` exceptions).
 - Studio: the shell is the shared admin kit (`@barrelsgd/admin-kit`, ADR-0068). The studio is light only. The public pages carry the shared Barrels header (`SharedHeader`, ADR-0087); the studio never does.
 - `customers`: The search `q` is personal data: keep it out of return addresses and reports (`redactRequestAndQuery`), and forward `visitorHeaders` for the API rate limit.

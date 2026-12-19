@@ -9,6 +9,7 @@ from uuid import UUID
 
 from pydantic import TypeAdapter
 
+from src.climate_labels import CLIMATE_SECTORS, LEGACY_CLIMATE_FIELDS
 from src.models import BaseModel
 from src.sectors import unknown_sectors
 from src.utils.timezones import GRENADA as GRENADA
@@ -39,16 +40,6 @@ DAILY_ISSUE_HOURS = {**ISSUE_HOURS, "marine-forecast": MARINE_ISSUE_HOUR}
 # issue time, so a future issue time may be published.
 SCHEDULED_KINDS = {*ISSUE_HOURS, "marine-forecast"}
 LEGACY_MARINE_FIELDS = ("smallCraft", "smallCraftNotes")
-# Fields of the first climate sheet (before the owner's bulletin examples).
-# Older revisions keep them: writes drop them, the PDF prints them under
-# "Earlier format". One source for both.
-LEGACY_CLIMATE_FIELDS = (
-    ("summary", "Summary of the month"),
-    ("rainfallComment", "Rainfall"),
-    ("temperatureComment", "Temperature"),
-    ("notableEvents", "Notable events"),
-    ("outlook", "Outlook for the coming months"),
-)
 MARINE_FORECAST_AREA = "Waters of Grenada, Carriacou and Petite Martinique"
 MARINE_FORECAST_VALIDITY = "05:00 today to 05:00 tomorrow"
 CLIMATE_ISSUE_DAY = 15
@@ -446,17 +437,6 @@ CLIMATE_RANGES = (
     ("verifyWetSpellRange", "7-day wet spell, normal range"),
     ("verifyTmaxRange", "Tmax, normal range"),
     ("verifyTminRange", "Tmin, normal range"),
-)
-# The implications table's sector rows, in print order (key, row label).
-CLIMATE_SECTORS = (
-    ("impactAgriculture", "Agriculture"),
-    ("impactWater", "Water"),
-    ("impactHealth", "Health"),
-    ("impactTourism", "Tourism"),
-    ("impactDrm", "Disaster Risk Management"),
-    ("impactEnergy", "Energy"),
-    ("impactFisheries", "Fisheries"),
-    ("impactInfrastructure", "Infrastructure"),
 )
 CLIMATE_SECTOR_KEYS = tuple(key for key, _label in CLIMATE_SECTORS)
 

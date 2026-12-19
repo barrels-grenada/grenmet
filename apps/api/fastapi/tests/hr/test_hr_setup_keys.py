@@ -7,6 +7,7 @@ A superuser keeps every one; no default role holds any of them.
 """
 
 import uuid
+from datetime import date
 
 import httpx
 import pytest
@@ -118,6 +119,12 @@ async def _body(db: AsyncSession, template_id: uuid.UUID) -> dict[str, object]:
             }
         ],
     }
+
+
+def _first_step(body: dict[str, object]) -> dict[str, object]:
+    steps = body["steps"]
+    assert isinstance(steps, list)
+    return dict(steps[0])
 
 
 LIST = "/api/v1/hr/setup/workflows"
@@ -315,3 +322,146 @@ async def test_holder_without_two_step_cannot_rename(
         json={"name": "No"},
     )
     assert response.status_code == 403
+
+
+# --- strict organisation limit, assignees, MFA on history (review of #4485) ---
+
+
+async def _also_in_other_organisation(db: AsyncSession, user: User) -> None:
+    """Weak ties to OTHER that must not count: a self-scope staff role and a training row."""
+    await _organisation(db, OTHER)
+    role, _ = await make_role_with_permission(db, "roster.view")
+    await assign_role(
+        db, user=user, role=role, scope=RoleAssignmentScope.SELF, organisation_id=OTHER
+    )
+    from src.hr.training.models import TrainingRecord
+
+    department = await make_department(db, f"dept_{OTHER}", organisation_id=OTHER)
+    db.add(
+        TrainingRecord(
+            user_id=user.id,
+            organisation_id=OTHER,
+            department_id=department.id,
+            course_name="Fire safety",
+            provider="Provider",
+            completed_on=date(2026, 1, 1),
+            result="completed",
+            created_by=user.id,
+        )
+    )
+    await db.commit()
+
+
+async def test_weak_ties_to_another_organisation_do_not_widen_workflows(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    own = await _template(db_async, OWN)
+    other = await _template(db_async, OTHER)
+    user = await _holder(db_async, READ, MANAGE)
+    await _also_in_other_organisation(db_async, user)
+    headers = await headers_for(db_async, user, mfa=True)
+    listed = await async_client.get(LIST, headers=headers)
+    ids = {item["template"]["id"] for item in listed.json()}
+    assert str(own) in ids
+    assert str(other) not in ids
+    saved = await async_client.put(
+        f"{LIST}/{other}", headers=headers, json=await _body(db_async, other)
+    )
+    assert saved.status_code == 403, saved.text
+
+
+async def test_department_scoped_key_holder_gets_no_workflows(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    template_id = await _template(db_async, OWN)
+    user = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, READ, MANAGE)
+    await assign_role(
+        db_async,
+        user=user,
+        role=role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=f"dept_{OWN}",
+        organisation_id=OWN,
+    )
+    headers = await headers_for(db_async, user, mfa=True)
+    listed = await async_client.get(LIST, headers=headers)
+    assert listed.status_code == 403 or listed.json() == []
+    saved = await async_client.put(
+        f"{LIST}/{template_id}",
+        headers=headers,
+        json=await _body(db_async, template_id),
+    )
+    assert saved.status_code == 403
+
+
+async def test_a_named_approver_must_belong_to_the_organisation(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    template_id = await _template(db_async, OWN)
+    user = await _holder(db_async, MANAGE)
+    outsider = await make_user(db_async)
+    body = await _body(db_async, template_id)
+    body["steps"] = [
+        {
+            **_first_step(body),
+            "required_role_id": None,
+            "required_user_id": str(outsider.id),
+        }
+    ]
+    response = await async_client.put(
+        f"{LIST}/{template_id}",
+        headers=await headers_for(db_async, user, mfa=True),
+        json=body,
+    )
+    assert response.status_code == 400, response.text
+
+
+async def test_a_named_approver_in_the_organisation_is_accepted(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    template_id = await _template(db_async, OWN)
+    user = await _holder(db_async, MANAGE)
+    insider = await _holder(db_async, "roster.view")
+    body = await _body(db_async, template_id)
+    body["steps"] = [
+        {
+            **_first_step(body),
+            "required_role_id": None,
+            "required_user_id": str(insider.id),
+        }
+    ]
+    response = await async_client.put(
+        f"{LIST}/{template_id}",
+        headers=await headers_for(db_async, user, mfa=True),
+        json=body,
+    )
+    assert response.status_code == 200, response.text
+
+
+async def test_rename_and_history_are_limited_to_the_holders_organisations(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    await _organisation(db_async, OTHER)
+    user = await _holder(db_async, UPDATE)
+    await _also_in_other_organisation(db_async, user)
+    headers = await headers_for(db_async, user, mfa=True)
+    renamed = await async_client.patch(
+        f"/api/v1/hr/organisations/{OTHER}", headers=headers, json={"name": "No"}
+    )
+    assert renamed.status_code == 403, renamed.text
+    history = await async_client.get(
+        f"/api/v1/audit/organisation/{OTHER}", headers=headers
+    )
+    assert history.status_code == 403, history.text
+
+
+async def test_history_needs_a_two_step_session_for_a_holder(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    await _organisation(db_async, OWN)
+    user = await _holder(db_async, UPDATE)
+    response = await async_client.get(
+        f"/api/v1/audit/organisation/{OWN}", headers=await headers_for(db_async, user)
+    )
+    assert response.status_code == 403, response.text

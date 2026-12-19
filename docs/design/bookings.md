@@ -349,7 +349,7 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
     "will tell you how to pay this deposit directly" when there are none; the manage
     page shows the amount to pay the business and no payment summary. If the payment cannot start, the request
     stays pending: "The payment could not be started ... Press Confirm again; if it
-    keeps failing, cancel the request." 
+    keeps failing, cancel the request."
   - Customer, before acceptance: service row "Deposit EC$50, paid after your
     request is accepted"; form "Nothing to pay now. This is a request: if
     <business> accepts it, we will email you to pay a deposit of EC$50 (the rest
@@ -392,19 +392,19 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   - "Services to start with": the starter lists for that kind, each listing its
     services with length and EC$ price, plus "Start with no services". The first
     list is chosen when the kind changes; "Blank" is never offered.
-  The memorable element is "Your booking page", a preview of the public page.
-  It shows the typed name in the business-name style, then the kind and town,
-  then the chosen services as 56 px rows ("45 min with <owner>", price on the
-  right), and "Booking by Barrels". A "Not open yet" note sits beside its
-  heading. The submit card holds Turnstile, then a `role="alert"` refusal that
-  takes focus, then "Create my business" ("Creating your business…" while
-  pending), then the trial line. Success opens the new agenda, where "Complete
-  your setup" takes over.
-  An empty `/studio` reads "Start taking bookings online" with the same button
-  while sign-up is on. While it is off it reads "You are not part of a business
-  yet" with "Want online bookings for your business?" (Barrels support's
-  address as a link and as text). Both states end with a "Joining a business
-  that is already here?" card.
+    The memorable element is "Your booking page", a preview of the public page.
+    It shows the typed name in the business-name style, then the kind and town,
+    then the chosen services as 56 px rows ("45 min with <owner>", price on the
+    right), and "Booking by Barrels". A "Not open yet" note sits beside its
+    heading. The submit card holds Turnstile, then a `role="alert"` refusal that
+    takes focus, then "Create my business" ("Creating your business…" while
+    pending), then the trial line. Success opens the new agenda, where "Complete
+    your setup" takes over.
+    An empty `/studio` reads "Start taking bookings online" with the same button
+    while sign-up is on. While it is off it reads "You are not part of a business
+    yet" with "Want online bookings for your business?" (Barrels support's
+    address as a link and as text). Both states end with a "Joining a business
+    that is already here?" card.
 - **Client notes** (#2054). A card titled "Client notes" on the Studio booking
   page, directly under the status notices and above the actions, so an allergy
   is read before the appointment. One plain line says "Only your team sees

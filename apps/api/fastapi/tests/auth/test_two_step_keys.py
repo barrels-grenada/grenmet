@@ -28,6 +28,7 @@ TWO_STEP_KEYS = {
     "cap.alert.expire",
     "cap.alert.publish_emergency",
     "cap.library.manage",
+    "cap.library.approve",
     "app.barrels-admin.access",
     "user.date_of_birth.read",  # privileged for #3425 (ADR-0085 s8)
     "user.date_of_birth.override",
@@ -101,6 +102,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "cap.alert.expire": "elevated",
         "cap.alert.publish_emergency": "elevated",
         "cap.library.manage": "elevated",
+        "cap.library.approve": "elevated",
         "janitorial.scope.manage": "elevated",
         "janitorial.visit_photos.open": "elevated",
         "user.date_of_birth.read": "privileged",

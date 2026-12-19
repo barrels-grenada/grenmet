@@ -47,17 +47,17 @@ export type ApprovalCheck =
  */
 export function approvalCheck(
   profile: CapProfilePublic,
-  permissions: Pick<DeskPermissions, "approve" | "libraryManage">,
+  permissions: Pick<DeskPermissions, "libraryApprove">,
   userId: string
 ): ApprovalCheck {
   if (profile.state !== "DRAFT") {
     return { allowed: false, reason: "This version is already approved." };
   }
-  if (!(permissions.libraryManage && permissions.approve)) {
+  if (!permissions.libraryApprove) {
     return {
       allowed: false,
       reason:
-        "You need both library and approval access to approve a hazard profile.",
+        "You need hazard library approval access to approve a hazard profile.",
     };
   }
   if (profile.created_by === userId) {

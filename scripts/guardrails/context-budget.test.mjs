@@ -96,15 +96,9 @@ const NESTED_AGENTS_CEILINGS = new Map([
   ["apps/api/fastapi/src/auth/AGENTS.md", 24_502],
   ["apps/web/hr/AGENTS.md", 21_770],
   ["apps/web/events/AGENTS.md", 18_170],
-  ["apps/api/fastapi/src/billing/AGENTS.md", 17_251],
-  ["apps/api/fastapi/src/worker/AGENTS.md", 15_860],
   ["apps/web/auth/AGENTS.md", 15_138],
-  ["apps/api/fastapi/src/subscriptions/AGENTS.md", 14_581],
-  ["apps/api/fastapi/src/rewards/AGENTS.md", 14_709],
   ["apps/web/cms/AGENTS.md", 13_705],
   ["apps/web/admin/AGENTS.md", 13_129],
-  ["apps/api/fastapi/src/events/AGENTS.md", 12_252],
-  ["apps/api/fastapi/src/janitorial/AGENTS.md", 12_238],
 ]);
 
 function nestedAgentsFiles() {

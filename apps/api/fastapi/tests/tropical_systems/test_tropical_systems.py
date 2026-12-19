@@ -13,20 +13,18 @@ from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.utils import create_access_token
 from src.baseline import product_access
+from src.exceptions import ProductValidationError
 from src.nhc.schemas import (
     GuidanceFact,
     GuidanceSource,
     GuidanceSystem,
     ProductGuidance,
 )
-from src.wxproducts import service, tropical_systems, validation
-from src.wxproducts.exceptions import ProductValidationError
-from src.wxproducts.models import TropicalSystemChange, TropicalSystemEntry
-from src.wxproducts.schemas import (
-    TropicalSystemCreate,
-    TropicalSystemUpdate,
-    values_as_dict,
-)
+from src.tropical_systems import service as tropical_systems
+from src.tropical_systems.schemas import TropicalSystemCreate, TropicalSystemUpdate
+from src.weather_models import TropicalSystemChange, TropicalSystemEntry
+from src.wxproducts import service, validation
+from src.wxproducts.schemas import values_as_dict
 from tests.factories import make_role_with_permission, make_user
 from tests.utils.lock_waits import wait_until_blocked
 from tests.wxproducts.test_authoring import actor as actor
@@ -201,6 +199,9 @@ async def test_labels_follow_the_season_sequence(weather_sessions, actor):
         assert (await tropical_systems.get_system(session, second)).sequence == 2
 
 
+# Bylines are looked up in the application database, which no earlier test in
+# this directory has created yet.
+@pytest.mark.usefixtures("test_database")
 async def test_live_entries_publish_withdraw_and_rebuild(weather_sessions, actor):
     tracked = await track(weather_sessions, actor)
     draft = outlook(system(tracked), action="draft")
@@ -435,7 +436,7 @@ def test_systems_manage_is_a_registered_key_granted_to_gms_leads():
 
 
 def test_each_action_needs_its_own_key():
-    from src.wxproducts.tropical_systems import required_system_keys
+    from src.tropical_systems.service import required_system_keys
 
     manage = "wxproducts.systems.manage"
     merge = "wxproducts.systems.merge"

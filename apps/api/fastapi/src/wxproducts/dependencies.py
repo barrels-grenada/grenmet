@@ -36,7 +36,6 @@ PRODUCT_ACTION_KEYS = {
     "publish": "wxproducts.products.publish",
     "withdraw": "wxproducts.products.withdraw",
 }
-SYSTEM_CREATE_KEY = "wxproducts.systems.create"
 
 
 @dataclass

@@ -80,6 +80,7 @@ from src.stores.register import DOMAIN as STORES
 from src.subscriptions.register import DOMAIN as SUBSCRIPTIONS
 from src.ticketing.register import DOMAIN as TICKETING
 from src.transport.register import DOMAIN as TRANSPORT
+from src.tropical_systems.register import DOMAIN as TROPICAL_SYSTEMS
 from src.webhooks.register import DOMAIN as WEBHOOKS
 from src.webhooks_out.register import DOMAIN as WEBHOOKS_OUT
 from src.wxproducts.register import DOMAIN as WXPRODUCTS
@@ -101,6 +102,7 @@ DOMAINS: tuple[Domain, ...] = (
     AVIATIONMET,
     AVIATION_REPORTS,
     CLIMATE_BULLETINS,
+    TROPICAL_SYSTEMS,
     FORECAST_VERIFICATION,
     OPSPICTURE,
     APPROVALS,
@@ -212,6 +214,8 @@ MOUNT_ORDER: tuple[str, ...] = (
     "wxproducts.wxproducts",
     "aviation_reports.validation",
     "wxproducts.wxproducts_tail",
+    "tropical_systems.tropical_systems",
+    "wxproducts.wxproducts_end",
     "eregister.eregister",
     "wxwatch.wxwatch",
     "wxwatch.public",

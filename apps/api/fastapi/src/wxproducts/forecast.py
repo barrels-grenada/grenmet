@@ -5,6 +5,8 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.product_values import local_time
+
 from . import presentation, service
 from .schemas import (
     ForecastCondition,
@@ -15,7 +17,7 @@ from .schemas import (
     PublishedProduct,
     values_as_dict,
 )
-from .validation import GRENADA, ISSUE_HOURS, local_time, number
+from .validation import GRENADA, ISSUE_HOURS, number
 
 
 def source(product: PublishedProduct) -> ForecastSource:

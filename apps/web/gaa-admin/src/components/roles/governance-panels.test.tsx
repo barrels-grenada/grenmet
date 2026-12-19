@@ -263,4 +263,28 @@ describe("Governance panels", () => {
       })
     );
   });
+  it("groups the permission list by domain and shows every key once", async () => {
+    const data = [
+      { key: "cap.alert.publish", description: "Publish" },
+      { key: "cap.alert.cancel", description: "Cancel" },
+      { key: "aviationmet.warnings.cancel", description: "Cancel warning" },
+      { key: "workflow.instance.view", description: "View" },
+    ];
+    server.use(
+      http.get(`${base}/api/v1/auth/permissions`, () =>
+        HttpResponse.json({ data, count: data.length })
+      )
+    );
+    show(<PermissionSetsPanel />);
+    await screen.findByText("management · 1 permissions");
+    expect(screen.getByText("CAP warnings · 0 of 2")).toBeInTheDocument();
+    expect(
+      screen.getByText("Aviation meteorology · 0 of 1")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Workflow · 0 of 1")).toBeInTheDocument();
+    for (const { key } of data) {
+      expect(screen.getAllByText(key, { exact: false })).toHaveLength(1);
+    }
+    expect(screen.getAllByRole("checkbox")).toHaveLength(data.length);
+  });
 });

@@ -56,7 +56,7 @@ export function authCreateOnboardingAccountMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/auth/onboarding/accounts`
- * @description Superuser creates an account without choosing or sharing its password. Does not grant app roles.
+ * @description Holder of `user.onboarding_accounts.create` (a superuser holds it) creates an account without choosing or sharing its password. Does not grant app roles.
  * @summary Create an account for activation
  */
 export function useAuthCreateOnboardingAccount<TContext>(

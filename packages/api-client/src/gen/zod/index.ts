@@ -152,7 +152,21 @@ export { appPhoneCodeStartPropertiesChannelEnumSchema } from "./appPhoneCodeStar
 export { appPhoneCodeStartSchema } from "./appPhoneCodeStartSchema.js";
 export { appPhoneCodeVerifySchema } from "./appPhoneCodeVerifySchema.js";
 export { appPublicSchema } from "./appPublicSchema.js";
+export { approvalKindSchema } from "./approvalKindSchema.js";
 export { approvalLineSchema } from "./approvalLineSchema.js";
+export {
+  approvalsListPendingErrorSchema,
+  approvalsListPendingHeadersSchema,
+  approvalsListPendingHeaderXBarrelsOrganisationSchema,
+  approvalsListPendingQueryLimitSchema,
+  approvalsListPendingQuerySchema,
+  approvalsListPendingResponseSchema,
+  approvalsListPendingStatus200Schema,
+  approvalsListPendingStatus400Schema,
+  approvalsListPendingStatus401Schema,
+  approvalsListPendingStatus403Schema,
+  approvalsListPendingStatus422Schema,
+} from "./approvalsListPendingSchema.js";
 export { appShelfPublicSchema } from "./appShelfPublicSchema.js";
 export { appSubscriptionChannelSchema } from "./appSubscriptionChannelSchema.js";
 export { appSubscriptionCheckoutCreateSchema } from "./appSubscriptionCheckoutCreateSchema.js";
@@ -12441,6 +12455,8 @@ export { payrollExportSettingsUpdateSchema } from "./payrollExportSettingsUpdate
 export { paySummaryPublicSchema } from "./paySummaryPublicSchema.js";
 export { payslipPublicSchema } from "./payslipPublicSchema.js";
 export { payslipsPublicSchema } from "./payslipsPublicSchema.js";
+export { pendingApprovalListSchema } from "./pendingApprovalListSchema.js";
+export { pendingApprovalPublicSchema } from "./pendingApprovalPublicSchema.js";
 export { peopleReportPublicSchema } from "./peopleReportPublicSchema.js";
 export { permissionCreateSchema } from "./permissionCreateSchema.js";
 export { permissionPublicSchema } from "./permissionPublicSchema.js";

@@ -6,3 +6,4 @@
 /* Tailwind v4 only auto-scans this app's own source; scan the shared package
    so the reused primitives' utilities are generated (docs/design-system.md). */
 @source "../../node_modules/@barrelsgd/ui/src";
+@source "../../node_modules/@barrelsgd/admin-kit/src";

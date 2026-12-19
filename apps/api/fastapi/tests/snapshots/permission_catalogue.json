@@ -960,6 +960,14 @@
       "audit_reads": false,
       "description": "Register, change and disable CAP webhooks"
     },
+    "cms.access.assign": {
+      "binding": "global",
+      "entitlement": "cms",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Choose an account's content (CMS) access: writer, publisher or none (needs two-step sign-in and a fresh step-up)"
+    },
     "cms.article.create": {
       "binding": "global",
       "entitlement": "cms",
@@ -2856,6 +2864,14 @@
       "audit_reads": false,
       "description": "Deactivate an account; still superuser-only until an organisation route uses it"
     },
+    "user.activation.revoke": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Revoke an account's outstanding activation links (needs two-step sign-in)"
+    },
     "user.date_of_birth.override": {
       "binding": "global",
       "entitlement": "user",
@@ -2879,6 +2895,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Manage staff profiles in scope and delegate bounded ordinary roles; global account security requires a superuser"
+    },
+    "user.onboarding.read": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See whether an account is activated and what blocks its staff and content access (needs two-step sign-in)"
+    },
+    "user.onboarding_accounts.create": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create an account for a person to activate, without choosing their password (needs two-step sign-in)"
     },
     "user.read.all": {
       "binding": "global",
@@ -2919,6 +2951,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)"
+    },
+    "user.verification.resend": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Send an account its verification email again (audited with a reason; needs two-step sign-in)"
     },
     "webhooks.admin.disable": {
       "binding": "global",

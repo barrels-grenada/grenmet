@@ -25,10 +25,11 @@ This file holds the rules in short form. The route-by-route map (every page, its
 - Clock in or out posts with a server-made idempotency key so a double submit cannot toggle arrival into departure.
 - Unexpected errors throw to `error.tsx` and `global-error.tsx`. A caught failure that shows a fallback calls `reportError` from `src/lib/report-error.ts`. A failed read says "could not load" and calls `reportError(error, "hr-organisations")`.
 - No personal data in Sentry: pages never pass names or emails to it. Staff record edits: no personal data is logged or reported (`hr-staff-status-change`, `hr-staff-move`). Anything else unexpected is an alert reported by id only.
+- Every `[orgSlug]/…` page draws inside `AdminShell` from `@barrelsgd/admin-kit` (ADR-0068; `src/app/[orgSlug]/layout.tsx`, `src/components/hr-shell.tsx`), light only. The shell shows only for an organisation in the person's own list; any other slug or no session gets a plain `main`. Pages never render their own `<main>`. Links come from `src/lib/hr-navigation.tsx`, filtered by the person's permission keys; hiding a link is cosmetic, the page and API check again. Detail: `docs/web/hr-reference.md`.
 - Styling uses shadcn semantic tokens and `@barrelsgd/ui` primitives only, with the navy primary button (`docs/design/gaa-admin.md`, `docs/design/account.md`).
 - Env is read only through `src/env.ts`. No `process.env` in app code.
 - Top-level folders must stay in the reserved-names list (`docs/ports.md`, `apps/api/fastapi/src/utils/reserved_names.py`). `tests/test_reserved_names.py` checks this for `hr`. Organisation slugs are dynamic, so they never become folders here.
-- Theme (#2506 audit): Light only for now: no theme provider and no dark palette. Adding dark is a design task, not part of #2506.
+- Theme: light only. The `[orgSlug]` layout pins `HR_DEFAULTS` (`src/lib/hr-theme-defaults.ts`) in the boot script and preferences provider; pages outside it have no theme provider.
 
 ## Read before you change
 

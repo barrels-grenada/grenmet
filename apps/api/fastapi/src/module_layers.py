@@ -33,6 +33,7 @@ KERNEL_PACKAGES: frozenset[str] = frozenset({"utils"})
 PLATFORM_MODULES: frozenset[str] = frozenset(
     {
         "analytics",
+        "approvals",
         "audit",
         "auth",
         "baseline",

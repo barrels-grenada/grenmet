@@ -12,7 +12,7 @@ import { ProfileApproval } from "./profile-approval";
 
 const AUTHOR = "aaaaaaaa-0000-4000-8000-000000000001";
 const REVIEWER = "bbbbbbbb-0000-4000-8000-000000000002";
-const ALL = { approve: true, libraryManage: true };
+const ALL = { libraryApprove: true };
 const APPROVE_BUTTON = /Approve version/u;
 const CONFIRM_TEXT = /Your name is recorded as the approver/u;
 const AUTHOR_NOTE =
@@ -43,14 +43,14 @@ describe("ProfileApproval", () => {
   it("explains plainly why a non-reviewer cannot approve", () => {
     render(
       <ProfileApproval
-        permissions={{ approve: false, libraryManage: true }}
+        permissions={{ libraryApprove: false }}
         profile={draft()}
         userId={REVIEWER}
       />
     );
     expect(
       screen.getByText(
-        "You need both library and approval access to approve a hazard profile."
+        "You need hazard library approval access to approve a hazard profile."
       )
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: APPROVE_BUTTON })).toBeNull();

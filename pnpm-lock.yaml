@@ -1739,6 +1739,9 @@ importers:
 
   apps/web/gaa-admin:
     dependencies:
+      '@barrelsgd/admin-kit':
+        specifier: workspace:*
+        version: link:../../../packages/admin-kit
       '@barrelsgd/api-client':
         specifier: workspace:*
         version: link:../../../packages/api-client

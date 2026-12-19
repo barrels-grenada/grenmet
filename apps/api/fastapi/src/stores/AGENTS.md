@@ -41,4 +41,4 @@ Reservation of stock at approval (approval does not hold stock; availability is 
 
 ## Related
 
-`docs/playbooks/full-stack-feature.md`; ADR-0008 (approval pattern — this domain uses a single-step department approval, not the HR workflow engine); `apps/web/gaa-admin/AGENTS.md` (`/salesbus` routes).
+`docs/playbooks/full-stack-feature.md`; ADR-0008 (approval pattern — this domain uses a single-step department approval, not the HR workflow engine); `docs/web/gaa-admin-reference.md` (`/salesbus` routes).

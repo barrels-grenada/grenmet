@@ -18,8 +18,8 @@ from src.cap.escalation import (
     OVERRIDE_REASON,
     SUGGESTED_COLOUR,
 )
-from src.cap.profile_schemas import CapProfileDefinition, CapProfileSave
 from src.exceptions import AuthorizationError, NotFoundError
+from src.hazard_library.schemas import CapProfileDefinition, CapProfileSave
 from src.utils import risk_matrix as ibf
 from src.wxproducts import service
 from tests.cap.test_profiles import definition

@@ -305,6 +305,7 @@ export { capGetAudit } from "./capGetAudit.js";
 export { capGetCapSettings } from "./capGetCapSettings.js";
 export { capGetCapXml } from "./capGetCapXml.js";
 export { capGetCatalogs } from "./capGetCatalogs.js";
+export { capGetChannelStatus } from "./capGetChannelStatus.js";
 export { capGetEscalation } from "./capGetEscalation.js";
 export { capGetEventIcons } from "./capGetEventIcons.js";
 export { capGetFeeds } from "./capGetFeeds.js";

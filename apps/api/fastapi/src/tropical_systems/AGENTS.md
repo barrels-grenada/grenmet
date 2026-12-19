@@ -11,7 +11,7 @@ Slice of the wxproducts split (#3001, parent #2873). Product module, tier `high`
 - The session is the neutral weather session in `src/alert_sources.py` (installed by wxproducts); no weather database means 503, as before.
 
 ## Boundaries
-- Imports no product module (ADR-0077), not wxproducts and not nhc. Shared pieces moved to the kernel: guidance models (`src/guidance_schemas.py`, re-exported by `nhc/schemas.py`), `ProductValidationError` (`src/exceptions.py`), `local_time` (`src/utils/timezones.py`), the weather tables.
+- Imports no product module (ADR-0077), not wxproducts and not nhc. Shared pieces moved to the kernel: guidance models (`src/guidance_schemas.py`, re-exported by `nhc/schemas.py`), `ProductValidationError` (`src/exceptions.py`), `local_time` (`src/product_values.py`), the weather tables.
 - Meets wxproducts only through `src/outlook_hooks.py`: `hooks.register()` (manifest `registrations`) installs the recorder wxproducts calls inside the transaction that saves an outlook revision (`service.record_revision`: writes the entries, refuses a bad link, speed or closed system with 422); wxproducts installs `current_outlook` (`wxproducts/outlook_source.py`) so the public tracker lists what the published outlook lists.
 - Left out of `DOMAINS`, wxproducts still starts and passes its tests: outlooks save with no tracked-system entries and the tropical routes are absent (404).
 - Mounted between `wxproducts.wxproducts_tail` and `wxproducts.wxproducts_end` in `MOUNT_ORDER` to keep the OpenAPI path order.

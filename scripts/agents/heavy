@@ -41,73 +41,145 @@ if [ -z "${HEAVY_ALLOW_PGREP_WAIT:-}" ] &&
   exit 2
 fi
 
-mkdir -p "$dir/queue"
+# The lock dir is shared and holds files other users could plant: refuse a symlink
+# or a directory we do not own, and never fall back to running without a slot.
+mkdir -p "$dir/queue" 2>/dev/null
+for d in "$dir" "$dir/queue"; do
+  if [ -L "$d" ] || [ ! -d "$d" ] || [ ! -O "$d" ]; then
+    echo "heavy: refused: $d is a symlink, missing, or not owned by you; remove it or set HEAVY_LOCK_DIR." >&2
+    exit 2
+  fi
+done
+is_num() { [[ "${1:-}" =~ ^[0-9]{1,12}$ ]]; } # every value read from a shared file is checked before any arithmetic
 avail() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }
 
+slot_held() { # 0 when a live wrapper holds slot $1: the kernel drops the lock on any death
+  local x
+  [ -e "$dir/slot-$1" ] && [ ! -L "$dir/slot-$1" ] || return 1
+  exec {x}<"$dir/slot-$1" || return 1
+  if flock -n "$x"; then
+    exec {x}<&-
+    return 1
+  fi
+  exec {x}<&-
+  return 0
+}
+
+info_field() { # $1 slot, $2 field: first line only, printable characters only
+  sed -n "s/^$2=//p" "$dir/slot-$1.info" 2>/dev/null | head -n 1 | tr -cd '[:print:]'
+}
+
 holders() { # one line per slot: who holds it, since when, if a current-version wrapper wrote it
-  local i info pid since now out=""
+  local i pid since now out=""
   now=$(date +%s)
   for i in $(seq 1 "$slots"); do
-    info="$dir/slot-$i.info"
-    pid=""
-    [ -r "$info" ] && pid=$(sed -n 's/^pid=//p' "$info" 2>/dev/null)
-    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-      since=$(sed -n 's/^since_epoch=//p' "$info" 2>/dev/null)
-      out="$out slot $i: pid $pid"
-      [ -n "$since" ] && out="$out, running $(((now - since) / 60))m"
-      out="$out, $(sed -n 's/^cmd=//p' "$info" | cut -c1-80);"
+    if slot_held "$i"; then
+      pid=$(info_field "$i" pid)
+      since=$(info_field "$i" since_epoch)
+      out="$out slot $i: held"
+      is_num "$pid" && out="$out by pid $pid"
+      is_num "$since" && out="$out, running $(((now - since) / 60))m"
+      out="$out, $(info_field "$i" cmd | cut -c1-80);"
     else
-      out="$out slot $i: holder unknown;"
+      out="$out slot $i: free;"
     fi
   done
   echo "$out"
 }
 
-longest_holder_s() { # seconds the longest-running known holder has held a slot
+longest_holder_s() { # seconds the longest-running live holder has held a slot
   local i since best=0 now
   now=$(date +%s)
   for i in $(seq 1 "$slots"); do
-    since=$(sed -n 's/^since_epoch=//p' "$dir/slot-$i.info" 2>/dev/null)
-    [ -n "$since" ] && [ $((now - since)) -gt "$best" ] && best=$((now - since))
+    slot_held "$i" || continue
+    since=$(info_field "$i" since_epoch)
+    is_num "$since" || continue
+    [ $((now - since)) -gt "$best" ] && best=$((now - since))
   done
   echo "$best"
 }
 
+# A ticket is a file in queue/ named <12-digit number>-<pid>. Its owner holds an
+# exclusive flock on it for the whole wait, so peers test liveness with flock -n
+# (lock taken = alive, lock free = dead, even after SIGKILL or PID reuse).
 ticket=""
+tfd=""
 take_ticket() { # numbered file per waiter; the counter is guarded by flock
-  local n
+  local n top t base
   exec {qfd}>>"$dir/queue.lock"
   flock "$qfd"
-  n=$(cat "$dir/queue.seq" 2>/dev/null || echo 0)
-  n=$((n + 1))
+  n=$(cat "$dir/queue.seq" 2>/dev/null | head -n 1)
+  is_num "$n" || n=0
+  for t in "$dir"/queue/*; do # never go below a ticket already queued
+    base=${t##*/}
+    top=${base%%-*}
+    is_num "$top" && [ "$((10#$top))" -gt "$n" ] && n=$((10#$top))
+  done
+  n=$((10#$n + 1))
   echo "$n" >"$dir/queue.seq"
   ticket="$dir/queue/$(printf '%012d' "$n")-$$"
-  : >"$ticket"
+  exec {tfd}>"$ticket"
+  flock -n "$tfd" # taken before the queue lock is released, so peers never see an unlocked live ticket
   exec {qfd}>&-
 }
 
-# Prints how many live tickets are ahead of ours; removes tickets of dead processes.
+drop_ticket() {
+  [ -n "$ticket" ] && rm -f "$ticket"
+  [ -n "$tfd" ] && exec {tfd}>&-
+  ticket=""
+  tfd=""
+}
+
+# Sets ahead (live tickets before ours) and waiting (all live tickets, ours included);
+# removes dead, stray and stale tickets.
 ahead=0
+waiting=0
 queue_position() {
-  local t pid
+  local t base top x mtime now seen=0
   ahead=0
+  waiting=0
+  now=$(date +%s)
+  touch "$ticket" 2>/dev/null # keeps our own ticket fresh
+  exec {qfd}>>"$dir/queue.lock"
+  flock "$qfd"
   for t in "$dir"/queue/*; do
-    [ -e "$t" ] || continue
-    [ "$t" = "$ticket" ] && return 0
-    pid=${t##*-}
-    if kill -0 "$pid" 2>/dev/null; then
-      ahead=$((ahead + 1))
-    else
-      rm -f "$t"
+    [ -e "$t" ] || [ -L "$t" ] || continue
+    base=${t##*/}
+    if [ "$t" = "$ticket" ]; then
+      seen=1
+      waiting=$((waiting + 1))
+      continue
     fi
+    if [ -L "$t" ] || [ ! -f "$t" ] || [[ ! "$base" =~ ^[0-9]{12}-[0-9]+$ ]]; then
+      rm -f "$t"
+      continue
+    fi
+    mtime=$(stat -c %Y "$t" 2>/dev/null)
+    if is_num "$mtime" && [ "$max_s" != 0 ] && is_num "$max_s" && [ $((now - mtime)) -gt "$max_s" ]; then
+      rm -f "$t" # not touched for longer than any job may run: stale
+      continue
+    fi
+    if { exec {x}<"$t"; } 2>/dev/null; then
+      if flock -n "$x"; then
+        exec {x}<&-
+        rm -f "$t" # nobody holds its lock: the waiter is dead
+        continue
+      fi
+      exec {x}<&-
+    else
+      continue
+    fi
+    waiting=$((waiting + 1))
+    [ "$seen" -eq 0 ] && ahead=$((ahead + 1))
   done
+  exec {qfd}>&-
 }
 
 child=""
 info=""
 cleanup() {
   [ -n "$info" ] && rm -f "$info"
-  [ -n "$ticket" ] && rm -f "$ticket"
+  drop_ticket
 }
 forward() { # $1 signal name, $2 exit code when no job has started yet
   if [ -n "$child" ]; then
@@ -141,20 +213,19 @@ while [ -z "$slot" ]; do
   fi
   now=$(date +%s)
   if [ $((now - last_note)) -ge "$note_s" ]; then
-    echo "heavy: waiting for a slot, $((now - started))s so far, $ahead ahead of you ($(holders))" >&2
+    echo "heavy: waiting for a slot, $((now - started))s so far, $ahead ahead of you, $waiting waiting ($(holders))" >&2
     held=$(longest_holder_s)
     if [ "$held" -ge "$long_s" ]; then
-      echo "heavy: a holder has run over $((held / 60)) minutes while $((ahead + 1)) wait; split bundled commands (tests, type-check, build) into separate heavy calls." >&2
+      echo "heavy: a holder has run over $((held / 60)) minutes while $waiting wait; split bundled commands (tests, type-check, build) into separate heavy calls." >&2
     fi
     last_note=$now
   fi
-  sleep "$poll_s" & wait $! # a background sleep lets a stop signal end the wait at once
+  sleep "$poll_s" {tfd}>&- & wait $! # a background sleep lets a stop signal end the wait at once
 done
-rm -f "$ticket" # our turn is over: the next ticket may try the slots
-ticket=""
+drop_ticket # our turn is over: the next ticket may try the slots
 
 info="$dir/slot-$slot.info"
-printf 'pid=%s\nsince=%s\nsince_epoch=%s\ncmd=%s\n' "$$" "$(date '+%H:%M:%S')" "$(date +%s)" "$(printf '%s ' "$@" | cut -c1-160)" >"$info"
+printf 'pid=%s\nsince=%s\nsince_epoch=%s\ncmd=%s\n' "$$" "$(date '+%H:%M:%S')" "$(date +%s)" "$(printf '%s ' "$@" | tr '\r\n' '  ' | cut -c1-160)" >"$info"
 
 waited=0
 while [ "$(avail)" -lt "$min_mb" ]; do

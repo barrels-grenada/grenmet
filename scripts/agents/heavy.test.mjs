@@ -2,7 +2,7 @@
 // skipped, holders named. Every test uses its own temp HEAVY_LOCK_DIR.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -83,7 +83,7 @@ test("waiting notes name the holder and how many are ahead", async () => {
     const second = run(dir, ["echo", "two"]);
     await Promise.all([holder.done, first.done, second.done]);
     assert.match(first.stderr, /0 ahead of you/u);
-    assert.match(first.stderr, /slot 1: pid \d+, running \d+m, sleep 2\.5/u);
+    assert.match(first.stderr, /slot 1: held by pid \d+, running \d+m, sleep 2\.5/u);
     assert.match(first.stderr, /a holder has run over \d+ minutes while 1 wait/u);
     assert.match(second.stderr, /1 ahead of you/u);
   } finally {
@@ -118,6 +118,122 @@ test("install --check reports drift and install copies the file", () => {
     assert.equal(spawnSync(install, ["--check"], { env: e }).status, 1);
     assert.equal(spawnSync(install, [], { env: e }).status, 0);
     assert.equal(spawnSync(install, ["--check"], { env: e }).status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a SIGKILLed waiter does not block the queue", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "heavy-kill9-"));
+  try {
+    const holder = run(dir, ["sleep", "1.5"]);
+    await sleep(400);
+    const doomed = run(dir, ["echo", "never"]);
+    await sleep(300);
+    const next = run(dir, ["echo", "after"]);
+    await sleep(200);
+    doomed.child.kill("SIGKILL"); // our own child, started by this test
+    await doomed.done;
+    const code = await Promise.race([next.done, sleep(10_000).then(() => "timeout")]);
+    assert.equal(code, 0);
+    assert.match(next.stdout, /after/u);
+    await holder.done;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a stray ticket naming a live unrelated pid does not block the queue", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "heavy-stray-"));
+  try {
+    mkdirSync(join(dir, "queue"), { recursive: true });
+    writeFileSync(join(dir, "queue", `000000000001-${process.pid}`), "");
+    writeFileSync(join(dir, "queue", "junk"), "");
+    const job = run(dir, ["echo", "ran"]);
+    const code = await Promise.race([job.done, sleep(8000).then(() => "timeout")]);
+    assert.equal(code, 0);
+    assert.deepEqual(readdirSync(join(dir, "queue")), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a head ticket older than HEAVY_MAX_SECONDS is treated as dead", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "heavy-old-"));
+  try {
+    mkdirSync(join(dir, "queue"), { recursive: true });
+    const stale = join(dir, "queue", `000000000001-${process.pid}`);
+    writeFileSync(stale, "");
+    const old = new Date(Date.now() - 3_600_000);
+    utimesSync(stale, old, old);
+    const job = run(dir, ["echo", "ran"], { HEAVY_MAX_SECONDS: "60" });
+    assert.equal(await Promise.race([job.done, sleep(8000).then(() => "timeout")]), 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("malicious values in shared files run nothing", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "heavy-evil-"));
+  const marker = join(dir, "pwned");
+  const evil = `a[$(touch ${marker})]`;
+  try {
+    writeFileSync(join(dir, "queue.seq"), `${evil}\n`);
+    const holder = run(dir, ["sleep", "2"]);
+    await sleep(500);
+    writeFileSync(
+      join(dir, "slot-1.info"),
+      `pid=${evil}\nsince=x\nsince_epoch=${evil}\ncmd=ls\nsince_epoch=1\n`,
+    );
+    const job = run(dir, ["echo", "ok"], { HEAVY_LONG_SECONDS: "0" });
+    await Promise.all([holder.done, job.done]);
+    assert.equal(existsSync(marker), false);
+    assert.match(job.stdout, /ok/u);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("newlines in the command cannot forge info fields", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "heavy-nl-"));
+  try {
+    const holder = run(dir, ["bash", "-c", "sleep 1.2", "\nsince_epoch=1\rpid=1"]);
+    await sleep(400);
+    const lines = readFileSync(join(dir, "slot-1.info"), "utf8").split("\n");
+    assert.equal(lines.filter((l) => l.startsWith("since_epoch=")).length, 1);
+    await holder.done;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a symlinked or foreign lock dir is refused", () => {
+  const base = mkdtempSync(join(tmpdir(), "heavy-link-"));
+  try {
+    const real = join(base, "real");
+    mkdirSync(real);
+    symlinkSync(real, join(base, "link"));
+    const r = spawnSync(heavy, ["echo", "ran"], { env: env(join(base, "link")), encoding: "utf8" });
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /refused/u);
+    assert.doesNotMatch(r.stdout, /ran/u);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("ahead and waiting counts are right and a fresh holder is not called long", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "heavy-counts-"));
+  try {
+    const holder = run(dir, ["sleep", "3.5"]);
+    await sleep(500);
+    const a = run(dir, ["echo", "a"], { HEAVY_LONG_SECONDS: "100000" });
+    await sleep(200);
+    const b = run(dir, ["echo", "b"]);
+    await Promise.all([holder.done, a.done, b.done]);
+    assert.match(a.stderr, /0 ahead of you, 2 waiting/u);
+    assert.match(b.stderr, /1 ahead of you, 2 waiting/u);
+    assert.doesNotMatch(a.stderr, /over \d+ minutes/u);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

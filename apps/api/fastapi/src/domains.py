@@ -37,6 +37,7 @@ from src.billing.register import DOMAIN as BILLING
 from src.bookings.register import DOMAIN as BOOKINGS
 from src.cap.register import DOMAIN as CAP
 from src.cases.register import DOMAIN as CASES
+from src.climate_bulletins.register import DOMAIN as CLIMATE_BULLETINS
 from src.commerce.register import DOMAIN as COMMERCE
 from src.contact_forms.register import DOMAIN as CONTACT_FORMS
 from src.contacts.register import DOMAIN as CONTACTS
@@ -99,6 +100,7 @@ DOMAINS: tuple[Domain, ...] = (
     INCIDENTS,
     AVIATIONMET,
     AVIATION_REPORTS,
+    CLIMATE_BULLETINS,
     FORECAST_VERIFICATION,
     OPSPICTURE,
     APPROVALS,

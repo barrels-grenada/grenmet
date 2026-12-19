@@ -90,6 +90,7 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
         "stores",
         "ticketing",
         "transport",
+        "tropical_systems",
         "wxproducts",
         "wxwatch",
     }

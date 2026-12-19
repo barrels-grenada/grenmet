@@ -13,6 +13,7 @@ from src.climate_labels import CLIMATE_SECTORS, LEGACY_CLIMATE_FIELDS
 from src.models import BaseModel
 from src.sectors import unknown_sectors
 from src.utils.timezones import GRENADA as GRENADA
+from src.utils.timezones import local_time
 
 from . import synop_codes, units
 from .schemas import (
@@ -66,12 +67,6 @@ BULLETIN_KINDS = frozenset(
 # brackets (owner, 9 Nov 2026); land forecasts stay mph and feet.
 MARINE_KINDS = frozenset({"marine", "marine-forecast"})
 SUPERSEDED = "superseded by the next issue"
-
-
-def local_time(value: str) -> datetime:
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", value):
-        raise ValueError("Invalid local time")
-    return datetime.fromisoformat(value).replace(tzinfo=GRENADA)
 
 
 def timestamp(value: str) -> float:

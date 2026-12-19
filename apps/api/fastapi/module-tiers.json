@@ -47,6 +47,7 @@
   "subscriptions": "high",
   "ticketing": "high",
   "transport": "standard",
+  "tropical_systems": "high",
   "utils": "high",
   "webhooks": "high",
   "webhooks_out": "high",

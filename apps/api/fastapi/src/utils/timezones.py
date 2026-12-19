@@ -5,6 +5,7 @@ that depend on a wall clock (opening hours, "today", reminders) convert through
 these helpers instead of redefining ``ZoneInfo("America/Grenada")`` per module.
 """
 
+import re
 from datetime import UTC, date, datetime, time
 from functools import cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -53,3 +54,13 @@ def utc_to_local(moment: datetime, tz: ZoneInfo) -> datetime:
 def local_today(tz: ZoneInfo = GRENADA) -> date:
     """Today's calendar date in Grenada (or ``tz``), never the UTC date (#797)."""
     return utc_to_local(utc_now(), tz).date()
+
+
+def local_time(value: str) -> datetime:
+    """A form time such as ``2026-09-01T09:00`` as an aware Grenada datetime.
+
+    Raises ``ValueError`` for any other shape (weather product fields, #3001).
+    """
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", value):
+        raise ValueError("Invalid local time")
+    return datetime.fromisoformat(value).replace(tzinfo=GRENADA)

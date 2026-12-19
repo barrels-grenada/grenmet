@@ -253,8 +253,8 @@ INVENTORY: dict[str, Decision] = {
     "src/webhooks_out/models.py:WebhookDelivery.status": _table(
         "src/webhooks_out/delivery.py"
     ),
-    "src/wxproducts/models.py:TropicalSystem.status": _table(
-        "src/wxproducts/transitions.py"
+    "src/weather_models.py:TropicalSystem.status": _table(
+        "src/tropical_systems/transitions.py"
     ),
 }
 

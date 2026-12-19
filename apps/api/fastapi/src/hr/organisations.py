@@ -191,8 +191,14 @@ async def create_organisation(
 async def rename_organisation(
     session: AsyncSession, actor: User, organisation_id: str, name: str
 ) -> Organisation:
+    require_permission(current_user=actor, permission_key="hr.organisations.update")
     if not actor.is_superuser:
-        raise AppException("Only a superuser can rename an organisation", 403)
+        from src.baseline.service import setup_organisation_ids
+
+        if organisation_id not in await setup_organisation_ids(
+            session, actor, "hr.organisations.update"
+        ):
+            raise AppException("Organisation access denied", 403)
     audit_service.set_actor(session, actor.id)
     organisation = await session.get(Organisation, organisation_id)
     if organisation is None:

@@ -221,8 +221,14 @@ async def _payroll_money(session: AsyncSession, actor: User, entity_id: str) -> 
 async def _organisation_admin(
     session: AsyncSession, actor: User, entity_id: str
 ) -> bool:
-    _ = session, entity_id
-    return actor.is_superuser
+    """Organisation history: a holder of ``hr.organisations.update`` in that organisation.
+
+    The key must be held at ALL scope there (superusers are admitted by the caller)."""
+    from src.baseline.service import setup_organisation_ids
+
+    return entity_id in await setup_organisation_ids(
+        session, actor, "hr.organisations.update"
+    )
 
 
 #: The one phone number is the person's Account number (#2732): only that column of
@@ -414,7 +420,7 @@ def register() -> None:
     )
 
     # Employer registration is platform-admin owned; no membership is inferred.
-    registry.register_entity("organisation", _organisation_admin)
+    registry.register_entity("organisation", _organisation_admin, require_mfa=True)
     registry.track(Organisation, record_type="organisation", label="Organisation")
     # Roster rule sets (#380), organisation default and department rows alike:
     # who changed which limit and when. Overrides are logged separately in

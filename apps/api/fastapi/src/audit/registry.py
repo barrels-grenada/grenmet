@@ -29,6 +29,7 @@ class TrackedModel:
 
 _models: dict[type, TrackedModel] = {}
 _read_checks: dict[str, ReadCheck] = {}
+_mfa_entities: set[str] = set()
 _labels: dict[str, str] = {}
 # record_type -> union of the sensitive fields of every model tracked under it.
 # Rebuilt by track(); read once per change when history is listed.
@@ -76,7 +77,9 @@ def _rebuild_sensitive_index() -> None:
         )
 
 
-def register_entity(entity_type: str, read_check: ReadCheck) -> None:
+def register_entity(
+    entity_type: str, read_check: ReadCheck, *, require_mfa: bool = False
+) -> None:
     """Declare who may read the history of ``entity_type`` subjects.
 
     The check must answer exactly as the owning module's own read access would,
@@ -88,6 +91,13 @@ def register_entity(entity_type: str, read_check: ReadCheck) -> None:
         msg = f"History subject {entity_type!r} is already registered"
         raise ValueError(msg)
     _read_checks[entity_type] = read_check
+    if require_mfa:
+        _mfa_entities.add(entity_type)
+
+
+def requires_mfa(entity_type: str) -> bool:
+    """Whether a non-superuser reader needs a two-step session for this history."""
+    return entity_type in _mfa_entities
 
 
 def tracked(model: type) -> TrackedModel | None:

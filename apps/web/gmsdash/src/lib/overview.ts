@@ -104,10 +104,31 @@ function strongest(rows: readonly HourRow[]): OverviewSummary["peak"] {
   return peak;
 }
 
-function totalRain(values: readonly Nullable[]): Nullable {
-  const present = values.filter((v): v is number => v !== null);
-  if (present.length === 0) return null;
-  return Math.round(present.reduce((sum, v) => sum + v, 0) * 10) / 10;
+/**
+ * Rain in (from, to]. Each step holds the accumulation over (previous step,
+ * this step]; a step that straddles an edge is prorated by the overlap, which
+ * assumes even rain within the step. The first step has no known start, so it
+ * counts only when it falls wholly after `from`.
+ */
+export function rainBetween(
+  times: readonly number[],
+  values: readonly Nullable[],
+  from: number,
+  to: number
+): Nullable {
+  let total = 0;
+  let seen = false;
+  times.forEach((end, i) => {
+    const value = values[i] ?? null;
+    if (value === null) return;
+    const start = i === 0 ? from : (times[i - 1] ?? from);
+    if (i === 0 && end <= from) return;
+    const overlap = Math.min(end, to) - Math.max(start, from);
+    if (overlap <= 0 || end <= start) return;
+    total += value * (overlap / (end - start));
+    seen = true;
+  });
+  return seen ? Math.round(total * 10) / 10 : null;
 }
 
 /**
@@ -130,13 +151,7 @@ export function summariseRun(
     .filter(({ time }) => time >= now && time <= end)
     .map(({ index }) => index);
   const rows = indices.map((i) => buildRow(series, i, times[i] ?? now));
-  // Precipitation is accumulated over the interval ending at each step, so a
-  // step after `now` counts in full; one at or before `now` ended already.
-  const rainMm = totalRain(
-    indices
-      .filter((i) => (times[i] ?? 0) > now)
-      .map((i) => at(series.precipitation_mm, i))
-  );
+  const rainMm = rainBetween(times, series.precipitation_mm, now, end);
   const current = buildRow(series, first, times[first] ?? now);
   return {
     hours: rows,

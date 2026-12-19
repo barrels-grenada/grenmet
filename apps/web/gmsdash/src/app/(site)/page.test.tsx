@@ -104,4 +104,32 @@ describe("home page states", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(ENABLE)).toBeNull();
   });
+
+  it("names the loaded point in the header", async () => {
+    vi.mocked(getSession).mockResolvedValue(SIGNED_IN);
+    vi.mocked(listMyOrganisations).mockResolvedValue([
+      {
+        id: "org-2",
+        name: "Ready Org",
+        role: "owner",
+        entitled: true,
+        request_status: null,
+      },
+    ]);
+    vi.mocked(loadOverview).mockResolvedValueOnce({
+      guidanceNote: null,
+      run: {
+        attribution: "attr",
+        label: "ECMWF IFS",
+        pointName: "Lauriston Airport (Carriacou)",
+        runTime: "2026-12-19T06:00:00Z",
+      },
+      summary: null,
+      tafs: [],
+    });
+    render(await Home());
+    expect(
+      screen.getByText("Ready Org · Lauriston Airport (Carriacou)")
+    ).toBeInTheDocument();
+  });
 });

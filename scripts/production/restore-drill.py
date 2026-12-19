@@ -218,6 +218,29 @@ def discover_daily(
     return [(name, newest[name][1]) for name in sorted(newest)]
 
 
+class NoCompleteSet(ValueError):
+    """A backup source holds no complete set. Unlike tampering (a plain ValueError),
+    another source may still hold one."""
+
+
+def earliest_set(*finders):
+    """The oldest complete set across several backup sources (#2128).
+
+    Each finder returns (taken, entries, skipped) or raises ``NoCompleteSet``. A source
+    that has none is skipped; its error is raised only when no source has one. Any
+    other error (a tampered marker) propagates. The skipped counts add up."""
+    found, errors = [], []
+    for finder in finders:
+        try:
+            found.append(finder())
+        except NoCompleteSet as error:
+            errors.append(error)
+    if not found:
+        raise errors[0]
+    taken, entries, _ = min(found, key=lambda item: item[0])
+    return taken, entries, sum(item[2] for item in found)
+
+
 def discover_daily_oldest(keys, required=DAILY_REQUIRED):
     """The oldest complete set among the scheduled backup's kept dumps.
 
@@ -244,7 +267,7 @@ def discover_daily_oldest(keys, required=DAILY_REQUIRED):
         chosen = {name: min(found) for name, found in dumps.items()}
         taken = min(item[0] for item in chosen.values())
         return taken, [(name, chosen[name][1]) for name in sorted(chosen)], skipped
-    raise ValueError(
+    raise NoCompleteSet(
         f"No complete backup set found ({skipped} incomplete day(s) skipped)"
     )
 
@@ -287,7 +310,7 @@ def select_core_oldest(keys, environment, load):
             skipped += 1
             continue
         return completed_at(marker), entries, skipped
-    raise ValueError(
+    raise NoCompleteSet(
         f"No complete backup set found for {environment} "
         f"({skipped} incomplete set(s) skipped)"
     )
@@ -1126,33 +1149,43 @@ def drill(args):
         now = datetime.datetime.now(datetime.UTC)
         marker_key = f"{environment}/core/latest-success.json"
         oldest = None
-        if source.exists(marker_key):
-            if args.pick == "oldest":
+        has_marker = source.exists(marker_key)
+        if args.pick == "oldest":
+            # Daily dumps from before the core marker existed are still kept, and are
+            # older than any core set: look at both, take the earliest (#2128).
 
-                def load(key):
-                    path = work / "marker.json"
-                    source.fetch(key, path)
-                    return json.loads(path.read_text())
+            def load(key):
+                path = work / "marker.json"
+                source.fetch(key, path)
+                return json.loads(path.read_text())
 
-                oldest = select_core_oldest(
-                    source.list_keys(f"{environment}/core/"), environment, load
+            finders = []
+            if has_marker:
+                finders.append(
+                    lambda: select_core_oldest(
+                        source.list_keys(f"{environment}/core/"), environment, load
+                    )
                 )
-            else:
-                marker_path = work / "latest-success.json"
-                source.fetch(marker_key, marker_path)
-                entries = read_manifest(
-                    json.loads(marker_path.read_text()),
-                    environment,
-                    now,
-                    args.max_age_hours,
+            if environment == "production":
+                finders.append(
+                    lambda: discover_daily_oldest(source.list_all_daily(), required)
                 )
+            if not finders:
+                raise ValueError(f"No backup marker found for {environment}")
+            oldest = earliest_set(*finders)
+        elif has_marker:
+            marker_path = work / "latest-success.json"
+            source.fetch(marker_key, marker_path)
+            entries = read_manifest(
+                json.loads(marker_path.read_text()),
+                environment,
+                now,
+                args.max_age_hours,
+            )
         elif environment == "production":
-            if args.pick == "oldest":
-                oldest = discover_daily_oldest(source.list_all_daily(), required)
-            else:
-                entries = discover_daily(
-                    source.list_daily(now), now, required, args.max_age_hours
-                )
+            entries = discover_daily(
+                source.list_daily(now), now, required, args.max_age_hours
+            )
         else:
             raise ValueError(f"No backup marker found for {environment}")
         if oldest:

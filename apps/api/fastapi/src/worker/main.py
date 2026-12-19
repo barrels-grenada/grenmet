@@ -395,15 +395,40 @@ async def purge_expired_data(ctx: dict[str, Any]) -> int:
     return result.total
 
 
-async def backfill_erased_contact_copies(ctx: dict[str, Any]) -> dict[str, int]:
+_BACKFILL_CURSOR_KEY = "backfill_erased_contact_copies:mail_cursor"
+_BACKFILL_CURSOR_TTL_SECONDS = 7 * 24 * 3600
+
+
+async def backfill_erased_contact_copies(ctx: dict[str, Any]) -> dict[str, Any]:
     """One-off (enqueued by hand, not a cron): apply erasure's clearing rules to contacts
     erased before they existed (#2028). Idempotent; counts per table are the result.
-    See src/contacts/erasure_backfill.py."""
+    The mail pass stops at a deadline: enqueue the job again until ``mail_complete`` is
+    true. Its resume point (organisation, mail row id) holds no address; it lives in Redis, not
+    in the logs or the job result. See src/contacts/erasure_backfill.py."""
+    import json
+
     from src.contacts import erasure_backfill
     from src.database import async_session_factory
 
+    redis = ctx.get("redis")
+    cursor: list[str] | None = None
+    if redis is not None:
+        saved = await redis.get(_BACKFILL_CURSOR_KEY)
+        if saved:
+            cursor = json.loads(saved)
     async with async_session_factory() as session:
-        result = await erasure_backfill.backfill_erased_copies(session)
+        result = await erasure_backfill.backfill_erased_copies(
+            session, mail_cursor=cursor
+        )
+    if redis is not None:
+        if result.mail_complete or result.mail_cursor is None:
+            await redis.delete(_BACKFILL_CURSOR_KEY)
+        else:
+            await redis.set(
+                _BACKFILL_CURSOR_KEY,
+                json.dumps(list(result.mail_cursor)),
+                ex=_BACKFILL_CURSOR_TTL_SECONDS,
+            )
     logger.info(
         "backfill_erased_contact_copies job_id=%s counts=%s",
         ctx.get("job_id", ""),

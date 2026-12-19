@@ -129,10 +129,13 @@ import {
   storageCompleteUpload,
   storageCreateUpload,
 } from "@barrelsgd/api-client";
+import { headers } from "next/headers";
 import { cache } from "react";
+import { env } from "@/env";
 import { getAuthConfig } from "@/lib/auth-config";
 import { redactRequest, redactRequestAndQuery } from "@/lib/redact-request";
 import { DEFAULT_TIMEZONE, isUuid } from "@/lib/studio-view";
+import { visitorHeaders } from "@/lib/visitor-headers";
 import { WAITLIST_MAX_PAGES, WAITLIST_PAGE_SIZE } from "./waitlist-paging";
 
 /** Used only when the business has no profile yet; matches the Settings page. */
@@ -188,13 +191,20 @@ export function listBusinessTemplates(
  * The person signs their own business up (ADR-0066). The key makes a retry
  * safe: the same key and body replay the first answer.
  */
-export function createMyBusiness(
+export async function createMyBusiness(
   accessToken: string,
   idempotencyKey: string,
   body: BookingSignupCreate
 ): Promise<BookingSignupReceipt> {
+  // The visitor's own address, so the API's 3-an-hour limit counts the person and
+  // not this server (#2050), as `business-signup.ts` does for the status read.
+  const extraHeaders = visitorHeaders(
+    await headers(),
+    env.TRUSTED_WEB_SECRET,
+    env.VISITOR_IP_PROXY_HOPS
+  );
   return bookingsCreateMyOrganisation({
-    client: studioClient(accessToken),
+    client: studioClient(accessToken, undefined, extraHeaders),
     headers: { "Idempotency-Key": idempotencyKey },
     body,
   })

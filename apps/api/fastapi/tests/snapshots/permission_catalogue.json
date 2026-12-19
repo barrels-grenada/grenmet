@@ -3040,6 +3040,14 @@
       "audit_reads": false,
       "description": "View workflow templates"
     },
+    "wxproducts.access.manage": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Choose which GMS grades may author each weather product (needs two-step sign-in and a fresh step-up)"
+    },
     "wxproducts.products.draft": {
       "binding": "global",
       "entitlement": "wxproducts",

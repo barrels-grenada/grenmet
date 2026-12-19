@@ -1,0 +1,90 @@
+"""Configuring authored product grades behind a global key (#3424 B2).
+
+``PUT /hr/setup/product-access/{kind}`` was superuser-only. It now needs the elevated
+global key ``wxproducts.access.manage``; a superuser holds every key, so nothing
+changes for them, and nobody else holds it until a superuser grants it. Reading the
+policies stays superuser-only.
+"""
+
+import httpx
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.permissions import (
+    ALL_PERMISSION_KEYS,
+    DEFAULT_ROLES,
+    TWO_STEP_PERMISSION_KEYS,
+)
+from tests.auth.test_sign_in_setup import encryption_keys as encryption_keys
+from tests.auth.test_sign_in_setup import mfa_headers
+from tests.factories import make_role_with_permission, make_user
+
+KEY = "wxproducts.access.manage"
+PATH = "/api/v1/hr/setup/product-access/marine"
+BODY = {"grade_ids": ["missing"]}
+
+
+async def _headers(
+    db: AsyncSession, *keys: str, verified: bool = True
+) -> dict[str, str]:
+    user = await make_user(db)
+    if keys:
+        role, _ = await make_role_with_permission(db, *keys)
+        user.roles = [role]
+        await db.commit()
+    return await mfa_headers(db, user, verified=verified)
+
+
+async def test_superuser_still_reaches_the_policy_write(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    response = await async_client.put(
+        PATH, headers=superuser_token_headers_async, json=BODY
+    )
+    # 400 (unknown grade) means the route ran past every access check.
+    assert response.status_code not in (401, 403)
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_a_user_without_the_key_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    response = await async_client.put(PATH, headers=await _headers(db_async), json=BODY)
+    assert response.status_code == 403
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_a_holder_of_the_key_reaches_the_policy_write(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    response = await async_client.put(
+        PATH, headers=await _headers(db_async, KEY), json=BODY
+    )
+    assert response.status_code not in (401, 403)
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_a_key_holder_without_an_mfa_session_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers = await _headers(db_async, KEY, verified=False)
+    response = await async_client.put(PATH, headers=headers, json=BODY)
+    assert response.status_code == 403
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_the_key_does_not_open_the_policy_list(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    response = await async_client.get(
+        "/api/v1/hr/setup/product-access", headers=await _headers(db_async, KEY)
+    )
+    assert response.status_code == 403
+
+
+def test_the_key_is_declared_elevated_and_in_no_default_role() -> None:
+    assert KEY in ALL_PERMISSION_KEYS
+    assert KEY in TWO_STEP_PERMISSION_KEYS
+    for role, (_, role_keys) in DEFAULT_ROLES.items():
+        assert KEY not in role_keys, role

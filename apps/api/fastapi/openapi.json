@@ -88976,7 +88976,7 @@
           "staff-setup"
         ],
         "summary": "Configure authored product grade access",
-        "description": "Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the console or GMS portal session).",
+        "description": "Replace one product's allowed GMS grades and record an audit event. Needs `wxproducts.access.manage` (a superuser holds it). An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the console or GMS portal session).",
         "operationId": "hrUpdateProductPolicy",
         "security": [
           {
@@ -89026,7 +89026,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Administrator access required, or `step_up_required`",
+            "description": "`wxproducts.access.manage` required, or `step_up_required`",
             "content": {
               "application/json": {
                 "schema": {

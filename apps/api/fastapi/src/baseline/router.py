@@ -2,7 +2,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import step_up
@@ -38,7 +38,12 @@ from src.baseline.schemas import (
     StaffRecord,
     StaffSetup,
 )
-from src.dependencies import CurrentUser, SessionDep, TokenDep
+from src.dependencies import (
+    CurrentUser,
+    SessionDep,
+    TokenDep,
+    require_global_permission,
+)
 from src.models import ApiError, Message
 from src.staff.models import Department, Grade
 
@@ -419,16 +424,18 @@ async def read_product_policies(
         401: {"model": ApiError, "description": "Authentication required"},
         403: {
             "model": ApiError,
-            "description": "Administrator access required, or `step_up_required`",
+            "description": "`wxproducts.access.manage` required, or `step_up_required`",
         },
     },
     summary="Configure authored product grade access",
-    description="Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the console or GMS portal session).",
+    description="Replace one product's allowed GMS grades and record an audit event. Needs `wxproducts.access.manage` (a superuser holds it). An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the console or GMS portal session).",
 )
 async def update_product_policy(
     *,
     session: SessionDep,
-    current_user: AdminUser,
+    current_user: Annotated[
+        User, Depends(require_global_permission("wxproducts.access.manage"))
+    ],
     token: TokenDep,
     kind: str,
     body: ProductAccessInput,

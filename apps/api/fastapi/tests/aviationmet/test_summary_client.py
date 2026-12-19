@@ -114,7 +114,8 @@ async def test_the_key_is_explicit_and_the_environment_is_not_consulted(
     client = summary_client.make_client("sk-ours")
     assert client.api_key == "sk-ours"
     assert client.auth_token is None
-    assert str(client.base_url).startswith("https://api.anthropic.com")
+    assert client.base_url.scheme == "https"
+    assert client.base_url.host == "api.anthropic.com"
     assert client.credentials is None  # no CLI profile or federation
     await client.close()
 

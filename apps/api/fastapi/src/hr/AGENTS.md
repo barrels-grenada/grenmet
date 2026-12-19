@@ -31,7 +31,7 @@ For cross-form attendance, roster and PDF alignment, follow `docs/hr/end-to-end-
 `tests/hr/` — service tests per sub-domain, `test_authz.py`, `test_organisation_boundary.py`, workflow tests. Use real JWT fixtures and `db_async`.
 
 ## Related
-ADR-0008, ADR-0009, `apps/web/gaa-admin/AGENTS.md` (`/hr` routes), `docs/hr/`.
+ADR-0008, ADR-0009, `docs/web/gaa-admin-reference.md` (`/hr`), `docs/hr/`.
 
 ## Ending employment
 - **Action keys (#3424).** A transfer needs `hr.employment.transfer` and a status or end-date change needs `hr.employment.end`, both over the person and in addition to `hr.employment.manage`; roster publish and close need `roster.period.publish` and `roster.period.close` in the department. Default roles and the migration give them to every holder of the broad key. A same-department grade change on `PUT /hr/setup/staff/{id}` needs `hr.employment.grade` (#4134; granted to every `hr.setup.manage` holder by migration `hremploymentgrade20261227`; tests in `tests/baseline/test_hr_setup_scope.py`). Tests: `tests/hr/test_employment_roster_action_keys.py`. Clock point routes also need `attendance.sites.manage` and terminal routes `attendance.terminals.manage`, both beside `roster.manage` over the department (migration `attendancekeysplits20270103`; tests `tests/hr/test_attendance_action_keys.py`).

@@ -78,6 +78,8 @@ Port **3009**. Package: `@barrelsgd/web-events`. Design lane:
 - Treat settlement, exceptions, offline readiness, and auditability as primary
   organiser information rather than secondary reports.
 
+- Theme (#2506 audit): Light only for now: the app has no dark palette and sets `color-scheme: light`. Adding dark is a design task, not part of #2506.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know

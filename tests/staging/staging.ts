@@ -309,6 +309,7 @@ const LOCAL_PORTS: Record<string, number> = {
   docs: 3002,
   weather: 3003,
   events: 3009,
+  games: 3045,
   cap: 3010,
   admin: 3012,
   gmsdash: 3013,

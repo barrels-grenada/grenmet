@@ -18,6 +18,7 @@ vi.mock("@/lib/hr-access", () => ({ loadMyPermissionKeys: vi.fn() }));
 
 import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
+import { HR_DEFAULTS } from "@/lib/hr-theme-defaults";
 import { getSession } from "@/lib/session";
 import OrganisationLayout from "./layout";
 
@@ -28,6 +29,7 @@ const GAA = {
   scope: "ALL" as const,
 };
 const SLUG_URL = /^\/gaa(\/|$)|^\/auth\//u;
+const THEME_CONTROL = /theme|dark mode|layout/iu;
 const SKIP_LINK = /skip to/iu;
 const params = (orgSlug: string) => Promise.resolve({ orgSlug });
 
@@ -191,5 +193,16 @@ describe("organisation layout (admin shell)", () => {
     );
     expect(loadMyOrganisations).not.toHaveBeenCalled();
     expect(loadMyPermissionKeys).not.toHaveBeenCalled();
+  });
+
+  it("defaults to light and offers no theme or layout controls", async () => {
+    expect(HR_DEFAULTS.theme_mode).toBe("light");
+    render(
+      await OrganisationLayout({
+        children: <p>Page body</p>,
+        params: params("gaa"),
+      })
+    );
+    expect(screen.queryByRole("button", { name: THEME_CONTROL })).toBeNull();
   });
 });

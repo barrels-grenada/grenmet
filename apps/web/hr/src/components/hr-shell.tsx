@@ -25,9 +25,9 @@ function HrMark() {
 /**
  * The signed-in frame of every organisation page: the shared admin shell
  * (`@barrelsgd/admin-kit`, ADR-0068) with the sidebar, top bar, account menu
- * with sign-out and the phone tab bar. It behaves like the GMS portal
- * (gms.barrels.gd): the light/dark switch and the layout controls are on, and
- * the saved preferences come from the shared `@barrelsgd/theme` store.
+ * with sign-out and the phone tab bar. Light only: the app has no designed dark
+ * palette, so the light/dark switch and the layout controls (which carry the
+ * mode and colour preset) are left out, as in the bookings studio.
  */
 export function HrShell({
   children,
@@ -44,7 +44,9 @@ export function HrShell({
         logo: <HrMark />,
         name: organisationName,
       }}
+      layoutControls={false}
       navigation={navigation}
+      themeSwitcher={false}
       user={{ user, signOut: { action: "/auth/logout" } }}
     >
       {children}

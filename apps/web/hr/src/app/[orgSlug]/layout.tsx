@@ -10,6 +10,7 @@ import { headers } from "next/headers";
 import { HrShell } from "@/components/hr-shell";
 import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { hrNavigation } from "@/lib/hr-navigation";
+import { HR_DEFAULTS } from "@/lib/hr-theme-defaults";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { getSession } from "@/lib/session";
 
@@ -79,12 +80,12 @@ export default async function OrganisationLayout({
 
   return (
     <>
-      <ThemeBootScript nonce={nonce} />
+      <ThemeBootScript defaults={HR_DEFAULTS} nonce={nonce} />
       <PreferencesStoreProvider
         contentLayout={PREFERENCE_DEFAULTS.content_layout}
         font={PREFERENCE_DEFAULTS.font}
-        navbarStyle={PREFERENCE_DEFAULTS.navbar_style}
-        themeMode={PREFERENCE_DEFAULTS.theme_mode}
+        navbarStyle={HR_DEFAULTS.navbar_style}
+        themeMode={HR_DEFAULTS.theme_mode}
         themePreset={PREFERENCE_DEFAULTS.theme_preset}
       >
         {frame}

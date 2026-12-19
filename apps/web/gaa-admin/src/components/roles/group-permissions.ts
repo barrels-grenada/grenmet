@@ -11,22 +11,24 @@ export interface PermissionGroup {
   permissions: (CatalogPermission & { key: string })[];
 }
 
-const DOMAIN_LABELS: Record<string, string> = {
-  aviationmet: "Aviation meteorology",
-  cap: "CAP warnings",
-  eregister: "eRegister",
-  hr: "HR",
-  opslog: "Operations log",
-  wxproducts: "Weather products",
-  wxwatch: "Weather watch",
-};
+// A Map, not an object literal: a prefix such as `constructor` must not
+// resolve to a built-in property.
+const DOMAIN_LABELS = new Map<string, string>([
+  ["aviationmet", "Aviation meteorology"],
+  ["cap", "CAP warnings"],
+  ["eregister", "eRegister"],
+  ["hr", "HR"],
+  ["opslog", "Operations log"],
+  ["wxproducts", "Weather products"],
+  ["wxwatch", "Weather watch"],
+]);
 
 export function domainLabel(domain: string): string {
-  const known = DOMAIN_LABELS[domain];
+  const known = DOMAIN_LABELS.get(domain);
   if (known) {
     return known;
   }
-  const spaced = domain.replaceAll(/[_-]+/gu, " ");
+  const spaced = domain.replaceAll(/[_-]+/gu, " ").trim();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 

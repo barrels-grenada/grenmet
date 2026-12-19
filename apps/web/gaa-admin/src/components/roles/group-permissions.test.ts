@@ -36,5 +36,8 @@ describe("groupPermissions", () => {
 
   it("labels an unknown prefix readably", () => {
     expect(domainLabel("feature_flags")).toBe("Feature flags");
+    // A prefix named like a built-in property must not resolve to it.
+    expect(domainLabel("constructor")).toBe("Constructor");
+    expect(domainLabel("__proto__")).toBe("Proto");
   });
 });

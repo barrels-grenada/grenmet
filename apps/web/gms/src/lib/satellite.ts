@@ -1,8 +1,6 @@
 import "server-only";
-import {
-  type PublicSatelliteImage,
-  publicSatelliteLatestSchema,
-} from "@barrelsgd/api-client";
+import type { PublicSatelliteImage } from "@barrelsgd/api-client";
+import { publicSatelliteLatestSchema } from "@barrelsgd/api-client";
 import { endpoint } from "@/lib/products";
 import { reportError } from "@/lib/report-error";
 

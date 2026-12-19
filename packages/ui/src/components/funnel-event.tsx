@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import {
-  captureFunnelEvent,
-  type FunnelApp,
-  type FunnelEventName,
-  type FunnelProperties,
+import type {
+  FunnelApp,
+  FunnelEventName,
+  FunnelProperties,
 } from "../lib/funnel-analytics";
+import { captureFunnelEvent } from "../lib/funnel-analytics";
 
 /**
  * Sends one funnel event when it mounts (or when its ids change). Renders

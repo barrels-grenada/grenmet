@@ -1,5 +1,6 @@
 import type { CapAreaCreate, GmsCataloguePublic } from "@barrelsgd/api-client";
-import { buildGeocodeArea, type CircleArea } from "./cap/cap-areas";
+import type { CircleArea } from "./cap/cap-areas";
+import { buildGeocodeArea } from "./cap/cap-areas";
 
 /**
  * Where the area picker starts when a saved draft is edited. A saved area is

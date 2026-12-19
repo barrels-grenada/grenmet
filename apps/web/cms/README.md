@@ -41,14 +41,14 @@ Apply the additive main-database migration `cmsaccess20261007` before deploying.
 
 Each GMS homepage section has its own collection under **GMS Content**, listed in the weather site's order. All of them use the same review workflow, image, link and topic fields.
 
-| Collection | Homepage section | Who publishes |
-|---|---|---|
-| Desk updates | From the Desk | `cms.publish.desk-updates` |
-| News (collection `stories`) | Weather news | `cms.publish.stories` |
-| Questions | Questions about the weather | `cms.publish.questions` |
-| Discover (collection `discover`) | On this day, quizzes, Did you know, sky notes | `cms.publish.discover` |
-| Report write-ups | Latest reports (each linked to one issued FastAPI report) | `cms.publish.report-notes` |
-| Live posts | Weather now feed: the duty forecaster's note, updates, YouTube/Facebook video, SoundCloud audio links | `cms.publish.live-posts` (the note: `cms.weather-now.note`) |
+| Collection                       | Homepage section                                                                                      | Who publishes                                               |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Desk updates                     | From the Desk                                                                                         | `cms.publish.desk-updates`                                  |
+| News (collection `stories`)      | Weather news                                                                                          | `cms.publish.stories`                                       |
+| Questions                        | Questions about the weather                                                                           | `cms.publish.questions`                                     |
+| Discover (collection `discover`) | On this day, quizzes, Did you know, sky notes                                                         | `cms.publish.discover`                                      |
+| Report write-ups                 | Latest reports (each linked to one issued FastAPI report)                                             | `cms.publish.report-notes`                                  |
+| Live posts                       | Weather now feed: the duty forecaster's note, updates, YouTube/Facebook video, SoundCloud audio links | `cms.publish.live-posts` (the note: `cms.weather-now.note`) |
 
 1. Create an item in the right collection. The URL is built from the title and date, and fixed once published.
 2. Optionally add related links (full HTTP/HTTPS URLs, 20 at most) and topics. Linking does not publish the destination.
@@ -71,7 +71,7 @@ Desk updates are notices about products and services. Forecasts and warnings are
 
 Authors edit their own unpublished items. Editors (`cms.article.edit.all`) edit everything. Version history keeps earlier copies.
 
-**Show and take-off times.** Every editorial item has two optional times in the sidebar. *Show on the site from* holds a published item back until that time. *Take off the site at* removes it from the site at that time and keeps it in the CMS. Both are checked when a reader asks, so no background job is needed; the item's date is its show-from time when that is in the future. Payload's own scheduled publish is not used: it depends on `versions.drafts`, which these collections do not enable (they use their own Draft / Ready for review / Published field), and it needs a job runner this app does not run. A take-off time that passes is not logged as a change, because nothing saves at that moment.
+**Show and take-off times.** Every editorial item has two optional times in the sidebar. _Show on the site from_ holds a published item back until that time. _Take off the site at_ removes it from the site at that time and keeps it in the CMS. Both are checked when a reader asks, so no background job is needed; the item's date is its show-from time when that is in the future. Payload's own scheduled publish is not used: it depends on `versions.drafts`, which these collections do not enable (they use their own Draft / Ready for review / Published field), and it needs a job runner this app does not run. A take-off time that passes is not logged as a change, because nothing saves at that moment.
 
 **Publication log** (GMS Content, read-only for editors): one record each time an item is published, taken down, or scheduled to show or come down, with the editor and the time.
 

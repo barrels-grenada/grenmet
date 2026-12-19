@@ -1,11 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  createSoundPlayer,
-  TONES,
-  type ToneContext,
-  vibrate,
-} from "./feedback";
+import type { ToneContext } from "./feedback";
+import { createSoundPlayer, TONES, vibrate } from "./feedback";
 
 interface FakeNode {
   connect: (target: unknown) => void;

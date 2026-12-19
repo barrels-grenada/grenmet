@@ -184,6 +184,7 @@ GMS or GAA.
 | `docs/deployment.md` and `docs/infrastructure.md` | Delivery and cutover references | Active | Require environment owner and release authorization |
 | `docs/design`, `docs/design-system.md`, `docs/design-workflow.md`, `docs/email-design.md`, `docs/env.md`, and `docs/env-reference.md` (generated environment variable reference) | Cross-cutting engineering references | Active | Preserve brand and configuration boundaries |
 | `docs/quality-score.md` and `docs/security.md` | Audit and quality evidence | Snapshot/active by document | Refresh claims explicitly; never treat a score as acceptance |
+| `docs/security` | Security audits that back `docs/security.md` (account-required audit, #4067) | Active | Re-run the audit when an anonymous write route is added or removed |
 | `docs/legal` | Third-party licence notices and the proposed licence gate | Draft | Owner and lawyer review (#934) before public use |
 | `docs/privacy` | Data protection statement per product (Bookings, Events, HR), built from the data inventory | Draft | Owner approval of each statement (#1318); keep in step with `docs/data-architecture.md` |
 | `docs/testing.md` | Barrels engineering repository testing strategy | Active reference | Assign verification by runtime and delivery stage; distinguish passing checks from operational acceptance |

@@ -4,12 +4,8 @@ import { PageCard } from "@/components/page-card";
 import { SectionHero } from "@/components/section-hero";
 import { getNews, getSectionPages } from "@/lib/content";
 import { formatDate } from "@/lib/content-utils";
-import {
-  SECTION_DESCRIPTIONS,
-  SECTION_LABELS,
-  SECTIONS,
-  type Section,
-} from "@/lib/nav";
+import type { Section } from "@/lib/nav";
+import { SECTION_DESCRIPTIONS, SECTION_LABELS, SECTIONS } from "@/lib/nav";
 
 export function generateStaticParams() {
   return SECTIONS.map((section) => ({ section }));

@@ -5,28 +5,30 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { updateMyProfile } from "@/lib/account-profile-api";
 import { getMyUsernameStatus, setMyUsername } from "@/lib/account-username-api";
+import type {
+  AddressFormState,
+  DateOfBirthFormState,
+  NameFormState,
+  PhoneFormState,
+  PreferredNameFormState,
+  UsernameFormState,
+} from "@/lib/profile-form";
 import {
   ADDRESS_FIELDS,
-  type AddressFormState,
   apiFieldErrors,
-  type DateOfBirthFormState,
   DOB_FIELDS,
   DOB_LATER_ONLY_CODE,
   DOB_REFUSED,
   isRateLimited,
   isSignedOut,
   NAME_FIELDS,
-  type NameFormState,
   PARISH_OPTIONS,
   PHONE_FIELDS,
   PHONE_HELP,
-  type PhoneFormState,
   PREFERRED_NAME_FIELDS,
-  type PreferredNameFormState,
   readField,
   SIGN_IN_AGAIN,
   TOO_MANY_CHANGES,
-  type UsernameFormState,
 } from "@/lib/profile-form";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";

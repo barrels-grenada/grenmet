@@ -1,9 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import {
-  EvidenceComparison,
-  type EvidenceComparisonRow,
-} from "@/components/learn/evidence-comparison";
+import type { EvidenceComparisonRow } from "@/components/learn/evidence-comparison";
+import { EvidenceComparison } from "@/components/learn/evidence-comparison";
 
 const YEAR = /1990/u;
 const base = {

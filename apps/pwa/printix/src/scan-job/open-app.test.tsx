@@ -16,12 +16,12 @@ import {
   PENDING_GRANT_KEY,
 } from "@/scan-job/grant";
 import { OpenApp } from "@/scan-job/open-app";
+import type { Routes } from "@/test/organiser-fetch";
 import {
   countCalls,
   json,
   loginBody,
   ORIGIN,
-  type Routes,
   routeFetch,
 } from "@/test/organiser-fetch";
 

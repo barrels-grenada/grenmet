@@ -4,8 +4,8 @@ import {
   capAlertListPublicSchema,
   publishedProductsSchema,
 } from "@barrelsgd/api-client";
+import type { CapInsertTarget } from "@barrelsgd/gms/products";
 import {
-  type CapInsertTarget,
   isBulletin,
   isProductKind,
   productTitle,

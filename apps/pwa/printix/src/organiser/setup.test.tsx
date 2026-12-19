@@ -22,12 +22,12 @@ import {
   SESSION_STORAGE_KEY,
 } from "@/organiser/session";
 import { ANALYTICS, SCANS, SUMMARY } from "@/test/fixtures";
+import type { Routes } from "@/test/organiser-fetch";
 import {
   countCalls,
   json,
   loginBody,
   ORIGIN,
-  type Routes,
   routeFetch,
 } from "@/test/organiser-fetch";
 

@@ -42,7 +42,6 @@ See [the design specification](../../../docs/design/signal.md).
 The future dedicated Payload CMS will replace the live MDX source and import
 these files as demo drafts. That work remains deferred until frontend review.
 
-
 ## October editorial previews
 
 Sixteen attributed summaries and a 3 October 2026 briefing now drive the homepage,

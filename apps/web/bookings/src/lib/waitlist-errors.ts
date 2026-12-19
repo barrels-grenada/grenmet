@@ -4,10 +4,8 @@
 
 import { ResponseError } from "@barrelsgd/api-client";
 import { codeOf, detailOf } from "@barrelsgd/bookings-web/lib/booking-errors";
-import {
-  classifyWaitlistFailure,
-  type WaitlistFailure,
-} from "@barrelsgd/bookings-web/lib/waitlist";
+import type { WaitlistFailure } from "@barrelsgd/bookings-web/lib/waitlist";
+import { classifyWaitlistFailure } from "@barrelsgd/bookings-web/lib/waitlist";
 
 export type WaitlistStep = "code-request" | "code-confirm" | "join";
 

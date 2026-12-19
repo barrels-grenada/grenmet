@@ -1,13 +1,11 @@
-import {
-  createWorkOutbox,
-  type WorkOutbox,
-} from "@barrelsgd/pwa-kit/lib/work-outbox";
+import type { WorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
+import { createWorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import { useEffect, useMemo } from "react";
 import type { JanitorSession } from "@/lib/session";
+import type { WorkPayload } from "@/lib/work-queue";
 import {
   clearQueuedWork,
   purgeExpiredWork,
-  type WorkPayload,
   workSender,
   workStore,
 } from "@/lib/work-queue";

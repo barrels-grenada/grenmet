@@ -1,11 +1,13 @@
 "use client";
 
+import type {
+  EmployeePayProfilePublic,
+  PayCalendarPublic,
+  PayFrequency,
+  PayItemMethod,
+  PayPeriodPublic,
+} from "@barrelsgd/api-client";
 import {
-  type EmployeePayProfilePublic,
-  type PayCalendarPublic,
-  type PayFrequency,
-  type PayItemMethod,
-  type PayPeriodPublic,
   useHrCreatePayCalendar,
   useHrCreatePayPeriod,
   useHrGetOrganisations,
@@ -39,7 +41,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type FormEvent, useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 import { PageTabsList } from "@/components/layout/page-tabs";

@@ -1,4 +1,5 @@
-import { EmailLayout, type EmailLayoutProps } from "./components/layout";
+import type { EmailLayoutProps } from "./components/layout";
+import { EmailLayout } from "./components/layout";
 
 /**
  * The generic card: any transactional mail whose content is one structured card

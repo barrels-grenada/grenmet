@@ -1,4 +1,5 @@
-import { NAV_SECTIONS, type NavSection } from "@/lib/nav-sections";
+import type { NavSection } from "@/lib/nav-sections";
+import { NAV_SECTIONS } from "@/lib/nav-sections";
 
 /** The longest query the search box and the `/search` page accept. */
 export const MAX_QUERY_LENGTH = 200;

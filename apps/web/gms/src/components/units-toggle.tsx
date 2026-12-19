@@ -6,12 +6,8 @@ import {
   UNITS_SWITCHED_EVENT,
   unitsSwitchedProperties,
 } from "@/lib/analytics-events";
-import {
-  DEFAULT_UNITS,
-  isUnitSystem,
-  UNITS_STORAGE_KEY,
-  type UnitSystem,
-} from "@/lib/units";
+import type { UnitSystem } from "@/lib/units";
+import { DEFAULT_UNITS, isUnitSystem, UNITS_STORAGE_KEY } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
 /** The system the page is showing: the saved or default one on <html>. */

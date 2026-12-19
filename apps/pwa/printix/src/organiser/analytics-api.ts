@@ -2,9 +2,11 @@
 // scan list download. Every answer must match the generated schema before a
 // screen shows it. The server never sends a barcode; none is read here either.
 
+import type {
+  TicketingEventAnalytics,
+  TicketingScanPage,
+} from "@barrelsgd/api-client";
 import {
-  type TicketingEventAnalytics,
-  type TicketingScanPage,
   ticketingExportOrgScans,
   ticketingListOrgScans,
   ticketingListOrgScansResponseSchema,
@@ -12,7 +14,8 @@ import {
   ticketingOrgEventAnalyticsResponseSchema,
 } from "@barrelsgd/api-client";
 import { idleTimeoutTransport } from "@/organiser/download-transport";
-import { failed, type Outcome } from "@/organiser/errors";
+import type { Outcome } from "@/organiser/errors";
+import { failed } from "@/organiser/errors";
 import type { OrganiserSession } from "@/organiser/session";
 import { settle } from "@/organiser/write-api";
 

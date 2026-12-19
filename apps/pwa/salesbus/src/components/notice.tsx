@@ -1,6 +1,7 @@
 "use client";
 
-import { type Problem, problemMessage } from "@/lib/problems";
+import type { Problem } from "@/lib/problems";
+import { problemMessage } from "@/lib/problems";
 
 /** The big, thumb-sized button every screen uses for its main action. */
 export const PRIMARY_BUTTON =

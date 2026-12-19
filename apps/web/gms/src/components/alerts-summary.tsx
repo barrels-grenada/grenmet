@@ -4,12 +4,8 @@ import {
   InfoIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import {
-  type AlertsResult,
-  alertsDisplayLevel,
-  alertsSummary,
-  type GreenStatus,
-} from "@/lib/cap-alerts";
+import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
+import { alertsDisplayLevel, alertsSummary } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
 
 /**

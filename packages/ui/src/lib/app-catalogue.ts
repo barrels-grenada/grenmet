@@ -13,13 +13,8 @@
  * button in the store (the store does not read audiences yet; ADR-0072 slice 5).
  * Who sees a launcher tile is the launcher's `staff` flag (`./app-launcher`).
  */
-import {
-  APP_STATUS,
-  type AppId,
-  type AppStatus,
-  authKeyOf,
-  type PublicAppId,
-} from "./app-status";
+import type { AppId, AppStatus, PublicAppId } from "./app-status";
+import { APP_STATUS, authKeyOf } from "./app-status";
 
 /** "pwa" is a phone-first installable app; "web" opens as a website. */
 export type AppKind = "web" | "pwa";

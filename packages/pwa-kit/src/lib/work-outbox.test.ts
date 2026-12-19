@@ -1,11 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import type { WorkJob, WorkResult, WorkStore } from "./work-outbox";
 import {
   createWorkOutbox,
   isWorkJobExpired,
   PENDING_WORK_MAX_AGE_MS,
-  type WorkJob,
-  type WorkResult,
-  type WorkStore,
   webStorageWorkStore,
 } from "./work-outbox";
 

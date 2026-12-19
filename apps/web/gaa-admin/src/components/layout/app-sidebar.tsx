@@ -15,7 +15,8 @@ import Link from "next/link";
 import { useShallow } from "zustand/react/shallow";
 import { sidebarItems } from "@/navigation/sidebar-items";
 import { NavMain } from "./nav-main";
-import { NavUser, type NavUserData } from "./nav-user";
+import type { NavUserData } from "./nav-user";
+import { NavUser } from "./nav-user";
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   readonly user: NavUserData;

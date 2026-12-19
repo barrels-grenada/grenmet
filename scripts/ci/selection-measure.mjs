@@ -11,10 +11,9 @@
 
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-
-import { GROUP_CHECKS } from "./selection-report.mjs";
-import { CODEQL_LANGUAGES, GROUPS, selectChecks } from "./select-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
+import { CODEQL_LANGUAGES, GROUPS, selectChecks } from "./select-checks.mjs";
+import { GROUP_CHECKS } from "./selection-report.mjs";
 
 /** Group names a rollout-`on` decision skips. */
 export function skippedGroups(decision) {

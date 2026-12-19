@@ -8,9 +8,8 @@ import {
   removeOrganisationMember,
   updateOrganisationMember,
 } from "@/lib/api";
+import type { MemberAction, MemberNoticeCode } from "@/lib/member-form";
 import {
-  type MemberAction,
-  type MemberNoticeCode,
   memberNoticeForError,
   parseMemberAdd,
   parseMemberRemove,

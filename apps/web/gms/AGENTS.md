@@ -16,6 +16,7 @@ used by this app.
 ## Data sources — no database
 
 No DB access. Two backends, never gaa-admin (it only authors into FastAPI):
+
 - **FastAPI = weather data** (`AUTH_API_URL` + `AUTH_API_V1_STR`, no cookies):
   forecast, current conditions, the MBIA month summary behind Grenada in data
   (`fetchMonthSummary`, mapped by `src/lib/month-summary.ts`), NASA POWER daily rainfall and solar for `/climate/historical` climate indices (TXx, TNn, Rx1day, R10mm, CDD, CWD, R20mm, PRCPTOT, SDII, Rx5day, TXge30, TXge35, TMm per month and year, `src/lib/climate-indices.ts`, `components/pages/climate-indices.tsx`; `?year=` GET form, null shown as a dash, a withheld value as the word Incomplete with a note "not enough days reported: N of M" (ETCCDI missing-data rule, distinct from provisional), #992); `/climate/rainfall` (`src/lib/climate-daily.ts`, `ClimateDailyNasa`; satellite estimate, credited, never a GMS product, unavailable shown as such, #2425), published products (`src/lib/products.ts`,

@@ -1,7 +1,6 @@
 import "server-only";
-
+import type { PaymentPayoutCreate } from "@barrelsgd/api-client";
 import {
-  type PaymentPayoutCreate,
   paymentBalanceListPublicSchema,
   paymentLedgerEntryPublicSchema,
   paymentLedgerListPublicSchema,

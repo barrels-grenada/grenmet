@@ -1,10 +1,10 @@
 import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
-import {
-  type BookingCustomerNotes,
-  type BookingCustomerNoteVersion,
-  type BookingStudioDetail,
-  ResponseError,
+import type {
+  BookingCustomerNotes,
+  BookingCustomerNoteVersion,
+  BookingStudioDetail,
 } from "@barrelsgd/api-client";
+import { ResponseError } from "@barrelsgd/api-client";
 import {
   formatDateTime,
   formatMoney,
@@ -36,17 +36,16 @@ import {
   getCustomerNotes,
 } from "@/lib/studio-api";
 import { guarded, loadOrganisation } from "@/lib/studio-page";
+import type { DepositState, PaymentKind } from "@/lib/studio-view";
 import {
   ACCEPTED_AWAITING_VIEW,
   acceptedAwaitingPayment,
   businessDepositView,
   canManageBookings,
   canMarkDepositReceived,
-  type DepositState,
   depositState,
   isBookingAddress,
   localWhenNow,
-  type PaymentKind,
   paymentWord,
   paysAfterYouAccept,
   takesDeposit,

@@ -3,12 +3,12 @@ import type { Route } from "next";
 
 const APPLE_DEVICE_REGEX = /(Mac|iPhone|iPod|iPad)/iu;
 
-import {
-  type AutocompleteApi,
-  type AutocompleteCollection,
-  type AutocompleteState,
-  createAutocomplete,
+import type {
+  AutocompleteApi,
+  AutocompleteCollection,
+  AutocompleteState,
 } from "@algolia/autocomplete-core";
+import { createAutocomplete } from "@algolia/autocomplete-core";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { Dialog } from "@base-ui/react/dialog";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";

@@ -2,7 +2,8 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import type { ManagedEvent } from "@/domain/types";
-import { type ShellEvent, shellEventOf } from "@/lib/dash-navigation";
+import type { ShellEvent } from "@/lib/dash-navigation";
+import { shellEventOf } from "@/lib/dash-navigation";
 
 /** Host-only, like `events_organiser`: the last event the member opened in the console. */
 export const LISTING_COOKIE = "events_listing";

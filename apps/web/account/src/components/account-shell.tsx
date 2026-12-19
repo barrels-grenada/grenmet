@@ -6,7 +6,8 @@ import type { ReactNode } from "react";
 import { AccountLauncher } from "@/components/account-launcher";
 import { AccountNav } from "@/components/account-nav";
 import { AvatarMenu } from "@/components/avatar-menu";
-import { type AccountSection, FOOTER_LINKS } from "@/lib/account-sections";
+import type { AccountSection } from "@/lib/account-sections";
+import { FOOTER_LINKS } from "@/lib/account-sections";
 
 function FooterLinks({ className }: { readonly className?: string }) {
   return (

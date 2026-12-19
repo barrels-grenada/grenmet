@@ -1,13 +1,12 @@
 "use client";
 
+import type { TransmissionPublic, WarningDetail } from "@barrelsgd/api-client";
 import {
   aviationmetGetWarningQueryKey,
-  type TransmissionPublic,
   useAviationmetCancelWarning,
   useAviationmetCheckWarning,
   useAviationmetGetWarning,
   useAviationmetIssueWarning,
-  type WarningDetail,
 } from "@barrelsgd/api-client";
 import {
   AlertDialog,
@@ -22,10 +21,10 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useState } from "react";
+import type { DeskAccess } from "@/lib/aviationmet/warnings";
 import {
   actionErrorMessage,
   checkRule,
-  type DeskAccess,
   errorStatus,
   formatDesk,
   issueRule,

@@ -1,8 +1,6 @@
 import "server-only";
-import {
-  type ClimateDailyResponse,
-  climateDailyResponseSchema,
-} from "@barrelsgd/api-client";
+import type { ClimateDailyResponse } from "@barrelsgd/api-client";
+import { climateDailyResponseSchema } from "@barrelsgd/api-client";
 import { cache } from "react";
 import { endpoint } from "@/lib/products";
 import { reportError } from "@/lib/report-error";

@@ -1,7 +1,6 @@
 import "server-only";
-
+import type { ClockResult } from "@barrelsgd/api-client";
 import {
-  type ClockResult,
   clockRequestSchema,
   hrClockStatus200Schema,
 } from "@barrelsgd/api-client";

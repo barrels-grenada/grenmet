@@ -10,15 +10,15 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import type { CSSProperties, ReactNode } from "react";
-import { type AdminNavGroup, getTabItems } from "../lib/navigation";
-import { AdminSearch, type AdminSearchProps } from "./admin-search";
-import {
-  type AdminBrand,
-  AdminSidebar,
-  type AdminUserSlot,
-} from "./admin-sidebar";
+import type { AdminNavGroup } from "../lib/navigation";
+import { getTabItems } from "../lib/navigation";
+import type { AdminSearchProps } from "./admin-search";
+import { AdminSearch } from "./admin-search";
+import type { AdminBrand, AdminUserSlot } from "./admin-sidebar";
+import { AdminSidebar } from "./admin-sidebar";
 import { AdminTabBar, TAB_BAR_CLEARANCE_CLASS } from "./admin-tab-bar";
-import { LayoutControls, type LayoutControlsProps } from "./layout-controls";
+import type { LayoutControlsProps } from "./layout-controls";
+import { LayoutControls } from "./layout-controls";
 import { ThemeSwitcher } from "./theme-switcher";
 
 export interface AdminShellSlots {

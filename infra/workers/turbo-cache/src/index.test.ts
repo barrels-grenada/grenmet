@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  type CacheBucket,
-  type CacheObject,
-  type Env,
-  handle,
-  MAX_ARTIFACT_BYTES,
-  safeEqual,
-} from "./index";
+import type { CacheBucket, CacheObject, Env } from "./index";
+import { handle, MAX_ARTIFACT_BYTES, safeEqual } from "./index";
 
 const READ = "turbo-read-test-token-01";
 const WRITE = "turbo-write-test-token-01";

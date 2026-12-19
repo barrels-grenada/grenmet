@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AlertGroups } from "@/components/pages/alert-groups";
-import { type AlertsResult, severityLevel } from "@/lib/cap-alerts";
+import type { AlertsResult } from "@/lib/cap-alerts";
+import { severityLevel } from "@/lib/cap-alerts";
 import {
   WARNING_LEVEL_SURFACE,
   WARNING_LEVEL_SWATCH,

@@ -1,10 +1,12 @@
+import type {
+  TicketingEventSummary,
+  TicketingOfflineAdmission,
+  TicketingOfflineList,
+  TicketingOfflineSyncResult,
+  TicketingScanResult,
+} from "@barrelsgd/api-client";
 import {
   configureApiClient,
-  type TicketingEventSummary,
-  type TicketingOfflineAdmission,
-  type TicketingOfflineList,
-  type TicketingOfflineSyncResult,
-  type TicketingScanResult,
   ticketingAdmitTicket,
   ticketingEventSummarySchema,
   ticketingOfflineAdmissions,

@@ -1,4 +1,5 @@
-import { type ReactNode, useId } from "react";
+import type { ReactNode } from "react";
+import { useId } from "react";
 import { Intro, IntroFooter } from "@/components/intro";
 import { StarField } from "@/components/star-field";
 import { ThemeToggle } from "@/components/theme-toggle";

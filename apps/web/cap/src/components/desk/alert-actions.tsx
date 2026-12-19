@@ -1,8 +1,10 @@
 "use client";
 
+import type {
+  CapAlertPublic,
+  CapValidationResult,
+} from "@barrelsgd/api-client";
 import {
-  type CapAlertPublic,
-  type CapValidationResult,
   capApproveAlert,
   capCancelAlert,
   capEmergencyPublishAlert,
@@ -31,7 +33,8 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import { can, canAny, isEditable } from "@/lib/desk/allowed-actions";
-import { type DeskError, describeDeskError } from "@/lib/desk/errors";
+import type { DeskError } from "@/lib/desk/errors";
+import { describeDeskError } from "@/lib/desk/errors";
 import type { DeskPermissions } from "@/lib/desk/permissions";
 
 type Action =

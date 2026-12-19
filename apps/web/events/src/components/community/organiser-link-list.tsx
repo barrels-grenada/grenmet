@@ -7,7 +7,8 @@ import {
   TIKTOK_PATH,
   WHATSAPP_PATH,
 } from "@/lib/brand-icons";
-import { type OrganiserLinkKind, organiserLinks } from "@/lib/organiser-links";
+import type { OrganiserLinkKind } from "@/lib/organiser-links";
+import { organiserLinks } from "@/lib/organiser-links";
 
 const BRAND_PATHS: Partial<Record<OrganiserLinkKind, string>> = {
   whatsapp: WHATSAPP_PATH,

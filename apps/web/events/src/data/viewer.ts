@@ -6,7 +6,8 @@ import { cache } from "react";
 import type { Profile } from "@/domain/types";
 import { apiOptions } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
-import { type EventsSession, getSession } from "@/lib/session";
+import type { EventsSession } from "@/lib/session";
+import { getSession } from "@/lib/session";
 import { ANONYMOUS_VIEWER_ID, isSignedIn } from "./viewer-profile";
 
 const ANONYMOUS_VIEWER: Profile = {

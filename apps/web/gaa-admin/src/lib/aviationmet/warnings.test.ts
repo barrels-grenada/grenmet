@@ -1,5 +1,6 @@
 import type { WarningPublic } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
+import type { WarningFormValues } from "./warnings";
 import {
   checkRule,
   countdown,
@@ -10,7 +11,6 @@ import {
   statusLabel,
   validateCancelReason,
   validateWarningForm,
-  type WarningFormValues,
 } from "./warnings";
 
 const RE_1 = /10 minutes/u;

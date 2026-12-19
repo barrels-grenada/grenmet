@@ -1,6 +1,6 @@
 import "server-only";
-
-import { type PasskeyPublic, passkeyPublicSchema } from "@barrelsgd/api-client";
+import type { PasskeyPublic } from "@barrelsgd/api-client";
+import { passkeyPublicSchema } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { z } from "zod";

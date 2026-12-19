@@ -1,11 +1,7 @@
 import type { CollectionAfterChangeHook, Payload } from "payload";
 import { getEnv } from "../env";
-import {
-  isSiteCollection,
-  type SiteCollection,
-  siteAddress,
-  sitePath,
-} from "./gms-site";
+import type { SiteCollection } from "./gms-site";
+import { isSiteCollection, siteAddress, sitePath } from "./gms-site";
 import { isLive } from "./publication-status";
 
 /**

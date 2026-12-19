@@ -2,7 +2,8 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { type SiteSearchEntry, searchSite } from "@/data/site-search";
+import type { SiteSearchEntry } from "@/data/site-search";
+import { searchSite } from "@/data/site-search";
 import { reportError } from "@/lib/report-error";
 export function SiteSearch() {
   const [query, setQuery] = useState("");

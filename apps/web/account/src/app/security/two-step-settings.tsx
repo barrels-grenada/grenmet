@@ -6,7 +6,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@barrelsgd/ui/components/ui/dialog";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
+import { useState } from "react";
 import { CodeField } from "@/components/code-field";
 import { useConfirmGate } from "@/components/confirm-gate";
 import {

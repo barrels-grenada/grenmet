@@ -14,7 +14,8 @@ import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Spinner } from "@barrelsgd/ui/components/ui/spinner";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { cn } from "@barrelsgd/ui/lib/utils";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import { useId, useState } from "react";
 
 /** What the app's action reports back. The kit shows `message` as written text. */
 export interface ConfirmResult {

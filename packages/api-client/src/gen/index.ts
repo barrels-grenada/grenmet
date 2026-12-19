@@ -104,6 +104,7 @@ export { authIssueSignInSetup } from "./clients/authIssueSignInSetup.js";
 export { authJoinAccountApp } from "./clients/authJoinAccountApp.js";
 export { authLeaveAccountApp } from "./clients/authLeaveAccountApp.js";
 export { authListAccountApps } from "./clients/authListAccountApps.js";
+export { authListAppShelf } from "./clients/authListAppShelf.js";
 export { authListAssignableRoles } from "./clients/authListAssignableRoles.js";
 export { authListPasskeys } from "./clients/authListPasskeys.js";
 export { authListSuperuserInvitations } from "./clients/authListSuperuserInvitations.js";
@@ -1630,6 +1631,12 @@ export {
   authListAccountAppsMutationOptions,
   useAuthListAccountApps,
 } from "./hooks/useAuthListAccountApps.js";
+export type { AuthListAppShelfQueryKey } from "./hooks/useAuthListAppShelf.js";
+export {
+  authListAppShelfQueryKey,
+  authListAppShelfQueryOptions,
+  useAuthListAppShelf,
+} from "./hooks/useAuthListAppShelf.js";
 export type { AuthListAssignableRolesQueryKey } from "./hooks/useAuthListAssignableRoles.js";
 export {
   authListAssignableRolesQueryKey,
@@ -7296,6 +7303,7 @@ export { appPhoneCodeStartPropertiesChannelEnum } from "./models/AppPhoneCodeSta
 export type { AppPhoneCodeVerify } from "./models/AppPhoneCodeVerify.js";
 export type { AppPublic } from "./models/AppPublic.js";
 export type { ApprovalLine } from "./models/ApprovalLine.js";
+export type { AppShelfPublic } from "./models/AppShelfPublic.js";
 export type { AppSubscriptionChannel } from "./models/AppSubscriptionChannel.js";
 export { appSubscriptionChannel } from "./models/AppSubscriptionChannel.js";
 export type { AppSubscriptionCheckoutCreate } from "./models/AppSubscriptionCheckoutCreate.js";
@@ -9409,6 +9417,7 @@ export { appPhoneCodeStartSchema } from "./zod/appPhoneCodeStartSchema.js";
 export { appPhoneCodeVerifySchema } from "./zod/appPhoneCodeVerifySchema.js";
 export { appPublicSchema } from "./zod/appPublicSchema.js";
 export { approvalLineSchema } from "./zod/approvalLineSchema.js";
+export { appShelfPublicSchema } from "./zod/appShelfPublicSchema.js";
 export { appSubscriptionChannelSchema } from "./zod/appSubscriptionChannelSchema.js";
 export { appSubscriptionCheckoutCreateSchema } from "./zod/appSubscriptionCheckoutCreateSchema.js";
 export { appSubscriptionCheckoutPublicSchema } from "./zod/appSubscriptionCheckoutPublicSchema.js";
@@ -10412,6 +10421,17 @@ export {
   authListAccountAppsStatus401Schema,
   authListAccountAppsStatus422Schema,
 } from "./zod/authListAccountAppsSchema.js";
+export {
+  authListAppShelfErrorSchema,
+  authListAppShelfPathAppSchema,
+  authListAppShelfPathSchema,
+  authListAppShelfResponseSchema,
+  authListAppShelfStatus200Schema,
+  authListAppShelfStatus401Schema,
+  authListAppShelfStatus404Schema,
+  authListAppShelfStatus422Schema,
+  authListAppShelfStatus429Schema,
+} from "./zod/authListAppShelfSchema.js";
 export {
   authListAssignableRolesErrorSchema,
   authListAssignableRolesQueryOrganisationIdSchema,
@@ -15396,6 +15416,7 @@ export {
   eventsCreateSuggestionResponseSchema,
   eventsCreateSuggestionStatus201Schema,
   eventsCreateSuggestionStatus401Schema,
+  eventsCreateSuggestionStatus404Schema,
   eventsCreateSuggestionStatus422Schema,
   eventsCreateSuggestionStatus429Schema,
 } from "./zod/eventsCreateSuggestionSchema.js";

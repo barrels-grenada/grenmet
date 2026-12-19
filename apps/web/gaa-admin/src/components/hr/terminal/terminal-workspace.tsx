@@ -1,7 +1,7 @@
 "use client";
 
+import type { TerminalAttentionOutcome } from "@barrelsgd/api-client";
 import {
-  type TerminalAttentionOutcome,
   useAuthGetEffectiveAccess,
   useHrListDepartments,
 } from "@barrelsgd/api-client";

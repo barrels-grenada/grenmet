@@ -3,12 +3,14 @@
 // match the generated schema before a screen shows it. Photos are not here yet:
 // attaching one waits for the contractor's organisation (#2926).
 
+import type {
+  CleanerClockIn,
+  CleanerProblem,
+  CleanerProblemPropertiesCategoryEnum,
+  CleanerShift,
+  CleanerVisit,
+} from "@barrelsgd/api-client";
 import {
-  type CleanerClockIn,
-  type CleanerProblem,
-  type CleanerProblemPropertiesCategoryEnum,
-  type CleanerShift,
-  type CleanerVisit,
   janitorialClockIn,
   janitorialClockInResponseSchema,
   janitorialCompleteVisit,
@@ -24,12 +26,12 @@ import {
   janitorialStartVisit,
   janitorialStartVisitResponseSchema,
 } from "@barrelsgd/api-client";
+import type { Outcome } from "@/lib/problems";
 import {
   detailOf,
   failed,
   invalidResponse,
   isHttpError,
-  type Outcome,
   problemOf,
 } from "@/lib/problems";
 import type { JanitorSession } from "@/lib/session";

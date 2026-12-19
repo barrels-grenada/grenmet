@@ -1,5 +1,11 @@
 import "server-only";
-
+import type {
+  PasskeyOptionsPublic,
+  PasskeyRegistered,
+  PasskeyRegisterVerify,
+  PasskeySignInVerify,
+  SessionLoginResponse,
+} from "@barrelsgd/api-client";
 import {
   authListPasskeysResponseSchema,
   authPasskeyEligibilityResponseSchema,
@@ -7,11 +13,6 @@ import {
   authRegisterVerifyResponseSchema,
   authSignInOptionsResponseSchema,
   authSignInVerifyResponseSchema,
-  type PasskeyOptionsPublic,
-  type PasskeyRegistered,
-  type PasskeyRegisterVerify,
-  type PasskeySignInVerify,
-  type SessionLoginResponse,
 } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "./auth-config";

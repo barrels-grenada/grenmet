@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  type HrMeOrganisationPublic,
-  hrGetMyOrganisationsStatus200Schema,
-} from "@barrelsgd/api-client";
+import type { HrMeOrganisationPublic } from "@barrelsgd/api-client";
+import { hrGetMyOrganisationsStatus200Schema } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";

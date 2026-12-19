@@ -23,6 +23,7 @@ import { appendFileSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { GRENMET_REPO, isAllowedRepo } from "../lib/repo.mjs";
 import { groupObservations } from "./audit-checks.mjs";
 import {
   aggregateReceipt,
@@ -31,7 +32,6 @@ import {
   mayBeNotApplicable,
 } from "./audit-daily.mjs";
 import { publishObservations } from "./audit-report.mjs";
-import { GRENMET_REPO, isAllowedRepo } from "../lib/repo.mjs";
 
 export const REPO = GRENMET_REPO;
 export const BOT_LOGIN = "github-actions[bot]";
@@ -271,9 +271,7 @@ export async function main(
     // repository owner now that the repository belongs to an organisation.
     login: BOT_LOGIN,
     trustedAuthors: [
-      ...new Set(
-        [TIMER_LOGIN, env.GITHUB_REPOSITORY_OWNER].filter(Boolean)
-      ),
+      ...new Set([TIMER_LOGIN, env.GITHUB_REPOSITORY_OWNER].filter(Boolean)),
     ],
   });
   if (env.GITHUB_STEP_SUMMARY)

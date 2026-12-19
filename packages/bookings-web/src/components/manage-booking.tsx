@@ -2,7 +2,8 @@
 
 import type { BookingPublicDetail } from "@barrelsgd/api-client";
 import { useState } from "react";
-import { type Outcome, tellsToContact } from "../lib/booking-errors";
+import type { Outcome } from "../lib/booking-errors";
+import { tellsToContact } from "../lib/booking-errors";
 import {
   businessDepositAwaitsAcceptance,
   businessDepositWhileOpen,
@@ -20,7 +21,8 @@ import {
   payLaterLine,
   paymentReceivedHeld,
 } from "../lib/booking-payment";
-import { type BookingRulesInput, holdEndsLine } from "../lib/booking-policy";
+import type { BookingRulesInput } from "../lib/booking-policy";
+import { holdEndsLine } from "../lib/booking-policy";
 import type { ManageBookingActions, SlotList } from "../lib/booking-types";
 import { contactEnding } from "../lib/business-contact";
 import { BookedAddOns } from "./add-on-step";

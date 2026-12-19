@@ -37,8 +37,10 @@ import {
 import { recordDepositAction } from "@/app/studio/[orgSlug]/bookings/[id]/actions";
 import { CARD } from "@/components/studio/studio-ui";
 import { keepValuesOnSubmit } from "@/lib/keep-values";
-import { type ActionState, IDLE } from "@/lib/studio-action-state";
-import { type PaymentKind, paymentWord, rotatesKey } from "@/lib/studio-view";
+import type { ActionState } from "@/lib/studio-action-state";
+import { IDLE } from "@/lib/studio-action-state";
+import type { PaymentKind } from "@/lib/studio-view";
+import { paymentWord, rotatesKey } from "@/lib/studio-view";
 
 const TARGET = "min-h-11";
 

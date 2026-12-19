@@ -1,10 +1,10 @@
+import type { LucideIcon } from "lucide-react";
 import {
   BookOpen,
   Briefcase,
   CalendarCheck,
   CloudSun,
   LayoutDashboard,
-  type LucideIcon,
   Newspaper,
   Plane,
   Radio,

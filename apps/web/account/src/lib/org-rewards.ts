@@ -1,13 +1,14 @@
 import "server-only";
-
+import type {
+  ProgramCreate,
+  RewardsAchievementCreate,
+  RewardsChallengeCreate,
+  RewardsTrailCreate,
+  RewardsTrailStopCreate,
+  RewardsTrailUpdate,
+} from "@barrelsgd/api-client";
 import {
   createClient,
-  type ProgramCreate,
-  type RewardsAchievementCreate,
-  type RewardsChallengeCreate,
-  type RewardsTrailCreate,
-  type RewardsTrailStopCreate,
-  type RewardsTrailUpdate,
   rewardsConfirmRedemption,
   rewardsCreateProgram,
   rewardsListPrograms,

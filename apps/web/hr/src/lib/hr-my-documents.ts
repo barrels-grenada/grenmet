@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  type EmployeeDocumentListPublic,
-  hrGetDocumentsStatus200Schema,
-} from "@barrelsgd/api-client";
+import type { EmployeeDocumentListPublic } from "@barrelsgd/api-client";
+import { hrGetDocumentsStatus200Schema } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";

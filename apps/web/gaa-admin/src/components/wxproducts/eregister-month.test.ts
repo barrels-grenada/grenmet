@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Observation } from "./eregister-month";
 import {
   columnTitle,
   currentMonth,
@@ -12,7 +13,6 @@ import {
   monthRange,
   monthRows,
   NO_FILTERS,
-  type Observation,
   parseWorkbookSearch,
   problemMessages,
   problemsByKey,

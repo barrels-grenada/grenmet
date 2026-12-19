@@ -1,7 +1,8 @@
 import { IconTile } from "@barrelsgd/ui/components/ui/icon-tile";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
-import { ACCOUNT_SECTIONS, type AccountSection } from "@/lib/account-sections";
+import type { AccountSection } from "@/lib/account-sections";
+import { ACCOUNT_SECTIONS } from "@/lib/account-sections";
 
 interface AccountNavProps {
   current: AccountSection;

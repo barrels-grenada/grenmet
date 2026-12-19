@@ -20,11 +20,8 @@ import {
   saveWipayAccount,
   startWipayTestCheckout,
 } from "@/lib/studio-api";
-import {
-  ADMIN_REQUIRED,
-  type StudioFailure,
-  settingsFailure,
-} from "@/lib/studio-errors";
+import type { StudioFailure } from "@/lib/studio-errors";
+import { ADMIN_REQUIRED, settingsFailure } from "@/lib/studio-errors";
 import { canManageBookings } from "@/lib/studio-view";
 import { wipayAccount, wipayEnvironmentToSend } from "@/lib/wipay-account";
 

@@ -1,7 +1,8 @@
 "use client";
 
 import type { GmsCataloguePublic } from "@barrelsgd/api-client";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
+import { createContext, useContext } from "react";
 
 const GmsCatalogueContext = createContext<GmsCataloguePublic | null>(null);
 

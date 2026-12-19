@@ -1,10 +1,7 @@
 "use client";
 
-import {
-  type GradeSetup,
-  type StaffAddResult,
-  useAuthGetRoles,
-} from "@barrelsgd/api-client";
+import type { GradeSetup, StaffAddResult } from "@barrelsgd/api-client";
+import { useAuthGetRoles } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useId, useMemo, useState } from "react";

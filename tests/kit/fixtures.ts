@@ -1,8 +1,11 @@
 import { test as base } from "@playwright/test";
-import { accountForWorker, accountPool, type E2eAccount } from "./accounts";
-import { createDataFactory, type DataFactory, newRunId } from "./data";
+import type { E2eAccount } from "./accounts";
+import { accountForWorker, accountPool } from "./accounts";
+import type { DataFactory } from "./data";
+import { createDataFactory, newRunId } from "./data";
 import { processEnv } from "./env";
-import { createMailbox, type Mailbox, mailboxUrl } from "./mailbox";
+import type { Mailbox } from "./mailbox";
+import { createMailbox, mailboxUrl } from "./mailbox";
 import { storageStatePath } from "./session";
 
 interface WorkerFixtures {

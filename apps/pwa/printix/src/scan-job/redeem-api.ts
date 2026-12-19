@@ -2,18 +2,14 @@
 // schema. The answer is the job and its own verification key; the key is kept in
 // memory by the caller and never stored or shown.
 
+import type { ScanJobOpened } from "@barrelsgd/api-client";
 import {
   eventsRedeemScanGrant,
   eventsRedeemScanGrantResponseSchema,
-  type ScanJobOpened,
 } from "@barrelsgd/api-client";
 import { reportError } from "@/lib/report-error";
-import {
-  invalidResponse,
-  isHttpError,
-  type Problem,
-  problemOf,
-} from "@/organiser/errors";
+import type { Problem } from "@/organiser/errors";
+import { invalidResponse, isHttpError, problemOf } from "@/organiser/errors";
 import type { OrganiserSession } from "@/organiser/session";
 
 const REQUEST_TIMEOUT_MS = 15_000;

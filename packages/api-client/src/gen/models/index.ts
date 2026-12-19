@@ -103,6 +103,7 @@ export { appPhoneCodeStartPropertiesChannelEnum } from "./AppPhoneCodeStartPrope
 export type { AppPhoneCodeVerify } from "./AppPhoneCodeVerify.js";
 export type { AppPublic } from "./AppPublic.js";
 export type { ApprovalLine } from "./ApprovalLine.js";
+export type { AppShelfPublic } from "./AppShelfPublic.js";
 export type { AppSubscriptionChannel } from "./AppSubscriptionChannel.js";
 export { appSubscriptionChannel } from "./AppSubscriptionChannel.js";
 export type { AppSubscriptionCheckoutCreate } from "./AppSubscriptionCheckoutCreate.js";

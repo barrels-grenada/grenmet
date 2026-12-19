@@ -1,10 +1,10 @@
 "use client";
 
+import type { TrainingRecordPublic } from "@barrelsgd/api-client";
 import {
   hrArchiveTrainingRecord,
   hrCreateTrainingRecord,
   hrGetTrainingRecords,
-  type TrainingRecordPublic,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";

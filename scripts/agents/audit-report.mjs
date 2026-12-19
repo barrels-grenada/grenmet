@@ -4,12 +4,12 @@
 // output, stderr, repository contents, and private session data are never read.
 
 import { createHash } from "node:crypto";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import {
   consolidateLegacy,
   updateTrackers,
   validateSecurityMetadata,
 } from "./audit-security-report.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const EXPECTED_REPO = GRENMET_REPO;
 const LABEL = "codex-audit";
@@ -481,7 +481,11 @@ async function applyPlan(planned, repo, runGh, result) {
 }
 
 function validateRequest({ observations, repo, commit, runGh, maxNewIssues }) {
-  if (typeof repo !== "string" || repo.toLowerCase() !== EXPECTED_REPO.toLowerCase()) throw new Error(`repo must be ${EXPECTED_REPO}`);
+  if (
+    typeof repo !== "string" ||
+    repo.toLowerCase() !== EXPECTED_REPO.toLowerCase()
+  )
+    throw new Error(`repo must be ${EXPECTED_REPO}`);
   if (typeof commit !== "string" || !SHA_PATTERN.test(commit))
     throw new Error("commit must be a full Git SHA");
   if (typeof runGh !== "function") throw new Error("runGh must be a function");

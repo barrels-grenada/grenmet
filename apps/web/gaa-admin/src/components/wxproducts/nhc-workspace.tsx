@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  type NhcContent,
-  type NhcJob,
-  type NhcPage,
-  nhcContentSchema,
-  nhcJobSchema,
-} from "@barrelsgd/api-client";
+import type { NhcContent, NhcJob, NhcPage } from "@barrelsgd/api-client";
+import { nhcContentSchema, nhcJobSchema } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import type { Route } from "next";

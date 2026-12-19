@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { type Problem, problemMessage } from "@/lib/problems";
+import type { Problem } from "@/lib/problems";
+import { problemMessage } from "@/lib/problems";
 
 interface SignInScreenProps {
   readonly notice: string | null;

@@ -6,10 +6,10 @@ import { PageHeader } from "@/components/page-header";
 import { NewsletterPreferences } from "@/components/pages/newsletter-preferences";
 import { PageSection } from "@/components/pages/page-section";
 import { Prose } from "@/components/pages/prose";
+import type { SubscribedListView } from "@/lib/newsletter-preferences";
 import {
   PREFERENCES_INVALID_MESSAGE,
   PREFERENCES_UNAVAILABLE_MESSAGE,
-  type SubscribedListView,
 } from "@/lib/newsletter-preferences";
 import { reportError } from "@/lib/report-error";
 import { visitorClient } from "@/lib/visitor-client";

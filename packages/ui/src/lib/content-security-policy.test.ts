@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { CspApp } from "./content-security-policy";
 import {
   APP_SOURCES,
   buildContentSecurityPolicy,
-  type CspApp,
   contentSecurityPolicyHeaders,
   contentSecurityPolicyNonceHeaders,
   ENFORCED_APPS,

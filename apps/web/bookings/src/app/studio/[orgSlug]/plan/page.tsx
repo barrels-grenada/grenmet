@@ -34,7 +34,8 @@ import {
   quoteChoice,
 } from "@/lib/billing-plan";
 import { reportError } from "@/lib/report-error";
-import { requireSession, type StudioSession } from "@/lib/session";
+import type { StudioSession } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 import { getBookingsPricing, listAppSubscriptions } from "@/lib/studio-api";
 import type { StudioFailure } from "@/lib/studio-errors";
 import { loadOrganisation } from "@/lib/studio-page";

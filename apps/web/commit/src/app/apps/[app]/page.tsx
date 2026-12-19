@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { ChangeList } from "@/components/change-list";
 import { ContentWrapper } from "@/components/post-article";
 import { SiteLayout } from "@/components/site-layout";
-import { APP_LABELS, type AppSlug, appLabel } from "@/lib/apps";
+import type { AppSlug } from "@/lib/apps";
+import { APP_LABELS, appLabel } from "@/lib/apps";
 import {
   appPath,
   appsWithEntries,

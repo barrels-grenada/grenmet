@@ -4,10 +4,11 @@
 // limit (60 a minute) counts each visitor, not this server.
 
 import "server-only";
-
+import type {
+  BookingPublicBusiness,
+  BookingPublicBusinessPage,
+} from "@barrelsgd/api-client";
 import {
-  type BookingPublicBusiness,
-  type BookingPublicBusinessPage,
   bookingsListPublicBusinesses,
   createClient,
 } from "@barrelsgd/api-client";

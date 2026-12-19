@@ -1,15 +1,13 @@
 "use client";
 
-import {
-  type NotificationPreferencePublic,
-  useNotificationsUpdateNotificationPreferences,
-} from "@barrelsgd/api-client";
+import type { NotificationPreferencePublic } from "@barrelsgd/api-client";
+import { useNotificationsUpdateNotificationPreferences } from "@barrelsgd/api-client";
 import { Switch } from "@barrelsgd/ui/components/ui/switch";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { ensureSameOriginApiClient } from "@/lib/api-client-setup";
+import type { PreferenceChannel } from "@/lib/notification-preferences";
 import {
-  type PreferenceChannel,
   preferenceErrorMessage,
   shouldReportPreferenceError,
 } from "@/lib/notification-preferences";

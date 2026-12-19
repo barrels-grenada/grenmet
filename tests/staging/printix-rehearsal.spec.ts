@@ -1,13 +1,6 @@
 import { readFile } from "node:fs/promises";
-import {
-  type Browser,
-  type BrowserContext,
-  chromium,
-  type Download,
-  devices,
-  type Page,
-  webkit,
-} from "@playwright/test";
+import type { Browser, BrowserContext, Download, Page } from "@playwright/test";
+import { chromium, devices, webkit } from "@playwright/test";
 import { expect, host, isOnApp, signInWithPassword, test } from "./staging";
 
 /**

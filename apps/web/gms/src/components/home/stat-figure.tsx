@@ -1,5 +1,6 @@
 import type { MonthStat } from "@/lib/month-summary";
-import { measureParts, UNIT_SYSTEMS, type UnitSystem } from "@/lib/units";
+import type { UnitSystem } from "@/lib/units";
+import { measureParts, UNIT_SYSTEMS } from "@/lib/units";
 
 const UNIT_CLASS =
   "ml-1 font-sans font-semibold text-body-sm text-gm-text-secondary leading-body-sm lg:text-body-base lg:leading-body-base";

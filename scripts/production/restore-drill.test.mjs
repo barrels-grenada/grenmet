@@ -501,6 +501,54 @@ test("--pick oldest reads the backup-core sets of a marker layout", () => {
   }
 });
 
+test("--pick oldest also considers the daily dumps once a core marker exists (#2128)", () => {
+  const writeCore = (root, daysAgo) => {
+    const core = join(root, "production", "core");
+    const when = new Date(Date.now() - daysAgo * DAY_MS);
+    const name = `${when.toISOString().replace(/[-:]/gu, "").slice(0, 15)}Z-aaaaaaaa`;
+    mkdirSync(join(core, name), { recursive: true });
+    for (const database of DATABASES) {
+      writeFileSync(join(core, name, `${database}.dump`), "x");
+    }
+    const marker = JSON.stringify({
+      environment: "production",
+      completed_at: when.toISOString(),
+      databases: DATABASES.map((database) => ({
+        database,
+        key: `production/core/${name}/${database}.dump`,
+      })),
+      absent_before_provisioning: [],
+    });
+    writeFileSync(join(core, name, "success.json"), marker);
+    writeFileSync(join(core, "latest-success.json"), marker);
+  };
+  const heads = { ...HEADS, alembic_version: "h2" };
+  // Daily dumps older than the first core set: they are the oldest copy kept.
+  const older = drillRun({
+    flags: ["--pick", "oldest"],
+    heads,
+    populate: (root) => {
+      writeDay(root, 29);
+      writeCore(root, 2);
+    },
+  });
+  if (older.code !== 0 || older.result.backup.age_days !== 29) {
+    fail(older.stdout + older.stderr + JSON.stringify(older.result?.backup));
+  }
+  // A core set older than every daily dump wins instead.
+  const newer = drillRun({
+    flags: ["--pick", "oldest"],
+    heads,
+    populate: (root) => {
+      writeCore(root, 20);
+      writeDay(root, 3);
+    },
+  });
+  if (newer.code !== 0 || newer.result.backup.age_days !== 20) {
+    fail(newer.stdout + newer.stderr + JSON.stringify(newer.result?.backup));
+  }
+});
+
 test("--pick oldest with no complete set fails and says so", () => {
   const run = drillRun({
     flags: ["--pick", "oldest"],

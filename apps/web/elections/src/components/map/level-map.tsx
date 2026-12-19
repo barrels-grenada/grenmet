@@ -1,5 +1,6 @@
 import type { GeoFile } from "@/data/types";
-import { FlatMap, type MapRegion } from "./flat-map";
+import type { MapRegion } from "./flat-map";
+import { FlatMap } from "./flat-map";
 import { MapLevelView } from "./map-level-view";
 
 /** Callers supply separately calculated measures at each geographic level. */

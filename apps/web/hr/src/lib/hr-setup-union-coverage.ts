@@ -1,9 +1,8 @@
 import "server-only";
-
+import type { RosterRuleProfilePublic } from "@barrelsgd/api-client";
 import {
   hrListRuleProfilesStatus200Schema,
   hrPutRuleProfileStatus200Schema,
-  type RosterRuleProfilePublic,
   rosterRuleProfileUpdateSchema,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";

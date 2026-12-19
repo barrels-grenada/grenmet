@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { Flag } from "@/components/flag";
 import { MapLevelView } from "@/components/map/map-level-view";
 import { partyColor, partyFillIsDark } from "@/data/parties";
+import type { UserRating } from "@/data/ratings";
 import {
   decodeMap,
   encodeMap,
@@ -14,7 +15,6 @@ import {
   ratingParty,
   ratingsFor,
   tally,
-  type UserRating,
 } from "@/data/ratings";
 import type { ConstituencyCode } from "@/data/types";
 

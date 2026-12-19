@@ -9,6 +9,7 @@ an earlier erasure left. Assertions read the database.
 import logging
 import uuid
 from collections.abc import Iterator
+from typing import Any
 
 import httpx
 import pytest
@@ -234,7 +235,15 @@ async def test_a_second_run_changes_nothing(
     second = await erasure_backfill.backfill_erased_copies(db_async)
 
     assert first.contacts == 1
-    assert second.as_dict() == erasure_backfill.BackfillResult().as_dict()
+    assert second.mail_complete is True
+    # Nothing was changed; only the walk's own position (complete) differs.
+    assert {
+        key: value for key, value in second.as_dict().items() if key != "mail_complete"
+    } == {
+        key: value
+        for key, value in erasure_backfill.BackfillResult().as_dict().items()
+        if key != "mail_complete"
+    }
     assert await _copy_count(db_async) == 0
 
 
@@ -381,6 +390,7 @@ def test_the_result_names_every_table_it_reports() -> None:
         "mail_addresses",
         "mail_rows",
         "contacts_remaining",
+        "mail_complete",
     }
 
 
@@ -432,6 +442,68 @@ async def test_mail_is_walked_page_by_page_past_addresses_that_match_nothing(
     ).all()
     assert sorted(row.to_email for row in rows) == sorted(bystanders)
     assert result.mail_addresses == 1
+
+
+async def test_a_second_run_resumes_the_mail_pass_from_the_cursor(
+    db_async: AsyncSession,
+) -> None:
+    """A run that hits its deadline returns the cursor of the last page done and says the
+    mail pass is not complete; a run given that cursor skips the pages before it."""
+    org = await _org(db_async)
+    token = _token()
+    first_email = f"m-a-{token}@example.com"
+    last_email = f"m-z-{token}@example.com"
+    phone = _phone()
+    for address in (first_email, last_email):
+        erased = await _contact(db_async, org, address, "Gone", phone)
+        await contacts_service.erase_contact(db_async, erased)
+    await db_async.commit()
+    first_sent = _sent_row(org, first_email, name="Gone", phone=phone)
+    last_sent = _sent_row(org, last_email, name="Gone", phone=phone)
+    db_async.add_all([first_sent, last_sent])
+    await db_async.commit()
+    first_id, last_id = first_sent.id, last_sent.id
+
+    # An already expired deadline: one page is done, then the run stops.
+    first = await erasure_backfill.backfill_erased_copies(
+        db_async, mail_batch_size=1, mail_deadline_seconds=0
+    )
+
+    assert first.mail_complete is False
+    assert first.mail_cursor is not None
+    assert first.mail_cursor[0] == org
+    assert first_email not in first.mail_cursor[1]
+    assert last_email not in first.mail_cursor[1]
+    assert "mail_cursor" not in first.as_dict()
+    # Pages are keyed by row id, so which row is first is not fixed: exactly one is done.
+    db_async.expire_all()
+    done_ids = []
+    for row_id, address in ((first_id, first_email), (last_id, last_email)):
+        row = await db_async.get(OutboundEmail, row_id)
+        assert row is not None
+        if row.to_email != address:
+            done_ids.append(row_id)
+    assert len(done_ids) == 1
+
+    second = await erasure_backfill.backfill_erased_copies(
+        db_async, mail_batch_size=1, mail_cursor=first.mail_cursor
+    )
+
+    assert second.mail_complete is True
+    assert second.mail_addresses == 1
+    db_async.expire_all()
+    for row_id, address in ((first_id, first_email), (last_id, last_email)):
+        row = await db_async.get(OutboundEmail, row_id)
+        assert row is not None
+        assert row.to_email != address
+
+
+async def test_a_run_to_the_end_of_the_mail_log_is_complete(
+    db_async: AsyncSession,
+) -> None:
+    result = await erasure_backfill.backfill_erased_copies(db_async)
+
+    assert result.mail_complete is True
 
 
 #: Every table whose rows carry an erase hook. A new hook must add its table here AND
@@ -495,3 +567,91 @@ async def test_a_contact_locked_by_another_session_is_left_and_reported(
     rerun = await erasure_backfill.backfill_erased_copies(db_async)
     assert rerun.contacts == 1
     assert rerun.contacts_remaining == 0
+
+
+class _FakeRedis:
+    def __init__(self) -> None:
+        self.store: dict[str, str] = {}
+        self.ttls: dict[str, int | None] = {}
+
+    async def get(self, key: str) -> str | None:
+        return self.store.get(key)
+
+    async def set(self, key: str, value: str, ex: int | None = None) -> None:
+        self.store[key] = value
+        self.ttls[key] = ex
+
+    async def delete(self, key: str) -> None:
+        self.store.pop(key, None)
+
+
+async def test_no_log_or_job_result_carries_the_mail_cursor_or_an_address(
+    db_async: AsyncSession,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cursor holds a recipient address: it stays out of every log record and out of
+    the stored job result, and the worker resumes from Redis instead."""
+    from src.worker import main as worker_main
+
+    org = await _org(db_async)
+    token = _token()
+    first_email = f"m-a-{token}@example.com"
+    last_email = f"m-z-{token}@example.com"
+    phone = _phone()
+    for address in (first_email, last_email):
+        erased = await _contact(db_async, org, address, "Gone", phone)
+        await contacts_service.erase_contact(db_async, erased)
+    await db_async.commit()
+    db_async.add_all(
+        [
+            _sent_row(org, first_email, name="Gone", phone=phone),
+            _sent_row(org, last_email, name="Gone", phone=phone),
+        ]
+    )
+    await db_async.commit()
+
+    real = erasure_backfill.backfill_erased_copies
+    deadline = {"seconds": 0.0}
+
+    async def _tuned(session: AsyncSession, **kwargs: Any) -> Any:
+        return await real(
+            session,
+            mail_batch_size=1,
+            mail_deadline_seconds=deadline["seconds"],
+            **kwargs,
+        )
+
+    monkeypatch.setattr(erasure_backfill, "backfill_erased_copies", _tuned)
+    redis = _FakeRedis()
+    ctx = {"redis": redis, "job_id": "job-log-test"}
+    with caplog.at_level(logging.DEBUG):
+        first = await worker_main.backfill_erased_contact_copies(ctx)
+    assert first["mail_complete"] is False
+    assert "mail_cursor" not in first
+    assert redis.store  # the resume point is kept, but not in the result or logs
+    assert not [
+        v
+        for v in redis.store.values()
+        if any(f in v for f in (first_email, last_email, token))
+    ]
+
+    texts = [str(first)]
+    for record in caplog.records:
+        texts.append(record.getMessage())
+        texts.append(str(record.__dict__))
+    assert not [
+        t for t in texts if any(f in t for f in (first_email, last_email, token))
+    ]
+
+    caplog.clear()
+    deadline["seconds"] = 3600.0
+    with caplog.at_level(logging.DEBUG):
+        second = await worker_main.backfill_erased_contact_copies(ctx)
+    assert second["mail_complete"] is True
+    assert redis.store == {}
+    assert not [
+        r
+        for r in caplog.records
+        if any(f in r.getMessage() + str(r.__dict__) for f in (first_email, last_email))
+    ]

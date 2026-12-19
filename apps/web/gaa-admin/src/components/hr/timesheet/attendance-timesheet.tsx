@@ -1,8 +1,10 @@
 "use client";
 
+import type {
+  AttendanceShiftPublic,
+  RosterRuleWarningsErrorPublic,
+} from "@barrelsgd/api-client";
 import {
-  type AttendanceShiftPublic,
-  type RosterRuleWarningsErrorPublic,
   useHrGetAttendanceWeek,
   useHrProposeAttendanceCorrection,
   useHrSaveAttendance,

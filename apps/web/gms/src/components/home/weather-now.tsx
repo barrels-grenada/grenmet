@@ -1,19 +1,13 @@
 import { ArrowRightIcon } from "lucide-react";
 import { HomeSection } from "@/components/home/home-section";
-import { NOTE_KINDS, type TabNotes } from "@/components/home/tab-notes";
-import {
-  type MediaItem,
-  WeatherNowPanel,
-} from "@/components/home/weather-now-panel";
+import type { TabNotes } from "@/components/home/tab-notes";
+import { NOTE_KINDS } from "@/components/home/tab-notes";
+import type { MediaItem } from "@/components/home/weather-now-panel";
+import { WeatherNowPanel } from "@/components/home/weather-now-panel";
 import { RelatedLinkAnchor } from "@/components/related-link-anchor";
 import { postedLabel } from "@/lib/clock";
-import type { RelatedLink } from "@/lib/cms";
-import {
-  fetchHomeContent,
-  isSectionHidden,
-  type LivePost,
-  sectionWords,
-} from "@/lib/cms";
+import type { LivePost, RelatedLink } from "@/lib/cms";
+import { fetchHomeContent, isSectionHidden, sectionWords } from "@/lib/cms";
 import { mediaEmbed } from "@/lib/media-embed";
 
 /** The link to show under a live post: its main link, else the first. */

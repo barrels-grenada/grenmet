@@ -1,12 +1,8 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { PartyDot, SeatSquare } from "@/components/party-chip";
-import {
-  type DeclaredResult,
-  type DeclaredSeat,
-  PEO_RESULTS_LABEL,
-  PEO_RESULTS_URL,
-} from "@/data/election-2026";
+import type { DeclaredResult, DeclaredSeat } from "@/data/election-2026";
+import { PEO_RESULTS_LABEL, PEO_RESULTS_URL } from "@/data/election-2026";
 import { SEATS } from "@/data/model";
 import { partyInfo } from "@/data/parties";
 import { fmt, pct } from "@/lib/format";

@@ -1,7 +1,6 @@
 import "server-only";
-
+import type { DepartmentSetup } from "@barrelsgd/api-client";
 import {
-  type DepartmentSetup,
   departmentCreateSchema,
   hrCreateDepartmentStatus201Schema,
   hrGetSetupDepartmentsStatus200Schema,

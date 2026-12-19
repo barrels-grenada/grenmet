@@ -2,12 +2,12 @@ import { Measure } from "@/components/measure";
 import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
 import { Prose } from "@/components/pages/prose";
+import type { TidesResult } from "@/lib/almanac";
 import {
   dayRange,
   fetchPublicTides,
   grenadaDay,
   TIDE_DAYS,
-  type TidesResult,
 } from "@/lib/almanac";
 import { localDay, localTime, localWeekday } from "@/lib/current-conditions";
 

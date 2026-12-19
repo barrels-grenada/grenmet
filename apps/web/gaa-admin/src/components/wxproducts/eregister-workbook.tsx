@@ -13,7 +13,8 @@ import {
   Send,
   TriangleAlert,
 } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 
 const COPY_FEEDBACK_MS = 2000;
@@ -46,24 +47,20 @@ export interface ApprovalController {
   warningCount: number;
 }
 
-import { type StationSettings, withDerived } from "./eregister-derived";
+import type { StationSettings } from "./eregister-derived";
+import { withDerived } from "./eregister-derived";
+import type { FieldColumn } from "./eregister-layout";
 import {
   cellUpdates,
   cellValue,
   columnKeys,
   FIELD_LABELS,
-  type FieldColumn,
   REGISTER_SECTIONS,
 } from "./eregister-layout";
-import {
-  describeSends,
-  type SendController,
-  type SendTarget,
-} from "./eregister-send";
-import {
-  type SettingsSaveResult,
-  StationSettingsCard,
-} from "./eregister-station-settings";
+import type { SendController, SendTarget } from "./eregister-send";
+import { describeSends } from "./eregister-send";
+import type { SettingsSaveResult } from "./eregister-station-settings";
+import { StationSettingsCard } from "./eregister-station-settings";
 import {
   PendingSettingsNote,
   RegisterTable,

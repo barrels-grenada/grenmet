@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import registerJson from "@/data/derived/register";
+import type { RegisterFile } from "@/data/register";
 import {
   addendumTotals,
   divisionGrowth,
-  type RegisterFile,
   rollChecks,
   snapshotTotals,
 } from "@/data/register";

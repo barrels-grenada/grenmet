@@ -1,17 +1,17 @@
 import "server-only";
-
+import type { ShiftCatalogPublic } from "@barrelsgd/api-client";
 import {
   hrCreateShiftStatus201Schema,
   hrListShiftCatalogStatus200Schema,
   hrUpdateShiftStatus200Schema,
-  type ShiftCatalogPublic,
   shiftCatalogCreateSchema,
   shiftCatalogUpdateSchema,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
-import { runWrite, type WriteOutcome } from "@/lib/hr-setup-write";
+import type { WriteOutcome } from "@/lib/hr-setup-write";
+import { runWrite } from "@/lib/hr-setup-write";
 import { reportError } from "@/lib/report-error";
 
 export type ShiftsLoad =

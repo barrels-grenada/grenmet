@@ -8,10 +8,9 @@ import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useId, useState } from "react";
 import { downloadBlob } from "@/components/document/pdf-preview";
 import { reportError } from "@/lib/report-error";
+import type { ExportFormat, ExportKind } from "@/lib/wxproducts/data-export";
 import {
   EXPORT_PERMISSION,
-  type ExportFormat,
-  type ExportKind,
   exportErrorMessage,
   exportFilename,
   exportRange,

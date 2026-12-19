@@ -7,24 +7,12 @@ import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { RefObject } from "react";
-import {
-  type AlertsSource,
-  CHECKING_ALERTS,
-  type GreenSource,
-  WithStatus,
-} from "@/components/with-alerts";
-import {
-  type AlertsResult,
-  alertsDisplayLevel,
-  alertsSummary,
-  type GreenStatus,
-} from "@/lib/cap-alerts";
-import {
-  isComing,
-  type NavFeature,
-  type NavSection,
-  PUBLIC_NAV_SECTIONS,
-} from "@/lib/nav-sections";
+import type { AlertsSource, GreenSource } from "@/components/with-alerts";
+import { CHECKING_ALERTS, WithStatus } from "@/components/with-alerts";
+import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
+import { alertsDisplayLevel, alertsSummary } from "@/lib/cap-alerts";
+import type { NavFeature, NavSection } from "@/lib/nav-sections";
+import { isComing, PUBLIC_NAV_SECTIONS } from "@/lib/nav-sections";
 import { cn } from "@/lib/utils";
 import { WARNING_LEVEL_SURFACE } from "@/lib/warning-level";
 

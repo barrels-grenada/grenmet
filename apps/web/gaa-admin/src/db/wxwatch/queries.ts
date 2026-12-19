@@ -1,8 +1,6 @@
 import "server-only";
-import {
-  type SynopticImageGroup,
-  synopticImageGroupsSchema,
-} from "@barrelsgd/api-client";
+import type { SynopticImageGroup } from "@barrelsgd/api-client";
+import { synopticImageGroupsSchema } from "@barrelsgd/api-client";
 import {
   getAuthApiBaseUrl,
   getAuthApiPrefix,

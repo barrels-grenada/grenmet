@@ -7,8 +7,8 @@
 // `/hr/me/employment`, which wants an organisation id this app does not read
 // yet, #2892.) The roster is the cleaner's own shifts.
 
+import type { CapStatus } from "@barrelsgd/api-client";
 import {
-  type CapStatus,
   capGetPublicWarnings,
   capGetPublicWarningsResponseSchema,
   hrClock,

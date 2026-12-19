@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { appById } from "./app-catalogue";
+import type { LauncherAppKey, LauncherUrls } from "./app-launcher";
 import {
   buildLauncherGroups,
   FALLBACK_APP_KEYS,
   isLauncherAppKey,
   isListedInLauncher,
   LAUNCHER_APPS,
-  type LauncherAppKey,
-  type LauncherUrls,
   launcherAppMeta,
 } from "./app-launcher";
 import { appStatus, isAppId } from "./app-status";

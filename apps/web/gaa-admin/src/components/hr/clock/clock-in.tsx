@@ -1,6 +1,7 @@
 "use client";
 
-import { type ClockResult, useHrClock } from "@barrelsgd/api-client";
+import type { ClockResult } from "@barrelsgd/api-client";
+import { useHrClock } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
   Field,

@@ -1,9 +1,7 @@
 "use client";
 
-import {
-  type AuditEntryPublic,
-  useAuditGetHistory,
-} from "@barrelsgd/api-client";
+import type { AuditEntryPublic } from "@barrelsgd/api-client";
+import { useAuditGetHistory } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {

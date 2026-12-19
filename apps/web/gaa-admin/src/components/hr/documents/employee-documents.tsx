@@ -1,10 +1,7 @@
 "use client";
 
-import {
-  type EmployeeDocumentPublic,
-  hrArchiveDocument,
-  hrGetDocuments,
-} from "@barrelsgd/api-client";
+import type { EmployeeDocumentPublic } from "@barrelsgd/api-client";
+import { hrArchiveDocument, hrGetDocuments } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

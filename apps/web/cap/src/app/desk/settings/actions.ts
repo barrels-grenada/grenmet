@@ -1,16 +1,12 @@
 "use server";
 
-import {
-  type CapSettingsPublic,
-  capSettingsUpdateSchema,
-} from "@barrelsgd/api-client";
-import {
-  type DeskActionResult,
-  failedAction,
-  runDeskAction,
-} from "@/lib/desk/actions";
+import type { CapSettingsPublic } from "@barrelsgd/api-client";
+import { capSettingsUpdateSchema } from "@barrelsgd/api-client";
+import type { DeskActionResult } from "@/lib/desk/actions";
+import { failedAction, runDeskAction } from "@/lib/desk/actions";
 import { patchCapSettings } from "@/lib/desk/admin-writes";
-import { type DeskError, describeDeskError } from "@/lib/desk/errors";
+import type { DeskError } from "@/lib/desk/errors";
+import { describeDeskError } from "@/lib/desk/errors";
 
 /**
  * Saves the CAP sender settings. The browser sends untrusted input, so it is

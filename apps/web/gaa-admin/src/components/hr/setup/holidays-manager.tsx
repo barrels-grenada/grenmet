@@ -1,8 +1,8 @@
 "use client";
 
+import type { PublicHolidayPublic } from "@barrelsgd/api-client";
 import {
   hrListHolidaysQueryKey,
-  type PublicHolidayPublic,
   useHrCreateHoliday,
   useHrListHolidays,
   useHrLoadProvisionalHolidays,

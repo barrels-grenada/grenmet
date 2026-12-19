@@ -19,29 +19,24 @@ import {
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
-import {
-  type ChangeEvent,
-  type FormEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import type { ChangeEvent, FormEvent, ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type {
+  BingoChannelMessage,
+  BingoSnapshot,
+  CallValidation,
+  PatternType,
+  ScreenState,
+} from "../bingo-state";
 import {
   BINGO_BALLS,
   BINGO_CHANNEL,
-  type BingoChannelMessage,
-  type BingoSnapshot,
-  type CallValidation,
   DEFAULT_SNAPSHOT,
   isHeartbeatMessage,
   isSnapshotMessage,
-  type PatternType,
   readSnapshot,
   SCREEN_GROUPS,
   SCREEN_LABELS,
-  type ScreenState,
   saveSnapshot,
   validateBingoCall,
 } from "../bingo-state";

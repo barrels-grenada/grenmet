@@ -6,11 +6,8 @@ import { Ellipsis } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  type AdminNavGroup,
-  getActiveIds,
-  getTabItems,
-} from "../lib/navigation";
+import type { AdminNavGroup } from "../lib/navigation";
+import { getActiveIds, getTabItems } from "../lib/navigation";
 
 /** Height of the bar, for the page's bottom padding (`pb-[…]`). */
 export const TAB_BAR_CLEARANCE = "calc(5rem+env(safe-area-inset-bottom))";

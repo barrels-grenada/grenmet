@@ -1,7 +1,5 @@
-import FullCalendar, {
-  type CalendarOptions,
-  type DayCellInfo,
-} from "@fullcalendar/react";
+import type { CalendarOptions, DayCellInfo } from "@fullcalendar/react";
+import FullCalendar from "@fullcalendar/react";
 import "@fullcalendar/react/skeleton.css";
 import { cn } from "@barrelsgd/ui/lib/utils";
 

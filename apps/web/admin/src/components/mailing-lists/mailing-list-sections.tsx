@@ -11,11 +11,8 @@ import {
 } from "@barrelsgd/ui/components/ui/table";
 import Link from "next/link";
 import { ConsolePager } from "@/components/console-pager";
-import {
-  SUBSCRIBER_PAGE_SIZE,
-  type SubscriberQuery,
-  subscribersHref,
-} from "@/lib/mailing-list-form";
+import type { SubscriberQuery } from "@/lib/mailing-list-form";
+import { SUBSCRIBER_PAGE_SIZE, subscribersHref } from "@/lib/mailing-list-form";
 import { listMailingLists, listSubscribers } from "@/lib/mailing-lists-api";
 import { unreadable } from "@/lib/roles-errors";
 

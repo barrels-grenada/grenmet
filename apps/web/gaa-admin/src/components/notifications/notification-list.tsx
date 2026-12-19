@@ -1,7 +1,7 @@
 "use client";
 
+import type { NotificationPublic } from "@barrelsgd/api-client";
 import {
-  type NotificationPublic,
   notificationsGetNotificationsQueryKey,
   notificationsGetUnreadCountQueryKey,
   useNotificationsGetNotifications,

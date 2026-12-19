@@ -4,11 +4,11 @@ import { leaveTypeSchema } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { submitLeaveRequest } from "@/lib/hr-leave-request";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import type { LeaveRequestState } from "@/lib/leave-request-state";
 import {
   checkLeaveDates,
   FORM_LEAVE_TYPES,
   isUuid,
-  type LeaveRequestState,
   NOTE_MAX_LENGTH,
   parseCoApprovers,
   parseDaysRequested,

@@ -1,12 +1,15 @@
 "use client";
 
-import {
-  capCreateEscalation,
-  type GuidanceSystem,
-  type ProductGuidance,
-} from "@barrelsgd/api-client";
+import type { GuidanceSystem, ProductGuidance } from "@barrelsgd/api-client";
+import { capCreateEscalation } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { ProductContentView } from "@barrelsgd/gms/components/product-content";
+import type {
+  ProductField,
+  ProductKind,
+  ProductValues,
+  StoredProduct,
+} from "@barrelsgd/gms/products";
 import {
   capInsertTargets,
   emptyProduct,
@@ -17,13 +20,9 @@ import {
   isMarineKind,
   MARINE_FORECAST_AREA,
   PRODUCT_KINDS,
-  type ProductField,
-  type ProductKind,
-  type ProductValues,
   parameterKey,
   productFields,
   proposeBulletinNumber,
-  type StoredProduct,
   TIDE_SLOTS,
 } from "@barrelsgd/gms/products";
 import { weatherSentence } from "@barrelsgd/gms/weather-types";
@@ -45,13 +44,8 @@ import { cn } from "@barrelsgd/ui/lib/utils";
 import { useForm } from "@tanstack/react-form";
 import { format, isValid, parseISO } from "date-fns";
 import { Plus, X } from "lucide-react";
-import {
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-  useTransition,
-} from "react";
+import type { ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import {
   loadProductHistoryAction,
   loadProductsAction,
@@ -60,10 +54,8 @@ import {
 } from "@/app/(admin)/wxproducts/product-actions";
 import { DeskLayout } from "@/components/document/desk-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import {
-  type AlmanacFillApply,
-  AlmanacFillButton,
-} from "@/components/wxproducts/almanac-fill-button";
+import type { AlmanacFillApply } from "@/components/wxproducts/almanac-fill-button";
+import { AlmanacFillButton } from "@/components/wxproducts/almanac-fill-button";
 import type { PdfPreviewRequest } from "@/components/wxproducts/forecast-pdf-frame";
 import { ProductPdfPreview } from "@/components/wxproducts/product-pdf-preview";
 import { reportError } from "@/lib/report-error";
@@ -88,16 +80,16 @@ import {
   sectionParts,
   startsRow,
 } from "./product-field-control";
-import { type HistoryItem, ProductHistoryPanel } from "./product-history-panel";
+import type { HistoryItem } from "./product-history-panel";
+import { ProductHistoryPanel } from "./product-history-panel";
 import { ProductList } from "./product-list";
-import { type ProductProblem, productProblems } from "./product-problems";
+import type { ProductProblem } from "./product-problems";
+import { productProblems } from "./product-problems";
 import { ProductRangeControl } from "./product-range-control";
 import { ProductWithdrawDialog } from "./product-withdraw-dialog";
 import { useCanRaiseToWarning } from "./raise-access";
-import {
-  RaiseToWarningDialog,
-  type WarningLevel,
-} from "./raise-to-warning-dialog";
+import type { WarningLevel } from "./raise-to-warning-dialog";
+import { RaiseToWarningDialog } from "./raise-to-warning-dialog";
 import { RegisterFillButton } from "./register-fill-button";
 import { isSeaGroup, SectionHints } from "./section-hints";
 import { WarningRaisedNote } from "./warning-raised-note";

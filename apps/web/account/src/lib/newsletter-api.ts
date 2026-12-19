@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  type NewsletterStatus,
-  newsletterStatusSchema,
-} from "@barrelsgd/api-client";
+import type { NewsletterStatus } from "@barrelsgd/api-client";
+import { newsletterStatusSchema } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 

@@ -81,10 +81,10 @@ Backed by Barrels Bookings (`apps/api/fastapi/src/bookings`, ADR-0024).
 
 ## Anti-patterns
 
-| Anti-pattern | Fix |
-|---|---|
-| `import { cancelBooking } from "@/lib/booking-api"` in a component | Take the action as a prop in `ManageBookingActions` |
-| `process.env` or an env module in this package | Pass the value (e.g. `turnstileSiteKey`) from the host |
-| `next/link` inside a component | Accept a `ManageLink` prop from the host |
-| Brand hex colours or `--gm-*` classes | Use the host's class names |
-| Re-exporting from the app's `@/lib/*` | Import the package path directly |
+| Anti-pattern                                                       | Fix                                                    |
+| ------------------------------------------------------------------ | ------------------------------------------------------ |
+| `import { cancelBooking } from "@/lib/booking-api"` in a component | Take the action as a prop in `ManageBookingActions`    |
+| `process.env` or an env module in this package                     | Pass the value (e.g. `turnstileSiteKey`) from the host |
+| `next/link` inside a component                                     | Accept a `ManageLink` prop from the host               |
+| Brand hex colours or `--gm-*` classes                              | Use the host's class names                             |
+| Re-exporting from the app's `@/lib/*`                              | Import the package path directly                       |

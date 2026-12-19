@@ -16,12 +16,12 @@ import {
   EMPTY_SCANS,
   SCANS,
 } from "@/test/fixtures";
+import type { Routes } from "@/test/organiser-fetch";
 import {
   countCalls,
   json,
   loginBody,
   ORIGIN,
-  type Routes,
   routeFetch,
 } from "@/test/organiser-fetch";
 

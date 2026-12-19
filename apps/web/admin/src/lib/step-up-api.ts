@@ -1,9 +1,10 @@
 import "server-only";
-
+import type {
+  StepUpRequest,
+  StepUpRequestCreate,
+  StepUpRequestRef,
+} from "@barrelsgd/api-client";
 import {
-  type StepUpRequest,
-  type StepUpRequestCreate,
-  type StepUpRequestRef,
   stepUpPublicSchema,
   stepUpRequestCreatedSchema,
 } from "@barrelsgd/api-client";

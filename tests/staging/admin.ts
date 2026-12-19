@@ -1,12 +1,6 @@
 import type { Page } from "@playwright/test";
-import {
-  appUrl,
-  expect,
-  host,
-  type StagingAccount,
-  signInWithPassword,
-  test,
-} from "./staging";
+import type { StagingAccount } from "./staging";
+import { appUrl, expect, host, signInWithPassword, test } from "./staging";
 
 const AUTH_HOST_URL = appUrl("auth");
 const ADMIN_HOST_URL = appUrl("admin");

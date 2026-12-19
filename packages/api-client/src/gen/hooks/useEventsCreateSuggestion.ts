@@ -41,7 +41,10 @@ export function eventsCreateSuggestionMutationOptions<TContext = unknown>(
   return mutationOptions<
     Message,
     ResponseErrorConfig<
-      ApiError | ValidationErrorResponse | EventsCreateSuggestionStatus429
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | EventsCreateSuggestionStatus429
     >,
     EventsCreateSuggestionOptions,
     TContext
@@ -59,7 +62,7 @@ export function eventsCreateSuggestionMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/events/suggestions`
- * @description Anyone may suggest an event; suggestions are reviewed before anything is published.
+ * @description A signed-in member may suggest an event; suggestions are reviewed before anything is published.
  * @summary Suggest a missing event
  */
 export function useEventsCreateSuggestion<TContext>(
@@ -67,7 +70,10 @@ export function useEventsCreateSuggestion<TContext>(
     mutation?: UseMutationOptions<
       Message,
       ResponseErrorConfig<
-        ApiError | ValidationErrorResponse | EventsCreateSuggestionStatus429
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | EventsCreateSuggestionStatus429
       >,
       EventsCreateSuggestionOptions,
       TContext
@@ -96,7 +102,10 @@ export function useEventsCreateSuggestion<TContext>(
   ) as UseMutationOptions<
     Message,
     ResponseErrorConfig<
-      ApiError | ValidationErrorResponse | EventsCreateSuggestionStatus429
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | EventsCreateSuggestionStatus429
     >,
     EventsCreateSuggestionOptions,
     TContext
@@ -105,7 +114,10 @@ export function useEventsCreateSuggestion<TContext>(
   return useMutation<
     Message,
     ResponseErrorConfig<
-      ApiError | ValidationErrorResponse | EventsCreateSuggestionStatus429
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | EventsCreateSuggestionStatus429
     >,
     EventsCreateSuggestionOptions,
     TContext
@@ -119,7 +131,10 @@ export function useEventsCreateSuggestion<TContext>(
   ) as UseMutationResult<
     Message,
     ResponseErrorConfig<
-      ApiError | ValidationErrorResponse | EventsCreateSuggestionStatus429
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | EventsCreateSuggestionStatus429
     >,
     EventsCreateSuggestionOptions,
     TContext

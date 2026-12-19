@@ -8,12 +8,8 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { AlertBadges, grenadaTime } from "@/components/desk/desk-panels";
-import {
-  ALL_STATES,
-  type BoardFilter,
-  type BoardSection,
-  visibleSections,
-} from "@/lib/desk/board-filter";
+import type { BoardFilter, BoardSection } from "@/lib/desk/board-filter";
+import { ALL_STATES, visibleSections } from "@/lib/desk/board-filter";
 
 const CHIP_LABEL: Record<CapLifecycleState, string> = {
   APPROVED: "Approved, not yet published",

@@ -1,5 +1,6 @@
 import type { TafPublic } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
+import type { TafFormValues } from "./taf";
 import {
   amendRule,
   cancelRule,
@@ -10,7 +11,6 @@ import {
   parseClouds,
   routineWindowError,
   sectionOf,
-  type TafFormValues,
   tafAccess,
   tafActionError,
   validateTafForm,

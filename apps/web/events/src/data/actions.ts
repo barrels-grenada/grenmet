@@ -1,5 +1,13 @@
 "use server";
 
+import type {
+  ListingUpsert,
+  OrganiserCreate,
+  OrganiserProfileUpdate,
+  ProfileUpdate,
+  ReportCreate,
+  SuggestionCreate,
+} from "@barrelsgd/api-client";
 import {
   eventsAcceptConnection,
   eventsAdmitTicket,
@@ -34,13 +42,7 @@ import {
   eventsUpdateManagedListing,
   eventsUpdateMyProfile,
   eventsUpdateOrganiserProfile,
-  type ListingUpsert,
-  type OrganiserCreate,
-  type OrganiserProfileUpdate,
-  type ProfileUpdate,
-  type ReportCreate,
   ResponseError,
-  type SuggestionCreate,
   storageCompleteUpload,
   storageCreateUpload,
 } from "@barrelsgd/api-client";
@@ -48,7 +50,8 @@ import { revalidatePath } from "next/cache";
 import { apiOptions } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
-import { type ActionResult, SIGN_IN_REQUIRED } from "./action-result";
+import type { ActionResult } from "./action-result";
+import { SIGN_IN_REQUIRED } from "./action-result";
 import {
   toDoorAdmission,
   toMyOrder,
@@ -293,15 +296,11 @@ export async function sendMessage(threadId: string, body: string) {
   });
 }
 
-/** Visitors may suggest events too, so no session is required. */
+/** Signed-in members only: a visitor is sent to sign in (account-required rule). */
 export async function suggestEvent(suggestion: SuggestionCreate) {
-  return await run(
-    "events-suggest",
-    async (options) => {
-      await eventsCreateSuggestion({ ...options, body: suggestion });
-    },
-    { requireSession: false }
-  );
+  return await run("events-suggest", async (options) => {
+    await eventsCreateSuggestion({ ...options, body: suggestion });
+  });
 }
 
 export async function updateProfile(update: ProfileUpdate) {

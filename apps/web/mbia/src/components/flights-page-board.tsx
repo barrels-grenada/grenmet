@@ -3,12 +3,8 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { FlightBoard } from "@/components/flight-board";
-import {
-  type FlightData,
-  isAirportCode,
-  isBoard,
-  SAMPLE_DATA,
-} from "@/lib/flights";
+import type { FlightData } from "@/lib/flights";
+import { isAirportCode, isBoard, SAMPLE_DATA } from "@/lib/flights";
 
 function BoardFromUrl({ data }: { data: FlightData }) {
   const params = useSearchParams();

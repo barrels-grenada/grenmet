@@ -499,6 +499,12 @@ export {
   authListAccountAppsMutationOptions,
   useAuthListAccountApps,
 } from "./useAuthListAccountApps.js";
+export type { AuthListAppShelfQueryKey } from "./useAuthListAppShelf.js";
+export {
+  authListAppShelfQueryKey,
+  authListAppShelfQueryOptions,
+  useAuthListAppShelf,
+} from "./useAuthListAppShelf.js";
 export type { AuthListAssignableRolesQueryKey } from "./useAuthListAssignableRoles.js";
 export {
   authListAssignableRolesQueryKey,

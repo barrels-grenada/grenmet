@@ -3,18 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { loadCoApproverChoices } from "@/lib/hr-co-approvers";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
-import {
-  type ShiftExchangeFields,
-  submitShiftExchange,
-} from "@/lib/hr-shift-exchange";
+import type { ShiftExchangeFields } from "@/lib/hr-shift-exchange";
+import { submitShiftExchange } from "@/lib/hr-shift-exchange";
 import { isUuid } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { requireSession } from "@/lib/session";
+import type { ShiftExchangeState } from "@/lib/shift-exchange-state";
 import {
   checkShiftExchangeFields,
   SHIFT_CODE_MAX_LENGTH,
   SHIFT_EXCHANGE_REASON_MAX_LENGTH,
-  type ShiftExchangeState,
 } from "@/lib/shift-exchange-state";
 
 const NO_ACCESS = "You cannot file a shift exchange in this organisation.";

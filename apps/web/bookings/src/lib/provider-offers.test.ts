@@ -3,12 +3,8 @@ import type {
   BookingServicePublic,
 } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
-import {
-  type OfferRow,
-  offerInput,
-  offerRows,
-  ownPriceText,
-} from "./provider-offers";
+import type { OfferRow } from "./provider-offers";
+import { offerInput, offerRows, ownPriceText } from "./provider-offers";
 
 const CUT = "11111111-1111-4111-8111-111111111111";
 const COLOUR = "22222222-2222-4222-8222-222222222222";

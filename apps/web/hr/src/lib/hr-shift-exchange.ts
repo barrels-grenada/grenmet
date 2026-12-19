@@ -1,8 +1,7 @@
 import "server-only";
-
+import type { ShiftSwapRequestPublic } from "@barrelsgd/api-client";
 import {
   hrCreateShiftSwapStatus201Schema,
-  type ShiftSwapRequestPublic,
   shiftSwapRequestCreateSchema,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";

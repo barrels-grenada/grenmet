@@ -8,7 +8,8 @@ import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 import { isAuthApiError, writeSessionCookie } from "@/lib/session";
-import { type InviteState, MAX_CODE_LENGTH } from "./invite-state";
+import type { InviteState } from "./invite-state";
+import { MAX_CODE_LENGTH } from "./invite-state";
 
 // Two steps on one form: `intent=send` emails a code to the invited address,
 // `intent=accept` checks the code and opens the account session (ADR-0059 rule 1).

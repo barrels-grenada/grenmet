@@ -1,7 +1,8 @@
 import "server-only";
 
 import { cookies } from "next/headers";
-import { type PayoutInput, parsePayout } from "@/lib/payment-form";
+import type { PayoutInput } from "@/lib/payment-form";
+import { parsePayout } from "@/lib/payment-form";
 
 /**
  * The payout being reviewed (#2368). The amount, reference and note stay out of

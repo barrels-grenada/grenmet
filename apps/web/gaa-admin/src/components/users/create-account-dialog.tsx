@@ -1,7 +1,7 @@
 "use client";
+import type { UserPublic } from "@barrelsgd/api-client";
 import {
   authGetUsersQueryKey,
-  type UserPublic,
   useAuthCreateOnboardingAccount,
 } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";

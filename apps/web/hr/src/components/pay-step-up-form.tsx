@@ -1,8 +1,8 @@
 import { confirmPayStepUpAction } from "@/app/[orgSlug]/payroll/step-up-action";
 import { startPasskeyStepUpAction } from "@/app/passkey-step-up-actions";
 import { PasskeyStepUpButton } from "@/components/passkey-step-up-button";
-import type { StepUpSection } from "@/lib/hr-step-up";
-import { STEP_UP_MESSAGES, type StepUpResult } from "@/lib/hr-step-up";
+import type { StepUpResult, StepUpSection } from "@/lib/hr-step-up";
+import { STEP_UP_MESSAGES } from "@/lib/hr-step-up";
 
 /**
  * Asked when a payroll read was refused with `step_up_required` (#3934): the

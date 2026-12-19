@@ -1,6 +1,6 @@
 import "server-only";
-
-import { buildPeople, type Person } from "@/data/candidates";
+import type { Person } from "@/data/candidates";
+import { buildPeople } from "@/data/candidates";
 import featuresJson from "@/data/derived/features.json";
 import geoJson from "@/data/derived/geo";
 import referendumJson from "@/data/derived/referendum";

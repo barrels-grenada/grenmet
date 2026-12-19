@@ -14,12 +14,8 @@ import {
   CheckingStatusPill,
   WarningStatusPill,
 } from "@/components/warning-status-pill";
-import {
-  type AlertsSource,
-  type GreenSource,
-  WithAlerts,
-  WithStatus,
-} from "@/components/with-alerts";
+import type { AlertsSource, GreenSource } from "@/components/with-alerts";
+import { WithAlerts, WithStatus } from "@/components/with-alerts";
 import { cn } from "@/lib/utils";
 
 interface HeaderProps {

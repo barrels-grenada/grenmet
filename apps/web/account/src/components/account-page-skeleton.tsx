@@ -1,6 +1,8 @@
 import { Skeleton } from "@barrelsgd/ui/components/ui/skeleton";
-import { type ReactNode, useId } from "react";
-import { SecurityNav, type SecuritySection } from "@/components/account-page";
+import type { ReactNode } from "react";
+import { useId } from "react";
+import type { SecuritySection } from "@/components/account-page";
+import { SecurityNav } from "@/components/account-page";
 import { AccountShell } from "@/components/account-shell";
 import type { AccountSection } from "@/lib/account-sections";
 

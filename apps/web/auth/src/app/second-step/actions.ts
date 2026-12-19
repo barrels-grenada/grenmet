@@ -1,16 +1,16 @@
 "use server";
 
+import type { PasskeyCeremonyVerify } from "@barrelsgd/api-client";
 import {
-  type PasskeyCeremonyVerify,
   passkeyOptionsPublicSchema,
   twoStepPassedSchema,
 } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { cookies } from "next/headers";
 import { getAuthConfig } from "@/lib/auth-config";
+import type { CeremonyFailure } from "@/lib/passkey-ceremony";
 import {
   accountAccessToken,
-  type CeremonyFailure,
   ceremonyCookieName,
   ceremonyCookieOptions,
   ceremonyFailure,

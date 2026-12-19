@@ -73025,7 +73025,7 @@
           "events"
         ],
         "summary": "Suggest a missing event",
-        "description": "Anyone may suggest an event; suggestions are reviewed before anything is published.",
+        "description": "A signed-in member may suggest an event; suggestions are reviewed before anything is published.",
         "operationId": "eventsCreateSuggestion",
         "requestBody": {
           "content": {
@@ -73058,6 +73058,26 @@
               }
             }
           },
+          "401": {
+            "description": "Sign in to Barrels Events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limit exceeded",
             "content": {
@@ -73072,16 +73092,6 @@
                     }
                   ],
                   "title": "Response 429 Eventscreatesuggestion"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -86736,6 +86746,93 @@
               }
             },
             "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Invalid token or app access revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/apps/{app}/me/apps": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "List the person's apps for the Apps sheet",
+        "description": "The signed-in person's app keys for the shared Apps sheet (ADR-0072 decision 5): self-service apps they are connected to, plus staff or admin-granted apps they can use now. Needs this app's own bearer token; another app's token or an account session is refused. Keys only, never labels, sessions or other people's apps.",
+        "operationId": "authListAppShelf",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,30}$",
+              "title": "App"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppShelfPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "description": "Unknown app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authlistappshelf"
+                }
+              }
+            }
           },
           "401": {
             "description": "Invalid token or app access revoked",
@@ -111952,6 +112049,25 @@
           "methods"
         ],
         "title": "AppPublic"
+      },
+      "AppShelfPublic": {
+        "properties": {
+          "app_keys": {
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "App Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "app_keys"
+        ],
+        "title": "AppShelfPublic",
+        "description": "The person's apps for an app's Apps sheet (ADR-0072 decision 5, #2542).\n\nApp keys only (the ``src/auth/apps.py`` registry keys), in registry order: the\nself-service apps with an open connection and the staff or admin-granted apps\nthe person can use now. Labels and links come from the shared catalogue."
       },
       "AppSubscriptionChannel": {
         "type": "string",

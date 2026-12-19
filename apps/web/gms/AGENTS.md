@@ -14,7 +14,7 @@ the area you change before editing it, and update that section in the same PR.
 
 - **No public sign-in.** No account button, no "Your account" block, no `/auth/*` routes, no `src/lib/auth-config.ts`; every page is readable without an account. Add no sign-in entry point without a new owner decision. The `weather` registry key (ADR-0017) is not used here.
 - **No database.** Weather data comes from FastAPI (`AUTH_API_URL` + `AUTH_API_V1_STR`, no cookies; CAP via `CAP_API_URL`); the words around it come from Payload CMS (`CMS_API_URL`). Never gaa-admin (it only authors into FastAPI). Types and validators come from `@barrelsgd/api-client`; new data means a new FastAPI public endpoint. The CMS holds no figures.
-- **Never invent figures.** Every page shows real data or an honest notice: an unissued product renders `<PlaceholderNotice />` ("Not yet available from GMS"), with no placeholder numbers, tables or stat tiles beside it. An unavailable feed says so and never falls back to sample figures; an empty alert list is never rendered as "no alerts in effect"; an unread or incomplete outlook is never "No active alerts". `src/lib/forecast-data.ts` and `src/lib/events.ts` never reach a public page as a measurement or forecast. Each home section fetches copy and data separately; either may be unavailable without hiding the other.
+- **Never invent figures.** Every page shows real data or an honest notice: an unissued product renders `<PlaceholderNotice />` ("Not yet available from GMS"), with no placeholder numbers, tables or stat tiles beside it. An unavailable feed says so and never falls back to sample figures; an empty alert list is never rendered as "no alerts in effect"; an unread or incomplete outlook is never "No active alerts". `src/lib/forecast-data.ts` and `src/lib/events.ts` never reach a public page as a measurement or forecast. Home sections fetch copy and data separately; neither hides the other.
 - **Satellite and external data** is credited and shown as "Not a GMS product"; unavailable is shown as such. The API host and bucket are never exposed (image proxy only).
 - **Provenance and staleness:** every public data block carries `<Provenance>`; a stale or expired product says so in words, never only by colour (limits in `lib/freshness.ts`). GMS form times are offset-less Grenada times: read them with `parseGrenadaTime`, never `new Date()`.
 - **Units:** a figure is a `Measure` (`lib/units.ts`), never a hand-built string. Nothing built for metadata, JSON-LD, `alt`, `title` or `aria-label` may come from `Measure` or `bothUnits`: use `formatMeasure(measure, DEFAULT_UNITS)`.
@@ -31,7 +31,7 @@ the area you change before editing it, and update that section in the same PR.
 
 ## Tests and e2e
 
-Playwright smoke tests live in `e2e/` (`smoke.spec.ts`, `a11y.spec.ts`) and are excluded from Vitest; run them from the repo root with `pnpm e2e` while `pnpm dev:web:gms` is up. Where a reference section names tests, they guard that behaviour.
+Playwright smoke tests live in `e2e/` (`smoke.spec.ts`, `a11y.spec.ts`) and are excluded from Vitest; run them from the repo root with `pnpm e2e` while `pnpm dev:web:gms` is up.
 
 ## Read before you change
 

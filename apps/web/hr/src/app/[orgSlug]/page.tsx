@@ -1,17 +1,30 @@
+import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
+import {
+  LeaveToApprove,
+  PayrollPeriod,
+  RosterGaps,
+} from "@/components/hr-dashboard-sections";
 import { NoAccess } from "@/components/no-access";
 import {
   AllOrganisationsLink,
   NotGrantedOrganisation,
   OrganisationPage,
 } from "@/components/organisation-page";
+import { env } from "@/env";
+import { portalHref } from "@/lib/advanced-links";
+import {
+  loadLeaveWaiting,
+  loadPayrollSection,
+  loadRosterCover,
+} from "@/lib/hr-dashboard";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { scopeLabel } from "@/lib/organisation-scope";
 import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = {
-  title: "Organisation",
+  title: "Today",
 };
 
 export const dynamic = "force-dynamic";
@@ -60,90 +73,40 @@ export default async function OrganisationHomePage({
   }
 
   const { organisation, organisations } = access;
+  const [leave, payroll, cover] = await Promise.all([
+    loadLeaveWaiting(session.accessToken, organisation.id),
+    loadPayrollSection(session.accessToken, organisation.id),
+    loadRosterCover(session.accessToken, organisation.id),
+  ]);
 
   return (
-    <OrganisationPage>
-      <AllOrganisationsLink count={organisations.length} />
-      <header className="space-y-1">
-        <p className="text-muted-foreground text-sm font-medium">Barrels HR</p>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {organisation.name}
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          Your access: {scopeLabel(organisation.scope)}
-        </p>
-      </header>
-      <section aria-labelledby="staff-link-heading" className="space-y-2">
-        <h2 className="text-lg font-semibold" id="staff-link-heading">
-          Staff
-        </h2>
-        <Link
-          className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
-          href={`/${organisation.slug}/staff` as Route}
-        >
-          View the staff list
-        </Link>
-      </section>
-      <section aria-labelledby="roster-link-heading" className="space-y-2">
-        <h2 className="text-lg font-semibold" id="roster-link-heading">
-          Roster
-        </h2>
-        <Link
-          className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
-          href={`/${organisation.slug}/roster` as Route}
-        >
-          View the roster
-        </Link>
-      </section>
-      <section aria-labelledby="my-record-link-heading" className="space-y-2">
-        <h2 className="text-lg font-semibold" id="my-record-link-heading">
-          My record
-        </h2>
-        <Link
-          className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
-          href={`/${organisation.slug}/me` as Route}
-        >
-          View my employment and leave balances
-        </Link>
-      </section>
-      <section aria-labelledby="payroll-forms-heading" className="space-y-2">
-        <h2 className="text-lg font-semibold" id="payroll-forms-heading">
-          Payroll, forms and reports
-        </h2>
-        <ul className="space-y-1">
-          {[
-            ["payroll", "Payroll"],
-            ["forms", "HR forms"],
-            ["reports", "HR reports"],
-            ["training", "Training records"],
-            ["terminal", "Terminal punches"],
-          ].map(([path, label]) => (
-            <li key={path}>
-              <Link
-                className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
-                href={`/${organisation.slug}/${path}` as Route}
-              >
-                {label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section aria-labelledby="modules-heading" className="space-y-2">
-        <h2 className="text-lg font-semibold" id="modules-heading">
-          HR work
-        </h2>
-        <p className="text-muted-foreground">
-          HR screens move into Barrels HR in later releases. Until then, HR work
-          stays in GMS Admin.
-        </p>
-        <Link
-          className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
-          href={`/${organisation.slug}/advanced` as Route}
-        >
-          Advanced HR settings
-        </Link>
-      </section>
-    </OrganisationPage>
+    <div className="space-y-6">
+      {organisations.length > 1 ? (
+        <AllOrganisationsLink count={organisations.length} />
+      ) : null}
+      <PageHeader
+        actions={
+          <Link
+            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 items-center rounded-md px-4 text-sm font-semibold"
+            href={`/${organisation.slug}/roster` as Route}
+          >
+            Open the roster
+          </Link>
+        }
+        description={`${organisation.name} · Your access: ${scopeLabel(organisation.scope)}`}
+        title="Today"
+      />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <LeaveToApprove
+          load={leave}
+          reviewHref={portalHref(env.GAA_ADMIN_APP_URL, "/hr/approvals")}
+        />
+        <PayrollPeriod
+          load={payroll}
+          payrollHref={`/${organisation.slug}/payroll`}
+        />
+        <RosterGaps load={cover} rosterHref={`/${organisation.slug}/roster`} />
+      </div>
+    </div>
   );
 }

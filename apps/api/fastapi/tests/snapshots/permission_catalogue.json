@@ -512,6 +512,14 @@
       "audit_reads": false,
       "description": "Reopen the studio on a closed date"
     },
+    "bookings.customers.read": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List the business's customers"
+    },
     "bookings.deposits.manage": {
       "binding": "organisation",
       "entitlement": "bookings",
@@ -1136,6 +1144,14 @@
       "audit_reads": false,
       "description": "List contacts across all organisations"
     },
+    "contacts.consents.read": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read a contact's consent decisions and history"
+    },
     "contacts.consents.write": {
       "binding": "organisation",
       "entitlement": "contacts",
@@ -1167,6 +1183,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Merge two contact records into one"
+    },
+    "contacts.contacts.read": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the organisation's contact book (list and one contact)"
     },
     "contacts.contacts.update": {
       "binding": "organisation",
@@ -2352,6 +2376,38 @@
       "audit_reads": false,
       "description": "Read platform logs in the admin console"
     },
+    "rewards.achievements.read": {
+      "binding": "organisation",
+      "entitlement": "rewards",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List the organisation's achievement definitions"
+    },
+    "rewards.challenges.read": {
+      "binding": "organisation",
+      "entitlement": "rewards",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List the organisation's community challenges"
+    },
+    "rewards.entries.read": {
+      "binding": "organisation",
+      "entitlement": "rewards",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List the organisation's rewards ledger entries"
+    },
+    "rewards.leaderboard.read": {
+      "binding": "organisation",
+      "entitlement": "rewards",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the organisation's leaderboard"
+    },
     "rewards.manage": {
       "binding": "global",
       "entitlement": "rewards",
@@ -2367,6 +2423,30 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: read Barrels Rewards data"
+    },
+    "rewards.redemptions.read": {
+      "binding": "organisation",
+      "entitlement": "rewards",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List the organisation's rewards redemptions"
+    },
+    "rewards.trails.read": {
+      "binding": "organisation",
+      "entitlement": "rewards",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List the organisation's trails and their stops"
+    },
+    "rewards.venues.read": {
+      "binding": "organisation",
+      "entitlement": "rewards",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List the organisation's check-in venues"
     },
     "rewards.write": {
       "binding": "organisation",

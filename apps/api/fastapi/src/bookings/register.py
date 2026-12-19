@@ -154,6 +154,12 @@ DOMAIN = Domain(
             entitlement="bookings",
         ),
         PermissionDef(
+            "bookings.customers.read",
+            "List the business's customers",
+            binding="organisation",
+            entitlement="bookings",
+        ),
+        PermissionDef(
             "bookings.notes.read",
             "Read the private notes about a customer and their history",
             binding="organisation",

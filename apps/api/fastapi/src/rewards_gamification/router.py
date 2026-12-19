@@ -15,7 +15,12 @@ from src.openapi_responses import (
     NOT_FOUND,
     ResponseMap,
 )
-from src.rewards.dependencies import RewardsOrgAdmin, RewardsOrgMember
+from src.rewards.dependencies import (
+    AchievementsReader,
+    RewardsOrgAdmin,
+    TrailsReader,
+    VenuesReader,
+)
 
 from . import qr
 from . import service as gamification
@@ -77,7 +82,7 @@ def _trail(trail: Any, stops: list[Any]) -> RewardsTrailPublic:
     operation_id="rewardsOrgListVenues",
     responses={**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND},
 )
-async def org_list_venues(*, session: SessionDep, org: RewardsOrgMember) -> Any:
+async def org_list_venues(*, session: SessionDep, org: VenuesReader) -> Any:
     return await gamification.list_venues(session, organisation_id=org.organisation_id)
 
 
@@ -138,7 +143,7 @@ async def org_venue_qr_token(
     operation_id="rewardsOrgListTrails",
     responses={**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND},
 )
-async def org_list_trails(*, session: SessionDep, org: RewardsOrgMember) -> Any:
+async def org_list_trails(*, session: SessionDep, org: TrailsReader) -> Any:
     rows = await gamification.list_trails(session, organisation_id=org.organisation_id)
     return [_trail(trail, stops) for trail, stops in rows]
 
@@ -225,7 +230,7 @@ async def org_add_trail_stop(
     operation_id="rewardsOrgListAchievements",
     responses={**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND},
 )
-async def org_list_achievements(*, session: SessionDep, org: RewardsOrgMember) -> Any:
+async def org_list_achievements(*, session: SessionDep, org: AchievementsReader) -> Any:
     return await gamification.list_definitions(
         session, organisation_id=org.organisation_id
     )

@@ -183,7 +183,8 @@ async def send_failed(session: AsyncSession, now: datetime | None = None) -> int
     another station's record, a replaced observation) is stored as ``failed``
     with ``detail.policy`` so the send history shows it; it is not a fault, so
     duty is not told (#2789). A missing WIS2 or email configuration is still a
-    failure duty hears about.
+    failure duty hears about, except on staging, where neither is configured by
+    design (#2788).
 
     Failed warning deliveries are the cap module's sweep (``delivery_failed``).
     """

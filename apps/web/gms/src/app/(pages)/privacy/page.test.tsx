@@ -9,7 +9,7 @@ it("says what each sign-up, the data request and analytics keep", () => {
   for (const heading of [
     "Email alerts",
     "Browser notifications",
-    "Climate newsletter by email",
+    "GMS Weather Brief by email",
     "Climate data requests",
     "Analytics",
     "Preferences saved in your browser",

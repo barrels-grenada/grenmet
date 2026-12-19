@@ -13,7 +13,8 @@ const NO_BUSINESS = /has no business set up for salesbus/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
 
 test.describe("Salesbus Today", {
-  tag: "@journey-salesbus-today",
+  // @staging-only: a phone app on Cloudflare Pages (3030), not in the journeys stack.
+  tag: ["@journey-salesbus-today", "@staging-only"],
 }, () => {
   test("the test account signs in and opens Today", async ({
     page,

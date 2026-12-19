@@ -5,6 +5,25 @@
 # Not here on purpose: weather.staging.barrels.gd (gms stays on Docker, decision
 # of 11 Dec 2026, docs/operations/gms-on-workers.md).
 
+# GMS Pro host since #4264. The old gmsdash host below stays (additive) while it
+# redirects. The 301 itself is Traefik's (docker-compose.deploy.yml, router
+# web-gmsdash-old); the zone's redirect phase belongs to
+# scripts/production/cloudflare-redirect-rules.py, so no ruleset is declared
+# here: a second ruleset in that phase would clash with it. When the Worker
+# serves the old host, set gmsdash_target and extend that script instead.
+module "gmspro" {
+  source = "../modules/web-host"
+
+  account_id         = var.account_id
+  zone_id            = var.zone_id
+  hostname           = "gmspro.staging.barrels.gd"
+  target             = var.gmspro_target
+  worker_service     = "gmsdash-web-staging"
+  worker_environment = null
+
+  access = { enabled = false, allowed_emails = [] }
+}
+
 module "gmsdash" {
   source = "../modules/web-host"
 

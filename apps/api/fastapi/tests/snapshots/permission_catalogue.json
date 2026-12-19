@@ -152,6 +152,22 @@
       "audit_reads": false,
       "description": "Reject a pending phone clock punch (split from timesheet.approve, #3424)"
     },
+    "attendance.sites.manage": {
+      "binding": "global",
+      "entitlement": "attendance",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List, create, rotate and deactivate clock points (needs roster.manage too)"
+    },
+    "attendance.terminals.manage": {
+      "binding": "global",
+      "entitlement": "attendance",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Map terminal device users, import and reprocess terminal punches (needs roster.manage too)"
+    },
     "audit.entries.read": {
       "binding": "global",
       "entitlement": "audit",
@@ -232,6 +248,14 @@
       "audit_reads": false,
       "description": "Aviation met: record an aviation briefing"
     },
+    "aviationmet.settings.manage": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: turn the organisation's second-person check and issue rule on or off"
+    },
     "aviationmet.sigmet_log.read": {
       "binding": "organisation",
       "entitlement": "aviationmet",
@@ -270,7 +294,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: check another person's draft TAF (second-person check)"
+      "description": "Aviation met: check a draft TAF (another person's when the organisation requires a second person)"
     },
     "aviationmet.tafs.issue": {
       "binding": "organisation",
@@ -326,7 +350,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: check another person's draft warning (second-person check)"
+      "description": "Aviation met: check a draft warning (another person's when the organisation requires a second person)"
     },
     "aviationmet.warnings.issue": {
       "binding": "organisation",
@@ -856,6 +880,14 @@
       "audit_reads": false,
       "description": "Manage external CAP feed sources"
     },
+    "cap.feed.read": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List external CAP feed sources"
+    },
     "cap.integrations.manage": {
       "binding": "global",
       "entitlement": "cap",
@@ -895,6 +927,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Manage CAP settings"
+    },
+    "cap.settings.read": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read CAP sender settings"
     },
     "cap.webhooks.manage": {
       "binding": "global",
@@ -1312,6 +1352,14 @@
       "audit_reads": false,
       "description": "Add and edit register stations and change their pressure settings"
     },
+    "eregister.stations.sending": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Turn the WIS2 and email sends on approval on or off for a station"
+    },
     "events.door.scan": {
       "binding": "organisation",
       "entitlement": "events",
@@ -1718,7 +1766,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": true,
-      "description": "View the staff list and staff records of the organisation you administer (names, work email, employee number, department, grade, supervisor, service and probation dates, account status flags)"
+      "description": "View the staff list and staff records of the organisation you administer (names, account email, employee number, department, grade, supervisor, employment type, service, probation and end dates, status, staff card number, service-details notes, account status flags); each read is audited"
     },
     "hr.training.manage": {
       "binding": "global",
@@ -1942,7 +1990,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Send a test copy of the GMS climate newsletter to one confirmed address"
+      "description": "Send a test copy of the GMS Weather Brief to one confirmed address"
     },
     "nhc.points.sample": {
       "binding": "global",
@@ -3009,11 +3057,13 @@
         "cap.dissemination.record",
         "cap.feed.delete",
         "cap.feed.manage",
+        "cap.feed.read",
         "cap.integrations.manage",
         "cap.integrations.read",
         "cap.library.manage",
         "cap.postevent.record",
         "cap.settings.manage",
+        "cap.settings.read",
         "cap.webhooks.manage"
       ]
     },
@@ -3108,6 +3158,8 @@
         "absentee.report.read.department",
         "attendance.punches.approve",
         "attendance.punches.reject",
+        "attendance.sites.manage",
+        "attendance.terminals.manage",
         "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
@@ -3156,6 +3208,8 @@
         "absentee.report.read.department",
         "attendance.punches.approve",
         "attendance.punches.reject",
+        "attendance.sites.manage",
+        "attendance.terminals.manage",
         "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
@@ -3228,7 +3282,8 @@
         "eregister.observations.review",
         "eregister.qc",
         "eregister.send",
-        "eregister.stations.manage"
+        "eregister.stations.manage",
+        "eregister.stations.sending"
       ]
     },
     "eregister-sender": {
@@ -3358,6 +3413,8 @@
         "absentee.report.read.department",
         "attendance.punches.approve",
         "attendance.punches.reject",
+        "attendance.sites.manage",
+        "attendance.terminals.manage",
         "audit.view_sensitive",
         "auth.roles.read",
         "calendar.event.create",
@@ -3735,6 +3792,8 @@
     "roster.manage",
     "roster.period.publish",
     "roster.period.close",
+    "attendance.sites.manage",
+    "attendance.terminals.manage",
     "roster.import",
     "hr.training.manage"
   ]

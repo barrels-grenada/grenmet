@@ -160,3 +160,36 @@ async def test_non_superuser_without_the_key_is_refused(
 
 async def test_no_default_role_holds_the_key() -> None:
     assert not [name for name, (_d, keys) in DEFAULT_ROLES.items() if KEY in keys]
+
+
+async def test_assignments_without_employment_counts_distinct_accounts(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async)
+    for name in ("people-report-role-a", "people-report-role-b"):
+        role = Role(name=name)
+        db_async.add(role)
+        await db_async.commit()
+        await assign_role(db_async, user=user, role=role)
+    rows = {
+        r.organisation_id: r for r in await people_report.build_people_report(db_async)
+    }
+    gaa = rows["gaa"]
+    assert gaa.assignments == 2
+    assert gaa.assignments_without_employment == 1
+    assert gaa.assignments_without_employment_user_ids == [user.id]
+
+
+async def test_ids_are_capped_in_sql_but_counts_stay_exact(
+    db_async: AsyncSession, monkeypatch
+) -> None:
+    monkeypatch.setattr(people_report, "MAX_IDS", 2)
+    dept = await make_department(db_async)
+    users = [await make_user(db_async) for _ in range(4)]
+    for user in users:
+        await make_employee(db_async, user=user, department_id=dept.id)
+    gaa = {
+        r.organisation_id: r for r in await people_report.build_people_report(db_async)
+    }["gaa"]
+    assert gaa.employment_without_membership == 4
+    assert gaa.employment_without_membership_user_ids == sorted(u.id for u in users)[:2]

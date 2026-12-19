@@ -87,8 +87,9 @@ for (const site of SITES) {
   // config skips @production-site unless SITE_SMOKE=production (#3306).
   const tag =
     site.host.kind === "pages"
-      ? ["@journey-site-smoke", "@production-site"]
-      : "@journey-site-smoke";
+      ? ["@journey-site-smoke", "@production-site", "@staging-only"]
+      : ["@journey-site-smoke", "@staging-only"];
+  // @staging-only: the sites are docs, CMS, MBIA, Signal and the Pages sites, none in the journeys stack.
   test.describe(`${site.name} smoke`, { tag }, () => {
     test("the home page and one inner page load with no console errors", async ({
       browser,

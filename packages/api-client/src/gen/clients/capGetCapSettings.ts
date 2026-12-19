@@ -23,7 +23,7 @@ type CapGetCapSettingsResponses = {
 
 /**
  * `GET /api/v1/cap/settings`
- * @description Returns CAP publication and workflow settings visible to the current user.
+ * @description Returns CAP publication and workflow settings. Needs `cap.settings.read`.
  * @summary Get CAP settings
  */
 export function capGetCapSettings<ThrowOnError extends boolean = true>(

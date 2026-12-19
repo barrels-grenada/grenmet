@@ -22,7 +22,7 @@ variable "zone_id" {
 
 variable "hostname" {
   type        = string
-  description = "Full host name, for example gmsdash.staging.barrels.gd."
+  description = "Full host name, for example gmspro.staging.barrels.gd."
 }
 
 variable "target" {

@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from src import alert_sources
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.baseline import product_access
@@ -38,10 +39,13 @@ async def weather_sessions(
             yield session
 
     app.dependency_overrides[get_session] = override
+    # CAP escalation reaches the same weather session through its neutral hook.
+    app.dependency_overrides[alert_sources.weather_session] = override
     try:
         yield sessions
     finally:
         app.dependency_overrides.pop(get_session, None)
+        app.dependency_overrides.pop(alert_sources.weather_session, None)
         await engine.dispose()
 
 

@@ -19,6 +19,7 @@ from src.utils.datetime import utc_now
 from . import events, rendering, transitions
 from .exceptions import SecondPersonError, WarningConflictError, WarningNotFoundError
 from .models import (
+    AviationSettings,
     AviationWarning,
     Transmission,
     TransmissionAction,
@@ -204,6 +205,45 @@ async def discard_warning(
     return warning
 
 
+async def second_person_required(session: AsyncSession, organisation_id: str) -> bool:
+    """The organisation's two-person setting; off until it turns it on (#4115)."""
+    value = await session.scalar(
+        select(AviationSettings.require_second_person).where(
+            AviationSettings.organisation_id == organisation_id
+        )
+    )
+    return bool(value)
+
+
+async def get_settings(session: AsyncSession, organisation_id: str) -> AviationSettings:
+    found = await session.get(AviationSettings, organisation_id)
+    if found is not None:
+        return found
+    return AviationSettings(
+        organisation_id=organisation_id, require_second_person=False, updated_by=None
+    )
+
+
+async def set_second_person(
+    session: AsyncSession, *, organisation_id: str, required: bool, actor: User
+) -> AviationSettings:
+    """Turn the rule on or off. The row is locked so two changes settle in order;
+    the change history records who made it (``audit.py``)."""
+    row = await session.scalar(
+        select(AviationSettings)
+        .where(AviationSettings.organisation_id == organisation_id)
+        .with_for_update()
+    )
+    if row is None:
+        row = AviationSettings(organisation_id=organisation_id)
+        session.add(row)
+    row.require_second_person = required
+    row.updated_by = actor.id
+    row.updated_at = utc_now()
+    await session.flush()
+    return row
+
+
 async def check_warning(
     session: AsyncSession,
     *,
@@ -221,7 +261,11 @@ async def check_warning(
             # The drafter edited after the checker read it: the check would
             # approve content nobody else reviewed.
             raise WarningConflictError("The draft changed since you read it")
-    transitions.check_warning(warning, actor_id=actor.id)
+    transitions.check_warning(
+        warning,
+        actor_id=actor.id,
+        require_second_person=await second_person_required(session, organisation_id),
+    )
     await session.flush()
     return warning
 
@@ -302,7 +346,11 @@ async def issue_warning(
                     "The warning this amends is no longer issued"
                 )
             _require_not_ended(superseded)
-    transitions.issue_warning(warning, actor_id=actor.id)
+    transitions.issue_warning(
+        warning,
+        actor_id=actor.id,
+        require_second_person=await second_person_required(session, organisation_id),
+    )
     if superseded is not None:
         transitions.supersede_warning(superseded)
     warning.issue_day = (warning.issued_at or utc_now()).date()

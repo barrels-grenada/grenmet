@@ -137,6 +137,11 @@ export const NAV_SECTIONS: NavSection[] = [
             "/alerts/tsunami",
             "Threat levels, natural signs and what to do"
           ),
+          link(
+            "Earthquakes & natural events",
+            "/alerts/natural-hazards",
+            "Earthquakes, volcanoes and space weather from USGS, NASA and NOAA"
+          ),
         ],
       },
       {
@@ -624,9 +629,9 @@ export const NAV_SECTIONS: NavSection[] = [
             "Reports, bulletins and studies"
           ),
           coming(
-            "Climate newsletter",
+            "GMS Weather Brief",
             "/climate/newsletter",
-            "Monthly conditions and outlooks"
+            "Daily alerts, forecast and posts by email"
           ),
           link(
             "Request data",

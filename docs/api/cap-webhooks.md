@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-16
+**Last updated:** 2026-12-17
 
 Audience: partners that receive CAP alert webhooks (#3396, #3245).
 
@@ -19,6 +19,18 @@ Each delivery is a `POST` with a JSON body, a 10 second timeout, and no redirect
 | `X-Cap-Signature-V2` | when the hook has a secret | `t=<unix>,v1=<hex>`: HMAC-SHA256 of `<t>.<event id>.<raw body>` with the same secret, so the timestamp and event id are covered by the signature. |
 
 The new headers are additive. You do not need to change anything today.
+
+## Body
+
+The JSON body names the alert and its published XML: `alert_id`, `snapshot_id`,
+`signed` and `signing_failed` (both booleans, ADR-0089, #914). `signed` is true
+when the CAP XML at `/api/cap/{identifier}.xml` carries a verified XML signature.
+`signing_failed` is true when GMS has signing switched on but it failed, so an
+emergency warning or a cancellation went out unsigned rather than not at all.
+Trust these two only from a body whose V2 signature you have checked, or from the
+public JSON view on the GMS origin (`/api/cap/alerts/{identifier}`, same fields).
+The XML itself never says whether signing failed: a copy could forge that.
+Signing is off today, so `signed` is false.
 
 ## Planned change (not yet in effect)
 

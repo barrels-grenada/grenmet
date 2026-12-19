@@ -119,7 +119,9 @@ export function NewsletterSignup() {
         disabled={!hydrated || state.status === "submitting"}
         type="submit"
       >
-        {state.status === "submitting" ? "Sending…" : "Email me the newsletter"}
+        {state.status === "submitting"
+          ? "Sending…"
+          : "Email me the GMS Weather Brief"}
       </Button>
       <noscript>
         <p className="text-body-sm text-gm-text-secondary">

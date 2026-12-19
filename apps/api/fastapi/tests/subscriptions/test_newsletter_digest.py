@@ -188,7 +188,7 @@ def test_props_carry_the_unsubscribe_link_and_only_test_sends_show_a_notice() ->
     assert props["preferencesLink"] == (
         "https://gms/climate/newsletter/preferences?token=t"
     )
-    assert props["listName"] == "GMS climate newsletter"
+    assert props["listName"] == "GMS Weather Brief"
     assert props["testNotice"] is None
     assert props["alerts"][0]["headline"] == "Yellow heavy rain warning"
     assert props["forecastLines"] == ["line"]

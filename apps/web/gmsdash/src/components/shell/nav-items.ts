@@ -1,14 +1,11 @@
-export interface NavItem {
-  readonly href: string;
-  readonly id: string;
-  readonly title: string;
-}
+import {
+  isStaffNavItemActive,
+  type StaffNavGroup,
+  type StaffNavItem,
+} from "@barrelsgd/gms/staff-nav";
 
-export interface NavGroup {
-  readonly id: string;
-  readonly items: readonly NavItem[];
-  readonly label: string;
-}
+export type NavItem = StaffNavItem;
+export type NavGroup = StaffNavGroup;
 
 /**
  * The signed-in sidebar. Lists the pages that exist; later slices add
@@ -18,7 +15,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     id: "dashboard",
     label: "Dashboard",
-    items: [{ id: "overview", title: "Overview", href: "/" }],
+    items: [{ id: "overview", title: "Overview", href: "/", exact: true }],
   },
   {
     id: "aviation",
@@ -38,7 +35,4 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 ];
 
 /** Overview matches only "/"; every other item matches its own subtree. */
-export function isNavItemActive(item: NavItem, pathname: string): boolean {
-  if (item.href === "/") return pathname === "/";
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
-}
+export const isNavItemActive = isStaffNavItemActive;

@@ -4,6 +4,9 @@ description: "Use when you need to resolve an in-progress git merge/rebase confl
 ---
 
 0. **In this repo, merging `origin/dev` into a task branch:** run `node scripts/agents/merge-dev.mjs` first. It resolves generated-only conflicts (`openapi.json`, `packages/api-client/src/gen/`, `docs/api/routes.md`, `docs/env-reference.md`) by regenerating, and lists any hand-written conflicts left for steps 1-5. Never hand-merge generated files.
+   If a conflict in `packages/api-client/src/gen/` (usually `index.ts`) is left, do not edit it: take dev's side, then regenerate with
+   `git checkout --theirs packages/api-client/src/gen && pnpm generate:api-client && git add packages/api-client/src/gen`
+   (`--theirs` is dev when merging dev into your branch; in a rebase use `--ours`). Regenerate `openapi.json` first if it conflicted too.
 
 1. **See the current state** of the merge/rebase. Check git history, and the conflicting files.
 

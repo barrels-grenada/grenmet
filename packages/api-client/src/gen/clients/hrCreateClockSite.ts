@@ -25,7 +25,7 @@ type HrCreateClockSiteResponses = {
 
 /**
  * `POST /api/v1/hr/attendance/clock-sites`
- * @description Creates a clock point and returns its token once, for the NFC tag or QR poster. Only a hash is stored. Requires roster.manage in the department scope.
+ * @description Creates a clock point and returns its token once, for the NFC tag or QR poster. Only a hash is stored. Requires roster.manage and attendance.sites.manage in the department scope.
  * @summary Create a clock site
  */
 export function hrCreateClockSite<ThrowOnError extends boolean = true>(

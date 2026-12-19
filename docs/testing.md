@@ -88,6 +88,8 @@ upstream UI libraries unless our composition or custom behavior introduces risk.
 | Production | Safe readiness/public checks, release-linked error monitoring and operational alerts; no general mutation/fuzzing suite against live business records |
 | Scheduled operations | Restore drills, broader security checks and performance testing against designated test targets |
 
+Mutation testing (#3277, #3294) changes the code under test and counts how many changes a test catches. The frontend side is StrykerJS on `packages/auth`, weekly (`.github/workflows/mutation-testing.yml`, baseline score 61.06%). The API side is Cosmic Ray, nightly (`.github/workflows/mutation-api-nightly.yml`): mutmut cannot run because the API imports everything as `src.*`, and Cosmic Ray, run from `apps/api/fastapi`, does not mind. Scope and test command are in `apps/api/fastapi/mutation/cosmic-ray.toml` (first module: `src/utils/signed_token.py`; widen one module at a time, pairing it with its fast tests). Locally, from `apps/api/fastapi`: `cosmic-ray init mutation/cosmic-ray.toml mutation/session.sqlite`, then `cosmic-ray baseline mutation/cosmic-ray.toml`, `cosmic-ray exec ...`, `cr-rate mutation/session.sqlite` (the share of survivors) and `cr-report mutation/session.sqlite --surviving-only`, each prefixed with `uv run --frozen --package fast-back`. Both runs only report; there is no failing threshold yet.
+
 ### Whole-CI rehearsal on marcus100: `pnpm ci:local`
 
 `pnpm ci:local` runs most of the checks GitHub CI runs, in CI order, on this machine,
@@ -430,6 +432,10 @@ approved synthetic event without introducing real user data.
 - [Testing Library principles](https://testing-library.com/docs/guiding-principles/)
 - [Vitest network mocking](https://vitest.dev/guide/mocking/requests)
 - [Playwright best practices](https://playwright.dev/docs/best-practices)
+
+## Staging journeys, locally
+
+The `tests/staging/` specs also run before merge against the locally built journeys stack (#4367): `STAGING_TARGET=local pnpm exec playwright test -c tests/staging/playwright.config.ts`, after `bash scripts/verification/e2e-api.sh prepare` and serving the apps of `e2e.yml`. The `local` project uses loopback origins (`host()` maps each app to its port in `docs/ports.md`), no basic auth, no Cloudflare Access headers and no authenticator code, signs in as the seeded superuser, and checks the journeys-stack marker instead of the deployed release. Specs written for a real edge or an app the stack does not build carry `@staging-only` with a one-line reason; the local project skips them, and `scripts/testing/check-browser-tests.mjs` caps their count so it can only shrink (`scripts/guardrails/staging-only-cap.test.mjs`, in `test:guardrails`, checks the count against the committed cap; the merge-base ratchet runs only when someone runs `node scripts/testing/check-browser-tests.mjs`, as no workflow calls it yet). Name hosts with `appUrl`, `isOnApp` and `onApp` from `staging.ts`, never a hostname regex. `scripts/guardrails/staging-spec-list.test.mjs` (in `test:guardrails`) lists both targets so a spec that does not load fails in review. Unset, `STAGING_TARGET` changes nothing for the real staging run.
 
 ## Flaky tests
 

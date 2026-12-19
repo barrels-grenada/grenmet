@@ -19,3 +19,17 @@ async def expire_warnings(_ctx: dict[str, Any]) -> int:
         expired = await service.expire_overdue(session)
         await session.commit()
         return expired
+
+
+@monitored(
+    schedule="* * * * *", checkin_margin=2, max_runtime=3, min_interval_seconds=60
+)
+async def generate_summaries(ctx: dict[str, Any]) -> int:
+    """Write the plain-language summaries queued by the public route (no-op while off)."""
+    from src.aviationmet import summary
+    from src.database import async_session_factory
+
+    async with async_session_factory() as session:
+        tried = await summary.generate_queued(session)
+    del ctx
+    return tried

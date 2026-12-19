@@ -1,6 +1,6 @@
 # Barrels Events — v1 Product Definition
 
-**Status:** v1 definition written for the *Now* exit gate in the [portfolio plan](../portfolio/barrels-portfolio-implementation-plan.md#now--establish-trustworthy-boundaries); Events v1 is now built (current behaviour: `apps/web/events/AGENTS.md` and [Events decisions](../api/events-decisions.md)). Section 5 still defines the pilot gate  
+**Status:** v1 definition written for the *Now* exit gate in the [portfolio plan](../portfolio/barrels-portfolio-implementation-plan.md#now--establish-trustworthy-boundaries); Events v1 is now built (current behaviour: `apps/web/events/AGENTS.md` and [Events web reference](../web/events-reference.md) and [Events decisions](../api/events-decisions.md)). Section 5 still defines the pilot gate  
 **Effective:** 2026-08-28
 **Owner:** Barrels product owner
 **Surface:** `apps/web/events` (`@barrelsgd/web-events`, port 3009)  
@@ -79,7 +79,7 @@ reward and must not be purchasable or transferable.
 
 ## 3. Operational loop
 
-Canonical loop, per [`apps/web/events/AGENTS.md`](../../apps/web/events/AGENTS.md):
+Canonical loop, per [`apps/web/events/AGENTS.md`](../../apps/web/events/AGENTS.md) (detail: [Events web reference](../web/events-reference.md)):
 **event setup → ticket sale → admission → settlement.**
 
 ### Setup

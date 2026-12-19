@@ -271,7 +271,7 @@ Still open:
 - **Q5.** No uptime monitor covers `babydoll.barrels.gd`; add one before
   switching on?
 - **Q6.** Answered in code: the studio booking detail has "Record deposit
-  received" for owners and admins (`apps/web/bookings/AGENTS.md`, Studio). Not
+  received" for owners and admins (`docs/web/bookings-reference.md`, Studio). Not
   checked on staging.
 - **Q7.** Exact log line format of the arq jobs; copy one success and one failure
   line from the staging worker into the earlier runbook.

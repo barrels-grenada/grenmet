@@ -56,7 +56,7 @@ export function hrGetProductPoliciesQueryOptions(
 
 /**
  * `GET /api/v1/hr/setup/product-access`
- * @description List the allowed GMS grades for each authored product. Administrators only.
+ * @description List the allowed GMS grades for each authored product. Needs `wxproducts.access.manage` (a superuser holds it).
  * @summary Review authored product grade policies
  */
 export function useHrGetProductPolicies<

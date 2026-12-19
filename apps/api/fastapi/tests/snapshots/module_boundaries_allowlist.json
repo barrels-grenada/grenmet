@@ -23,7 +23,6 @@
     "wxproducts/forecast_pdf.py -> nhc",
     "wxproducts/guidance.py -> nhc",
     "wxproducts/guidance.py -> wxwatch",
-    "wxproducts/schemas.py -> nhc",
-    "wxproducts/tropical_systems.py -> nhc"
+    "wxproducts/schemas.py -> nhc"
   ]
 }

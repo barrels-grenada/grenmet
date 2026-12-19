@@ -52,13 +52,13 @@ import HazardProfilesPage from "./page";
 const STAFF = {
   accessToken: "t",
   email: "reviewer@example.org",
-  permissions: { approve: true, create: true, libraryManage: true },
+  permissions: { create: true, libraryApprove: true, libraryManage: true },
   status: "staff",
   userId: "u2",
 };
 const NO_LIBRARY = {
   ...STAFF,
-  permissions: { approve: true, create: true, libraryManage: false },
+  permissions: { create: true, libraryApprove: true, libraryManage: false },
 };
 const NO_LIBRARY_REASON =
   "You need hazard library access to draft a profile version. Ask a GMS administrator.";

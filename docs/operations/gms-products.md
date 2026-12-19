@@ -108,7 +108,7 @@ the eRegister hourlies at MBIA (owner decision, 23 October 2026). Conditions
 weather ww (for example Light showers 80, Thunderstorms 95); chance of rain
 (Low, Medium, High) maps to 0–30, 30–60 and 60–100 % for scoring. The tables are
 `CONDITION_OKTAS`, `WEATHER_TYPES` and `RAIN_CHANCE_BANDS` in
-`packages/gms/src/products.ts`, mirrored by `src/wxproducts/synop_codes.py`
+`packages/gms/src/products.ts`, mirrored by `src/synop_codes.py`
 (kept equal by `tests/wxproducts/test_synop_codes.py`). Which hours count when
 verifying is still to be agreed with GMS.
 

@@ -3,7 +3,9 @@
 import re
 from pathlib import Path
 
-from src.wxproducts import forecast_pdf, presentation, synop_codes, validation
+from src import product_presentation as presentation
+from src import synop_codes
+from src.wxproducts import forecast_pdf, validation
 from tests.dependency_policy import missing_dependency
 
 PACKAGE = Path(__file__).resolve().parents[5] / "packages/gms/src"

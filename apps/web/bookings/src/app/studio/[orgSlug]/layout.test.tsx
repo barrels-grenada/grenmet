@@ -29,7 +29,7 @@ import { findOrganisation, getBusinessProfile } from "@/lib/studio-api";
 import { loadPendingRequests } from "@/lib/studio-pending";
 import OrganisationLayout from "./layout";
 
-const AGENDA_LINK = /^Agenda/u;
+const TODAY_LINK = /^Today/u;
 const params = Promise.resolve({ orgSlug: "sea-salt" });
 
 beforeEach(() => {
@@ -60,7 +60,7 @@ describe("organisation layout", () => {
       screen.getAllByRole("link", { name: "View my page" })[0]
     ).toHaveAttribute("href", "/sea-salt-spa");
     expect(
-      screen.getAllByRole("link", { name: AGENDA_LINK })[0]?.closest("li")
+      screen.getAllByRole("link", { name: TODAY_LINK })[0]?.closest("li")
     ).toHaveTextContent("3");
     expect(screen.getByRole("main")).toBeInTheDocument();
   });

@@ -2281,7 +2281,7 @@
           "users"
         ],
         "summary": "Update user by ID",
-        "description": "Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+        "description": "Update a user within active management scope. Scoped managers may correct names and titles; a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access within scope; deactivation, reactivation, email, password, username and is_superuser are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
         "operationId": "authUpdateUser",
         "security": [
           {
@@ -50065,6 +50065,93 @@
         }
       }
     },
+    "/api/v1/cap/gmspro/warnings": {
+      "get": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Warnings in effect (GMS Pro)",
+        "description": "Published public CAP alerts that have not expired, newest first, each with the fields a list needs. `aviation` marks the aviation events of the hazard catalogue. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
+        "operationId": "capGmsProWarnings",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GmsProWarningList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cap/ibf/matrix": {
       "get": {
         "tags": [
@@ -53000,6 +53087,63 @@
                   },
                   "type": "object",
                   "title": "Response Capgetintegrations"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cap/channel-status": {
+      "get": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Read when each outbound CAP channel last published",
+        "description": "Last successful and last failed delivery per channel (public feed, email, push, webhooks, social image) from stored data, never from a queued job. WMO Alert Hub, Google Public Alerts and the radio acknowledgement report `not_connected` with no time. Needs `cap.integrations.read`.",
+        "operationId": "capGetChannelStatus",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapChannelStatusListPublic"
                 }
               }
             }
@@ -61206,6 +61350,93 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/gmspro/metar/latest": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Latest accepted METAR at TGPY (GMS Pro)",
+        "description": "The newest accepted METAR of Maurice Bishop International (TGPY): the text, the observation time and the decoded wind, visibility, ceiling and flight category. `metar` is null when none is accepted. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
+        "operationId": "eregisterGmsProLatestMetar",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GmsProLatestMetar"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -81495,7 +81726,7 @@
           "onboarding"
         ],
         "summary": "Create an account for activation",
-        "description": "Superuser creates an account without choosing or sharing its password. Does not grant app roles.",
+        "description": "Holder of `user.onboarding_accounts.create` (a superuser holds it) creates an account without choosing or sharing its password. Does not grant app roles.",
         "operationId": "authCreateOnboardingAccount",
         "requestBody": {
           "content": {
@@ -81529,7 +81760,7 @@
             }
           },
           "403": {
-            "description": "Superuser required",
+            "description": "`user.onboarding_accounts.create` required, or an MFA session for a non-superuser holder",
             "content": {
               "application/json": {
                 "schema": {
@@ -81572,7 +81803,7 @@
           "onboarding"
         ],
         "summary": "Explain account and app readiness",
-        "description": "Superuser view of account activation and staff/CMS access blockers. Domain workflow readiness remains domain-owned.",
+        "description": "View of account activation and staff/CMS access blockers for a holder of `user.onboarding.read` (a superuser holds it). Domain workflow readiness remains domain-owned.",
         "operationId": "authGetOnboardingStatus",
         "security": [
           {
@@ -81613,7 +81844,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Superuser required",
+            "description": "`user.onboarding.read` required, or an MFA session for a non-superuser holder",
             "content": {
               "application/json": {
                 "schema": {
@@ -81651,7 +81882,7 @@
           "onboarding"
         ],
         "summary": "Issue a one-use activation link",
-        "description": "Superuser confirms identity and delivers a 30-minute link directly. Replaces previous activation links. Never verifies email or grants roles.",
+        "description": "Superuser confirms identity and delivers a 30-minute link directly. Needs an enrolled authenticator, an MFA session and a fresh step-up (403 `step_up_required`; the console or GMS portal session). Not delegable: the link lets whoever holds it set the account's password. The link stops working if the issuer is no longer an active superuser. Replaces previous activation links. Never verifies email or grants roles.",
         "operationId": "authIssueActivation",
         "security": [
           {
@@ -81712,7 +81943,7 @@
             }
           },
           "403": {
-            "description": "Superuser required",
+            "description": "Superuser with an authenticator, MFA session and fresh step-up required (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -81758,7 +81989,7 @@
           "onboarding"
         ],
         "summary": "Revoke an activation link",
-        "description": "Superuser invalidates outstanding activation links for an account.",
+        "description": "Holder of `user.activation.revoke` (a superuser holds it) invalidates outstanding activation links for an account.",
         "operationId": "authRevokeActivation",
         "security": [
           {
@@ -81792,7 +82023,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Superuser required",
+            "description": "`user.activation.revoke` required, or an MFA session for a non-superuser holder",
             "content": {
               "application/json": {
                 "schema": {
@@ -82019,7 +82250,7 @@
           "onboarding"
         ],
         "summary": "Vouch for an account (roles and memberships only)",
-        "description": "Superuser with an enrolled authenticator vouches for an existing account whose email cannot be verified. Unlocks staff roles and owner/admin memberships (`require_verified_or_admin_activated`); does not set `email_verified_at` and does not clear the strict deposit and organiser-request gate. A reason is required and audited. Idempotent. Body also carries `expected_email`, which must match the account's address (409 otherwise) and is stored in the audit entry. Inactive and superuser accounts are refused (409).",
+        "description": "Superuser with an enrolled authenticator vouches for an existing account whose email cannot be verified. Unlocks staff roles and owner/admin memberships (`require_verified_or_admin_activated`); does not set `email_verified_at` and does not clear the strict deposit and organiser-request gate. A reason is required and audited. Idempotent. Body also carries `expected_email`, which must match the account's address (409 otherwise) and is stored in the audit entry. Inactive and superuser accounts are refused (409). Needs an MFA session and a fresh step-up (403 `step_up_required`; the console or GMS portal session). Not delegable.",
         "operationId": "authAdminActivateAccount",
         "security": [
           {
@@ -82070,7 +82301,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Superuser with an authenticator required (superuser_mfa_required)",
+            "description": "Superuser with an authenticator, MFA session and fresh step-up required (superuser_mfa_required, `step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -82118,7 +82349,7 @@
           "onboarding"
         ],
         "summary": "Send an existing account its verification email again",
-        "description": "Superuser with an enrolled authenticator re-sends the verification link. Reports `delivered: false` when mail is not configured or fails. A reason is required and audited.",
+        "description": "Holder of `user.verification.resend` (a superuser holds it; a superuser needs an enrolled authenticator and an MFA session) re-sends the verification link. Reports `delivered: false` when mail is not configured or fails. A reason is required and audited.",
         "operationId": "authAdminResendVerification",
         "security": [
           {
@@ -82169,7 +82400,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Superuser with an authenticator required (superuser_mfa_required)",
+            "description": "`user.verification.resend` required, an MFA session, or a superuser without an authenticator (superuser_mfa_required)",
             "content": {
               "application/json": {
                 "schema": {
@@ -88895,7 +89126,7 @@
           "staff-setup"
         ],
         "summary": "Review authored product grade policies",
-        "description": "List the allowed GMS grades for each authored product. Administrators only.",
+        "description": "List the allowed GMS grades for each authored product. Needs `wxproducts.access.manage` (a superuser holds it).",
         "operationId": "hrGetProductPolicies",
         "responses": {
           "200": {
@@ -88976,7 +89207,7 @@
           "staff-setup"
         ],
         "summary": "Configure authored product grade access",
-        "description": "Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the console or GMS portal session).",
+        "description": "Replace one product's allowed GMS grades and record an audit event. Needs `wxproducts.access.manage` (a superuser holds it). An empty list permits only superusers. CAP is unchanged. Needs a recent step-up, for a key holder as for a superuser (403 `step_up_required`; only a console or GMS portal session counts, a session of another app is refused).",
         "operationId": "hrUpdateProductPolicy",
         "security": [
           {
@@ -89026,7 +89257,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Administrator access required, or `step_up_required`",
+            "description": "`wxproducts.access.manage` required, or `step_up_required`",
             "content": {
               "application/json": {
                 "schema": {
@@ -107382,6 +107613,56 @@
         }
       }
     },
+    "/api/v1/aviationmet/public/aerodrome-weather": {
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Current TAF and METAR for Maurice Bishop International (TGPY)",
+        "description": "No authentication. The current issued TAF and the current METAR as issued, and, when the feature is switched on, a plain-language summary written by AI from those two reports (`summary` is null when it is off, a report is missing or expired, or the model's answer failed a check). The summary is not for flight planning; the official reports are authoritative.",
+        "operationId": "aviationmetPublicAerodromeWeather",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AerodromeWeatherPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Aviationmetpublicaerodromeweather"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/aviationmet/org/settings": {
       "get": {
         "tags": [
@@ -108484,6 +108765,105 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OpsPicture"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/approvals/org/pending": {
+      "get": {
+        "tags": [
+          "approvals"
+        ],
+        "summary": "Drafts awaiting my approval",
+        "description": "Drafts that wait for a second forecaster and that the caller may approve: TAF and aerodrome or wind-shear warning drafts, and CAP alerts submitted for approval. The caller's own drafts are left out. Each kind appears only when the caller holds its approval key. A caller holding none of aviationmet.tafs.check, aviationmet.warnings.check or cap.alert.approve with cap.alert.read gets 403. Newest first.",
+        "operationId": "approvalsListPending",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingApprovalList"
                 }
               }
             }
@@ -110729,6 +111109,90 @@
         ],
         "title": "AdmissionPublic"
       },
+      "AerodromeReportPublic": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The coded report as issued; the official version."
+          },
+          "reported_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reported At",
+            "description": "TAF issue time, or METAR observation time."
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid Until",
+            "description": "TAF: end of validity. METAR: observation time plus 90 minutes, after which it is no longer current."
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "reported_at",
+          "valid_until"
+        ],
+        "title": "AerodromeReportPublic",
+        "description": "One official report exactly as issued or observed."
+      },
+      "AerodromeWeatherPublic": {
+        "properties": {
+          "aerodrome": {
+            "type": "string",
+            "title": "Aerodrome",
+            "description": "ICAO location indicator."
+          },
+          "metar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AerodromeReportPublic"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The current METAR or SPECI; null when none is current."
+          },
+          "taf": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AerodromeReportPublic"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The current issued TAF or AMD; null when none is current."
+          },
+          "summary_status": {
+            "$ref": "#/components/schemas/SummaryStatus",
+            "description": "`ready` with a summary; `pending` while it is being written (reports are returned at once, never held back); `off` when the feature is off or a report is missing or expired; `unavailable` when no summary could be made for these reports."
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlainSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain-language summary written by AI from the two reports above. Null when the feature is off, a report is missing or expired, the daily limit is reached, or the model's answer failed a check. Never for flight planning."
+          }
+        },
+        "type": "object",
+        "required": [
+          "aerodrome",
+          "metar",
+          "taf",
+          "summary_status",
+          "summary"
+        ],
+        "title": "AerodromeWeatherPublic"
+      },
       "AgeingBucket": {
         "type": "string",
         "enum": [
@@ -112261,6 +112725,16 @@
           "unpaid"
         ],
         "title": "AppSubscriptionStatus"
+      },
+      "ApprovalKind": {
+        "type": "string",
+        "enum": [
+          "taf",
+          "aerodrome_warning",
+          "wind_shear_warning",
+          "cap_alert"
+        ],
+        "title": "ApprovalKind"
       },
       "ApprovalLine": {
         "properties": {
@@ -123541,6 +124015,80 @@
           "Unknown"
         ],
         "title": "CapCertainty"
+      },
+      "CapChannelStatusListPublic": {
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/CapChannelStatusPublic"
+            },
+            "type": "array",
+            "title": "Channels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channels"
+        ],
+        "title": "CapChannelStatusListPublic"
+      },
+      "CapChannelStatusPublic": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CapChannelStatusPublicPropertiesStateEnum"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "last_failure_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure At"
+          },
+          "last_error_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Class"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "state"
+        ],
+        "title": "CapChannelStatusPublic",
+        "description": "Last publish times of one outbound channel, desk-wide. A time exists only\nwhen a delivery really succeeded or failed; \"not_connected\" has none.\nNever carries URLs, recipients or provider text."
       },
       "CapColourRulePublic": {
         "properties": {
@@ -135221,6 +135769,129 @@
         ],
         "title": "GmsColour"
       },
+      "GmsProLatestMetar": {
+        "properties": {
+          "metar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GmsProMetar"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "GmsProLatestMetar"
+      },
+      "GmsProMetar": {
+        "properties": {
+          "icao": {
+            "type": "string",
+            "title": "Icao"
+          },
+          "raw_text": {
+            "type": "string",
+            "title": "Raw Text"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          },
+          "wind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GmsProMetarWind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibility_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visibility M"
+          },
+          "ceiling_ft": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ceiling Ft"
+          },
+          "flight_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GmsProMetarPropertiesFlightCategoryAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flight Category"
+          }
+        },
+        "type": "object",
+        "required": [
+          "icao",
+          "raw_text",
+          "observed_at"
+        ],
+        "title": "GmsProMetar"
+      },
+      "GmsProMetarWind": {
+        "properties": {
+          "direction_deg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction Deg"
+          },
+          "variable": {
+            "type": "boolean",
+            "title": "Variable",
+            "default": false
+          },
+          "speed_kt": {
+            "type": "integer",
+            "title": "Speed Kt"
+          },
+          "gust_kt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gust Kt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "speed_kt"
+        ],
+        "title": "GmsProMetarWind"
+      },
       "GmsProTaf": {
         "properties": {
           "aerodrome": {
@@ -135276,6 +135947,136 @@
           "data"
         ],
         "title": "GmsProTafList"
+      },
+      "GmsProWarning": {
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "title": "Identifier"
+          },
+          "sent": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Sent"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "headline": {
+            "type": "string",
+            "title": "Headline"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/CapSeverity"
+          },
+          "urgency": {
+            "$ref": "#/components/schemas/CapUrgency"
+          },
+          "certainty": {
+            "$ref": "#/components/schemas/CapCertainty"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CapCategory"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "aviation": {
+            "type": "boolean",
+            "title": "Aviation"
+          },
+          "effective": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective"
+          },
+          "onset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onset"
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires"
+          },
+          "areas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Areas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identifier",
+          "sent",
+          "event",
+          "headline",
+          "description",
+          "severity",
+          "urgency",
+          "certainty",
+          "categories",
+          "aviation",
+          "areas"
+        ],
+        "title": "GmsProWarning"
+      },
+      "GmsProWarningList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/GmsProWarning"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "GmsProWarningList"
       },
       "GoogleChallengePublic": {
         "properties": {
@@ -153915,6 +154716,66 @@
         ],
         "title": "PayslipsPublic"
       },
+      "PendingApprovalList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PendingApprovalPublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "PendingApprovalList"
+      },
+      "PendingApprovalPublic": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ApprovalKind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "author_name": {
+            "type": "string",
+            "title": "Author Name"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Submitted At"
+          },
+          "link_path": {
+            "type": "string",
+            "title": "Link Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "author_name",
+          "submitted_at",
+          "link_path"
+        ],
+        "title": "PendingApprovalPublic",
+        "description": "One draft the caller may approve. link_path is a path in the desk app."
+      },
       "PeopleReportPublic": {
         "properties": {
           "data": {
@@ -154200,6 +155061,39 @@
               }
             ],
             "title": "Valid Until"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "checks_done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checks Done"
+          },
+          "checks_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checks Total"
           }
         },
         "type": "object",
@@ -154238,6 +155132,57 @@
         ],
         "title": "PictureSection",
         "description": "One section of the picture. ``enabled`` is false when the organisation\ndoes not hold the entitlement that feeds it; ``items`` is then empty."
+      },
+      "PlainSummary": {
+        "properties": {
+          "headline": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Headline",
+            "description": "One plain sentence on the weather now, at most 120 characters."
+          },
+          "now": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Now",
+            "description": "Current conditions from the METAR in plain English."
+          },
+          "next_hours": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Next Hours",
+            "description": "Changes the TAF forecasts, one short item each, in time order."
+          },
+          "hazards": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Hazards",
+            "description": "Hazards the reports state (thunderstorm, low visibility); empty if none."
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At",
+            "description": "When the summary was written, not when the reports were issued."
+          }
+        },
+        "type": "object",
+        "required": [
+          "headline",
+          "now",
+          "next_hours",
+          "hazards",
+          "generated_at"
+        ],
+        "title": "PlainSummary"
       },
       "PlansPublic": {
         "properties": {
@@ -171710,6 +172655,17 @@
         ],
         "title": "SuggestionUpdate"
       },
+      "SummaryStatus": {
+        "type": "string",
+        "enum": [
+          "off",
+          "pending",
+          "ready",
+          "unavailable"
+        ],
+        "title": "SummaryStatus",
+        "description": "Why ``summary`` is or is not there."
+      },
       "SuperuserActionReason": {
         "properties": {
           "reason": {
@@ -184322,6 +185278,74 @@
             "type": "string",
             "title": "Label",
             "default": "Approval"
+          },
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id"
+          },
+          "department_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Name"
+          },
+          "leave_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leave Type"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
           }
         },
         "type": "object",
@@ -185211,6 +186235,13 @@
         ],
         "default": "xml"
       },
+      "CapChannelStatusPublicPropertiesStateEnum": {
+        "type": "string",
+        "enum": [
+          "connected",
+          "not_connected"
+        ]
+      },
       "CapDeliveryChannelPublicPropertiesStatusEnum": {
         "type": "string",
         "enum": [
@@ -185440,6 +186471,15 @@
           "dust",
           "coastal",
           "tsunami"
+        ]
+      },
+      "GmsProMetarPropertiesFlightCategoryAnyOfEnum": {
+        "type": "string",
+        "enum": [
+          "VFR",
+          "MVFR",
+          "IFR",
+          "LIFR"
         ]
       },
       "GroupDetailPropertiesCategoryEnum": {
@@ -186434,14 +187474,14 @@
         "in": "header",
         "name": "Authorization"
       },
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      },
       "APIKeyCookie": {
         "type": "apiKey",
         "in": "cookie",
         "name": "admin_session"
-      },
-      "HTTPBearer": {
-        "type": "http",
-        "scheme": "bearer"
       },
       "TicketingPairing": {
         "type": "apiKey",

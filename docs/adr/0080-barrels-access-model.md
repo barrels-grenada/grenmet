@@ -14,12 +14,14 @@ contractor organisations (#2926 slice 2, PR #3459). Work accounts (#2925) are
 not built.
 
 Builds on:
+
 - [ADR-0077](0077-module-boundaries.md): module boundaries;
 - [ADR-0078](0078-barrels-platform-architecture.md): manifests, entitlements,
   agents, analytics copy;
 - [ADR-0079](0079-airport-and-met-ecosystem.md): the airport and Met front doors.
 
 Amends:
+
 - [ADR-0044](0044-organisation-scoped-permissions-via-membership-grants.md):
   role bundles move into module manifests, grants gain a scope, organisations
   get their own roles;
@@ -57,12 +59,13 @@ These change the draft below; where the draft differs, they govern:
 ## Context
 
 The owner's intent (7 Dec 2026):
+
 - Roles and permissions follow modern best practice, belong to modules and are
   safe for a data-driven platform.
 - Apps have their own names, and one Barrels account signs a person into all of
-  them, the way one account works across a family of consumer apps. *Later on
+  them, the way one account works across a family of consumer apps. _Later on
   7 Dec the owner replaced this with organisation-owned work accounts and an
-  account switcher (#2925, see Status).*
+  account switcher (#2925, see Status)._
 
 The first real users are Grenada Airports Authority (GAA) staff and the Grenada
 Meteorological Service (GMS). GAA staff include duty managers, supervisors,
@@ -76,6 +79,7 @@ Most of the parts of a modern model exist, but in two parallel systems and with
 scope handled differently in each module.
 
 Constraints:
+
 - **Data ownership.** An organisation's records are visible only inside that
   organisation, except through the audited Barrels staff paths (ADR-0050,
   ADR-0070).
@@ -94,6 +98,7 @@ row-level security (#2194) as existing issues.
 ## Evidence
 
 **Facts** (read on the branch of PR #2913 and the ADRs above; 7 Dec 2026):
+
 1. Each module declares its keys in `src/<module>/register.py` as
    `PermissionDef(key, description, binding)`. `src/domains.py`
    `permission_catalogue` refuses a key declared twice. (high; PR #2913, not
@@ -160,7 +165,7 @@ row-level security (#2194) as existing issues.
     - nobody grants or revokes their own roles;
     - a warning's author may approve it (ADR-0023 as amended);
     - an eRegister observer accepts their own observation, and review is
-      optional (`src/eregister/AGENTS.md`);
+      optional (`docs/api/eregister-reference.md`, QC);
     - airport forecasts get a second-person check (ADR-0079);
     - payouts need a second approver (ADR-0070, not built).
 
@@ -174,6 +179,7 @@ row-level security (#2194) as existing issues.
     between the two GAA rows)
 
 **Interpretation:**
+
 - Binding a role to a person at a scope (who, which role, where, until when) is
   the common shape of mature access systems: cloud consoles bind roles at an
   organisation, folder or project; workforce tools bind at site or team.
@@ -190,6 +196,7 @@ row-level security (#2194) as existing issues.
   one Python process against one Postgres. (heuristic, medium)
 
 **Uncertainty:**
+
 - Whether GAA already exists as a platform organisation with entitlements, or
   only as an HR organisation. The S4 slice needs the answer.
 - How many GAA roles need a location scope (terminal, zone, building) rather
@@ -240,6 +247,7 @@ row-level security (#2194) as existing issues.
      or a second backend service needs the same answers.
 
 **What would change the choice of option 2:**
+
 - A pilot shows most GAA rules depend on live attributes such as the roster or
   a certification. Option 3 then becomes worth its cost.
 - Cross-organisation, record-level sharing becomes core to several products.
@@ -257,11 +265,11 @@ Status section: an account belongs to a person or to an organisation.
 
 - One account per person signs into every Barrels app (ADR-0016, ADR-0017,
   ADR-0059, ADR-0072). Apps have their own names; the account is shared.
-  *Matches today.* *Superseded by the work-accounts decision (#2925, see
+  _Matches today._ _Superseded by the work-accounts decision (#2925, see
   Status): an account belongs to a person or to an organisation, and every app
-  has an account switcher.*
+  has an account switcher._
 - **Passkeys** (the WebAuthn standard) are added, first as a second step and
-  then as a way to sign in without a password or code. *New.* This needs a
+  then as a way to sign in without a password or code. _New._ This needs a
   Python dependency (open question 5).
 - **Two-step sign-in follows the keys a person holds, not a fixed list.**
   - Each key declares a risk level (decision 3).
@@ -288,7 +296,7 @@ Status section: an account belongs to a person or to an organisation.
 ### 2. Entitlement: is the app switched on for this organisation
 
 - `org.organisation_app` plus `require_org_app` (ADR-0078 decision 3).
-  *Matches today.*
+  _Matches today._
 - Each manifest declares its entitlement keys. `PRODUCTS` and `BUNDLED_WITH`
   are built from manifests (ADR-0078 build order step 2).
 - Every organisation key names its entitlement explicitly in its manifest,
@@ -296,16 +304,16 @@ Status section: an account belongs to a person or to an organisation.
   may own several entitlements (the case engine's programmes, ADR-0069).
 - **Fail closed:**
   - an organisation key resolves to nothing while its entitlement is off
-    (*matches today*);
+    (_matches today_);
   - a module left out of `DOMAINS` contributes no keys, and the resolver also
     intersects with the active catalogue, so a leftover database row never
-    grants anything (*new, small*);
+    grants anything (_new, small_);
   - a key's binding (global or organisation) never depends on whether its
-    module is switched on (*being fixed in PR #2913*).
+    module is switched on (_being fixed in PR #2913_).
 
 ### 3. Permission: keys owned and declared by modules
 
-- Keys live in the owning module's manifest (PR #2913). *Matches once merged.*
+- Keys live in the owning module's manifest (PR #2913). _Matches once merged._
 - **Naming for new keys:** `<entitlement>.<resource>.<action>`, lower case,
   exactly three parts, for example `janitorial.areas.clean` or
   `opslog.entries.write`.
@@ -317,7 +325,7 @@ Status section: an account belongs to a person or to an organisation.
     of today's nonconforming keys that may only shrink.
 - **Binding:**
   - `organisation` keys mean something only inside one organisation and are
-    resolved only through the organisation resolver. *Matches ADR-0044.*
+    resolved only through the organisation resolver. _Matches ADR-0044._
   - `global` keys are for Barrels platform work: the console, Events staff
     operations, moderation.
   - Global keys in product modules that serve client staff (weather, HR,
@@ -390,12 +398,12 @@ Status section: an account belongs to a person or to an organisation.
   non-member today.
 - **Scope kinds:**
 
-  | Kind | Records | Who supplies the hierarchy |
-  | --- | --- | --- |
-  | organisation | every record of the organisation | `organisations` |
-  | unit | a department or unit and the units below it | `staff`, through a hook |
-  | location | a site, building, terminal or zone and what is below it | `staff` (ADR-0079 decision 8), through a hook |
-  | own | records the person made or that are about them | the module names its owner column |
+  | Kind         | Records                                                 | Who supplies the hierarchy                    |
+  | ------------ | ------------------------------------------------------- | --------------------------------------------- |
+  | organisation | every record of the organisation                        | `organisations`                               |
+  | unit         | a department or unit and the units below it             | `staff`, through a hook                       |
+  | location     | a site, building, terminal or zone and what is below it | `staff` (ADR-0079 decision 8), through a hook |
+  | own          | records the person made or that are about them          | the module names its owner column             |
 
 - Existing mechanisms become callers of the helper:
   - HR's `SELF`, `DEPARTMENT` and `ALL` map to own, unit and organisation;
@@ -409,12 +417,12 @@ Status section: an account belongs to a person or to an organisation.
 
 - **Recorded:**
   - grants, revocations, cascades, role and template changes, entitlement
-    changes, API-key changes and every step-up (*mostly today*);
+    changes, API-key changes and every step-up (_mostly today_);
   - sign-in events: success, failure, lockout, two-step changes, password
     changes (#2916);
   - every read through an `audit_reads` key: one row per request with the
     actor, capacity, organisation, record type and record ids or the filter
-    (*new*).
+    (_new_).
   - Rows hold IDs only and no personal values (ADR-0037, ADR-0070). The audit
     table is protected from update and delete at the database level (#2920).
 - **Quarterly access reviews per organisation.**
@@ -501,53 +509,53 @@ Slices S0 to S9 below are the build steps; each is one pull request. Each is add
 `openapi.json` and the client only when it changes routes. Slices touching
 `auth` or `organisations` need a security review (`risk:high`).
 
-| Slice | With | What | Blast radius |
-| --- | --- | --- | --- |
-| S0 | #2873 slice 3 (#2883, PR #2913) | Keys in manifests; binding independent of switched-off modules. | Done in that PR |
-| S1 | Follow-up to slice 3 | `entitlement`, `risk`, `grant_only` and `audit_reads` on `PermissionDef`; the two-step list derived from `risk` (the same six keys at first); key-naming ratchet; resolver intersects with the active catalogue | No route or `openapi.json` change; catalogue snapshot; `docs/security.md`; auth and organisations `AGENTS.md` |
-| S2 | #2873 slice 4 (every module self-registers) | `RoleTemplate` in manifests; `DEFAULT_ROLES` and `ROLE_BUNDLES` assembled from them with the same names; role-name ratchet test | No `openapi.json` change; snapshot unchanged; seeding tests |
-| S3 | #2873 slice 5 (hooks, `auth → hr` first) | Scope helper; `staff` supplies unit, location and employment checks through a hook, so `auth` stops importing `hr`; HR scopes and janitorial building grants call the helper; notifications pick recipients by key | No `openapi.json` change; module-boundary allowlist shrinks; HR, janitorial and notifications tests |
-| S4 | ADR-0078 step 2 and ADR-0079 decision 10; Sprint 4, before cleaners and drivers go live | Entitlements from manifests; janitorial and transport keys become organisation keys with templates; a data migration gives current role holders equal grants in the GAA organisation; old global roles kept for one release, then removed | Data migration (needs GAA as a platform organisation); `org.organisation_app` rows; GMS portal janitorial and transport screens; Janitor and Bus apps send `X-Barrels-Organisation`; `docs/api/contracts.md`. Owner approval: a permission change |
-| S5 | Sprint 4 into January 2027 | Scope on grants (`scope_kind`, `scope_ids`); `org.organisation_role`; organisation-zone role routes with step-up; contractor grants require an expiry | Additive migration; new routes, so `openapi.json` and the generated client change; team screens in Events, the Operations Center and HR |
-| S6 | January 2027 | Two-step by risk for organisation members, owners and admins; step-up in every app; passkeys as a second step, then as sign-in (#960) | Auth routes and session columns; `packages/auth`, `apps/web/auth`, the account security page, the pwa-kit Me tab sign-in; new Python dependency (ask first) |
-| S7 | January 2027 | Quarterly reviews per organisation (including API keys and agents); audited reads; emergency access with alerts; superuser bypass narrowed per open question 2 | New tables and routes; admin console and Operations Center screens; notifications |
-| S8 | ADR-0071 step 3 (owner decision) | Row-level security on business tables, module by module, using the helper's tenant setting (#2194) | Migrations per module; worker bypass list |
-| S9 | ADR-0078 steps 3 and 4 | Organisation and sensitivity tags on the analytics copy; agent credentials and the `agent` capacity | Outbox vocabulary (#2779); agent tool layer |
+| Slice | With                                                                                    | What                                                                                                                                                                                                                                      | Blast radius                                                                                                                                                                                                                                      |
+| ----- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S0    | #2873 slice 3 (#2883, PR #2913)                                                         | Keys in manifests; binding independent of switched-off modules.                                                                                                                                                                           | Done in that PR                                                                                                                                                                                                                                   |
+| S1    | Follow-up to slice 3                                                                    | `entitlement`, `risk`, `grant_only` and `audit_reads` on `PermissionDef`; the two-step list derived from `risk` (the same six keys at first); key-naming ratchet; resolver intersects with the active catalogue                           | No route or `openapi.json` change; catalogue snapshot; `docs/security.md`; auth and organisations `AGENTS.md`                                                                                                                                     |
+| S2    | #2873 slice 4 (every module self-registers)                                             | `RoleTemplate` in manifests; `DEFAULT_ROLES` and `ROLE_BUNDLES` assembled from them with the same names; role-name ratchet test                                                                                                           | No `openapi.json` change; snapshot unchanged; seeding tests                                                                                                                                                                                       |
+| S3    | #2873 slice 5 (hooks, `auth → hr` first)                                                | Scope helper; `staff` supplies unit, location and employment checks through a hook, so `auth` stops importing `hr`; HR scopes and janitorial building grants call the helper; notifications pick recipients by key                        | No `openapi.json` change; module-boundary allowlist shrinks; HR, janitorial and notifications tests                                                                                                                                               |
+| S4    | ADR-0078 step 2 and ADR-0079 decision 10; Sprint 4, before cleaners and drivers go live | Entitlements from manifests; janitorial and transport keys become organisation keys with templates; a data migration gives current role holders equal grants in the GAA organisation; old global roles kept for one release, then removed | Data migration (needs GAA as a platform organisation); `org.organisation_app` rows; GMS portal janitorial and transport screens; Janitor and Bus apps send `X-Barrels-Organisation`; `docs/api/contracts.md`. Owner approval: a permission change |
+| S5    | Sprint 4 into January 2027                                                              | Scope on grants (`scope_kind`, `scope_ids`); `org.organisation_role`; organisation-zone role routes with step-up; contractor grants require an expiry                                                                                     | Additive migration; new routes, so `openapi.json` and the generated client change; team screens in Events, the Operations Center and HR                                                                                                           |
+| S6    | January 2027                                                                            | Two-step by risk for organisation members, owners and admins; step-up in every app; passkeys as a second step, then as sign-in (#960)                                                                                                     | Auth routes and session columns; `packages/auth`, `apps/web/auth`, the account security page, the pwa-kit Me tab sign-in; new Python dependency (ask first)                                                                                       |
+| S7    | January 2027                                                                            | Quarterly reviews per organisation (including API keys and agents); audited reads; emergency access with alerts; superuser bypass narrowed per open question 2                                                                            | New tables and routes; admin console and Operations Center screens; notifications                                                                                                                                                                 |
+| S8    | ADR-0071 step 3 (owner decision)                                                        | Row-level security on business tables, module by module, using the helper's tenant setting (#2194)                                                                                                                                        | Migrations per module; worker bypass list                                                                                                                                                                                                         |
+| S9    | ADR-0078 steps 3 and 4                                                                  | Organisation and sensitivity tags on the analytics copy; agent credentials and the `agent` capacity                                                                                                                                       | Outbox vocabulary (#2779); agent tool layer                                                                                                                                                                                                       |
 
 ## Open questions for the owner
 
 1. **Two-step sign-in for frontline staff.** Must cleaners and drivers use two-step
    sign-in?
-   *Recommended:* no. Require it for anyone who can see other people's records
+   _Recommended:_ no. Require it for anyone who can see other people's records
    or give access: supervisors, duty managers, HR, organisation owners and
    admins, and Barrels staff. Frontline roles that touch only their own records
    sign in with a passkey or an emailed code. Small-business owners (Bookings,
    Events) are asked, not forced, until passkeys ship, and then required.
-   *Decided 7 Dec: as recommended.*
-2. **The superuser shortcut.** *Settled by the owner on 7 Dec: two superusers
-   only (see Status).* Superusers today pass every global check.
-   *Recommended:* keep it for Barrels platform administration. Remove it for
+   _Decided 7 Dec: as recommended._
+2. **The superuser shortcut.** _Settled by the owner on 7 Dec: two superusers
+   only (see Status)._ Superusers today pass every global check.
+   _Recommended:_ keep it for Barrels platform administration. Remove it for
    client business data (GAA, GMS, businesses) once emergency access exists,
    so a superuser reaching client records does so only through a time-limited,
    alerted emergency grant.
 3. **Who builds GAA's job roles.**
-   *Recommended:* GAA's own organisation admins, only from Barrels templates,
+   _Recommended:_ GAA's own organisation admins, only from Barrels templates,
    with a step-up and a record in their audit history. Barrels support may help
    from the admin console, recorded as Barrels staff. This gives clients back
    the self-service that ADR-0070 removed, inside safe limits.
-   *Decided 7 Dec: as recommended.* Each organisation's admins build job roles
+   _Decided 7 Dec: as recommended._ Each organisation's admins build job roles
    only from Barrels templates, with a step-up and an audit record.
 4. **An access review nobody completes.**
-   *Recommended:* remind the reviewer at 14 days, then escalate to the
+   _Recommended:_ remind the reviewer at 14 days, then escalate to the
    organisation owner and Barrels admin at 30 days. Nothing is removed
    automatically in the first year. Contractor grants already end on their own
    expiry.
-   *Decided 7 Dec: as recommended.*
+   _Decided 7 Dec: as recommended._
 5. **Passkeys need a new Python library** (a maintained WebAuthn server
    library).
-   *Recommended:* approve one, after a security review of the library, to ship
+   _Recommended:_ approve one, after a security review of the library, to ship
    passkeys in January 2027 before most GAA staff are enrolled.
-   *Decided 7 Dec: as recommended.* One maintained WebAuthn server library is
+   _Decided 7 Dec: as recommended._ One maintained WebAuthn server library is
    approved in principle. It is named and security-reviewed in the passkeys
    issue before it is added; it is still a new Python dependency, so the
    dependency PR itself needs that review.

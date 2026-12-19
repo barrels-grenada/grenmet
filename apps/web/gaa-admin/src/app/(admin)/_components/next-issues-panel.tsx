@@ -1,0 +1,47 @@
+import { Badge } from "@barrelsgd/ui/components/ui/badge";
+import { cn } from "@barrelsgd/ui/lib/utils";
+import { dualClock, upcomingDeadlines } from "./next-issues";
+
+/** What is due next, soonest first; the one due within the hour is tinted. */
+export function NextIssuesPanel() {
+  const now = new Date();
+  const deadlines = upcomingDeadlines(now);
+
+  return (
+    <section
+      aria-labelledby="next-issues-title"
+      className="bg-card text-card-foreground rounded-xl border"
+    >
+      <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
+        <h2 className="text-sm font-semibold" id="next-issues-title">
+          Next issues
+        </h2>
+        <span className="text-muted-foreground font-mono text-xs">
+          {dualClock(now)}
+        </span>
+      </div>
+      <ol className="grid divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x">
+        {deadlines.map((deadline) => (
+          <li
+            className={cn(
+              "px-4 py-3",
+              deadline.dueSoon && "bg-primary-soft text-primary-soft-foreground"
+            )}
+            key={deadline.id}
+          >
+            <p className="font-mono text-lg font-semibold tabular-nums">
+              {deadline.clock}
+            </p>
+            <p className="mt-0.5 text-sm">{deadline.title}</p>
+            <Badge
+              className="mt-2"
+              variant={deadline.dueSoon ? "light-warning" : "light-light"}
+            >
+              {deadline.state}
+            </Badge>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}

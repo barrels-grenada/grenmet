@@ -1,0 +1,21 @@
+[
+  "src.auth.models.Permission.roles",
+  "src.auth.models.Role.permissions",
+  "src.auth.models.Role.users",
+  "src.auth.models.Session.user",
+  "src.auth.models.User.roles",
+  "src.auth.models.User.sessions",
+  "src.auth.models.User.user_image",
+  "src.auth.models.UserImage.user",
+  "src.cap.models.CapAlert.cap_references",
+  "src.cap.models.CapAlert.incidents",
+  "src.cap.models.CapAlert.info_blocks",
+  "src.cap.models.CapArea.info",
+  "src.cap.models.CapIncident.alert",
+  "src.cap.models.CapInfo.alert",
+  "src.cap.models.CapInfo.areas",
+  "src.cap.models.CapInfo.resources",
+  "src.cap.models.CapReference.alert",
+  "src.cap.models.CapResource.info",
+  "src.stores.models.RequisitionLine.requisition"
+]

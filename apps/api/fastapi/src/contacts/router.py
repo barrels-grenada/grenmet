@@ -1,7 +1,9 @@
 """Contacts routes (ADR-0028).
 
 Organisation routes (`/contacts/org/*`) act for ``X-Barrels-Organisation`` and need the
-``contacts`` entitlement: members read, admins and owners write, merge and erase.
+``contacts`` entitlement: reads need ``contacts.contacts.read`` / ``contacts.consents.read``
+(held by members through the ``contacts-member`` bundle), admins and owners write, merge
+and erase.
 `/contacts/admin/*` is a superuser read across organisations. There are no public
 routes. Routers commit; service functions flush.
 """
@@ -15,7 +17,6 @@ from src.dependencies import SessionDep, require_global_permission
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import (
     OrgContext,
-    require_org_app,
     require_org_permission,
 )
 from src.pagination import PaginationDep
@@ -36,7 +37,12 @@ from .schemas import (
 
 router = APIRouter(prefix="/contacts", tags=["contacts"])
 
-ContactsOrgMember = Annotated[OrgContext, Depends(require_org_app("contacts"))]
+ContactsReader = Annotated[
+    OrgContext, Depends(require_org_permission("contacts.contacts.read"))
+]
+ConsentsReader = Annotated[
+    OrgContext, Depends(require_org_permission("contacts.consents.read"))
+]
 # Writes need one organisation key each (#3424); owners and admins hold them all.
 ContactCreator = Annotated[
     OrgContext, Depends(require_org_permission("contacts.contacts.create"))
@@ -110,7 +116,7 @@ def _page(
 async def list_org_contacts(
     *,
     session: SessionDep,
-    org: ContactsOrgMember,
+    org: ContactsReader,
     pagination: PaginationDep,
     q: Annotated[str | None, Query(max_length=254)] = None,
     include_erased: bool = False,
@@ -161,7 +167,7 @@ async def upsert_org_contact(
     responses=READ_ERRORS,
 )
 async def get_org_contact(
-    *, session: SessionDep, org: ContactsOrgMember, contact_id: str
+    *, session: SessionDep, org: ContactsReader, contact_id: str
 ) -> Any:
     contact = await service.get_contact(session, org.organisation_id, contact_id)
     return await _detail(session, contact)
@@ -203,7 +209,7 @@ async def update_org_contact(
     responses=READ_ERRORS,
 )
 async def get_org_contact_consents(
-    *, session: SessionDep, org: ContactsOrgMember, contact_id: str
+    *, session: SessionDep, org: ConsentsReader, contact_id: str
 ) -> Any:
     contact = await service.get_contact(session, org.organisation_id, contact_id)
     current = await service.current_consents(session, contact.id)

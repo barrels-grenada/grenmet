@@ -27,7 +27,19 @@ DOMAIN = Domain(
         ),
         # One key per organisation write action (#3424). Owners and admins hold them
         # through the role rule; distinct from the contacts.read / contacts.write
-        # API-key scopes. Reading the book stays open to every member.
+        # API-key scopes. Reads have their own keys (#4346), held by members through the default bundle ``contacts-member``.
+        PermissionDef(
+            "contacts.contacts.read",
+            "Read the organisation's contact book (list and one contact)",
+            binding="organisation",
+            entitlement="contacts",
+        ),
+        PermissionDef(
+            "contacts.consents.read",
+            "Read a contact's consent decisions and history",
+            binding="organisation",
+            entitlement="contacts",
+        ),
         PermissionDef(
             "contacts.contacts.create",
             "Add a contact to the organisation's contact book",

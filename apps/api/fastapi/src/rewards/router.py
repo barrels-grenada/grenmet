@@ -16,9 +16,10 @@ from src.utils.datetime import utc_now
 
 from . import badges, service, summary
 from .dependencies import (
+    EntriesReader,
+    RedemptionsReader,
     RewardsManager,
     RewardsOrgAdmin,
-    RewardsOrgMember,
     RewardsOrgRead,
     RewardsOrgStaff,
 )
@@ -357,7 +358,7 @@ async def _org_entries(
 async def org_list_entries(
     *,
     session: SessionDep,
-    org: RewardsOrgMember,
+    org: EntriesReader,
     pagination: PaginationDep,
     program_id: Annotated[uuid.UUID | None, Query()] = None,
     kind: Annotated[EntryKind | None, Query()] = None,
@@ -383,7 +384,7 @@ async def org_list_entries(
 async def org_list_redemptions(
     *,
     session: SessionDep,
-    org: RewardsOrgMember,
+    org: RedemptionsReader,
     pagination: PaginationDep,
     program_id: Annotated[uuid.UUID | None, Query()] = None,
 ) -> Any:

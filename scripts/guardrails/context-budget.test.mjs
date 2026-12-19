@@ -88,7 +88,6 @@ export const NESTED_AGENTS_MAX_BYTES = 12_000;
 const NESTED_AGENTS_CEILINGS = new Map([
   ["apps/web/gaa-admin/AGENTS.md", 29_090],
   ["apps/web/bookings/AGENTS.md", 28_470],
-  ["apps/web/gms/AGENTS.md", 25_180],
   ["apps/web/account/AGENTS.md", 24_759],
   ["apps/web/hr/AGENTS.md", 21_770],
   ["apps/web/events/AGENTS.md", 18_170],

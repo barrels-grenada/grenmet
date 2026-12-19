@@ -295,27 +295,48 @@ def business_sender_name(business: str) -> str:
     return f"{base}{VIA_SUFFIX}"
 
 
-def staff_sender_name(first_name: str | None) -> str:
+def staff_sender_name(first_name: str | None) -> str | None:
     """The display name "<First> from Barrels" for a personal letter from a Barrels
     staff member (#2269). Only the first name is used: the text is cleaned like any
     display name, cut at its first space, and the suffix survives the length cap.
-    Empty when there is no usable name (the default sender is used instead)."""
+    A first name holding a reserved term ("Support", "Security", "GMS", "Barrels";
+    the same check, with look-alike folding, as :func:`business_sender_name`) or no
+    usable name gives None, so the default sender is used."""
     first = _display_name(first_name, MAX_DISPLAY_NAME - len(FROM_BARRELS_SUFFIX))
     first = first.split(" ", 1)[0]
     if not first:
-        return ""
+        return None
+    if _is_reserved(first):
+        logger.warning("Staff name not used as sender: reserved term")
+        return None
     return f"{first}{FROM_BARRELS_SUFFIX}"
+
+
+def staff_reply_to(value: str | None) -> str | None:
+    """``value`` when it is one plain address on the platform's own sending domain
+    (the domain of ``EMAILS_FROM_EMAIL``), else None. A staff Reply-To is
+    unverified text, so an external address is dropped, as ``verified_reply_to``
+    drops an unverified one."""
+    address = safe_reply_to(value)
+    own = str(email_settings.EMAILS_FROM_EMAIL or "").rpartition("@")[2].lower()
+    if address is None or not own:
+        return None
+    if address.rpartition("@")[2].lower() != own:
+        logger.warning("Staff Reply-To dropped: not on the platform's own domain")
+        return None
+    return address
 
 
 def staff_sender_identity(
     first_name: str | None, reply_to: str | None
 ) -> SenderIdentity:
     """Sender identity for a staff letter: "<First> from Barrels" with the staff
-    member's own Reply-To, so a reply reaches that person. An unusable name or
-    address is dropped (the configured sender / no Reply-To), never raised."""
+    member's own Reply-To (own domain only), so a reply reaches that person. An
+    unusable or reserved name, or an outside address, is dropped (the configured
+    sender / no Reply-To), never raised."""
     return SenderIdentity(
-        from_name=staff_sender_name(first_name) or None,
-        reply_to=safe_reply_to(reply_to),
+        from_name=staff_sender_name(first_name),
+        reply_to=staff_reply_to(reply_to),
     )
 
 

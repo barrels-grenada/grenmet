@@ -26,7 +26,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.billing import app_subscriptions as billing_subscriptions
 from src.config import settings
+from src.dependencies import SessionDep
 from src.email import business_sender_name
+from src.feature_flags import service as flag_service
+from src.feature_flags.keys import BOOKINGS_SELF_SIGNUP
 from src.organisations import grants
 from src.organisations import service as organisation_service
 from src.organisations.models import (
@@ -77,9 +80,17 @@ _MIN_SLUG_LENGTH = 3
 _MAX_SLUG_LENGTH = 60
 
 
-def require_self_signup_enabled() -> None:
-    """Refuse while ``BOOKINGS_SELF_SIGNUP_ENABLED`` is off: 404, like a missing route."""
-    if not bookings_settings.SELF_SIGNUP_ENABLED:
+async def self_signup_enabled(session: AsyncSession) -> bool:
+    """The ``bookings-self-signup`` flag, or ``BOOKINGS_SELF_SIGNUP_ENABLED`` while the
+    flag has no row (#2374)."""
+    return await flag_service.is_enabled_or(
+        session, BOOKINGS_SELF_SIGNUP, fallback=bookings_settings.SELF_SIGNUP_ENABLED
+    )
+
+
+async def require_self_signup_enabled(session: SessionDep) -> None:
+    """Refuse while self sign-up is off: 404, like a missing route."""
+    if not await self_signup_enabled(session):
         raise SelfSignupDisabledError()
 
 

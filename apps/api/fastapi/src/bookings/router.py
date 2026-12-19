@@ -73,7 +73,6 @@ from . import (
     studio,
     waitlist,
 )
-from .config import bookings_settings
 from .models import BookingBusinessType, BookingStatus
 from .schemas import (
     BookingAgenda,
@@ -2020,10 +2019,10 @@ async def complete_studio_booking(
     responses={429: {"model": RateLimitedBody, "description": "Too many requests"}},
 )
 @limiter.limit("60/minute")
-async def get_business_signup_status(*, request: Request) -> Any:
+async def get_business_signup_status(*, request: Request, session: SessionDep) -> Any:
     _ = request  # the rate limiter reads it
     return BookingBusinessSignupStatus(
-        enabled=bookings_settings.SELF_SIGNUP_ENABLED, trial_days=signup.TRIAL_DAYS
+        enabled=await signup.self_signup_enabled(session), trial_days=signup.TRIAL_DAYS
     )
 
 

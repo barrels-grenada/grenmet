@@ -34,6 +34,10 @@ if TYPE_CHECKING:
 
 SignInMethod = Literal["email_code", "password", "google", "phone"]
 Scope = Literal["app", "staff"]
+#: Fields an app may ask a person for beyond the default id, name and email
+#: (ADR-0072 decision 2, #2541). A fixed menu: no app may declare anything else.
+ProfileField = Literal["photo", "phone"]
+PROFILE_FIELD_MENU: tuple[ProfileField, ...] = ("photo", "phone")
 
 
 #: Staff tools and the scanner: a handoff needs a sign-in this recent (10 minutes).
@@ -101,8 +105,20 @@ class AppDefinition:
     public_client: bool = False
     #: Exact return addresses of a public client (https, no fragment).
     redirect_uris: tuple[str, ...] = ()
+    #: Fields from ``PROFILE_FIELD_MENU`` this app may ask for (ADR-0072 decision 2,
+    #: #2541). Self-service apps only. A person sees them on the consent screen
+    #: before first use, and again whenever this list changes; the app receives only
+    #: the ones the person granted. Empty: the app gets the default id, name and
+    #: email, and nobody is asked.
+    profile_fields: tuple[ProfileField, ...] = ()
+    #: Raised by one every time ``profile_fields`` changes, never lowered (#2541). It
+    #: is part of the consent version, so a field removed and later added back is
+    #: asked for again instead of reviving an old grant. ``tests/auth/
+    #: test_app_consent.py`` (``FIELD_HISTORY``) pins every list each app has had.
+    profile_fields_revision: int = 1
 
     def __post_init__(self) -> None:
+        self._check_profile_fields()
         if not self.public_client:
             return
         if self.client_secret:
@@ -129,6 +145,17 @@ class AppDefinition:
                 raise ValueError(
                     f"Redirect URI must be https on the app's own origin: {uri}"
                 )
+
+    def _check_profile_fields(self) -> None:
+        for field_name in self.profile_fields:
+            if field_name not in PROFILE_FIELD_MENU:
+                raise ValueError(f"Profile field {field_name!r} is not on the menu")
+        if len(set(self.profile_fields)) != len(self.profile_fields):
+            raise ValueError("A profile field is declared twice")
+        if self.profile_fields_revision < 1:
+            raise ValueError("profile_fields_revision starts at 1")
+        if self.profile_fields and self.scope == "staff":
+            raise ValueError("A staff app keeps its projection and asks for no fields")
 
     async def admits(self, *, session: AsyncSession, user: User) -> bool:
         """Whether this app's own rule admits an otherwise staff-eligible user.

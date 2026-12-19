@@ -126,19 +126,15 @@ def test_locations_are_the_documented_grenada_points() -> None:
     assert LOCATIONS["lauriston"].longitude == pytest.approx(-61.472, abs=1e-3)
 
 
-#: Reference values from the US Naval Observatory API (aa.usno.navy.mil,
-#: ``rstt/oneday`` at 12.00,-61.79, tz -4), committed once as a fixture. The
-#: fixture is missing until someone with unrestricted access fetches it; the
-#: skip reason is shown by pytest -rs. Never fetch from the network in tests.
-USNO_FIXTURE = Path(__file__).parent / "fixtures" / "usno_oneday_grenada.json"
+#: Reference values from an independent ephemeris (Skyfield with JPL DE421, upper
+#: limb, horizon -0.8333 degrees) at 12.00,-61.79, tz -4, committed as a fixture.
+#: The USNO API was unreachable from our hosts. Regenerate with
+#: ``scripts/almanac/make_reference_fixture.py``. Never fetch from the network in tests.
+REFERENCE_FIXTURE = Path(__file__).parent / "fixtures" / "reference_grenada_de421.json"
 
 
-@pytest.mark.skipif(
-    not USNO_FIXTURE.exists(),
-    reason="USNO reference fixture not yet committed (see docs/operations/almanac-and-tides.md; #4340, review by 2027-01-31)",
-)
-def test_sun_and_moon_match_usno_within_tolerance() -> None:
-    reference = json.loads(USNO_FIXTURE.read_text(encoding="utf-8"))
+def test_sun_and_moon_match_reference_ephemeris_within_tolerance() -> None:
+    reference = json.loads(REFERENCE_FIXTURE.read_text(encoding="utf-8"))
     for case in reference["days"]:
         day = date.fromisoformat(case["date"])
         computed = astro.compute_day(12.00, -61.79, day)

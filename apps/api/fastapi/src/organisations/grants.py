@@ -240,6 +240,7 @@ async def lock_user(
     order, then rows. Returns the user refreshed after the lock; refuses an account
     that was anonymised while this call waited, unless ``refuse_deleted`` is false
     (account deletion itself, which treats a finished deletion as done)."""
+    from src.auth.access import load_effective_roles
     from src.auth.service import is_anonymised
 
     await session.execute(
@@ -256,6 +257,10 @@ async def lock_user(
         raise AppException("User not found", 404)
     if refuse_deleted and is_anonymised(user):
         raise AppException("This account has been deleted", 409)
+    # populate_existing reset ``roles`` to the raw links (they include roles that
+    # ended with employment); put the effective roles back before anyone checks
+    # a permission on this object.
+    await load_effective_roles(session, user)
     return user
 
 

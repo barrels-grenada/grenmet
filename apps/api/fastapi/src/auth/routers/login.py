@@ -17,7 +17,14 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import delete
 from starlette.requests import Request
 
-from src.auth import apps, breached_passwords, modern_service, service, step_up
+from src.auth import (
+    app_consent,
+    apps,
+    breached_passwords,
+    modern_service,
+    service,
+    step_up,
+)
 from src.auth.account_security import record_factor_failure, verify_factor
 from src.auth.audit_events import (
     PASSWORD_RESET,
@@ -114,6 +121,7 @@ def _session_auth_response(
     session_token: str,
     db_session: Any,
     user: Any,
+    user_public: SessionUserPublic | None = None,
 ) -> SessionLoginResponse: ...
 
 
@@ -125,6 +133,7 @@ def _session_auth_response(
     session_token: None,
     db_session: Any,
     user: Any,
+    user_public: SessionUserPublic | None = None,
 ) -> SessionAccessTokenResponse: ...
 
 
@@ -135,14 +144,17 @@ def _session_auth_response(
     session_token: str | None,
     db_session: Any,
     user: Any,
+    user_public: SessionUserPublic | None = None,
 ) -> SessionLoginResponse | SessionAccessTokenResponse:
+    """``user_public`` is the projection for an app session (``app_consent``)."""
     payload = {
         "access_token": access_token,
         "token_type": "bearer",
         "access_token_expires_at": access_token_expires_at,
         "session_expires_at": db_session.expires_at,
         "session": SessionPublic.model_validate(db_session, from_attributes=True),
-        "user": SessionUserPublic.model_validate(user, from_attributes=True),
+        "user": user_public
+        or SessionUserPublic.model_validate(user, from_attributes=True),
     }
     if session_token is not None:
         return SessionLoginResponse(session_token=session_token, **payload)
@@ -367,6 +379,7 @@ async def exchange_session_for_access_token(
         session_token=None,
         db_session=db_session,
         user=user,
+        user_public=await app_consent.session_user(session, user, db_session.app_name),
     )
 
 
@@ -516,6 +529,7 @@ async def refresh_session(
         session_token=new_session_token,
         db_session=new_session,
         user=user,
+        user_public=await app_consent.session_user(session, user, new_session.app_name),
     )
 
 

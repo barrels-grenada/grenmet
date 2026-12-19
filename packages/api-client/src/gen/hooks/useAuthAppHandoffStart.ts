@@ -68,7 +68,7 @@ export function authAppHandoffStartMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/auth/apps/{app}/handoff`
- * @description Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017). A public client (a phone app, ADR-0086) also sends an S256 `code_challenge` and a registered `redirect_uri`, and gets that URI back as `callback_url`.
+ * @description Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017). An app that asks for profile fields gets no code until the person answered its consent screen (ADR-0072, 409 code=app_consent_required); the answer is recorded when the app redeems the code. A public client (a phone app, ADR-0086) also sends an S256 `code_challenge` and a registered `redirect_uri`, and gets that URI back as `callback_url`.
  * @summary Start single sign-on into an app
  */
 export function useAuthAppHandoffStart<TContext>(

@@ -37,14 +37,13 @@ export default async function DoorPage({
 
   return (
     <DashShell
-      active="door"
       currentOrganiser={managed.organiser.slug}
       event={listing ? shellEventOf(listing) : null}
       eventName={manifest.title}
       organisers={managed.organisers}
       viewerName={viewer.name}
     >
-      <main className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-3xl space-y-6">
         <div className="print:hidden">
           <Link
             className="text-caption text-muted-foreground hover:underline"
@@ -69,7 +68,7 @@ export default async function DoorPage({
           </>
         )}
         <DoorConsole listingId={id} manifest={manifest} />
-      </main>
+      </div>
     </DashShell>
   );
 }

@@ -1663,12 +1663,18 @@ importers:
 
   apps/web/events:
     dependencies:
+      '@barrelsgd/admin-kit':
+        specifier: workspace:*
+        version: link:../../../packages/admin-kit
       '@barrelsgd/api-client':
         specifier: workspace:*
         version: link:../../../packages/api-client
       '@barrelsgd/auth':
         specifier: workspace:*
         version: link:../../../packages/auth
+      '@barrelsgd/theme':
+        specifier: workspace:*
+        version: link:../../../packages/theme
       '@barrelsgd/ui':
         specifier: workspace:*
         version: link:../../../packages/ui

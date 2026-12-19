@@ -22,8 +22,10 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@barrelsgd/admin-kit": "workspace:*",
     "@barrelsgd/api-client": "workspace:*",
     "@barrelsgd/auth": "workspace:*",
+    "@barrelsgd/theme": "workspace:*",
     "@barrelsgd/ui": "workspace:*",
     "@opennextjs/cloudflare": "catalog:",
     "@sentry/nextjs": "catalog:",

@@ -114,3 +114,20 @@ text. Status colours stay shared and are not overridden.
 Bricolage Grotesque (`font-display`) for headings and card titles; Inter
 (`font-sans`) for UI and body. Use shared `text-*` sizes; `text-display` is the
 only app-level size, for the home hero.
+
+## Organiser shell (ADR-0068)
+
+`/dash` draws the shared `AdminShell` from `@barrelsgd/admin-kit`; the lane only
+supplies colour and content. Light only (no dark palette; the theme switcher and
+layout controls are off). The sidebar is ink (`--sidebar`), items are paper text.
+Navigation: Overview, My events, Build event; then the selected event's group
+(Tickets & capacity; Orders, Attendees, Door & box office, Finance for a ticketed
+event); then Team and roles and Settings. The Overview leads with the next event
+(date block in hibiscus with a lime countdown chip, tickets sold against
+capacity, door team, gate phones), then a to-do list before the night.
+
+Gap, kept in the kit (#4444): the kit draws the current item with the same
+`sidebar-accent` as hover, so the lane's lime current item (`sidebar-active`
+above) cannot be set from the app without overriding kit CSS. Until the kit
+exposes a separate current-item token, the current item is the quiet
+`sidebar-accent` fill.

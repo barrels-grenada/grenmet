@@ -90,14 +90,13 @@ export default async function TeamPage({
 
   return (
     <DashShell
-      active="team"
       currentOrganiser={managed.organiser.slug}
       event={await rememberedEvent(managed.listings)}
       eventName={managed.organiser.name}
       organisers={managed.organisers}
       viewerName={viewer.name}
     >
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-4xl space-y-6">
         <div>
           <h1 className="font-display text-heading-base font-semibold">
             Team and roles
@@ -107,7 +106,7 @@ export default async function TeamPage({
           </p>
         </div>
         {body}
-      </main>
+      </div>
     </DashShell>
   );
 }

@@ -5,6 +5,8 @@ import { OrganiserVerificationNotice } from "@/components/dash/organiser-verific
 import { rememberedEvent } from "@/data/event-choice";
 import { getManagedOrganiser, getSettlementSummaries } from "@/data/events-api";
 import { requireViewer } from "@/data/viewer";
+import { listVolunteerInvites } from "@/data/volunteer-actions";
+import { doorTeamOf, nextEventOf } from "@/lib/next-event";
 
 /** Organiser data is per-user and live; never prerender it. */
 export const dynamic = "force-dynamic";
@@ -20,21 +22,30 @@ export default async function DashOverviewPage() {
 
   const settlement = await getSettlementSummaries();
   const event = await rememberedEvent(managed.listings);
+  const now = new Date();
+  // The door team is the next ticketed event's volunteer links. A member who
+  // may not read them (or an organiser with no organisation) gets no door rows.
+  const next = nextEventOf(managed.listings, now);
+  const door =
+    next?.admission === "ticketed"
+      ? doorTeamOf(await listVolunteerInvites(next.id), now)
+      : null;
 
   return (
-    <>
-      {managed.organiser.verified ? null : (
-        <OrganiserVerificationNotice name={managed.organiser.name} />
-      )}
-      <OrganiserOverview
-        event={event}
-        listings={managed.listings}
-        now={new Date()}
-        organiser={managed.organiser}
-        organisers={managed.organisers}
-        settlement={settlement}
-        viewerName={viewer.name}
-      />
-    </>
+    <OrganiserOverview
+      door={door}
+      event={event}
+      listings={managed.listings}
+      notice={
+        managed.organiser.verified ? null : (
+          <OrganiserVerificationNotice name={managed.organiser.name} />
+        )
+      }
+      now={now}
+      organiser={managed.organiser}
+      organisers={managed.organisers}
+      settlement={settlement}
+      viewerName={viewer.name}
+    />
   );
 }

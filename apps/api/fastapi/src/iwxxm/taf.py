@@ -1,7 +1,7 @@
-"""IWXXM 2025-2 TAF from TAC text (issue #1492), built on the METAR/SPECI encoder.
+"""IWXXM 2025-2 TAF from TAC text (issue #1492), built on the shared document helpers.
 
 Same document builders, namespaces, ids, aerodrome table, nil handling, XSD check and
-stored record as ``iwxxm.py`` (``iwxxm.stored_record`` is used unchanged); only the TAF
+stored record as ``document.py`` (``document.stored_record`` is used unchanged); only the TAF
 grammar and the TAF elements are new here. The input is the TAF text, because the
 airport forecast record of the aviation met module (ADR-0079) does not exist yet: when
 it does, build ``Taf`` from the record and keep ``encode_taf`` as it is.
@@ -11,7 +11,7 @@ cloud, vertical visibility, NSC), TX/TN temperatures, BECMG, TEMPO, FM, PROB30/4
 and without TEMPO, a cancelled TAF (``TAF AMD ... CNL``), a NIL TAF, and AMD/COR status.
 Not covered (each is returned as a gap, never dropped silently): wind in m/s,
 visibility with a direction, weather outside the METAR table, and any group that is not
-recognised. Schematron is not run (see ``iwxxm.py``).
+recognised. Schematron is not run (see ``document.py``).
 
 Month and year are not in a TAF, so they are resolved against ``issued_at`` (the nearest
 month to it).
@@ -24,9 +24,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from .. import aerodromes
-from . import iwxxm
-from .iwxxm import (
+from . import aerodromes, document
+from .document import (
     CLOUD_AMOUNT_CODES,
     CUMULONIMBUS_CODE,
     FEET,
@@ -50,7 +49,7 @@ CHANGE_INDICATOR: dict[str, str] = {
     "PROB30 TEMPO": "PROBABILITY_30_TEMPORARY_FLUCTUATIONS",
     "PROB40 TEMPO": "PROBABILITY_40_TEMPORARY_FLUCTUATIONS",
 }
-WEATHER_TOKENS = frozenset(iwxxm.PRESENT_WEATHER.values())
+WEATHER_TOKENS = frozenset(document.PRESENT_WEATHER.values())
 MAX_CLOUD_LAYERS = 4  # IWXXM AerodromeCloudForecast allows four layers
 MAX_WEATHER_GROUPS = 3
 CAVOK_VISIBILITY_M = 10_000
@@ -375,10 +374,12 @@ def _change_group(tokens: list[str], i: int, taf: Taf, resolver: _Resolver) -> i
 def _period_element(
     parent: ET.Element, name: str, start: datetime, end: datetime, *parts: str
 ) -> None:
-    holder = iwxxm._sub(parent, IWXXM_NAMESPACE, name)
-    period = iwxxm._sub(holder, GML_NAMESPACE, "TimePeriod", gml_id=iwxxm._id(*parts))
-    iwxxm._sub(period, GML_NAMESPACE, "beginPosition", _stamp(start))
-    iwxxm._sub(period, GML_NAMESPACE, "endPosition", _stamp(end))
+    holder = document.child(parent, IWXXM_NAMESPACE, name)
+    period = document.child(
+        holder, GML_NAMESPACE, "TimePeriod", gml_id=document.gml_uuid(*parts)
+    )
+    document.child(period, GML_NAMESPACE, "beginPosition", _stamp(start))
+    document.child(period, GML_NAMESPACE, "endPosition", _stamp(end))
 
 
 def _stamp(moment: datetime) -> str:
@@ -388,17 +389,17 @@ def _stamp(moment: datetime) -> str:
 def _forecast_element(
     parent: ET.Element, tag: str, forecast: Forecast, gaps: list[str], *parts: str
 ) -> None:
-    holder = iwxxm._sub(parent, IWXXM_NAMESPACE, tag)
+    holder = document.child(parent, IWXXM_NAMESPACE, tag)
     attributes: dict[str, str] = {
         "cloudAndVisibilityOK": "true" if forecast.cavok else "false"
     }
     if forecast.indicator is not None:
         attributes["changeIndicator"] = forecast.indicator
-    element = iwxxm._sub(
+    element = document.child(
         holder,
         IWXXM_NAMESPACE,
         "MeteorologicalAerodromeForecast",
-        gml_id=iwxxm._id(*parts, "forecast"),
+        gml_id=document.gml_uuid(*parts, "forecast"),
         **attributes,
     )
     _period_element(
@@ -408,8 +409,8 @@ def _forecast_element(
         if forecast.visibility_m is not None or forecast.layers:
             gaps.append("CAVOK is combined with visibility or cloud groups")
     elif forecast.visibility_m is not None:
-        above = forecast.visibility_m >= iwxxm.CAVOK_VISIBILITY_M
-        iwxxm._sub(
+        above = forecast.visibility_m >= document.CAVOK_VISIBILITY_M
+        document.child(
             element,
             IWXXM_NAMESPACE,
             "prevailingVisibility",
@@ -417,7 +418,7 @@ def _forecast_element(
             uom="m",
         )
         if above:
-            iwxxm._sub(
+            document.child(
                 element, IWXXM_NAMESPACE, "prevailingVisibilityOperator", "ABOVE"
             )
     _wind(element, forecast)
@@ -429,26 +430,26 @@ def _forecast_element(
 def _wind(parent: ET.Element, forecast: Forecast) -> None:
     if forecast.wind_knots is None:
         return
-    holder = iwxxm._sub(parent, IWXXM_NAMESPACE, "surfaceWind")
-    wind = iwxxm._sub(
+    holder = document.child(parent, IWXXM_NAMESPACE, "surfaceWind")
+    wind = document.child(
         holder,
         IWXXM_NAMESPACE,
         "AerodromeSurfaceWindForecast",
         variableWindDirection="true" if forecast.wind_variable else "false",
     )
     if forecast.wind_direction is not None:
-        iwxxm._sub(
+        document.child(
             wind,
             IWXXM_NAMESPACE,
             "meanWindDirection",
             str(forecast.wind_direction),
             uom="deg",
         )
-    iwxxm._sub(
+    document.child(
         wind, IWXXM_NAMESPACE, "meanWindSpeed", str(forecast.wind_knots), uom=KNOTS
     )
     if forecast.gust_knots is not None:
-        iwxxm._sub(
+        document.child(
             wind, IWXXM_NAMESPACE, "windGustSpeed", str(forecast.gust_knots), uom=KNOTS
         )
 
@@ -459,15 +460,15 @@ def _missing(parent: ET.Element, name: str) -> None:
     The TAF schema's weather and cloud elements are not xsi:nil capable; the empty
     property carries only the GML ``nilReason``.
     """
-    iwxxm._sub(parent, IWXXM_NAMESPACE, name, nilReason=NIL_NOTHING)
+    document.child(parent, IWXXM_NAMESPACE, name, nilReason=NIL_NOTHING)
 
 
 def _weather(parent: ET.Element, forecast: Forecast, gaps: list[str]) -> None:
     if forecast.no_significant_weather:
         _missing(parent, "weather")
     for token in forecast.weather[:MAX_WEATHER_GROUPS]:
-        iwxxm._href(
-            iwxxm._sub(parent, IWXXM_NAMESPACE, "weather"),
+        document.set_href(
+            document.child(parent, IWXXM_NAMESPACE, "weather"),
             f"{PRESENT_WEATHER_CODES}{token}",
         )
     if len(forecast.weather) > MAX_WEATHER_GROUPS:
@@ -482,15 +483,15 @@ def _cloud(
         return
     if not forecast.layers and forecast.vertical_visibility_ft is None:
         return
-    holder = iwxxm._sub(parent, IWXXM_NAMESPACE, "cloud")
-    cloud = iwxxm._sub(
+    holder = document.child(parent, IWXXM_NAMESPACE, "cloud")
+    cloud = document.child(
         holder,
         IWXXM_NAMESPACE,
         "AerodromeCloudForecast",
-        gml_id=iwxxm._id(*parts, "cloud"),
+        gml_id=document.gml_uuid(*parts, "cloud"),
     )
     if forecast.vertical_visibility_ft is not None:
-        iwxxm._sub(
+        document.child(
             cloud,
             IWXXM_NAMESPACE,
             "verticalVisibility",
@@ -500,20 +501,20 @@ def _cloud(
     if len(forecast.layers) > MAX_CLOUD_LAYERS:
         gaps.append("more than four cloud layers; the extra ones are not encoded")
     for amount, base_ft, kind in forecast.layers[:MAX_CLOUD_LAYERS]:
-        wrapper = iwxxm._sub(cloud, IWXXM_NAMESPACE, "layer")
-        layer = iwxxm._sub(wrapper, IWXXM_NAMESPACE, "CloudLayer")
-        iwxxm._href(
-            iwxxm._sub(layer, IWXXM_NAMESPACE, "amount"),
+        wrapper = document.child(cloud, IWXXM_NAMESPACE, "layer")
+        layer = document.child(wrapper, IWXXM_NAMESPACE, "CloudLayer")
+        document.set_href(
+            document.child(layer, IWXXM_NAMESPACE, "amount"),
             f"{CLOUD_AMOUNT_CODES}{amount}",
         )
-        iwxxm._sub(layer, IWXXM_NAMESPACE, "base", str(base_ft), uom=FEET)
+        document.child(layer, IWXXM_NAMESPACE, "base", str(base_ft), uom=FEET)
         if kind is not None:
             code = (
                 CUMULONIMBUS_CODE
                 if kind == "CB"
                 else CUMULONIMBUS_CODE.rsplit("/", 1)[0] + "/TCU"
             )
-            iwxxm._href(iwxxm._sub(layer, IWXXM_NAMESPACE, "cloudType"), code)
+            document.set_href(document.child(layer, IWXXM_NAMESPACE, "cloudType"), code)
 
 
 def _temperatures(parent: ET.Element, taf: Taf, gaps: list[str], *parts: str) -> None:
@@ -522,17 +523,19 @@ def _temperatures(parent: ET.Element, taf: Taf, gaps: list[str], *parts: str) ->
     if taf.maximum is None or taf.minimum is None:
         gaps.append("IWXXM needs both TX and TN; the one given is not encoded")
         return
-    holder = iwxxm._sub(parent, IWXXM_NAMESPACE, "temperature")
-    temperature = iwxxm._sub(holder, IWXXM_NAMESPACE, "AerodromeAirTemperatureForecast")
+    holder = document.child(parent, IWXXM_NAMESPACE, "temperature")
+    temperature = document.child(
+        holder, IWXXM_NAMESPACE, "AerodromeAirTemperatureForecast"
+    )
     for label, (value, moment) in (("maximum", taf.maximum), ("minimum", taf.minimum)):
-        iwxxm._sub(
+        document.child(
             temperature,
             IWXXM_NAMESPACE,
             f"{label}AirTemperature",
             str(value),
             uom="Cel",
         )
-        iwxxm._time_instant(
+        document.time_instant(
             temperature, f"{label}AirTemperatureTime", moment, *parts, label
         )
 
@@ -547,16 +550,16 @@ def encode_taf(taf: Taf) -> Encoded:
     parts = (aerodrome.icao, _stamp(taf.issued_at), "TAF")
     gaps: list[str] = []
     attributes = {
-        iwxxm._q(GML_NAMESPACE, "id"): iwxxm._id("report", *parts),
+        document.qname(GML_NAMESPACE, "id"): document.gml_uuid("report", *parts),
         "reportStatus": taf.status,
         "permissibleUsage": "OPERATIONAL",
-        iwxxm._q(XSI_NAMESPACE, "schemaLocation"): SCHEMA_LOCATION,
+        document.qname(XSI_NAMESPACE, "schemaLocation"): SCHEMA_LOCATION,
     }
     if taf.cancelled:
         attributes["isCancelReport"] = "true"
-    root = ET.Element(iwxxm._q(IWXXM_NAMESPACE, "TAF"), attributes)
-    iwxxm._time_instant(root, "issueTime", taf.issued_at, "issue", *parts)
-    iwxxm._aerodrome(root, aerodrome, *parts)
+    root = ET.Element(document.qname(IWXXM_NAMESPACE, "TAF"), attributes)
+    document.time_instant(root, "issueTime", taf.issued_at, "issue", *parts)
+    document.aerodrome_element(root, aerodrome, *parts)
     if taf.nil or taf.valid_from is None or taf.valid_to is None:
         return Encoded(ET.tostring(root, encoding="unicode"), tuple(gaps))
     if taf.cancelled:
@@ -589,5 +592,5 @@ def record_for_taf(*, text: str, issued_at: datetime) -> dict[str, Any]:
     try:
         taf = parse(text, issued_at)
     except (TafParseError, ValueError) as exc:
-        return iwxxm.failed_record(f"TAF not encoded: {exc}")
-    return iwxxm.stored_record(encode_taf(taf))
+        return document.failed_record(f"TAF not encoded: {exc}")
+    return document.stored_record(encode_taf(taf))

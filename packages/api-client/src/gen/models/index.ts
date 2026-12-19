@@ -1741,6 +1741,7 @@ export type { TafCheck } from "./TafCheck.js";
 export type { TafCreate } from "./TafCreate.js";
 export type { TafForecast } from "./TafForecast.js";
 export type { TafGroup } from "./TafGroup.js";
+export type { TafIwxxm } from "./TafIwxxm.js";
 export type { TafMessageType } from "./TafMessageType.js";
 export { tafMessageType } from "./TafMessageType.js";
 export type { TafNextWindow } from "./TafNextWindow.js";

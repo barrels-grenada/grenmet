@@ -317,7 +317,7 @@ set it to false to email validated, unaccepted observations for internal use,
 marked provisional). The public page and month summary
 call a reading provisional unless it is accepted.
 
-## IWXXM METAR and SPECI, `src/eregister/encoders/iwxxm.py`
+## IWXXM METAR and SPECI, `src/eregister/encoders/iwxxm.py` (shared pieces in `src/iwxxm`, #4101)
 
 First slice of our own IWXXM encoder (GitHub #1201: written from the WMO and ICAO
 specifications, not from GIFTs code). The XML is built from the decoded values of
@@ -332,7 +332,7 @@ blocks acceptance.
   Annex 3 Amendment 82 (release notes). The region's agreed exchange version is
   still to be confirmed with CMO and ROC; 2023-1 and 2021-2 are the earlier releases.
 - **Covered:** issue and observation time; aerodrome TGPY or TGPZ
-  (`aerodromes.py`); surface wind (direction, speed, gust, variable); prevailing
+  (`src/iwxxm/aerodromes.py`); surface wind (direction, speed, gust, variable); prevailing
   visibility (9999 as 10 km ABOVE); present weather (`iwxxm.PRESENT_WEATHER`,
   ww 00 to 03 none); cloud amount, base and CB; vertical visibility; NSC as a nil
   reason; air temperature, dew point and QNH (whole hPa); CAVOK by the Annex 3
@@ -346,14 +346,14 @@ blocks acceptance.
   `fast-back`). The schemas are not committed (the upstream project has no licence
   and WMO asks for permission to reproduce). `python -m scripts.fetch_iwxxm_schemas`
   (run from `apps/api/fastapi`) downloads each file of the pinned tag `v2025-2`,
-  checks it against the SHA-256 manifest `src/eregister/iwxxm_schema_manifest.json`,
-  and writes it to the gitignored `src/eregister/iwxxm_xsd/2025-2`. The Docker
+  checks it against the SHA-256 manifest `src/iwxxm/iwxxm_schema_manifest.json`,
+  and writes it to the gitignored `src/iwxxm/iwxxm_xsd/2025-2`. The Docker
   images and the CI test job run it. Without the schemas the record is kept with
   `valid` null and a `note` (false when a gap is already known); the XSD tests skip
   locally and fail in CI. After the XSD check, the bundle's
   `IWXXM/rule/iwxxm.sch` runs with SaxonC-HE (`saxonche`, XSLT 2.0;
-  `iwxxm_schematron.py`): the ISO Schematron skeleton (MIT, vendored in
-  `src/eregister/encoders/schematron/`) compiles it once per process, and each failed rule
+  `src/iwxxm/schematron_check.py`): the ISO Schematron skeleton (MIT, vendored in
+  `src/iwxxm/schematron/`) compiles it once per process, and each failed rule
   is an error line `Schematron: <rule id>: <message>`. `schematron` is `passed`,
   `failed` or `not_run` (no schemas, XSD failed, or the engine itself failed,
   which is also an error). `valid` means XSD-valid, Schematron-clean and no gaps.
@@ -440,7 +440,7 @@ so empty: soil, radiation, snow, wind gust direction. The ground state E fills `
 - **BUFR for METAR and SPECI:** not built. SYNOP BUFR is built and checked (see the
   BUFR section). wis2box still converts the CSV for WIS2 (see Send actions).
 - **IWXXM:** METAR and SPECI first slice is built (see the IWXXM section above).
-  A first TAF encoder (`src/eregister/encoders/iwxxm_taf.py`, #1492, from TAC text) is on dev;
+  A first TAF encoder (`src/iwxxm/taf.py`, #1492, from TAC text) is on dev;
   no route or worker calls it yet, and it is not stored on any record. Still open:
   TAF (FM 51) lifecycle (#4111, in review), the agreed
   exchange profile and transport decision with CMO and ROC. The external converter

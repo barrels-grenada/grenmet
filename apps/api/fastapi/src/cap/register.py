@@ -110,7 +110,12 @@ DOMAIN = Domain(
         PermissionDef("cap.areas.manage", "Manage the saved CAP predefined areas"),
         PermissionDef(
             "cap.library.manage",
-            "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval needs a different reviewer holding cap.library.manage and cap.alert.approve",
+            "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval is cap.library.approve",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "cap.library.approve",
+            "Approve a hazard library version written by someone else",
             risk="elevated",
         ),
         PermissionDef("cap.feed.read", "List external CAP feed sources"),
@@ -124,5 +129,7 @@ DOMAIN = Domain(
         "src.cap.newsletter_source",
         # The warnings in force for wxproducts advisories (#3249).
         "src.cap.advisory_source",
+        # Alerts submitted for approval, for the approvals inbox (#4445).
+        "src.cap.approval_source",
     ),
 )

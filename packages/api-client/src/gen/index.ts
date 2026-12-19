@@ -16,6 +16,7 @@ export { almanacGetTides } from "./clients/almanacGetTides.js";
 export { analyticsOrgDashboard } from "./clients/analyticsOrgDashboard.js";
 export { analyticsOrgExport } from "./clients/analyticsOrgExport.js";
 export { analyticsOrgSetDashboardSwitch } from "./clients/analyticsOrgSetDashboardSwitch.js";
+export { approvalsListPending } from "./clients/approvalsListPending.js";
 export { auditGetHistory } from "./clients/auditGetHistory.js";
 export { auditListAdminAuditEntries } from "./clients/auditListAdminAuditEntries.js";
 export { authAcceptMyTerms } from "./clients/authAcceptMyTerms.js";
@@ -185,6 +186,7 @@ export { aviationmetListSigmetCoordination } from "./clients/aviationmetListSigm
 export { aviationmetListTafs } from "./clients/aviationmetListTafs.js";
 export { aviationmetListWarnings } from "./clients/aviationmetListWarnings.js";
 export { aviationmetNextTafWindow } from "./clients/aviationmetNextTafWindow.js";
+export { aviationmetPublicAerodromeWeather } from "./clients/aviationmetPublicAerodromeWeather.js";
 export { aviationmetUpdateSettings } from "./clients/aviationmetUpdateSettings.js";
 export { aviationmetUpdateTaf } from "./clients/aviationmetUpdateTaf.js";
 export { aviationmetUpdateWarning } from "./clients/aviationmetUpdateWarning.js";
@@ -318,6 +320,7 @@ export { capGetAudit } from "./clients/capGetAudit.js";
 export { capGetCapSettings } from "./clients/capGetCapSettings.js";
 export { capGetCapXml } from "./clients/capGetCapXml.js";
 export { capGetCatalogs } from "./clients/capGetCatalogs.js";
+export { capGetChannelStatus } from "./clients/capGetChannelStatus.js";
 export { capGetEscalation } from "./clients/capGetEscalation.js";
 export { capGetEventIcons } from "./clients/capGetEventIcons.js";
 export { capGetFeeds } from "./clients/capGetFeeds.js";
@@ -333,6 +336,7 @@ export { capGetPublicPastAlerts } from "./clients/capGetPublicPastAlerts.js";
 export { capGetPublicWarnings } from "./clients/capGetPublicWarnings.js";
 export { capGetRss } from "./clients/capGetRss.js";
 export { capGetStatistics } from "./clients/capGetStatistics.js";
+export { capGmsProWarnings } from "./clients/capGmsProWarnings.js";
 export { capImportAlert } from "./clients/capImportAlert.js";
 export { capIssueAlertUpdate } from "./clients/capIssueAlertUpdate.js";
 export { capPublishAlert } from "./clients/capPublishAlert.js";
@@ -430,6 +434,7 @@ export { eregisterGetQmsMetrics } from "./clients/eregisterGetQmsMetrics.js";
 export { eregisterGetRegistryStation } from "./clients/eregisterGetRegistryStation.js";
 export { eregisterGetStationSettings } from "./clients/eregisterGetStationSettings.js";
 export { eregisterGetWmoDeliveries } from "./clients/eregisterGetWmoDeliveries.js";
+export { eregisterGmsProLatestMetar } from "./clients/eregisterGmsProLatestMetar.js";
 export { eregisterListAwcCrosscheck } from "./clients/eregisterListAwcCrosscheck.js";
 export { eregisterListObservationSends } from "./clients/eregisterListObservationSends.js";
 export { eregisterListQcFlags } from "./clients/eregisterListQcFlags.js";
@@ -1159,6 +1164,12 @@ export {
   analyticsOrgSetDashboardSwitchMutationOptions,
   useAnalyticsOrgSetDashboardSwitch,
 } from "./hooks/useAnalyticsOrgSetDashboardSwitch.js";
+export type { ApprovalsListPendingQueryKey } from "./hooks/useApprovalsListPending.js";
+export {
+  approvalsListPendingQueryKey,
+  approvalsListPendingQueryOptions,
+  useApprovalsListPending,
+} from "./hooks/useApprovalsListPending.js";
 export type { AuditGetHistoryQueryKey } from "./hooks/useAuditGetHistory.js";
 export {
   auditGetHistoryQueryKey,
@@ -2055,6 +2066,12 @@ export {
   aviationmetNextTafWindowQueryOptions,
   useAviationmetNextTafWindow,
 } from "./hooks/useAviationmetNextTafWindow.js";
+export type { AviationmetPublicAerodromeWeatherQueryKey } from "./hooks/useAviationmetPublicAerodromeWeather.js";
+export {
+  aviationmetPublicAerodromeWeatherQueryKey,
+  aviationmetPublicAerodromeWeatherQueryOptions,
+  useAviationmetPublicAerodromeWeather,
+} from "./hooks/useAviationmetPublicAerodromeWeather.js";
 export {
   aviationmetUpdateSettingsMutationKey,
   aviationmetUpdateSettingsMutationOptions,
@@ -2775,6 +2792,12 @@ export {
   capGetCatalogsQueryOptions,
   useCapGetCatalogs,
 } from "./hooks/useCapGetCatalogs.js";
+export type { CapGetChannelStatusQueryKey } from "./hooks/useCapGetChannelStatus.js";
+export {
+  capGetChannelStatusQueryKey,
+  capGetChannelStatusQueryOptions,
+  useCapGetChannelStatus,
+} from "./hooks/useCapGetChannelStatus.js";
 export type { CapGetEscalationQueryKey } from "./hooks/useCapGetEscalation.js";
 export {
   capGetEscalationQueryKey,
@@ -2865,6 +2888,12 @@ export {
   capGetStatisticsQueryOptions,
   useCapGetStatistics,
 } from "./hooks/useCapGetStatistics.js";
+export type { CapGmsProWarningsQueryKey } from "./hooks/useCapGmsProWarnings.js";
+export {
+  capGmsProWarningsQueryKey,
+  capGmsProWarningsQueryOptions,
+  useCapGmsProWarnings,
+} from "./hooks/useCapGmsProWarnings.js";
 export {
   capImportAlertMutationKey,
   capImportAlertMutationOptions,
@@ -3388,6 +3417,12 @@ export {
   eregisterGetWmoDeliveriesQueryOptions,
   useEregisterGetWmoDeliveries,
 } from "./hooks/useEregisterGetWmoDeliveries.js";
+export type { EregisterGmsProLatestMetarQueryKey } from "./hooks/useEregisterGmsProLatestMetar.js";
+export {
+  eregisterGmsProLatestMetarQueryKey,
+  eregisterGmsProLatestMetarQueryOptions,
+  useEregisterGmsProLatestMetar,
+} from "./hooks/useEregisterGmsProLatestMetar.js";
 export type { EregisterListAwcCrosscheckQueryKey } from "./hooks/useEregisterListAwcCrosscheck.js";
 export {
   eregisterListAwcCrosscheckQueryKey,
@@ -7257,6 +7292,8 @@ export type { AdminUsernameChange } from "./models/AdminUsernameChange.js";
 export type { AdminUsernameResult } from "./models/AdminUsernameResult.js";
 export type { AdmissionCreate } from "./models/AdmissionCreate.js";
 export type { AdmissionPublic } from "./models/AdmissionPublic.js";
+export type { AerodromeReportPublic } from "./models/AerodromeReportPublic.js";
+export type { AerodromeWeatherPublic } from "./models/AerodromeWeatherPublic.js";
 export type { AgeingBucket } from "./models/AgeingBucket.js";
 export { ageingBucket } from "./models/AgeingBucket.js";
 export type { AgeingBucketPublic } from "./models/AgeingBucketPublic.js";
@@ -7302,6 +7339,8 @@ export type { AppPhoneCodeStartPropertiesChannelEnum } from "./models/AppPhoneCo
 export { appPhoneCodeStartPropertiesChannelEnum } from "./models/AppPhoneCodeStartPropertiesChannelEnum.js";
 export type { AppPhoneCodeVerify } from "./models/AppPhoneCodeVerify.js";
 export type { AppPublic } from "./models/AppPublic.js";
+export type { ApprovalKind } from "./models/ApprovalKind.js";
+export { approvalKind } from "./models/ApprovalKind.js";
 export type { ApprovalLine } from "./models/ApprovalLine.js";
 export type { AppShelfPublic } from "./models/AppShelfPublic.js";
 export type { AppSubscriptionChannel } from "./models/AppSubscriptionChannel.js";
@@ -7571,6 +7610,10 @@ export { capCategory } from "./models/CapCategory.js";
 export type { CapCategoryLabelPublic } from "./models/CapCategoryLabelPublic.js";
 export type { CapCertainty } from "./models/CapCertainty.js";
 export { capCertainty } from "./models/CapCertainty.js";
+export type { CapChannelStatusListPublic } from "./models/CapChannelStatusListPublic.js";
+export type { CapChannelStatusPublic } from "./models/CapChannelStatusPublic.js";
+export type { CapChannelStatusPublicPropertiesStateEnum } from "./models/CapChannelStatusPublicPropertiesStateEnum.js";
+export { capChannelStatusPublicPropertiesStateEnum } from "./models/CapChannelStatusPublicPropertiesStateEnum.js";
 export type { CapColourRulePublic } from "./models/CapColourRulePublic.js";
 export type { CapDeliveryChannelPublic } from "./models/CapDeliveryChannelPublic.js";
 export type { CapDeliveryChannelPublicPropertiesStatusEnum } from "./models/CapDeliveryChannelPublicPropertiesStatusEnum.js";
@@ -7940,8 +7983,15 @@ export { gender } from "./models/Gender.js";
 export type { GmsCataloguePublic } from "./models/GmsCataloguePublic.js";
 export type { GmsColour } from "./models/GmsColour.js";
 export { gmsColour } from "./models/GmsColour.js";
+export type { GmsProLatestMetar } from "./models/GmsProLatestMetar.js";
+export type { GmsProMetar } from "./models/GmsProMetar.js";
+export type { GmsProMetarPropertiesFlightCategoryAnyOfEnum } from "./models/GmsProMetarPropertiesFlightCategoryAnyOfEnum.js";
+export { gmsProMetarPropertiesFlightCategoryAnyOfEnum } from "./models/GmsProMetarPropertiesFlightCategoryAnyOfEnum.js";
+export type { GmsProMetarWind } from "./models/GmsProMetarWind.js";
 export type { GmsProTaf } from "./models/GmsProTaf.js";
 export type { GmsProTafList } from "./models/GmsProTafList.js";
+export type { GmsProWarning } from "./models/GmsProWarning.js";
+export type { GmsProWarningList } from "./models/GmsProWarningList.js";
 export type { GoogleChallengePublic } from "./models/GoogleChallengePublic.js";
 export type { GoogleComplete } from "./models/GoogleComplete.js";
 export type { GoogleFinish } from "./models/GoogleFinish.js";
@@ -8449,6 +8499,8 @@ export type { PayrollExportSettingsUpdate } from "./models/PayrollExportSettings
 export type { PaySummaryPublic } from "./models/PaySummaryPublic.js";
 export type { PayslipPublic } from "./models/PayslipPublic.js";
 export type { PayslipsPublic } from "./models/PayslipsPublic.js";
+export type { PendingApprovalList } from "./models/PendingApprovalList.js";
+export type { PendingApprovalPublic } from "./models/PendingApprovalPublic.js";
 export type { PeopleReportPublic } from "./models/PeopleReportPublic.js";
 export type { PermissionCreate } from "./models/PermissionCreate.js";
 export type { PermissionPublic } from "./models/PermissionPublic.js";
@@ -8463,6 +8515,7 @@ export type { PhotoLink } from "./models/PhotoLink.js";
 export type { PhotoUploadSetup } from "./models/PhotoUploadSetup.js";
 export type { PictureItemPublic } from "./models/PictureItemPublic.js";
 export type { PictureSection } from "./models/PictureSection.js";
+export type { PlainSummary } from "./models/PlainSummary.js";
 export type { PlansPublic } from "./models/PlansPublic.js";
 export type { PlatformMemberAdd } from "./models/PlatformMemberAdd.js";
 export type { PlatformMemberRemove } from "./models/PlatformMemberRemove.js";
@@ -8917,6 +8970,8 @@ export { suggestionPublicPropertiesStatusEnum } from "./models/SuggestionPublicP
 export type { SuggestionUpdate } from "./models/SuggestionUpdate.js";
 export type { SuggestionUpdatePropertiesStatusEnum } from "./models/SuggestionUpdatePropertiesStatusEnum.js";
 export { suggestionUpdatePropertiesStatusEnum } from "./models/SuggestionUpdatePropertiesStatusEnum.js";
+export type { SummaryStatus } from "./models/SummaryStatus.js";
+export { summaryStatus } from "./models/SummaryStatus.js";
 export type { SuperuserActionReason } from "./models/SuperuserActionReason.js";
 export type { SuperuserInvitationAccept } from "./models/SuperuserInvitationAccept.js";
 export type { SuperuserInvitationCodeVerify } from "./models/SuperuserInvitationCodeVerify.js";
@@ -9313,6 +9368,8 @@ export { adminUsernameChangeSchema } from "./zod/adminUsernameChangeSchema.js";
 export { adminUsernameResultSchema } from "./zod/adminUsernameResultSchema.js";
 export { admissionCreateSchema } from "./zod/admissionCreateSchema.js";
 export { admissionPublicSchema } from "./zod/admissionPublicSchema.js";
+export { aerodromeReportPublicSchema } from "./zod/aerodromeReportPublicSchema.js";
+export { aerodromeWeatherPublicSchema } from "./zod/aerodromeWeatherPublicSchema.js";
 export { ageingBucketPublicSchema } from "./zod/ageingBucketPublicSchema.js";
 export { ageingBucketSchema } from "./zod/ageingBucketSchema.js";
 export { airResponseSchema } from "./zod/airResponseSchema.js";
@@ -9416,7 +9473,21 @@ export { appPhoneCodeStartPropertiesChannelEnumSchema } from "./zod/appPhoneCode
 export { appPhoneCodeStartSchema } from "./zod/appPhoneCodeStartSchema.js";
 export { appPhoneCodeVerifySchema } from "./zod/appPhoneCodeVerifySchema.js";
 export { appPublicSchema } from "./zod/appPublicSchema.js";
+export { approvalKindSchema } from "./zod/approvalKindSchema.js";
 export { approvalLineSchema } from "./zod/approvalLineSchema.js";
+export {
+  approvalsListPendingErrorSchema,
+  approvalsListPendingHeadersSchema,
+  approvalsListPendingHeaderXBarrelsOrganisationSchema,
+  approvalsListPendingQueryLimitSchema,
+  approvalsListPendingQuerySchema,
+  approvalsListPendingResponseSchema,
+  approvalsListPendingStatus200Schema,
+  approvalsListPendingStatus400Schema,
+  approvalsListPendingStatus401Schema,
+  approvalsListPendingStatus403Schema,
+  approvalsListPendingStatus422Schema,
+} from "./zod/approvalsListPendingSchema.js";
 export { appShelfPublicSchema } from "./zod/appShelfPublicSchema.js";
 export { appSubscriptionChannelSchema } from "./zod/appSubscriptionChannelSchema.js";
 export { appSubscriptionCheckoutCreateSchema } from "./zod/appSubscriptionCheckoutCreateSchema.js";
@@ -11380,6 +11451,13 @@ export {
   aviationmetNextTafWindowStatus422Schema,
 } from "./zod/aviationmetNextTafWindowSchema.js";
 export {
+  aviationmetPublicAerodromeWeatherErrorSchema,
+  aviationmetPublicAerodromeWeatherResponseSchema,
+  aviationmetPublicAerodromeWeatherStatus200Schema,
+  aviationmetPublicAerodromeWeatherStatus422Schema,
+  aviationmetPublicAerodromeWeatherStatus429Schema,
+} from "./zod/aviationmetPublicAerodromeWeatherSchema.js";
+export {
   aviationmetUpdateSettingsBodySchema,
   aviationmetUpdateSettingsErrorSchema,
   aviationmetUpdateSettingsHeadersSchema,
@@ -13038,6 +13116,9 @@ export { capCatalogsPublicSchema } from "./zod/capCatalogsPublicSchema.js";
 export { capCategoryLabelPublicSchema } from "./zod/capCategoryLabelPublicSchema.js";
 export { capCategorySchema } from "./zod/capCategorySchema.js";
 export { capCertaintySchema } from "./zod/capCertaintySchema.js";
+export { capChannelStatusListPublicSchema } from "./zod/capChannelStatusListPublicSchema.js";
+export { capChannelStatusPublicPropertiesStateEnumSchema } from "./zod/capChannelStatusPublicPropertiesStateEnumSchema.js";
+export { capChannelStatusPublicSchema } from "./zod/capChannelStatusPublicSchema.js";
 export { capColourRulePublicSchema } from "./zod/capColourRulePublicSchema.js";
 export {
   capCreateAlertBodySchema,
@@ -13306,6 +13387,14 @@ export {
   capGetCatalogsStatus422Schema,
 } from "./zod/capGetCatalogsSchema.js";
 export {
+  capGetChannelStatusErrorSchema,
+  capGetChannelStatusResponseSchema,
+  capGetChannelStatusStatus200Schema,
+  capGetChannelStatusStatus401Schema,
+  capGetChannelStatusStatus403Schema,
+  capGetChannelStatusStatus422Schema,
+} from "./zod/capGetChannelStatusSchema.js";
+export {
   capGetEscalationErrorSchema,
   capGetEscalationQueryProductIdSchema,
   capGetEscalationQuerySchema,
@@ -13423,6 +13512,17 @@ export {
   capGetStatisticsStatus403Schema,
   capGetStatisticsStatus422Schema,
 } from "./zod/capGetStatisticsSchema.js";
+export {
+  capGmsProWarningsErrorSchema,
+  capGmsProWarningsHeadersSchema,
+  capGmsProWarningsHeaderXBarrelsOrganisationSchema,
+  capGmsProWarningsResponseSchema,
+  capGmsProWarningsStatus200Schema,
+  capGmsProWarningsStatus400Schema,
+  capGmsProWarningsStatus401Schema,
+  capGmsProWarningsStatus403Schema,
+  capGmsProWarningsStatus422Schema,
+} from "./zod/capGmsProWarningsSchema.js";
 export { capHazardGroupPublicSchema } from "./zod/capHazardGroupPublicSchema.js";
 export {
   capImportAlertBodySchema,
@@ -14999,6 +15099,17 @@ export {
   eregisterGetWmoDeliveriesStatus422Schema,
 } from "./zod/eregisterGetWmoDeliveriesSchema.js";
 export {
+  eregisterGmsProLatestMetarErrorSchema,
+  eregisterGmsProLatestMetarHeadersSchema,
+  eregisterGmsProLatestMetarHeaderXBarrelsOrganisationSchema,
+  eregisterGmsProLatestMetarResponseSchema,
+  eregisterGmsProLatestMetarStatus200Schema,
+  eregisterGmsProLatestMetarStatus400Schema,
+  eregisterGmsProLatestMetarStatus401Schema,
+  eregisterGmsProLatestMetarStatus403Schema,
+  eregisterGmsProLatestMetarStatus422Schema,
+} from "./zod/eregisterGmsProLatestMetarSchema.js";
+export {
   eregisterListAwcCrosscheckErrorSchema,
   eregisterListAwcCrosscheckQueryLimitSchema,
   eregisterListAwcCrosscheckQueryObservedFromSchema,
@@ -16497,8 +16608,14 @@ export { freshnessReportSchema } from "./zod/freshnessReportSchema.js";
 export { genderSchema } from "./zod/genderSchema.js";
 export { gmsCataloguePublicSchema } from "./zod/gmsCataloguePublicSchema.js";
 export { gmsColourSchema } from "./zod/gmsColourSchema.js";
+export { gmsProLatestMetarSchema } from "./zod/gmsProLatestMetarSchema.js";
+export { gmsProMetarPropertiesFlightCategoryAnyOfEnumSchema } from "./zod/gmsProMetarPropertiesFlightCategoryAnyOfEnumSchema.js";
+export { gmsProMetarSchema } from "./zod/gmsProMetarSchema.js";
+export { gmsProMetarWindSchema } from "./zod/gmsProMetarWindSchema.js";
 export { gmsProTafListSchema } from "./zod/gmsProTafListSchema.js";
 export { gmsProTafSchema } from "./zod/gmsProTafSchema.js";
+export { gmsProWarningListSchema } from "./zod/gmsProWarningListSchema.js";
+export { gmsProWarningSchema } from "./zod/gmsProWarningSchema.js";
 export { googleChallengePublicSchema } from "./zod/googleChallengePublicSchema.js";
 export { googleCompleteSchema } from "./zod/googleCompleteSchema.js";
 export { googleFinishSchema } from "./zod/googleFinishSchema.js";
@@ -21666,6 +21783,8 @@ export { payrollExportSettingsUpdateSchema } from "./zod/payrollExportSettingsUp
 export { paySummaryPublicSchema } from "./zod/paySummaryPublicSchema.js";
 export { payslipPublicSchema } from "./zod/payslipPublicSchema.js";
 export { payslipsPublicSchema } from "./zod/payslipsPublicSchema.js";
+export { pendingApprovalListSchema } from "./zod/pendingApprovalListSchema.js";
+export { pendingApprovalPublicSchema } from "./zod/pendingApprovalPublicSchema.js";
 export { peopleReportPublicSchema } from "./zod/peopleReportPublicSchema.js";
 export { permissionCreateSchema } from "./zod/permissionCreateSchema.js";
 export { permissionPublicSchema } from "./zod/permissionPublicSchema.js";
@@ -21678,6 +21797,7 @@ export { photoLinkSchema } from "./zod/photoLinkSchema.js";
 export { photoUploadSetupSchema } from "./zod/photoUploadSetupSchema.js";
 export { pictureItemPublicSchema } from "./zod/pictureItemPublicSchema.js";
 export { pictureSectionSchema } from "./zod/pictureSectionSchema.js";
+export { plainSummarySchema } from "./zod/plainSummarySchema.js";
 export { plansPublicSchema } from "./zod/plansPublicSchema.js";
 export { platformMemberAddSchema } from "./zod/platformMemberAddSchema.js";
 export { platformMemberRemoveSchema } from "./zod/platformMemberRemoveSchema.js";
@@ -23181,6 +23301,7 @@ export { suggestionPublicPropertiesStatusEnumSchema } from "./zod/suggestionPubl
 export { suggestionPublicSchema } from "./zod/suggestionPublicSchema.js";
 export { suggestionUpdatePropertiesStatusEnumSchema } from "./zod/suggestionUpdatePropertiesStatusEnumSchema.js";
 export { suggestionUpdateSchema } from "./zod/suggestionUpdateSchema.js";
+export { summaryStatusSchema } from "./zod/summaryStatusSchema.js";
 export { superuserActionReasonSchema } from "./zod/superuserActionReasonSchema.js";
 export { superuserInvitationAcceptSchema } from "./zod/superuserInvitationAcceptSchema.js";
 export { superuserInvitationCodeVerifySchema } from "./zod/superuserInvitationCodeVerifySchema.js";

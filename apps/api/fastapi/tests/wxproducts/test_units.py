@@ -1,6 +1,7 @@
 import pytest
 
-from src.wxproducts import units, validation
+from src import weather_units as units
+from src.wxproducts import validation
 from tests.wxproducts.test_validation import complete
 
 

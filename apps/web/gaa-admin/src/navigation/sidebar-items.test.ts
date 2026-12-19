@@ -54,7 +54,7 @@ describe("sidebar visibility", () => {
   it("has no CAP entries: warnings are issued in the CAP desk (#2277)", () => {
     const urls = sidebarItems.flatMap((group) =>
       group.items.flatMap((item) => [
-        ...("url" in item ? [item.url] : []),
+        ...(item.url === undefined ? [] : [item.url]),
         ...(item.subItems ?? []).map((sub) => sub.url),
       ])
     );

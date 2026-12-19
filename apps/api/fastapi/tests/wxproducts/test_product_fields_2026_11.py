@@ -6,7 +6,8 @@ from uuid import uuid4
 
 import pytest
 
-from src.wxproducts import forecast_pdf, presentation, service, validation
+from src import product_presentation as presentation
+from src.wxproducts import forecast_pdf, service, validation
 from tests.wxproducts.test_authoring import actor as actor
 from tests.wxproducts.test_authoring import current_input
 from tests.wxproducts.test_authoring import weather_sessions as weather_sessions

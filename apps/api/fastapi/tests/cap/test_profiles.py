@@ -6,17 +6,17 @@ from collections.abc import AsyncIterator
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import User
+from src.auth.models import Permission, Role, User
 from src.cap import profiles
 from src.cap.exceptions import CapStateError, CapValidationFailedError
 from src.cap.models import CapHazardProfile
-from src.cap.profile_schemas import (
+from src.database import async_engine
+from src.exceptions import AuthorizationError
+from src.hazard_library.schemas import (
     CapProfileDefinition,
     CapProfileDraftRequest,
     CapProfileSave,
 )
-from src.database import async_engine
-from src.exceptions import AuthorizationError
 from src.orm import Base
 
 
@@ -273,3 +273,34 @@ def test_a_draft_request_pairs_colour_with_product() -> None:
         CapProfileDraftRequest(subtype="Heat", level="Outlook", colour="yellow")
     with pytest.raises(ValidationError, match="Choose a colour"):
         CapProfileDraftRequest(subtype="Heat", level="Watch")
+
+
+def _user_with(*keys: str) -> User:
+    role = Role(name=f"ROLE_{uuid.uuid4().hex[:6]}")
+    role.permissions = [Permission(key=key) for key in keys]
+    user = User(id=uuid.uuid4())
+    user.roles = [role]
+    return user
+
+
+async def test_approval_needs_the_library_approve_key(
+    profile_session: AsyncSession,
+) -> None:
+    """The old pair (manage + alert.approve) no longer approves by itself (#3424)."""
+    author = User(id=uuid.uuid4(), is_superuser=True)
+    saved = await profiles.save_version(
+        profile_session,
+        author,
+        f"test-{uuid.uuid4().hex}",
+        CapProfileSave(definition=definition(True)),
+    )
+    with pytest.raises(AuthorizationError):
+        await profiles.approve(
+            profile_session,
+            _user_with("cap.library.manage", "cap.alert.approve"),
+            saved.id,
+        )
+    approved = await profiles.approve(
+        profile_session, _user_with("cap.library.approve"), saved.id
+    )
+    assert approved.state == "APPROVED"

@@ -1,4 +1,6 @@
 import uuid
+from datetime import date
+from decimal import Decimal
 from typing import Literal, Self
 
 from pydantic import Field, model_validator
@@ -133,6 +135,14 @@ class WorkflowInboxItem(BaseModel):
     is_required: bool = True
     purpose: str = "APPROVAL"
     label: str = "Approval"
+    # Additive context (#4446, #4459). Leave fields come from the linked leave
+    # request and are null for every other workflow type.
+    organisation_id: str | None = None
+    department_name: str | None = None
+    leave_type: str | None = None
+    starts_on: date | None = None
+    ends_on: date | None = None
+    days: Decimal | None = None
 
 
 class WorkflowInboxList(BaseModel):

@@ -14,7 +14,7 @@ export async function ApprovalsPanel({ className }: { className?: string }) {
       <Panel
         className={className}
         description="HR requests waiting on you"
-        title="Approvals"
+        title="Awaiting your approval"
       >
         <PanelUnavailable message={hr.message} />
       </Panel>
@@ -32,7 +32,7 @@ export async function ApprovalsPanel({ className }: { className?: string }) {
           ? "HR requests waiting on you"
           : "Your submitted requests"
       }
-      title="Approvals"
+      title="Awaiting your approval"
     >
       {approvals.length === 0 ? (
         <PanelEmpty>Nothing waiting on you.</PanelEmpty>

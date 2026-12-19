@@ -172,7 +172,7 @@ export const securitySchemes = {
   },
   OrganisationApiKey: { type: "http", scheme: "bearer" },
   PushAgentDevice: { type: "apiKey", name: "Authorization", in: "header" },
-  APIKeyCookie: { type: "apiKey", name: "admin_session", in: "cookie" },
   HTTPBearer: { type: "http", scheme: "bearer" },
+  APIKeyCookie: { type: "apiKey", name: "admin_session", in: "cookie" },
   TicketingPairing: { type: "apiKey", name: "Authorization", in: "header" },
 } as const;

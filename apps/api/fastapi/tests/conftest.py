@@ -545,6 +545,7 @@ def _open_step_up_gate(
         get_step_up_superuser,
         require_console_step_up,
         require_holder_step_up,
+        require_portal_holder_step_up,
     )
 
     async def no_step_up(*_args: object, **_kwargs: object) -> None:
@@ -556,6 +557,7 @@ def _open_step_up_gate(
     monkeypatch.setattr(step_up, "require_step_up", no_step_up)
     # Inline gates on routes a delegated manager also uses (``/auth/users``).
     monkeypatch.setattr(step_up, "require_step_up_on_console", no_step_up)
+    monkeypatch.setattr(step_up, "require_step_up_on_portal", no_step_up)
     # ``mfa_step_up_gate`` keeps the MFA-session check and skips only the step-up stamp.
     app.dependency_overrides[get_step_up_superuser] = (
         get_current_mfa_superuser
@@ -580,14 +582,17 @@ def _open_step_up_gate(
                 )
 
         app.dependency_overrides[require_holder_step_up] = mfa_holder_gate
+        app.dependency_overrides[require_portal_holder_step_up] = mfa_holder_gate
     else:
         app.dependency_overrides[require_holder_step_up] = open_console_gate
+        app.dependency_overrides[require_portal_holder_step_up] = open_console_gate
     try:
         yield
     finally:
         app.dependency_overrides.pop(get_step_up_superuser, None)
         app.dependency_overrides.pop(require_console_step_up, None)
         app.dependency_overrides.pop(require_holder_step_up, None)
+        app.dependency_overrides.pop(require_portal_holder_step_up, None)
 
 
 @pytest.fixture

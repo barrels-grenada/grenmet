@@ -7,6 +7,13 @@ import sqlalchemy as sa
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+# Moved to ``src.hazard_library`` (#3002). Re-exported under the old names as
+# the same objects, never copies: a second ``CapSeverity`` class would rename
+# the OpenAPI components.
+from src.hazard_library.cap_codes import CapCategory as CapCategory
+from src.hazard_library.cap_codes import CapSeverity as CapSeverity
+from src.hazard_library.models import CapHazardProfile as CapHazardProfile
+from src.hazard_library.models import CapProfileState as CapProfileState
 from src.orm import Base
 from src.utils.datetime import utc_now
 
@@ -67,13 +74,6 @@ class CapLifecycleState(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class CapProfileState(str, Enum):
-    """Stored in ``CapHazardProfile.state``. Moves: ``transitions.PROFILE_TRANSITIONS``."""
-
-    DRAFT = "DRAFT"
-    APPROVED = "APPROVED"
-
-
 class CapStatus(str, Enum):
     ACTUAL = "Actual"
     EXERCISE = "Exercise"
@@ -96,21 +96,6 @@ class CapScope(str, Enum):
     PRIVATE = "Private"
 
 
-class CapCategory(str, Enum):
-    GEO = "Geo"
-    MET = "Met"
-    SAFETY = "Safety"
-    SECURITY = "Security"
-    RESCUE = "Rescue"
-    FIRE = "Fire"
-    HEALTH = "Health"
-    ENV = "Env"
-    TRANSPORT = "Transport"
-    INFRA = "Infra"
-    CBRNE = "CBRNE"
-    OTHER = "Other"
-
-
 class CapResponseType(str, Enum):
     SHELTER = "Shelter"
     EVACUATE = "Evacuate"
@@ -128,14 +113,6 @@ class CapUrgency(str, Enum):
     EXPECTED = "Expected"
     FUTURE = "Future"
     PAST = "Past"
-    UNKNOWN = "Unknown"
-
-
-class CapSeverity(str, Enum):
-    EXTREME = "Extreme"
-    SEVERE = "Severe"
-    MODERATE = "Moderate"
-    MINOR = "Minor"
     UNKNOWN = "Unknown"
 
 
@@ -563,23 +540,3 @@ class CapPostEventReview(Base):
         default=None, foreign_key="user.id"
     )
     created_at: Mapped[datetime] = column(default_factory=utc_now)
-
-
-class CapHazardProfile(Base):
-    __tablename__ = "hazard_profile"
-    __table_args__ = (
-        sa.UniqueConstraint("key", "version", name="uq_cap_profile_version"),
-        {"schema": "cap"},
-    )
-
-    id: Mapped[uuid.UUID] = column(default_factory=uuid.uuid4, primary_key=True)
-    key: Mapped[str] = column(max_length=100, index=True)
-    version: Mapped[int] = column()
-    definition: Mapped[dict[str, object]] = column(
-        sa_column=sa.Column(sa.JSON, nullable=False)
-    )
-    state: Mapped[str] = column(default=CapProfileState.DRAFT.value, max_length=20)
-    created_by: Mapped[uuid.UUID] = column()
-    created_at: Mapped[datetime] = column(default_factory=utc_now)
-    approved_by: Mapped[uuid.UUID | None] = column(default=None)
-    approved_at: Mapped[datetime | None] = column(default=None)

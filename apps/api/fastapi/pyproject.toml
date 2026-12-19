@@ -31,6 +31,8 @@ dependencies = [
     "signxml>=5.3.0",
     "defusedxml>=0.7.1",
     "stripe>=16.0.0,<17.0.0",
+    # Plain-language TAF/METAR summary (src/aviationmet/summary*.py); off until the owner adds the key.
+    "anthropic>=1.0.0,<2.0.0",
     "weasyprint>=70",
     "copernicusmarine>=2.5.1",
     "cdsapi>=0.7.7",

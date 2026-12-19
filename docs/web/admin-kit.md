@@ -16,6 +16,7 @@ Every admin dashboard is built from this kit:
 - Ops (`apps/web/ops`), except its wall screen (`?wall=1`), which has no chrome on purpose;
 - Shop Keeper and Salesbus;
 - the clinic product;
+- GMS Pro (`apps/web/gmsdash`), signed-in pages;
 - the GMS portal (`gaa-admin`);
 - the CAP warning desk (`apps/web/cap`, `/desk`).
 

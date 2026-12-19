@@ -1,30 +1,57 @@
-import { StaffShell } from "@barrelsgd/gms/components/staff-shell";
+import { AdminShell } from "@barrelsgd/admin-kit/components/admin-shell";
+import { Logo } from "@barrelsgd/gms/components/logo";
 import type { ReactNode } from "react";
 import { NAV_GROUPS } from "./nav-items";
 
+/** Shown under every signed-in page: the standing "not official" statement. */
+export const DISCLAIMER =
+  "A Grenada Meteorological Service client service, built by Barrels Grenada. Model guidance is not an official forecast.";
+
 /**
- * The signed-in shell: the shared GMS staff shell (`@barrelsgd/gms`, also used
- * by the CAP warning desk) with GMS Pro's navigation. Signed-out visitors never
+ * The signed-in shell: the shared admin shell (`@barrelsgd/admin-kit`,
+ * ADR-0068) with GMS Pro's navigation. The kit has no footer slot, so the
+ * disclaimer sits at the end of the page content. Signed-out visitors never
  * reach it.
  */
 export function AppShell({
   children,
   email,
+  name,
 }: {
   readonly children: ReactNode;
   readonly email: string;
+  readonly name?: string;
 }) {
   return (
-    <StaffShell
-      email={email}
-      footer="A Grenada Meteorological Service client service, built by Barrels Grenada. Model guidance is not an official forecast."
-      headerText="Model guidance for Grenada forecasters"
-      homeHref="/"
-      navGroups={NAV_GROUPS}
-      navLabel="GMS Dashboard"
-      title="GMS Dashboard"
+    <AdminShell
+      brand={{
+        href: "/",
+        logo: (
+          <Logo
+            alt="Grenada Meteorological Service"
+            className="h-7 w-auto"
+            variant="monogram"
+          />
+        ),
+        name: "GMS Pro",
+      }}
+      breadcrumb={
+        <span className="text-muted-foreground text-sm">
+          Model guidance for Grenada forecasters
+        </span>
+      }
+      layoutControls={false}
+      navigation={NAV_GROUPS}
+      themeSwitcher={false}
+      user={{
+        user: { email, name: name ?? email },
+        signOut: { action: "/auth/logout" },
+      }}
     >
-      {children}
-    </StaffShell>
+      <div className="max-w-5xl space-y-6">{children}</div>
+      <footer className="text-muted-foreground mt-8 border-t py-4 text-center text-xs">
+        {DISCLAIMER}
+      </footer>
+    </AdminShell>
   );
 }

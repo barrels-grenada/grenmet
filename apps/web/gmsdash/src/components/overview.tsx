@@ -1,0 +1,215 @@
+import { StatTile } from "@barrelsgd/admin-kit/components/stat-tile";
+import type { GmsProTaf } from "@barrelsgd/api-client";
+import { CloudRain, Gauge, Plane, Thermometer, Wind } from "lucide-react";
+import { ModelGuidance } from "@/components/model-guidance";
+import { OfficialProduct } from "@/components/official-product";
+import { TAF_ISSUER } from "@/components/taf-list";
+import { compass, formatLocal } from "@/lib/chart";
+import type { HourRow, OverviewSummary } from "@/lib/overview";
+
+export interface OverviewRun {
+  attribution: string;
+  label: string;
+  pointName: string;
+  runTime: string;
+}
+
+export interface OverviewProps {
+  /** Why there is no model run to show, or null when there is one. */
+  guidanceNote: string | null;
+  run: OverviewRun | null;
+  summary: OverviewSummary | null;
+  /** Latest issued TAF per aerodrome; null when the call failed. */
+  tafs: readonly GmsProTaf[] | null;
+}
+
+function windText(kt: number | null, deg: number | null): string {
+  if (kt === null) return "No value";
+  if (deg === null) return `${kt} kt`;
+  return `${compass(deg)} ${kt} kt`;
+}
+
+/** Wind bars with the gust margin on top, one column per stored step. */
+export function WindBars({ hours }: Readonly<{ hours: readonly HourRow[] }>) {
+  const max = Math.max(
+    1,
+    ...hours.map((h) => Math.max(h.windKt ?? 0, h.gustKt ?? 0))
+  );
+  return (
+    <figure>
+      <div
+        aria-hidden="true"
+        className="flex h-36 items-stretch gap-1"
+        data-testid="wind-bars"
+      >
+        {hours.map((h) => {
+          const wind = h.windKt ?? 0;
+          const extra = Math.max((h.gustKt ?? wind) - wind, 0);
+          return (
+            <div className="flex flex-1 flex-col justify-end" key={h.time}>
+              <div
+                className="bg-chart-2/30 w-full rounded-t-sm"
+                style={{ height: `${(extra / max) * 100}%` }}
+              />
+              <div
+                className="bg-chart-1 w-full"
+                style={{ height: `${(wind / max) * 100}%` }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <div aria-hidden="true" className="mt-1 flex gap-1">
+        {hours.map((h) => (
+          <span
+            className="text-muted-foreground flex-1 text-center text-[10px] tabular-nums"
+            key={h.time}
+          >
+            {h.hour}
+          </span>
+        ))}
+      </div>
+      <figcaption className="text-muted-foreground mt-2 text-xs">
+        Wind, knots (solid) with gusts (light), by Grenada local hour.
+      </figcaption>
+      <table className="sr-only">
+        <caption>Model wind and gusts in knots by Grenada local hour</caption>
+        <thead>
+          <tr>
+            <th scope="col">Hour</th>
+            <th scope="col">Wind (kt)</th>
+            <th scope="col">Gust (kt)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {hours.map((h) => (
+            <tr key={h.time}>
+              <th scope="row">{h.hour}</th>
+              <td>{h.windKt ?? "none"}</td>
+              <td>{h.gustKt ?? "none"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}
+
+function ModelTiles({ summary }: Readonly<{ summary: OverviewSummary }>) {
+  const { start, peak, rainMm } = summary;
+  return (
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+      <StatTile
+        icon={<Wind />}
+        label="Model wind"
+        status={
+          start?.gustKt === null || start?.gustKt === undefined
+            ? undefined
+            : `Gusts ${start.gustKt} kt`
+        }
+        value={windText(start?.windKt ?? null, start?.directionDeg ?? null)}
+      />
+      <StatTile
+        icon={<Gauge />}
+        label="Model gust, next 12 h"
+        status={
+          peak ? `At ${peakHour(summary, peak.time)} Grenada time` : undefined
+        }
+        value={peak ? `${peak.kt} kt` : "No value"}
+      />
+      <StatTile
+        icon={<CloudRain />}
+        label="Model rain, next 12 h"
+        value={rainMm === null ? "No value" : `${rainMm} mm`}
+      />
+      <StatTile
+        icon={<Thermometer />}
+        label="Model temperature"
+        value={
+          start?.temperatureC == null
+            ? "No value"
+            : `${Math.round(start.temperatureC)} °C`
+        }
+      />
+    </div>
+  );
+}
+
+function peakHour(summary: OverviewSummary, time: number): string {
+  const hour = summary.hours.find((h) => h.time === time)?.hour;
+  return hour ? `${hour}:00` : "that hour";
+}
+
+function TafPanel({ tafs }: Readonly<{ tafs: readonly GmsProTaf[] | null }>) {
+  if (tafs === null) {
+    return (
+      <p className="text-destructive text-sm" role="alert">
+        The TAF could not be loaded just now. Try again in a moment.
+      </p>
+    );
+  }
+  const taf = tafs.find((t) => t.aerodrome === "TGPY") ?? tafs[0];
+  if (!taf) {
+    return (
+      <p className="text-muted-foreground text-sm" role="status">
+        No TAF has been issued yet. Only issued TAFs appear here.
+      </p>
+    );
+  }
+  return (
+    <OfficialProduct
+      issuedAt={taf.issued_at}
+      issuer={TAF_ISSUER}
+      title={`${taf.message_type} ${taf.aerodrome}`}
+      validUntil={taf.valid_to}
+    >
+      <pre className="bg-muted overflow-x-auto rounded-md p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
+        {taf.text}
+      </pre>
+    </OfficialProduct>
+  );
+}
+
+/**
+ * The signed-in overview: model wind, gust, rain and temperature at TGPY, the
+ * next hours as a wind meteogram, and the raw issued TAF. Flight category and
+ * warnings have no data source in GMS Pro yet, so they are not shown.
+ */
+export function Overview({
+  guidanceNote,
+  run,
+  summary,
+  tafs,
+}: Readonly<OverviewProps>) {
+  const hasGuidance =
+    run !== null && summary !== null && summary.hours.length > 0;
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+        <div className="lg:col-span-3">
+          {hasGuidance ? (
+            <ModelGuidance
+              attribution={run.attribution}
+              source={`${run.label}, run of ${formatLocal(Date.parse(run.runTime))}`}
+              title={`Meteogram, ${run.pointName}`}
+            >
+              <ModelTiles summary={summary} />
+              <WindBars hours={summary.hours} />
+            </ModelGuidance>
+          ) : (
+            <p className="text-muted-foreground text-sm" role="status">
+              {guidanceNote ?? "No model run is available yet."}
+            </p>
+          )}
+        </div>
+        <div className="space-y-2 lg:col-span-2">
+          <TafPanel tafs={tafs} />
+          <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+            <Plane aria-hidden="true" className="size-3.5" />
+            The latest issued TAF, shown as GMS issued it.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

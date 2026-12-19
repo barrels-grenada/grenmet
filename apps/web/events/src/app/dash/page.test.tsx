@@ -70,6 +70,28 @@ describe("Organiser overview page", () => {
     );
   });
 
+  it("hands the verification notice to the overview only for an unverified organiser", async () => {
+    getManagedOrganiser.mockResolvedValue({
+      organiser: makeOrganiser({ verified: false }),
+      organisers: [],
+      listings: [listing],
+    });
+    render(await DashOverviewPage());
+    expect(overview).toHaveBeenCalledWith(
+      expect.objectContaining({ notice: expect.anything() })
+    );
+    overview.mockClear();
+    getManagedOrganiser.mockResolvedValue({
+      organiser: makeOrganiser({ verified: true }),
+      organisers: [],
+      listings: [listing],
+    });
+    render(await DashOverviewPage());
+    expect(overview).toHaveBeenCalledWith(
+      expect.objectContaining({ notice: null })
+    );
+  });
+
   it("passes no event when nothing is remembered", async () => {
     rememberedEvent.mockResolvedValue(null);
     render(await DashOverviewPage());
@@ -98,9 +120,9 @@ describe("Organiser overview page", () => {
         ok: true,
         canInvite: true,
         invites: [
-          { bound: true, revoked: false },
-          { bound: false, revoked: false },
-          { bound: true, revoked: true },
+          { bound: true, revoked: false, openBy: soon.toISOString() },
+          { bound: false, revoked: false, openBy: soon.toISOString() },
+          { bound: true, revoked: true, openBy: soon.toISOString() },
         ],
       });
       render(await DashOverviewPage());

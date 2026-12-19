@@ -75,12 +75,21 @@ export interface DoorTeam {
   readonly paired: number;
 }
 
-/** The door team from the event's volunteer links; null when the list is not available. */
-export function doorTeamOf(result: InviteListResult | null): DoorTeam | null {
+/** The door team from the event's volunteer links (revoked and expired-unopened ones left out); null when the list is not available. */
+export function doorTeamOf(
+  result: InviteListResult | null,
+  now: Date
+): DoorTeam | null {
   if (!result?.ok) {
     return null;
   }
-  const live = result.invites.filter((invite) => !invite.revoked);
+  // A link not opened by its deadline can no longer be opened: it is neither
+  // pending nor paired, so it never keeps "not opened yet" Needed for ever.
+  const live = result.invites.filter(
+    (invite) =>
+      !invite.revoked &&
+      (invite.bound || Date.parse(invite.openBy) > now.getTime())
+  );
   return {
     links: live.length,
     paired: live.filter((invite) => invite.bound).length,

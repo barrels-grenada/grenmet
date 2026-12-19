@@ -125,12 +125,16 @@ describe("ticketsSold", () => {
 });
 
 describe("doorTeamOf", () => {
-  const invite = (bound: boolean, revoked = false) => ({
+  const invite = (
+    bound: boolean,
+    revoked = false,
+    openBy = "2026-12-27T00:00:00Z"
+  ) => ({
     accessUntil: "2026-12-28T00:00:00Z",
     bound,
     createdAt: "2026-12-19T00:00:00Z",
     inviteId: crypto.randomUUID(),
-    openBy: "2026-12-27T00:00:00Z",
+    openBy,
     revoked,
   });
 
@@ -140,12 +144,27 @@ describe("doorTeamOf", () => {
       canInvite: true,
       invites: [invite(true), invite(true), invite(false), invite(true, true)],
     };
-    expect(doorTeamOf(result)).toEqual({ links: 3, paired: 2 });
+    expect(doorTeamOf(result, NOW)).toEqual({ links: 3, paired: 2 });
+  });
+
+  it("leaves out links that expired unopened, but keeps opened ones past their deadline", () => {
+    const result: InviteListResult = {
+      ok: true,
+      canInvite: true,
+      invites: [
+        invite(false, false, "2026-12-18T00:00:00Z"),
+        invite(true, false, "2026-12-18T00:00:00Z"),
+        invite(false),
+      ],
+    };
+    expect(doorTeamOf(result, NOW)).toEqual({ links: 2, paired: 1 });
   });
 
   it("is null when the list could not be read", () => {
-    expect(doorTeamOf({ ok: false, error: "x", forbidden: true })).toBeNull();
-    expect(doorTeamOf(null)).toBeNull();
+    expect(
+      doorTeamOf({ ok: false, error: "x", forbidden: true }, NOW)
+    ).toBeNull();
+    expect(doorTeamOf(null, NOW)).toBeNull();
   });
 });
 

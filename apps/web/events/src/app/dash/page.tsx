@@ -28,24 +28,24 @@ export default async function DashOverviewPage() {
   const next = nextEventOf(managed.listings, now);
   const door =
     next?.admission === "ticketed"
-      ? doorTeamOf(await listVolunteerInvites(next.id))
+      ? doorTeamOf(await listVolunteerInvites(next.id), now)
       : null;
 
   return (
-    <>
-      {managed.organiser.verified ? null : (
-        <OrganiserVerificationNotice name={managed.organiser.name} />
-      )}
-      <OrganiserOverview
-        door={door}
-        event={event}
-        listings={managed.listings}
-        now={now}
-        organiser={managed.organiser}
-        organisers={managed.organisers}
-        settlement={settlement}
-        viewerName={viewer.name}
-      />
-    </>
+    <OrganiserOverview
+      door={door}
+      event={event}
+      listings={managed.listings}
+      notice={
+        managed.organiser.verified ? null : (
+          <OrganiserVerificationNotice name={managed.organiser.name} />
+        )
+      }
+      now={now}
+      organiser={managed.organiser}
+      organisers={managed.organisers}
+      settlement={settlement}
+      viewerName={viewer.name}
+    />
   );
 }

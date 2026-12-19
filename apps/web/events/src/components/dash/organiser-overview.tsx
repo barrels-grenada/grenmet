@@ -423,6 +423,7 @@ export function OrganiserOverview({
   door = null,
   event = null,
   listings,
+  notice = null,
   now,
   organiser,
   organisers = [],
@@ -433,6 +434,8 @@ export function OrganiserOverview({
   /** The event the member last opened, shown in the nav's event group. */
   event?: ShellEvent | null;
   listings: readonly ManagedEvent[];
+  /** Shown above the page header, inside the shell (the verification notice). */
+  notice?: React.ReactNode;
   now: Date;
   organiser: Organiser;
   organisers?: readonly OrganiserOption[];
@@ -456,6 +459,7 @@ export function OrganiserOverview({
       viewerName={viewerName}
     >
       <div className="mx-auto max-w-6xl space-y-6">
+        {notice}
         <PageHeader
           actions={
             <Link

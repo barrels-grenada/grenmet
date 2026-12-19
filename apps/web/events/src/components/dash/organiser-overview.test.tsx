@@ -437,3 +437,20 @@ describe("OrganiserOverview next event", () => {
     );
   });
 });
+
+describe("OrganiserOverview notice", () => {
+  it("draws the notice inside the shell's main, not beside it", () => {
+    render(
+      <OrganiserOverview
+        listings={listings}
+        notice={<p role="note">Awaiting verification</p>}
+        now={NOW}
+        organiser={makeOrganiser({ name: "Feel Free Promotions" })}
+        viewerName="Ada Byron"
+      />
+    );
+    expect(
+      within(screen.getByRole("main")).getByRole("note")
+    ).toBeInTheDocument();
+  });
+});

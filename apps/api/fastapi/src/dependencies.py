@@ -669,10 +669,10 @@ def require_global_permission_step_up(
 
 
 async def get_portal_step_up_superuser(
-    admin: AdminUser,
+    admin: MfaAdminUser,
     _step_up: Annotated[None, Depends(require_portal_holder_step_up)],
 ) -> User:
-    """A superuser with an enrolled authenticator, an MFA-passed session and a fresh
+    """``MfaAdminUser`` (enrolled authenticator, MFA-passed session) plus a fresh
     step-up on the console or the GMS portal (#3424). For account actions that mint
     access and so stay superuser-only: issuing an activation link and vouching."""
     return admin

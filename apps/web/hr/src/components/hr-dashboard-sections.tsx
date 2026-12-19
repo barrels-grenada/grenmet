@@ -9,7 +9,7 @@ import type {
   PayrollSummary,
   StepState,
 } from "@/lib/hr-dashboard-model";
-import { waitingWords } from "@/lib/hr-dashboard-model";
+import { MAX_DEPARTMENTS, waitingWords } from "@/lib/hr-dashboard-model";
 import { dayHeading } from "@/lib/roster-format";
 
 const LINK_CLASS =
@@ -52,6 +52,11 @@ function Status({
   );
 }
 
+function elsewhereNote(count: number): string {
+  const noun = count === 1 ? "leave request is" : "leave requests are";
+  return `${count} more ${noun} waiting for you that this view cannot place in a department. Review ${count === 1 ? "it" : "them"} in GMS Admin.`;
+}
+
 export function LeaveToApprove({
   load,
   reviewHref,
@@ -61,7 +66,19 @@ export function LeaveToApprove({
       <Unavailable title="Leave to approve" />
     ) : null;
   }
-  const { items, oldestDays } = load.value;
+  const { elsewhere, items, oldestDays } = load.value;
+  if (items.length === 0 && elsewhere > 0) {
+    return (
+      <PageSection className="lg:col-span-2" title="Leave to approve">
+        <p className="text-sm">{elsewhereNote(elsewhere)}</p>
+        {reviewHref ? (
+          <a className={LINK_CLASS} href={reviewHref}>
+            Review in GMS Admin
+          </a>
+        ) : null}
+      </PageSection>
+    );
+  }
   const description =
     items.length === 0
       ? undefined
@@ -102,6 +119,11 @@ export function LeaveToApprove({
           </li>
         ))}
       </ul>
+      {elsewhere > 0 ? (
+        <p className="text-muted-foreground mt-3 text-xs">
+          {elsewhereNote(elsewhere)}
+        </p>
+      ) : null}
     </PageSection>
   );
 }
@@ -202,7 +224,7 @@ export function RosterGaps({
       <Unavailable title="Roster cover today" />
     ) : null;
   }
-  const { date, failed, rows } = load.value;
+  const { date, departmentsTotal, failed, rows } = load.value;
   const { weekday, day } = dayHeading(date);
   return (
     <PageSection
@@ -261,6 +283,11 @@ export function RosterGaps({
           </tbody>
         </table>
       </div>
+      {departmentsTotal > MAX_DEPARTMENTS ? (
+        <p className="text-muted-foreground mt-3 text-xs" role="status">
+          Showing {MAX_DEPARTMENTS} of {departmentsTotal} departments.
+        </p>
+      ) : null}
       {failed > 0 ? (
         <p className="text-muted-foreground mt-3 text-xs" role="status">
           {failed === 1

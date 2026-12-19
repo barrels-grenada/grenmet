@@ -12,6 +12,7 @@ import type {
 import {
   coverToday,
   leaveWaiting,
+  MAX_DEPARTMENTS,
   payrollSummary,
 } from "@/lib/hr-dashboard-model";
 import { loadPayPeriods } from "@/lib/hr-payroll-periods";
@@ -26,9 +27,6 @@ export type SectionLoad<T> =
   | { ok: false; reason: "not-granted" }
   /** Any other failure. Never drawn as an empty section. */
   | { ok: false; reason: "unavailable" };
-
-/** Most departments read for today's roster at once. */
-const MAX_DEPARTMENTS = 12;
 
 async function loadInbox(
   accessToken: string
@@ -63,13 +61,18 @@ export async function loadLeaveWaiting(
   if (!inbox.ok) {
     return inbox;
   }
-  // Without the organisation's departments the inbox cannot be narrowed to it.
-  if (!departments.ok) {
+  if (!departments.ok && departments.reason === "unavailable") {
     return departments;
   }
+  // The departments read needs `roster.view`. Without it requests cannot be
+  // tied to this organisation, so none is named: they are only counted.
   return {
     ok: true,
-    value: leaveWaiting(inbox.value, departments.value, new Date()),
+    value: leaveWaiting(
+      inbox.value,
+      departments.ok ? departments.value : [],
+      new Date()
+    ),
   };
 }
 
@@ -86,6 +89,8 @@ export async function loadPayrollSection(
 
 export interface RosterCover {
   date: string;
+  /** Departments in the organisation the person may see; only `MAX_DEPARTMENTS` are read. */
+  departmentsTotal: number;
   /** Departments whose roster could not be read. */
   failed: number;
   rows: CoverRow[];
@@ -123,6 +128,11 @@ export async function loadRosterCover(
   }
   return {
     ok: true,
-    value: { date, failed: unreadable, rows: coverToday(granted) },
+    value: {
+      date,
+      departmentsTotal: departments.value.length,
+      failed: unreadable,
+      rows: coverToday(granted),
+    },
   };
 }

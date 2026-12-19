@@ -18,6 +18,13 @@ export interface LeaveWaiting {
 }
 
 export interface LeaveWaitingSummary {
+  /**
+   * Leave requests awaiting the person that cannot be tied to this
+   * organisation's departments as the person may list them (the departments
+   * read needs `roster.view` and is cut to the departments they may see). Only
+   * counted, never named: they may belong to another organisation.
+   */
+  elsewhere: number;
   items: LeaveWaiting[];
   /** Days the oldest request has waited; `null` when none has a date. */
   oldestDays: number | null;
@@ -34,11 +41,9 @@ export function leaveWaiting(
   now: Date
 ): LeaveWaitingSummary {
   const names = new Map(departments.map((d) => [d.id, d.name]));
-  const items = inbox
-    .filter(
-      (item) =>
-        item.workflow_type === "LEAVE_REQUEST" && names.has(item.department_id)
-    )
+  const leave = inbox.filter((item) => item.workflow_type === "LEAVE_REQUEST");
+  const items = leave
+    .filter((item) => names.has(item.department_id))
     .map((item) => {
       const submitted = item.submitted_at
         ? Date.parse(item.submitted_at)
@@ -75,6 +80,7 @@ export function leaveWaiting(
   );
   return {
     items,
+    elsewhere: leave.length - items.length,
     oldestDays: dated.length > 0 ? Math.max(...dated) : null,
   };
 }
@@ -197,3 +203,6 @@ export function coverToday(
       a.shift.localeCompare(b.shift)
   );
 }
+
+/** Most departments read for today's roster at once. */
+export const MAX_DEPARTMENTS = 12;

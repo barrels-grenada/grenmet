@@ -53,6 +53,13 @@ describe("leaveWaiting", () => {
       who: "Test Person",
     });
     expect(summary.oldestDays).toBe(3);
+    expect(summary.elsewhere).toBe(1);
+  });
+
+  it("only counts requests when no department can be placed", () => {
+    const summary = leaveWaiting([inbox({}), inbox({})], [], NOW);
+    expect(summary.items).toEqual([]);
+    expect(summary.elsewhere).toBe(2);
   });
 
   it("copes with no date and no name", () => {

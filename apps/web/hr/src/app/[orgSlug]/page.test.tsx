@@ -1,5 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  loadLeaveWaiting,
+  loadPayrollSection,
+  loadRosterCover,
+} from "@/lib/hr-dashboard";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import OrganisationHomePage from "./page";
 
@@ -53,6 +58,37 @@ describe("organisation home (/<orgSlug>)", () => {
     expect(
       screen.getByRole("link", { name: "Open the roster" })
     ).toHaveAttribute("href", "/gaa/roster");
+  });
+
+  it("loads each section for the organisation's own id", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA, GMS],
+    });
+    await OrganisationHomePage(params("gaa"));
+
+    for (const loader of [
+      loadLeaveWaiting,
+      loadPayrollSection,
+      loadRosterCover,
+    ]) {
+      expect(loader).toHaveBeenCalledWith("tok-1", GAA.id);
+    }
+  });
+
+  it("loads nothing for an organisation outside the person's list", async () => {
+    vi.mocked(loadLeaveWaiting).mockClear();
+    vi.mocked(loadPayrollSection).mockClear();
+    vi.mocked(loadRosterCover).mockClear();
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GMS],
+    });
+    await OrganisationHomePage(params("gaa"));
+
+    expect(loadLeaveWaiting).not.toHaveBeenCalled();
+    expect(loadPayrollSection).not.toHaveBeenCalled();
+    expect(loadRosterCover).not.toHaveBeenCalled();
   });
 
   it("leaves out every section the person has no access to", async () => {

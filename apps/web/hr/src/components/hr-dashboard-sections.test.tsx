@@ -6,6 +6,8 @@ import {
   RosterGaps,
 } from "@/components/hr-dashboard-sections";
 
+const TWO_MORE = /2 more leave requests are waiting/u;
+const THREE_MORE = /3 more leave requests are waiting/u;
 const GONE = { ok: false, reason: "not-granted" } as const;
 const BROKEN = { ok: false, reason: "unavailable" } as const;
 
@@ -17,6 +19,7 @@ describe("LeaveToApprove", () => {
           ok: true,
           value: {
             oldestDays: 3,
+            elsewhere: 2,
             items: [
               {
                 department: "Fire",
@@ -33,15 +36,33 @@ describe("LeaveToApprove", () => {
     expect(screen.getByText("Test Person")).toBeInTheDocument();
     expect(screen.getByText("Waiting 3 days")).toBeInTheDocument();
     expect(screen.getByText("1 waiting · oldest 3 days")).toBeInTheDocument();
+    expect(screen.getByText(TWO_MORE)).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Review in GMS Admin" })
     ).toHaveAttribute("href", "https://admin.example.test/hr/approvals");
   });
 
+  it("counts requests it cannot place, without naming anyone", () => {
+    render(
+      <LeaveToApprove
+        load={{
+          ok: true,
+          value: { items: [], elsewhere: 3, oldestDays: null },
+        }}
+        reviewHref="https://admin.example.test/hr/approvals"
+      />
+    );
+    expect(screen.getByText(THREE_MORE)).toBeInTheDocument();
+    expect(screen.queryByText("Nothing waiting")).not.toBeInTheDocument();
+  });
+
   it("says nothing is waiting rather than showing a blank card", () => {
     render(
       <LeaveToApprove
-        load={{ ok: true, value: { items: [], oldestDays: null } }}
+        load={{
+          ok: true,
+          value: { items: [], elsewhere: 0, oldestDays: null },
+        }}
       />
     );
     expect(screen.getByText("Nothing waiting")).toBeInTheDocument();
@@ -100,6 +121,7 @@ describe("RosterGaps", () => {
           ok: true,
           value: {
             date: "2026-12-19",
+            departmentsTotal: 20,
             failed: 1,
             rows: [
               {
@@ -124,15 +146,23 @@ describe("RosterGaps", () => {
     expect(screen.getByText("1 away")).toBeInTheDocument();
     expect(screen.getByText("Full")).toBeInTheDocument();
     expect(screen.getByText("Sat 19 Dec")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "One department could not be read."
-    );
+    const notes = screen.getAllByRole("status").map((n) => n.textContent);
+    expect(notes).toContain("Showing 12 of 20 departments.");
+    expect(notes).toContain("One department could not be read.");
   });
 
   it("says when no one is rostered", () => {
     render(
       <RosterGaps
-        load={{ ok: true, value: { date: "2026-12-19", failed: 0, rows: [] } }}
+        load={{
+          ok: true,
+          value: {
+            date: "2026-12-19",
+            departmentsTotal: 1,
+            failed: 0,
+            rows: [],
+          },
+        }}
         rosterHref="/x"
       />
     );

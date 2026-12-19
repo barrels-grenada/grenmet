@@ -66,6 +66,21 @@ describe("loadLeaveWaiting", () => {
     expect(load.ok && load.value.items).toHaveLength(1);
   });
 
+  it("counts requests without naming them when departments are refused", async () => {
+    server.use(
+      http.get(`${BASE}/workflows/instances/inbox`, () =>
+        HttpResponse.json(INBOX)
+      ),
+      http.get(`${BASE}/departments`, refuse(403))
+    );
+    const load = await loadLeaveWaiting("tok-1", ORG_ID);
+    expect(load).toMatchObject({
+      ok: true,
+      value: { items: [], elsewhere: 1 },
+    });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it("is not granted without the inbox permission, and not reported", async () => {
     server.use(
       http.get(`${BASE}/workflows/instances/inbox`, refuse(403)),
@@ -127,6 +142,30 @@ describe("loadRosterCover", () => {
       rostered: 1,
       away: 1,
     });
+  });
+
+  it("reads at most twelve departments and says how many there are", async () => {
+    let reads = 0;
+    server.use(
+      http.get(`${BASE}/departments`, () =>
+        HttpResponse.json({
+          data: Array.from({ length: 15 }, (_, i) => ({
+            id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+            organisation_id: ORG_ID,
+            code: `D${i}`,
+            name: `Department ${i}`,
+          })),
+          count: 15,
+        })
+      ),
+      http.get(`${BASE}/rosters/assignments`, () => {
+        reads += 1;
+        return HttpResponse.json({ data: [], count: 0 });
+      })
+    );
+    const load = await loadRosterCover("tok-1", ORG_ID);
+    expect(reads).toBe(12);
+    expect(load.ok && load.value.departmentsTotal).toBe(15);
   });
 
   it("is not granted when departments are refused", async () => {

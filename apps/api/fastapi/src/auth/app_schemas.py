@@ -1,6 +1,6 @@
 """Request/response shapes for app-scoped sign-in (src/auth/apps.py)."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import EmailStr, Field
 
@@ -166,6 +166,17 @@ class AccountAppPublic(BaseModel):
     connected_at: UtcDateTime | None = None
     #: How the current connection was made. Null when no connection is open.
     source: ConnectionSource | None = None
+
+
+class AppShelfPublic(BaseModel):
+    """The person's apps for an app's Apps sheet (ADR-0072 decision 5, #2542).
+
+    App keys only (the ``src/auth/apps.py`` registry keys), in registry order: the
+    self-service apps with an open connection and the staff or admin-granted apps
+    the person can use now. Labels and links come from the shared catalogue.
+    """
+
+    app_keys: list[Annotated[str, Field(max_length=64)]] = Field(max_length=64)
 
 
 class AppJoinResult(BaseModel):

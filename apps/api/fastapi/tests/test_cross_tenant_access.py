@@ -210,6 +210,12 @@ ALLOWED: dict[tuple[str, str], str] = {
     ): "the parameter is an app name, not a record; the answer is the caller's own "
     "identity in that app",
     (
+        "GET",
+        "/auth/apps/{app}/me/apps",
+    ): "the parameter is an app name, not a record; the answer is the caller's own "
+    "app keys, and tests/auth/test_app_shelf.py proves a second person's token never "
+    "lists the first person's apps",
+    (
         "PUT",
         "/eregister/org/qc-limits/{element}",
     ): "the eRegister is one GMS register in a separate database with no "

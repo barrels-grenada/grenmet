@@ -150,6 +150,7 @@ export { appPhoneCodeStartSchema } from "./appPhoneCodeStartSchema.js";
 export { appPhoneCodeVerifySchema } from "./appPhoneCodeVerifySchema.js";
 export { appPublicSchema } from "./appPublicSchema.js";
 export { approvalLineSchema } from "./approvalLineSchema.js";
+export { appShelfPublicSchema } from "./appShelfPublicSchema.js";
 export { appSubscriptionChannelSchema } from "./appSubscriptionChannelSchema.js";
 export { appSubscriptionCheckoutCreateSchema } from "./appSubscriptionCheckoutCreateSchema.js";
 export { appSubscriptionCheckoutPublicSchema } from "./appSubscriptionCheckoutPublicSchema.js";
@@ -1142,6 +1143,17 @@ export {
   authListAccountAppsStatus401Schema,
   authListAccountAppsStatus422Schema,
 } from "./authListAccountAppsSchema.js";
+export {
+  authListAppShelfErrorSchema,
+  authListAppShelfPathAppSchema,
+  authListAppShelfPathSchema,
+  authListAppShelfResponseSchema,
+  authListAppShelfStatus200Schema,
+  authListAppShelfStatus401Schema,
+  authListAppShelfStatus404Schema,
+  authListAppShelfStatus422Schema,
+  authListAppShelfStatus429Schema,
+} from "./authListAppShelfSchema.js";
 export {
   authListAssignableRolesErrorSchema,
   authListAssignableRolesQueryOrganisationIdSchema,

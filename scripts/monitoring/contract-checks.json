@@ -110,6 +110,7 @@
       "/api/v1/admin/moderation/organisers",
       "/api/v1/almanac/public/astronomy",
       "/api/v1/almanac/public/tides",
+      "/api/v1/approvals/org/pending",
       "/api/v1/audit/admin/entries",
       "/api/v1/auth/access-reviews",
       "/api/v1/auth/access/me",

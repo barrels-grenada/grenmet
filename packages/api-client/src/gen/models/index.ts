@@ -102,6 +102,8 @@ export type { AppPhoneCodeStartPropertiesChannelEnum } from "./AppPhoneCodeStart
 export { appPhoneCodeStartPropertiesChannelEnum } from "./AppPhoneCodeStartPropertiesChannelEnum.js";
 export type { AppPhoneCodeVerify } from "./AppPhoneCodeVerify.js";
 export type { AppPublic } from "./AppPublic.js";
+export type { ApprovalKind } from "./ApprovalKind.js";
+export { approvalKind } from "./ApprovalKind.js";
 export type { ApprovalLine } from "./ApprovalLine.js";
 export type { AppShelfPublic } from "./AppShelfPublic.js";
 export type { AppSubscriptionChannel } from "./AppSubscriptionChannel.js";
@@ -1260,6 +1262,8 @@ export type { PayrollExportSettingsUpdate } from "./PayrollExportSettingsUpdate.
 export type { PaySummaryPublic } from "./PaySummaryPublic.js";
 export type { PayslipPublic } from "./PayslipPublic.js";
 export type { PayslipsPublic } from "./PayslipsPublic.js";
+export type { PendingApprovalList } from "./PendingApprovalList.js";
+export type { PendingApprovalPublic } from "./PendingApprovalPublic.js";
 export type { PeopleReportPublic } from "./PeopleReportPublic.js";
 export type { PermissionCreate } from "./PermissionCreate.js";
 export type { PermissionPublic } from "./PermissionPublic.js";

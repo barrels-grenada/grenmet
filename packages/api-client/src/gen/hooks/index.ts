@@ -27,6 +27,12 @@ export {
   analyticsOrgSetDashboardSwitchMutationOptions,
   useAnalyticsOrgSetDashboardSwitch,
 } from "./useAnalyticsOrgSetDashboardSwitch.js";
+export type { ApprovalsListPendingQueryKey } from "./useApprovalsListPending.js";
+export {
+  approvalsListPendingQueryKey,
+  approvalsListPendingQueryOptions,
+  useApprovalsListPending,
+} from "./useApprovalsListPending.js";
 export type { AuditGetHistoryQueryKey } from "./useAuditGetHistory.js";
 export {
   auditGetHistoryQueryKey,

@@ -16,6 +16,7 @@ export { almanacGetTides } from "./clients/almanacGetTides.js";
 export { analyticsOrgDashboard } from "./clients/analyticsOrgDashboard.js";
 export { analyticsOrgExport } from "./clients/analyticsOrgExport.js";
 export { analyticsOrgSetDashboardSwitch } from "./clients/analyticsOrgSetDashboardSwitch.js";
+export { approvalsListPending } from "./clients/approvalsListPending.js";
 export { auditGetHistory } from "./clients/auditGetHistory.js";
 export { auditListAdminAuditEntries } from "./clients/auditListAdminAuditEntries.js";
 export { authAcceptMyTerms } from "./clients/authAcceptMyTerms.js";
@@ -1162,6 +1163,12 @@ export {
   analyticsOrgSetDashboardSwitchMutationOptions,
   useAnalyticsOrgSetDashboardSwitch,
 } from "./hooks/useAnalyticsOrgSetDashboardSwitch.js";
+export type { ApprovalsListPendingQueryKey } from "./hooks/useApprovalsListPending.js";
+export {
+  approvalsListPendingQueryKey,
+  approvalsListPendingQueryOptions,
+  useApprovalsListPending,
+} from "./hooks/useApprovalsListPending.js";
 export type { AuditGetHistoryQueryKey } from "./hooks/useAuditGetHistory.js";
 export {
   auditGetHistoryQueryKey,
@@ -7323,6 +7330,8 @@ export type { AppPhoneCodeStartPropertiesChannelEnum } from "./models/AppPhoneCo
 export { appPhoneCodeStartPropertiesChannelEnum } from "./models/AppPhoneCodeStartPropertiesChannelEnum.js";
 export type { AppPhoneCodeVerify } from "./models/AppPhoneCodeVerify.js";
 export type { AppPublic } from "./models/AppPublic.js";
+export type { ApprovalKind } from "./models/ApprovalKind.js";
+export { approvalKind } from "./models/ApprovalKind.js";
 export type { ApprovalLine } from "./models/ApprovalLine.js";
 export type { AppShelfPublic } from "./models/AppShelfPublic.js";
 export type { AppSubscriptionChannel } from "./models/AppSubscriptionChannel.js";
@@ -8481,6 +8490,8 @@ export type { PayrollExportSettingsUpdate } from "./models/PayrollExportSettings
 export type { PaySummaryPublic } from "./models/PaySummaryPublic.js";
 export type { PayslipPublic } from "./models/PayslipPublic.js";
 export type { PayslipsPublic } from "./models/PayslipsPublic.js";
+export type { PendingApprovalList } from "./models/PendingApprovalList.js";
+export type { PendingApprovalPublic } from "./models/PendingApprovalPublic.js";
 export type { PeopleReportPublic } from "./models/PeopleReportPublic.js";
 export type { PermissionCreate } from "./models/PermissionCreate.js";
 export type { PermissionPublic } from "./models/PermissionPublic.js";
@@ -9448,7 +9459,21 @@ export { appPhoneCodeStartPropertiesChannelEnumSchema } from "./zod/appPhoneCode
 export { appPhoneCodeStartSchema } from "./zod/appPhoneCodeStartSchema.js";
 export { appPhoneCodeVerifySchema } from "./zod/appPhoneCodeVerifySchema.js";
 export { appPublicSchema } from "./zod/appPublicSchema.js";
+export { approvalKindSchema } from "./zod/approvalKindSchema.js";
 export { approvalLineSchema } from "./zod/approvalLineSchema.js";
+export {
+  approvalsListPendingErrorSchema,
+  approvalsListPendingHeadersSchema,
+  approvalsListPendingHeaderXBarrelsOrganisationSchema,
+  approvalsListPendingQueryLimitSchema,
+  approvalsListPendingQuerySchema,
+  approvalsListPendingResponseSchema,
+  approvalsListPendingStatus200Schema,
+  approvalsListPendingStatus400Schema,
+  approvalsListPendingStatus401Schema,
+  approvalsListPendingStatus403Schema,
+  approvalsListPendingStatus422Schema,
+} from "./zod/approvalsListPendingSchema.js";
 export { appShelfPublicSchema } from "./zod/appShelfPublicSchema.js";
 export { appSubscriptionChannelSchema } from "./zod/appSubscriptionChannelSchema.js";
 export { appSubscriptionCheckoutCreateSchema } from "./zod/appSubscriptionCheckoutCreateSchema.js";
@@ -21737,6 +21762,8 @@ export { payrollExportSettingsUpdateSchema } from "./zod/payrollExportSettingsUp
 export { paySummaryPublicSchema } from "./zod/paySummaryPublicSchema.js";
 export { payslipPublicSchema } from "./zod/payslipPublicSchema.js";
 export { payslipsPublicSchema } from "./zod/payslipsPublicSchema.js";
+export { pendingApprovalListSchema } from "./zod/pendingApprovalListSchema.js";
+export { pendingApprovalPublicSchema } from "./zod/pendingApprovalPublicSchema.js";
 export { peopleReportPublicSchema } from "./zod/peopleReportPublicSchema.js";
 export { permissionCreateSchema } from "./zod/permissionCreateSchema.js";
 export { permissionPublicSchema } from "./zod/permissionPublicSchema.js";

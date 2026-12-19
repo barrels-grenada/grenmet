@@ -3,6 +3,11 @@
 @import "@barrelsgd/ui/styles/app-feel";
 @import "@barrelsgd/ui/styles/globals";
 
+/* Theme presets for the shell's layout controls (as gaa-admin). */
+@import "@barrelsgd/theme/styles/presets/brutalist";
+@import "@barrelsgd/theme/styles/presets/soft-pop";
+@import "@barrelsgd/theme/styles/presets/tangerine";
+
 /* GMS Pro is a Grenada Meteorological Service client service: GMS
    palette, then the brand layer that rebrands the shared primitives. Order
    matters; the brand layer must come after both. */
@@ -14,3 +19,4 @@
 @source "../../node_modules/@barrelsgd/ui/src";
 /* The GMS package's components (logo) sit outside this app too. */
 @source "../../node_modules/@barrelsgd/gms/src";
+@source "../../node_modules/@barrelsgd/admin-kit/src";

@@ -1,9 +1,12 @@
 import "./globals.css";
+import { PreferencesStoreProvider } from "@barrelsgd/theme/components/preferences-provider";
+import { ThemeBootScript } from "@barrelsgd/theme/components/theme-boot";
+import { PREFERENCE_DEFAULTS } from "@barrelsgd/theme/lib/preferences-config";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
-
-import { SkipLink } from "@barrelsgd/ui/components/ui/skip-link";
+import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import type { Metadata } from "next";
 import { Noto_Sans } from "next/font/google";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 
 // The brand font: --brand-font-sans resolves to --font-noto-sans, so without
@@ -32,12 +35,46 @@ export default async function RootLayout({
   // deploy time has no nonce, and its scripts would be blocked, so render
   // every route per request.
   await connection();
+  // The theme boot script is inline, so it carries the request's CSP nonce.
+  const nonce = scriptNonceFromHeaders(await headers());
+  const {
+    content_layout,
+    font,
+    navbar_style,
+    sidebar_collapsible,
+    sidebar_variant,
+    theme_mode,
+    theme_preset,
+  } = PREFERENCE_DEFAULTS;
+  // The skip link is drawn by the admin shell (signed in) and by the signed-out
+  // header in (site)/layout.tsx, so there is never more than one.
   return (
-    <html className={notoSans.variable} lang="en">
+    <html
+      className={notoSans.variable}
+      data-content-layout={content_layout}
+      data-font={font}
+      data-navbar-style={navbar_style}
+      data-sidebar-collapsible={sidebar_collapsible}
+      data-sidebar-variant={sidebar_variant}
+      data-theme-mode={theme_mode}
+      data-theme-preset={theme_preset}
+      lang="en"
+      suppressHydrationWarning
+    >
+      <head>
+        <ThemeBootScript nonce={nonce} />
+      </head>
       <body className="bg-background text-foreground min-h-screen antialiased">
         <PublicEnvScript />
-        <SkipLink />
-        {children}
+        <PreferencesStoreProvider
+          contentLayout={content_layout}
+          font={font}
+          navbarStyle={navbar_style}
+          themeMode={theme_mode}
+          themePreset={theme_preset}
+        >
+          {children}
+        </PreferencesStoreProvider>
       </body>
     </html>
   );

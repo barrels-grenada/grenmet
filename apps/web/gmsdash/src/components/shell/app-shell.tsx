@@ -40,7 +40,9 @@ export function AppShell({
           Model guidance for Grenada forecasters
         </span>
       }
+      layoutControls={false}
       navigation={NAV_GROUPS}
+      themeSwitcher={false}
       user={{
         user: { email, name: name ?? email },
         signOut: { action: "/auth/logout" },

@@ -73,7 +73,7 @@ describe("upcomingDeadlines across day boundaries", () => {
     expect(list).toContain("04:00Z TAF TGPY 2006/2106");
   });
 
-  it("rolls the 18Z TAF into the next UTC day", () => {
+  it("issues the 00Z-validity TAF at 22Z and moves on to the 04Z issue after it", () => {
     const list = titles("2026-12-19T17:00:00Z", 3);
     expect(list).toContain("22:00Z TAF TGPY 2000/2100");
     const after = titles("2026-12-19T22:30:00Z", 12);

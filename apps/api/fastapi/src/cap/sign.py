@@ -56,12 +56,16 @@ def sign_xml(xml: str) -> str:
     if not (cert_src and key_src):
         return xml
     from lxml import etree
-    from signxml import XMLSigner  # type: ignore[attr-defined]
+    from signxml import (  # type: ignore[attr-defined]
+        CanonicalizationMethod,
+        XMLSigner,
+    )
 
     root = etree.fromstring(xml.encode("utf-8"), parser=_hardened_parser())
-    signed = XMLSigner().sign(
-        root, key=_load(key_src), cert=_load(cert_src).decode("utf-8")
-    )
+    # CAP 1.2 section 3.3.2.1 requires Exclusive XML Canonicalization.
+    signed = XMLSigner(
+        c14n_algorithm=CanonicalizationMethod.EXCLUSIVE_XML_CANONICALIZATION_1_0
+    ).sign(root, key=_load(key_src), cert=_load(cert_src).decode("utf-8"))
     return str(etree.tostring(signed, encoding="unicode"))
 
 
@@ -156,6 +160,8 @@ def sign_and_verify(xml: str, *, now: datetime | None = None) -> str:
     cert_src = cap_config.CAP_SIGNING_CERT
     key_src = cap_config.CAP_SIGNING_KEY
     if not (cert_src and key_src):
+        # Explicit and safe: warnings are never blocked by a missing key (ADR-0089).
+        logger.warning("CAP signing is not configured; publishing unsigned")
         return xml
     try:
         return _checked_sign(xml, cert_src, now or datetime.now(UTC))

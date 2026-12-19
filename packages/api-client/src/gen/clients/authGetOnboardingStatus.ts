@@ -24,7 +24,7 @@ type AuthGetOnboardingStatusResponses = {
 
 /**
  * `GET /api/v1/auth/onboarding/{user_id}`
- * @description Superuser view of account activation and staff/CMS access blockers. Domain workflow readiness remains domain-owned.
+ * @description View of account activation and staff/CMS access blockers for a holder of `user.onboarding.read` (a superuser holds it). Domain workflow readiness remains domain-owned.
  * @summary Explain account and app readiness
  */
 export function authGetOnboardingStatus<ThrowOnError extends boolean = true>(

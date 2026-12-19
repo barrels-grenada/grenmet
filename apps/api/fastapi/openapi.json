@@ -2281,7 +2281,7 @@
           "users"
         ],
         "summary": "Update user by ID",
-        "description": "Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+        "description": "Update a user within active management scope. Scoped managers may correct names and titles; a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access within scope; deactivation, reactivation, email, password, username and is_superuser are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
         "operationId": "authUpdateUser",
         "security": [
           {
@@ -81726,7 +81726,7 @@
           "onboarding"
         ],
         "summary": "Create an account for activation",
-        "description": "Superuser creates an account without choosing or sharing its password. Does not grant app roles.",
+        "description": "Holder of `user.onboarding_accounts.create` (a superuser holds it) creates an account without choosing or sharing its password. Does not grant app roles.",
         "operationId": "authCreateOnboardingAccount",
         "requestBody": {
           "content": {
@@ -81760,7 +81760,7 @@
             }
           },
           "403": {
-            "description": "Superuser required",
+            "description": "`user.onboarding_accounts.create` required, or an MFA session for a non-superuser holder",
             "content": {
               "application/json": {
                 "schema": {
@@ -81803,7 +81803,7 @@
           "onboarding"
         ],
         "summary": "Explain account and app readiness",
-        "description": "Superuser view of account activation and staff/CMS access blockers. Domain workflow readiness remains domain-owned.",
+        "description": "View of account activation and staff/CMS access blockers for a holder of `user.onboarding.read` (a superuser holds it). Domain workflow readiness remains domain-owned.",
         "operationId": "authGetOnboardingStatus",
         "security": [
           {
@@ -81844,7 +81844,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Superuser required",
+            "description": "`user.onboarding.read` required, or an MFA session for a non-superuser holder",
             "content": {
               "application/json": {
                 "schema": {
@@ -81882,7 +81882,7 @@
           "onboarding"
         ],
         "summary": "Issue a one-use activation link",
-        "description": "Superuser confirms identity and delivers a 30-minute link directly. Replaces previous activation links. Never verifies email or grants roles.",
+        "description": "Superuser confirms identity and delivers a 30-minute link directly. Needs an enrolled authenticator, an MFA session and a fresh step-up (403 `step_up_required`; the console or GMS portal session). Not delegable: the link lets whoever holds it set the account's password. The link stops working if the issuer is no longer an active superuser. Replaces previous activation links. Never verifies email or grants roles.",
         "operationId": "authIssueActivation",
         "security": [
           {
@@ -81943,7 +81943,7 @@
             }
           },
           "403": {
-            "description": "Superuser required",
+            "description": "Superuser with an authenticator, MFA session and fresh step-up required (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -81989,7 +81989,7 @@
           "onboarding"
         ],
         "summary": "Revoke an activation link",
-        "description": "Superuser invalidates outstanding activation links for an account.",
+        "description": "Holder of `user.activation.revoke` (a superuser holds it) invalidates outstanding activation links for an account.",
         "operationId": "authRevokeActivation",
         "security": [
           {
@@ -82023,7 +82023,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Superuser required",
+            "description": "`user.activation.revoke` required, or an MFA session for a non-superuser holder",
             "content": {
               "application/json": {
                 "schema": {
@@ -82250,7 +82250,7 @@
           "onboarding"
         ],
         "summary": "Vouch for an account (roles and memberships only)",
-        "description": "Superuser with an enrolled authenticator vouches for an existing account whose email cannot be verified. Unlocks staff roles and owner/admin memberships (`require_verified_or_admin_activated`); does not set `email_verified_at` and does not clear the strict deposit and organiser-request gate. A reason is required and audited. Idempotent. Body also carries `expected_email`, which must match the account's address (409 otherwise) and is stored in the audit entry. Inactive and superuser accounts are refused (409).",
+        "description": "Superuser with an enrolled authenticator vouches for an existing account whose email cannot be verified. Unlocks staff roles and owner/admin memberships (`require_verified_or_admin_activated`); does not set `email_verified_at` and does not clear the strict deposit and organiser-request gate. A reason is required and audited. Idempotent. Body also carries `expected_email`, which must match the account's address (409 otherwise) and is stored in the audit entry. Inactive and superuser accounts are refused (409). Needs an MFA session and a fresh step-up (403 `step_up_required`; the console or GMS portal session). Not delegable.",
         "operationId": "authAdminActivateAccount",
         "security": [
           {
@@ -82301,7 +82301,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Superuser with an authenticator required (superuser_mfa_required)",
+            "description": "Superuser with an authenticator, MFA session and fresh step-up required (superuser_mfa_required, `step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -82349,7 +82349,7 @@
           "onboarding"
         ],
         "summary": "Send an existing account its verification email again",
-        "description": "Superuser with an enrolled authenticator re-sends the verification link. Reports `delivered: false` when mail is not configured or fails. A reason is required and audited.",
+        "description": "Holder of `user.verification.resend` (a superuser holds it; a superuser needs an enrolled authenticator and an MFA session) re-sends the verification link. Reports `delivered: false` when mail is not configured or fails. A reason is required and audited.",
         "operationId": "authAdminResendVerification",
         "security": [
           {
@@ -82400,7 +82400,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Superuser with an authenticator required (superuser_mfa_required)",
+            "description": "`user.verification.resend` required, an MFA session, or a superuser without an authenticator (superuser_mfa_required)",
             "content": {
               "application/json": {
                 "schema": {

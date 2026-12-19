@@ -182,6 +182,24 @@ async def require_step_up_on_console(
     await require_step_up(session, user, token, app_key=login_session.app_name)
 
 
+async def require_step_up_on_portal(
+    session: AsyncSession, user: User, token: str
+) -> None:
+    """Fresh step-up for a keyed account action (#3424), for any caller.
+
+    Like ``require_step_up_on_console`` without its superuser-only shortcut: the holder
+    of a global key is asked too. The session must be ``barrels-admin`` or the GMS
+    portal's ``gaa-admin``, and carry its own fresh stamp; otherwise 403
+    ``step_up_required``."""
+    login_session = await _login_session(session, token)
+    if login_session is None or login_session.app_name not in (
+        STEP_UP_APP_KEY,
+        GMS_PORTAL_APP_KEY,
+    ):
+        raise StepUpRequiredError()
+    await require_step_up(session, user, token, app_key=login_session.app_name)
+
+
 def is_console_role_name(name: str | None) -> bool:
     return name is not None and name.startswith(CONSOLE_ROLE_PREFIX)
 
@@ -321,6 +339,7 @@ __all__ = [
     "is_fresh",
     "require_step_up",
     "require_step_up_on_console",
+    "require_step_up_on_portal",
     "require_step_up_to_reactivate",
     "verify_step_up",
 ]

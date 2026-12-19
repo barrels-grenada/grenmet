@@ -26,14 +26,16 @@ barrelsgd/
 │   │   ├── cap/                # GMS public CAP alert hub and CAP desk
 │   │   ├── cms/                # GMS editorial content service (Payload CMS)
 │   │   ├── commit/             # Commit, the Barrels engineering blog (static)
-│   │   ├── docs/               # Hurricane preparedness plan site (static MDX)
+│   │   ├── docs/               # Public Barrels documentation (static MDX)
 │   │   ├── elections/          # Elections Grenada coverage and civic education (static)
 │   │   ├── events/             # Barrels Events: discovery, community and organiser console
 │   │   ├── gaa-admin/          # GMS/GAA staff portal
+│   │   ├── games/              # Barrels Games: small browser games (static)
 │   │   ├── gms/                # Public GMS weather website (design system reference app)
 │   │   ├── gmsdash/            # GMS Pro client service
 │   │   ├── hr/                 # Barrels HR (multi-organisation; scaffold)
 │   │   ├── mbia/               # Maurice Bishop International Airport public site
+│   │   ├── ops/                # Operations Center: one organisation's operations picture
 │   │   └── signal/             # Grenada Signal news and entertainment (MDX)
 │   └── pwa/                    # Installable phone apps on packages/pwa-kit
 │       ├── janitor/            # Janitor
@@ -137,10 +139,11 @@ From repo root, `pnpm dev:web:<app>` starts one web app and
 `gms`, `gmsdash`, `mbia`, `signal`; phone apps `janitor`, `printix`,
 `salesbus`, `shopkeeper`. Each app's rules and commands are in its
 `AGENTS.md` (for example [apps/web/gms/AGENTS.md](apps/web/gms/AGENTS.md)).
-`apps/web/hr` has no root script yet; run `pnpm --filter @barrelsgd/web-hr dev`.
+`games`, `hr` and `ops` have no root script yet; run
+`pnpm --filter @barrelsgd/web-<app> dev`.
 
 The [Barrels hub](apps/web/barrels/README.md) is a separate static site:
-`node apps/web/barrels/build.mjs`. It has no `pnpm dev:web:barrels` command.
+`node apps/web/barrels/build.mjs`. It has no dev server and no root dev script.
 Ports are listed in [docs/ports.md](docs/ports.md).
 
 ### Python workspace

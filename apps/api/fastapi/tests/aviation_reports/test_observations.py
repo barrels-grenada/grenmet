@@ -13,7 +13,7 @@ from sqlalchemy.pool import NullPool
 from src import alert_sources
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
-from src.aviation_reports import observation_service
+from src.aviation_reports import dependencies, observation_service
 from src.main import app
 from tests.wxproducts.test_migrations import migrate
 
@@ -161,3 +161,25 @@ async def test_observations_reject_a_station_with_a_null_character(
     finally:
         app.dependency_overrides.pop(get_browser_or_token_user, None)
     assert response.status_code == 422
+
+
+async def test_observations_route_refuses_an_account_with_no_product_kind(
+    async_client: httpx.AsyncClient,
+    weather_sessions: async_sessionmaker[AsyncSession],
+    actor: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A non-superuser the desk gives no kind to is refused with 403."""
+    assert weather_sessions is not None
+
+    async def no_kinds(*_args: object, **_kwargs: object) -> frozenset[str]:
+        return frozenset()
+
+    monkeypatch.setattr(dependencies.product_access, "allowed_kinds", no_kinds)
+    actor.is_superuser = False
+    app.dependency_overrides[get_browser_or_token_user] = lambda: actor
+    try:
+        response = await async_client.get(URL, params={"kind": "SYNOP"})
+    finally:
+        app.dependency_overrides.pop(get_browser_or_token_user, None)
+    assert response.status_code == 403

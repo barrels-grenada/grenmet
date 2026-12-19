@@ -19,7 +19,7 @@ from tests.naive_time import naive_utc
 pytestmark = pytest.mark.asyncio
 
 
-async def test_wxproducts_is_the_registered_source() -> None:
+async def test_aviation_reports_is_the_registered_source() -> None:
     run_registrations()
     assert aerodrome_reports._source is source.nearest_report
 

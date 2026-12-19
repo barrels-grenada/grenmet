@@ -69,8 +69,9 @@ async def weather_session() -> AsyncGenerator[AsyncSession]:
     """FastAPI dependency: the weather session, or 503 when there is none."""
     if _session is None:
         raise WeatherUnavailable
-    async for session in _session():
-        yield session
+    async with aclosing(_session()) as sessions:
+        async for session in sessions:
+            yield session
 
 
 @asynccontextmanager

@@ -6,9 +6,14 @@ manifest (``registrations``): HR registers the GAA pay items and the default
 approval workflows of a department (``src/hr/baseline_setup.py``). With HR
 left out, baseline still seeds the organisation and its departments, and the
 catalogue lists no HR workflows.
+
+Add Staff also asks here which roles are bounded by their assignment scope
+beyond their permission keys (#4255): HR names workflow approval roles and
+notifications names audience roles (``register_scope_bound_roles``).
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+import uuid
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,7 +52,14 @@ class DepartmentWorkflows:
     seed: Callable[[Session, str, Mapping[str, Role]], None]
 
 
+# Given the roles being granted, the ids of those whose assignment scope bounds
+# something besides their keys, so Add Staff must not widen them to ALL (#4255).
+ScopeBoundRoles = Callable[
+    [AsyncSession, Sequence[Role]], Awaitable[Iterable[uuid.UUID]]
+]
+
 _ORGANISATION_SEEDS: dict[str, OrganisationSeed] = {}
+_SCOPE_BOUND_ROLES: dict[str, ScopeBoundRoles] = {}
 _department_workflows: list[DepartmentWorkflows] = []
 
 
@@ -72,3 +84,21 @@ def set_department_workflows(workflows: DepartmentWorkflows) -> None:
 
 def department_workflows() -> DepartmentWorkflows | None:
     return _department_workflows[0] if _department_workflows else None
+
+
+def register_scope_bound_roles(name: str, finder: ScopeBoundRoles) -> None:
+    """Add a module's scope-bounded roles; the same finder again is a no-op."""
+    existing = _SCOPE_BOUND_ROLES.get(name)
+    if existing is not None and existing is not finder:
+        raise ValueError(f"scope-bound roles {name!r} are already registered")
+    _SCOPE_BOUND_ROLES[name] = finder
+
+
+async def scope_bound_role_ids(
+    session: AsyncSession, roles: Sequence[Role]
+) -> frozenset[uuid.UUID]:
+    """The ids among ``roles`` that any registered module bounds by scope."""
+    blocked: set[uuid.UUID] = set()
+    for finder in _SCOPE_BOUND_ROLES.values():
+        blocked.update(await finder(session, roles))
+    return frozenset(blocked)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DESK_NAV_ITEMS, deskNavItems } from "./nav";
+import { DESK_NAV_ITEMS, deskNavGroups, deskNavItems } from "./nav";
 import type { DeskPermissions } from "./permissions";
 
 const NONE: DeskPermissions = {
@@ -134,5 +134,25 @@ describe("desk menu", () => {
   it("keeps the board first and the public site last", () => {
     expect(DESK_NAV_ITEMS[0]?.href).toBe("/desk");
     expect(DESK_NAV_ITEMS.at(-1)?.href).toBe("/");
+  });
+
+  it("groups every visible item once, and drops empty groups", () => {
+    const groups = deskNavGroups(ALL);
+    const hrefs = groups.flatMap((group) => group.items.map((i) => i.href));
+    expect([...hrefs].sort()).toEqual(
+      DESK_NAV_ITEMS.map((item) => item.href).sort()
+    );
+    const limited = deskNavGroups(NONE);
+    expect(limited.map((group) => group.id)).toEqual([
+      "warnings",
+      "library",
+      "public",
+    ]);
+  });
+
+  it("matches the board and the public hub on their own path only", () => {
+    const items = deskNavGroups(ALL).flatMap((group) => group.items);
+    const exact = items.filter((item) => item.exact).map((item) => item.href);
+    expect(exact.sort()).toEqual(["/", "/desk"]);
   });
 });

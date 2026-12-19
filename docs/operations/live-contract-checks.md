@@ -119,7 +119,7 @@ to release tags and waits for a reviewer. Setup:
 
 Each account is a dedicated test account used for nothing else. Create it like
 any other account, give it only the roles its name says, and keep two-factor
-authentication off (the checker cannot answer a code). Its sign-ins show in the
+authentication off (the checker cannot answer a code). Sign the account in once at the account site and agree to the current Terms and Privacy Notice; after a new version is published do it again, because the app sign-in (\`/auth/apps/{app}/login\`) refuses an account that has not agreed with a 403 \`terms_acceptance_required\` (#4047). Its sign-ins show in the
 account's session list as client type `contract-check` with the user agent
 `Barrels-Contract-Check/1`, and each run signs out again. The checker never
 opens a web page, so the account produces no web analytics (GA4, PostHog); the

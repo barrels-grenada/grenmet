@@ -49,6 +49,7 @@ from src.auth.constants import (
 )
 from src.auth.models import Role, User
 from src.auth.models import Session as LoginSession
+from src.auth.privileged_mfa import require_mfa_session, require_privileged_mfa
 from src.auth.utils import decode_access_token
 from src.config import Settings, get_settings
 from src.database import async_session_factory
@@ -225,7 +226,6 @@ async def get_current_user(session: SessionDep, token: TokenDep) -> User:
     await require_live_token_session(session, token)
     await require_fresh_account_session(session, token)
     user = await get_authenticated_user(session, user_id)
-    from src.auth.privileged_mfa import require_privileged_mfa
 
     await require_privileged_mfa(session, user, token=token)
     # ADR-0037: the opaque database ID only, never name or email.
@@ -271,7 +271,6 @@ async def get_own_account_user(session: SessionDep, token: TokenDep) -> User:
         allow_unapproved=app is not None,
         session_app=app,
     )
-    from src.auth.privileged_mfa import require_privileged_mfa
 
     if app is None:
         await require_privileged_mfa(session, user, token=token)
@@ -338,6 +337,24 @@ async def get_confirm_identity_user(session: SessionDep, token: TokenDep) -> Use
     Same eligibility check; the allow-list is ``CONFIRM_IDENTITY_APPS``.
     """
     return await _own_account_any_user(session, token, CONFIRM_IDENTITY_APPS)
+
+
+#: Apps whose own sessions may open and sync a Scan job (ADR-0076 amendment 2,
+#: access tier 1): the Scan PWA signs in as ``ticketing``. Used by the Scan routes
+#: only; never widen ``OWN_ACCOUNT_APPS`` for this.
+SCAN_APPS = ("account", "ticketing")
+
+
+async def get_scan_user(session: SessionDep, token: TokenDep) -> User:
+    """``get_own_account_any_user`` for the Scan routes: also accepts ``ticketing``."""
+    user = await _own_account_any_user(session, token, SCAN_APPS)
+    app = _token_app_claim(token)
+    if app == "ticketing":
+        # As the ticketing routes do (``require_ticketing_app_user``): the app is
+        # privileged for everyone, so every request, ordinary door staff included,
+        # needs an enrolled authenticator and a session that passed it.
+        await require_mfa_session(session, user, token=token, app_key=app)
+    return user
 
 
 def token_app_claim(token: str) -> str | None:
@@ -420,6 +437,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 AccountUser = Annotated[User, Depends(get_account_user)]
 OwnAccountUser = Annotated[User, Depends(get_own_account_user)]
 OwnAccountAnyUser = Annotated[User, Depends(get_own_account_any_user)]
+ScanUser = Annotated[User, Depends(get_scan_user)]
 ConfirmIdentityUser = Annotated[User, Depends(get_confirm_identity_user)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
@@ -454,6 +472,15 @@ async def remember_own_account_any_limit(
 
 
 RateLimitedOwnAccountAnyUser = Annotated[User, Depends(remember_own_account_any_limit)]
+
+
+async def remember_scan_limit(request: Request, current_user: ScanUser) -> User:
+    """``ScanUser`` that also keys the route's rate limit on the account."""
+    remember_account(request, current_user.id)
+    return current_user
+
+
+RateLimitedScanUser = Annotated[User, Depends(remember_scan_limit)]
 
 
 async def remember_confirm_identity_limit(

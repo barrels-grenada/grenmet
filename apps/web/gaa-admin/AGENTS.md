@@ -13,7 +13,7 @@ This file holds the invariants. How each feature works is in [`docs/web/gaa-admi
 ## Invariants
 
 - **One auth gate:** `(admin)/layout.tsx` gates every module; no per-page auth code. Sign-in is single sign-on through auth.barrels.gd (ADR-0017).
-- **The API proxy** (`src/app/api/[...path]/route.ts`, `src/proxy.ts`) accepts only plain path segments, forwards only the allow-listed request headers plus the bearer token, and refuses writes (not GET, HEAD, OPTIONS) whose `Origin` is not this host (403). `x-barrels-organisation` goes only to `/api/v1/aviationmet/`.
+- **The API proxy** (`src/app/api/[...path]/route.ts`, `src/proxy.ts`) accepts only plain path segments, forwards only the allow-listed request headers plus the bearer token, and refuses writes (not GET, HEAD, OPTIONS) without an `Origin` equal to this host (403). `x-barrels-organisation` goes only to `/api/v1/aviationmet/`.
 - **No ORM, no database:** FastAPI owns every module's schema and migrations (Alembic), and the domain databases stay separate, never merged. Never add Drizzle or a weather writer or migration (authored products and wxproducts belong to FastAPI). Types, clients and hooks come from `@barrelsgd/api-client`.
 - **No direct `process.env`:** use `src/env.ts` (`@t3-oss/env-nextjs`). Primitives come from `@barrelsgd/ui`, imported per file as `@barrelsgd/ui/components/ui/<name>`; there is no app-local `src/components/ui/`.
 - **React Query** is for client-side server state only, through `QueryProvider`; never create a second query client. Server Components fetch what they can.
@@ -48,6 +48,7 @@ This file holds the invariants. How each feature works is in [`docs/web/gaa-admi
 turbo run test --filter=@barrelsgd/web-gaa-admin   # from the repo root
 pnpm vitest run                                    # from apps/web/gaa-admin
 pnpm vitest run src/path/to/test.test.ts           # single file
+pnpm test:coverage
 pnpm --filter @barrelsgd/web-gaa-admin exec vitest run --project node
 pnpm --filter @barrelsgd/web-gaa-admin exec vitest run --project dom
 ```

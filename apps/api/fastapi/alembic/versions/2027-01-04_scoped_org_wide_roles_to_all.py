@@ -16,7 +16,7 @@ a no-op: the previous scope is in the audit row and a narrower scope would only
 remove access.
 
 Revision ID: scopedorgwide20270104
-Revises: aviationmetsettings20261225
+Revises: timesheetapprovegrant20270104
 """
 
 from datetime import datetime
@@ -27,7 +27,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "scopedorgwide20270104"
-down_revision = "aviationmetsettings20261225"
+down_revision = "timesheetapprovegrant20270104"
 branch_labels = None
 depends_on = None
 

@@ -29,7 +29,8 @@ details in the sample data.
 - Routes: `/` game list, `/bingo` projector (full screen, no header),
   `/bingo/control` operator desk (noindex).
 - Staging journey: `tests/staging/games-bingo.spec.ts`.
-- Tests: `pnpm --filter @barrelsgd/web-games test`; dev: `pnpm dev:web:games`
-  (host only; needs the root script, see the PR). Cloudflare Pages build
+- Tests: `pnpm --filter @barrelsgd/web-games test`; dev:
+  `pnpm --filter @barrelsgd/web-games dev` (host only; there is no root
+  `dev:web:games` script yet). Cloudflare Pages build
   command `pnpm --filter @barrelsgd/web-games build`, output
   `apps/web/games/out`, Node 24.

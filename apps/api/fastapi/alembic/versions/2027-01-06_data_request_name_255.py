@@ -15,6 +15,12 @@ revision = "datareqname20270106"
 down_revision = "memberreadgrants20270106"
 branch_labels = None
 depends_on = None
+# Widening varchar(120) to 255 keeps every row and old code keeps working,
+# but the safety check treats any type change as a contract step.
+CONTRACT = {
+    "expand_revision": "aviationmetsettings20261225",
+    "contract_after": "2027-01-05",
+}
 
 
 def upgrade() -> None:

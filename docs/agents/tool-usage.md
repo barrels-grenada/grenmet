@@ -117,15 +117,23 @@ forking. Runtime hook trust and client permissions remain separate checks.
 
 Several agents share one WSL machine with limited memory, and parallel test runs or
 builds have restarted it before. The rule is the `heavy` wrapper's `HEAVY_SLOTS` limit,
-machine-wide. Two small scripts in `~/.local/bin` (outside the repository, set
-up per machine) guard against that:
+machine-wide. Two small scripts in `~/.local/bin` guard against that. The source
+of `heavy` is `scripts/agents/heavy` in the repository (#2411); install it on each
+machine with `scripts/agents/install-heavy.sh`, and check for drift with
+`scripts/agents/install-heavy.sh --check`. `memwatch` is set up per machine:
 
 - `heavy <command>` runs the command only when the slot is free and memory is
   available, otherwise it waits. Tests, builds, installs, type-checks, commits
   and pushes go through it: `~/.local/bin/heavy pnpm verify:changed`. Heavy
   commands run up to the `HEAVY_SLOTS` limit the wrapper sets, and it waits while available
   memory is below `HEAVY_MIN_MB` (default 3000). Locks live in `HEAVY_LOCK_DIR`
-  (default `/tmp/heavy-slots`).
+  (default `/tmp/heavy-slots`). Waiters are served first come, first served: each
+  takes a numbered ticket in `queue/` and only the lowest live ticket tries the
+  slots; tickets of dead processes are skipped. Waiting notes say how many are
+  ahead and who holds each slot, and add a warning once a holder passes 10
+  minutes (`HEAVY_LONG_SECONDS`). Keep one invocation to one job: do not bundle
+  several suites and a build, because they hold the slot for everyone. The
+  limit stays `HEAVY_MAX_SECONDS` (3600). Tests: `node --test scripts/agents/heavy.test.mjs`.
 - `memwatch` is an emergency brake that runs in the background. When available memory
   falls under about 1200 MB it pauses the largest test or build process (vitest,
   pytest, next build, tsc, biome, turbo) for 20 seconds and logs it to

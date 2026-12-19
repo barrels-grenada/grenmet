@@ -10,7 +10,7 @@ Common parts (processing place, other companies, never collected, how to ask): [
 
 | Data | Why | Kept |
 | --- | --- | --- |
-| Member profile: handle, display name, headline, bio, parish, interests, intents, visibility (`member_profiles`) | To show who you are to members, as you choose | While the account exists |
+| Member profile: handle, display name, headline, bio, parish, interests, intents, visibility (`member_profiles`) | To show who you are to members, as you choose | Not removed when the account is deleted today: the profile is keyed by a plain account id and Events has no account-deletion step, so handle, display name, headline, bio, parish and interests stay and can still be found by handle |
 | RSVPs, saved listings, follows, connections, blocks, reports (`rsvps`, `saved_listings`, `follows`, `connections`, `blocks`, `reports`) | To run the member features and moderation | Not yet set |
 | Messages and thread membership (`messages`, `thread_participants`) | Messages you send to members and groups | Not yet set |
 | Orders and tickets: buyer name, phone, email through the contact, amounts, payment ids, ticket code (`orders`, `tickets`) | To sell, deliver and refund tickets | Event records: 2 years is the owner decision of 29 Nov 2026, not yet enforced by any purge. Financial records follow the law |
@@ -20,8 +20,8 @@ Common parts (processing place, other companies, never collected, how to ask): [
 
 **Who can see it.** Your profile is visible as its `visibility` setting says. An organiser's team sees that organiser's orders and attendees with keys such as `events.tickets.sell`, `events.ops.door`, `events.ops.refunds` and `events.settlement.view`; moderators with `events.moderate` see reports; door staff scan with `events.door.scan`. Messages are visible only to the people in the thread and to moderators acting on a report. Another organiser never sees them.
 
-**Other companies.** Resend (email), Stripe (card payments, test mode only for Events today), PostHog cookieless funnel counts on ticket claim, Web Push for alerts you turn on, plus the README list.
+**Other companies.** Resend (email), Stripe (card payments, test mode only for Events today), PostHog cookieless funnel counts on event views, checkout and ticket claim (sent without asking, see the README), plus the README list.
 
-**Asking for deletion.** **Delete my account** anonymises your account and removes your profile photo. Orders and tickets stay as the organiser's and the financial record, with the buyer link hidden on organiser reads after erasure (#2235). Events tables that hold a plain `user_id` (messages, RSVPs, follows) are not scrubbed by account deletion today: [security.md](../security.md) lists this as pending. Ask support@barrels.gd for removal of those rows.
+**Asking for deletion.** **Delete my account** anonymises your account and removes your profile photo. Orders and tickets stay as the organiser's and the financial record, with the buyer link hidden on organiser reads after erasure (#2235). Events tables that hold a plain `user_id` are not scrubbed by account deletion today: member profiles, saved listings, connections, thread and group membership, messages, RSVPs and follows ([security.md](../security.md) lists the Events social tables as not scrubbed). Ask support@barrels.gd for removal of those rows.
 
 **Not yet set:** retention for RSVPs, social data, messages and scan records; and the audit period (7 years in the owner decision, 10 years minimum in data-architecture.md).

@@ -28,10 +28,11 @@ Order set by the owner on 29 Nov 2026: Bookings first, then Events, then HR.
 | Better Stack | Uptime checks | None by design |
 | Resend | Recipient address and text of each email we send | Yes, to deliver the email |
 | Stripe, WiPay | Payment details typed on their pages and payment status; we keep ids, amounts and dates, never card numbers | Yes, only where a product takes payment |
-| PostHog, Google Analytics | Page and funnel counts, only after consent on public sites; no autocapture, no recording, GeoIP off | No profile of a person |
+| PostHog | Without asking: cookieless funnel events from the Bookings flow, the Events ticket claim and checkout, and account sign-in (`packages/ui/src/lib/funnel-analytics.ts`). Only allow-listed ids and event names, a random id kept in memory for one page load, no cookie or storage, GeoIP off; Do Not Track and Global Privacy Control switch it off. After consent only: the PostHog provider on public sites | No profile of a person |
+| Google Analytics | Page views on public sites (Barrels, GMS), only after consent | No |
 | Cloudflare | Visitor network address and request details for every proxied request; spam check on forms | Yes, as host and proxy |
 
-**Never collected** (from the code): card numbers; biometric data (the HR terminal import stores only a device user id and a punch time); NIS numbers and bank account numbers (HR payroll); the person's country (always Grenada); a date of birth the person did not choose to give (optional, never asked at sign-up).
+**Never collected** (from the code): card numbers; biometric data (the HR terminal import stores only a device user id and a punch time); NIS numbers and bank account numbers (HR payroll); the person's country (always Grenada); a date of birth the person did not choose to give (optional, never asked at sign-up; staff holding `user.date_of_birth.override` can add one, audited, with a reason).
 
 **How to ask for a copy, a correction or deletion.**
 - Delete: a person signs in to the Account app and uses **Delete my account** (`apps/web/account/src/app/delete-account/page.tsx`, API `DELETE /auth/users/me`). It needs a sign-in from the last 10 minutes. Deletion anonymises the account (name, email, phone, address, photo, sessions, roles are removed), as described in [security.md](../security.md) "Account deletion (anonymisation)". What each product keeps is in its statement.

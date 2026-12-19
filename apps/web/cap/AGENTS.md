@@ -46,7 +46,7 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
 - **Hazard profiles (`/desk/profiles`).** Parity with GMS Admin's editor for
   one slice: save a new draft version (`POST /cap/hazard-profiles/{key}/versions`,
   gated by `cap.library.manage`, `versionDraftCheck` in `lib/desk/profiles.ts`),
-  approve a draft (`cap.library.manage` + `cap.alert.approve`, a different
+  approve a draft (`cap.library.approve`, a different
   reviewer), and start a warning draft from an approved version
   (`POST /cap/hazard-profiles/{id}/draft`, gated by `cap.alert.create`,
   `alertStartCheck`). Editing never changes a saved version: "Edit draft" and

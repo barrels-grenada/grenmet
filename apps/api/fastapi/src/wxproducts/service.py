@@ -11,11 +11,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import outlook_hooks
 from src.auth import placeholders
 from src.auth.models import User
 from src.database import async_session_factory
+from src.product_values import local_time
 
-from . import guidance, transitions, tropical_systems, validation
+from . import guidance, transitions, validation
 from .exceptions import ProductValidationError, RevisionConflict
 from .models import (
     AuthoredProduct,
@@ -39,7 +41,7 @@ from .schemas import (
     stored_record,
     values_as_dict,
 )
-from .validation import ISSUE_HOURS, local_time
+from .validation import ISSUE_HOURS
 
 logger = logging.getLogger(__name__)
 
@@ -624,7 +626,7 @@ async def write_product(
         )
         await session.flush()
         # Derived tracked-system entries commit with the revision they index.
-        await tropical_systems.record_revision(
+        await outlook_hooks.record_revision(
             session,
             kind=body.kind,
             product_id=body.id,

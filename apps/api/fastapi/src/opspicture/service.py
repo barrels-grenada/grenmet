@@ -23,7 +23,10 @@ SECTIONS: dict[str, str] = {
 #: Section key to the other module's read key the caller must also hold. A section
 #: that shows another module's free text (an ops log entry) is not an exception
 #: to that module's own permission: without the key it is returned empty and off.
-READ_KEYS: dict[str, str] = {"opslog": "opslog.entries.read"}
+READ_KEYS: dict[str, str] = {
+    "opslog": "opslog.entries.read",
+    "incidents": "incidents.incidents.read",
+}
 
 
 async def _readable(
@@ -76,6 +79,9 @@ async def read_picture(
                 severity=row.severity,
                 occurred_at=row.occurred_at,
                 valid_until=row.valid_until,
+                location=row.location,
+                checks_done=row.checks_done,
+                checks_total=row.checks_total,
             )
         )
     return OpsPicture(

@@ -36,13 +36,11 @@ async def test_write_routes_stamp_the_actor_and_refuse_a_forged_one(
     me_id = me.json()["id"]
     product = current_input(action="draft").model_dump(mode="json")
     draft = payload().model_dump(mode="json")
-    system = {"name": "Invest 94L", "feature_type": "disturbance", "season": 2026}
 
     # A forged actor is refused on every write body.
     for path, body in (
         ("/products", product),
         ("/aviation/drafts", draft),
-        ("/tropical-systems", system),
     ):
         forged = await async_client.post(
             BASE + path, headers=headers, json={**body, "actor_id": "forged"}
@@ -63,17 +61,6 @@ async def test_write_routes_stamp_the_actor_and_refuse_a_forged_one(
     # so the check below reads it from the draft row.
     saved = await async_client.post(BASE + "/products", headers=headers, json=product)
     assert saved.status_code == 200, saved.text
-    created = await async_client.post(
-        BASE + "/tropical-systems", headers=headers, json=system
-    )
-    assert created.status_code == 201, created.text
-    patched = await async_client.patch(
-        f"{BASE}/tropical-systems/{created.json()['id']}",
-        headers=headers,
-        json={"name": "Tropical Storm Kirk"},
-    )
-    assert patched.status_code == 200, patched.text
-
     async with weather_sessions() as session:
         product_rows = (
             await session.execute(
@@ -85,14 +72,8 @@ async def test_write_routes_stamp_the_actor_and_refuse_a_forged_one(
                 text("SELECT actor_id, actor_name FROM aviation_draft_revisions")
             )
         ).all()
-        change_rows = (
-            await session.execute(
-                text("SELECT actor_id, actor_name FROM tropical_system_changes")
-            )
-        ).all()
     assert [tuple(row) for row in product_rows] == [(me_id, None)]
     assert [tuple(row) for row in aviation_rows] == [(str(actor.id), None)]
-    assert [tuple(row) for row in change_rows] == [(me_id, None)] * 2
     async with weather_sessions() as session:
         drafts = (
             await session.execute(

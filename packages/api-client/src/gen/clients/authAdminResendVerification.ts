@@ -26,7 +26,7 @@ type AuthAdminResendVerificationResponses = {
 
 /**
  * `POST /api/v1/auth/onboarding/{user_id}/resend-verification`
- * @description Superuser with an enrolled authenticator re-sends the verification link. Reports `delivered: false` when mail is not configured or fails. A reason is required and audited.
+ * @description Holder of `user.verification.resend` (a superuser holds it; a superuser needs an enrolled authenticator and an MFA session) re-sends the verification link. Reports `delivered: false` when mail is not configured or fails. A reason is required and audited.
  * @summary Send an existing account its verification email again
  */
 export function authAdminResendVerification<

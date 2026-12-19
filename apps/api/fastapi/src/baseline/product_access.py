@@ -8,8 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.service import stage_setup_entry
-from src.auth.access import require_admin
 from src.auth.models import User
+from src.auth.policy import require_permission
 from src.baseline.models import ProductAccessPolicy
 from src.baseline.schemas import ProductAccessInput, ProductAccessPublic
 from src.exceptions import AppException
@@ -113,7 +113,7 @@ async def users_who_may_author(
 async def save_policy(
     session: AsyncSession, actor: User, kind: str, body: ProductAccessInput
 ) -> ProductAccessPublic:
-    require_admin(actor)
+    require_permission(current_user=actor, permission_key="wxproducts.access.manage")
     if kind not in PRODUCT_KINDS:
         raise ProductPolicyError("Unknown authored product kind")
     grade_ids = sorted(set(body.grade_ids))

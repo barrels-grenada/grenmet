@@ -156,8 +156,12 @@ async def require_step_up_on_console(
     token: str,
     *,
     console_only: bool = False,
+    include_holders: bool = False,
 ) -> None:
     """Step-up for a superuser's role and access writes.
+
+    ``include_holders=True`` asks a non-superuser key holder for the same step-up
+    (console or GMS portal session) instead of skipping them (#3424).
 
     A delegated non-superuser manager (``user.manage`` or a key split from it) is never asked: those routes
     keep their permission checks (ADR-0070 section 6). A superuser must hold a fresh
@@ -167,13 +171,31 @@ async def require_step_up_on_console(
     up and gets 403 ``step_up_required``. ``console_only=True`` accepts the console
     session alone (writes that touch console access, see
     ``require_step_up_for_console_roles``)."""
-    if not user.is_superuser:
+    if not user.is_superuser and not include_holders:
         return
     login_session = await _login_session(session, token)
     allowed = (
         (STEP_UP_APP_KEY,) if console_only else (STEP_UP_APP_KEY, GMS_PORTAL_APP_KEY)
     )
     if login_session is None or login_session.app_name not in allowed:
+        raise StepUpRequiredError()
+    await require_step_up(session, user, token, app_key=login_session.app_name)
+
+
+async def require_step_up_on_portal(
+    session: AsyncSession, user: User, token: str
+) -> None:
+    """Fresh step-up for a keyed account action (#3424), for any caller.
+
+    Like ``require_step_up_on_console`` without its superuser-only shortcut: the holder
+    of a global key is asked too. The session must be ``barrels-admin`` or the GMS
+    portal's ``gaa-admin``, and carry its own fresh stamp; otherwise 403
+    ``step_up_required``."""
+    login_session = await _login_session(session, token)
+    if login_session is None or login_session.app_name not in (
+        STEP_UP_APP_KEY,
+        GMS_PORTAL_APP_KEY,
+    ):
         raise StepUpRequiredError()
     await require_step_up(session, user, token, app_key=login_session.app_name)
 
@@ -317,6 +339,7 @@ __all__ = [
     "is_fresh",
     "require_step_up",
     "require_step_up_on_console",
+    "require_step_up_on_portal",
     "require_step_up_to_reactivate",
     "verify_step_up",
 ]

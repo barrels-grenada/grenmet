@@ -1,0 +1,75 @@
+"""Decoding a METAR for GMS Pro: wind, visibility, ceiling and flight category."""
+
+import pytest
+
+from src.eregister.metar_decode import decode, flight_category
+
+SM = 1609.344
+
+
+@pytest.mark.parametrize(
+    ("visibility_m", "ceiling_ft", "expected"),
+    [
+        # Ceiling boundaries (visibility clear): <500 LIFR, 500-<1000 IFR,
+        # 1000-3000 MVFR, >3000 VFR.
+        (9999, 499, "LIFR"),
+        (9999, 500, "IFR"),
+        (9999, 999, "IFR"),
+        (9999, 1000, "MVFR"),
+        (9999, 3000, "MVFR"),
+        (9999, 3001, "VFR"),
+        (9999, None, "VFR"),
+        # Visibility boundaries (no ceiling): <1 SM LIFR, 1-<3 IFR, 3-5 MVFR, >5 VFR.
+        (1600, None, "LIFR"),  # 0.994 SM
+        (1610, None, "IFR"),  # just over 1 SM
+        (4800, None, "IFR"),  # 2.98 SM
+        (4830, None, "MVFR"),  # just over 3 SM
+        (8046, None, "MVFR"),  # 5 SM
+        (8050, None, "VFR"),  # just over 5 SM
+        # The worse of the two decides.
+        (800, 5000, "LIFR"),
+        (9999, 400, "LIFR"),
+        (3000, 3500, "IFR"),
+        (6000, 2500, "MVFR"),
+        # No visibility: no category.
+        (None, 200, None),
+        (None, None, None),
+    ],
+)
+def test_flight_category_boundaries(visibility_m, ceiling_ft, expected) -> None:
+    assert flight_category(visibility_m=visibility_m, ceiling_ft=ceiling_ft) == expected
+
+
+def test_decodes_the_main_body() -> None:
+    result = decode("METAR TGPY 191200Z 07012G22KT 9999 FEW020 BKN025 31/24 Q1014=")
+    assert (result.wind_direction_deg, result.wind_speed_kt, result.wind_gust_kt) == (
+        70,
+        12,
+        22,
+    )
+    assert result.visibility_m == 9999
+    assert result.ceiling_ft == 2500  # FEW is not a ceiling
+    assert result.flight_category == "MVFR"
+
+
+def test_cavok_is_clear_and_variable_wind_has_no_direction() -> None:
+    result = decode("METAR TGPY 191200Z VRB02KT CAVOK 30/24 Q1013")
+    assert result.wind_variable
+    assert result.wind_direction_deg is None
+    assert (result.visibility_m, result.ceiling_ft) == (9999, None)
+    assert result.flight_category == "VFR"
+
+
+def test_vertical_visibility_is_the_ceiling_and_trends_are_ignored() -> None:
+    result = decode(
+        "METAR TGPY 191200Z 00000KT 0800 FG VV002 24/24 Q1010 BECMG 9999 NSC"
+    )
+    assert result.wind_speed_kt == 0
+    assert (result.visibility_m, result.ceiling_ft) == (800, 200)
+    assert result.flight_category == "LIFR"
+
+
+def test_overcast_below_a_few_layers_takes_the_lowest_ceiling_layer() -> None:
+    result = decode("METAR TGPY 191200Z 09005KT 9999 SCT008 OVC012 27/24 Q1012")
+    assert result.ceiling_ft == 1200
+    assert result.flight_category == "MVFR"

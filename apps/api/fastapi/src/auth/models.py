@@ -249,7 +249,7 @@ class Role(Base):
         back_populates="roles", secondary="user_role", lazy="raise"
     )
     permissions: Mapped[list[Permission]] = relationship(
-        back_populates="roles", secondary="role_permission", lazy="raise"
+        back_populates="roles", secondary="role_permission", lazy="selectin"
     )
 
 
@@ -275,7 +275,7 @@ class Permission(Base):
     updated_at: Mapped[datetime] = mapped_column(default=utc_now)
 
     roles: Mapped[list[Role]] = relationship(
-        back_populates="permissions", secondary="role_permission", lazy="selectin"
+        back_populates="permissions", secondary="role_permission", lazy="raise"
     )
 
 

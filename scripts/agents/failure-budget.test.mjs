@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, statSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -10,6 +10,7 @@ import {
   failureText,
   handle,
   isCheckCommand,
+  privateDir,
 } from "./failure-budget.mjs";
 
 const PYTEST_FAIL = `
@@ -122,4 +123,14 @@ test("sessions and non-check commands are kept apart", () => {
   assert.equal(handle(failure(command, PYTEST_FAIL, "b"), dir), null);
   handle(failure("git push", "rejected"), dir);
   assert.equal(handle(failure("git push", "rejected"), dir), null);
+});
+
+test("state is private to the user and a symlinked folder is refused", () => {
+  const base = freshDir();
+  const dir = join(base, "state");
+  handle(failure("uv run pytest tests/x.py", PYTEST_FAIL), dir);
+  assert.equal(statSync(dir).mode % 0o1000, 0o700);
+  const link = join(base, "link");
+  symlinkSync(dir, link);
+  assert.throws(() => privateDir(link));
 });

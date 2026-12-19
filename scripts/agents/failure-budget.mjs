@@ -5,15 +5,23 @@
 // looping on a failing test.
 //
 // Runs after a shell command in Claude Code (PostToolUseFailure and PostToolUse)
-// and Codex (PostToolUse). It reads only the hook input and its own state file,
+// and Codex (PostToolUse). It reads only the hook input and its own state file
+// (~/.cache/grenmet-failure-budget, private to the user),
 // never runs a check itself, and never fails the tool flow: any error exits 0.
 // When the budget is spent it exits 2 with the reason on stderr, which both
 // clients show to the agent. The owner registers it in .claude/settings.json
 // and .codex/config.toml (enforcement files).
 
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
 export const BUDGET = 2;
@@ -100,12 +108,40 @@ function readState(path) {
   }
 }
 
+export const DEFAULT_STATE_DIR = join(
+  homedir(),
+  ".cache",
+  "grenmet-failure-budget"
+);
+
+/**
+ * A private state folder: created 0700, must be a real directory owned by
+ * this user (not a symlink), so another local user cannot plant or read state.
+ */
+export function privateDir(dir) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const stat = lstatSync(dir);
+  const uid = typeof process.getuid === "function" ? process.getuid() : null;
+  if (!stat.isDirectory() || (uid !== null && stat.uid !== uid)) {
+    throw new Error(`${dir} is not a private directory of this user`);
+  }
+  if (stat.mode % 0o100 !== 0) chmodSync(dir, 0o700);
+  return dir;
+}
+
+/** Writes the state through a new temp file and a rename (no symlink follow). */
+function writeState(path, state) {
+  const temp = `${path}.${process.pid}.${Date.now()}.tmp`;
+  writeFileSync(temp, JSON.stringify(state), { mode: 0o600, flag: "wx" });
+  renameSync(temp, path);
+}
+
 /** Records one result; returns the message to show the agent, or null. */
-export function handle(input, dir = join(tmpdir(), "grenmet-failure-budget")) {
+export function handle(input, dir = DEFAULT_STATE_DIR) {
   const command = input?.tool_input?.command;
   if (!isCheckCommand(command)) return null;
   const key = commandKey(command);
-  const path = stateFile(dir, input.session_id);
+  const path = stateFile(privateDir(dir), input.session_id);
   const state = readState(path);
   const text = failureText(input);
   let message = null;
@@ -118,8 +154,7 @@ export function handle(input, dir = join(tmpdir(), "grenmet-failure-budget")) {
     state[key] = { signature, count };
     if (count >= BUDGET) message = budgetMessage(key);
   }
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(path, JSON.stringify(state));
+  writeState(path, state);
   return message;
 }
 

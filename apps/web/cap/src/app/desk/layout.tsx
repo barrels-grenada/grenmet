@@ -3,7 +3,10 @@ import { Logo } from "@barrelsgd/gms/components/logo";
 import { PreferencesStoreProvider } from "@barrelsgd/theme/components/preferences-provider";
 import { ThemeBootScript } from "@barrelsgd/theme/components/theme-boot";
 import { PREFERENCE_DEFAULTS } from "@barrelsgd/theme/lib/preferences-config";
-import { MAIN_CONTENT_ID } from "@barrelsgd/ui/components/ui/skip-link";
+import {
+  MAIN_CONTENT_ID,
+  SkipLink,
+} from "@barrelsgd/ui/components/ui/skip-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -39,6 +42,7 @@ export default async function DeskLayout({
     return (
       <>
         <DeskApiClient />
+        <SkipLink />
         <header className="bg-card border-b">
           <div className="mx-auto flex max-w-6xl items-center px-4 py-3">
             <Link

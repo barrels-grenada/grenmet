@@ -1,4 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ALL_PERMISSIONS, staffGate } from "@/test/desk-gate.fixture";
 
@@ -44,6 +45,9 @@ vi.mock("@barrelsgd/theme/components/preferences-provider", () => {
       selector(state),
   };
 });
+
+const SKIP_LINK = /skip/iu;
+const FORECASTER = /Forecaster/u;
 
 import DeskLayout from "./layout";
 
@@ -102,15 +106,18 @@ describe("desk shell", () => {
     expect(screen.getAllByRole("main")).toHaveLength(1);
     const target = document.getElementById("main-content");
     expect(target).not.toBeNull();
+    expect(target?.getAttribute("tabindex")).toBe("-1");
     expect(target?.closest("main") ?? target).toBe(screen.getByRole("main"));
   });
 
-  it("shows the signed-in person in the sidebar user menu", async () => {
+  it("offers Sign out in the user menu, posting to /auth/logout", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate());
-    const { container } = render(await DeskLayout({ children: null }));
-    expect(screen.getByText("forecaster@example.test")).toBeInTheDocument();
-    // Sign out sits in this menu, which stays closed until opened.
-    expect(within(container).getByText("Forecaster")).toBeInTheDocument();
+    render(await DeskLayout({ children: null }));
+    await userEvent.click(screen.getByRole("button", { name: FORECASTER }));
+    const item = await screen.findByRole("menuitem", { name: "Sign out" });
+    const form = item.closest("form");
+    expect(form).toHaveAttribute("action", "/auth/logout");
+    expect(form).toHaveAttribute("method", "post");
   });
 
   it("shows no menu when the account is signed in but not staff", async () => {
@@ -129,5 +136,9 @@ describe("desk shell", () => {
     expect(screen.queryByRole("link", { name: "Board" })).toBeNull();
     expect(screen.queryByText("Forecaster")).toBeNull();
     expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
+    expect(screen.getByRole("link", { name: SKIP_LINK })).toHaveAttribute(
+      "href",
+      "#main-content"
+    );
   });
 });

@@ -37,7 +37,11 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html className={`gm-site ${notoSans.variable}`} lang="en">
+    <html
+      className={`gm-site ${notoSans.variable}`}
+      lang="en"
+      suppressHydrationWarning
+    >
       <body className="bg-background text-foreground flex min-h-screen flex-col antialiased">
         <PublicEnvScript />
         {children}

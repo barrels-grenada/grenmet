@@ -131,6 +131,8 @@ push for the same list) serve it, and the GMS app has the sign-up routes
 (`apps/web/gms/src/app/api/alerts/subscribe` and `.../push`). Adding a screen here
 means calling the same API endpoints from this app.
 
+- Theme (#2506 audit): Light only for now: no theme provider and no dark palette. Adding dark is a design task, not part of #2506.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

@@ -110,11 +110,7 @@ async def _scrub_audit_history(
     for entry_id, record_type, changes in entries:
         cleaned = _scrubbed(changes or [], SCRUBBED_AUDIT_FIELDS[record_type])
         if cleaned != changes:
-            await session.execute(
-                update(AuditEntry)
-                .where(AuditEntry.id == entry_id)
-                .values(changes=cleaned)
-            )
+            await audit.redact_changes(session, entry_id=entry_id, changes=cleaned)
 
 
 async def clear_expired_personal_details(

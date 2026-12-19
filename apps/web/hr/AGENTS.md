@@ -126,6 +126,8 @@ node scripts/ci/check-ports.mjs             # 3016 must agree in every file
 
 Dev server: `pnpm --filter @barrelsgd/web-hr dev` (host only).
 
+- Theme (#2506 audit): Light only for now: no theme provider and no dark palette. Adding dark is a design task, not part of #2506.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

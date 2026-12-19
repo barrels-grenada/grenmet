@@ -13,12 +13,14 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit import service as audit_service
 from src.audit.models import AuditEntry
 from src.auth import service, usernames
 from src.auth.models import DeletedUsernameHold, User
 from src.config import settings
 from src.database import engine
 from src.utils.email_hash import hash_username
+from tests.audit_triggers import audit_trigger_lifted
 from tests.database_target import require_owned_database
 from tests.factories import make_user
 
@@ -122,7 +124,12 @@ async def backfill(db_async: AsyncSession) -> AsyncIterator[Any]:
     await service.delete_user(session=db_async, user=user)
     live = await make_user(db_async)
     await usernames.choose_own(session=db_async, user=live, raw="live_backfill")
-    # Put the plain names back, as a deletion before #2692 left them.
+    # Put the plain names back, as a deletion before #2692 left them. Only values
+    # inside changes move, so the redaction setting lets it through (#2920).
+    await db_async.execute(
+        text("SELECT set_config(:name, 'on', true)"),
+        {"name": audit_service.REDACT_SETTING},
+    )
     await db_async.execute(
         text(
             "UPDATE audit_entry SET changes = CAST(:c AS json) "
@@ -143,7 +150,8 @@ async def backfill(db_async: AsyncSession) -> AsyncIterator[Any]:
         transaction = connection.begin()
         try:
             context = MigrationContext.configure(connection)
-            with Operations.context(context):
+            # The backfill ran before audit_entry refused updates (#2920).
+            with Operations.context(context), audit_trigger_lifted(connection):
                 yield revision.module, connection, user, live
         finally:
             transaction.rollback()

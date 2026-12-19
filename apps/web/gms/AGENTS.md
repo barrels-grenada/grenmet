@@ -220,7 +220,7 @@ src/app/
   `src/lib/search.ts`. New menu pages are searchable automatically. `SiteSearch` is only the button and the key; the dialog (`site-search-dialog.tsx`) is fetched on first use with a plain `import()` the component holds (warmed on hover or focus), so the command list and dialog code stay out of every page's first load. Not `next/dynamic` or `lazy`: those cache a failed download and throw it into the page. While it loads the button is `aria-busy` with a polite "Loading search…" status; a failed download is reported and sends the visitor to `/search`, and the next open tries again.
 - **Dark mode:** `<html class="gm-site">` scopes the GMS dark
   palette. The site opens in light (`ThemeBootScript` defaults to `light` in
-  `layout.tsx`) and does not follow the device. `ThemeToggle` (main bar beside search
+  `layout.tsx`) and does not follow the device. It is the one deliberate exception to the follow-the-device rule (owner, #2506) until a dark design exists. `ThemeToggle` (main bar beside search
   and the alert pill, and the drawer) switches between light and dark only; there is
   no Auto or system choice. A stored old `system` choice is moved to light on the
   first load (`theme-toggle.tsx`). Shared theme state comes from `@barrelsgd/theme`. Headings use

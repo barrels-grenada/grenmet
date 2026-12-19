@@ -901,7 +901,9 @@ earlier `code_sign_in`, `totp_enabled`, `totp_disabled`, `recovery_code_used`,
   with no account writes nothing.
 - The write runs in a savepoint: a failure is logged (action and user id only) and the
   sign-in carries on. Failure paths that end in an error commit their own row.
-- No retention job purges `audit_entry` today.
+- No retention job purges `audit_entry` today. The table is append-only in the database
+  (#2920): a trigger refuses DELETE, and UPDATE except a redaction of values through
+  `audit.service.redact_changes` (`src/audit/AGENTS.md`).
 
 ## Error Shape
 
@@ -1525,17 +1527,19 @@ thing again: it notices the worker being down, not one job failing.
 public, anonymous, cookie-less intake for errors the phone apps catch (Printix first; `events-scanner` from #2851).
 Body is strict JSON (`extra` refused): `app` (`ClientErrorApp`: `printix` or `events-scanner`), `area` (short code), `error_class`
 (class name), optional `digest` (hex) and `release`, `occurred_at` (within the last 24 h,
-not in the future), `count` (1 to 50 coalesced repeats). Over 2 KB is 413, a broken rule
+not in the future), `count` (1 to 50 coalesced repeats), optional `id` (8 to 64 letters, digits or dashes, chosen by the app once per queued report and reused on every retry). Over 2 KB is 413, a broken rule
 is 422 with no echo, 30 a minute and 300 an hour per address is 429 (the shared
 `{error}` or `{detail}` rate-limit body), and a report that passes answers 204. It goes to Sentry with only the tags `app`, `area`, `error_class`,
 `digest` and `release` (ADR-0037), or only logs its arrival when Sentry is not configured.
 Additive: no existing route changes.
 
+A repeated `id` that was already forwarded answers 204 without forwarding or spending budget again (remembered in Redis for 25 h; with no Redis nothing is de-duplicated).
+
 Sentry forwarding is capped across all addresses: `MONITORING_CLIENT_ERROR_FORWARD_PER_HOUR`
-(default 600) reports an hour, counted in Redis in a fixed hour window. Above the cap a
-report still answers 204 but is not sent, and a dropped count is kept in Redis. Forwarding
+(default 600) reports an hour, counted in Redis in a fixed hour window. Half of it is reserved evenly per app (`ClientErrorApp`); the rest is a pool all apps share, so one noisy app cannot use another app's reserve. Above the cap a
+report is not sent and answers 202 (accepted, not forwarded; the app keeps it and retries), and a dropped count is kept in Redis. Forwarding
 needs Redis: with no `REDIS_URL`, or with Redis not answering in time, reports are not
-forwarded (fail closed), and the API still answers 204. A clock up to five minutes ahead
+forwarded (fail closed), and the API answers 202. With no Sentry configured it answers 204 and only logs. A clock up to five minutes ahead
 of the server is accepted for `occurred_at`.
 
 ## Rewards (Barrels ID)

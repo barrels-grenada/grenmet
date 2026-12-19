@@ -43,7 +43,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -485,11 +485,7 @@ async def redact_audit_names(session: AsyncSession, *, user_id: uuid.UUID) -> in
     for entry_id, changes in rows.all():
         redacted, changed = redact_username_changes(list(changes))
         if changed:
-            await session.execute(
-                update(AuditEntry)
-                .where(AuditEntry.id == entry_id)
-                .values(changes=redacted)
-            )
+            await audit.redact_changes(session, entry_id=entry_id, changes=redacted)
             count += 1
     return count
 

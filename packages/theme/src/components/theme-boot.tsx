@@ -14,7 +14,7 @@ import {
 
 /**
  * `defaults` overrides the shared first-load values for one app — e.g. the
- * public GMS site starts in "system" mode while gaa-admin keeps "light".
+ * public GMS site starts in "light" mode while the shared default is "system".
  */
 export function ThemeBootScript({
   defaults: overrides,

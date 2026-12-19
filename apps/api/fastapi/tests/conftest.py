@@ -279,6 +279,8 @@ _APPEND_ONLY = (
     ("aviationmet.transmission", "transmission_append_only"),
     ("aviationmet.briefing", "briefing_retained"),
     ("aviationmet.sigmet_coordination", "sigmet_coordination_retained"),
+    ("audit_entry", "audit_entry_append_only"),
+    ("baseline_audit", "baseline_audit_read_only"),
 )
 _clear_sql: str | None = None
 

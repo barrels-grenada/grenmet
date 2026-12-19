@@ -44,6 +44,8 @@ workspace types, design and documentation gates. Test desktop at 1280px and 1440
 navigation and 200% text. Host-only dev: `pnpm dev:web:signal`.
 - **Sign-in:** removed for the static export (30 Nov 2026); the `signal` client registration in the auth service is kept but unused.
 
+- Theme (#2506 audit): Light only for now: the app sets `color-scheme: light` and has no dark palette. Adding dark is a design task, not part of #2506.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know

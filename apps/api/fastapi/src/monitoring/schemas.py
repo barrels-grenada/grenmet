@@ -13,6 +13,7 @@ CLIENT_ERROR_AREA = r"^[a-z][a-z0-9-]{1,39}$"
 CLIENT_ERROR_CLASS = r"^[A-Za-z_][A-Za-z0-9_]{0,63}$"
 CLIENT_ERROR_DIGEST = r"^[0-9a-f]{8,64}$"
 CLIENT_ERROR_RELEASE = r"^[A-Za-z0-9._+-]{1,32}$"
+CLIENT_ERROR_REPORT_ID = r"^[A-Za-z0-9-]{8,64}$"
 
 
 class FeedStatus(str, Enum):
@@ -108,3 +109,6 @@ class ClientErrorReport(BaseModel):
     occurred_at: UtcDateTime
     release: str | None = Field(default=None, pattern=CLIENT_ERROR_RELEASE)
     count: int = Field(ge=1, le=50)
+    # Chosen by the app once per queued report and reused on every retry, so the
+    # server can recognise a repeat. Never shown, tagged or forwarded.
+    id: str | None = Field(default=None, pattern=CLIENT_ERROR_REPORT_ID)

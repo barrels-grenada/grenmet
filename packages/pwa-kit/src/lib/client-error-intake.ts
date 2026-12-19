@@ -8,8 +8,10 @@
  * a server that is not ready) waits in the phone's storage, at most QUEUE_LIMIT
  * reports, and is dropped once it is older than a day.
  *
- * A refused or failed send is retried by a timer, after a wait that doubles from
- * 30 s to 10 min (or follows Retry-After, at least 1 s). Until that wait ends,
+ * A failed send is retried by a timer, after a wait that doubles from 30 s to
+ * 10 min (or follows a valid Retry-After, at least 1 s, at most a day). A 202
+ * (accepted but not forwarded), a 404 (an older API without the intake), a 429
+ * and a 5xx all keep the report and retry; other refusals drop it. Until that wait ends,
  * only the retry timer sends: a new error or a flush just queues, so a busy or
  * failing server is not hit every few seconds. A stalled request gives up after
  * 15 s and counts as a failure.
@@ -26,6 +28,10 @@ const DEFAULT_FLUSH_DELAY_MS = 5000;
 /** First retry delay after a refused or failed send; doubles each time, up to the cap. */
 const RETRY_BASE_MS = 30_000;
 const RETRY_MAX_MS = 600_000;
+/** The longest a server's Retry-After is honoured (a queued report lives a day). */
+const RETRY_AFTER_MAX_MS = 24 * 60 * 60 * 1000;
+/** A waiting row this close to expiry takes no new occurrences (its time would drop them). */
+const NEAR_EXPIRY_MS = 60 * 60 * 1000;
 /** The shortest wait after a refusal, whatever Retry-After says (0 included). */
 const RETRY_MIN_MS = 1000;
 /** A request that has not answered by then is abandoned as a failure. */
@@ -42,6 +48,8 @@ export interface ClientErrorBody {
   area: string;
   count: number;
   error_class: string;
+  /** Chosen once per queued row and reused on every retry, so the API drops a replay. */
+  id?: string;
   occurred_at: string;
   release?: string;
 }
@@ -66,6 +74,16 @@ export interface ErrorIntakeOptions {
 }
 
 let idCounter = 0;
+
+/** A fresh report id (letters, digits and dashes, 8 to 64 long): a UUID when the browser has one. */
+function newReportId(now: number): string {
+  idCounter += 1;
+  const random =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Math.floor(Math.random() * 1e12).toString(36)}`;
+  return `${random}-${now.toString(36)}-${idCounter}`;
+}
 
 /** Retry-After as milliseconds: a count of seconds, or an HTTP date. */
 function retryAfterMilliseconds(
@@ -214,7 +232,8 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
       if (
         item.area === report.area &&
         item.error_class === report.error_class &&
-        item.count < QUEUE_LIMIT
+        item.count < QUEUE_LIMIT &&
+        clock() - Date.parse(item.occurred_at) <= MAX_AGE_MS - NEAR_EXPIRY_MS
       ) {
         const room = Math.min(remaining, QUEUE_LIMIT - item.count);
         item.count += room;
@@ -223,8 +242,7 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
     }
     while (remaining > 0) {
       const take = Math.min(remaining, QUEUE_LIMIT);
-      idCounter += 1;
-      queue.push({ ...report, count: take, id: `${clock()}-${idCounter}` });
+      queue.push({ ...report, count: take, id: newReportId(clock()) });
       remaining -= take;
     }
     writeQueue(queue.slice(-QUEUE_LIMIT));
@@ -240,6 +258,7 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
       error_class: report.error_class,
       occurred_at: report.occurred_at,
       count: report.count,
+      ...(report.id ? { id: report.id } : {}),
       ...(report.release ? { release: report.release } : {}),
     };
     const controller = new AbortController();
@@ -275,10 +294,10 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
     }
     failures += 1;
     const backoff = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** (failures - 1));
-    const delay = Math.min(
-      RETRY_MAX_MS,
-      Math.max(RETRY_MIN_MS, retryAfterMs ?? backoff)
-    );
+    const delay =
+      retryAfterMs === undefined
+        ? Math.max(RETRY_MIN_MS, backoff)
+        : Math.min(RETRY_AFTER_MAX_MS, Math.max(RETRY_MIN_MS, retryAfterMs));
     notBefore = clock() + delay;
     retryTimer = setTimeout(() => {
       retryTimer = undefined;
@@ -299,7 +318,11 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
         if (item.id !== id) {
           return [item];
         }
-        return remaining > 0 ? [{ ...item, count: remaining }] : [];
+        // The remainder is new occurrences: a new id, or the API would drop it
+        // as a replay of the part it already took.
+        return remaining > 0
+          ? [{ ...item, count: remaining, id: newReportId(clock()) }]
+          : [];
       })
     );
   };
@@ -325,8 +348,14 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
     if (disposed) {
       return false;
     }
-    if (outcome.status === 429 || outcome.status >= 500) {
-      // The server is busy or failing: keep it and retry (Retry-After first).
+    if (
+      outcome.status === 202 ||
+      outcome.status === 404 ||
+      outcome.status === 429 ||
+      outcome.status >= 500
+    ) {
+      // Not forwarded (202), not there yet (404), busy or failing: keep it and
+      // retry (Retry-After first).
       scheduleRetry(outcome.retryAfterMs);
       return false;
     }

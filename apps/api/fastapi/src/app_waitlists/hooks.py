@@ -13,7 +13,6 @@ registrations run while ``src.database`` is still being imported, and
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.subscriptions import list_hooks
-from src.subscriptions.models import ListSubscription
 
 from . import app_waitlist
 
@@ -29,7 +28,9 @@ def _status_query(list_key: str) -> dict[str, str]:
     return {"list": "app-open", "app": app_id} if app_id is not None else {}
 
 
-async def _release_queued_mail(session: AsyncSession, row: ListSubscription) -> None:
+async def _release_queued_mail(
+    session: AsyncSession, row: app_waitlist.ListRow
+) -> None:
     from . import app_open
 
     await app_open.release_queued_mail(session, row)

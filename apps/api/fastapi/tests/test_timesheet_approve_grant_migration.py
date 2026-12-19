@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.database import engine
+from tests.audit_triggers import audit_trigger_lifted
 from tests.database_target import require_owned_database
 
 REVISION = "timesheetapprovegrant20270104"
@@ -173,10 +174,13 @@ async def world(
                     text("DELETE FROM role_permission WHERE role_id = :id"),
                     {"id": role_id},
                 )
-                connection.execute(
-                    text("DELETE FROM audit_entry WHERE entity_id = CAST(:id AS text)"),
-                    {"id": role_id},
-                )
+                with audit_trigger_lifted(connection):
+                    connection.execute(
+                        text(
+                            "DELETE FROM audit_entry WHERE entity_id = CAST(:id AS text)"
+                        ),
+                        {"id": role_id},
+                    )
                 connection.execute(
                     text("DELETE FROM role WHERE id = :id"), {"id": role_id}
                 )
@@ -310,8 +314,9 @@ def test_a_role_only_on_a_pending_instance_gains_the_key_but_a_finished_one_does
                 text("DELETE FROM role_permission WHERE role_id = :id"),
                 {"id": role_id},
             )
-            connection.execute(
-                text("DELETE FROM audit_entry WHERE entity_id = CAST(:id AS text)"),
-                {"id": role_id},
-            )
+            with audit_trigger_lifted(connection):
+                connection.execute(
+                    text("DELETE FROM audit_entry WHERE entity_id = CAST(:id AS text)"),
+                    {"id": role_id},
+                )
             connection.execute(text("DELETE FROM role WHERE id = :id"), {"id": role_id})

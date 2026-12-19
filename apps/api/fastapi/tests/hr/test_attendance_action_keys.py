@@ -28,6 +28,7 @@ from src.auth.models import (
 from src.auth.permissions import ATTENDANCE_SPLIT_KEYS, DEFAULT_ROLES, LATE_BUNDLE_KEYS
 from src.exceptions import AppException
 from src.hr.attendance import clock_service, terminal_service
+from tests.audit_triggers import audit_trigger_lifted
 from tests.factories import (
     assign_role,
     make_department,
@@ -184,7 +185,9 @@ def migration() -> ModuleType:
 
 def _run(connection: Connection, migration: ModuleType, name: str) -> None:
     context = MigrationContext.configure(connection)
-    with Operations.context(context):
+    # The downgrade removes its audit rows; it runs before audit_entry refuses that
+    # (auditappendonly20270105 is downgraded first, #2920).
+    with Operations.context(context), audit_trigger_lifted(connection):
         getattr(migration, name)()
 
 

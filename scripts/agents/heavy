@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Run a heavy command (tests, builds, installs, pushes) safely:
+#  - at most HEAVY_SLOTS (default 1) at once across all agents,
+#  - waits while MemAvailable < HEAVY_MIN_MB (default 3000),
+#  - runs inside the memory-capped systemd agents.slice, so a runaway job is
+#    killed by the kernel instead of crashing WSL,
+#  - stops the job after HEAVY_MAX_SECONDS (default 3600; 0 = no limit), so a
+#    stuck job cannot hold the slot all night.
+#   heavy pnpm verify:changed
+#
+# 1 Dec 2026 (grenmet #2001, #2018, #2125): this wrapper stays alive and holds the
+# slot itself. The command runs with the slot's file descriptor closed, so a
+# background process the command leaves behind no longer keeps the slot. Waiting
+# for the slot says who holds it. A `while/until ... pgrep -f` wait is refused,
+# because the pattern matches the loop's own command line and never ends.
+set -u
+slots=${HEAVY_SLOTS:-1}
+min_mb=${HEAVY_MIN_MB:-3000}
+max_s=${HEAVY_MAX_SECONDS:-3600}
+dir=${HEAVY_LOCK_DIR:-/tmp/heavy-slots}
+
+[ $# -gt 0 ] || { echo "usage: heavy <command> [args...]" >&2; exit 2; }
+
+# Nested call (e.g. a hook inside a heavy push): already slotted and capped.
+[ -n "${HEAVY_INSIDE:-}" ] && exec "$@"
+
+if [ -z "${HEAVY_ALLOW_PGREP_WAIT:-}" ] &&
+  [[ "$*" =~ (while|until)[^\;]*pgrep[[:space:]]+-[a-zA-Z]*f ]]; then
+  echo "heavy: refused: a while/until loop on 'pgrep -f' matches its own command line and never ends." >&2
+  echo "heavy: wait on a PID you hold (wait \$pid, or tail --pid=\$pid -f /dev/null) or on an output file." >&2
+  exit 2
+fi
+
+mkdir -p "$dir"
+avail() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }
+
+holder() { # who holds slot $1, if a current-version wrapper wrote it
+  local info="$dir/slot-$1.info" pid=""
+  [ -r "$info" ] && pid=$(sed -n 's/^pid=//p' "$info" 2>/dev/null)
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    tr '\n' ' ' <"$info"
+  else
+    echo "holder unknown"
+  fi
+}
+
+child=""
+info=""
+cleanup() { [ -n "$info" ] && rm -f "$info"; }
+forward() { # $1 signal name, $2 exit code when no job has started yet
+  if [ -n "$child" ]; then
+    kill -"$1" "$child" 2>/dev/null
+  else
+    exit "$2" # still waiting for the slot: nothing to forward, stop waiting
+  fi
+}
+trap cleanup EXIT
+trap 'forward TERM 143' TERM
+trap 'forward INT 130' INT
+trap 'forward HUP 129' HUP
+
+started=$(date +%s)
+last_note=0
+fd=""
+slot=""
+while [ -z "$slot" ]; do
+  for i in $(seq 1 "$slots"); do
+    exec {fd}>>"$dir/slot-$i"
+    if flock -n "$fd"; then
+      slot=$i
+      break
+    fi
+    exec {fd}>&-
+  done
+  [ -n "$slot" ] && break
+  now=$(date +%s)
+  if [ $((now - last_note)) -ge 60 ]; then
+    echo "heavy: waiting for the slot, $((now - started))s so far ($(holder 1))" >&2
+    last_note=$now
+  fi
+  sleep 5 & wait $! # a background sleep lets a stop signal end the wait at once
+done
+
+info="$dir/slot-$slot.info"
+printf 'pid=%s\nsince=%s\ncmd=%s\n' "$$" "$(date '+%H:%M:%S')" "$(printf '%s ' "$@" | cut -c1-160)" >"$info"
+
+waited=0
+while [ "$(avail)" -lt "$min_mb" ]; do
+  now=$(date +%s)
+  if [ $waited -eq 0 ] || [ $((now - last_note)) -ge 60 ]; then
+    echo "heavy: waiting for memory ($(avail) MB free, need $min_mb)" >&2
+    last_note=$now
+  fi
+  waited=1
+  sleep 10
+done
+
+# The command runs in the background of this wrapper with the slot descriptor
+# closed and stdin passed through; the wrapper waits and keeps the slot.
+if systemd-run --user --scope --quiet --collect true >/dev/null 2>&1; then
+  timeout --foreground -k 30 "$max_s" \
+    systemd-run --user --scope --quiet --collect --slice=agents.slice \
+    --setenv=HEAVY_INSIDE=1 "$@" <&0 {fd}>&- &
+else
+  HEAVY_INSIDE=1 timeout --foreground -k 30 "$max_s" "$@" <&0 {fd}>&- &
+fi
+child=$!
+ran_from=$(date +%s)
+
+rc=0
+while :; do
+  wait "$child"
+  rc=$?
+  kill -0 "$child" 2>/dev/null || break # a trapped signal interrupted wait
+done
+if [ "$rc" -eq 124 ] && [ "$max_s" != 0 ] && [ $(($(date +%s) - ran_from)) -ge "$max_s" ]; then
+  echo "heavy: stopped after ${max_s}s (HEAVY_MAX_SECONDS); the slot is free again." >&2
+fi
+exit "$rc"

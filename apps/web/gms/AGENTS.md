@@ -17,7 +17,7 @@ Routes: `src/app/auth/{start,callback,me}`, `src/lib/auth-config.ts`. The form r
 `/auth/me` in the browser (the page stays static), locks name and email to the
 account, and `POST /api/data-request` forwards to `POST /contact/me/data-requests`
 with the account's token. Do not add other sign-in entry points without a new owner
-decision. 
+decision.
 
 ## Data sources — no database
 

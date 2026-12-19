@@ -28,8 +28,9 @@ import { SetupChecklist } from "@/components/studio/setup-checklist";
 import { StudioAlert } from "@/components/studio/studio-alert";
 import { CARD, CARD_LINK, FOCUS } from "@/components/studio/studio-ui";
 import { env } from "@/env";
-import type { BlockBooking, BlockBounds } from "@/lib/agenda-blocks";
+import type { BlockBooking } from "@/lib/agenda-blocks";
 import { blockBounds, blocksByDay, mergeDayEntries } from "@/lib/agenda-blocks";
+import { loadBlocks } from "@/lib/load-blocks";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
 import type { SetupStep } from "@/lib/setup-checklist";
@@ -38,7 +39,6 @@ import {
   getAgenda,
   getProfile,
   getSettings,
-  listExceptions,
   listProviders,
   searchBookingsByReference,
 } from "@/lib/studio-api";
@@ -491,44 +491,6 @@ function toBlockBooking(booking: BookingAgendaItem): BlockBooking {
     service_name: booking.service_name,
     starts_at: booking.starts_at,
     status: booking.status,
-  };
-}
-
-/**
- * The blocked time for the days on screen: one read per active provider
- * (filtered to the chosen provider). A retired person's old blocks are not
- * read: the API has no organisation-wide exceptions list, and a retired person
- * takes no new blocks. A failed read gives no blocks and says so; the bookings
- * still show. `reportError` records the fault.
- */
-async function loadBlocks(
-  accessToken: string,
-  organisationId: string,
-  providers: { active: boolean; id: string }[],
-  providerId: string | undefined,
-  bounds: BlockBounds
-): Promise<{ blocks: BookingExceptionPublic[]; failed: boolean }> {
-  const targets = providers.filter(
-    (item) =>
-      item.active && (providerId === undefined || item.id === providerId)
-  );
-  const reads = await Promise.all(
-    targets.map((item) =>
-      listExceptions(
-        accessToken,
-        organisationId,
-        item.id,
-        bounds.startsFrom,
-        bounds.endsBefore
-      ).catch((error: unknown) => {
-        reportError(error, "studio");
-        return null;
-      })
-    )
-  );
-  return {
-    blocks: reads.flatMap((read) => read ?? []),
-    failed: reads.some((read) => read === null),
   };
 }
 

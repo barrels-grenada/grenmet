@@ -267,6 +267,13 @@ follows the Met Service admin portal: persistent navigation, a page header
 with the title and the page's actions, content in cards. The colours do
 not: the Studio uses the Bookings tokens only, never `--gm-*`.
 
+- **Today** (`/studio/<business>`, #4451; owner-approved preview 19 Dec 2026).
+  A narrow centred column (`max-w-2xl`) in this order: bookings waiting to be
+  confirmed (a `warning`-tinted card, Confirm in place for owners and admins),
+  today's agenda with free slots as dashed rows (each says "Free" in words),
+  then the week's numbers as three kit `StatTile`s with their change written
+  out. A section with no data stays out; nothing is sample data. Today is the
+  first navigation item and phone tab and carries the waiting count.
 - **Shell** (`components/studio/studio-shell.tsx`, drawn by
   `studio/[orgSlug]/layout.tsx`). The studio is on the shared admin kit
   (`@barrelsgd/admin-kit`, ADR-0068, `docs/web/admin-kit.md`): the Met Service

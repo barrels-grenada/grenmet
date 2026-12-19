@@ -5,6 +5,7 @@ made through the factories and committed, the migration step runs as alembic doe
 """
 
 import os
+import uuid
 from collections.abc import Callable
 from types import ModuleType
 
@@ -18,6 +19,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import RoleAssignmentScope
 from src.config import settings
 from src.database import engine
+from src.hr.workflow.models import (
+    WorkflowInstance,
+    WorkflowStatus,
+    WorkflowStepInstance,
+    WorkflowTemplate,
+    WorkflowType,
+)
+from src.notifications.models import NotificationSetting
 from tests.database_target import require_owned_database
 from tests.factories import (
     assign_role,
@@ -67,6 +76,39 @@ async def test_scoped_org_wide_roles_become_all_and_the_rest_stay(
         db_async, "cap.alert.read", "leave.request.action"
     )
     notice, _ = await make_role_with_permission(db_async, "notifications.notice.send")
+    pending, _ = await make_role_with_permission(db_async, "cap.alert.read")
+    audience, _ = await make_role_with_permission(db_async, "cap.alert.approve")
+    db_async.add(
+        NotificationSetting(
+            organisation_id="gaa",
+            event_key="mig.audience",
+            recipient_roles=[audience.name],
+        )
+    )
+    template = WorkflowTemplate(
+        department_id=department.id,
+        workflow_type=WorkflowType.LEAVE_REQUEST,
+        name="Pending approvals",
+    )
+    db_async.add(template)
+    await db_async.flush()
+    instance = WorkflowInstance(
+        workflow_template_id=template.id,
+        department_id=department.id,
+        workflow_type=WorkflowType.LEAVE_REQUEST,
+        entity_type="leave_request",
+        entity_id=uuid.uuid4(),
+        requested_by_user_id=user.id,
+        status=WorkflowStatus.PENDING,
+        current_step_order=1,
+    )
+    db_async.add(instance)
+    await db_async.flush()
+    db_async.add(
+        WorkflowStepInstance(
+            workflow_instance_id=instance.id, step_order=1, required_role_id=pending.id
+        )
+    )
     dep = RoleAssignmentScope.DEPARTMENT
     moved = await assign_role(
         db_async, user=user, role=org_wide, scope=dep, department_id=department.id
@@ -79,6 +121,12 @@ async def test_scoped_org_wide_roles_become_all_and_the_rest_stay(
     )
     kept_mixed = await assign_role(
         db_async, user=user, role=mixed, scope=dep, department_id=department.id
+    )
+    kept_pending = await assign_role(
+        db_async, user=user, role=pending, scope=dep, department_id=department.id
+    )
+    kept_audience = await assign_role(
+        db_async, user=user, role=audience, scope=dep, department_id=department.id
     )
     kept_notice = await assign_role(
         db_async,
@@ -114,6 +162,9 @@ async def test_scoped_org_wide_roles_become_all_and_the_rest_stay(
         assert _scope(connection, moved_self.id) == ("ALL", None)
         assert _scope(connection, kept.id) == ("DEPARTMENT", department.id)
         assert _scope(connection, kept_mixed.id) == ("DEPARTMENT", department.id)
+        # Pending approval roles and saved notification audiences keep their scope.
+        assert _scope(connection, kept_pending.id) == ("DEPARTMENT", department.id)
+        assert _scope(connection, kept_audience.id) == ("DEPARTMENT", department.id)
         # A role holding a key whose check reads the scope is never widened.
         assert _scope(connection, kept_notice.id) == ("DEPARTMENT", department.id)
         audited = connection.execute(

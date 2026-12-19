@@ -6,6 +6,8 @@ nature, so a DEPARTMENT or SELF assignment of it only ever worked because the ol
 check ignored scope. Setting such a live assignment to ALL in the same organisation
 keeps today's effective access: nobody gains or loses anything on deploy. One
 statement updates the rows and writes one ``MIGRATION_SCOPE`` audit row each.
+Roles named in a notification audience (an event's default roles or a saved
+``recipient_roles``) and roles on pending workflow step instances are skipped too.
 Delegated assignments, ended or employment-paused ones, department-authority roles,
 workflow approval roles and roles with no permission are left alone, and so is any
 role holding a key whose check reads the assignment scope. The
@@ -31,6 +33,8 @@ depends_on = None
 
 # Keys whose checks read the assignment scope without being bounded (see
 # ``permissions.SCOPE_READING_KEYS``); roles holding one are left alone.
+# Roles named as an event's default notification audience as of this revision.
+DEFAULT_AUDIENCE_ROLES = ("cap-admin", "hr-admin", "management", "stores-approver")
 AUTHORITY_ROLES = ("department-manager", "department-assistant-manager")
 SCOPE_READING_KEYS = (
     "auth.roles.read",
@@ -147,6 +151,23 @@ def upgrade() -> None:
                         SELECT 1 FROM hr.workflow_step_template AS w
                         WHERE w.required_role_id = a.role_id
                     )
+                    AND NOT EXISTS (
+                        SELECT 1 FROM hr.workflow_step_instance AS wi
+                        WHERE wi.required_role_id = a.role_id
+                            AND wi.action IS NULL
+                    )
+                    AND NOT EXISTS (
+                        SELECT 1 FROM role AS r
+                        WHERE r.id = a.role_id
+                            AND (
+                                r.name = ANY(:default_audience_roles)
+                                OR EXISTS (
+                                    SELECT 1 FROM notification_setting AS ns
+                                    WHERE CAST(ns.recipient_roles AS jsonb)
+                                        @> to_jsonb(r.name)
+                                )
+                            )
+                    )
                     AND EXISTS (
                         SELECT 1 FROM role_permission AS rp
                         WHERE rp.role_id = a.role_id
@@ -192,6 +213,7 @@ def upgrade() -> None:
             sa.bindparam("keys", list(SCOPE_BOUNDED_KEYS)),
             sa.bindparam("reading", list(SCOPE_READING_KEYS)),
             sa.bindparam("authority_roles", list(AUTHORITY_ROLES)),
+            sa.bindparam("default_audience_roles", list(DEFAULT_AUDIENCE_ROLES)),
             sa.bindparam("today", datetime.now(ZoneInfo("America/Grenada")).date()),
         )
     )

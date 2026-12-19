@@ -33,7 +33,9 @@ from src.baseline import service
 from src.baseline.console_guard import ConsoleCheck
 from src.baseline.schemas import StaffAddInput, StaffAddResult, StaffInput
 from src.exceptions import AppException, NotFoundError
-from src.hr.workflow.models import WorkflowStepTemplate
+from src.hr.workflow.models import WorkflowStepInstance, WorkflowStepTemplate
+from src.notifications import events
+from src.notifications.models import NotificationSetting
 from src.staff.models import Department, EmploymentRecord, EmploymentStatus
 from src.staff.service import employment_for
 from src.utils.datetime import utc_now
@@ -126,6 +128,35 @@ async def _find_or_create(
             409,
         )
     return user, False
+
+
+async def _audience_or_approval_role_ids(
+    session: AsyncSession, roles: list[Role]
+) -> frozenset[uuid.UUID]:
+    """Roles whose scope bounds something besides their keys (#4255): approval roles
+    of a workflow template step or a pending step instance, and roles named in a
+    notification audience (an event's default roles or an organisation's saved
+    ``recipient_roles``). Widening them to ALL would grow that reach."""
+    ids = [role.id for role in roles]
+    blocked: set[uuid.UUID] = set()
+    for column, extra in (
+        (WorkflowStepTemplate.required_role_id, None),
+        (
+            WorkflowStepInstance.required_role_id,
+            WorkflowStepInstance.action.is_(None),
+        ),
+    ):
+        statement = select(column).where(column.in_(ids))
+        if extra is not None:
+            statement = statement.where(extra)
+        blocked.update(r for r in (await session.scalars(statement)).all() if r)
+    named = {name for event in events.all_events() for name in event.default_roles}
+    for saved in (
+        await session.scalars(select(NotificationSetting.recipient_roles))
+    ).all():
+        named.update(saved or [])
+    blocked.update(role.id for role in roles if role.name in named)
+    return frozenset(blocked)
 
 
 def _scope_for(
@@ -292,17 +323,7 @@ async def _add(
         changed = access_restored = True
     granted: list[str] = []
     held: list[str] = []
-    workflow_role_ids = frozenset(
-        role_id
-        for role_id in (
-            await session.scalars(
-                select(WorkflowStepTemplate.required_role_id).where(
-                    WorkflowStepTemplate.required_role_id.in_([r.id for r in roles])
-                )
-            )
-        ).all()
-        if role_id is not None
-    )
+    workflow_role_ids = await _audience_or_approval_role_ids(session, roles)
     for role in roles:
         scope = _scope_for(role, workflow_role_ids)
         department_scoped = scope == RoleAssignmentScope.DEPARTMENT

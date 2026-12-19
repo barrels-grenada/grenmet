@@ -22,7 +22,25 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         # Default for every Bookings member (#3424 B7): the private customer notes, which
         # any signed-in member could use before they had keys. An admin can take the
         # grant away from a member.
-        "bookings-member": frozenset({"bookings.notes.read", "bookings.notes.write"}),
+        "bookings-member": frozenset(
+            {"bookings.notes.read", "bookings.notes.write", "bookings.customers.read"}
+        ),
+        # Default for every member of an organisation with Rewards or Contacts (#4346):
+        # the read views any member could open before they had keys.
+        "rewards-member": frozenset(
+            {
+                "rewards.venues.read",
+                "rewards.trails.read",
+                "rewards.achievements.read",
+                "rewards.leaderboard.read",
+                "rewards.challenges.read",
+                "rewards.entries.read",
+                "rewards.redemptions.read",
+            }
+        ),
+        "contacts-member": frozenset(
+            {"contacts.contacts.read", "contacts.consents.read"}
+        ),
         # Bookings studio actions (#3424 B7): one key each, so a member can be given
         # exactly one. Owners and admins hold them all without a grant.
         "bookings-bookings-create": frozenset({"bookings.bookings.create"}),
@@ -208,7 +226,11 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
 #: admin can still revoke one from a member; it is then not granted again (any grant row
 #: of that bundle, live or ended, counts as already granted).
 DEFAULT_BUNDLES: MappingProxyType[str, str] = MappingProxyType(
-    {"bookings": "bookings-member"}
+    {
+        "bookings": "bookings-member",
+        "rewards": "rewards-member",
+        "contacts": "contacts-member",
+    }
 )
 
 #: Human copy for each bundle: ``(label, description)``. One source of truth for
@@ -216,8 +238,16 @@ DEFAULT_BUNDLES: MappingProxyType[str, str] = MappingProxyType(
 BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
     {
         "bookings-member": (
-            "Customer notes",
-            "Read and write the private notes about customers.",
+            "Customer notes and list",
+            "See the customer list and read and write the private notes about customers.",
+        ),
+        "rewards-member": (
+            "See rewards activity",
+            "See the organisation's venues, trails, achievements, leaderboard, challenges, ledger entries and redemptions.",
+        ),
+        "contacts-member": (
+            "See the contact book",
+            "See the contact list, one contact and its consent history.",
         ),
         "bookings-bookings-create": (
             "Create bookings",

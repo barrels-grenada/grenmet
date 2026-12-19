@@ -7,7 +7,9 @@ const {
   getSettlementSummaries,
   rememberedEvent,
   overview,
+  listVolunteerInvites,
 } = vi.hoisted(() => ({
+  listVolunteerInvites: vi.fn(),
   getManagedOrganiser: vi.fn(),
   getSettlementSummaries: vi.fn(),
   rememberedEvent: vi.fn(),
@@ -19,6 +21,7 @@ vi.mock("@/data/events-api", () => ({
   getSettlementSummaries,
 }));
 vi.mock("@/data/event-choice", () => ({ rememberedEvent }));
+vi.mock("@/data/volunteer-actions", () => ({ listVolunteerInvites }));
 vi.mock("@/data/viewer", () => ({
   requireViewer: () => Promise.resolve({ name: "Ada Byron" }),
 }));
@@ -73,5 +76,65 @@ describe("Organiser overview page", () => {
     expect(overview).toHaveBeenCalledWith(
       expect.objectContaining({ event: null })
     );
+  });
+
+  describe("door team", () => {
+    const soon = new Date(Date.now() + 5 * 86_400_000);
+    const upcoming = (admission: "free" | "ticketed") =>
+      makeManagedEvent({
+        id: "evt-next",
+        admission,
+        startsAt: soon.toISOString(),
+        endsAt: new Date(soon.getTime() + 3 * 3_600_000).toISOString(),
+      });
+
+    it("reads the next ticketed event's volunteer links and passes the counts", async () => {
+      getManagedOrganiser.mockResolvedValue({
+        organiser: makeOrganiser({ verified: true }),
+        organisers: [],
+        listings: [upcoming("ticketed")],
+      });
+      listVolunteerInvites.mockResolvedValue({
+        ok: true,
+        canInvite: true,
+        invites: [
+          { bound: true, revoked: false },
+          { bound: false, revoked: false },
+          { bound: true, revoked: true },
+        ],
+      });
+      render(await DashOverviewPage());
+      expect(listVolunteerInvites).toHaveBeenCalledWith("evt-next");
+      expect(overview).toHaveBeenCalledWith(
+        expect.objectContaining({ door: { links: 2, paired: 1 } })
+      );
+    });
+
+    it("passes no door team when the links cannot be read", async () => {
+      getManagedOrganiser.mockResolvedValue({
+        organiser: makeOrganiser({ verified: true }),
+        organisers: [],
+        listings: [upcoming("ticketed")],
+      });
+      listVolunteerInvites.mockResolvedValue({
+        ok: false,
+        error: "no",
+        forbidden: true,
+      });
+      render(await DashOverviewPage());
+      expect(overview).toHaveBeenCalledWith(
+        expect.objectContaining({ door: null })
+      );
+    });
+
+    it("does not look for volunteer links for a free event", async () => {
+      getManagedOrganiser.mockResolvedValue({
+        organiser: makeOrganiser({ verified: true }),
+        organisers: [],
+        listings: [upcoming("free")],
+      });
+      render(await DashOverviewPage());
+      expect(listVolunteerInvites).not.toHaveBeenCalled();
+    });
   });
 });

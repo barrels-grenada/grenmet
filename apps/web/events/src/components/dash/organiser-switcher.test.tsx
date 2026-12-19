@@ -2,7 +2,10 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DashShell } from "./dash-shell";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/dash",
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 vi.mock("@/data/actions", () => ({ switchOrganiser: vi.fn() }));
 
 const organisers = [
@@ -14,7 +17,6 @@ describe("organiser switcher", () => {
   it("shows when the member manages several organisers", () => {
     render(
       <DashShell
-        active="overview"
         currentOrganiser="beta"
         eventName="Beta"
         organisers={organisers}
@@ -32,7 +34,6 @@ describe("organiser switcher", () => {
   it("stays hidden for a single organiser", () => {
     render(
       <DashShell
-        active="overview"
         currentOrganiser="alpha"
         eventName="Alpha"
         organisers={organisers.slice(0, 1)}

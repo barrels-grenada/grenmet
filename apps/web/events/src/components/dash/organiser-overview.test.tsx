@@ -12,7 +12,7 @@ import {
 
 const RE_NO_TICKETED_EVENTS_YET = /No ticketed events yet/u;
 const RE_SAMPLE_DATA = /sample data/iu;
-const RE_NEW_EVENT = /New event/u;
+const RE_BUILD_EVENT = /Build event/u;
 const RE_ONLINE_PAYMENTS_ARE_NOT_TOTALLED_HERE =
   /Online payments are not totalled here/u;
 
@@ -29,7 +29,7 @@ vi.mock("@/data/actions", () => ({
 
 const NO_SALES_LABEL = RE_NO_TICKETED_EVENTS_YET;
 const SAMPLE_LABEL = RE_SAMPLE_DATA;
-const NEW_EVENT_LABEL = RE_NEW_EVENT;
+const BUILD_EVENT_LABEL = RE_BUILD_EVENT;
 
 const NOW = new Date("2026-10-17T12:00:00Z");
 
@@ -317,7 +317,9 @@ describe("OrganiserOverview", () => {
       />
     );
 
-    expect(screen.getByText("Harbour Lights Fete")).toBeInTheDocument();
+    expect(screen.getAllByText("Harbour Lights Fete").length).toBeGreaterThan(
+      0
+    );
     expect(screen.getByText("Secret Draft")).toBeInTheDocument();
     expect(screen.getByText(NO_SALES_LABEL)).toBeInTheDocument();
     expect(
@@ -337,12 +339,101 @@ describe("OrganiserOverview", () => {
       />
     );
 
-    expect(
-      screen.getByText("No events yet. Create your first one.")
-    ).toBeInTheDocument();
+    expect(screen.getByText("No events yet.")).toBeInTheDocument();
+    expect(screen.getByText("No upcoming event.")).toBeInTheDocument();
     const main = screen.getByRole("main");
+    for (const link of within(main).getAllByRole("link", {
+      name: BUILD_EVENT_LABEL,
+    })) {
+      expect(link).toHaveAttribute("href", "/dash/events/new");
+    }
+  });
+});
+
+describe("OrganiserOverview next event", () => {
+  const next = managed({
+    id: "evt-n",
+    title: "Harbour Fete",
+    admission: "ticketed",
+    capacity: 800,
+    venue: "Port Louis Marina",
+    startsAt: "2026-10-20T00:00:00Z",
+    endsAt: "2026-10-20T04:00:00Z",
+    tiers: [
+      {
+        allocation: 800,
+        held: 0,
+        id: "t1",
+        name: "General",
+        perAccountLimit: 6,
+        price: { amountMinor: 5000, currency: "XCD" },
+        remaining: 188,
+      },
+    ],
+  });
+
+  function renderNext(door: { links: number; paired: number } | null) {
+    return render(
+      <OrganiserOverview
+        door={door}
+        listings={[next, ...listings]}
+        now={NOW}
+        organiser={makeOrganiser({ name: "Feel Free Promotions" })}
+        settlement={[
+          summary({ listingId: "evt-n", claimed: 612, admitted: 4, issues: 0 }),
+        ]}
+        viewerName="Ada Byron"
+      />
+    );
+  }
+
+  it("leads with the event: countdown, tickets sold against capacity, door team and gate phones", () => {
+    renderNext({ links: 8, paired: 6 });
+    const panel = screen
+      .getByRole("heading", { name: "Harbour Fete", level: 2 })
+      .closest("section") as HTMLElement;
+    const scoped = within(panel);
+    expect(scoped.getByText("In 2 days")).toBeInTheDocument();
+    expect(scoped.getByText("612 of 800")).toBeInTheDocument();
     expect(
-      within(main).getAllByRole("link", { name: NEW_EVENT_LABEL })[0]
-    ).toHaveAttribute("href", "/dash/events/new");
+      scoped.getByRole("progressbar", { name: "Tickets sold" })
+    ).toBeInTheDocument();
+    expect(scoped.getByText("188")).toBeInTheDocument();
+    expect(scoped.getByText("6 of 8 links opened")).toBeInTheDocument();
+    expect(scoped.getByText("6 paired")).toBeInTheDocument();
+    expect(scoped.getByRole("link", { name: "Orders" })).toHaveAttribute(
+      "href",
+      "/dash/events/evt-n/orders"
+    );
+    expect(
+      scoped.getByRole("link", { name: "Door and box office" })
+    ).toHaveAttribute("href", "/dash/events/evt-n/door");
+    expect(
+      scoped.getByRole("link", { name: "View public page" })
+    ).toBeInTheDocument();
+  });
+
+  it("leaves the door team and gate phones out when they cannot be read", () => {
+    renderNext(null);
+    expect(screen.queryByText("Door team")).toBeNull();
+    expect(screen.queryByText("Gate phones")).toBeNull();
+    expect(screen.getByText("612 of 800")).toBeInTheDocument();
+  });
+
+  it("lists what is left before the night with a written status", () => {
+    renderNext({ links: 8, paired: 6 });
+    const todo = within(
+      screen
+        .getByRole("heading", { name: "To do before the night" })
+        .closest("div[data-slot=card]") as HTMLElement
+    );
+    expect(todo.getByText("Door team invitations")).toBeInTheDocument();
+    expect(todo.getByText("2 links not opened yet.")).toBeInTheDocument();
+    expect(todo.getAllByText("Needed").length).toBe(1);
+    expect(todo.getAllByText("Ready").length).toBeGreaterThan(1);
+    expect(todo.getByRole("link", { name: "Open door" })).toHaveAttribute(
+      "href",
+      "/dash/events/evt-n/door"
+    );
   });
 });

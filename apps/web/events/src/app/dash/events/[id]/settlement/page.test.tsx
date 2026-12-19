@@ -53,14 +53,13 @@ beforeEach(() => {
 });
 
 describe("Settlement page", () => {
-  it("marks Finance as the current section and scopes the nav to this event", async () => {
+  it("scopes the nav to this event", async () => {
     render(await show());
     expect(
       screen.getByRole("heading", { name: "Settlement" })
     ).toBeInTheDocument();
     expect(shell).toHaveBeenCalledWith(
       expect.objectContaining({
-        active: "finance",
         viewerName: "Ada Byron",
         event: { id: EVENT_ID, ticketed: true, title: "Harbour Fete" },
       })

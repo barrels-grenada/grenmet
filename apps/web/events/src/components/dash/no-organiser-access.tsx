@@ -15,12 +15,8 @@ import { OrganiserRequestForm } from "./organiser-request-form";
 export async function NoOrganiserAccess() {
   const [access, viewer] = await Promise.all([getManagedAccess(), getViewer()]);
   return (
-    <DashShell
-      active="events"
-      eventName="Organiser dashboard"
-      viewerName={viewer.name}
-    >
-      <main className="mx-auto max-w-xl space-y-4 px-4 py-16 text-center">
+    <DashShell eventName="Organiser dashboard" viewerName={viewer.name}>
+      <div className="mx-auto max-w-xl space-y-4 py-10 text-center">
         {access.kind === "events-disabled" ? (
           <EventsSwitchedOff />
         ) : (
@@ -39,7 +35,7 @@ export async function NoOrganiserAccess() {
         <Link className={cn(buttonVariants({ size: "lg" }), "h-11")} href="/">
           Back to events
         </Link>
-      </main>
+      </div>
     </DashShell>
   );
 }

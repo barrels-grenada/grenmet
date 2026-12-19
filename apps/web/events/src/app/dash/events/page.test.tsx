@@ -50,14 +50,13 @@ beforeEach(() => {
 });
 
 describe("My events page", () => {
-  it("marks My events as the current section and passes the remembered event", async () => {
+  it("passes the remembered event", async () => {
     render(await DashEventsPage());
     expect(
       screen.getByRole("heading", { name: "My events" })
     ).toBeInTheDocument();
     expect(shell).toHaveBeenCalledWith(
       expect.objectContaining({
-        active: "events",
         viewerName: "Ada Byron",
         event: { id: "evt-1", ticketed: true, title: "Harbour Fete" },
       })

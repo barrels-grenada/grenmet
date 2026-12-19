@@ -110,13 +110,15 @@
   },
   "overrides": [
     {
-      // Markdown stays unformatted for now, so the push hook and CI apply the
-      // same rule: CI's lint runs per package and never checks Markdown, while
-      // the light push hook checked any Markdown file a branch edited and failed
-      // on formatting the branch did not write (373 of 539 docs are unformatted).
-      // AGENTS.md files also have byte budgets (scripts/guardrails/context-budget
-      // and the Codex chain budget) that table padding would break. To turn it
-      // on: format every Markdown file in one PR, then check Markdown in CI too.
+      // Markdown stays unformatted. Biome 2.6 pads every table cell to its
+      // column's widest cell and has no option to stop: docs/env.md would grow
+      // from 174 KB to 659 KB, AGENTS.md files would break their byte budgets
+      // (scripts/guardrails/context-budget and the Codex chain budget), and one
+      // longer cell would rewrite every row of a table, so parallel branches
+      // conflict. CI's lint (per package) only ever format-checked the Markdown
+      // inside packages, while the light push hook checked any Markdown file a
+      // branch edited, so the two disagreed on docs/ and the repository root.
+      // Markdown is still linted.
       "includes": ["**/*.md"],
       "formatter": { "enabled": false }
     },

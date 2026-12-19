@@ -11,7 +11,7 @@ export interface AdvancedLink {
 
 export const ADVANCED_LINKS: readonly AdvancedLink[] = [
   {
-    description: "The opening-balance import and roster overrides.",
+    description: "Roster overrides.",
     label: "More HR setup tools",
     path: "/hr-setup",
   },

@@ -1,10 +1,1 @@
-[
-  "src.auth.models.Permission.roles",
-  "src.auth.models.Role.permissions",
-  "src.auth.models.Role.users",
-  "src.auth.models.Session.user",
-  "src.auth.models.User.roles",
-  "src.auth.models.User.sessions",
-  "src.auth.models.User.user_image",
-  "src.auth.models.UserImage.user"
-]
+[]

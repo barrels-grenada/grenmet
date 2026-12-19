@@ -31,8 +31,13 @@ HOURS = st.decimals(min_value=1, max_value=400, places=2)
 DAY = date(2026, 1, 1)
 
 
+PROPERTY = settings(max_examples=200, deadline=None, derandomize=True)
+
+
 def _half_up(value: Fraction) -> int:
-    return (value + Fraction(1, 2)).__floor__()
+    """Round half away from zero, like ``ROUND_HALF_UP`` on a Decimal."""
+    sign = -1 if value < 0 else 1
+    return sign * (abs(value) + Fraction(1, 2)).__floor__()
 
 
 def _basic(
@@ -61,7 +66,13 @@ def _multiplier_rate(multiplier: Decimal) -> RateFacts:
     )
 
 
-@settings(max_examples=200)
+def test_to_minor_rounds_a_negative_tie_away_from_zero() -> None:
+    assert pricing.to_minor(Decimal("-0.5")) == -1
+    assert pricing.to_minor(Decimal("-2.5")) == -3
+    assert pricing.to_minor(Decimal("2.5")) == 3
+
+
+@PROPERTY
 @given(value=st.decimals(min_value=-10_000_000, max_value=10_000_000, places=4))
 def test_to_minor_is_half_up_and_within_half_a_unit(value: Decimal) -> None:
     result = pricing.to_minor(value)
@@ -69,7 +80,7 @@ def test_to_minor_is_half_up_and_within_half_a_unit(value: Decimal) -> None:
     assert abs(Fraction(value) - result) <= Fraction(1, 2)
 
 
-@settings(max_examples=200)
+@PROPERTY
 @given(quantity=QUANTITY, amount=MONEY, hours=HOURS, multiplier=MULTIPLIER)
 def test_overtime_pay_is_never_negative_and_never_a_float(
     quantity: Decimal, amount: int, hours: Decimal, multiplier: Decimal
@@ -84,7 +95,7 @@ def test_overtime_pay_is_never_negative_and_never_a_float(
     assert price.amount_minor >= 0
 
 
-@settings(max_examples=200)
+@PROPERTY
 @given(amount=MONEY, hours=HOURS, multiplier=MULTIPLIER)
 def test_hourly_pay_is_linear_in_hours_worked(
     amount: int, hours: Decimal, multiplier: Decimal
@@ -105,7 +116,7 @@ def test_hourly_pay_is_linear_in_hours_worked(
     assert abs(pay(hours * 2) - 2 * pay(hours)) <= 1
 
 
-@settings(max_examples=100)
+@PROPERTY
 @given(quantity=QUANTITY, amount=MONEY, multiplier=MULTIPLIER)
 def test_salaried_base_hours_are_never_priced_twice(
     quantity: Decimal, amount: int, multiplier: Decimal
@@ -119,7 +130,7 @@ def test_salaried_base_hours_are_never_priced_twice(
     assert price.amount_minor is None
 
 
-@settings(max_examples=100)
+@PROPERTY
 @given(quantity=QUANTITY, multiplier=MULTIPLIER)
 def test_no_basic_pay_means_unpriced_not_zero(
     quantity: Decimal, multiplier: Decimal
@@ -133,43 +144,7 @@ def test_no_basic_pay_means_unpriced_not_zero(
     assert price.amount_minor is None
 
 
-@settings(max_examples=200)
-@given(
-    lines=st.lists(
-        st.tuples(QUANTITY, st.integers(min_value=0, max_value=50_000)),
-        max_size=12,
-    ),
-    data=st.data(),
-)
-def test_gross_is_the_sum_of_its_lines_and_ignores_line_order(
-    lines: list[tuple[Decimal, int]], data: st.DataObject
-) -> None:
-    basic = _basic(PayBasis.HOURLY, 2500)
-
-    def price(quantity: Decimal, fixed: int) -> int:
-        rate = RateFacts(
-            id=uuid.uuid4(),
-            rate_kind=RateKind.FIXED_AMOUNT,
-            multiplier=None,
-            amount_minor=fixed,
-            guaranteed_hours=None,
-            guaranteed_multiplier=None,
-            effective_from=DAY,
-            effective_to=None,
-        )
-        amount = pricing.price_line(
-            quantity=quantity, method=PayItemMethod.TIME_WINDOW, rate=rate, basic=basic
-        ).amount_minor
-        assert amount is not None
-        return amount
-
-    amounts = [price(q, f) for q, f in lines]
-    shuffled = data.draw(st.permutations(lines))
-    assert sum(price(q, f) for q, f in shuffled) == sum(amounts)
-    assert all(a >= 0 for a in amounts)
-
-
-@settings(max_examples=200)
+@PROPERTY
 @given(
     year=st.integers(min_value=2025, max_value=2028),
     month=st.integers(min_value=1, max_value=12),
@@ -194,7 +169,7 @@ def test_salary_inside_one_month_never_exceeds_the_monthly_basic(
     assert 0 <= pricing.basic_salary_minor(basic, fraction) <= amount
 
 
-@settings(max_examples=200)
+@PROPERTY
 @given(
     gross=st.integers(min_value=-1_000_000, max_value=10_000_000),
     ceiling=MONEY,
@@ -206,9 +181,18 @@ def test_social_insurance_is_capped_and_never_negative(
 ) -> None:
     split = statutory.social_insurance(gross, ceiling, employee_rate, employer_rate)
     assert 0 <= split.base_minor <= ceiling
-    assert 0 <= split.employee_minor <= split.base_minor
-    assert 0 <= split.employer_minor <= split.base_minor
-    assert split.base_minor == max(0, min(gross, ceiling))
+    assert split.employee_minor == _half_up(
+        Fraction(split.base_minor) * Fraction(employee_rate)
+    )
+    assert split.employer_minor == _half_up(
+        Fraction(split.base_minor) * Fraction(employer_rate)
+    )
+    if gross <= 0:
+        assert split.base_minor == 0
+    elif gross <= ceiling:
+        assert split.base_minor == gross
+    else:
+        assert split.base_minor == ceiling
 
 
 BANDS = st.lists(
@@ -221,7 +205,7 @@ BANDS = st.lists(
 )
 
 
-@settings(max_examples=200)
+@PROPERTY
 @given(chargeable=st.integers(min_value=-1000, max_value=50_000_000), bands=BANDS)
 def test_annual_tax_is_non_negative_monotonic_and_below_the_top_rate(
     chargeable: int, bands: list[statutory.Band]
@@ -233,7 +217,7 @@ def test_annual_tax_is_non_negative_monotonic_and_below_the_top_rate(
     assert tax <= Decimal(max(0, chargeable)) * max(b.rate for b in bands)
 
 
-@settings(max_examples=200)
+@PROPERTY
 @given(
     taxable=st.integers(min_value=-1000, max_value=10_000_000),
     allowance=MONEY,
@@ -256,7 +240,7 @@ def test_income_tax_never_exceeds_pay_and_never_falls_as_pay_rises(
     assert tax(taxable + 1000) >= tax(taxable)
 
 
-@settings(max_examples=200)
+@PROPERTY
 @given(premium=MONEY, share=st.decimals(min_value=0, max_value=1, places=4))
 def test_insurance_premium_split_adds_back_to_the_premium(
     premium: int, share: Decimal

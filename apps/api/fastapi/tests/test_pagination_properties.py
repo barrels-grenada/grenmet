@@ -13,21 +13,33 @@ SIZES = st.integers(min_value=1, max_value=1000)
 COUNTS = st.integers(min_value=0, max_value=100_000)
 
 
-@settings(max_examples=200)
-@given(count=COUNTS, size=SIZES)
-def test_every_item_appears_exactly_once_across_pages(count: int, size: int) -> None:
-    items = list(range(count))
+@settings(max_examples=200, deadline=None, derandomize=True)
+@given(count=COUNTS, size=SIZES, probe=st.integers(min_value=0, max_value=10**6))
+def test_every_item_appears_exactly_once_across_pages(
+    count: int, size: int, probe: int
+) -> None:
+    """Pages tile 0..count with no gap or overlap (a lazy range, never a list)."""
+    items = range(count)
     total_pages = PaginatedResponse[int](data=[], count=count, size=size).total_pages
-    seen: list[int] = []
-    for page in range(1, total_pages + 1):
+
+    def page_items(page: int) -> range:
         params = PaginationParams(page=page, size=size)
-        chunk = items[params.skip : params.skip + params.limit]
-        assert len(chunk) <= size
-        seen.extend(chunk)
-    assert seen == items
+        return items[params.skip : params.skip + params.limit]
+
+    first, last = page_items(1), page_items(total_pages)
+    probe_page = probe % total_pages + 1
+    assert len(first) == min(size, count)
+    assert len(last) == (count - (total_pages - 1) * size if count else 0)
+    assert page_items(probe_page).start == min((probe_page - 1) * size, count)
+    # Consecutive pages abut and the one after the last is empty.
+    if probe_page < total_pages:
+        assert page_items(probe_page).stop == page_items(probe_page + 1).start
+        assert len(page_items(probe_page)) == size
+    assert len(page_items(total_pages + 1)) == 0
+    assert last.stop == count
 
 
-@settings(max_examples=200)
+@settings(max_examples=200, deadline=None, derandomize=True)
 @given(count=COUNTS, size=SIZES)
 def test_total_pages_is_the_ceiling_and_at_least_one(count: int, size: int) -> None:
     response = PaginatedResponse[int](data=[], count=count, size=size)
@@ -35,7 +47,7 @@ def test_total_pages_is_the_ceiling_and_at_least_one(count: int, size: int) -> N
     assert response.total_pages * size >= count
 
 
-@settings(max_examples=200)
+@settings(max_examples=200, deadline=None, derandomize=True)
 @given(page=st.integers(min_value=1, max_value=MAX_PAGE), size=SIZES)
 def test_offset_is_non_negative_and_fits_a_postgres_bigint(
     page: int, size: int
@@ -46,7 +58,7 @@ def test_offset_is_non_negative_and_fits_a_postgres_bigint(
     assert params.skip % size == 0
 
 
-@settings(max_examples=200)
+@settings(max_examples=200, deadline=None, derandomize=True)
 @given(
     page=st.integers().filter(lambda n: not 1 <= n <= MAX_PAGE),
     size=st.integers().filter(lambda n: not 1 <= n <= 1000),

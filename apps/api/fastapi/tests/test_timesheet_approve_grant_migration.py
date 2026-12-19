@@ -194,7 +194,7 @@ def test_the_revision_follows_the_previous_head() -> None:
     script = ScriptDirectory.from_config(Config("alembic.ini"))
     target = script.get_revision(REVISION)
     assert target is not None
-    assert target.down_revision == "aviationmetsettings20261225"
+    assert target.down_revision == "loweremailunique20270104"
 
 
 def test_only_acting_timesheet_stage_roles_gain_the_key(

@@ -9,7 +9,7 @@ Additive: it never removes a grant, and re-running is harmless. One
 ``MIGRATION_GRANT`` audit row is written per role.
 
 Revision ID: timesheetapprovegrant20270104
-Revises: aviationmetsettings20261225
+Revises: loweremailunique20270104
 """
 
 import sqlalchemy as sa
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "timesheetapprovegrant20270104"
-down_revision = "aviationmetsettings20261225"
+down_revision = "loweremailunique20270104"
 branch_labels = None
 depends_on = None
 

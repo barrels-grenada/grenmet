@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import User
+from src.auth.models import RoleAssignmentScope, User
 from src.exceptions import AppException
 from src.notifications import events
 from src.notifications import service as notification_service
@@ -99,7 +99,7 @@ async def test_a_role_carrying_a_sender_permission_is_enough(
 ) -> None:
     person = await make_user(db_async)
     role, _ = await make_role_with_permission(db_async, "eregister.observe")
-    await assign_role(db_async, user=person, role=role)
+    await assign_role(db_async, user=person, role=role, scope=RoleAssignmentScope.ALL)
 
     listed = await _listed(db_async, person)
 

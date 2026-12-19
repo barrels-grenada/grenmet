@@ -88,6 +88,41 @@ upstream UI libraries unless our composition or custom behavior introduces risk.
 | Production | Safe readiness/public checks, release-linked error monitoring and operational alerts; no general mutation/fuzzing suite against live business records |
 | Scheduled operations | Restore drills, broader security checks and performance testing against designated test targets |
 
+Mutation testing (#3277, #3294) changes the code under test and counts how many changes a test catches. The frontend side is StrykerJS on `packages/auth`, weekly (`.github/workflows/mutation-testing.yml`, baseline score 61.06%). The API side is Cosmic Ray, nightly (`.github/workflows/mutation-api-nightly.yml`): mutmut cannot run because the API imports everything as `src.*`, and Cosmic Ray, run from `apps/api/fastapi`, does not mind. Scope and test command are in `apps/api/fastapi/mutation/cosmic-ray.toml` (first module: `src/utils/signed_token.py`; widen one module at a time, pairing it with its fast tests). Locally, from `apps/api/fastapi`: `cosmic-ray init mutation/cosmic-ray.toml mutation/session.sqlite`, then `cosmic-ray baseline mutation/cosmic-ray.toml`, `cosmic-ray exec ...`, `cr-rate mutation/session.sqlite` (the share of survivors) and `cr-report mutation/session.sqlite --surviving-only`, each prefixed with `uv run --frozen --package fast-back`. Both runs only report; there is no failing threshold yet.
+
+### Whole-CI rehearsal on marcus100: `pnpm ci:local`
+
+`pnpm ci:local` runs most of the checks GitHub CI runs, in CI order, on this machine,
+to catch failures before a push. It is a rehearsal, not a replacement: GitHub CI
+stays the required gate, and a local pass says nothing about the checks it lists
+under "Not covered locally (GitHub CI only)". Stages: `preflight` (Docker daemon
+identity, free ports, disk and memory, frozen and strict-peer lockfiles), `static`
+(Biome, type-check, ruff and mypy), `rules` (guardrail, delivery, verification,
+monitoring and docs tests, the range guardrails, commit trailers, Docker workspace
+and module tier list checks against `--base`, design-system drift and contrast,
+client drift, type-check and build, breaking-change check), `web` (`pnpm test`),
+`api` (the full FastAPI suite with coverage on a disposable PostgreSQL, with CI's API
+environment: no `REDIS_URL`, the same mail settings, UTC like GitHub's runners; then the collector suites),
+`fuzz` (optional), `browser` (its own disposable PostgreSQL, Redis and Mailpit at
+CI's pinned image digests, `e2e-api.sh prepare`, the app builds and each Playwright
+suite) and `coverage` (the floors). It stops at the first failure; `--keep-going`
+runs on, `--only static,rules` or `--from api` narrows it, `--with-fuzz` adds the
+fuzz stage, `--base <ref>` sets the base the range checks use (default `origin/dev`;
+fetch it first) and `--list` prints the plan and the not-covered list. Each stage
+runs through `~/.local/bin/heavy`, writes `reports/ci-local/<short-sha>/<stage>.log`
+and the run ends with `reports/ci-local/<short-sha>/index.html` (stage, status,
+duration, log, links to the Playwright and coverage HTML). The final summary and the
+report both print the "Not covered locally (GitHub CI only)" list from one table in
+`ci-local.mjs`, which a unit test pins: CodeQL, dependency-review, secret-scan,
+ai-review, rulesets drift, smokeshow, staging-smoke, live-contract, deploys, the API
+endpoint ledger, the `alembic upgrade head` smoke and CMS migration rollback test,
+the Trivy scan, Docker image builds and smoke, core storage integration,
+`openapi.json` freshness, the pull-request UI smoke and SURFACE. Run `pnpm ci:local`
+directly: it wraps each step in `heavy` itself with a three-hour limit. Started under
+a plain `heavy` (one-hour limit) a long run is refused; use
+`HEAVY_MAX_SECONDS=10800 ~/.local/bin/heavy pnpm ci:local`. Details:
+`scripts/verification/README.md`.
+
 Share scripts where the checks are equivalent. Keep separate commands where
 infrastructure, credentials, side effects or purpose differ. Required checks must
 fail when required services/configuration are missing. An optional local skip
@@ -341,6 +376,27 @@ stays at the committed value.
 
 `cms`, `elections`, `docs`, `account` and `hr` have no coverage provider yet (`docs` has
 Vitest and `node --test` suites but no coverage report); adding one is a separate change.
+
+## Conditional tests: where each one runs (skip hygiene, #4340 to #4344)
+
+A test that skips when a dependency is missing is not acceptance evidence. The rule:
+the suite that owns the dependency fails when it is missing in CI (`CI` is set by
+GitHub Actions) and skips only on a developer machine, with the issue number in the
+reason. Run `pytest -rs` or Playwright's list reporter to see what skipped.
+
+| Test | Skips when | Runs in CI | Missing in CI |
+| --- | --- | --- | --- |
+| API: `test_account_invite`, `test_mail_drain` (deploy compose file and Dockerfile), `wxproducts/test_synop_codes`, `wxproducts/test_forecast_pdf` (monorepo packages), `test_email_code` and `monitoring/test_client_errors` (Redis), `bookings/test_row_level_security` (superuser login), `iwxxm_support` (XSD schemas) | the API-only container lacks the file, service or role | `API Tests (shard i/8)` in `ci-api.yml`: full checkout, the Redis and Postgres (`app`, a superuser) services, the fetched IWXXM schemas | fails: `tests/dependency_policy.py` (`missing_dependency`) |
+| API: `almanac/test_astro.py::test_sun_and_moon_match_usno_within_tolerance` | `tests/almanac/fixtures/usno_oneday_grenada.json` is missing | nowhere until the fixture is committed (#4340: the US Naval Observatory API refused every connection from both build machines on 19 Dec 2026) | still skips |
+| Journeys: cap and GMS Admin specs, `*.setup.ts`, `tests/journeys/ops` (reason "Not the browser-journeys API") | the API on `E2E_API_URL` is not the journeys stack | `Browser journeys` in `e2e.yml`. A pull request runs only the `@smoke` journeys of the apps it touches (cap: `cap-desk-board`; GMS Admin: both setups and `eregister-wis2`, none skipped in the run of 19 Dec 2026); the other cap and GMS Admin specs run when the workflow is dispatched by hand (all apps, no `@smoke` filter) | fails: `isJourneyStack` throws when the marker is absent and `CI` is set (`scripts/guardrails/e2e-kit.test.mjs`). `tests/journeys/ops` is not wired into `e2e.yml` yet |
+| Staging: every signed-in spec in `tests/staging` (`STAGING_E2E_EMAIL`, `STAGING_E2E_PASSWORD`) | the account secrets are unset | `Staging journeys` in `staging-smoke.yml`, the release gate; it requires the secrets and sets `STAGING_REQUIRE_ACCOUNT=1` | fails (`requireAccount`) |
+| Staging: the three admin console specs (`STAGING_ADMIN_EMAIL`, `STAGING_ADMIN_PASSWORD`) | the admin account secrets are unset | not yet: the repository has no admin secrets and the workflow does not pass them | fails when `STAGING_REQUIRE_ADMIN_ACCOUNT=1`; the owner sets that in the release gate once the secrets exist |
+| Staging: `a11y.spec.ts` for `admin` | the host redirects to Cloudflare Access and the journeys hold no service token for it | never (accepted exception: the other six maintained sites are checked) | skips; any other host behind Access fails |
+| Staging: `printix-rehearsal.spec.ts` (`PRINTIX_REHEARSAL=1`, `PRINTIX_TOTP_FILE`) | a manual hardware rehearsal, never part of the release gate | never, by design | skips |
+| CMS: `editorial.integration`, `newsletter-feed.integration`, `publication-log-rollback` (`CMS_TEST_DATABASE_URL`) | the plain `pnpm test` run has no database | the `storage` job of `ci-web.yml`, through `scripts/verification/storage.sh` (the rollback test gets its own `cms_scratch_` database) | the unit run skips; the storage job fails if a suite does not pass |
+| Auth: `two-step.spec.ts` | no account in `E2E_ACCOUNTS` has a TOTP secret | the code step runs in the staging release gate (`STAGING_E2E_TOTP_SECRET`); the journeys stack has no two-step account | skips |
+| GMS Admin: `aviation-warnings.signed-in.spec.ts` (`E2E_AVIATION_STATE_A`, `E2E_AVIATION_STATE_B`) | two staging forecaster sessions are not supplied | nowhere: a manual journey no workflow runs | skips |
+| API: `cap/test_cap_transitions.py` | never: supersede and revert-to-draft are side effects of other actions and are excluded from the parametrization, with the tests that cover them named | `API Tests (shard i/8)` | not applicable |
 
 ## Current gaps and follow-up
 

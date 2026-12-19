@@ -64,6 +64,48 @@ Backend and storage images match their respective CI service images. Redis is
 available for backend tests. Nothing connects to staging or production; scheduled
 backups remain production-only. These commands do not deploy or publish images.
 
+## `pnpm ci:local`: GitHub CI, locally, with a report
+
+`node scripts/verification/ci-local.mjs` (`pnpm ci:local`) reproduces most of CI as
+ordered stages, to catch failures before a push. GitHub CI stays the required gate: a
+local pass does not cover what the run's "Not covered locally (GitHub CI only)" list
+names. The tool reuses the pieces above rather than copying them: `changed.mjs`
+(`apiLintCheck`, the ruff and mypy command), `run.mjs backend` (disposable stack,
+`backend.sh` with coverage), `e2e-api.sh` (through `ci-local-browser.sh`, the
+steps of `e2e.yml`) and `guardrails/check-coverage.mjs`.
+
+| Stage | Runs |
+| --- | --- |
+| `preflight` | Docker daemon identity, app ports free (from `docs/ports.md`; the dev stack's 8000, 5432, 6379, 1025, 8025 and SURFACE's 8081-8083, 9000, 3100 are only reported, never bound or stopped), disk, memory, `pnpm install --frozen-lockfile --offline`, the same with `--strict-peer-dependencies` (Peer Dependencies), `uv lock --check` |
+| `static` | `pnpm check:ci`, `pnpm type-check`, API ruff and mypy |
+| `rules` | `test:guardrails`, `test:delivery`, `check-docker-workspaces`, `test:verification`, the monitoring `unittest`s, `pnpm guardrails --base <merge-base> --head HEAD`, `check-commit-trailers`, the module tier list comparison with the base, `test:docs`, doc links, portfolio, `design-system:check` and `:contrast`, `generate:api-client`, the API checker tests, `check:drift`, API client type-check and build, `check:api-breaking`. The range checks compare the committed range from `git merge-base <--base> HEAD` to `HEAD`, as CI does for a pull request into `dev`; uncommitted changes are not in that range |
+| `web` | `pnpm test` |
+| `api` | `run.mjs backend` (full suite, coverage XML and HTML) with `VERIFY_CI_ENV=1`, which matches ci-api.yml's test shard: no Redis container and no `REDIS_URL` (the limiter and lockout count in each pytest process, as in CI; one Redis database shared by the xdist workers made step-up and per-account limiter tests fail), `SMTP_HOST`/`EMAILS_FROM_EMAIL` as CI sets them, and `TZ=UTC` (every `ci:local` step runs in UTC like GitHub's runners: in a UTC-4 host zone nine step-up tests fail with 403 `step_up_required`); then `collectors.sh` (Operational Collector Tests) |
+| `fuzz` | `run.mjs backend -m fuzz` with the same CI environment; only with `--with-fuzz` or `--only fuzz` |
+| `browser` | its own disposable PostgreSQL, Redis and Mailpit containers (images pinned by digest as in `e2e.yml` and the compose files, volumes removed with them, leftovers of a killed run removed by the next one) and API on free ports (the dev stack is untouched), `e2e-api.sh prepare` (migrations and seeds), builds one at a time, every app's Playwright suite (60 s apart, `CI_LOCAL_SUITE_PAUSE`, so the per-minute sign-in limit clears) and `tests/journeys`; API log in `browser-api.log` |
+| `coverage` | web `test:coverage` for the floor apps, then `check-coverage.mjs` |
+
+Flags: `--only a,b`, `--from a`, `--keep-going` (default is fail-fast), `--with-fuzz`,
+`--list`, `--base <ref>` (default `origin/dev`; the range checks need it fetched).
+Output: `reports/ci-local/<short-sha>/` (gitignored) holds one log per stage and
+`index.html`, a static page with each stage's status, duration and log and links to
+the Playwright and coverage HTML. The end of every run, `--list` and the report print
+"Not covered locally (GitHub CI only)", generated from `NOT_COVERED_LOCALLY` in
+`ci-local.mjs` (pinned by `ci-local.test.mjs`): CodeQL, dependency-review,
+secret-scan, ai-review, rulesets drift, smokeshow, staging-smoke, live-contract,
+deploys, the API endpoint ledger, the `alembic upgrade head` smoke and CMS migration
+rollback test, the Trivy scan, Docker image builds and smoke, core storage
+integration, `openapi.json` freshness, the pull-request UI smoke and SURFACE. Commands run
+through `~/.local/bin/heavy` when it exists, with memory caps for the shared 9 GB
+agents.slice (`--concurrency=2` type-checks, `NODE_OPTIONS=--max-old-space-size=3072`,
+`TEST_WORKERS=3`, `HEAVY_MAX_SECONDS=10800`; any of them already set wins). Run
+`pnpm ci:local` directly: each step then gets heavy's three-hour limit. Under a plain
+`heavy pnpm ci:local` the outer heavy's one-hour limit covers the whole run, so a plan
+with a long stage is refused unless the outer heavy was started with
+`HEAVY_MAX_SECONDS=10800 ~/.local/bin/heavy pnpm ci:local` (or
+`CI_LOCAL_ALLOW_NESTED=1`). The planner, table and image-pin tests are in
+`ci-local.test.mjs`.
+
 ## CI and manually managed test services
 
 CI invokes the same scripts, passing explicit disposable service configuration:

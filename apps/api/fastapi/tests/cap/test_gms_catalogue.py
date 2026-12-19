@@ -14,6 +14,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
+from src.auth.models import RoleAssignmentScope
 from src.auth.utils import create_access_token
 from src.cap import catalogue, levels
 from src.cap.levels import GmsColour, GmsProduct
@@ -103,7 +104,7 @@ async def test_either_desk_permission_can_read_the_catalogue(
 ) -> None:
     user = await make_user(db_async)
     role, _ = await make_role_with_permission(db_async, permission)
-    await assign_role(db_async, user=user, role=role)
+    await assign_role(db_async, user=user, role=role, scope=RoleAssignmentScope.ALL)
     token = create_access_token(
         user.id,
         expires_delta=timedelta(minutes=auth_settings.ACCESS_TOKEN_EXPIRE_MINUTES),

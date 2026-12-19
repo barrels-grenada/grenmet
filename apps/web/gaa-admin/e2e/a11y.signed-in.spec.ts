@@ -25,6 +25,7 @@ const PAGES = [
   { name: "users", path: "/users", who: SUPERUSER },
   { name: "roles", path: "/roles", who: SUPERUSER },
   { name: "weather products", path: "/wxproducts", who: SUPERUSER },
+  { name: "hourly WIS2 register", path: "/wxproducts/hourly", who: SUPERUSER },
   { name: "quality limits", path: "/quality-limits", who: SUPERUSER },
   { name: "HR home", path: "/hr", who: EMPLOYEE },
   { name: "HR leave", path: "/hr/leave", who: EMPLOYEE },
@@ -55,7 +56,7 @@ test.describe("GMS portal signed-in accessibility", {
       }, testInfo) => {
         test.skip(
           !(await isJourneyStack(API_URL)),
-          "Runs only against the browser-journeys API (scripts/verification/e2e-api.sh; #4342, review by 2027-01-31)."
+          "Runs only against the browser-journeys API (scripts/verification/e2e-api.sh; fails in CI, #4342)."
         );
         const context = await browser.newContext({
           colorScheme,

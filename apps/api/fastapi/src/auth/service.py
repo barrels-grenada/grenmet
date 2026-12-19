@@ -1160,6 +1160,11 @@ async def delete_user(
             totp_last_step=None,
             mfa_recovery_hashes=[],
             known_device_keys=[],
+            # Access flags: a reactivation or grant committed after the unlocked read
+            # must not survive the anonymisation (#3629).
+            is_active=False,
+            is_superuser=False,
+            cms_access="none",
             **dict.fromkeys(ADDRESS_FIELDS),
         )
     )

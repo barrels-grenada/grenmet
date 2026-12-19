@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
-from src.auth.models import User
+from src.auth.models import RoleAssignmentScope, User
 from src.auth.utils import create_access_token
 from src.eregister import deliveries
 from src.eregister.deliveries import summarise
@@ -160,7 +160,7 @@ async def test_loader_counts_only_sent_wis2_rows_for_the_station(
 async def _holder(db_async: AsyncSession, key: str) -> User:
     user = await make_user(db_async)
     role, _ = await make_role_with_permission(db_async, key)
-    await assign_role(db_async, user=user, role=role)
+    await assign_role(db_async, user=user, role=role, scope=RoleAssignmentScope.ALL)
     return user
 
 

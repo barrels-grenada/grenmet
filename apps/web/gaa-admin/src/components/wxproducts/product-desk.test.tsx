@@ -1060,6 +1060,37 @@ it("tells the forecaster to raise or lower an old draft above green", async () =
   );
   fireEvent.click(await screen.findByRole("button", { name: OPEN_MARINE }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "raise it to a warning (a CAP alert) or change it to green"
+    "raise it to a warning (a CAP alert) or change the level to green"
+  );
+});
+
+it("tells the forecaster the same for a green draft with a Watch purpose", async () => {
+  actions.loadProductsAction.mockResolvedValue({
+    ok: true,
+    products: [
+      {
+        id: "7d517fe0-a25b-4f12-a2b4-eaaed8116012",
+        kind: "marine",
+        values: {
+          ...emptyProduct("marine", grenadaDate()),
+          level: "Green",
+          notice: "Watch",
+        },
+        revision: 1,
+        publishedRevision: null,
+        updatedAt: "2026-10-07T12:00:00Z",
+      },
+    ],
+  });
+  render(
+    <ProductDesk
+      description="Test desk."
+      kinds={["marine"]}
+      title="Bulletins"
+    />
+  );
+  fireEvent.click(await screen.findByRole("button", { name: OPEN_MARINE }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Watch or Warning notice"
   );
 });

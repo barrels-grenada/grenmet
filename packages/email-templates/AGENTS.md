@@ -11,7 +11,7 @@ FastAPI (`src/email.py`) POSTs to the auth app's `/api/email/render` (`EMAIL_REN
 - Adding a template: add the component, extend `TemplateName` and the `renderTemplate` switch, export it from `index.ts`, and update the FastAPI caller. Keep the Jinja fallback in step or document that it's missing.
 - Product/client branding is supplied by the caller; templates stay brand-neutral.
 - Props arrive as untyped JSON from FastAPI. Validate required fields before rendering.
-- `letter` (`src/letter.tsx`): a personal note from a named Barrels person, for Barrels-sent mail only. Known gap: no Jinja fallback yet (the FastAPI sender lands in part 2 of issue #2269).
+- `letter` (`src/letter.tsx`): a personal note from a named Barrels person, for Barrels-sent mail only. No Jinja fallback. Sender identity: `staff_sender_identity(first_name, reply_to)` in `apps/api/fastapi/src/email.py` gives "<First> from Barrels" and the staff Reply-To.
 
 ## Newsletter (ADR-0052)
 

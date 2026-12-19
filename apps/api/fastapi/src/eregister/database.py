@@ -15,7 +15,9 @@ def get_engine() -> AsyncEngine | None:
         if url.get_backend_name() != "postgresql":
             raise ValueError("EREGISTER_DATABASE_URL must use PostgreSQL")
         _engine = create_async_engine(
-            url.set(drivername="postgresql+asyncpg"), pool_pre_ping=True
+            url.set(drivername="postgresql+asyncpg"),
+            pool_pre_ping=True,
+            hide_parameters=True,
         )
         db_timeouts.install_asyncpg_settings(_engine)
     return _engine

@@ -1,9 +1,7 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
+import { allHurricanepages } from "content-collections";
 import { describe, expect, it } from "vitest";
-// Imported by path: the "content-collections" alias is a tsconfig path, and
-// tests need no lint exemption for it this way.
-import { allHurricanepages } from "../.content-collections/generated";
 
 // The generated collection comes from `content-collections build`, which the
 // test script runs first. A page whose frontmatter does not parse (for example

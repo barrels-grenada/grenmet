@@ -23,7 +23,10 @@ test("a duty manager works the ops log and the incident pages", {
   tag: ["@journey-ops-desk"],
 }, async ({ browser }) => {
   const context = await opsContext(browser);
-  test.skip(!context, "Not the browser-journeys API.");
+  test.skip(
+    !context,
+    "Not the browser-journeys API (fails in CI: isJourneyStack, #4342)."
+  );
   if (!context) return;
   const run = Date.now().toString(36);
   const entryText = `E2E runway inspection ${run}`;

@@ -18,7 +18,7 @@ test.describe("GMS Pro, signed out", {
     page,
     stagingDomain,
   }) => {
-    await page.goto(host(stagingDomain, "gmsdash", "/meteogram"));
+    await page.goto(host(stagingDomain, "gmspro", "/meteogram"));
     await expect(page).toHaveURL(AUTH_HOST_URL);
     await expect(
       page.getByRole("heading", { level: 1, name: METEOGRAM_HEADING })

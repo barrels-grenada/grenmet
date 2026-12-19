@@ -63,7 +63,9 @@ Every package under `src/` is in exactly one layer, recorded in
    `database.py` are the only exception: they wire the app.
 2. **Platform modules**: the fundamentals any product may use, such as `auth`,
    `organisations`, `audit`, `notifications`, `storage`, `feature_flags`,
-   `payments`, `billing`, `worker`, `contacts` and `cases`. They may use the
+   `payments`, `billing`, `worker`, `contacts`, `cases` and `iwxxm` (the IWXXM
+   encoders and Schematron checks that eregister and aviationmet both use, #4101;
+   it imports no product). They may use the
    kernel and other platform modules, never a product. Two platform modules must
    not import each other: one depends on the other.
 3. **Product modules**: one business capability each, such as `hr`, `cap`,
@@ -103,6 +105,15 @@ for renames only, and the review checks that the diff adds no new kind of link.
 
 **A new module** is added to `module_layers.py` in the same change. Choose
 product unless several unrelated products need it and it knows no product.
+
+## Amendment, 18 Dec 2026 (#4101)
+
+`iwxxm` is a platform module. The IWXXM document helpers, the XSD and Schematron
+check, the TAF encoder, the schema manifest and the Grenada aerodrome reference moved
+out of `eregister/encoders` into `src/iwxxm`, so `aviationmet` can encode an issued
+TAF without importing `eregister` (a product-to-product import). The SYNOP-based
+METAR/SPECI builder, which needs the register workbook, stays in
+`eregister/encoders/iwxxm.py` and imports `src.iwxxm`. No allowlist entry was added.
 
 ## Consequences
 

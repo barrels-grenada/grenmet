@@ -189,7 +189,7 @@ test("Printix printed-ticket flow on staging", {
 }) => {
   test.skip(
     !printixRehearsal,
-    "PRINTIX_REHEARSAL is not 1, or PRINTIX_TOTP_FILE is unset (#4343, review by 2027-01-31)"
+    "a manual hardware rehearsal, never the release gate: set PRINTIX_REHEARSAL=1 and PRINTIX_TOTP_FILE to run it (#4343)"
   );
   if (!printixRehearsal) {
     return;

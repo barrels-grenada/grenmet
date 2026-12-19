@@ -226,9 +226,8 @@ async def _account_by_email(session: AsyncSession, email: str) -> User | None:
     user: User | None = await session.scalar(
         select(User)
         .where(func.lower(User.email) == email.lower())
-        # Two rows that differ only by case must resolve the same way every time:
-        # the oldest verified account first, then the id.
-        .order_by(User.email_verified_at.asc().nulls_last(), User.id)
+        # Addresses are unique ignoring case (#4008): at most one row matches.
+        .order_by(User.id)
         .limit(1)
     )
     return user
@@ -868,6 +867,9 @@ async def password_login(
     await _require_totp(session, user, body.totp_code)
     await _require_app_authenticator(session, app, user)
     await reset_sign_in(email, address)
+    # Same rule as the handoff (#4047): no app session, and no app role, before the
+    # current Terms and Privacy Notice are agreed.
+    await _require_current_terms(session, app, user)
     await ensure_member(session, user, app)
     await record_auth_event(
         session, user, PASSWORD_SIGN_IN, method="password", app=app.key
@@ -989,6 +991,8 @@ async def google_finish(
     await _require_totp(session, user, body.totp_code)
     async with audit:
         await _require_app_authenticator(session, app, user)
+        # Same rule as the handoff (#4047), before the Google identity is linked.
+        await _require_current_terms(session, app, user)
         identity = await session.get(
             ExternalIdentity, (challenge.data["subject"], "google")
         )
@@ -1057,6 +1061,8 @@ async def phone_code_verify(
     )
     await _require_totp(session, user, body.totp_code)
     await _require_app_authenticator(session, app, user)
+    # Same rule as the handoff (#4047), before the code is spent.
+    await _require_current_terms(session, app, user)
     await session.delete(challenge)
     await session.commit()
     await ensure_member(session, user, app)
@@ -1814,6 +1820,9 @@ async def join_account_app(
     _, user = await _account_session_user(
         session, session_token, allow_account_app=True
     )
+    # Joining adds an app role or a staff request, so it needs the same agreement the
+    # handoff does (#4047).
+    await _require_current_terms(session, app, user)
     if app.scope == "staff":
         if not await app.admits(session=session, user=user):
             raise AppException(f"{app.label} is for Barrels staff only.", 403)

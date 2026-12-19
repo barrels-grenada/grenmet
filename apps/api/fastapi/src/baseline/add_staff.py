@@ -12,6 +12,7 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from src.audit.service import set_actor, stage_setup_entry
 from src.auth import account_notices, app_service, assignments
@@ -25,9 +26,10 @@ from src.auth.organisation_scope import (
     DEPARTMENT_NOT_FOUND,
     require_organisation_permission,
 )
+from src.auth.permissions import SCOPE_BOUNDED_KEYS, SCOPE_READING_KEYS
 from src.auth.policy import STAFF_ROLE, require_permission
 from src.auth.schemas import UserRoleAssignmentCreate
-from src.baseline import service
+from src.baseline import service, setup_hooks
 from src.baseline.console_guard import ConsoleCheck
 from src.baseline.schemas import StaffAddInput, StaffAddResult, StaffInput
 from src.exceptions import AppException, NotFoundError
@@ -67,7 +69,13 @@ async def _roles(session: AsyncSession, role_ids: list[uuid.UUID]) -> list[Role]
     unique = list(dict.fromkeys(role_ids))
     found = {
         role.id: role
-        for role in (await session.scalars(select(Role).where(Role.id.in_(unique))))
+        for role in (
+            await session.scalars(
+                select(Role)
+                .where(Role.id.in_(unique))
+                .options(selectinload(Role.permissions))
+            )
+        )
     }
     if len(found) != len(unique):
         raise AppException("Role not found", 404)
@@ -119,11 +127,25 @@ async def _find_or_create(
     return user, False
 
 
-def _scope_for(role: Role) -> RoleAssignmentScope:
+def _scope_for(
+    role: Role, workflow_role_ids: frozenset[uuid.UUID] = frozenset()
+) -> RoleAssignmentScope:
     """Where a role works: ordinary staff roles on the person's own records, every
     other role in the department being set up, as the create-user dialog does (a
-    self-scope grant of an administrator role would carry no authority). Add staff
-    never grants organisation-wide scope (#3284)."""
+    self-scope grant of an administrator role would carry no authority). A role with
+    no scope-bounded key is purely organisation-wide, so department scoping means
+    nothing for it and it is granted at ALL scope (#4255); otherwise add staff never
+    grants organisation-wide scope (#3284)."""
+    keys = {permission.key.lower() for permission in role.permissions}
+    if (
+        keys
+        and not keys & SCOPE_BOUNDED_KEYS
+        and not keys & set(SCOPE_READING_KEYS)
+        and role.name not in DEPARTMENT_AUTHORITY_ROLES
+        # A workflow approval role is bounded by the assignment scope (can_act_on_user_for_role).
+        and role.id not in workflow_role_ids
+    ):
+        return RoleAssignmentScope.ALL
     if ordinary_role(role) and role.name not in DEPARTMENT_AUTHORITY_ROLES:
         return RoleAssignmentScope.SELF
     return RoleAssignmentScope.DEPARTMENT
@@ -269,8 +291,11 @@ async def _add(
         changed = access_restored = True
     granted: list[str] = []
     held: list[str] = []
+    # Approval and audience roles keep their scope; HR and notifications name them
+    # through setup_hooks, so baseline imports neither (#4255, ADR-0077).
+    workflow_role_ids = await setup_hooks.scope_bound_role_ids(session, roles)
     for role in roles:
-        scope = _scope_for(role)
+        scope = _scope_for(role, workflow_role_ids)
         department_scoped = scope == RoleAssignmentScope.DEPARTMENT
         if await _holds_live(
             session,

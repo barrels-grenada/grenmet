@@ -75,7 +75,7 @@
     {
       "id": "app-gmsdash",
       "name": "gmsdash app responds",
-      "url": "https://gmsdash.staging.barrels.gd/api/health",
+      "url": "https://gmspro.staging.barrels.gd/api/health",
       "expectStatus": [200]
     },
     {

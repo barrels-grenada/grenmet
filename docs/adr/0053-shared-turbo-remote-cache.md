@@ -5,6 +5,10 @@
 Accepted — 2026-10-26. Amends the CI cache bullet of ADR-0019 ("A GitHub Actions
 cache is enough: no remote-cache service, secrets or vendor").
 
+Amended 2026-12-18 (#2615): the cache moved from Vercel to a Cloudflare R2 bucket
+behind our own Worker; see "Amendment 2026-12-18" at the end. Where the text below
+names Vercel, OIDC tokens or Vercel policies, the amendment replaces it.
+
 ## Context
 
 The owner wants changes to reach dev, staging and production as fast as possible
@@ -112,3 +116,39 @@ cache of `.turbo/cache` (ADR-0019) stays as the local layer.
   file); a rotated key invalidates existing artifacts, which only costs one cold run.
 - If the remote cache or the login is unavailable, Turborepo falls back to the local
   cache and runs the tasks; nothing fails.
+
+## Amendment 2026-12-18: Cloudflare R2 replaces the Vercel remote cache
+
+The Vercel account was deleted on 13 December 2026, so the remote cache it hosted
+is gone. Owner decision, 18 December 2026: serve the cache from Cloudflare R2.
+
+- **Service.** `infra/workers/turbo-cache` is a small Worker that implements the
+  Turborepo remote cache HTTP API (`/v8/artifacts/:hash`, `/events`, `/status`) over an
+  R2 bucket named `turbo-cache`, with artifacts stored per `teamId` or `slug`. It is
+  deployed by hand, never from CI. Setup: `docs/operations/turbo-remote-cache.md`.
+- **Tokens replace OIDC.** Two bearer tokens are Worker secrets: a read token (GET and
+  HEAD only) and a write token (also PUT). The Worker compares them in constant time and
+  refuses oversized bodies. The write token is also a secret of the GitHub environment
+  `turbo-cache`, limited to the `dev`, `staging` and `main` branches, so a branch or a
+  modified workflow on any other ref cannot read it. The read token is a repository
+  variable (`TURBO_CACHE_READ_TOKEN`), not a secret: it only reads build outputs of a
+  public repository, and it cannot write.
+- **Who writes.** Only a push (to `dev`, `staging` or `main`) holds the write token: the
+  three `ci-web.yml` jobs declare `environment: turbo-cache` on a push and none
+  otherwise, and run with `TURBO_CACHE=local:rw,remote:rw`. Pull requests, merge groups
+  and release runs get the read variable and `local:rw,remote:r`, so unreviewed or queued
+  code can read the cache but never holds a write credential. The shared `setup-node`
+  action exports `TURBO_API`, `TURBO_TEAM` and `TURBO_TOKEN` only when the repository
+  variable `TURBO_API` and a token are set; otherwise, and whenever the cache is
+  unreachable, Turborepo uses the local cache and nothing fails. Signed artifacts stay on:
+  every run receives the signing key (a repository secret on the guardrail allowlist), which
+  pull requests need to verify what they read. The key without the write token cannot plant
+  anything.
+- **Accepted risk, changed.** The Vercel policies stopped a pull-request run from ever
+  obtaining a write credential. The environment gives the same property for the write
+  token: a pull request, even one that edits the workflow, cannot read it. The signing key
+  stays a repository secret readable by same-repository pull requests (as before); it
+  cannot write without the token. Fork pull requests get no secrets and use the local
+  cache.
+- **Local runs** use `TURBO_API`, `TURBO_TEAM` and the read token from the owner's
+  shell, not `turbo login` (see `docs/web/development.md`).

@@ -1,8 +1,8 @@
 # Live API contract checks
 
-**Status:** Built, not yet switched on: it waits for the test accounts and secrets listed under "Owner steps to switch it on"  
+**Status:** Running. Both nightly sweeps (staging and production) run on a schedule from `main`; the five-minute subset runs on each server only where the monitoring install has the contract account set (see "Setting it up")  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-12-10  
+**Last updated:** 2026-12-18  
 **Issue:** #2927
 
 CI fuzzes every endpoint against a test database, the staging smoke
@@ -89,7 +89,7 @@ connection. `test_contract.py` fails if a listed path is not a reviewed GET, is
 an app-session route, an admin route or an export. The only writes are the
 sign-in and sign-out of the contract account's own session. The job fails (not
 skips) if the member secrets are missing, and a failure opens or updates one
-issue labelled `live-contract-production`, but only after two failed nights in a row (one blip stays a red run with a note in the summary; `scripts/ci/contract-alert.mjs`, tests beside it). A failure while the issue is open adds a comment; the next clean run closes it.
+issue labelled `live-contract-production`, but only after two failed nights in a row (a night is a completed scheduled run on `main`; manual dispatches and branch runs are not counted; one blip stays a red run with a note in the summary; `scripts/ci/contract-alert.mjs`, tests beside it). A failure while the issue is open adds a comment; the next clean run closes it.
 The tracking issue is found by that label and by author (the workflow's bot),
 so a label added by someone else never makes the job comment on or close another
 issue.
@@ -119,7 +119,7 @@ to release tags and waits for a reviewer. Setup:
 
 Each account is a dedicated test account used for nothing else. Create it like
 any other account, give it only the roles its name says, and keep two-factor
-authentication off (the checker cannot answer a code). Its sign-ins show in the
+authentication off (the checker cannot answer a code). Sign the account in once at the account site and agree to the current Terms and Privacy Notice; after a new version is published do it again, because the app sign-in (\`/auth/apps/{app}/login\`) refuses an account that has not agreed with a 403 \`terms_acceptance_required\` (#4047). Its sign-ins show in the
 account's session list as client type `contract-check` with the user agent
 `Barrels-Contract-Check/1`, and each run signs out again. The checker never
 opens a web page, so the account produces no web analytics (GA4, PostHog); the
@@ -149,7 +149,9 @@ leaked credential reads nothing but its own empty account.
 
 The nightly sweep fails its run and opens (or comments on) one issue titled
 "Live contract checks failed" with the label `live-contract`; the summary names
-each failing endpoint and role. The next clean run closes the issue.
+each failing endpoint and role. The next clean run closes the issue. The
+production sweep is quieter: its issue (label `live-contract-production`) opens
+only after two failed nights in a row.
 
 The subset becomes one probe target per check, named `api-contract-<id>` (for
 example `api-contract-me`), so it follows the probe runner's existing rule: an
@@ -197,7 +199,9 @@ python3 scripts/monitoring/contract.py --environment staging --mode sweep --out 
 Exit code 1 means at least one check failed. Dispatch **Live API Contract** from
 the default branch to run the sweep in GitHub.
 
-## Owner steps to switch it on
+## Setting it up
+
+The nightly sweeps are on: scheduled runs fire from `main` only and have run nightly since mid-December. These steps are what a new environment needs.
 
 1. Create the staging accounts above (member, staff; admin optional) and add
    their repository secrets. Add the staff account with **Users → Add staff**
@@ -219,4 +223,4 @@ the default branch to run the sweep in GitHub.
 4. Create the `production-contract` environment and its two secrets (see
    [secrets to environments](secrets-to-environments.md)), using the production
    member account's values.
-5. The nightly schedule starts once the workflow reaches the default branch.
+5. The nightly schedule runs once the workflow is on the default branch; dispatch **Live API Contract** once to check it by hand.

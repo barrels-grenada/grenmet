@@ -1,4 +1,8 @@
-import { ADMIN_ERROR_BOUNDARY, openAdminConsole } from "./admin";
+import {
+  ADMIN_ERROR_BOUNDARY,
+  openAdminConsole,
+  requireAdminTestAccount,
+} from "./admin";
 import { expect, test, watchPageErrors } from "./staging";
 
 const PEOPLE_HEADING = /^people$/iu;
@@ -15,13 +19,10 @@ test.describe("Admin console, people", {
   test("an admin opens the people list", async ({
     page,
     adminAccount,
+    requireAdminAccount,
     stagingDomain,
   }) => {
-    test.skip(
-      !adminAccount,
-      "STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are not set (#4343, review by 2027-01-31)"
-    );
-    if (!adminAccount) return;
+    if (!requireAdminTestAccount(adminAccount, requireAdminAccount)) return;
     const errors = watchPageErrors(page);
     await openAdminConsole(page, adminAccount, stagingDomain, "/people");
     await expect(

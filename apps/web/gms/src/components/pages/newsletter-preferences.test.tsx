@@ -8,7 +8,7 @@ const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/report-error", () => ({ reportError }));
 
 const LISTS = [
-  { listKey: "gms-newsletter", listName: "GMS climate newsletter" },
+  { listKey: "gms-newsletter", listName: "GMS Weather Brief" },
   { listKey: "signal", listName: "Grenada Signal" },
 ];
 
@@ -29,7 +29,7 @@ function stubFetch(response: Response) {
 describe("NewsletterPreferences", () => {
   it("shows each list with its own stop button", () => {
     render(<NewsletterPreferences initialLists={LISTS} token="tok" />);
-    expect(screen.getByText("GMS climate newsletter")).toBeInTheDocument();
+    expect(screen.getByText("GMS Weather Brief")).toBeInTheDocument();
     expect(screen.getByText("Grenada Signal")).toBeInTheDocument();
     expect(
       screen.getAllByRole("button", { name: "Stop this list" })
@@ -40,9 +40,7 @@ describe("NewsletterPreferences", () => {
     const fetchMock = stubFetch(
       new Response(
         JSON.stringify({
-          lists: [
-            { listKey: "gms-newsletter", listName: "GMS climate newsletter" },
-          ],
+          lists: [{ listKey: "gms-newsletter", listName: "GMS Weather Brief" }],
         }),
         { status: 200 }
       )
@@ -59,7 +57,7 @@ describe("NewsletterPreferences", () => {
     await waitFor(() =>
       expect(screen.queryByText("Grenada Signal")).not.toBeInTheDocument()
     );
-    expect(screen.getByText("GMS climate newsletter")).toBeInTheDocument();
+    expect(screen.getByText("GMS Weather Brief")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/newsletter/preferences",
       expect.objectContaining({
@@ -85,7 +83,7 @@ describe("NewsletterPreferences", () => {
     expect(
       await screen.findByText("This link is not valid.")
     ).toBeInTheDocument();
-    expect(screen.getByText("GMS climate newsletter")).toBeInTheDocument();
+    expect(screen.getByText("GMS Weather Brief")).toBeInTheDocument();
     expect(screen.getByText("Grenada Signal")).toBeInTheDocument();
   });
 

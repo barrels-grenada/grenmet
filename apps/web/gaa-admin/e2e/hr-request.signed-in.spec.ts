@@ -29,7 +29,7 @@ test("an employee's leave request is approved and the employee sees it", {
 }, async ({ browser }) => {
   test.skip(
     !(await isJourneyStack(API_URL)),
-    "Runs only against the browser-journeys API (scripts/verification/e2e-api.sh; #4342, review by 2027-01-31)."
+    "Runs only against the browser-journeys API (scripts/verification/e2e-api.sh; fails in CI, #4342)."
   );
   const requester = await browser.newContext({
     storageState: await freshStorageState(

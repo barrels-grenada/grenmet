@@ -31,6 +31,7 @@ import {
   statusLabel,
   validateCancelReason,
 } from "@/lib/aviationmet/warnings";
+import { useSecondPerson } from "./use-second-person";
 
 export function who(id: string | null | undefined, me: string | null): string {
   if (!id) return "";
@@ -168,10 +169,11 @@ function ReviewControls({
   options: Options;
   warning: WarningDetail;
 }) {
+  const secondPerson = useSecondPerson(headers["X-Barrels-Organisation"]);
   const check = useAviationmetCheckWarning();
   const issue = useAviationmetIssueWarning();
-  const checkState = checkRule(warning, me, now);
-  const issueState = issueRule(warning, me, now);
+  const checkState = checkRule(warning, me, now, secondPerson);
+  const issueState = issueRule(warning, me, now, secondPerson);
   const path = { warning_id: warning.id };
   const working = check.isPending || issue.isPending;
   return (

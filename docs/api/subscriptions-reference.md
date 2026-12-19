@@ -11,9 +11,11 @@ short form and says which section to read. Paths without a folder are files in
 current in the PR that changes the behaviour.
 
 ## Tables
+
 `list_subscription` (unique `list_key` + lower-cased `email`; `status` pending/confirmed/unsubscribed; `requested_at`, `confirmed_at`, `unsubscribed_at` are the consent record).
 
 ## Flow
+
 - `POST /api/v1/subscriptions/public/{site_key}` (public, 5/min per IP) subscribes to the list of an organisation's public site (`org.public_site`, PF1, `accepts_subscriptions`). The list key is the site key and the list name is the site name. 404 when the site is unknown, its organisation is suspended or it has no list. The site's Turnstile policy applies. `POST /api/v1/subscriptions` (`list_key` in the body) is **deprecated** and resolves the same site for Turnstile.
 - Both always answer 202 with the same message: new, pending, confirmed, unsubscribed and suppressed addresses are indistinguishable. A pending address is not mailed again inside `SUBSCRIPTIONS_RESEND_MINUTES`; an unsubscribed one restarts double opt-in.
 - The route verifies Turnstile first (`turnstile_token`, `src.turnstile`); enforced only when `TURNSTILE_ENABLED`, fails closed on a Cloudflare outage. The 400 is generic so it does not reveal list state.
@@ -33,6 +35,7 @@ current in the PR that changes the behaviour.
 - **Admin read (#2646, `admin_lists.py`):** `GET /subscriptions/admin/lists` (counts per list, empty lists included), `GET /subscriptions/admin/lists/{list_key}` and `GET /subscriptions/admin/lists/{list_key}/subscribers` (paged in SQL; pending and confirmed unless `status` is given; unsubscribed rows always have `email` null). Key `subscriptions.read` (no console role carries it yet, so superusers only). Every subscribers read writes an audit entry (`mailing_list_read`, entity the list key, counts only). Tests: `tests/subscriptions/test_admin_lists.py`.
 
 ## Invariants
+
 - Never reveal whether an address exists. Never send mail from a request. Redirect targets come only from config.
 - A new product creates a public site with `accepts_subscriptions` and `site_url`; no code change. Confirm and unsubscribe redirects use `service.site_url_for` (the site row first, then `SUBSCRIPTIONS_SITE_URLS`). The CAP worker still uses the synchronous environment-only `site_url` (follow-up).
 - `gms-alerts` ("GMS weather alerts") is the CAP list: confirmed addresses get one email per published, updated or cancelled alert from the worker (`src/cap/publish/email_channel.py`). The GMS site redirects `/subscribe/status` to `/alerts/get-alerts` with the query kept, where the page shows the result.
@@ -45,9 +48,10 @@ Sign-up, confirm, one-list unsubscribe, preferences and the expiry purge are alr
 2. **Consent wording:** the product's own sign-up form (copy the `NEWSLETTER_CONSENT` pattern in `apps/web/gms/src/lib/newsletter-signup.ts`). Never reuse another list's wording.
 3. **Template choice:** the confirmation mail always uses the shared `subscription-confirm` template with the list's name in `listName`, so there is no choice to make. Only a list that sends its own content needs a template, added to `dispatch._OUTBOUND_JINJA` and to `packages/email-templates`.
 
-**Not generic yet:** a second *daily newsletter* (for example `signal-newsletter`) is not a constants-only change. `src/worker/newsletter_digest.py` (`queue_daily`) and `newsletter.compose` / `newsletter.props` are hard-wired to `NEWSLETTER_LIST_KEY` (`gms-newsletter`) and to GMS content (CAP alerts, the GMS forecast, the GMS posts feed). That list needs its own composer, its own send job and a list-keyed fan-out (a follow-up). The list's name still comes from `MAILING_LISTS`.
+**Not generic yet:** a second _daily newsletter_ (for example `signal-newsletter`) is not a constants-only change. `src/worker/newsletter_digest.py` (`queue_daily`) and `newsletter.compose` / `newsletter.props` are hard-wired to `NEWSLETTER_LIST_KEY` (`gms-newsletter`) and to GMS content (CAP alerts, the GMS forecast, the GMS posts feed). That list needs its own composer, its own send job and a list-keyed fan-out (a follow-up). The list's name still comes from `MAILING_LISTS`.
 
 ## Tests
+
 `tests/subscriptions/test_subscriptions.py` (sign-up, confirm, expiry), `tests/subscriptions/test_preferences.py` (lists behind a link, one-list unsubscribe, same refusal for bad tokens), `tests/webhooks/test_suppression.py` (complaints suppress but change no list row), `tests/subscriptions/test_newsletter.py` (list, safe unsubscribe, test send), `tests/subscriptions/test_newsletter_digest.py` (composition, feed, hurricane mode, props), `tests/worker/test_newsletter_digest.py` (fan-out, dedupe, pacing, the 07:30 cron), `tests/worker/test_retention.py` (pending expiry purge).
 
 ## Email privacy

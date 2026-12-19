@@ -45,6 +45,8 @@ async def _live_grants(db: AsyncSession, org_id: str, user_id: uuid.UUID) -> lis
             Membership.organisation_id == org_id,
             Membership.user_id == user_id,
             MembershipGrant.revoked_at.is_(None),
+            # Other products' default bundles (contacts, rewards) are not this test's.
+            MembershipGrant.role_key == BUNDLE,
         )
     )
     return list(rows)
@@ -161,7 +163,8 @@ async def test_a_repeat_grants_nothing_and_a_revoked_grant_stays_revoked(
     grant = (
         await db_async.scalars(
             select(MembershipGrant).where(
-                MembershipGrant.membership_id == membership.id
+                MembershipGrant.membership_id == membership.id,
+                MembershipGrant.role_key == BUNDLE,
             )
         )
     ).one()
@@ -233,7 +236,8 @@ async def test_an_admin_revocation_survives_leaving_and_rejoining(
     grant = (
         await db_async.scalars(
             select(MembershipGrant).where(
-                MembershipGrant.membership_id == membership_id
+                MembershipGrant.membership_id == membership_id,
+                MembershipGrant.role_key == BUNDLE,
             )
         )
     ).one()
@@ -265,7 +269,8 @@ async def test_default_grants_are_audited_when_made_and_when_a_member_leaves(
     grant_id = (
         await db_async.scalars(
             select(MembershipGrant.id).where(
-                MembershipGrant.membership_id == membership_id
+                MembershipGrant.membership_id == membership_id,
+                MembershipGrant.role_key == BUNDLE,
             )
         )
     ).one()
@@ -423,7 +428,8 @@ async def test_an_admin_revoked_member_stays_without_the_bundle_after_downgrade_
     grant = (
         await db_async.scalars(
             select(MembershipGrant).where(
-                MembershipGrant.membership_id == membership.id
+                MembershipGrant.membership_id == membership.id,
+                MembershipGrant.role_key == BUNDLE,
             )
         )
     ).one()
@@ -457,7 +463,8 @@ async def test_a_grant_another_request_wrote_first_is_skipped_not_a_500(
     taken = (
         await db_async.scalars(
             select(MembershipGrant.id).where(
-                MembershipGrant.membership_id == owner_membership.id
+                MembershipGrant.membership_id == owner_membership.id,
+                MembershipGrant.role_key == BUNDLE,
             )
         )
     ).one()

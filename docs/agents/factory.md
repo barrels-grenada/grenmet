@@ -28,7 +28,7 @@ credits off.
 | Compute | Local worktrees, the agent devcontainer, cloud routines | [workflow.md](workflow.md), [routines.md](routines.md), `.devcontainer/` |
 | Routing | Which agent and model takes which area. Unmeasured: `routing.json` holds the owner's preferences, not data (#3275) | [routines.md](routines.md) → routing, `docs/agents/routing.json` |
 | Data | Session transcripts both tools already keep on this machine | `pnpm agents:sessions` |
-| Metrics | Changes merged, reverts, lead time, tokens and human prompts per change; merge into `dev` → live on production, releases per week, failed deploys | `pnpm agents:flow`, `pnpm agents:delivery`, `pnpm agents:report` |
+| Metrics | Changes merged, reverts, lead time, tokens and human prompts per change; merge into `dev` → live on production, releases per week, failed deploys | `pnpm agents:flow`, `pnpm agents:delivery`, `pnpm agents:report`; weekly record with CI and review numbers: [factory-scorecard.md](factory-scorecard.md) |
 | Scoring | LLM-as-judge verdicts on sampled past sessions, one rubric per scorer | `pnpm agents:score`, `scripts/agents/scorers/*.md` |
 | Skill evals | Does each skill fire on the prompts it should, and not on near-misses | `pnpm agents:skill-evals` |
 | Benchmarks | 25 fixed tasks graded by hidden tests, per agent and model | [benchmarks/](benchmarks/README.md) |

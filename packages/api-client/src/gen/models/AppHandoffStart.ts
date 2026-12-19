@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { AppConsentPublicPropertiesGrantedFieldsItemsEnum } from "./AppConsentPublicPropertiesGrantedFieldsItemsEnum.js";
+
 export type AppHandoffStart = {
   /**
    * @minLength 1
@@ -21,4 +23,6 @@ export type AppHandoffStart = {
   code_challenge?: string | null;
   code_challenge_method?: "S256" | null;
   redirect_uri?: string | null;
+  consent_fields?: AppConsentPublicPropertiesGrantedFieldsItemsEnum[] | null;
+  consent_version?: string | null;
 };

@@ -198,6 +198,10 @@ ALLOWED: dict[tuple[str, str], str] = {
         "POST",
         "/auth/account/apps/{app}/leave",
     ): "the account session secret travels in the body, not a header; a wrong one is 401",
+    (
+        "POST",
+        "/auth/account/apps/{app}/consent",
+    ): "the account session secret travels in the body, not a header; a wrong one is 401",
     ("GET", "/utils/health-check/"): "liveness probe",
     ("GET", "/utils/ready/"): "readiness probe",
     ("GET", "/wxwatch/ready"): "readiness probe",

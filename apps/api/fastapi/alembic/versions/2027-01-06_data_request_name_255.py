@@ -4,7 +4,7 @@ Signed-in data requests take the account's name (first + last up to 201, or the
 username up to 255), which did not fit String(120). Additive widening only.
 
 Revision ID: datareqname20270106
-Revises: auditappendonly20270105
+Revises: appfieldconsent20270106
 """
 
 import sqlalchemy as sa
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "datareqname20270106"
-down_revision = "auditappendonly20270105"
+down_revision = "appfieldconsent20270106"
 branch_labels = None
 depends_on = None
 

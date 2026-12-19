@@ -1,0 +1,101 @@
+{
+  "source": {
+    "generator": "scripts/almanac/make_reference_fixture.py",
+    "ephemeris": "JPL DE421",
+    "library": "skyfield 1.55",
+    "location": {
+      "latitude": 12.0,
+      "longitude": -61.79,
+      "tz": "UTC-4"
+    },
+    "horizon_degrees": -0.8333,
+    "horizon_note": "upper limb, 34 arcmin refraction (USNO standard; Skyfield default)",
+    "generated": "2026-12-19"
+  },
+  "days": [
+    {
+      "date": "2026-01-03",
+      "sunrise": "2026-01-03T06:28:25-04:00",
+      "sunset": "2026-01-03T17:55:04-04:00",
+      "phase": "full",
+      "phase_date": "2026-01-03"
+    },
+    {
+      "date": "2026-02-14",
+      "sunrise": "2026-02-14T06:28:59-04:00",
+      "sunset": "2026-02-14T18:13:41-04:00",
+      "phase": "new",
+      "phase_date": "2026-02-17"
+    },
+    {
+      "date": "2026-03-20",
+      "sunrise": "2026-03-20T06:11:17-04:00",
+      "sunset": "2026-03-20T18:17:58-04:00",
+      "phase": "new",
+      "phase_date": "2026-03-18"
+    },
+    {
+      "date": "2026-04-25",
+      "sunrise": "2026-04-25T05:50:08-04:00",
+      "sunset": "2026-04-25T18:20:10-04:00",
+      "phase": "first_quarter",
+      "phase_date": "2026-04-23"
+    },
+    {
+      "date": "2026-05-17",
+      "sunrise": "2026-05-17T05:42:46-04:00",
+      "sunset": "2026-05-17T18:24:26-04:00",
+      "phase": "new",
+      "phase_date": "2026-05-16"
+    },
+    {
+      "date": "2026-06-21",
+      "sunrise": "2026-06-21T05:44:05-04:00",
+      "sunset": "2026-06-21T18:33:56-04:00",
+      "phase": "first_quarter",
+      "phase_date": "2026-06-21"
+    },
+    {
+      "date": "2026-07-30",
+      "sunrise": "2026-07-30T05:53:46-04:00",
+      "sunset": "2026-07-30T18:33:20-04:00",
+      "phase": "full",
+      "phase_date": "2026-07-29"
+    },
+    {
+      "date": "2026-08-22",
+      "sunrise": "2026-08-22T05:56:31-04:00",
+      "sunset": "2026-08-22T18:23:22-04:00",
+      "phase": "first_quarter",
+      "phase_date": "2026-08-19"
+    },
+    {
+      "date": "2026-09-23",
+      "sunrise": "2026-09-23T05:56:17-04:00",
+      "sunset": "2026-09-23T18:02:28-04:00",
+      "phase": "full",
+      "phase_date": "2026-09-26"
+    },
+    {
+      "date": "2026-10-31",
+      "sunrise": "2026-10-31T05:59:34-04:00",
+      "sunset": "2026-10-31T17:41:48-04:00",
+      "phase": "last_quarter",
+      "phase_date": "2026-11-01"
+    },
+    {
+      "date": "2026-11-25",
+      "sunrise": "2026-11-25T06:08:58-04:00",
+      "sunset": "2026-11-25T17:39:17-04:00",
+      "phase": "full",
+      "phase_date": "2026-11-24"
+    },
+    {
+      "date": "2026-12-21",
+      "sunrise": "2026-12-21T06:22:37-04:00",
+      "sunset": "2026-12-21T17:47:59-04:00",
+      "phase": "full",
+      "phase_date": "2026-12-23"
+    }
+  ]
+}

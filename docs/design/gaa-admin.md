@@ -158,7 +158,7 @@ hr, wxwatch, wxproducts and salesbus. [DESIGN.md format](https://github.com/goog
 restates the contract, adds **no** tokens. YAML colours are the *resolved default
 light theme* (GMS brand layer) plus the `.dark` palette. Sources:
 `apps/web/gaa-admin/src/app/globals.css`, `packages/ui/src/styles/globals.css`,
-`packages/theme`. Read `apps/web/gaa-admin/AGENTS.md` and run the `gaa-admin-change`
+`packages/theme`. Read `apps/web/gaa-admin/AGENTS.md` (invariants; detail in `docs/web/gaa-admin-reference.md`) and run the `gaa-admin-change`
 skill before editing the app.
 
 Other lanes: [gms](./gms.md) · [mbia](./mbia.md) · [signal](./signal.md).

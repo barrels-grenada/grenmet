@@ -156,8 +156,12 @@ async def require_step_up_on_console(
     token: str,
     *,
     console_only: bool = False,
+    include_holders: bool = False,
 ) -> None:
     """Step-up for a superuser's role and access writes.
+
+    ``include_holders=True`` asks a non-superuser key holder for the same step-up
+    (console or GMS portal session) instead of skipping them (#3424).
 
     A delegated non-superuser manager (``user.manage`` or a key split from it) is never asked: those routes
     keep their permission checks (ADR-0070 section 6). A superuser must hold a fresh
@@ -167,7 +171,7 @@ async def require_step_up_on_console(
     up and gets 403 ``step_up_required``. ``console_only=True`` accepts the console
     session alone (writes that touch console access, see
     ``require_step_up_for_console_roles``)."""
-    if not user.is_superuser:
+    if not user.is_superuser and not include_holders:
         return
     login_session = await _login_session(session, token)
     allowed = (

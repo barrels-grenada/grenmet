@@ -1,7 +1,9 @@
 """The Met Service's observations as the source of aerodrome reports (#2888).
 
 Registered with ``src.aerodrome_reports`` from this module's manifest, so
-incidents read the report at an incident's time without importing wxproducts.
+incidents read the report at an incident's time without importing this module.
+It reads the weather database through the kernel session hook
+(``src.alert_sources``), so it imports no wxproducts code (#3001).
 """
 
 import logging
@@ -9,10 +11,10 @@ from datetime import UTC, datetime
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from src import aerodrome_reports
+from src import aerodrome_reports, alert_sources
 from src.aerodrome_reports import AFTER, BEFORE, AerodromeReport
+from src.exceptions import AppException
 
-from . import database as wx_database
 from .observation_service import list_observations
 from .observations import ObservationKind
 
@@ -24,14 +26,11 @@ async def nearest_report(station: str, at: datetime) -> AerodromeReport | None:
 
     ``None`` when the observation store is not configured, cannot be reached or
     holds nothing there."""
-    session = wx_database.create_session()
-    if session is None:
-        return None
     moment = at.replace(tzinfo=UTC)
     found: list[AerodromeReport] = []
     kinds: tuple[ObservationKind, ...] = ("METAR", "SPECI")
     try:
-        async with session:
+        async with alert_sources.open_weather_session() as session:
             for kind in kinds:
                 rows = await list_observations(
                     session,
@@ -54,6 +53,9 @@ async def nearest_report(station: str, at: datetime) -> AerodromeReport | None:
                             text=text.strip()[:1000],
                         )
                     )
+    except AppException:
+        # No weather database is configured (or none registered): no report.
+        return None
     except (SQLAlchemyError, OSError, TimeoutError, ValueError) as exc:
         logger.warning(
             "Weather observations could not be read for an aerodrome report",

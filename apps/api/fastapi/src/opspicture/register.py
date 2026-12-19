@@ -23,6 +23,7 @@ _INCIDENT_EVENTS = (
     "incidents.incident_closed",
     "incidents.incident_reopened",
 )
+_CHECKLIST_UPDATED = "incidents.checklist_updated"
 
 DOMAIN = Domain(
     name="opspicture",
@@ -38,6 +39,7 @@ DOMAIN = Domain(
             EventConsumer(event, "src.opspicture.handlers:on_incident")
             for event in _INCIDENT_EVENTS
         ),
+        EventConsumer(_CHECKLIST_UPDATED, "src.opspicture.handlers:on_checklist"),
         EventConsumer(_OPSLOG_ENTRY_POSTED, "src.opspicture.handlers:on_opslog_entry"),
         EventConsumer(_OPSLOG_ENTRY_UPDATED, "src.opspicture.handlers:on_opslog_entry"),
     ),

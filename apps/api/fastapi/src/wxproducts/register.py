@@ -16,11 +16,9 @@ DOMAIN = Domain(
         # the two halves; keeps the OpenAPI path order (#3001).
         Mount("wxproducts.wxproducts_tail", "src.wxproducts.router:router_tail"),
     ),
-    # The source of aerodrome reports for other modules (#2888).
-    # Aerodrome report handlers; the newsletter forecast (subscriptions imports
-    # no wxProducts code, #2873).
+    # The newsletter forecast (subscriptions imports no wxProducts code, #2873).
+    # The aerodrome report source moved to ``aviation_reports`` (#3001).
     registrations=(
-        "src.wxproducts.aerodrome_reports",
         "src.wxproducts.newsletter_source",
         # Day-ahead forecasts for forecast verification (#4102).
         "src.wxproducts.verification_source",

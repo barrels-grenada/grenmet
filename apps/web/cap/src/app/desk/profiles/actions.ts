@@ -62,10 +62,7 @@ export async function approveHazardProfileAction(
   if (gate.status === "signed-out") {
     return { ok: false, error: describeDeskError({ status: 401 }) };
   }
-  if (
-    gate.status === "refused" ||
-    !(gate.permissions.libraryManage && gate.permissions.approve)
-  ) {
+  if (gate.status === "refused" || !gate.permissions.libraryApprove) {
     return {
       ok: false,
       error: describeDeskError({

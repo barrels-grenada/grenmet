@@ -22,4 +22,17 @@ async def require_aviation_author(user: BrowserUser, session: SessionDep) -> Non
         )
 
 
+async def require_product_author(user: BrowserUser, session: SessionDep) -> None:
+    """Refuse an account the desk gives no product kind at all.
+
+    Same rule as ``wxproducts.dependencies.get_author`` (any kind); the
+    observations list needs staff access to weather products, not one kind.
+    """
+    if not await product_access.allowed_kinds(session, user):
+        raise AuthorizationError(
+            "Your account is not authorized to author GMS products."
+        )
+
+
 AviationAuthorDep = Annotated[None, Depends(require_aviation_author)]
+ProductAuthorDep = Annotated[None, Depends(require_product_author)]

@@ -10,7 +10,11 @@ Every component is a named export from its own path:
 
 ```ts
 import { Button } from "@barrelsgd/ui/components/ui/button";
-import { Card, CardHeader, CardContent } from "@barrelsgd/ui/components/ui/card";
+import {
+  Card,
+  CardHeader,
+  CardContent,
+} from "@barrelsgd/ui/components/ui/card";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 ```
 
@@ -23,7 +27,7 @@ import { cn } from "@barrelsgd/ui/lib/utils";
 Use `cn` any time you need to merge Tailwind classes conditionally:
 
 ```tsx
-<div className={cn("base-class", isActive && "active-class", className)} />
+<div className={cn("base-class", isActive && "active-class", className)} />;
 ```
 
 ---

@@ -9,11 +9,11 @@ import { useActionState, useState, useSyncExternalStore } from "react";
 import { errorBoxClass, noticeBoxClass } from "@/components/form-styles";
 import { clockRange } from "@/lib/booking-days";
 import { bookingStatusLabel } from "@/lib/booking-status";
+import type { ClaimState } from "@/lib/claim-bookings";
 import {
   ALL_FIELD,
   BOOKING_FIELD,
   CLAIM_IDLE,
-  type ClaimState,
   INTENT_ALL,
   INTENT_FIELD,
   MAX_CLAIM,

@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/buttons";
 import { CATEGORIES } from "@/components/problem-form";
 import { loadMyProblems } from "@/lib/cleaner-api";
-import { type Problem, problemMessage } from "@/lib/problems";
+import type { Problem } from "@/lib/problems";
+import { problemMessage } from "@/lib/problems";
 import type { JanitorSession } from "@/lib/session";
 
 type Load =

@@ -1,6 +1,7 @@
 import type { CapAlertPublic } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
-import { type DeskError, describeDeskError } from "@/lib/desk/errors";
+import type { DeskError } from "@/lib/desk/errors";
+import { describeDeskError } from "@/lib/desk/errors";
 
 export type ImportOutcome =
   | {

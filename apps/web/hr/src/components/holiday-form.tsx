@@ -7,7 +7,8 @@ import { useActionState, useId } from "react";
 import { saveHolidayAction } from "@/app/[orgSlug]/setup/holidays/actions";
 import { CheckboxField, SetupMessage } from "@/components/setup-field";
 import { HOLIDAY_NAME_MAX } from "@/lib/setup-form-parse";
-import { SETUP_FORM_IDLE, type SetupFormState } from "@/lib/setup-form-state";
+import type { SetupFormState } from "@/lib/setup-form-state";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
 /** Add or edit a public holiday: a plain form with a server action. */
 export function HolidayForm({

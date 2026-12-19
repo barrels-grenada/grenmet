@@ -1,7 +1,7 @@
+import type { ProductKind } from "@barrelsgd/gms/products";
 import {
   emptyProduct,
   isBulletin,
-  type ProductKind,
   productFields,
 } from "@barrelsgd/gms/products";
 /** Illustrative working drafts, never issued records. Publication requires replacing example wording. */

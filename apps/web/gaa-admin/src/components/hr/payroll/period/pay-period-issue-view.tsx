@@ -1,8 +1,5 @@
-import {
-  type PayPeriodStatus,
-  type PaySummaryPublic,
-  payPeriodStatus,
-} from "@barrelsgd/api-client";
+import type { PayPeriodStatus, PaySummaryPublic } from "@barrelsgd/api-client";
+import { payPeriodStatus } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import {
   Table,
@@ -16,7 +13,8 @@ import { formatDay } from "../payroll-format";
 import { formatMoney } from "../payroll-money";
 import { PayrollEmpty } from "../payroll-states";
 import { IssueActions } from "./issue-actions";
-import { type IssueBlocker, issueBlockers } from "./issue-blockers";
+import type { IssueBlocker } from "./issue-blockers";
+import { issueBlockers } from "./issue-blockers";
 
 export const PROVISIONAL_BANNER = "Provisional figures: cannot be issued";
 

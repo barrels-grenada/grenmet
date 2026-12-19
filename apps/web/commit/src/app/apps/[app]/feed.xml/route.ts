@@ -1,5 +1,6 @@
 import { env } from "@/env";
-import { APP_LABELS, type AppSlug } from "@/lib/apps";
+import type { AppSlug } from "@/lib/apps";
+import { APP_LABELS } from "@/lib/apps";
 import {
   appsWithEntries,
   buildChangeIndex,

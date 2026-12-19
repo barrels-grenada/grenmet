@@ -1,5 +1,6 @@
 import type { ScanQueue } from "./scan-queue";
-import { createTokenVerifier, type ScanTokenFormat } from "./scan-token";
+import type { ScanTokenFormat } from "./scan-token";
+import { createTokenVerifier } from "./scan-token";
 import { cleanScan } from "./scan-value";
 
 /**

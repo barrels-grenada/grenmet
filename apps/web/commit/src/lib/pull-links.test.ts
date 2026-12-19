@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { allPosts } from "../../.content-collections/generated";
 import { GITHUB_REPOSITORY } from "./github";
-import { type MdastNode, remarkPullLinks } from "./pull-links";
+import type { MdastNode } from "./pull-links";
+import { remarkPullLinks } from "./pull-links";
 
 const text = (value: string): MdastNode => ({ type: "text", value });
 const run = (children: MdastNode[]): MdastNode => {

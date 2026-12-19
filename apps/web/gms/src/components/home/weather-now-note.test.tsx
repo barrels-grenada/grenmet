@@ -1,7 +1,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { WeatherNow } from "@/components/home/weather-now";
-import { fetchHomeContent, type HomeContent } from "@/lib/cms";
+import type { HomeContent } from "@/lib/cms";
+import { fetchHomeContent } from "@/lib/cms";
 
 vi.mock("@/lib/cms", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/cms")>();

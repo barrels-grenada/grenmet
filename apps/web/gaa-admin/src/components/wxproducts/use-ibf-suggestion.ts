@@ -1,5 +1,6 @@
 "use client";
-import { capSuggestIbf, type IbfSuggestion } from "@barrelsgd/api-client";
+import type { IbfSuggestion } from "@barrelsgd/api-client";
+import { capSuggestIbf } from "@barrelsgd/api-client";
 import { useEffect, useState } from "react";
 import { IBF_IMPACTS, IBF_LIKELIHOODS } from "@/lib/ibf-matrix";
 import { reportError } from "@/lib/report-error";

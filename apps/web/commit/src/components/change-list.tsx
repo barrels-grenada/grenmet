@@ -7,7 +7,8 @@ import {
   AvailabilityBadge,
   BreakingBadge,
 } from "@/components/entries";
-import { CHANGE_TYPE_LABELS, type ChangeEntry } from "@/lib/changes";
+import type { ChangeEntry } from "@/lib/changes";
+import { CHANGE_TYPE_LABELS } from "@/lib/changes";
 import { pullRequestUrl } from "@/lib/github";
 import { PULL_REFERENCE } from "@/lib/pull-links";
 import { groupByMonth, releasePath } from "@/lib/releases";

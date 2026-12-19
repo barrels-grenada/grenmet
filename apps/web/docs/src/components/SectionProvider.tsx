@@ -7,7 +7,8 @@ import {
   useLayoutEffect,
   useState,
 } from "react";
-import { createStore, type StoreApi, useStore } from "zustand";
+import type { StoreApi } from "zustand";
+import { createStore, useStore } from "zustand";
 
 import { remToPx } from "@/lib/remToPx";
 

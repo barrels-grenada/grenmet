@@ -1,7 +1,13 @@
 import "server-only";
+import type {
+  AccountGoogleStart,
+  ActivationConfirm,
+  EmailConfirm,
+  EmailRequest,
+  GoogleComplete,
+  GoogleFinish,
+} from "@barrelsgd/api-client";
 import {
-  type AccountGoogleStart,
-  type ActivationConfirm,
   authConfirmActivation,
   authEmailConfirm,
   authEmailRequest,
@@ -9,10 +15,6 @@ import {
   authGoogleFinish,
   authGoogleStart,
   createClient,
-  type EmailConfirm,
-  type EmailRequest,
-  type GoogleComplete,
-  type GoogleFinish,
 } from "@barrelsgd/api-client";
 import { authApiFetchResponse } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "./auth-config";

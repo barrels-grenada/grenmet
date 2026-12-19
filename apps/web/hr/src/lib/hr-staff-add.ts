@@ -1,8 +1,7 @@
 import "server-only";
-
+import type { StaffAddResult } from "@barrelsgd/api-client";
 import {
   hrAddStaffMemberStatus200Schema,
-  type StaffAddResult,
   staffAddInputSchema,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";

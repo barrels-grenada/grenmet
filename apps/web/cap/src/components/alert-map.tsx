@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { WARNING_LEVEL_MAP_FILL, warningLevelHeading } from "@/lib/alerts";
 import type { AlertFeature } from "@/lib/cap-api";
+import type { MapShape } from "@/lib/map-geometry";
 import {
   boundsFor,
   landPath,
   MAP_WIDTH,
-  type MapShape,
   projectionFor,
   REFERENCE_PLACES,
   toShape,

@@ -1,4 +1,5 @@
-import { Children, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { Children } from "react";
 
 /**
  * Paragraph run at the page body size. A paragraph may hold a measurement

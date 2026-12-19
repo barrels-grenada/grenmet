@@ -1,13 +1,7 @@
 "use client";
 
-import {
-  type ReactNode,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import type { ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Outcome } from "../lib/booking-errors";
 import {
   addDays,

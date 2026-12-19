@@ -4,19 +4,21 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import type { Route } from "next";
 import Link from "next/link";
-import { type FormEvent, useActionState, useId, useState } from "react";
+import type { FormEvent } from "react";
+import { useActionState, useId, useState } from "react";
 import { fileAbsenteeReportAction } from "@/app/[orgSlug]/forms/absentee/actions";
+import type { AbsenteeReportState } from "@/lib/absentee-report-state";
 import {
   ABSENTEE_NOTES_MAX_LENGTH,
   ABSENTEE_REASON_LABELS,
   ABSENTEE_REASONS,
   ABSENTEE_REPORT_IDLE,
-  type AbsenteeReportState,
   CONTACT_METHOD_MAX_LENGTH,
   checkAbsenteeFields,
   SHIFT_CODE_MAX_LENGTH,
 } from "@/lib/absentee-report-state";
-import { type SignatureChoice, SignatureField } from "./leave-request-form";
+import type { SignatureChoice } from "./leave-request-form";
+import { SignatureField } from "./leave-request-form";
 
 const FIELD_CLASS =
   "border-input bg-background block min-h-11 w-full rounded-md border px-3";

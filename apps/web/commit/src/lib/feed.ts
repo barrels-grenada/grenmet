@@ -1,5 +1,7 @@
-import { type AppSlug, appLabel } from "@/lib/apps";
-import { appPath, CHANGE_TYPE_LABELS, type ChangeEntry } from "@/lib/changes";
+import type { AppSlug } from "@/lib/apps";
+import { appLabel } from "@/lib/apps";
+import type { ChangeEntry } from "@/lib/changes";
+import { appPath, CHANGE_TYPE_LABELS } from "@/lib/changes";
 import type { PostSummary } from "@/lib/posts";
 import { releasePath } from "@/lib/releases";
 

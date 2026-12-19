@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  type BookingMyBookingList,
-  bookingMyBookingListSchema,
-} from "@barrelsgd/api-client";
+import type { BookingMyBookingList } from "@barrelsgd/api-client";
+import { bookingMyBookingListSchema } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 

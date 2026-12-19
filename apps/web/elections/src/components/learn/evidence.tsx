@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { EVIDENCE, EVIDENCE_LABELS, type EvidenceId } from "@/data/evidence";
+import type { EvidenceId } from "@/data/evidence";
+import { EVIDENCE, EVIDENCE_LABELS } from "@/data/evidence";
 
 export function EvidenceCitation({ id }: { id: EvidenceId }) {
   const source = EVIDENCE[id];

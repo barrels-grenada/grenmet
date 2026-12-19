@@ -3,12 +3,8 @@
 import type { WorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import { useSyncExternalStore } from "react";
 import { SECONDARY_BUTTON } from "@/components/buttons";
-import {
-  jobLabel,
-  refusalMessage,
-  type WorkJobOf,
-  type WorkPayload,
-} from "@/lib/work-queue";
+import type { WorkJobOf, WorkPayload } from "@/lib/work-queue";
+import { jobLabel, refusalMessage } from "@/lib/work-queue";
 
 const NO_JOBS: readonly WorkJobOf[] = [];
 const noSubscribe = () => () => undefined;

@@ -1,4 +1,5 @@
-import { type NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { cmsItemForPath } from "@/lib/cms-item";
 import { cmsItemExists } from "@/lib/cms-item-exists";
 import { isUnknownOneWordPath } from "@/lib/top-level-routes";

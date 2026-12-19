@@ -16,10 +16,8 @@ import {
   loadWebAuthn,
   requestOptions,
 } from "@/lib/passkey-browser";
-import {
-  PASSKEY_SIGN_IN_FAILED,
-  type PasskeyOptions,
-} from "@/lib/passkey-types";
+import type { PasskeyOptions } from "@/lib/passkey-types";
+import { PASSKEY_SIGN_IN_FAILED } from "@/lib/passkey-types";
 
 interface PasskeySignInProps {
   readonly returnTo: string | null;

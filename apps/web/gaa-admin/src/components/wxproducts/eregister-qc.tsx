@@ -1,12 +1,12 @@
 "use client";
 
+import type { RegisterObservationRead } from "@barrelsgd/api-client";
 import {
   eregisterAcceptRegisterObservation,
   eregisterListRegisterObservations,
   eregisterRejectRegisterObservation,
   eregisterReopenRegisterObservation,
   eregisterReviewRegisterObservation,
-  type RegisterObservationRead,
 } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
@@ -20,7 +20,8 @@ import {
 } from "@barrelsgd/ui/components/ui/dialog";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useCallback, useEffect, useState } from "react";
-import { type EregisterActionKey, useEregisterCan } from "./eregister-access";
+import type { EregisterActionKey } from "./eregister-access";
+import { useEregisterCan } from "./eregister-access";
 import { BufrCheck } from "./eregister-bufr-override";
 import { iwxxmStatus } from "./eregister-iwxxm";
 import { isSynopRefusal } from "./eregister-refusal";

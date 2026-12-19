@@ -1,7 +1,6 @@
 import "server-only";
-
+import type { BookingListingQueue } from "@barrelsgd/api-client";
 import {
-  type BookingListingQueue,
   bookingListingReviewListSchema,
   bookingListingReviewSchema,
 } from "@barrelsgd/api-client";

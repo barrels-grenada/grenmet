@@ -1,4 +1,5 @@
-import { type AlertsResult, exerciseStatuses } from "@/lib/cap-alerts";
+import type { AlertsResult } from "@/lib/cap-alerts";
+import { exerciseStatuses } from "@/lib/cap-alerts";
 
 /**
  * Shown whenever any active CAP message carries a status other than `Actual`.

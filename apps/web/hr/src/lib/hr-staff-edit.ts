@@ -1,16 +1,15 @@
 import "server-only";
-
+import type { EmploymentStatus, StaffRecord } from "@barrelsgd/api-client";
 import {
-  type EmploymentStatus,
   employmentAdminUpdateSchema,
   hrUpdateStaffSetupStatus200Schema,
-  type StaffRecord,
   staffInputSchema,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
-import { runWrite, type WriteOutcome } from "@/lib/hr-setup-write";
+import type { WriteOutcome } from "@/lib/hr-setup-write";
+import { runWrite } from "@/lib/hr-setup-write";
 
 /** The API's refusal for a change that needs a fresh two-step sign-in (403 `step_up_required`). */
 export type StaffEditOutcome =

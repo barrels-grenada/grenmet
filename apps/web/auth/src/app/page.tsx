@@ -29,11 +29,11 @@ import {
   getSafeReturnTo,
   readQueryParam,
 } from "@/lib/return-to";
+import type { SessionAccessTokenResponse } from "@/lib/session";
 import {
   exchangeSessionForAccessToken,
   isAuthApiError,
   readSessionCookie,
-  type SessionAccessTokenResponse,
 } from "@/lib/session";
 import { signInPath } from "@/lib/sign-in-links";
 import { agreeDestination } from "@/lib/terms-api";

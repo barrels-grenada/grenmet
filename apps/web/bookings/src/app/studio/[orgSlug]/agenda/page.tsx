@@ -28,16 +28,12 @@ import { SetupChecklist } from "@/components/studio/setup-checklist";
 import { StudioAlert } from "@/components/studio/studio-alert";
 import { CARD, CARD_LINK, FOCUS } from "@/components/studio/studio-ui";
 import { env } from "@/env";
-import {
-  type BlockBooking,
-  type BlockBounds,
-  blockBounds,
-  blocksByDay,
-  mergeDayEntries,
-} from "@/lib/agenda-blocks";
+import type { BlockBooking, BlockBounds } from "@/lib/agenda-blocks";
+import { blockBounds, blocksByDay, mergeDayEntries } from "@/lib/agenda-blocks";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
-import { type SetupStep, setupSteps } from "@/lib/setup-checklist";
+import type { SetupStep } from "@/lib/setup-checklist";
+import { setupSteps } from "@/lib/setup-checklist";
 import {
   getAgenda,
   getProfile,
@@ -49,8 +45,8 @@ import {
 import type { StudioFailure } from "@/lib/studio-errors";
 import { guarded, loadOrganisation } from "@/lib/studio-page";
 import { loadBusinessProfile, loadPendingRequests } from "@/lib/studio-pending";
+import type { AgendaRange } from "@/lib/studio-view";
 import {
-  type AgendaRange,
   agendaChips,
   bookingHref,
   canManageBookings,

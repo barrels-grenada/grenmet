@@ -1,4 +1,5 @@
-import { type RequestStatus, requestStatus } from "@barrelsgd/api-client";
+import type { RequestStatus } from "@barrelsgd/api-client";
+import { requestStatus } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 
 type BadgeVariant =

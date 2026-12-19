@@ -1,9 +1,9 @@
 "use client";
 
+import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
   cleanCallbackUrl,
   PENDING_KEY,
-  type PendingStorage,
   readCallback,
   startSignIn,
 } from "@barrelsgd/pwa-kit/lib/sign-in-client";
@@ -13,9 +13,10 @@ import { SignInScreen } from "@/components/sign-in-screen";
 import { Workspace } from "@/components/workspace";
 import { env } from "@/env";
 import type { Problem } from "@/lib/problems";
-import { browserLocalStorage, type EndReason, VanSession } from "@/lib/session";
+import type { EndReason } from "@/lib/session";
+import { browserLocalStorage, VanSession } from "@/lib/session";
+import type { BusinessChoice } from "@/lib/van-api";
 import {
-  type BusinessChoice,
   listBusinesses,
   redeemSignIn,
   returnAddress,

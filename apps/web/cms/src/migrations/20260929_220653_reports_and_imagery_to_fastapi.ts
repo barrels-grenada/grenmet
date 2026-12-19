@@ -1,8 +1,5 @@
-import {
-  type MigrateDownArgs,
-  type MigrateUpArgs,
-  sql,
-} from "@payloadcms/db-postgres";
+import type { MigrateDownArgs, MigrateUpArgs } from "@payloadcms/db-postgres";
+import { sql } from "@payloadcms/db-postgres";
 
 /**
  * Reports and imagery are real data, so they move to FastAPI (29 Sep 2026):

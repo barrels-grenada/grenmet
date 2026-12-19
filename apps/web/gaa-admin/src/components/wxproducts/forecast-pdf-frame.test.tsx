@@ -7,7 +7,8 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ForecastPdfFrame, type PdfPreviewRequest } from "./forecast-pdf-frame";
+import type { PdfPreviewRequest } from "./forecast-pdf-frame";
+import { ForecastPdfFrame } from "./forecast-pdf-frame";
 
 const preview = vi.hoisted(() => vi.fn());
 vi.mock("@/app/(admin)/wxproducts/product-actions", () => ({

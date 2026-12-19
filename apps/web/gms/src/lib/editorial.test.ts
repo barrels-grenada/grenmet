@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { contentHref, type PublishedContent } from "@/lib/cms";
+import type { PublishedContent } from "@/lib/cms";
+import { contentHref } from "@/lib/cms";
 import { contentToArticle } from "@/lib/editorial";
 
 const post: PublishedContent = {

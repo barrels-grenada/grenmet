@@ -23,8 +23,10 @@ import {
   PayrollStepUpRequired,
   RuleStateBadge,
 } from "../payroll-states";
-import { BasicPayForm, type EmployeeOption } from "./basic-pay-form";
-import { ItemRateForm, type PayItemOption } from "./item-rate-form";
+import type { EmployeeOption } from "./basic-pay-form";
+import { BasicPayForm } from "./basic-pay-form";
+import type { PayItemOption } from "./item-rate-form";
+import { ItemRateForm } from "./item-rate-form";
 
 export interface PayRatesData {
   basicPay: PayrollLoad<{ data: EmployeeBasicPayPublic[] }>;

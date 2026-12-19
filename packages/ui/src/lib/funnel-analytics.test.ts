@@ -2,11 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const HEX_ID = /^[0-9a-f-]{16,}$/u;
 
+import type { FunnelDeps, FunnelSettings } from "./funnel-analytics";
 import {
   buildFunnelPayload,
   captureFunnelEvent,
-  type FunnelDeps,
-  type FunnelSettings,
   funnelSettings,
   refusesTracking,
   sanitizeFunnelProperties,

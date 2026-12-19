@@ -1,5 +1,10 @@
 "use client";
 
+import type {
+  RegisterObservationRead,
+  StationSettings as StationSettingsRead,
+  SynopValidationIssue,
+} from "@barrelsgd/api-client";
 import {
   eregisterAcceptRegisterObservation,
   eregisterCorrectRegisterObservation,
@@ -9,38 +14,31 @@ import {
   eregisterPutStationSending,
   eregisterPutStationSettings,
   eregisterValidateSynopObservation,
-  type RegisterObservationRead,
-  type StationSettings as StationSettingsRead,
-  type SynopValidationIssue,
 } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import Link from "next/link";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { useEregisterCan, useRegisterAccess } from "./eregister-access";
-import { type StationSettings, withDerived } from "./eregister-derived";
+import type { StationSettings } from "./eregister-derived";
+import { withDerived } from "./eregister-derived";
 import { holdsValues } from "./eregister-held";
 import { REGISTER_KEYS, REGISTER_SECTIONS } from "./eregister-layout";
 import { metarFromCoded } from "./eregister-metar";
 import { observerInitials } from "./eregister-observer";
 import { QcQueue } from "./eregister-qc";
 import { isSynopRefusal } from "./eregister-refusal";
-import {
-  LatestReports,
-  type LiveState,
-  type ReportKind,
-  type ReportRow,
-} from "./eregister-reports";
+import type { LiveState, ReportKind, ReportRow } from "./eregister-reports";
+import { LatestReports } from "./eregister-reports";
 import {
   describeSends,
   failedReason,
   useObservationSends,
 } from "./eregister-send";
-import {
-  type SendingResult,
-  SendingSwitchCard,
-} from "./eregister-sending-switch";
+import type { SendingResult } from "./eregister-sending-switch";
+import { SendingSwitchCard } from "./eregister-sending-switch";
 import { observationTime } from "./eregister-time";
 import {
   PendingSettingsNote,
@@ -48,10 +46,8 @@ import {
   SectionCard,
   TimeMarks,
 } from "./eregister-ui";
-import {
-  type ApprovalController,
-  ERegisterWorkbook,
-} from "./eregister-workbook";
+import type { ApprovalController } from "./eregister-workbook";
+import { ERegisterWorkbook } from "./eregister-workbook";
 
 // Modernised Meteorological Observations eRegister (station 78958, MBIA).
 // The register is backed by the dedicated FastAPI eRegister database. Until a

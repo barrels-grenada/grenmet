@@ -4,10 +4,10 @@ Agent rules for working with the shared auth package. For the full API reference
 
 ## Two entry points — hard boundary
 
-| Import | Runtime | Use for |
-|---|---|---|
-| `@barrelsgd/auth` | Client (browser) | `SessionUserProvider`, `useSessionUser`, `signOut`, `signOutEverywhere` |
-| `@barrelsgd/auth/server` | Server only | Everything else — cookies, sessions, redirects, `authApiFetch` |
+| Import                   | Runtime          | Use for                                                                 |
+| ------------------------ | ---------------- | ----------------------------------------------------------------------- |
+| `@barrelsgd/auth`        | Client (browser) | `SessionUserProvider`, `useSessionUser`, `signOut`, `signOutEverywhere` |
+| `@barrelsgd/auth/server` | Server only      | Everything else — cookies, sessions, redirects, `authApiFetch`          |
 
 The server entry point imports `server-only`. Importing it in a Client Component is a **build error**, not a runtime error. Never import `@barrelsgd/auth/server` in a file with `"use client"`.
 
@@ -30,9 +30,13 @@ export const authConfig: AuthConfig = {
 
 ```ts
 const sessionToken = await readSessionCookie(authConfig);
-if (!sessionToken) redirect(buildSharedSignInUrl(authConfig, { origin: "..." }));
+if (!sessionToken)
+  redirect(buildSharedSignInUrl(authConfig, { origin: "..." }));
 
-const { user, access_token } = await exchangeSessionForAccessToken(authConfig, sessionToken);
+const { user, access_token } = await exchangeSessionForAccessToken(
+  authConfig,
+  sessionToken
+);
 ```
 
 Catch `AuthApiError` from `exchangeSessionForAccessToken` — a 401 means the session is expired or revoked. Clear the cookie and redirect to sign-in rather than letting it propagate.
@@ -52,19 +56,19 @@ The client-side `signOut()` and `signOutEverywhere()` functions POST to these ro
 
 ## Which apps use what
 
-| App | Auth model | Key server functions |
-|---|---|---|
-| `auth` | Owns sign-in | `createSession`, `writeSessionCookie`, `buildSharedSignInUrl` |
-| `account`, `admin`, `bookings`, `cap`, `events`, `gaa-admin`, `gmsdash`, `hr` | Deep integration | `readSessionCookie`, `exchangeSessionForAccessToken`, `authApiFetch` |
-| `cms` | Single sign-on into Payload | `startAppSignIn`, `completeAppSignIn`, `readSessionCookie`, `logoutSession` |
-| `babydoll`, `barrels`, `commit`, `docs`, `elections`, `gms`, `mbia`, `signal`, phone apps | No auth package (the phone apps sign in through the API's app routes) | — |
+| App                                                                                       | Auth model                                                            | Key server functions                                                        |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `auth`                                                                                    | Owns sign-in                                                          | `createSession`, `writeSessionCookie`, `buildSharedSignInUrl`               |
+| `account`, `admin`, `bookings`, `cap`, `events`, `gaa-admin`, `gmsdash`, `hr`             | Deep integration                                                      | `readSessionCookie`, `exchangeSessionForAccessToken`, `authApiFetch`        |
+| `cms`                                                                                     | Single sign-on into Payload                                           | `startAppSignIn`, `completeAppSignIn`, `readSessionCookie`, `logoutSession` |
+| `babydoll`, `barrels`, `commit`, `docs`, `elections`, `gms`, `mbia`, `signal`, phone apps | No auth package (the phone apps sign in through the API's app routes) | —                                                                           |
 
 ## Anti-patterns
 
-| Anti-pattern | Fix |
-|---|---|
-| Importing `@barrelsgd/auth/server` in a Client Component | Move the call to a Server Component or Route Handler |
-| Constructing `AuthConfig` inline at a call site | Define once in `src/lib/auth-config.ts` |
-| Using `process.env` for auth config values | Use the app's typed `env` object from `src/env.ts` |
-| Swallowing `AuthApiError` without redirecting | Redirect to sign-in on 401 — do not silently fail |
-| Skipping logout route handlers | Implement both `/auth/logout` and `/auth/logout-all` in every auth-integrated app |
+| Anti-pattern                                             | Fix                                                                               |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Importing `@barrelsgd/auth/server` in a Client Component | Move the call to a Server Component or Route Handler                              |
+| Constructing `AuthConfig` inline at a call site          | Define once in `src/lib/auth-config.ts`                                           |
+| Using `process.env` for auth config values               | Use the app's typed `env` object from `src/env.ts`                                |
+| Swallowing `AuthApiError` without redirecting            | Redirect to sign-in on 401 — do not silently fail                                 |
+| Skipping logout route handlers                           | Implement both `/auth/logout` and `/auth/logout-all` in every auth-integrated app |

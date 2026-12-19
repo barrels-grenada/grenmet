@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { chooseService } from "./service-choice";
 
 // The whole customer path on one booking page: open the business, choose a

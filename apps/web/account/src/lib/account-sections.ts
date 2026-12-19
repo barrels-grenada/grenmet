@@ -1,4 +1,5 @@
 import type { IconTileTone } from "@barrelsgd/ui/components/ui/icon-tile";
+import type { LucideIcon } from "@barrelsgd/ui/lib/icons";
 import {
   Bell,
   Building2,
@@ -7,7 +8,6 @@ import {
   KeyRound,
   LayoutGrid,
   Lock,
-  type LucideIcon,
   MonitorSmartphone,
   ShieldCheck,
   Smartphone,

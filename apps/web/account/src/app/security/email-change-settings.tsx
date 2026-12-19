@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  type FormEvent,
-  startTransition,
-  useActionState,
-  useRef,
-  useState,
-} from "react";
+import type { FormEvent } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import { CodeField } from "@/components/code-field";
 import { ConfirmItsYou } from "@/components/confirm-its-you";
 import {

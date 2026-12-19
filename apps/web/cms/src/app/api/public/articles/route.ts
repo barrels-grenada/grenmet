@@ -1,7 +1,7 @@
 import { getPayload } from "payload";
+import type { ArticleCollection } from "../../../../lib/public-feed";
 import {
   ARTICLE_COLLECTIONS,
-  type ArticleCollection,
   findArticles,
   isArticleCollection,
   NO_STORE,

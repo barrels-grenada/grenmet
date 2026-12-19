@@ -3,7 +3,8 @@ import "server-only";
 import { cache } from "react";
 import { fetchActiveAlerts } from "@/lib/cap";
 import type { GreenStatus } from "@/lib/cap-alerts";
-import { type GreenAlerts, greenAlerts, greenStatus } from "@/lib/green-alerts";
+import type { GreenAlerts } from "@/lib/green-alerts";
+import { greenAlerts, greenStatus } from "@/lib/green-alerts";
 import { fetchSectorOutlook } from "@/lib/products";
 import { reportError } from "@/lib/report-error";
 

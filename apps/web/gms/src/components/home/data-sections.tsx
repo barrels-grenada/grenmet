@@ -1,10 +1,11 @@
-import { SECTORS, type SectorKey } from "@barrelsgd/gms/sectors";
+import type { SectorKey } from "@barrelsgd/gms/sectors";
+import { SECTORS } from "@barrelsgd/gms/sectors";
+import type { LucideIcon } from "lucide-react";
 import {
   ArrowRightIcon,
   CarIcon,
   DropletIcon,
   HeartPulseIcon,
-  type LucideIcon,
   PalmtreeIcon,
   PlaneIcon,
   ShipIcon,
@@ -23,14 +24,14 @@ import {
 } from "@/components/home/home-section";
 import { StatFigure } from "@/components/home/stat-figure";
 import { fetchHomeContent, isSectionHidden, sectionWords } from "@/lib/cms";
-import { dataMonth, type MonthGroupKey, monthStats } from "@/lib/month-summary";
+import type { MonthGroupKey } from "@/lib/month-summary";
+import { dataMonth, monthStats } from "@/lib/month-summary";
 import { fetchMonthSummary, fetchSectorOutlook } from "@/lib/products";
+import type { Level, SectorTile } from "@/lib/sector-outlook";
 import {
   buildSectorTiles,
   formatOutlookAsOf,
   LEVELS,
-  type Level,
-  type SectorTile,
   weekSummary,
 } from "@/lib/sector-outlook";
 import { STOCK_PICTURES } from "@/lib/stock-pictures";

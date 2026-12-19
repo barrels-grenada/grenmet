@@ -1,6 +1,7 @@
 "use client";
 
-import { SECTORS, type SectorKey } from "@barrelsgd/gms/sectors";
+import type { SectorKey } from "@barrelsgd/gms/sectors";
+import { SECTORS } from "@barrelsgd/gms/sectors";
 import { Checkbox } from "@barrelsgd/ui/components/ui/checkbox";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { useId } from "react";

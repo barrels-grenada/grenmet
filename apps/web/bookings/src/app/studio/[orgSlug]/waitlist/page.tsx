@@ -11,12 +11,12 @@ import {
   SECONDARY_ACTION,
 } from "@/components/studio/studio-ui";
 import { requireSession } from "@/lib/session";
+import type { WaitlistPage as WaitlistData } from "@/lib/studio-api";
 import {
   getBusinessTimezone,
   listProviders,
   listServices,
   listWaitlist,
-  type WaitlistPage as WaitlistData,
 } from "@/lib/studio-api";
 import { guarded, loadOrganisation } from "@/lib/studio-page";
 import { canManageBookings, isDay, isUuid, todayIn } from "@/lib/studio-view";

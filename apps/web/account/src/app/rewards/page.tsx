@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { AccountPage } from "@/components/account-page";
+import type { Loaded } from "@/components/rewards-panels";
 import {
   AchievementsSection,
   CheckInSection,
-  type Loaded,
   PassportSection,
   StreakSection,
 } from "@/components/rewards-panels";

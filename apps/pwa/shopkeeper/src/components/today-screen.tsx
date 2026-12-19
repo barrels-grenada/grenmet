@@ -4,20 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { formatSoldAt, ReceiptView } from "@/components/receipt-view";
 import { ALERT, BUTTON, BUTTON_QUIET, NOTICE } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
-import {
-  type Problem,
-  problemMessage,
-  voidProblemMessage,
-} from "@/lib/problems";
+import type { Problem } from "@/lib/problems";
+import { problemMessage, voidProblemMessage } from "@/lib/problems";
 import { voidSlot } from "@/lib/sale-attempt";
-import {
-  type DaySales,
-  getSale,
-  loadDay,
-  type Receipt,
-  voidSale,
-} from "@/lib/sales-api";
-import { browserLocalStorage, type ShopSession } from "@/lib/session";
+import type { DaySales, Receipt } from "@/lib/sales-api";
+import { getSale, loadDay, voidSale } from "@/lib/sales-api";
+import type { ShopSession } from "@/lib/session";
+import { browserLocalStorage } from "@/lib/session";
 
 interface TodayScreenProps {
   readonly businessId: string;

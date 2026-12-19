@@ -8,24 +8,24 @@ network access is needed to rebuild this archive.
 
 Paths below are relative to `src/data/source/`.
 
-| Path | Owns |
-| --- | --- |
-| `reference/events.json` | Event IDs, ISO dates, map and division coverage |
-| `reference/constituencies.json` | Modern constituency codes and names |
-| `elections/<year>/results.json` | Candidate votes, constituency totals, sources and verification flags for one election |
-| `elections/<year>/national.json` | Separately reported national registration and turnout figures |
-| `elections/<year>/stations/<code>.json` | Original polling-station returns for one constituency |
-| `referendums/<year>/summary.json` | National certificates, bills, police totals and coverage caveats |
-| `referendums/<year>/stations/<code>.json` | Readable referendum station returns |
-| `geography/base.json` | Island outlines and inset positioning |
-| `geography/constituencies/<code>.json` | One constituency's illustrative shape |
-| `geography/divisions/<code>.json` | That constituency's division shapes, labels and villages |
-| `register/snapshots/<date>.json` | Counts from one consolidated register |
-| `register/addenda/<date>.json` | Counts from one quarterly addendum |
-| `register/metadata.json` | Register methodology and occupation counts |
-| `verification/discrepancies/<id>.json` | One documented conflict, gap or resolution |
-| `verification/` other records | Correction history and independently transcribed reference figures used for checks |
-| `campaign.json` | Active campaign data; separate from the historical build |
+| Path                                      | Owns                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| `reference/events.json`                   | Event IDs, ISO dates, map and division coverage                                       |
+| `reference/constituencies.json`           | Modern constituency codes and names                                                   |
+| `elections/<year>/results.json`           | Candidate votes, constituency totals, sources and verification flags for one election |
+| `elections/<year>/national.json`          | Separately reported national registration and turnout figures                         |
+| `elections/<year>/stations/<code>.json`   | Original polling-station returns for one constituency                                 |
+| `referendums/<year>/summary.json`         | National certificates, bills, police totals and coverage caveats                      |
+| `referendums/<year>/stations/<code>.json` | Readable referendum station returns                                                   |
+| `geography/base.json`                     | Island outlines and inset positioning                                                 |
+| `geography/constituencies/<code>.json`    | One constituency's illustrative shape                                                 |
+| `geography/divisions/<code>.json`         | That constituency's division shapes, labels and villages                              |
+| `register/snapshots/<date>.json`          | Counts from one consolidated register                                                 |
+| `register/addenda/<date>.json`            | Counts from one quarterly addendum                                                    |
+| `register/metadata.json`                  | Register methodology and occupation counts                                            |
+| `verification/discrepancies/<id>.json`    | One documented conflict, gap or resolution                                            |
+| `verification/` other records             | Correction history and independently transcribed reference figures used for checks    |
+| `campaign.json`                           | Active campaign data; separate from the historical build                              |
 
 Keep early elections under their historical constituency names. Modern letter
 codes and geometry must not be applied to elections before 1972. Map shapes

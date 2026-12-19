@@ -33,7 +33,8 @@ import { BusinessTypeIcon } from "@/components/home/business-type-icon";
 import { CARD, PRIMARY_ACTION } from "@/components/studio/studio-ui";
 import { BUSINESS_TYPES, businessTypeLabel } from "@/lib/business-types";
 import { keepValuesOnSubmit } from "@/lib/keep-values";
-import { type ActionState, IDLE } from "@/lib/studio-action-state";
+import type { ActionState } from "@/lib/studio-action-state";
+import { IDLE } from "@/lib/studio-action-state";
 import { rotatesKey } from "@/lib/studio-view";
 import { useHydrated } from "@/lib/use-hydrated";
 

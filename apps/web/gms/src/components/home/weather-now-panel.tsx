@@ -1,8 +1,8 @@
 "use client";
+import type { LucideIcon } from "lucide-react";
 import {
   ArrowRightIcon,
   HeadphonesIcon,
-  type LucideIcon,
   PlayIcon,
   SatelliteDishIcon,
   VideoIcon,
@@ -12,7 +12,8 @@ import {
 import type { Route } from "next";
 import Link from "next/link";
 import { useId, useState } from "react";
-import { NOTE_KINDS, type TabNotes } from "@/components/home/tab-notes";
+import type { TabNotes } from "@/components/home/tab-notes";
+import { NOTE_KINDS } from "@/components/home/tab-notes";
 import { RelatedLinkAnchor } from "@/components/related-link-anchor";
 import type { MediaEmbed } from "@/lib/media-embed";
 import { cn } from "@/lib/utils";

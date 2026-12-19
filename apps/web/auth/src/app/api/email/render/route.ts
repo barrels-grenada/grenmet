@@ -1,6 +1,8 @@
-import { renderTemplate, type TemplateName } from "@barrelsgd/email-templates";
+import type { TemplateName } from "@barrelsgd/email-templates";
+import { renderTemplate } from "@barrelsgd/email-templates";
 import { captureException } from "@sentry/nextjs";
-import { type NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { renderSecretMatches } from "@/lib/email-render-auth";
 import { env } from "@/lib/env";
 

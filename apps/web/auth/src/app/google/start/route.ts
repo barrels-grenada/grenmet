@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
-import { type NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { hostCookieDeletion, hostCookieName } from "@/lib/host-cookie";
 import { googleStart, modernCookieOptions } from "@/lib/modern-auth";
 import { reportError } from "@/lib/report-error";

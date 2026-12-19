@@ -5,7 +5,8 @@ import { DeskRefused, DeskUnavailable } from "@/components/desk/desk-panels";
 import { MatrixAdvice } from "@/components/desk/matrix-advice";
 import { getIbfMatrix, listHazardProfiles } from "@/lib/desk/api";
 import { requireDeskGate } from "@/lib/desk/gate";
-import { KIND_PATTERN, type MatrixView, matrixView } from "@/lib/desk/ibf";
+import type { MatrixView } from "@/lib/desk/ibf";
+import { KIND_PATTERN, matrixView } from "@/lib/desk/ibf";
 import { reportError } from "@/lib/report-error";
 
 export const metadata: Metadata = { title: "Impact matrix" };

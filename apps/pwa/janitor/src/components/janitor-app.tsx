@@ -1,9 +1,9 @@
 "use client";
 
+import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
   cleanCallbackUrl,
   PENDING_KEY,
-  type PendingStorage,
   readCallback,
   startSignIn,
 } from "@barrelsgd/pwa-kit/lib/sign-in-client";
@@ -20,13 +20,13 @@ import {
   returnAddress,
 } from "@/lib/janitor-api";
 import { dropPendingLabel } from "@/lib/pending-label";
-import { type Problem, problemMessage } from "@/lib/problems";
+import type { Problem } from "@/lib/problems";
+import { problemMessage } from "@/lib/problems";
+import type { EndReason, Person } from "@/lib/session";
 import {
   browserLocalStorage,
   browserSessionStorage,
-  type EndReason,
   JanitorSession,
-  type Person,
 } from "@/lib/session";
 import { usePunchOutbox } from "@/lib/use-punch-outbox";
 import { useWorkQueue } from "@/lib/use-work-queue";

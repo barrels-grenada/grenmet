@@ -1,7 +1,7 @@
 "use client";
 
+import type { CalendarEventPublic } from "@barrelsgd/api-client";
 import {
-  type CalendarEventPublic,
   useHrCreateCalendarEvent,
   useHrUpdateCalendarEvent,
 } from "@barrelsgd/api-client";

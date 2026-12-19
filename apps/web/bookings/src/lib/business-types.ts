@@ -1,7 +1,5 @@
-import {
-  type BookingBusinessType,
-  bookingBusinessType,
-} from "@barrelsgd/api-client";
+import type { BookingBusinessType } from "@barrelsgd/api-client";
+import { bookingBusinessType } from "@barrelsgd/api-client";
 
 // The kinds of business the API knows, with the plain words shown for each.
 // Which kinds appear on the home page is decided by the API's `types_available`;

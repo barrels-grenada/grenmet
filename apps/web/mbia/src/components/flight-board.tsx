@@ -3,16 +3,14 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { PlaneLanding, PlaneTakeoff } from "lucide-react";
 import { useState } from "react";
-import {
-  AIRPORTS,
-  type AirportCode,
-  type Board,
-  type Flight,
-  type FlightSource,
-  type FlightStatus,
-  flightsFor,
-  STATUS_LABELS,
+import type {
+  AirportCode,
+  Board,
+  Flight,
+  FlightSource,
+  FlightStatus,
 } from "@/lib/flights";
+import { AIRPORTS, flightsFor, STATUS_LABELS } from "@/lib/flights";
 
 const STATUS_STYLES: Record<FlightStatus, string> = {
   scheduled: "bg-white/10 text-white/80",

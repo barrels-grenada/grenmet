@@ -1,7 +1,6 @@
+import type { ProductContent, ProductField } from "../products";
 import {
   LEGACY_CLIMATE_FIELDS,
-  type ProductContent,
-  type ProductField,
   presentationFields,
   productTitle,
 } from "../products";

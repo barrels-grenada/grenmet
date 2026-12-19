@@ -1,12 +1,11 @@
 "use client";
 import { useAllFormFields } from "@payloadcms/ui";
 import type { UIFieldClientComponent } from "payload";
+import type { AttachmentKind, Fields } from "../lib/social-attachments-view";
 import {
   ATTACHMENT_KINDS,
-  type AttachmentKind,
   attachmentHref,
   attachmentsView,
-  type Fields,
 } from "../lib/social-attachments-view";
 
 const LABEL: Record<AttachmentKind, string> = {

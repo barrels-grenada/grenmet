@@ -1,10 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
-import {
-  LatestReports,
-  type LiveState,
-  type ReportRow,
-} from "./eregister-reports";
+import type { LiveState, ReportRow } from "./eregister-reports";
+import { LatestReports } from "./eregister-reports";
 
 const SAMPLE_BADGE = /Sample data/u;
 

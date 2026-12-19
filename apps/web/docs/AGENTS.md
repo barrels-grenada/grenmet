@@ -28,15 +28,16 @@ pnpm build  # generate sections, next build (static export), _headers, out/ chec
 
 MDX is compiled outside the Turbopack pipeline via `@content-collections/next`. This is how custom remark/rehype/recma plugins (which are functions) can be used with Turbopack — they run in a separate Node.js process, not as loader options.
 
-| File | Purpose |
-|---|---|
-| `content-collections.ts` | Collection definition — schema, plugins, transform |
-| `src/content/**/*.mdx` | All content pages (YAML frontmatter for title/description) |
-| `src/app/[[...slug]]/page.tsx` | Catch-all route — renders any content page. `dynamicParams = false`: only content pages exist, so Next's router answers any other path with the not-found page rendered on the server (404). Rendering unknown paths on demand would call `notFound()` mid-render, and Next 16 then sends an empty error document (`<html id="__next_error__">`) |
-| `src/components/MdxContent.tsx` | MDX renderer using `MDXContent` from `@content-collections/mdx/react` |
-| `src/mdx/search.ts` | FlexSearch module — imports pre-built `src/data/sections.json` |
+| File                            | Purpose                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `content-collections.ts`        | Collection definition — schema, plugins, transform                                                                                                                                                                                                                                                                                               |
+| `src/content/**/*.mdx`          | All content pages (YAML frontmatter for title/description)                                                                                                                                                                                                                                                                                       |
+| `src/app/[[...slug]]/page.tsx`  | Catch-all route — renders any content page. `dynamicParams = false`: only content pages exist, so Next's router answers any other path with the not-found page rendered on the server (404). Rendering unknown paths on demand would call `notFound()` mid-render, and Next 16 then sends an empty error document (`<html id="__next_error__">`) |
+| `src/components/MdxContent.tsx` | MDX renderer using `MDXContent` from `@content-collections/mdx/react`                                                                                                                                                                                                                                                                            |
+| `src/mdx/search.ts`             | FlexSearch module — imports pre-built `src/data/sections.json`                                                                                                                                                                                                                                                                                   |
 
 Plugins run inside `content-collections.ts` transform:
+
 - remark: `remark-gfm`, `mdx-annotations`, custom `captureH2s` (extracts h2 sections)
 - rehype: `mdx-annotations`, custom `rehypeParseCodeBlocks`, `rehypeShikiHighlight`, `rehypeSlugify`
 - recma: `mdx-annotations`
@@ -79,6 +80,7 @@ node scripts/generate-sections.mjs
 ## Adding content pages
 
 1. Create `src/content/your-slug.mdx` with YAML frontmatter:
+
    ```yaml
    ---
    title: 'Page Title'

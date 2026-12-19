@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type DocPage, searchPages } from "@/lib/page-search";
+import type { DocPage } from "@/lib/page-search";
+import { searchPages } from "@/lib/page-search";
 
 const PAGES: DocPage[] = [
   {

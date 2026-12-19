@@ -32,8 +32,8 @@ vi.mock("@/lib/superuser-invitations-api", () => ({
 }));
 
 import { INVITED_NOTICE } from "@/lib/superuser-invitation-form";
+import type { InviteFormState } from "./actions";
 import {
-  type InviteFormState,
   inviteSuperuserAction,
   revokeSuperuserInvitationAction,
 } from "./actions";

@@ -134,13 +134,13 @@ with `SKIP_ENV_VALIDATION` and fixed values from `vitest.config.ts`.
 ## Deployment
 
 - CSP: this app sends an enforcing nonce-based Content-Security-Policy (`NONCE_APPS` in `packages/ui/src/lib/content-security-policy.ts`, set per request in `src/proxy.ts`; `script-src` has `'nonce-<n>' 'strict-dynamic'`, no `'unsafe-inline'`, so pages render dynamically; `style-src` keeps `'unsafe-inline'`). Never add an inline `<script>` without the nonce; the proxy adds `no-transform` to `Cache-Control` so Cloudflare injects no un-nonced script (Email Obfuscation, #2348). Do not add a third-party origin without listing it there; see `docs/security.md`.
-Compose service `web-admin` (image `barrelsgd-web-admin`, port 3012, health
-`/api/health`) serves it at `admin.${BASE_DOMAIN}`, in production once promoted to `main`. It is in
-`scripts/ci/release-scope.mjs`. The GMS/GAA portal moved to `gms.*`
-(service `web-gmsadmin`). Secret `BARRELS_ADMIN_SSO_CLIENT_SECRET` (GitHub
-environment secret, same value for the API and this app; empty keeps sign-in
-off). Host runbook, DNS and rollback: `docs/deployment.md`, "Admin
-host move". Still open: a Sentry DSN for the app and an availability monitor.
+  Compose service `web-admin` (image `barrelsgd-web-admin`, port 3012, health
+  `/api/health`) serves it at `admin.${BASE_DOMAIN}`, in production once promoted to `main`. It is in
+  `scripts/ci/release-scope.mjs`. The GMS/GAA portal moved to `gms.*`
+  (service `web-gmsadmin`). Secret `BARRELS_ADMIN_SSO_CLIENT_SECRET` (GitHub
+  environment secret, same value for the API and this app; empty keeps sign-in
+  off). Host runbook, DNS and rollback: `docs/deployment.md`, "Admin
+  host move". Still open: a Sentry DSN for the app and an availability monitor.
 
 ## Cloudflare Workers (ADR-0073, #2654)
 

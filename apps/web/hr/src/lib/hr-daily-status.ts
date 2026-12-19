@@ -1,11 +1,12 @@
 import "server-only";
-
+import type {
+  PersonnelStatus,
+  StatusReportDetails,
+  StatusStaffingPublic,
+} from "@barrelsgd/api-client";
 import {
   hrCreateStatusReportStatus201Schema,
   hrGetStatusStaffingStatus200Schema,
-  type PersonnelStatus,
-  type StatusReportDetails,
-  type StatusStaffingPublic,
   statusReportCreateSchema,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";

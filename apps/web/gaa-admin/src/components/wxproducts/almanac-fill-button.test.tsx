@@ -1,4 +1,5 @@
-import { type ProductField, productFields } from "@barrelsgd/gms/products";
+import type { ProductField } from "@barrelsgd/gms/products";
+import { productFields } from "@barrelsgd/gms/products";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

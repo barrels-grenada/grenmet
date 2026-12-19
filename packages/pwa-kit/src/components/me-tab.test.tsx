@@ -8,12 +8,10 @@ import {
 } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  createPunchOutbox,
-  type OutboxStore,
-  type QueuedPunch,
-} from "../lib/punch-outbox";
-import { type MeSource, MeTab, useOutboxReplay } from "./me-tab";
+import type { OutboxStore, QueuedPunch } from "../lib/punch-outbox";
+import { createPunchOutbox } from "../lib/punch-outbox";
+import type { MeSource } from "./me-tab";
+import { MeTab, useOutboxReplay } from "./me-tab";
 
 const ROSTER_ROW = /Mon 06:00/u;
 const SAVED_NOTE = /Saved on this phone/u;

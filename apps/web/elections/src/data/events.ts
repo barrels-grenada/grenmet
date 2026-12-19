@@ -3,7 +3,8 @@
  * constituency and polling-division level, with the provenance of each
  * figure. Ported from the prototype's results model.
  */
-import { CODES, type ElectionEvent, getEvent } from "@/data/model";
+import type { ElectionEvent } from "@/data/model";
+import { CODES, getEvent } from "@/data/model";
 import type {
   CandidateRow,
   ConstituencyCode,

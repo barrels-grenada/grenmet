@@ -1,8 +1,8 @@
 "use client";
 
+import type { ShiftCatalogPublic } from "@barrelsgd/api-client";
 import {
   hrListShiftCatalogQueryKey,
-  type ShiftCatalogPublic,
   useHrCreateShift,
   useHrListShiftCatalog,
   useHrUpdateShift,

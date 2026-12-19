@@ -1,6 +1,7 @@
 "use client";
 
-import { type Problem, problemMessage } from "@/lib/problems";
+import type { Problem } from "@/lib/problems";
+import { problemMessage } from "@/lib/problems";
 import type { BusinessChoice } from "@/lib/van-api";
 
 interface BusinessPickerProps {

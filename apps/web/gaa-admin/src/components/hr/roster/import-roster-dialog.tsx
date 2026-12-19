@@ -1,8 +1,10 @@
 "use client";
 
+import type {
+  RosterGridPreview,
+  RosterRuleWarningsErrorPublic,
+} from "@barrelsgd/api-client";
 import {
-  type RosterGridPreview,
-  type RosterRuleWarningsErrorPublic,
   useHrImportGrid,
   useHrListDepartmentMembers,
   useHrListDepartments,

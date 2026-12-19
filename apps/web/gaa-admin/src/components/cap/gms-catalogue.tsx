@@ -1,8 +1,10 @@
 "use client";
 
 import type { GmsCataloguePublic } from "@barrelsgd/api-client";
-import { createContext, type ReactNode, useContext, useEffect } from "react";
-import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
+import type { ReactNode } from "react";
+import { createContext, useContext, useEffect } from "react";
+import type { FallbackProps } from "react-error-boundary";
+import { ErrorBoundary } from "react-error-boundary";
 import { reportError } from "@/lib/report-error";
 
 const GmsCatalogueContext = createContext<GmsCataloguePublic | null>(null);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildSearchIndex, type SearchEntry, searchIndex } from "@/lib/search";
+import type { SearchEntry } from "@/lib/search";
+import { buildSearchIndex, searchIndex } from "@/lib/search";
 
 const index = buildSearchIndex([
   {

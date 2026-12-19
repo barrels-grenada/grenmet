@@ -1,16 +1,14 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
+import type { OutboxStore, QueuedPunch, SendResult } from "./punch-outbox";
 import {
   clearAllPunchOutboxes,
   createPunchOutbox,
   FUTURE_PUNCH_MAX_MS,
   localStorageOutboxStore,
-  type OutboxStore,
   PENDING_PUNCH_MAX_AGE_MS,
   PUNCH_SEND_LEASE_MS,
-  type QueuedPunch,
   REJECTED_PUNCH_MAX_AGE_MS,
-  type SendResult,
 } from "./punch-outbox";
 
 function memoryStore(initial: QueuedPunch[] = []): OutboxStore & {

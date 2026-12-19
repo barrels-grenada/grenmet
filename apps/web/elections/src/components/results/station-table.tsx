@@ -1,4 +1,5 @@
-import { type EventDivision, sideLabel } from "@/data/events";
+import type { EventDivision } from "@/data/events";
+import { sideLabel } from "@/data/events";
 import { fmt, pct } from "@/lib/format";
 
 /** Every polling station, grouped by division, behind a disclosure. */

@@ -10,10 +10,8 @@ import {
   addPrintixMemberAction,
   setPrintixAccessAction,
 } from "@/app/(console)/organisations/printix-actions";
-import {
-  PRINTIX_ACCESS_LABELS,
-  type PrintixAccessValue,
-} from "@/lib/printix-form";
+import type { PrintixAccessValue } from "@/lib/printix-form";
+import { PRINTIX_ACCESS_LABELS } from "@/lib/printix-form";
 
 const FIELD = "min-h-11 rounded-md border bg-background px-2.5 py-1.5";
 const BUTTON = "min-h-11 rounded-md border px-3 py-1.5 text-sm hover:bg-muted";

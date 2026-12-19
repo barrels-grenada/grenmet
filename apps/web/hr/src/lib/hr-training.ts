@@ -1,12 +1,13 @@
 import "server-only";
-
+import type {
+  TrainingEmployeeList,
+  TrainingRecordList,
+} from "@barrelsgd/api-client";
 import {
   hrCreateTrainingRecordBodySchema,
   hrCreateTrainingRecordStatus201Schema,
   hrGetTrainingEmployeesStatus200Schema,
   hrGetTrainingRecordsStatus200Schema,
-  type TrainingEmployeeList,
-  type TrainingRecordList,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";

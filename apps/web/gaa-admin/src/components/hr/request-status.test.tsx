@@ -1,4 +1,5 @@
-import { type RequestStatus, requestStatus } from "@barrelsgd/api-client";
+import type { RequestStatus } from "@barrelsgd/api-client";
+import { requestStatus } from "@barrelsgd/api-client";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {

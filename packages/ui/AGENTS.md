@@ -8,7 +8,11 @@ Every component is imported from its own path. There is no `@barrelsgd/ui` barre
 
 ```ts
 import { Button } from "@barrelsgd/ui/components/ui/button";
-import { Card, CardHeader, CardContent } from "@barrelsgd/ui/components/ui/card";
+import {
+  Card,
+  CardHeader,
+  CardContent,
+} from "@barrelsgd/ui/components/ui/card";
 import { cn } from "@barrelsgd/ui/lib/utils";
 ```
 
@@ -69,21 +73,21 @@ All apps receive the design system's foundation block when they import `@barrels
 
 ```ts
 // Use token utilities
-className="text-gm-body bg-background border-border"
+className = "text-gm-body bg-background border-border";
 
 // Not hardcoded values
-className="text-[14px] bg-[#ffffff] border-[#e2e8f0]"
+className = "text-[14px] bg-[#ffffff] border-[#e2e8f0]";
 ```
 
 Run `pnpm design-system:audit` to find drift. For the full token reference — `--gm-*` properties, Tailwind aliases, semantic tokens, and font rules — see `docs/design-system.md`.
 
 ## Anti-patterns
 
-| Anti-pattern | Fix |
-|---|---|
-| `import { Button } from "@barrelsgd/ui"` | `import { Button } from "@barrelsgd/ui/components/ui/button"` |
-| `forwardRef` on a new component | Pass `ref` as a prop directly (React 19) |
-| Hardcoded hex/px values that exist in the token set | Use `--gm-*` CSS variables or their Tailwind aliases |
-| `"use client"` on a primitive that has no browser dependencies | Remove it — default to server-renderable |
-| Promoting an app-specific component without checking consumers | Verify reuse, scope and the root Blast-Radius Gate |
-| A4/PDF sizing or `font-gm-document` in a shared primitive | Keep document-lane typography in app-local document templates only |
+| Anti-pattern                                                   | Fix                                                                |
+| -------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `import { Button } from "@barrelsgd/ui"`                       | `import { Button } from "@barrelsgd/ui/components/ui/button"`      |
+| `forwardRef` on a new component                                | Pass `ref` as a prop directly (React 19)                           |
+| Hardcoded hex/px values that exist in the token set            | Use `--gm-*` CSS variables or their Tailwind aliases               |
+| `"use client"` on a primitive that has no browser dependencies | Remove it — default to server-renderable                           |
+| Promoting an app-specific component without checking consumers | Verify reuse, scope and the root Blast-Radius Gate                 |
+| A4/PDF sizing or `font-gm-document` in a shared primitive      | Keep document-lane typography in app-local document templates only |

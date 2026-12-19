@@ -4,7 +4,8 @@ import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Separator } from "@barrelsgd/ui/components/ui/separator";
 
 import { cn } from "@barrelsgd/ui/lib/utils";
-import { cva, type VariantProps } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { useMemo } from "react";
 
 function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {

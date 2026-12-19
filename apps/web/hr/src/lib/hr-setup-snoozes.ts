@@ -1,7 +1,6 @@
 import "server-only";
-
+import type { NotificationSnoozePublic } from "@barrelsgd/api-client";
 import {
-  type NotificationSnoozePublic,
   notificationSnoozeCreateSchema,
   notificationsCreateNotificationSnoozeStatus201Schema,
   notificationsGetNotificationSnoozesStatus200Schema,
@@ -9,7 +8,8 @@ import {
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch, authApiFetchResponse } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
-import { runWrite, type WriteOutcome } from "@/lib/hr-setup-write";
+import type { WriteOutcome } from "@/lib/hr-setup-write";
+import { runWrite } from "@/lib/hr-setup-write";
 import { reportError } from "@/lib/report-error";
 
 export type SnoozesLoad =

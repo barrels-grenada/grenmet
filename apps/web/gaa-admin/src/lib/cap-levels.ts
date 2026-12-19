@@ -4,7 +4,8 @@ import type {
   GmsCataloguePublic,
   GmsColour,
 } from "@barrelsgd/api-client";
-import { formatSectors, type SectorKey } from "@barrelsgd/gms/sectors";
+import type { SectorKey } from "@barrelsgd/gms/sectors";
+import { formatSectors } from "@barrelsgd/gms/sectors";
 
 /**
  * GMS product and impact colour, per the impact-based forecasting guidelines

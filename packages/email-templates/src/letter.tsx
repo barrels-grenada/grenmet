@@ -1,12 +1,8 @@
-import { type CSSProperties, Fragment } from "react";
+import type { CSSProperties } from "react";
+import { Fragment } from "react";
 import { Body, Head, Html, Img, Link, Preview } from "react-email";
-import {
-  bgcolorAttribute,
-  type CardAction,
-  type CardLogo,
-  safeLogo,
-  safeUrl,
-} from "./components/layout";
+import type { CardAction, CardLogo } from "./components/layout";
+import { bgcolorAttribute, safeLogo, safeUrl } from "./components/layout";
 
 /**
  * The personal letter: a short note from a named Barrels person to one

@@ -24,16 +24,17 @@ import {
 import { fetchActiveAlerts } from "@/lib/cap";
 import { alertsLevel } from "@/lib/cap-alerts";
 import { postedLabel } from "@/lib/clock";
+import type { PublishedContent } from "@/lib/cms";
 import {
   contentHref,
   fetchHomeContent,
   isOptimizableImage,
   isSectionHidden,
-  type PublishedContent,
   questionHref,
   sectionWords,
 } from "@/lib/cms";
-import { buildDeskFeed, type OfficialCard } from "@/lib/desk-feed";
+import type { OfficialCard } from "@/lib/desk-feed";
+import { buildDeskFeed } from "@/lib/desk-feed";
 import { contentToArticle } from "@/lib/editorial";
 import { mediaEmbed } from "@/lib/media-embed";
 import { photoCredit } from "@/lib/photo-credit";

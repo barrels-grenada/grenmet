@@ -1,7 +1,5 @@
-import {
-  type NewsletterConfirm,
-  newsletterConfirmedSchema,
-} from "@barrelsgd/api-client";
+import type { NewsletterConfirm } from "@barrelsgd/api-client";
+import { newsletterConfirmedSchema } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import type { Metadata } from "next";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";

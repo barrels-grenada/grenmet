@@ -1,9 +1,7 @@
 import { readSessionCookie } from "@barrelsgd/auth/server";
 import { AppLauncher } from "@barrelsgd/ui/components/app-launcher";
-import {
-  buildLauncherGroups,
-  type LauncherAccountApp,
-} from "@barrelsgd/ui/lib/app-launcher";
+import type { LauncherAccountApp } from "@barrelsgd/ui/lib/app-launcher";
+import { buildLauncherGroups } from "@barrelsgd/ui/lib/app-launcher";
 import { accountAppUrls } from "@/lib/account-app-urls";
 import { listAccountApps } from "@/lib/account-apps";
 import { getAuthConfig } from "@/lib/auth-config";

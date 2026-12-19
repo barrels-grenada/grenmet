@@ -12,7 +12,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GateConsole } from "@/components/gate-console";
 import { INSTALL_APP_ID } from "@/lib/install-id";
-import { type ScanAnswer, submitScan } from "@/lib/scan-api";
+import type { ScanAnswer } from "@/lib/scan-api";
+import { submitScan } from "@/lib/scan-api";
 import { API_ORIGIN, OFFLINE_LIST, SECRET, SUMMARY } from "@/test/fixtures";
 
 vi.mock("@/lib/scan-api", async (importOriginal) => {

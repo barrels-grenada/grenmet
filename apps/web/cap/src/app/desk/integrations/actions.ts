@@ -1,16 +1,15 @@
 "use server";
 
+import type {
+  CapWebhookCreated,
+  CapWebhookPublic,
+} from "@barrelsgd/api-client";
 import {
-  type CapWebhookCreated,
-  type CapWebhookPublic,
   capWebhookCreateSchema,
   capWebhookUpdateSchema,
 } from "@barrelsgd/api-client";
-import {
-  type DeskActionResult,
-  failedAction,
-  runDeskAction,
-} from "@/lib/desk/actions";
+import type { DeskActionResult } from "@/lib/desk/actions";
+import { failedAction, runDeskAction } from "@/lib/desk/actions";
 import { createCapWebhook, updateCapWebhook } from "@/lib/desk/admin-writes";
 import { describeDeskError } from "@/lib/desk/errors";
 import { parseUuid } from "@/lib/desk/uuid";

@@ -1,7 +1,7 @@
+import type { LucideIcon } from "lucide-react";
 import {
   CloudRainIcon,
   LightbulbIcon,
-  type LucideIcon,
   MoonIcon,
   TornadoIcon,
 } from "lucide-react";
@@ -9,9 +9,9 @@ import type { Route } from "next";
 import Link from "next/link";
 import { HomeSection } from "@/components/home/home-section";
 import { clock12 } from "@/lib/clock";
+import type { DiscoverContent } from "@/lib/cms";
 import {
   contentHref,
-  type DiscoverContent,
   fetchHomeContent,
   isSectionHidden,
   quizHref,

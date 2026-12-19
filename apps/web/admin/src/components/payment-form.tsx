@@ -8,11 +8,8 @@ import {
   useState,
 } from "react";
 import { recordPaymentAction } from "@/app/(console)/invoices/actions";
-import {
-  initialPaymentState,
-  noticeFor,
-  type PaymentFormState,
-} from "@/lib/invoice-form";
+import type { PaymentFormState } from "@/lib/invoice-form";
+import { initialPaymentState, noticeFor } from "@/lib/invoice-form";
 
 const FIELD = "rounded-md border bg-background px-2.5 py-1.5";
 const BUTTON = "rounded-md border px-3 py-1.5 text-sm hover:bg-muted";

@@ -16,7 +16,8 @@ vi.mock("@/app/studio/[orgSlug]/bookings/[id]/actions", () => ({
   undoDepositReceivedAction,
 }));
 
-import { DepositReceived, type DepositReceivedProps } from "./deposit-received";
+import type { DepositReceivedProps } from "./deposit-received";
+import { DepositReceived } from "./deposit-received";
 
 const ZONE = "America/Grenada";
 const LATEST = "2027-01-05T09:45";

@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  type HrMeEmploymentPublic,
-  hrGetMyEmploymentStatus200Schema,
-} from "@barrelsgd/api-client";
+import type { HrMeEmploymentPublic } from "@barrelsgd/api-client";
+import { hrGetMyEmploymentStatus200Schema } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";

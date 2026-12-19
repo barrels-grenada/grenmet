@@ -1,8 +1,9 @@
 import "server-only";
-
+import type {
+  NotificationParams,
+  NotificationSettingPublic,
+} from "@barrelsgd/api-client";
 import {
-  type NotificationParams,
-  type NotificationSettingPublic,
   notificationSettingUpdateSchema,
   notificationsGetNotificationSettingsStatus200Schema,
   notificationsUpdateNotificationSettingStatus200Schema,
@@ -10,7 +11,8 @@ import {
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
-import { runWrite, type WriteOutcome } from "@/lib/hr-setup-write";
+import type { WriteOutcome } from "@/lib/hr-setup-write";
+import { runWrite } from "@/lib/hr-setup-write";
 import { reportError } from "@/lib/report-error";
 
 export type NotificationsLoad =

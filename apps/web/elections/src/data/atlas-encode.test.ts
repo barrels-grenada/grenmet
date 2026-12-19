@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  encode,
-  hexToRgb,
-  mix,
-  modeLegend,
-  type Palette,
-} from "@/data/atlas-encode";
+import type { Palette } from "@/data/atlas-encode";
+import { encode, hexToRgb, mix, modeLegend } from "@/data/atlas-encode";
 
 const p: Palette = {
   land: [0.8, 0.8, 0.8],

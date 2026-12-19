@@ -7,10 +7,8 @@ import {
 import type { Metadata } from "next";
 import { NeedsAccess } from "@/components/access/needs-access";
 import { JanitorHeader, SiteSwitcher } from "@/components/janitorial/portal";
-import {
-  type AreaLabel,
-  QrLabelSheet,
-} from "@/components/janitorial/qr-labels";
+import type { AreaLabel } from "@/components/janitorial/qr-labels";
+import { QrLabelSheet } from "@/components/janitorial/qr-labels";
 import {
   getJanitorialAccess,
   getJanitorialCatalogue,

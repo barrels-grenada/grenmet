@@ -22,14 +22,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageRouteTabs } from "@/components/layout/page-tabs";
+import type { Cadence, SiteCode, SpaceType } from "@/lib/janitorial/catalogue";
 import {
   APPA_LEVEL_LABELS,
   CADENCE_LABELS,
-  type Cadence,
   SITE_CODES,
-  type SiteCode,
   SPACE_TYPE_LABELS,
-  type SpaceType,
 } from "@/lib/janitorial/catalogue";
 
 export function JanitorHeader({

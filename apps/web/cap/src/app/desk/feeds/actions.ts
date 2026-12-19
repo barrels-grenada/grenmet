@@ -1,15 +1,12 @@
 "use server";
 
+import type { CapFeedImportPublic } from "@barrelsgd/api-client";
 import {
-  type CapFeedImportPublic,
   capFeedImportCreateSchema,
   capFeedImportUpdateSchema,
 } from "@barrelsgd/api-client";
-import {
-  type DeskActionResult,
-  failedAction,
-  runDeskAction,
-} from "@/lib/desk/actions";
+import type { DeskActionResult } from "@/lib/desk/actions";
+import { failedAction, runDeskAction } from "@/lib/desk/actions";
 import {
   createCapFeed,
   deleteCapFeed,

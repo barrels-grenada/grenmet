@@ -1,5 +1,6 @@
 import { completeAppSignIn } from "@barrelsgd/auth/server";
-import { type NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { getEnv } from "../../../env";
 import { getAuthConfig } from "../../../lib/auth-config";
 

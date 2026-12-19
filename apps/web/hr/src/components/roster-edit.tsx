@@ -9,10 +9,8 @@ import {
   saveAssignmentsAction,
 } from "@/app/[orgSlug]/roster/actions";
 import type { RosterPerson } from "@/lib/hr-roster-edit";
-import {
-  ROSTER_EDIT_IDLE,
-  type RosterEditState,
-} from "@/lib/roster-edit-state";
+import type { RosterEditState } from "@/lib/roster-edit-state";
+import { ROSTER_EDIT_IDLE } from "@/lib/roster-edit-state";
 
 const SELECT_CLASS =
   "border-input bg-background block min-h-11 w-full rounded-md border px-3";

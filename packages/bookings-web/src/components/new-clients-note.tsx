@@ -1,6 +1,7 @@
 "use client";
 
-import { type FirstVisit, newClientsNote } from "../lib/booking-extras";
+import type { FirstVisit } from "../lib/booking-extras";
+import { newClientsNote } from "../lib/booking-extras";
 
 /** The note for a new-clients-only service; renders nothing for any other. */
 export function NewClientsNote({

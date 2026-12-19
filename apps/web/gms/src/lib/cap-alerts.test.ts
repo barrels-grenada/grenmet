@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  type AlertsResult,
-  alertsDisplayLevel,
-  alertsSummary,
-  type GreenStatus,
-} from "@/lib/cap-alerts";
+import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
+import { alertsDisplayLevel, alertsSummary } from "@/lib/cap-alerts";
 
 const NONE: AlertsResult = { status: "ok", activeCount: 0, groups: [] };
 const green = (

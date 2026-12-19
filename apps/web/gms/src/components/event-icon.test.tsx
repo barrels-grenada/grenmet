@@ -1,7 +1,9 @@
+import type {
+  EventIconCatalogue,
+  EventIconData,
+} from "@barrelsgd/gms/components/event-icon";
 import {
   EventIcon,
-  type EventIconCatalogue,
-  type EventIconData,
   EventIconsCredit,
   eventIconFor,
 } from "@barrelsgd/gms/components/event-icon";

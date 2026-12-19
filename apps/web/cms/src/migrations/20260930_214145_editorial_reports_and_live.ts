@@ -1,8 +1,5 @@
-import {
-  type MigrateDownArgs,
-  type MigrateUpArgs,
-  sql,
-} from "@payloadcms/db-postgres";
+import type { MigrateDownArgs, MigrateUpArgs } from "@payloadcms/db-postgres";
+import { sql } from "@payloadcms/db-postgres";
 
 /** Report write-ups, Weather now live posts and desk product links (additive). */
 export async function up({ db }: MigrateUpArgs): Promise<void> {

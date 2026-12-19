@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PreElectionNote } from "@/components/election/pre-election-note";
-import {
-  type PredictionSeat,
-  PredictionTool,
-} from "@/components/make-your-map/prediction-tool";
+import type { PredictionSeat } from "@/components/make-your-map/prediction-tool";
+import { PredictionTool } from "@/components/make-your-map/prediction-tool";
 import { ringPath } from "@/components/map/flat-map";
 import { PageHead } from "@/components/section";
 import { seatOutlook } from "@/data/election-2026";

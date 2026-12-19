@@ -1,4 +1,5 @@
-import { bothUnits, type Measure as MeasureValue } from "@/lib/units";
+import type { Measure as MeasureValue } from "@/lib/units";
+import { bothUnits } from "@/lib/units";
 
 /**
  * A measurement in both unit systems. The page carries both; `globals.css`

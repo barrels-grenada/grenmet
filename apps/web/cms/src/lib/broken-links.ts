@@ -1,8 +1,10 @@
 import type { Payload, PayloadHandler } from "payload";
 import { isEditor } from "../access";
 import { getEnv } from "../env";
-import { type EditorialLink, editorialLinksSchema } from "./editorial-links";
-import { checkLink, type LinkCheck } from "./link-titles";
+import type { EditorialLink } from "./editorial-links";
+import { editorialLinksSchema } from "./editorial-links";
+import type { LinkCheck } from "./link-titles";
+import { checkLink } from "./link-titles";
 
 /** Collections whose related links the report checks. */
 export const LINK_SOURCES = [

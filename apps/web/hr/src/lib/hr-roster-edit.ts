@@ -1,14 +1,15 @@
 import "server-only";
-
+import type {
+  RuleViolationPublic,
+  ShiftCatalogPublic,
+} from "@barrelsgd/api-client";
 import {
   hrBulkAssignmentsBodySchema,
   hrBulkAssignmentsStatus200Schema,
   hrListDepartmentMembersStatus200Schema,
   hrListShiftCatalogStatus200Schema,
   hrPublishPeriodStatus200Schema,
-  type RuleViolationPublic,
   rosterRuleWarningsErrorPublicSchema,
-  type ShiftCatalogPublic,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";

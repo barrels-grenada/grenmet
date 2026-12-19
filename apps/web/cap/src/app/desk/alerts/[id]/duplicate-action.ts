@@ -1,11 +1,8 @@
 "use server";
 
 import type { CapAlertPublic } from "@barrelsgd/api-client";
-import {
-  type DeskActionResult,
-  failedAction,
-  runDeskAction,
-} from "@/lib/desk/actions";
+import type { DeskActionResult } from "@/lib/desk/actions";
+import { failedAction, runDeskAction } from "@/lib/desk/actions";
 import { duplicateCapAlert } from "@/lib/desk/admin-writes";
 import { describeDeskError } from "@/lib/desk/errors";
 import { parseUuid } from "@/lib/desk/uuid";

@@ -4,10 +4,9 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Link2, Share2, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { SIGN_IN_REQUIRED } from "@/data/action-result";
+import type { CreatedInvite, InviteRow } from "@/data/volunteer-actions";
 import {
-  type CreatedInvite,
   createVolunteerInvite,
-  type InviteRow,
   listVolunteerInvites,
   revokeVolunteerInvite,
 } from "@/data/volunteer-actions";

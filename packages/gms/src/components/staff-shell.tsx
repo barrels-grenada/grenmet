@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
-import { StaffShellFrame, type StaffShellProps } from "./staff-shell-frame";
+import type { StaffShellProps } from "./staff-shell-frame";
+import { StaffShellFrame } from "./staff-shell-frame";
 
 export type { StaffShellProps } from "./staff-shell-frame";
 

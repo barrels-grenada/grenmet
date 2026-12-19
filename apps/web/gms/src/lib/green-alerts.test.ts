@@ -4,11 +4,8 @@ import type {
   SectorOutlookItem,
 } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
-import {
-  type AlertsResult,
-  alertsDisplayLevel,
-  alertsSummary,
-} from "@/lib/cap-alerts";
+import type { AlertsResult } from "@/lib/cap-alerts";
+import { alertsDisplayLevel, alertsSummary } from "@/lib/cap-alerts";
 import { greenAlerts, greenStatus } from "@/lib/green-alerts";
 
 const NOW = new Date("2026-10-30T14:00:00Z");

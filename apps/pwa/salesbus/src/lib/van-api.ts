@@ -3,6 +3,13 @@
 // Every answer must match the generated schema before a screen shows it. The
 // business is named in X-Barrels-Organisation.
 
+import type {
+  SalesbusRoutePublic,
+  SalesbusRunPublic,
+  SalesbusRunSummary,
+  SalesbusVisitCreate,
+  SalesbusVisitPublic,
+} from "@barrelsgd/api-client";
 import {
   commerceListMyOrganisations,
   commerceListMyOrganisationsResponseSchema,
@@ -20,17 +27,14 @@ import {
   commerceOrgListSalesbusVisitsResponseSchema,
   commerceOrgRecordSalesbusVisit,
   commerceOrgStartSalesbusRun,
-  type SalesbusRoutePublic,
-  type SalesbusRunPublic,
-  type SalesbusRunSummary,
-  type SalesbusVisitCreate,
-  type SalesbusVisitPublic,
   salesbusRunPublicSchema,
   salesbusVisitPublicSchema,
 } from "@barrelsgd/api-client";
 import { redeemCode } from "@barrelsgd/pwa-kit/lib/sign-in-client";
-import { failed, invalidResponse, type Outcome } from "@/lib/problems";
-import { parseLogin, type VanSession } from "@/lib/session";
+import type { Outcome } from "@/lib/problems";
+import { failed, invalidResponse } from "@/lib/problems";
+import type { VanSession } from "@/lib/session";
+import { parseLogin } from "@/lib/session";
 
 /** The app's name in the sign-in routes (`/auth/apps/{app}/...`). */
 export const VAN_APP = "salesbus";

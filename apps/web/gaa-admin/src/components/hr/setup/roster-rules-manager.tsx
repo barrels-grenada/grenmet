@@ -1,11 +1,14 @@
 "use client";
 
+import type {
+  RosterRuleSetUpdate,
+  RuleSetSource,
+  WorkerType,
+} from "@barrelsgd/api-client";
 import {
   hrGetDepartmentRuleSetQueryKey,
   hrGetOrganisationRuleSetQueryKey,
   hrListRuleProfilesQueryKey,
-  type RosterRuleSetUpdate,
-  type RuleSetSource,
   useHrDeleteDepartmentRuleSet,
   useHrGetDepartmentRuleSet,
   useHrGetOrganisationRuleSet,
@@ -15,7 +18,6 @@ import {
   useHrPutDepartmentRuleSet,
   useHrPutOrganisationRuleSet,
   useHrPutRuleProfile,
-  type WorkerType,
 } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";

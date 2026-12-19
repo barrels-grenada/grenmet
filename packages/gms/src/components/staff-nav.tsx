@@ -11,7 +11,8 @@ import {
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { isStaffNavItemActive, type StaffNavGroup } from "../staff-nav";
+import type { StaffNavGroup } from "../staff-nav";
+import { isStaffNavItemActive } from "../staff-nav";
 
 export function StaffNav({
   groups,

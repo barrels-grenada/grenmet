@@ -1,7 +1,8 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { PartyDot, SeatSquare } from "@/components/party-chip";
-import { currentHouse, type SeatOutlook } from "@/data/election-2026";
+import type { SeatOutlook } from "@/data/election-2026";
+import { currentHouse } from "@/data/election-2026";
 import { MAJORITY, SEATS } from "@/data/model";
 import { partyInfo } from "@/data/parties";
 

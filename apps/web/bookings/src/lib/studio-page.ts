@@ -5,7 +5,8 @@ import { notFound, redirect } from "next/navigation";
 import { reportError } from "@/lib/report-error";
 import type { StudioSession } from "@/lib/session";
 import { findOrganisation } from "@/lib/studio-api";
-import { type StudioFailure, studioFailure } from "@/lib/studio-errors";
+import type { StudioFailure } from "@/lib/studio-errors";
+import { studioFailure } from "@/lib/studio-errors";
 
 /**
  * Runs a studio read for a page. An ended session goes to sign-in and keeps

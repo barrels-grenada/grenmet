@@ -14,15 +14,14 @@ import { TodayScreen } from "@/components/today-screen";
 import { grenadaToday } from "@/lib/money";
 import type { Problem } from "@/lib/problems";
 import type { VanSession } from "@/lib/session";
+import type { BusinessChoice, ProductChoice } from "@/lib/van-api";
 import {
-  type BusinessChoice,
   createRoute,
   getSummary,
   listProducts,
   listRoutes,
   listRuns,
   listVisits,
-  type ProductChoice,
   recordVisit,
   startRun,
 } from "@/lib/van-api";

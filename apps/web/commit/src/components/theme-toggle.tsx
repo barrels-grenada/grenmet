@@ -1,7 +1,8 @@
 "use client";
 
 import { useTheme } from "next-themes";
-import { type ComponentPropsWithoutRef, useSyncExternalStore } from "react";
+import type { ComponentPropsWithoutRef } from "react";
+import { useSyncExternalStore } from "react";
 
 const subscribe = () => () => undefined;
 

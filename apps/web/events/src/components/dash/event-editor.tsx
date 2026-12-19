@@ -34,14 +34,12 @@ import {
   PARISHES,
 } from "@/domain/labels";
 import type { Admission } from "@/domain/types";
+import type { EventDraft, RefundDraft, TierDraft } from "./event-draft";
 import {
   canSaveDraft,
   draftIssues,
   draftToCard,
   draftToUpsert,
-  type EventDraft,
-  type RefundDraft,
-  type TierDraft,
 } from "./event-draft";
 import { ImageUpload } from "./image-upload";
 import { RefundTermsFields } from "./refund-terms-fields";

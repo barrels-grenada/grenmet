@@ -1,10 +1,10 @@
 "use client";
 
+import type { OrganisationPublic } from "@barrelsgd/api-client";
 import {
   hrCreateOrganisation,
   hrGetOrganisationsQueryKey,
   hrRenameOrganisation,
-  type OrganisationPublic,
 } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";

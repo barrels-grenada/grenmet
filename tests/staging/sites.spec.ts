@@ -1,11 +1,7 @@
 import type { Page } from "@playwright/test";
 import { formatReport, watchContextHealth } from "./page-health";
-import {
-  CONSOLE_ERROR_ALLOWLIST,
-  SITES,
-  type Site,
-  type SitePage,
-} from "./sites";
+import type { Site, SitePage } from "./sites";
+import { CONSOLE_ERROR_ALLOWLIST, SITES } from "./sites";
 import { expect, host, test } from "./staging";
 
 /**

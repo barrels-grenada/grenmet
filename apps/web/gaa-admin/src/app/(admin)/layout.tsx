@@ -6,12 +6,12 @@ import { AppShell } from "@/components/layout/app-shell";
 import { getAuthConfig } from "@/lib/auth-config";
 import { ownProfileImageUrl } from "@/lib/own-profile-image";
 import { reportError } from "@/lib/report-error";
+import type { SessionUserPublic } from "@/lib/server-session";
 import {
   authApiFetch,
   exchangeSessionForAccessToken,
   isAuthApiError,
   readSessionCookie,
-  type SessionUserPublic,
 } from "@/lib/server-session";
 import { signInPath } from "@/lib/sign-in-path";
 

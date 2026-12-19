@@ -1,9 +1,6 @@
 import { SessionUserProvider } from "@barrelsgd/auth";
-import {
-  emptyProduct,
-  grenadaDate,
-  type StoredProduct,
-} from "@barrelsgd/gms/products";
+import type { StoredProduct } from "@barrelsgd/gms/products";
+import { emptyProduct, grenadaDate } from "@barrelsgd/gms/products";
 import {
   render as baseRender,
   fireEvent,

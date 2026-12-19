@@ -3,7 +3,8 @@
 // app only gets that from next-env.d.ts, which its type-check script deletes,
 // so carry the reference here: any app that imports Logo pulls it in too.
 import { cn } from "@barrelsgd/ui/lib/utils";
-import Image, { type StaticImageData } from "next/image";
+import type { StaticImageData } from "next/image";
+import Image from "next/image";
 import primaryNavy from "../assets/logo/logo-primary-navy.png";
 import primaryWhite from "../assets/logo/logo-primary-white.png";
 import submarkBlue from "../assets/logo/logo-submark-blue.png";

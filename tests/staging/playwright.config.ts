@@ -8,7 +8,8 @@ import {
   signedInSpecMatchers,
 } from "./journey-policy";
 import { parseNetworkProfile } from "./network-profile";
-import { LOCAL_DOMAIN, type StagingOptions } from "./staging";
+import type { StagingOptions } from "./staging";
+import { LOCAL_DOMAIN } from "./staging";
 
 /**
  * STAGING_TARGET=local runs these journeys against the locally built journeys

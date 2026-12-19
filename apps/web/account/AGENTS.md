@@ -212,7 +212,6 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
 - Rewards outcomes stay fixed `?notice=` codes. Unknown codes show nothing
   (`Object.hasOwn` lookup, never a plain object key).
 
-
 ## Delete my account and notification preferences (#2272 slice 4)
 
 - The API admits this app's token on `DELETE /auth/users/me` and

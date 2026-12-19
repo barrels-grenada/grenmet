@@ -13,14 +13,14 @@ it travels with the file the site serves.
 
 ## What was changed
 
-| | Upstream `Mona-Sans.woff2` | `commit-display.var.woff2` |
-| --- | --- | --- |
-| Size | 133,748 bytes | 32,112 bytes |
-| Weight axis (`wght`) | 200 to 900 | 200 to 900 (unchanged) |
-| Width axis (`wdth`) | 75 to 125 | removed, fixed at 100 |
-| Italic axis (`ital`) | 0 to 12 | removed, fixed at 0 (upright) |
-| Characters | 305 | 305 (none removed) |
-| OpenType features | all | all kept |
+|                      | Upstream `Mona-Sans.woff2` | `commit-display.var.woff2`    |
+| -------------------- | -------------------------- | ----------------------------- |
+| Size                 | 133,748 bytes              | 32,112 bytes                  |
+| Weight axis (`wght`) | 200 to 900                 | 200 to 900 (unchanged)        |
+| Width axis (`wdth`)  | 75 to 125                  | removed, fixed at 100         |
+| Italic axis (`ital`) | 0 to 12                    | removed, fixed at 0 (upright) |
+| Characters           | 305                        | 305 (none removed)            |
+| OpenType features    | all                        | all kept                      |
 
 The site never changes the width of the display face and never italicises it,
 so those two axes are fixed at their default values. That removes data without

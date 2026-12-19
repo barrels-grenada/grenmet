@@ -1,4 +1,5 @@
-import { isBulletin, type ProductKind } from "@barrelsgd/gms/products";
+import type { ProductKind } from "@barrelsgd/gms/products";
+import { isBulletin } from "@barrelsgd/gms/products";
 
 /** Bulletin purposes that name a raised notice; the API refuses them too. */
 const RAISED_NOTICES = new Set(["Watch", "Warning"]);

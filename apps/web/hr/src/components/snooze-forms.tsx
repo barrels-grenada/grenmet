@@ -12,7 +12,8 @@ import {
   endSnoozeAction,
 } from "@/app/[orgSlug]/setup/notifications/snoozes/actions";
 import { SELECT_CLASS, SetupMessage } from "@/components/setup-field";
-import { SETUP_FORM_IDLE, type SetupFormState } from "@/lib/setup-form-state";
+import type { SetupFormState } from "@/lib/setup-form-state";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 import {
   SNOOZE_DURATIONS,
   SNOOZE_ENTITY_ID_MAX,

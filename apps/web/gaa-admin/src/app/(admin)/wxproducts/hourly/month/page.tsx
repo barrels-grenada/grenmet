@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { WideContent } from "@/components/layout/wide-content";
-import {
-  parseWorkbookSearch,
-  type WorkbookSearch,
-} from "@/components/wxproducts/eregister-month";
+import type { WorkbookSearch } from "@/components/wxproducts/eregister-month";
+import { parseWorkbookSearch } from "@/components/wxproducts/eregister-month";
 import { MonthWorkbook } from "@/components/wxproducts/eregister-month-view";
 
 export const metadata: Metadata = {

@@ -4,10 +4,8 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
 import { addTrainingRecordAction } from "@/app/[orgSlug]/training/actions";
-import {
-  ADD_TRAINING_IDLE,
-  type AddTrainingState,
-} from "@/lib/add-training-state";
+import type { AddTrainingState } from "@/lib/add-training-state";
+import { ADD_TRAINING_IDLE } from "@/lib/add-training-state";
 
 /**
  * Add a training record for one person. A plain form with a server action, so

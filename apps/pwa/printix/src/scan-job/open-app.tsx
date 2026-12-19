@@ -16,7 +16,8 @@ import {
   PAGE,
 } from "@/organiser/styles";
 import { dropGrant, takeGrant } from "@/scan-job/grant";
-import { type RedeemProblem, redeemGrant } from "@/scan-job/redeem-api";
+import type { RedeemProblem } from "@/scan-job/redeem-api";
+import { redeemGrant } from "@/scan-job/redeem-api";
 
 type Phase =
   | { readonly kind: "no-link" }

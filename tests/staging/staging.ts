@@ -1,21 +1,16 @@
-import {
-  test as base,
-  expect,
-  type Page,
-  type Response,
-} from "@playwright/test";
+import type { Page, Response } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
 import { processEnv } from "../kit/env";
 import { claimTotp } from "../kit/totp";
+import type { AccessApp, CloudflareAccessCredentials } from "./access-headers";
 import {
-  type AccessApp,
   accessHeadersFor,
-  type CloudflareAccessCredentials,
   parseSetCookie,
   routeAccessRequest,
 } from "./access-headers";
+import type { NetworkProfileName } from "./network-profile";
 import {
   conditionsFor,
-  type NetworkProfileName,
   SLOW_PAINT_DEADLINE_MS,
   scrollsSideways,
 } from "./network-profile";

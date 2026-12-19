@@ -4,17 +4,19 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import type { Route } from "next";
 import Link from "next/link";
-import { type FormEvent, useActionState, useId, useState } from "react";
+import type { FormEvent } from "react";
+import { useActionState, useId, useState } from "react";
 import { fileShiftExchangeAction } from "@/app/[orgSlug]/forms/shift-exchange/actions";
 import type { CoApproverChoice } from "@/lib/hr-co-approvers";
+import type { ShiftExchangeState } from "@/lib/shift-exchange-state";
 import {
   checkShiftExchangeFields,
   SHIFT_CODE_MAX_LENGTH,
   SHIFT_EXCHANGE_IDLE,
   SHIFT_EXCHANGE_REASON_MAX_LENGTH,
-  type ShiftExchangeState,
 } from "@/lib/shift-exchange-state";
-import { type SignatureChoice, SignatureField } from "./leave-request-form";
+import type { SignatureChoice } from "./leave-request-form";
+import { SignatureField } from "./leave-request-form";
 
 const FIELD_CLASS =
   "border-input bg-background block min-h-11 w-full rounded-md border px-3";

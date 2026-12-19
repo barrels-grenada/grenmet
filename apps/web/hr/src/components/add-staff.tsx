@@ -5,7 +5,8 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
 import { addStaffAction } from "@/app/[orgSlug]/staff/actions";
-import { ADD_STAFF_IDLE, type AddStaffState } from "@/lib/add-staff-state";
+import type { AddStaffState } from "@/lib/add-staff-state";
+import { ADD_STAFF_IDLE } from "@/lib/add-staff-state";
 
 const SELECT_CLASS =
   "border-input bg-background block min-h-11 w-full rounded-md border px-3";

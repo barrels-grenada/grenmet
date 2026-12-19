@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { ALERT, BUTTON, BUTTON_QUIET, FIELD, NOTICE } from "@/components/ui";
-import { type Cart, cartTotal } from "@/lib/cart";
+import type { Cart } from "@/lib/cart";
+import { cartTotal } from "@/lib/cart";
 import { formatMoney, parseAmountMinor, quickTenders } from "@/lib/money";
-import { type Problem, problemMessage } from "@/lib/problems";
+import type { Problem } from "@/lib/problems";
+import { problemMessage } from "@/lib/problems";
 
 /** What the till knows about the sale being taken. Owned by the till, so it survives leaving this screen. */
 export interface SaleState {

@@ -2,9 +2,9 @@
 
 import { ERROR_REPORT_EVENT } from "@barrelsgd/pwa-kit/lib/report-error";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Problem } from "@/lib/problems";
 import {
   invalidResponse,
-  type Problem,
   problemMessage,
   problemOf,
   sessionEnded,

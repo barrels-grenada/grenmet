@@ -12,12 +12,14 @@ import {
   replaceInvoiceDraft,
   voidInvoice,
 } from "@/lib/billing-api";
+import type {
+  NoticeCode,
+  PaymentFormState,
+  PaymentValues,
+} from "@/lib/invoice-form";
 import {
   isUncertainStatus,
-  type NoticeCode,
   noticeForStatus,
-  type PaymentFormState,
-  type PaymentValues,
   parseCustomer,
   parseDraft,
   parseInvoiceId,

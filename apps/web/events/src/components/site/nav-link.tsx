@@ -8,13 +8,13 @@ import {
   SheetTrigger,
 } from "@barrelsgd/ui/components/ui/sheet";
 import { cn } from "@barrelsgd/ui/lib/utils";
+import type { LucideIcon } from "lucide-react";
 import {
   CalendarDays,
   Compass,
   LayoutDashboard,
   Lightbulb,
   LogIn,
-  type LucideIcon,
   Menu,
   MessageSquare,
   UserRound,

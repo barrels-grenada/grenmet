@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import resultsJson from "@/data/derived/results";
+import type { ElectionCalendar } from "@/data/election-2026";
 import {
   calendarFrom,
   candidateNote,
@@ -8,7 +9,6 @@ import {
   daysUntil,
   declaredHouse,
   declaredResult,
-  type ElectionCalendar,
   electionHeadline,
   electionPhase,
   electionStatus,

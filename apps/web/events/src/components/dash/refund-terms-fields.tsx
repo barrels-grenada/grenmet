@@ -9,12 +9,12 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import { TriangleAlert } from "lucide-react";
+import type { RefundDeadline } from "@/lib/refund-terms";
 import {
   clampCutoffHours,
   NO_REFUND_WARNING,
   REFUND_DEADLINE_LABELS,
   REFUND_DEADLINES,
-  type RefundDeadline,
   STRICTER_TERMS_HINT,
 } from "@/lib/refund-terms";
 import type { RefundDraft } from "./event-draft";

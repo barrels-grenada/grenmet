@@ -6,15 +6,16 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useActionState, useId } from "react";
 import { fileDailyStatusAction } from "@/app/[orgSlug]/forms/status/actions";
+import type { DailyStatusState } from "@/lib/daily-status-state";
 import {
   DAILY_STATUS_IDLE,
-  type DailyStatusState,
   PERSONNEL_STATUS_LABELS,
   PERSONNEL_STATUSES,
   STATUS_REMARKS_MAX_LENGTH,
   STATUS_TEXT_MAX_LENGTH,
 } from "@/lib/daily-status-state";
-import { type SignatureChoice, SignatureField } from "./leave-request-form";
+import type { SignatureChoice } from "./leave-request-form";
+import { SignatureField } from "./leave-request-form";
 
 const FIELD_CLASS =
   "border-input bg-background block min-h-11 w-full rounded-md border px-3";

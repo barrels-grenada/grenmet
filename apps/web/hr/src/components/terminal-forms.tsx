@@ -8,7 +8,8 @@ import {
   linkDeviceAction,
   removeLinkAction,
 } from "@/app/[orgSlug]/terminal/actions";
-import { TERMINAL_IDLE, type TerminalState } from "@/lib/terminal-state";
+import type { TerminalState } from "@/lib/terminal-state";
+import { TERMINAL_IDLE } from "@/lib/terminal-state";
 
 function Notice({ state }: { state: TerminalState }) {
   return state.message ? (

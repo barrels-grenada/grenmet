@@ -22,6 +22,9 @@ DOMAIN = Domain(
     ),
     # Its reward source and badges (rewards imports no Events code, #2873).
     registrations=("src.events.rewards_sources", "src.events.organisation_hooks"),
+    # Account deletion step (src/auth/account_deletion.py): the member profile and
+    # social rows go, shared messages keep a placeholder (#1318).
+    account_deletion=("src.events.account_deletion:on_account_deleted",),
     # Outbox handlers (events.notify, order paid, refunded, refund requested).
     worker_modules=("src.events.outbox", "src.events.payment_handlers"),
     jobs=(

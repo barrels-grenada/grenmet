@@ -23,8 +23,9 @@ pull requests. It includes 16 database migrations; none is a destructive
 <Entry app="api">Added a read of an issued, amended or cancelled TAF as an IWXXM document, the international XML exchange format for aviation weather. #4394</Entry>
 <Entry app="gms">Added a per-station sending switch with its own permission key, so approved observations can be recorded without the WMO Information System (WIS2) file or the email being sent. #4319</Entry>
 <Entry app="gms">Added seven climate indices to the historical climate table, including heaviest five-day rain, total wet-day rain and days at or above 30 °C and 35 °C. #4381</Entry>
+<Entry app="gms">Withheld the six earlier climate indices for months and years with too few reported days, where a value used to be published. #4381</Entry>
 <Entry app="gms">Added a public page of nearby earthquakes, natural events and space weather, each labelled as not an official warning. #4382</Entry>
-<Entry app="api" status="coming-soon">Added a NASA natural events feed for the area around Grenada; it is off by default. #4297</Entry>
+<Entry app="api" status="coming-soon">Added a NASA natural events feed for the area around Grenada; it is off by default. #4208</Entry>
 <Entry app="api">Added reads of the latest airport METAR with its flight category and of the warnings in force, for the GMS Pro staff dashboard. #4470</Entry>
 <Entry app="api">Added one list of the forecasts, aerodrome warnings, wind shear warnings and public alerts awaiting a person's approval. #4476</Entry>
 <Entry app="api">Added an operations log entry whenever a real public alert is issued, updated or cancelled; tests and exercises never write one. #4323</Entry>

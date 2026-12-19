@@ -344,6 +344,27 @@ stays at the committed value.
 `cms`, `elections`, `docs`, `account` and `hr` have no coverage provider yet (`docs` has
 Vitest and `node --test` suites but no coverage report); adding one is a separate change.
 
+## Conditional tests: where each one runs (skip hygiene, #4340 to #4344)
+
+A test that skips when a dependency is missing is not acceptance evidence. The rule:
+the suite that owns the dependency fails when it is missing in CI (`CI` is set by
+GitHub Actions) and skips only on a developer machine, with the issue number in the
+reason. Run `pytest -rs` or Playwright's list reporter to see what skipped.
+
+| Test | Skips when | Runs in CI | Missing in CI |
+| --- | --- | --- | --- |
+| API: `test_account_invite`, `test_mail_drain` (deploy compose file and Dockerfile), `wxproducts/test_synop_codes`, `wxproducts/test_forecast_pdf` (monorepo packages), `test_email_code` and `monitoring/test_client_errors` (Redis), `bookings/test_row_level_security` (superuser login), `iwxxm_support` (XSD schemas) | the API-only container lacks the file, service or role | `API Tests (shard i/8)` in `ci-api.yml`: full checkout, the Redis and Postgres (`app`, a superuser) services, the fetched IWXXM schemas | fails: `tests/dependency_policy.py` (`missing_dependency`) |
+| API: `almanac/test_astro.py::test_sun_and_moon_match_usno_within_tolerance` | `tests/almanac/fixtures/usno_oneday_grenada.json` is missing | nowhere until the fixture is committed (#4340: the US Naval Observatory API refused every connection from both build machines on 19 Dec 2026) | still skips |
+| Journeys: cap and GMS Admin specs, `*.setup.ts`, `tests/journeys/ops` (reason "Not the browser-journeys API") | the API on `E2E_API_URL` is not the journeys stack | `Browser journeys` in `e2e.yml`. A pull request runs only the `@smoke` journeys of the apps it touches (cap: `cap-desk-board`; GMS Admin: both setups and `eregister-wis2`, none skipped in the run of 19 Dec 2026); the other cap and GMS Admin specs run when the workflow is dispatched by hand (all apps, no `@smoke` filter) | fails: `isJourneyStack` throws when the marker is absent and `CI` is set (`scripts/guardrails/e2e-kit.test.mjs`). `tests/journeys/ops` is not wired into `e2e.yml` yet |
+| Staging: every signed-in spec in `tests/staging` (`STAGING_E2E_EMAIL`, `STAGING_E2E_PASSWORD`) | the account secrets are unset | `Staging journeys` in `staging-smoke.yml`, the release gate; it requires the secrets and sets `STAGING_REQUIRE_ACCOUNT=1` | fails (`requireAccount`) |
+| Staging: the three admin console specs (`STAGING_ADMIN_EMAIL`, `STAGING_ADMIN_PASSWORD`) | the admin account secrets are unset | not yet: the repository has no admin secrets and the workflow does not pass them | fails when `STAGING_REQUIRE_ADMIN_ACCOUNT=1`; the owner sets that in the release gate once the secrets exist |
+| Staging: `a11y.spec.ts` for `admin` | the host redirects to Cloudflare Access and the journeys hold no service token for it | never (accepted exception: the other six maintained sites are checked) | skips; any other host behind Access fails |
+| Staging: `printix-rehearsal.spec.ts` (`PRINTIX_REHEARSAL=1`, `PRINTIX_TOTP_FILE`) | a manual hardware rehearsal, never part of the release gate | never, by design | skips |
+| CMS: `editorial.integration`, `newsletter-feed.integration`, `publication-log-rollback` (`CMS_TEST_DATABASE_URL`) | the plain `pnpm test` run has no database | the `storage` job of `ci-web.yml`, through `scripts/verification/storage.sh` (the rollback test gets its own `cms_scratch_` database) | the unit run skips; the storage job fails if a suite does not pass |
+| Auth: `two-step.spec.ts` | no account in `E2E_ACCOUNTS` has a TOTP secret | the code step runs in the staging release gate (`STAGING_E2E_TOTP_SECRET`); the journeys stack has no two-step account | skips |
+| GMS Admin: `aviation-warnings.signed-in.spec.ts` (`E2E_AVIATION_STATE_A`, `E2E_AVIATION_STATE_B`) | two staging forecaster sessions are not supplied | nowhere: a manual journey no workflow runs | skips |
+| API: `cap/test_cap_transitions.py` | never: supersede and revert-to-draft are side effects of other actions and are excluded from the parametrization, with the tests that cover them named | `API Tests (shard i/8)` | not applicable |
+
 ## Current gaps and follow-up
 
 Work that remains:

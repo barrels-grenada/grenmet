@@ -318,6 +318,7 @@ const JOURNEY_TITLE = "<title>Barrels Grenada (browser journeys)</title>";
 const PLAIN_TITLE = "<title>Barrels Grenada</title>";
 const API_PATH = /\/api\/v1/u;
 const NOT_JOURNEY_API = /is not the browser-journeys API/u;
+const MARKER_MISSING_IN_CI = /Journey stack marker missing in CI/u;
 
 function scalarPage(html, { ok = true } = {}) {
   const calls = [];
@@ -430,4 +431,51 @@ test("signInViaApi signs in on the journey stack after the marker check", async 
   );
   assert.equal(calls[0].url, SCALAR);
   assert.equal(calls[1].url, `${SIGN_IN_API}/auth/sessions`);
+});
+
+// isJourneyStack decides every journey skip (#4342): off the stack a journey skips
+// locally, but in CI (where e2e.yml starts the stack) it must fail, never skip green.
+async function withStack(html, ci, run) {
+  const { isJourneyStack } = await import("../../tests/kit/journey-stack.ts");
+  const realFetch = globalThis.fetch;
+  const realCi = process.env.CI;
+  globalThis.fetch = () => Promise.resolve(new Response(html, { status: 200 }));
+  if (ci) process.env.CI = "true";
+  else delete process.env.CI;
+  try {
+    return await run(isJourneyStack);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (realCi === undefined) delete process.env.CI;
+    else process.env.CI = realCi;
+  }
+}
+
+test("isJourneyStack is true on the journey stack, in CI or not", async () => {
+  for (const ci of [true, false]) {
+    assert.equal(
+      await withStack(`<html>${JOURNEY_TITLE}</html>`, ci, (isJourneyStack) =>
+        isJourneyStack("http://127.0.0.1:8000/api/v1")
+      ),
+      true
+    );
+  }
+});
+
+test("isJourneyStack is false off the stack locally, so a journey skips", async () => {
+  assert.equal(
+    await withStack(`<html>${PLAIN_TITLE}</html>`, false, (isJourneyStack) =>
+      isJourneyStack("http://127.0.0.1:8000/api/v1")
+    ),
+    false
+  );
+});
+
+test("isJourneyStack throws off the stack in CI, so a journey cannot skip green", async () => {
+  await assert.rejects(
+    withStack(`<html>${PLAIN_TITLE}</html>`, true, (isJourneyStack) =>
+      isJourneyStack("http://127.0.0.1:8000/api/v1")
+    ),
+    MARKER_MISSING_IN_CI
+  );
 });

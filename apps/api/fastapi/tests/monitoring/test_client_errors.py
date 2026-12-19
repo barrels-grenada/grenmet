@@ -23,6 +23,7 @@ from src.rate_limit import limiter
 from src.redis_config import redis_config
 from src.telemetry import scrub_sentry_event
 from src.utils.datetime import utc_now
+from tests.dependency_policy import missing_dependency
 
 ENDPOINT = "/api/v1/monitoring/public/client-errors"
 DIGEST = "9f2c4a7b1e0d"
@@ -425,9 +426,7 @@ async def test_the_hourly_count_is_shared_and_stops_at_the_cap(
 ) -> None:
     url = os.environ.get("REDIS_URL")
     if not url or not _redis_answers(url):
-        pytest.skip(
-            "needs a reachable Redis server (REDIS_URL) (#4341, review by 2027-01-31)"
-        )
+        missing_dependency("needs a reachable Redis server (REDIS_URL) (#4341)")
     monkeypatch.setattr(forward_budget, "_client", None)
     monkeypatch.setattr(redis_config, "REDIS_URL", url)
     monkeypatch.setattr(monitoring_settings, "CLIENT_ERROR_FORWARD_PER_HOUR", 2)

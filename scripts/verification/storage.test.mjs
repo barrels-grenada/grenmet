@@ -6,6 +6,8 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+const SCRATCH_ROLLBACK_CALL =
+  /pnpm\|--filter @barrelsgd\/web-cms exec vitest run src\/lib\/publication-log-rollback\.test\.ts\|postgresql:\/\/test-only@localhost\/cms_scratch_\d+\n/u;
 const cwd = fileURLToPath(new URL("../../", import.meta.url));
 
 function runStorage(integrationExit = 0) {
@@ -47,6 +49,18 @@ test("storage verification runs editorial integration against its explicit dispo
     ),
     result.calls
   );
+});
+
+test("storage verification also runs the newsletter feed and the publication log rollback (#4344)", () => {
+  const result = runStorage();
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(
+    result.calls.includes(
+      "pnpm|--filter @barrelsgd/web-cms exec vitest run src/lib/newsletter-feed.integration.test.ts|postgresql://test-only@localhost/disposable"
+    ),
+    result.calls
+  );
+  assert.match(result.calls, SCRATCH_ROLLBACK_CALL);
 });
 
 test("an editorial integration failure fails storage verification", () => {

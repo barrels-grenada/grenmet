@@ -12,10 +12,7 @@ test("a staff member reads the warning board", {
   tag: ["@journey-cap-desk-board", "@smoke"],
 }, async ({ browser }) => {
   const context = await deskContext(browser);
-  test.skip(
-    !context,
-    "Not the browser-journeys API (#4342, review by 2027-01-31)."
-  );
+  test.skip(!context, "Not the browser-journeys API (fails in CI, #4342).");
   if (!context) return;
   try {
     const page = await context.newPage();

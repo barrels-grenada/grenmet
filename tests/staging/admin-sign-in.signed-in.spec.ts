@@ -1,3 +1,4 @@
+import { requireAdminTestAccount } from "./admin";
 import {
   appUrl,
   expect,
@@ -25,13 +26,10 @@ test.describe("Admin console, sign-in", {
   test("an admin signs in through the auth hand-off and reaches the overview", async ({
     page,
     adminAccount,
+    requireAdminAccount,
     stagingDomain,
   }) => {
-    test.skip(
-      !adminAccount,
-      "STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are not set (#4343, review by 2027-01-31)"
-    );
-    if (!adminAccount) return;
+    if (!requireAdminTestAccount(adminAccount, requireAdminAccount)) return;
     const errors = watchPageErrors(page);
     await page.goto(host(stagingDomain, "admin"));
     await expect(page).toHaveURL(AUTH_HOST_URL);

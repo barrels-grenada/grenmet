@@ -33,6 +33,7 @@ from src.organisations.models import (
 )
 from tests.factories import make_user
 from tests.organisations.support import make_org
+from tests.utils.lock_waits import wait_until_blocked
 
 DELETE_TIMEOUT_SECONDS = 30
 
@@ -245,7 +246,7 @@ async def test_deletion_waits_for_a_roster_change_in_the_same_organisation(
         concurrent.role = MembershipRole.ADMIN.value
         await holder.flush()
         task = asyncio.create_task(_delete_account(leaving_id))
-        await asyncio.sleep(0.3)
+        await wait_until_blocked()
         assert not task.done(), "the deletion must wait for the roster lock"
         await holder.commit()
     finally:
@@ -354,7 +355,7 @@ async def test_accepting_an_invitation_waits_for_the_roster_lock(
     try:
         await grants.lock_roster(holder, org_id)
         task = asyncio.create_task(accept())
-        await asyncio.sleep(0.3)
+        await wait_until_blocked()
         assert not task.done(), "accepting must wait for the roster lock"
         await holder.commit()
     finally:
@@ -402,7 +403,7 @@ async def test_admin_add_waits_for_the_roster_lock(
     try:
         await grants.lock_roster(holder, org_id)
         task = asyncio.create_task(add())
-        await asyncio.sleep(0.3)
+        await wait_until_blocked()
         assert not task.done(), "the add must wait for the roster lock"
         await holder.commit()
     finally:
@@ -414,7 +415,7 @@ async def test_admin_add_waits_for_the_roster_lock(
 
 
 async def _wait_blocked(task: asyncio.Task) -> None:
-    await asyncio.sleep(0.4)
+    await wait_until_blocked()
     assert not task.done(), "must wait for the account lock"
 
 
@@ -502,7 +503,6 @@ async def test_an_accept_queued_behind_a_deletion_is_refused(
                 User, leaving_id
             )  # loaded before the deletion ends
             assert user is not None
-            await asyncio.sleep(0.4)
             await members.accept_invitation(session, user, "token-1523-queued")
             await session.commit()
 
@@ -513,7 +513,7 @@ async def test_an_accept_queued_behind_a_deletion_is_refused(
         assert user is not None
         task = asyncio.create_task(accept())
         await auth_service.delete_user(session=deleting, user=user)
-        await asyncio.sleep(0.8)  # the accept is now waiting on the account lock
+        await wait_until_blocked()  # the accept is now waiting on the account lock
         await deleting.commit()
     finally:
         await deleting.close()

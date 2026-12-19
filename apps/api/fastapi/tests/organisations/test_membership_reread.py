@@ -25,6 +25,7 @@ from src.organisations.models import (
 )
 from tests.factories import make_user
 from tests.organisations.support import make_org
+from tests.utils.lock_waits import wait_until_blocked
 
 
 async def _membership(db: AsyncSession, org_id: str, user_id) -> Membership:
@@ -62,7 +63,7 @@ async def _race(org_id: str, change, attempt) -> asyncio.Task:
         await change(holder)
         await holder.flush()
         task = asyncio.create_task(attempt())
-        await asyncio.sleep(0.3)
+        await wait_until_blocked()
         assert not task.done(), "the attempt must wait for the roster lock"
         await holder.commit()
     except BaseException:

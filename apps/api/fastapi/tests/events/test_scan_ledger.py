@@ -31,6 +31,7 @@ from tests.events.test_scan_jobs import (
     _redeem,
 )
 from tests.organisations.support import headers_for, make_org
+from tests.utils.lock_waits import wait_until_blocked
 
 ORG = "/api/v1/events/org"
 ME = "/api/v1/events/me"
@@ -532,7 +533,7 @@ async def test_a_scan_waits_on_the_listing_before_it_locks_the_ticket(
             {"id": shop.listing_id},
         )
         task = asyncio.create_task(_sync(shop, job, [_scan("a", _token(job, code))]))
-        await asyncio.sleep(1.0)
+        await wait_until_blocked(session_factory=events_db)
         assert not task.done()  # waiting on the listing
         free = await probe.scalar(
             text("SELECT id FROM events.tickets WHERE code = :code FOR UPDATE NOWAIT"),

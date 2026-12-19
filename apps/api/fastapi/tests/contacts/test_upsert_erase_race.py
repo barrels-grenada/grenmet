@@ -16,6 +16,7 @@ from src.contacts import service as contacts_service
 from src.contacts.models import Contact
 from src.database import async_session_factory
 from tests.organisations.support import make_org
+from tests.utils.lock_waits import wait_until_blocked
 
 
 @pytest.mark.asyncio
@@ -53,7 +54,7 @@ async def test_an_erase_racing_an_upsert_is_not_undone(
             # The erase starts now. It must wait for this upsert, not land between
             # its read and its write.
             erase_task = asyncio.create_task(erase_on_another_connection())
-            await asyncio.sleep(0.5)
+            await wait_until_blocked()
         return found
 
     monkeypatch.setattr(contacts_service, "find_by_email", read_then_race)

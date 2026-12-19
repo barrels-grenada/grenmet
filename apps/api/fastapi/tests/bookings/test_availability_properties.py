@@ -109,8 +109,7 @@ def test_slots_fit_opening_hours_on_the_step_grid_and_never_overlap_busy_time(
         assert end - start == rules.duration
         assert (start - midnight) % rules.step == timedelta(0)
         assert any(w_start <= start and end <= w_end for w_start, w_end in windows)
-    # Distinct slots from one provider are never double-booked: sorted by
-    # start, each begins no earlier than the previous one began plus a step.
+    # Spacing only: successive slot starts are at least one step apart.
     for (a_start, _), (b_start, _) in itertools.pairwise(slots):
         assert b_start - a_start >= rules.step
 

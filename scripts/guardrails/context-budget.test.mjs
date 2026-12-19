@@ -85,15 +85,7 @@ export const NESTED_AGENTS_MAX_BYTES = 12_000;
 
 // Files over the limit on 19 Dec 2026, capped at that size: they may shrink,
 // never grow. Delete an entry once its file is under the limit; never raise one.
-const NESTED_AGENTS_CEILINGS = new Map([
-  ["apps/web/bookings/AGENTS.md", 28_470],
-  ["apps/web/account/AGENTS.md", 24_759],
-  ["apps/web/hr/AGENTS.md", 21_770],
-  ["apps/web/events/AGENTS.md", 18_170],
-  ["apps/web/auth/AGENTS.md", 15_138],
-  ["apps/web/cms/AGENTS.md", 13_705],
-  ["apps/web/admin/AGENTS.md", 13_129],
-]);
+const NESTED_AGENTS_CEILINGS = new Map([]);
 
 function nestedAgentsFiles() {
   const found = [];

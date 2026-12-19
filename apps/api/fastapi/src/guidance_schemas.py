@@ -153,7 +153,7 @@ class GuidanceSystem(BaseModel):
     source_feature_key: str | None = None
     name: Annotated[str, Field(max_length=300)]
     feature_type: GuidanceFeatureType
-    # The GMS tracked system (wxproducts tropical_systems) this entry belongs to.
+    # The GMS tracked system (the tropical_systems domain) this entry belongs to.
     tracked_system_id: UUID | None = None
     parent_system_id: UUID | None = None
     suggested_parent_system_id: UUID | None = None

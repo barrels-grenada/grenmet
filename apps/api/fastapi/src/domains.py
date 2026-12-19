@@ -210,6 +210,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "environmental.environmental",
     "almanac.almanac",
     "models_guidance.models_guidance",
+    "aviation_reports.observations",
     "wxproducts.wxproducts",
     "forecasts.forecasts",
     "wxproducts.wxproducts_drafts",

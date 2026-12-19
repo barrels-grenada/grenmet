@@ -29,7 +29,7 @@ const NEW_PROFILE_INTRO =
 
 type Permissions = Pick<
   DeskPermissions,
-  "approve" | "create" | "libraryManage"
+  "create" | "libraryApprove" | "libraryManage"
 >;
 
 function StateBadge({ profile }: { profile: CapProfilePublic }) {

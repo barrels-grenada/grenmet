@@ -176,8 +176,7 @@ async def get_row(session: AsyncSession, profile_id: uuid.UUID) -> CapHazardProf
 async def approve(
     session: AsyncSession, current_user: User, profile_id: uuid.UUID
 ) -> CapProfilePublic:
-    require_permission(current_user=current_user, permission_key="cap.library.manage")
-    require_permission(current_user=current_user, permission_key="cap.alert.approve")
+    require_permission(current_user=current_user, permission_key="cap.library.approve")
     row = await get_row(session, profile_id)
     transitions.require_profile_move(row.state, "approve")
     if row.created_by == current_user.id:

@@ -2461,8 +2461,8 @@ Authenticated `/api/v1/cap/hazard-profiles` provides version history (GET),
 `base_version`), `/{profile_id}/approve` records independent approval (POST),
 and `/{profile_id}/draft` starts an alert draft from an approved subtype/template
 (POST). Reads require `cap.alert.read`; saves require `cap.library.manage` (default
-roles `cap-admin` and `gms-lead`); approval also requires `cap.library.manage`,
-`cap.alert.approve` and a different actor from the author;
+roles `cap-admin` and `gms-lead`); approval requires `cap.library.approve` (split from
+`cap.library.manage` + `cap.alert.approve`, #3424) and a different actor from the author;
 draft creation requires `cap.alert.create`. Conflicting versions return 409.
 
 Profiles contain subtypes, CAP category mappings, per-message-level assessment

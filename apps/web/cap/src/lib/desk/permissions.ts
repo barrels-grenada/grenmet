@@ -26,6 +26,8 @@ export interface DeskPermissions {
   importAlert: boolean;
   /** `cap.integrations.read`: read the integrations status page. */
   integrationsRead: boolean;
+  /** `cap.library.approve`: approve a hazard profile version. */
+  libraryApprove: boolean;
   libraryManage: boolean;
   publish: boolean;
   read: boolean;
@@ -60,6 +62,7 @@ export function deskPermissions(access: Access): DeskPermissions {
     feedsManage: has("cap.feed.manage"),
     importAlert: has("cap.alert.import"),
     integrationsRead: has("cap.integrations.read"),
+    libraryApprove: has("cap.library.approve"),
     libraryManage: has("cap.library.manage"),
     publish: has("cap.alert.publish"),
     read: has("cap.alert.read"),

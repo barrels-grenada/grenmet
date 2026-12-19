@@ -912,13 +912,21 @@
       "audit_reads": false,
       "description": "Read the CAP integrations status page"
     },
+    "cap.library.approve": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Approve a hazard library version written by someone else"
+    },
     "cap.library.manage": {
       "binding": "global",
       "entitlement": "cap",
       "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval needs a different reviewer holding cap.library.manage and cap.alert.approve"
+      "description": "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval is cap.library.approve"
     },
     "cap.postevent.record": {
       "binding": "global",
@@ -3140,6 +3148,7 @@
         "cap.feed.read",
         "cap.integrations.manage",
         "cap.integrations.read",
+        "cap.library.approve",
         "cap.library.manage",
         "cap.postevent.record",
         "cap.settings.manage",
@@ -3455,6 +3464,7 @@
         "cap.alert.approve",
         "cap.alert.read",
         "cap.alert.review",
+        "cap.library.approve",
         "cap.library.manage",
         "eregister.missing_hours.read",
         "eregister.missing_hours.recover",

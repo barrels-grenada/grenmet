@@ -130,6 +130,7 @@ def limits_on(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(limiter, "enabled", False)
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_accepts_a_codes_only_report_with_204_and_no_cookie(
     async_client: httpx.AsyncClient, sentry: list[Any]
@@ -142,6 +143,7 @@ async def test_accepts_a_codes_only_report_with_204_and_no_cookie(
     assert len(sentry) == 1
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_sentry_gets_only_the_five_allowed_tags(
     async_client: httpx.AsyncClient, sentry: list[Any]
@@ -165,6 +167,7 @@ async def test_sentry_gets_only_the_five_allowed_tags(
     ]
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_sentry_event_survives_the_privacy_scrubber_with_its_tags(
     async_client: httpx.AsyncClient, sentry: list[Any]
@@ -183,6 +186,7 @@ async def test_sentry_event_survives_the_privacy_scrubber_with_its_tags(
     assert "extra" not in event
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "extra_field",
@@ -199,6 +203,7 @@ async def test_rejects_any_field_outside_the_schema(
     assert sentry == []
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "override",
@@ -225,6 +230,7 @@ async def test_rejects_values_outside_their_rules(
     assert sentry == []
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("sentry")
 async def test_accepts_the_edges_of_the_count_range(
@@ -236,6 +242,7 @@ async def test_accepts_the_edges_of_the_count_range(
     ).status_code == 204
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_rejects_a_timestamp_older_than_a_day(
     async_client: httpx.AsyncClient, sentry: list[Any]
@@ -248,6 +255,7 @@ async def test_rejects_a_timestamp_older_than_a_day(
     assert sentry == []
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_rejects_a_timestamp_in_the_future(
     async_client: httpx.AsyncClient, sentry: list[Any]
@@ -260,6 +268,7 @@ async def test_rejects_a_timestamp_in_the_future(
     assert sentry == []
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_the_largest_legitimate_report_fits_far_under_the_cap(
     async_client: httpx.AsyncClient, sentry: list[Any]
@@ -284,6 +293,7 @@ async def test_the_largest_legitimate_report_fits_far_under_the_cap(
     assert len(sentry) == 1
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_refuses_a_body_over_the_size_cap_before_parsing(
     async_client: httpx.AsyncClient, sentry: list[Any]
@@ -298,6 +308,7 @@ async def test_refuses_a_body_over_the_size_cap_before_parsing(
     assert sentry == []
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_refuses_text_that_is_not_a_report(
     async_client: httpx.AsyncClient, sentry: list[Any]
@@ -310,6 +321,7 @@ async def test_refuses_text_that_is_not_a_report(
     assert sentry == []
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("sentry")
 async def test_error_answers_never_echo_the_input(
@@ -323,6 +335,7 @@ async def test_error_answers_never_echo_the_input(
     assert marker not in response.text
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_without_sentry_the_report_is_accepted_and_logs_no_input(
     async_client: httpx.AsyncClient,
@@ -339,6 +352,7 @@ async def test_without_sentry_the_report_is_accepted_and_logs_no_input(
     assert "TypeError" not in caplog.text
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("sentry", "memory_limiter", "limits_on")
 async def test_rate_limit_answers_429_after_thirty_a_minute(
@@ -353,6 +367,7 @@ async def test_rate_limit_answers_429_after_thirty_a_minute(
     assert statuses[30] == 429
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_the_request_block_never_reaches_sentry(
     async_client: httpx.AsyncClient, sentry: _Captured
@@ -364,6 +379,7 @@ async def test_the_request_block_never_reaches_sentry(
     assert "url" not in str(sentry.events[0])
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_cap_reached_answers_204_and_forwards_nothing(
     async_client: httpx.AsyncClient,
@@ -388,6 +404,7 @@ async def test_cap_reached_answers_204_and_forwards_nothing(
     assert dropped == [True]
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_unreachable_redis_forwards_nothing(
     async_client: httpx.AsyncClient,
@@ -404,6 +421,7 @@ async def test_unreachable_redis_forwards_nothing(
     assert sentry == []
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_no_shared_counter_configured_forwards_nothing(
     async_client: httpx.AsyncClient,
@@ -441,6 +459,7 @@ async def test_the_hourly_count_is_shared_and_stops_at_the_cap(
     assert results == [True, True, False]
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_accepts_a_timestamp_slightly_ahead_within_the_clock_skew(
     async_client: httpx.AsyncClient, sentry: _Captured
@@ -453,6 +472,7 @@ async def test_accepts_a_timestamp_slightly_ahead_within_the_clock_skew(
     assert len(sentry) == 1
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_refuses_a_timestamp_beyond_the_clock_skew(
     async_client: httpx.AsyncClient, sentry: _Captured
@@ -465,6 +485,7 @@ async def test_refuses_a_timestamp_beyond_the_clock_skew(
     assert sentry == []
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_a_body_streamed_without_content_length_is_still_capped(
     async_client: httpx.AsyncClient, sentry: _Captured
@@ -485,6 +506,7 @@ async def test_a_body_streamed_without_content_length_is_still_capped(
     assert sentry == []
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.asyncio
 async def test_a_single_oversized_chunk_is_refused_before_it_is_buffered(
     async_client: httpx.AsyncClient, sentry: _Captured

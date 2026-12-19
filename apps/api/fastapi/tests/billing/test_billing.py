@@ -122,6 +122,7 @@ def stripe_signature(*, payload: str, secret: str, timestamp: int) -> str:
     return f"t={timestamp},v1={signature}"
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_authenticated_user_can_create_subscription_checkout(
     async_client: httpx.AsyncClient,
     current_user: User,
@@ -139,6 +140,7 @@ async def test_authenticated_user_can_create_subscription_checkout(
     }
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_checkout_requires_authentication(
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -147,6 +149,7 @@ async def test_checkout_requires_authentication(
     assert response.status_code == 401
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_checkout_fails_closed_when_stripe_is_not_configured(
     async_client: httpx.AsyncClient,
     current_user: User,
@@ -161,6 +164,7 @@ async def test_checkout_fails_closed_when_stripe_is_not_configured(
     assert response.json() == {"detail": "Billing is not configured"}
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_checkout_returns_bad_gateway_when_stripe_is_unavailable(
     async_client: httpx.AsyncClient,
     current_user: User,
@@ -192,6 +196,7 @@ async def test_checkout_returns_bad_gateway_when_stripe_is_unavailable(
     assert response.json() == {"detail": "Stripe Checkout request failed"}
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_checkout_sends_subscription_and_user_context_to_stripe(
     async_client: httpx.AsyncClient,
     current_user: User,
@@ -235,6 +240,7 @@ async def test_checkout_sends_subscription_and_user_context_to_stripe(
     }
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_webhook_uses_injected_gateway(
     async_client: httpx.AsyncClient,
     fake_stripe_gateway: FakeStripeGateway,
@@ -251,6 +257,7 @@ async def test_webhook_uses_injected_gateway(
     assert fake_stripe_gateway.webhook_signature == "test-signature"
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_valid_stripe_webhook_is_accepted(
     async_client: httpx.AsyncClient,
     configured_stripe_gateway: StripeSdkGateway,
@@ -285,6 +292,7 @@ async def test_valid_stripe_webhook_is_accepted(
     assert response.json() == {"received": True}
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_tampered_stripe_webhook_is_rejected(
     async_client: httpx.AsyncClient,
     configured_stripe_gateway: StripeSdkGateway,
@@ -313,6 +321,7 @@ async def test_tampered_stripe_webhook_is_rejected(
     assert response.json() == {"detail": "Invalid Stripe webhook signature"}
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_unsigned_stripe_webhook_is_rejected(
     async_client: httpx.AsyncClient,
     configured_stripe_gateway: StripeSdkGateway,
@@ -329,6 +338,7 @@ async def test_unsigned_stripe_webhook_is_rejected(
     assert response.json() == {"detail": "Invalid Stripe webhook signature"}
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_stale_stripe_webhook_is_rejected(
     async_client: httpx.AsyncClient,
     configured_stripe_gateway: StripeSdkGateway,
@@ -355,6 +365,7 @@ async def test_stale_stripe_webhook_is_rejected(
     assert response.json() == {"detail": "Invalid Stripe webhook signature"}
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_webhook_fails_closed_when_signing_is_not_configured(
     async_client: httpx.AsyncClient,
     unconfigured_stripe_gateway: StripeSdkGateway,

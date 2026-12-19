@@ -38,6 +38,7 @@ def _headers(signature: str, ts: str, svix_id: str = "msg_1") -> dict[str, str]:
     }
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_valid_signature_accepted(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -50,6 +51,7 @@ async def test_valid_signature_accepted(
     assert resp.json() == {"received": True}
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_tampered_signature_rejected(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -62,6 +64,7 @@ async def test_tampered_signature_rejected(
     assert resp.status_code == 401
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_missing_headers_rejected(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -72,6 +75,7 @@ async def test_missing_headers_rejected(
     assert resp.status_code == 401
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_stale_timestamp_rejected(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -83,6 +87,7 @@ async def test_stale_timestamp_rejected(
     assert resp.status_code == 401
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_unset_secret_fails_closed_outside_local(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -95,6 +100,7 @@ async def test_unset_secret_fails_closed_outside_local(
     assert resp.status_code == 401
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_unset_secret_allowed_in_local(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -107,6 +113,7 @@ async def test_unset_secret_allowed_in_local(
     assert resp.status_code == 200
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.parametrize(
     "body",
     [
@@ -150,6 +157,7 @@ def test_only_v1_signatures_are_accepted_and_rotation_is_supported() -> None:
     )
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_signed_non_utf8_body_returns_bad_request(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

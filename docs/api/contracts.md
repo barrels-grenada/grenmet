@@ -448,6 +448,18 @@ entitlement. `GET /models/organisations` and `GET /models/access` support the
 gmsdash app. Ingestion is off unless `MODELS_GUIDANCE_ENABLED`. See
 `apps/api/fastapi/src/models_guidance/AGENTS.md`.
 
+### GMS Pro reads (added 19 Dec 2026, #4449, #4459)
+
+Three narrow reads share one gate, `src.gmspro.access.GmsProReader` (same access
+as above; no `org`-zone key): `GET /api/v1/aviationmet/gmspro/tafs/latest`,
+`GET /api/v1/eregister/gmspro/metar/latest` and `GET /api/v1/cap/gmspro/warnings`.
+The METAR read returns `{ metar: null | { icao, raw_text, observed_at, wind,
+visibility_m, ceiling_ft, flight_category } }` for TGPY: the newest accepted
+observation with a METAR, flight category from NWS/AWC thresholds. The warnings read
+returns `{ data: GmsProWarning[] }`: published public CAP alerts not yet expired.
+Both are additive and carry no staff fields. The OpenAPI security-scheme entry
+`HTTPBearer` only moved position.
+
 ## Public weather products
 
 `GET /api/v1/wxproducts/public/products` is anonymous. Optional `kind` filters

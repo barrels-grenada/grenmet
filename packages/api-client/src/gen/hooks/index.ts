@@ -1733,6 +1733,12 @@ export {
   capGetStatisticsQueryOptions,
   useCapGetStatistics,
 } from "./useCapGetStatistics.js";
+export type { CapGmsProWarningsQueryKey } from "./useCapGmsProWarnings.js";
+export {
+  capGmsProWarningsQueryKey,
+  capGmsProWarningsQueryOptions,
+  useCapGmsProWarnings,
+} from "./useCapGmsProWarnings.js";
 export {
   capImportAlertMutationKey,
   capImportAlertMutationOptions,
@@ -2256,6 +2262,12 @@ export {
   eregisterGetWmoDeliveriesQueryOptions,
   useEregisterGetWmoDeliveries,
 } from "./useEregisterGetWmoDeliveries.js";
+export type { EregisterGmsProLatestMetarQueryKey } from "./useEregisterGmsProLatestMetar.js";
+export {
+  eregisterGmsProLatestMetarQueryKey,
+  eregisterGmsProLatestMetarQueryOptions,
+  useEregisterGmsProLatestMetar,
+} from "./useEregisterGmsProLatestMetar.js";
 export type { EregisterListAwcCrosscheckQueryKey } from "./useEregisterListAwcCrosscheck.js";
 export {
   eregisterListAwcCrosscheckQueryKey,

@@ -333,6 +333,7 @@ export { capGetPublicPastAlerts } from "./clients/capGetPublicPastAlerts.js";
 export { capGetPublicWarnings } from "./clients/capGetPublicWarnings.js";
 export { capGetRss } from "./clients/capGetRss.js";
 export { capGetStatistics } from "./clients/capGetStatistics.js";
+export { capGmsProWarnings } from "./clients/capGmsProWarnings.js";
 export { capImportAlert } from "./clients/capImportAlert.js";
 export { capIssueAlertUpdate } from "./clients/capIssueAlertUpdate.js";
 export { capPublishAlert } from "./clients/capPublishAlert.js";
@@ -430,6 +431,7 @@ export { eregisterGetQmsMetrics } from "./clients/eregisterGetQmsMetrics.js";
 export { eregisterGetRegistryStation } from "./clients/eregisterGetRegistryStation.js";
 export { eregisterGetStationSettings } from "./clients/eregisterGetStationSettings.js";
 export { eregisterGetWmoDeliveries } from "./clients/eregisterGetWmoDeliveries.js";
+export { eregisterGmsProLatestMetar } from "./clients/eregisterGmsProLatestMetar.js";
 export { eregisterListAwcCrosscheck } from "./clients/eregisterListAwcCrosscheck.js";
 export { eregisterListObservationSends } from "./clients/eregisterListObservationSends.js";
 export { eregisterListQcFlags } from "./clients/eregisterListQcFlags.js";
@@ -2865,6 +2867,12 @@ export {
   capGetStatisticsQueryOptions,
   useCapGetStatistics,
 } from "./hooks/useCapGetStatistics.js";
+export type { CapGmsProWarningsQueryKey } from "./hooks/useCapGmsProWarnings.js";
+export {
+  capGmsProWarningsQueryKey,
+  capGmsProWarningsQueryOptions,
+  useCapGmsProWarnings,
+} from "./hooks/useCapGmsProWarnings.js";
 export {
   capImportAlertMutationKey,
   capImportAlertMutationOptions,
@@ -3388,6 +3396,12 @@ export {
   eregisterGetWmoDeliveriesQueryOptions,
   useEregisterGetWmoDeliveries,
 } from "./hooks/useEregisterGetWmoDeliveries.js";
+export type { EregisterGmsProLatestMetarQueryKey } from "./hooks/useEregisterGmsProLatestMetar.js";
+export {
+  eregisterGmsProLatestMetarQueryKey,
+  eregisterGmsProLatestMetarQueryOptions,
+  useEregisterGmsProLatestMetar,
+} from "./hooks/useEregisterGmsProLatestMetar.js";
 export type { EregisterListAwcCrosscheckQueryKey } from "./hooks/useEregisterListAwcCrosscheck.js";
 export {
   eregisterListAwcCrosscheckQueryKey,
@@ -7940,8 +7954,15 @@ export { gender } from "./models/Gender.js";
 export type { GmsCataloguePublic } from "./models/GmsCataloguePublic.js";
 export type { GmsColour } from "./models/GmsColour.js";
 export { gmsColour } from "./models/GmsColour.js";
+export type { GmsProLatestMetar } from "./models/GmsProLatestMetar.js";
+export type { GmsProMetar } from "./models/GmsProMetar.js";
+export type { GmsProMetarPropertiesFlightCategoryAnyOfEnum } from "./models/GmsProMetarPropertiesFlightCategoryAnyOfEnum.js";
+export { gmsProMetarPropertiesFlightCategoryAnyOfEnum } from "./models/GmsProMetarPropertiesFlightCategoryAnyOfEnum.js";
+export type { GmsProMetarWind } from "./models/GmsProMetarWind.js";
 export type { GmsProTaf } from "./models/GmsProTaf.js";
 export type { GmsProTafList } from "./models/GmsProTafList.js";
+export type { GmsProWarning } from "./models/GmsProWarning.js";
+export type { GmsProWarningList } from "./models/GmsProWarningList.js";
 export type { GoogleChallengePublic } from "./models/GoogleChallengePublic.js";
 export type { GoogleComplete } from "./models/GoogleComplete.js";
 export type { GoogleFinish } from "./models/GoogleFinish.js";
@@ -13423,6 +13444,17 @@ export {
   capGetStatisticsStatus403Schema,
   capGetStatisticsStatus422Schema,
 } from "./zod/capGetStatisticsSchema.js";
+export {
+  capGmsProWarningsErrorSchema,
+  capGmsProWarningsHeadersSchema,
+  capGmsProWarningsHeaderXBarrelsOrganisationSchema,
+  capGmsProWarningsResponseSchema,
+  capGmsProWarningsStatus200Schema,
+  capGmsProWarningsStatus400Schema,
+  capGmsProWarningsStatus401Schema,
+  capGmsProWarningsStatus403Schema,
+  capGmsProWarningsStatus422Schema,
+} from "./zod/capGmsProWarningsSchema.js";
 export { capHazardGroupPublicSchema } from "./zod/capHazardGroupPublicSchema.js";
 export {
   capImportAlertBodySchema,
@@ -14999,6 +15031,17 @@ export {
   eregisterGetWmoDeliveriesStatus422Schema,
 } from "./zod/eregisterGetWmoDeliveriesSchema.js";
 export {
+  eregisterGmsProLatestMetarErrorSchema,
+  eregisterGmsProLatestMetarHeadersSchema,
+  eregisterGmsProLatestMetarHeaderXBarrelsOrganisationSchema,
+  eregisterGmsProLatestMetarResponseSchema,
+  eregisterGmsProLatestMetarStatus200Schema,
+  eregisterGmsProLatestMetarStatus400Schema,
+  eregisterGmsProLatestMetarStatus401Schema,
+  eregisterGmsProLatestMetarStatus403Schema,
+  eregisterGmsProLatestMetarStatus422Schema,
+} from "./zod/eregisterGmsProLatestMetarSchema.js";
+export {
   eregisterListAwcCrosscheckErrorSchema,
   eregisterListAwcCrosscheckQueryLimitSchema,
   eregisterListAwcCrosscheckQueryObservedFromSchema,
@@ -16497,8 +16540,14 @@ export { freshnessReportSchema } from "./zod/freshnessReportSchema.js";
 export { genderSchema } from "./zod/genderSchema.js";
 export { gmsCataloguePublicSchema } from "./zod/gmsCataloguePublicSchema.js";
 export { gmsColourSchema } from "./zod/gmsColourSchema.js";
+export { gmsProLatestMetarSchema } from "./zod/gmsProLatestMetarSchema.js";
+export { gmsProMetarPropertiesFlightCategoryAnyOfEnumSchema } from "./zod/gmsProMetarPropertiesFlightCategoryAnyOfEnumSchema.js";
+export { gmsProMetarSchema } from "./zod/gmsProMetarSchema.js";
+export { gmsProMetarWindSchema } from "./zod/gmsProMetarWindSchema.js";
 export { gmsProTafListSchema } from "./zod/gmsProTafListSchema.js";
 export { gmsProTafSchema } from "./zod/gmsProTafSchema.js";
+export { gmsProWarningListSchema } from "./zod/gmsProWarningListSchema.js";
+export { gmsProWarningSchema } from "./zod/gmsProWarningSchema.js";
 export { googleChallengePublicSchema } from "./zod/googleChallengePublicSchema.js";
 export { googleCompleteSchema } from "./zod/googleCompleteSchema.js";
 export { googleFinishSchema } from "./zod/googleFinishSchema.js";

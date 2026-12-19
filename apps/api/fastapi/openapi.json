@@ -88895,7 +88895,7 @@
           "staff-setup"
         ],
         "summary": "Review authored product grade policies",
-        "description": "List the allowed GMS grades for each authored product. Administrators only.",
+        "description": "List the allowed GMS grades for each authored product. Needs `wxproducts.access.manage` (a superuser holds it).",
         "operationId": "hrGetProductPolicies",
         "responses": {
           "200": {

@@ -6,13 +6,11 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import step_up
-from src.auth.access import require_admin
 from src.auth.models import User
 from src.auth.routers.governance import SETUP_RESPONSES
 from src.baseline import add_staff, catalogue, product_access, service, staff_record
 from src.baseline.console_guard import ConsoleGuard
 from src.baseline.dependencies import (
-    AdminUser,
     HrCatalogueApplier,
     HrOffboarder,
     HrRegistrationApprover,
@@ -403,12 +401,15 @@ async def read_product_access(
     response_model=list[ProductAccessPublic],
     status_code=200,
     summary="Review authored product grade policies",
-    description="List the allowed GMS grades for each authored product. Administrators only.",
+    description="List the allowed GMS grades for each authored product. Needs `wxproducts.access.manage` (a superuser holds it).",
 )
 async def read_product_policies(
-    *, session: SessionDep, current_user: AdminUser
+    *,
+    session: SessionDep,
+    _current_user: Annotated[
+        User, Depends(require_global_permission("wxproducts.access.manage"))
+    ],
 ) -> list[ProductAccessPublic]:
-    require_admin(current_user)
     return await product_access.policies(session)
 
 
@@ -442,6 +443,9 @@ async def update_product_policy(
 ) -> ProductAccessPublic:
     # Who may open a product is access configuration (ADR-0070 section 3).
     await step_up.require_step_up_on_console(session, current_user, token)
+    if not current_user.is_superuser:
+        # The console check above skips a key holder; ask them for the step-up too.
+        await step_up.require_step_up(session, current_user, token, app_key=None)
     return await product_access.save_policy(session, current_user, kind, body)
 
 

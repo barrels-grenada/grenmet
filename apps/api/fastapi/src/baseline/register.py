@@ -63,7 +63,7 @@ DOMAIN = Domain(
             "Import the missing GMS reference data (grades, approval policies, workflow templates) for a department",
         ),
         # Was superuser-only (#3424 B2). A superuser holds every global key; no default
-        # role holds this one. A non-superuser holder needs an MFA session and a step-up.
+        # role holds this one. A non-superuser holder needs an MFA session and a fresh step-up (read needs only the MFA session).
         PermissionDef(
             "wxproducts.access.manage",
             "Choose which GMS grades may author each weather product (needs two-step sign-in and a fresh step-up)",

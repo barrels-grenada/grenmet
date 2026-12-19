@@ -262,8 +262,8 @@ require_free_port 3045
 (cd apps/web/games/out && exec setsid python3 -c "$games_server") \
   >"$log_dir/staging-local-games.log" 2>&1 &
 record_app "$!" 3045
-for pid in ""; do
-  port=""
+for pid in "${app_pids[@]}"; do
+  port="${app_port[$pid]}"
   up=false
   for _ in $(seq 1 60); do
     # The app this script started must still be running: a different server on the port must not count.

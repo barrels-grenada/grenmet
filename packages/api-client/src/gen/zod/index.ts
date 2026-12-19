@@ -1152,6 +1152,7 @@ export {
   authListAppShelfStatus401Schema,
   authListAppShelfStatus404Schema,
   authListAppShelfStatus422Schema,
+  authListAppShelfStatus429Schema,
 } from "./authListAppShelfSchema.js";
 export {
   authListAssignableRolesErrorSchema,

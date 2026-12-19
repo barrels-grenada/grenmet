@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { appShelfPublicSchema } from "./appShelfPublicSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -42,12 +43,21 @@ export const authListAppShelfStatus404Schema = apiErrorSchema;
  */
 export const authListAppShelfStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authlistappshelf
+ */
+export const authListAppShelfStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const authListAppShelfResponseSchema = authListAppShelfStatus200Schema;
 
 export const authListAppShelfErrorSchema = z.union([
   authListAppShelfStatus401Schema,
   authListAppShelfStatus404Schema,
   authListAppShelfStatus422Schema,
+  authListAppShelfStatus429Schema,
 ]);
 
 export const authListAppShelfPathSchema = z.object({

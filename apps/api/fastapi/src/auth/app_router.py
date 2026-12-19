@@ -385,11 +385,16 @@ async def get_app_identity(*, app: AppDep, user: AppMember) -> AppIdentityPublic
     summary="List the person's apps for the Apps sheet",
     description="The signed-in person's app keys for the shared Apps sheet (ADR-0072 decision 5): self-service apps they are connected to, plus staff or admin-granted apps they can use now. Needs this app's own bearer token; another app's token or an account session is refused. Keys only, never labels, sessions or other people's apps.",
     responses={
+        **_PUBLIC,
         401: {"model": ApiError, "description": "Invalid token or app access revoked"},
-        404: {"model": ApiError, "description": "Unknown app"},
     },
 )
-async def list_app_shelf(*, session: SessionDep, user: AppMember) -> AppShelfPublic:
+# Each call checks access to every app, so it is limited like its account-page twin.
+@limiter.limit("60/minute")
+async def list_app_shelf(
+    *, request: Request, session: SessionDep, user: AppMember
+) -> AppShelfPublic:
+    _ = request
     return await app_service.list_shelf_apps(session=session, user=user)
 
 

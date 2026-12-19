@@ -12,6 +12,7 @@ import {
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { AppShelfPublic } from "../models/AppShelfPublic.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type AuthListAppShelfResponses = {
@@ -19,6 +20,7 @@ type AuthListAppShelfResponses = {
   "401": ApiError;
   "404": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
 };
 
 /**

@@ -10405,6 +10405,7 @@ export {
   authListAppShelfStatus401Schema,
   authListAppShelfStatus404Schema,
   authListAppShelfStatus422Schema,
+  authListAppShelfStatus429Schema,
 } from "./zod/authListAppShelfSchema.js";
 export {
   authListAssignableRolesErrorSchema,

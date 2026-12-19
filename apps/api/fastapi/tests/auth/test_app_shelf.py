@@ -17,6 +17,7 @@ from src.auth.apps import get_app
 from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.utils import create_access_token, get_password_hash
+from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 
 STAFF_TOOLS = {"gaa-admin", "cap", "ops", "hr"}
@@ -258,3 +259,31 @@ async def test_the_response_carries_no_token_or_session_material(
     for material in (token, secret, str(user.id), user.email, stored):
         assert material is not None
         assert material not in text
+
+
+@pytest.mark.asyncio
+async def test_the_shelf_is_rate_limited_at_60_a_minute(
+    async_client, db_async, seeded, monkeypatch, patch_limiter_hit
+):
+    """Each call checks access to every app, so it carries its own limit (#2542)."""
+    _ = seeded
+    user = await _person(db_async, "shelf-limited@example.com")
+    await _connect(db_async, user, "bookings")
+    token, _ = await _token(db_async, user, "bookings")
+    monkeypatch.setattr(limiter, "enabled", True)
+    seen: list[str] = []
+    allowed = True
+
+    def hit(item, *_args, **_kwargs) -> bool:
+        seen.append(str(item))
+        return allowed
+
+    patch_limiter_hit(hit)
+
+    assert (await _shelf(async_client, "bookings", token)).status_code == 200
+    assert "60 per 1 minute" in seen
+
+    allowed = False
+    refused = await _shelf(async_client, "bookings", token)
+
+    assert refused.status_code == 429

@@ -86796,8 +86796,8 @@
             },
             "description": "Unprocessable Content"
           },
-          "401": {
-            "description": "Invalid token or app access revoked",
+          "404": {
+            "description": "Unknown app",
             "content": {
               "application/json": {
                 "schema": {
@@ -86806,8 +86806,26 @@
               }
             }
           },
-          "404": {
-            "description": "Unknown app",
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authlistappshelf"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid token or app access revoked",
             "content": {
               "application/json": {
                 "schema": {

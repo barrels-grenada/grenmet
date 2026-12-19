@@ -15,6 +15,7 @@ import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authListAppShelf } from "../clients/authListAppShelf.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { AppShelfPublic } from "../models/AppShelfPublic.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type AuthListAppShelfOptions = {
@@ -25,6 +26,8 @@ type AuthListAppShelfOptions = {
   query?: never;
   headers?: never;
 };
+
+type AuthListAppShelfStatus429 = ApiError | ErrorMessage;
 
 export const authListAppShelfQueryKey = ({
   path,
@@ -47,7 +50,9 @@ export function authListAppShelfQueryOptions(
   const queryKey = authListAppShelfQueryKey({ path });
   return queryOptions<
     AppShelfPublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ValidationErrorResponse | AuthListAppShelfStatus429
+    >,
     AppShelfPublic,
     typeof queryKey
   >({
@@ -84,7 +89,12 @@ export function useAuthListAppShelf<
     query?: Partial<
       QueryObserverOptions<
         AppShelfPublic,
-        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+        ResponseErrorConfig<
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
+          | AuthListAppShelfStatus429
+        >,
         TData,
         TQueryData,
         TQueryKey
@@ -119,7 +129,9 @@ export function useAuthListAppShelf<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
+    ResponseErrorConfig<
+      ApiError | ApiError | ValidationErrorResponse | AuthListAppShelfStatus429
+    >
   > & { queryKey: TQueryKey };
 
   return withQueryKey(queryResult, queryKey as TQueryKey);

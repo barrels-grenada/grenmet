@@ -101,5 +101,5 @@ export async function startBusinessAction(
     }
     return { status: "error", ...signupFailure(error) };
   }
-  redirect(`/studio/${encodeURIComponent(slug)}/agenda`);
+  redirect(`/studio/${encodeURIComponent(slug)}`);
 }

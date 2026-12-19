@@ -30,4 +30,16 @@ export const pictureItemPublicSchema = z.object({
    * Valid Until
    */
   valid_until: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Location
+   */
+  location: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Checks Done
+   */
+  checks_done: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Checks Total
+   */
+  checks_total: z.union([z.int(), z.null().nullable()]).optional(),
 });

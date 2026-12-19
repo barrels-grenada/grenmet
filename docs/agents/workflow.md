@@ -103,15 +103,15 @@ touched and verify each layer. It finds impact; it does not authorize unrelated
 work. A route refactor whose regenerated `openapi.json` has no diff is declared
 with the commit trailer `API-Contract: unchanged` (CI still regenerates).
 
-| If you change… | Also verify… |
-| --- | --- |
-| A FastAPI route or schema | `api-change` skill: regen `openapi.json` → `pnpm generate:api-client` → `pnpm check:drift` → `pnpm generate:api-routes`; `docs/api/contracts.md` only when the check names a reason; every web consumer |
-| A SQLAlchemy model | Alembic revision for the right database (main or `src/<domain>/alembic.ini`); seeds; `openapi.json` if it surfaces in a schema |
-| A permission key | `src/auth/permissions.py` catalogue; UI gating in gaa-admin |
-| Auth behaviour (`packages/auth`) | every app that depends on `@barrelsgd/auth` (`grep -l '"@barrelsgd/auth"' apps/*/*/package.json`) |
-| `src/<domain>/migrations/drizzle-history.json` | never edit it; new schema work is a new Alembic revision |
-| A consolidated admin route | the other folded modules in gaa-admin |
-| A `@barrelsgd/ui` primitive | every app importing it |
+| If you change…                                 | Also verify…                                                                                                                                                                                            |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A FastAPI route or schema                      | `api-change` skill: regen `openapi.json` → `pnpm generate:api-client` → `pnpm check:drift` → `pnpm generate:api-routes`; `docs/api/contracts.md` only when the check names a reason; every web consumer |
+| A SQLAlchemy model                             | Alembic revision for the right database (main or `src/<domain>/alembic.ini`); seeds; `openapi.json` if it surfaces in a schema                                                                          |
+| A permission key                               | `src/auth/permissions.py` catalogue; UI gating in gaa-admin                                                                                                                                             |
+| Auth behaviour (`packages/auth`)               | every app that depends on `@barrelsgd/auth` (`grep -l '"@barrelsgd/auth"' apps/*/*/package.json`)                                                                                                       |
+| `src/<domain>/migrations/drizzle-history.json` | never edit it; new schema work is a new Alembic revision                                                                                                                                                |
+| A consolidated admin route                     | the other folded modules in gaa-admin                                                                                                                                                                   |
+| A `@barrelsgd/ui` primitive                    | every app importing it                                                                                                                                                                                  |
 
 ## Merging into dev
 
@@ -222,6 +222,7 @@ also works, but the hook refuses a `GH_TOKEN=` prefix on some shapes, so prefer
 the wrapper. Once the owner applies the `dev` ruleset, GitHub requires the
 owner's review for every owner-merge path (`.github/CODEOWNERS` lists them), so
 an App-authored PR that touches one cannot merge until the owner does.
+
 - **Rollback:** `export GRENMET_FACTORY_APP=off` (the wrapper then uses plain
   `gh`), or delete the cache (`rm -r ~/.cache/grenmet-factory`) to force a fresh
   token, or move the key away (`~/.config/grenmet-factory/barrels-factory.pem`)
@@ -248,10 +249,10 @@ Unattended routines do the same from their own `agent/<n>-<slug>` branch
 one home for that schedule. Scheduled workflows run from the default branch,
 `main`, so the times that run are those in `main`'s copy of the file:
 
-| Copy | Schedule (Grenada, UTC-4) | Runs today? |
-| --- | --- | --- |
-| `main` | Hourly at :17, 08:17 to 17:17, Monday to Friday (owner, 15 Dec 2026) | Yes |
-| `dev` | Same | Same |
+| Copy   | Schedule (Grenada, UTC-4)                                            | Runs today? |
+| ------ | -------------------------------------------------------------------- | ----------- |
+| `main` | Hourly at :17, 08:17 to 17:17, Monday to Friday (owner, 15 Dec 2026) | Yes         |
+| `dev`  | Same                                                                 | Same        |
 
 Check with `git show origin/main:.github/workflows/promote-staging.yml`
 (`PROMOTE_STAGING_HOLD` pauses it; `docs/operations/staging-promotion-automation.md`).
@@ -264,10 +265,10 @@ at about 07:30 Grenada, answered yes or no; `docs/scrum.md` → Release);
 
 ### File groups
 
-| Group | Files | Who merges |
-| --- | --- | --- |
-| Ordinary | everything not listed below | the agent, under steps 0 to 5 |
-| Agent rules | skills, role briefs and other `.claude/` or `.agents/` files not listed as enforcement, `docs/agents/`, the root `AGENTS.md`, guardrail tests (`scripts/guardrails/*.test.mjs`) | the agent, after the security review line below |
+| Group       | Files                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Who merges                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| Ordinary    | everything not listed below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | the agent, under steps 0 to 5                      |
+| Agent rules | skills, role briefs and other `.claude/` or `.agents/` files not listed as enforcement, `docs/agents/`, the root `AGENTS.md`, guardrail tests (`scripts/guardrails/*.test.mjs`)                                                                                                                                                                                                                                                                                                                                                                                                                                    | the agent, after the security review line below    |
 | Enforcement | hooks, `.claude/settings.json`, `.codex/`, `.github/`, `infra/github/`, `.husky/`, `.devcontainer/`, `.mcp.json`, root `package.json`, workspace and lock files, `scripts/agents/`, `scripts/ci/`, `scripts/production/`, `scripts/ops/`, `scripts/monitoring/`, `scripts/verification/` (except `e2e-api.sh`, agent-merge with a security review on any change to its guards), guardrail scripts that are not tests; also `.gitleaks.toml`, `.vscode/`, `skills-lock.json`, `CODEOWNERS`, `.npmrc` and `.agents/` settings files; the exact list is `OWNER_ONLY_PATHS` in `.claude/hooks/block-dangerous-git.mjs` | the owner, always; the hook refuses an agent merge |
 
 Agents never edit the hooks, `.claude/settings.json`, `.codex/` or
@@ -410,17 +411,17 @@ most 10 lines to the log (branch, head SHA, PR, done, next, open decisions).
 
 The hooks reject the first rows; the rows marked "rule" have no hook and rest on this doc and the briefs.
 
-| Rejected | Allowed form |
-| --- | --- |
-| `gh pr merge` chained with another git or gh command | `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full sha>` alone in its command |
-| `git push origin dev` (also `staging`, `main`, tags, remote deletes) | push the task branch, open a PR into `dev` |
-| `git reset --hard`, `git clean -f`, `git branch -D`, `git stash clear`, force-push | edit the change back by hand; new commit instead of a rewrite |
-| `git stash` (rule: the hook blocks only `git stash clear`) | edit the change back by hand; new commit instead of a rewrite |
-| tests, builds, installs, lint, commits or pushes run bare (Claude rewrites them through `heavy`; Codex's hook requires it) | `~/.local/bin/heavy <command>`, one at a time |
-| `pgrep -f "<pattern>"` wait loop (rule: no hook; matches its own command line) | `wait $pid`, `tail --pid=$pid -f /dev/null`, or wait on an output file |
-| `gh api graphql` with "merge" in the query, or an unreadable query (`--input`, from a file) | `gh pr merge` in the allowed form above |
-| `gh api` writes to PR endpoints, `gh pr edit --base` chained with a merge | `gh pr` subcommands, one per command |
-| Editing `.env*`, `packages/api-client/src/gen/`, hooks, settings | regenerate with `pnpm generate:api-client`; hooks and settings are owner edits |
+| Rejected                                                                                                                   | Allowed form                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `gh pr merge` chained with another git or gh command                                                                       | `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full sha>` alone in its command |
+| `git push origin dev` (also `staging`, `main`, tags, remote deletes)                                                       | push the task branch, open a PR into `dev`                                                                     |
+| `git reset --hard`, `git clean -f`, `git branch -D`, `git stash clear`, force-push                                         | edit the change back by hand; new commit instead of a rewrite                                                  |
+| `git stash` (rule: the hook blocks only `git stash clear`)                                                                 | edit the change back by hand; new commit instead of a rewrite                                                  |
+| tests, builds, installs, lint, commits or pushes run bare (Claude rewrites them through `heavy`; Codex's hook requires it) | `~/.local/bin/heavy <command>`, one at a time                                                                  |
+| `pgrep -f "<pattern>"` wait loop (rule: no hook; matches its own command line)                                             | `wait $pid`, `tail --pid=$pid -f /dev/null`, or wait on an output file                                         |
+| `gh api graphql` with "merge" in the query, or an unreadable query (`--input`, from a file)                                | `gh pr merge` in the allowed form above                                                                        |
+| `gh api` writes to PR endpoints, `gh pr edit --base` chained with a merge                                                  | `gh pr` subcommands, one per command                                                                           |
+| Editing `.env*`, `packages/api-client/src/gen/`, hooks, settings                                                           | regenerate with `pnpm generate:api-client`; hooks and settings are owner edits                                 |
 
 ## Hooks
 
@@ -442,4 +443,21 @@ Scripts in `.claude/hooks/`, wired in `.claude/settings.json` (Claude Code) and
   (credentials redacted). `verify-before-stop.mjs` sends an agent back once
   when its changes are neither pushed nor covered by a `pnpm verify:changed`
   receipt. Codex has a second hook for heavy commands ([tool-usage.md](tool-usage.md)).
+- `scripts/agents/failure-budget.mjs` enforces the failure budget: after a
+  test, type or lint command fails twice in a session with the same error
+  lines (timings and temp paths ignored), it tells the agent to stop, report
+  the raw output and a proposed fix, and wait. A pass clears the count. It
+  runs only once the owner registers it in both clients:
+
+  ```json
+  // .claude/settings.json, under "hooks"
+  "PostToolUseFailure": [{ "matcher": "Bash", "hooks": [{ "type": "command",
+    "command": "node \"$CLAUDE_PROJECT_DIR/scripts/agents/failure-budget.mjs\"", "timeout": 10 }] }]
+  // and the same entry added to the existing "PostToolUse" list with matcher "Bash"
+  ```
+
+  In `.codex/config.toml`, copy the existing `Stop` hook block, rename
+  `Stop` to `PostToolUse`, add `matcher = "^Bash$"` and point its command at
+  `scripts/agents/failure-budget.mjs` (same `hook_root` form, timeout 10).
+
 - Extend the git blocklist in `DANGEROUS_PATTERNS` with a case in `agent-hook-behavior.test.mjs`.

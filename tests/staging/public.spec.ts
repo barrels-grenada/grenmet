@@ -58,10 +58,10 @@ test.describe("public weather site", () => {
     expect(errors).toEqual([]);
   });
 
-  test("the issued products feed is RSS", async ({
-    request,
-    stagingDomain,
-  }) => {
+  // @staging-only: the issued-products list reads the weather database, which the journeys stack does not create (the API answers 503).
+  test("the issued products feed is RSS", {
+    tag: "@staging-only",
+  }, async ({ request, stagingDomain }) => {
     const response = await request.get(
       host(stagingDomain, "weather", "/weather/issued/feed.xml")
     );

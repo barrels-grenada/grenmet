@@ -66,4 +66,28 @@ export const workflowInboxItemSchema = z.object({
    * Label
    */
   label: z.string().optional().default("Approval"),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Department Name
+   */
+  department_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Leave Type
+   */
+  leave_type: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Starts On
+   */
+  starts_on: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Ends On
+   */
+  ends_on: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Days
+   */
+  days: z.union([z.string(), z.null().nullable()]).optional(),
 });

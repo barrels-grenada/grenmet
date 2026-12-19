@@ -91,7 +91,7 @@ describe("HR setup (/<orgSlug>/setup)", () => {
     );
   });
 
-  it("links all nine sections inside this app and none to the portal", async () => {
+  it("links all ten sections inside this app and none to the portal", async () => {
     vi.mocked(loadSetupDepartments).mockResolvedValue({
       ok: true,
       departments: [],
@@ -113,6 +113,7 @@ describe("HR setup (/<orgSlug>/setup)", () => {
       "departments",
       "grades",
       "baseline",
+      "balance-import",
       "shifts",
       "holidays",
       "roster-rules",

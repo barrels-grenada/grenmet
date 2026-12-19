@@ -582,7 +582,9 @@ async def require_console_step_up(
 ConsoleStepUp = Annotated[None, Depends(require_console_step_up)]
 
 
-def require_global_permission(permission_key: str) -> Callable[..., Awaitable[User]]:
+def require_global_permission(
+    permission_key: str, *, superuser_mfa_session: bool = False
+) -> Callable[..., Awaitable[User]]:
     """Route dependency: the caller holds one global key (a superuser holds every one).
 
     For platform-wide routes that were superuser-only: the key lets an administrator be
@@ -590,7 +592,9 @@ def require_global_permission(permission_key: str) -> Callable[..., Awaitable[Us
     ``risk="elevated"`` or above (checked here, at definition), and a holder who is not
     a superuser must have an enrolled second factor and a session that passed it, in
     every environment and whatever ``AUTH_PRIVILEGED_MFA_MODE`` says (the same rule as
-    ADR-0050 staff keys). A superuser is unchanged: these routes never asked for more."""
+    ADR-0050 staff keys). A superuser is unchanged: these routes never asked for more,
+    unless ``superuser_mfa_session`` is set, for routes whose superuser check already
+    asked for an enrolled authenticator and an MFA-passed session (``MfaAdminUser``)."""
     from src.auth.permissions import ALL_PERMISSION_KEYS, TWO_STEP_PERMISSION_KEYS
 
     if permission_key not in ALL_PERMISSION_KEYS:
@@ -607,7 +611,9 @@ def require_global_permission(permission_key: str) -> Callable[..., Awaitable[Us
         from src.auth.policy import require_permission
 
         require_permission(current_user=current_user, permission_key=permission_key)
-        if not current_user.is_superuser:
+        if current_user.is_superuser and superuser_mfa_session:
+            superuser_mfa.require_superuser_mfa(current_user)
+        if superuser_mfa_session or not current_user.is_superuser:
             await privileged_mfa.require_mfa_session(session, current_user, token=token)
         return current_user
 
@@ -630,16 +636,36 @@ async def require_holder_step_up(
     await step_up.require_step_up(session, current_user, token)
 
 
+async def require_portal_holder_step_up(
+    current_user: CurrentUser, session: SessionDep, token: TokenDep
+) -> None:
+    """``require_holder_step_up`` for the account screens of the GMS portal (#3424).
+
+    The step-up must sit on the session the caller acts from: ``barrels-admin`` (the
+    console) or ``gaa-admin`` (the GMS portal, whose Users dialogs prompt for the code,
+    #4203). A session of any other app, or none, gets 403 ``step_up_required``. Its own
+    function so the tests can open it and the step-up guard test can name it."""
+    from src.auth import step_up
+
+    if current_user.is_superuser:
+        superuser_mfa.require_superuser_mfa(current_user)
+    await step_up.require_step_up_on_portal(session, current_user, token)
+
+
 def require_global_permission_step_up(
-    permission_key: str,
+    permission_key: str, *, portal: bool = False
 ) -> Callable[..., Awaitable[User]]:
     """``require_global_permission`` plus a fresh step-up, for routes that were
-    superuser-only with step-up (#3424). Same definition-time checks on the key."""
+    superuser-only with step-up (#3424). Same definition-time checks on the key.
+
+    ``portal=True`` also accepts a step-up on a GMS portal (``gaa-admin``) session, for
+    the portal's account screens; the default asks for the admin console's."""
     holds_key = require_global_permission(permission_key)
+    gate = require_portal_holder_step_up if portal else require_holder_step_up
 
     async def dependency(
         user: Annotated[User, Depends(holds_key)],
-        _step_up: Annotated[None, Depends(require_holder_step_up)],
+        _step_up: Annotated[None, Depends(gate)],
     ) -> User:
         return user
 

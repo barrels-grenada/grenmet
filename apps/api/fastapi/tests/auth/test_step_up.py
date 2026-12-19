@@ -443,6 +443,13 @@ ROUTES = [
     ),
     ("PATCH", f"/api/v1/auth/users/{ID}", {"is_active": False}),
     ("PATCH", f"/api/v1/auth/users/{ID}", {"cms_access": "writer"}),
+    # Account onboarding (#3424 slice 2): issue and vouch hold a global key and step-up.
+    ("POST", f"/api/v1/auth/onboarding/{ID}/activation", {"identity_confirmed": True}),
+    (
+        "POST",
+        f"/api/v1/auth/onboarding/{ID}/admin-activate",
+        {"reason": REASON, "expected_email": "a@b.co"},
+    ),
     ("DELETE", f"/api/v1/auth/users/{ID}", None),
 ]
 
@@ -739,6 +746,7 @@ def test_every_route_with_a_step_up_dependency_is_in_the_enforced_list() -> None
         "get_step_up_superuser",
         "require_console_step_up",
         "require_holder_step_up",
+        "require_portal_holder_step_up",
     }
     listed = [(m, p) for m, p, _ in ROUTES]
     gated = {
@@ -805,6 +813,8 @@ ADR_SECTION_3_REQUIRED = [
     ("POST", "/api/v1/ticketing/admin/events/{}/organisation"),
     ("PATCH", "/api/v1/auth/users/{}"),
     ("DELETE", "/api/v1/auth/users/{}"),
+    ("POST", "/api/v1/auth/onboarding/{}/activation"),
+    ("POST", "/api/v1/auth/onboarding/{}/admin-activate"),
     ("POST", "/api/v1/auth/access-reviews/{}"),
     ("PUT", "/api/v1/hr/setup/product-access/{}"),
 ]
@@ -822,6 +832,7 @@ def _gated_routes() -> set[tuple[str, str]]:
         "get_step_up_superuser",
         "require_console_step_up",
         "require_holder_step_up",
+        "require_portal_holder_step_up",
     }
     return GATED_IN_SERVICE | {
         (method, _template(path))
@@ -1160,11 +1171,17 @@ async def test_delegated_user_manager_is_never_asked_on_user_writes(
         url, json={"first_name": "Renamed"}, headers=manager.headers
     )
     assert renamed.status_code == 200, renamed.text
+    # user.accounts.deactivate is copied to every user.manage holder (#3424): the
+    # department manager may deactivate within scope, and is not asked for a step-up.
     deactivated = await async_client.patch(
         url, json={"is_active": False}, headers=manager.headers
     )
-    assert deactivated.status_code == 403
-    assert not _needs_step_up(deactivated), deactivated.text
+    assert deactivated.status_code == 200, deactivated.text
+    reactivated = await async_client.patch(
+        url, json={"is_active": True}, headers=manager.headers
+    )
+    assert reactivated.status_code == 403
+    assert not _needs_step_up(reactivated), reactivated.text
     deleted = await async_client.delete(url, headers=manager.headers)
     assert deleted.status_code == 403
     assert not _needs_step_up(deleted), deleted.text
@@ -1286,8 +1303,6 @@ async def test_pairing_revoke_stays_open_without_step_up(
 UNGATED_SUPERUSER_WRITES = {
     ("POST", "/api/v1/organisations"),
     ("POST", "/api/v1/admin/moderation/organisers/{}/reject"),
-    ("POST", "/api/v1/auth/onboarding/{}/admin-activate"),
-    ("POST", "/api/v1/auth/onboarding/{}/resend-verification"),
     ("POST", "/api/v1/auth/password/recovery/preview"),
     ("POST", "/api/v1/ticketing/admin/events/{}/close"),
     ("POST", "/api/v1/ticketing/admin/events/{}/tickets/import"),

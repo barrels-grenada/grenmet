@@ -24,10 +24,10 @@ from src.auth import (
     placeholders,
     service,
     sign_in_setup,
-    superuser_mfa,
     totp,
     usernames,
 )
+from src.auth.access import load_effective_roles
 from src.auth.config import auth_settings
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
@@ -42,6 +42,7 @@ from src.auth.onboarding_schemas import (
     OnboardingStatus,
     VerificationResend,
 )
+from src.auth.policy import has_permission, require_permission
 from src.auth.utils import get_password_hash_async
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
@@ -50,9 +51,19 @@ PURPOSE = "staff_activation"
 LIFETIME_MINUTES = 30
 
 
-def require_administrator(actor: User) -> None:
-    if not actor.is_superuser:
-        raise AppException("Only a superuser can approve account activation", 403)
+#: One global key per onboarding action (#3424). A superuser holds every one; no default
+#: role does. The routes check the key (and MFA or step-up) first; the service checks
+#: again so no other caller can skip it.
+KEY_CREATE = "user.onboarding_accounts.create"
+KEY_READ = "user.onboarding.read"
+KEY_ISSUE = "user.activation.issue"
+KEY_REVOKE = "user.activation.revoke"
+KEY_VOUCH = "user.activation.vouch"
+KEY_RESEND = "user.verification.resend"
+
+
+def require_key(actor: User, key: str) -> None:
+    require_permission(current_user=actor, permission_key=key)
 
 
 async def target_user(session: AsyncSession, user_id: uuid.UUID) -> User:
@@ -91,7 +102,7 @@ async def record(
 async def create_account(
     session: AsyncSession, actor: User, body: ActivationAccountCreate
 ) -> User:
-    require_administrator(actor)
+    require_key(actor, KEY_CREATE)
     placeholders.require_usable_identity(email=body.email, username=body.username)
     username = await usernames.require_creatable(session, body.username)
     if await session.scalar(
@@ -121,10 +132,28 @@ async def create_account(
     return user
 
 
+async def _issuer_may_still_issue(
+    session: AsyncSession, issuer: User, target: User
+) -> bool:
+    """The issuer still holds the issue key (a superuser always does) and, unless a
+    superuser, the account is still within their ceiling. Checked when the link is used."""
+    if not issuer.is_active:
+        return False
+    if not issuer.is_superuser:
+        await load_effective_roles(session, issuer)
+    if not has_permission(current_user=issuer, permission_key=KEY_ISSUE):
+        return False
+    try:
+        await sign_in_setup.require_within_ceiling(session, issuer, target)
+    except AppException:
+        return False
+    return True
+
+
 async def issue_activation(
     session: AsyncSession, actor: User, user_id: uuid.UUID, confirmed: bool
 ) -> ActivationLink:
-    require_administrator(actor)
+    require_key(actor, KEY_ISSUE)
     if not confirmed:
         raise AppException("Confirm the person's identity before issuing a link", 400)
     user = await target_user(session, user_id)
@@ -133,6 +162,9 @@ async def issue_activation(
             "Use account recovery for established accounts; inactive and superuser accounts cannot be activated here",
             409,
         )
+    # A holder who is not a superuser never reaches an owner or an account above their own
+    # access: the link would let them set that account's password.
+    await sign_in_setup.require_within_ceiling(session, actor, user)
     await session.execute(
         delete(AuthChallenge).where(
             AuthChallenge.user_id == user.id, AuthChallenge.purpose == PURPOSE
@@ -165,7 +197,7 @@ async def issue_activation(
 async def revoke_activation(
     session: AsyncSession, actor: User, user_id: uuid.UUID
 ) -> None:
-    require_administrator(actor)
+    require_key(actor, KEY_REVOKE)
     await target_user(session, user_id)
     await session.execute(
         delete(AuthChallenge).where(
@@ -195,8 +227,7 @@ async def admin_activate(
     It never sets ``email_verified_at`` and never clears the strict deposit gate
     (``require_verified_email``). Idempotent: an account that is already verified
     or already administrator-activated is left untouched and not re-audited."""
-    require_administrator(actor)
-    superuser_mfa.require_superuser_mfa(actor)
+    require_key(actor, KEY_VOUCH)
     user = await target_user(session, user_id)
     if not _can_admin_activate(user):
         raise AppException(
@@ -240,7 +271,7 @@ async def admin_activate(
             },
         )
         await session.commit()
-    return await status(session, actor, user_id)
+    return await _status(session, user_id)
 
 
 async def resend_verification(
@@ -251,8 +282,7 @@ async def resend_verification(
     reason: str,
 ) -> VerificationResend:
     """Send the existing-account verification email again and report the outcome."""
-    require_administrator(actor)
-    superuser_mfa.require_superuser_mfa(actor)
+    require_key(actor, KEY_RESEND)
     user = await target_user(session, user_id)
     if not user.is_active:
         raise AppException("Inactive accounts cannot be sent a link", 409)
@@ -317,8 +347,7 @@ async def confirm_activation(session: AsyncSession, body: ActivationConfirm) -> 
     if (
         not can_activate(user)
         or not issuer
-        or not issuer.is_active
-        or not issuer.is_superuser
+        or not await _issuer_may_still_issue(session, issuer, user)
         or user.email != challenge.data.get("email")
         or modern_service.digest(user.hashed_password)
         != challenge.data.get("credential")
@@ -348,7 +377,11 @@ async def confirm_activation(session: AsyncSession, body: ActivationConfirm) -> 
 async def status(
     session: AsyncSession, actor: User, user_id: uuid.UUID
 ) -> OnboardingStatus:
-    require_administrator(actor)
+    require_key(actor, KEY_READ)
+    return await _status(session, user_id)
+
+
+async def _status(session: AsyncSession, user_id: uuid.UUID) -> OnboardingStatus:
     user = await target_user(session, user_id)
     common: list[AccessBlocker] = []
     if not user.is_active:

@@ -180,11 +180,12 @@ async def _privilege_ceiling(session: AsyncSession, actor: User, target: User) -
         raise AppException(_SUPERUSER_ONLY, 403)
 
 
-async def _check_eligible(session: AsyncSession, actor: User, target: User) -> None:
-    """Gates for issuing or confirming a link. Raises AppException on refusal."""
+async def require_within_ceiling(
+    session: AsyncSession, actor: User, target: User
+) -> None:
+    """Refuse a manager (not a superuser) who would reach an organisation owner or an
+    account above their own access. Shared with the activation link (#3424)."""
     from src.organisations.models import Membership, MembershipRole, MembershipStatus
-    from src.staff.models import EmploymentRecord, live_employment_clause
-    from src.utils.timezones import local_today
 
     if not actor.is_superuser:
         owner = await session.scalar(
@@ -199,6 +200,14 @@ async def _check_eligible(session: AsyncSession, actor: User, target: User) -> N
                 "Organisation owners can only be set up by a superuser", 403
             )
     await _privilege_ceiling(session, actor, target)
+
+
+async def _check_eligible(session: AsyncSession, actor: User, target: User) -> None:
+    """Gates for issuing or confirming a link. Raises AppException on refusal."""
+    from src.staff.models import EmploymentRecord, live_employment_clause
+    from src.utils.timezones import local_today
+
+    await require_within_ceiling(session, actor, target)
     if not target.is_active:
         raise AppException(
             "Account is inactive. Reactivate it before setting up sign-in.", 409

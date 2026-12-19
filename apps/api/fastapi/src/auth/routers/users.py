@@ -889,13 +889,24 @@ async def read_user_by_id(
 _GMS_PORTAL_USER_FIELDS = frozenset(
     {"is_active", "cms_access", "title", "first_name", "middle_name", "last_name"}
 )
+_NAME_FIELDS = frozenset({"title", "first_name", "middle_name", "last_name"})
+
+
+def _beyond_delegated_fields(user_in: UserUpdate) -> bool:
+    """True when the edit goes past what a delegated manager may do: names and titles,
+    deactivating (``user.accounts.deactivate``) and CMS access (``cms.access.assign``).
+    Reactivation, email, password, username and ``is_superuser`` stay superuser-only."""
+    extra = user_in.model_fields_set - _NAME_FIELDS
+    if "is_active" in extra and user_in.is_active is False:
+        extra = extra - {"is_active"}
+    return bool(extra - {"cms_access"})
 
 
 @router.patch(
     "/{user_id}",
     response_model=UserPublic,
     summary="Update user by ID",
-    description="Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+    description="Update a user within active management scope. Scoped managers may correct names and titles; a holder of `user.accounts.deactivate` may set is_active to false and a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access, both within scope; email, password, username, is_superuser and reactivation are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
     responses={
         status.HTTP_200_OK: {"description": "User updated"},
         status.HTTP_403_FORBIDDEN: {
@@ -940,10 +951,25 @@ async def update_user(
         raise NotFoundError(ERROR_USER_NOT_FOUND)
     await service.require_user_management(session, current_user, db_user)
     if user_in.is_active is False:
-        # user.accounts.deactivate (split from user.manage, #3424); still superuser-only below.
+        # user.accounts.deactivate (split from user.manage, #3424): a delegated holder may
+        # deactivate a person within their scope; a superuser holds every key.
         require_permission(
             current_user=current_user, permission_key="user.accounts.deactivate"
         )
+        await service.require_user_management(
+            session,
+            current_user,
+            db_user,
+            permission_key="user.accounts.deactivate",
+        )
+    if "cms_access" in user_in.model_fields_set:
+        # cms.access.assign (#3424): elevated. A superuser's step-up was asked above; a
+        # holder who is not a superuser needs an MFA session and a fresh step-up here.
+        require_permission(
+            current_user=current_user, permission_key="cms.access.assign"
+        )
+        if not current_user.is_superuser:
+            await step_up.require_step_up_on_portal(session, current_user, token)
     if user_in.is_active is True:
         # Reactivation revives the console roles a deactivation left in place (#3453).
         # Read-only, before any lock or write, so a refusal changes nothing.
@@ -953,12 +979,8 @@ async def update_user(
     if not current_user.is_superuser and (
         db_user.is_superuser
         or current_user.id == db_user.id
-        or bool(
-            user_in.model_fields_set
-            - {"title", "first_name", "middle_name", "last_name"}
-        )
+        or _beyond_delegated_fields(user_in)
         or "is_superuser" in user_in.model_fields_set
-        or "cms_access" in user_in.model_fields_set
     ):
         raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
     if user_in.email:

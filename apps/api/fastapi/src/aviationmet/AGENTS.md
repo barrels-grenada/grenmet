@@ -87,7 +87,8 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   rule does not apply). `GET /aviationmet/org/tafs/next-window` gives the next issue time and validity.
 - Issue records `issued_at` and `lead_time_minutes` (valid start minus issue; negative when late).
   Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
-  and archives the CNL row. No expiry job, no integration events, no IWXXM yet.
+  and archives the CNL row. No expiry job, no integration events.
+- **IWXXM** (`GET /aviationmet/org/tafs/{id}/iwxxm`, key `aviationmet.tafs.read`): the IWXXM 2025-2 document of an issued TAF, AMD or CNL, built on request from `issued_text` with the platform module `src/iwxxm` (`service_taf.iwxxm_record`; never stored, never sent). A draft or checked TAF is 409; an encoder failure is an invalid record, not a 500. The desk's `TAF CNL <icao>` header is mapped to `TAF AMD <icao> ... CNL` for the encoder only (`iwxxm_source_text`). Tests `tests/aviationmet/test_taf_iwxxm.py`.
 
 ## GMS Pro read (slice 2, owner decision 16 Dec)
 

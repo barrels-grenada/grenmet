@@ -15,7 +15,7 @@ import pytest
 
 from scripts import fetch_iwxxm_schemas
 from src.eregister import derive, encodings
-from src.eregister.encoders import iwxxm
+from src.iwxxm import document as iwxxm_document
 
 OBSERVED = datetime(2026, 3, 30, 12, 0, tzinfo=UTC)
 STATION_78958 = derive.PressureSettings(
@@ -57,7 +57,7 @@ def encode(**changes: Any) -> dict[str, Any]:
 
 def test_manifest_pins_every_file_by_sha256_from_the_tag() -> None:
     manifest = json.loads(fetch_iwxxm_schemas.MANIFEST_PATH.read_text(encoding="utf-8"))
-    assert manifest["version"] == iwxxm.IWXXM_VERSION
+    assert manifest["version"] == iwxxm_document.IWXXM_VERSION
     assert manifest["tag"] == "v2025-2"
     assert (
         manifest["raw_base"]
@@ -92,21 +92,21 @@ def test_installed_problems_reports_missing_and_changed_files(
 def test_without_schemas_the_document_is_kept_and_its_validity_is_null(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(iwxxm, "schemas_installed", lambda: False)
+    monkeypatch.setattr(iwxxm_document, "schemas_installed", lambda: False)
     stored = encode()
     assert stored["xml"] is not None
     assert "<iwxxm:METAR" in stored["xml"]
     assert stored["valid"] is None
     assert stored["errors"] == []
-    assert stored["note"] == iwxxm.SCHEMAS_MISSING_NOTE
+    assert stored["note"] == iwxxm_document.SCHEMAS_MISSING_NOTE
     assert "not installed" in stored["note"]
 
 
 def test_without_schemas_a_known_gap_still_makes_the_record_invalid(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(iwxxm, "schemas_installed", lambda: False)
+    monkeypatch.setattr(iwxxm_document, "schemas_installed", lambda: False)
     stored = encode(present_wx="06")
     assert stored["valid"] is False
     assert any("ww 06" in error for error in stored["errors"]), stored["errors"]
-    assert stored["note"] == iwxxm.SCHEMAS_MISSING_NOTE
+    assert stored["note"] == iwxxm_document.SCHEMAS_MISSING_NOTE

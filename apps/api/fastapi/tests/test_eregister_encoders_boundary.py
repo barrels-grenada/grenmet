@@ -11,7 +11,7 @@ from pathlib import Path
 ENCODERS = Path(__file__).resolve().parents[1] / "src" / "eregister" / "encoders"
 BANNED_CORE = {"rules", "public", "models"}
 BANNED_TOP = {"sqlalchemy", "fastapi"}
-MODULES = {"encode", "bufr", "iwxxm", "iwxxm_taf", "iwxxm_schematron"}
+MODULES = {"encode", "bufr", "iwxxm"}
 
 
 def _imports(path: Path) -> set[str]:
@@ -48,12 +48,3 @@ def test_encoders_import_no_rules_public_models_sqlalchemy_or_fastapi() -> None:
             if core in BANNED_CORE or parts[0] in BANNED_TOP:
                 offences.append(f"{path.name}: {name}")
     assert not offences, offences
-
-
-def test_the_xsd_bundle_is_one_path_constant() -> None:
-    from src.eregister.encoders import IWXXM_XSD_ROOT, iwxxm, iwxxm_schematron
-
-    assert ENCODERS.parent / "iwxxm_xsd" == IWXXM_XSD_ROOT
-    assert iwxxm.SCHEMA_DIR == IWXXM_XSD_ROOT / iwxxm.IWXXM_VERSION
-    assert iwxxm_schematron.RULE_DIR.is_relative_to(IWXXM_XSD_ROOT)
-    assert iwxxm_schematron.SKELETON_DIR.is_dir()

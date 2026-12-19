@@ -13,7 +13,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.organisations import grants
@@ -56,6 +56,10 @@ ACCESS_GRACE_MINUTES = 120
 
 def access_ends_at(listing: Listing) -> datetime:
     return listing.ends_at + timedelta(minutes=ACCESS_GRACE_MINUTES)
+
+
+def _access_over(listing: Listing, now: datetime) -> bool:
+    return access_ends_at(listing) <= now
 
 
 async def create_job(
@@ -161,6 +165,9 @@ async def end_job(
 async def redeem_grant(
     db: AsyncSession, *, token: str, user_id: uuid.UUID
 ) -> scan_schemas.ScanJobOpened:
+    """Active accounts may redeem, as the org routes allow (a registration awaiting
+    staff approval does not matter); the door role in the job's organisation is the
+    gate. The route accepts ``account`` and ``ticketing`` sessions only."""
     row = (
         await db.execute(
             select(ScanGrant, ScanJob, Listing)
@@ -175,7 +182,7 @@ async def redeem_grant(
     grant, job, listing = row
     if grant.redeemed_at is not None:
         raise EventsGrantUsed()
-    if grant.expires_at <= now or job.state != "open":
+    if grant.expires_at <= now or job.state != "open" or _access_over(listing, now):
         raise EventsGrantGone()
     refusal = await open_refusal(db, user_id, job.organisation_id)
     if refusal == WRONG_ORGANISATION:
@@ -193,7 +200,7 @@ async def redeem_grant(
             "Your account has no door-scanning role in this organisation",
             code=NO_DOOR_ROLE,
         )
-    consumed = await _consume(db, grant.id, user_id, now)
+    consumed = await _consume(db, grant.id, user_id)
     if not consumed:
         # Lost the race: decide from the row now whether another device took it
         # (used) or it expired or the job ended meanwhile (gone).
@@ -234,10 +241,24 @@ async def redeem_grant(
 
 
 async def _consume(
-    db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+    db: AsyncSession,
+    grant_id: uuid.UUID,
+    user_id: uuid.UUID,
 ) -> bool:
     """One conditional UPDATE: only one caller can win a link, and only while the
-    job is open (the end-vs-redeem race, #4036 review)."""
+    job is open and the event's access window (``access_ends_at``) has not closed
+    (the end-vs-redeem race, #4036 review). Time is the database clock read at the
+    UPDATE (``clock_timestamp``, not the transaction's start), so a window that
+    closes while the request runs still refuses the link."""
+    now = func.timezone("utc", func.clock_timestamp())
+    still_open = (
+        select(ScanJob.id)
+        .join(Listing, Listing.id == ScanJob.listing_id)
+        .where(
+            ScanJob.state == "open",
+            Listing.ends_at + timedelta(minutes=ACCESS_GRACE_MINUTES) > now,
+        )
+    )
     won = await db.scalar(
         update(ScanGrant)
         .where(
@@ -245,7 +266,7 @@ async def _consume(
             ScanGrant.redeemed_at.is_(None),
             ScanGrant.expires_at > now,
             # An end that commits between the read and this UPDATE still wins.
-            ScanGrant.job_id.in_(select(ScanJob.id).where(ScanJob.state == "open")),
+            ScanGrant.job_id.in_(still_open),
         )
         .values(redeemed_at=now, redeemed_by=user_id)
         .returning(ScanGrant.id)

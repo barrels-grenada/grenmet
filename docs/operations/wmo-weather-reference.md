@@ -57,7 +57,7 @@ The following user-supplied projects were inspected on 2026-09-10:
   An overall `ok` must not be treated as full conformance when required validation
   stages are skipped. This is a concrete integration concern to test.
 
-Our own IWXXM encoder for METAR and SPECI now exists (`src/eregister/encoders/iwxxm.py`, see
+Our own IWXXM encoder for METAR and SPECI now exists (`src/eregister/encoders/iwxxm.py` on `src/iwxxm`, see
 [eRegister WMO conformance](eregister-wmo-conformance.md)); TAF has none. Any further
 conversion feature should run locally behind GAA authentication, pin the
 converter and schema versions, retain the original TAC and each validation-stage

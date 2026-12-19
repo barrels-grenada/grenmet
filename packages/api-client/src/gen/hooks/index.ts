@@ -854,6 +854,12 @@ export {
   aviationmetGetTafQueryOptions,
   useAviationmetGetTaf,
 } from "./useAviationmetGetTaf.js";
+export type { AviationmetGetTafIwxxmQueryKey } from "./useAviationmetGetTafIwxxm.js";
+export {
+  aviationmetGetTafIwxxmQueryKey,
+  aviationmetGetTafIwxxmQueryOptions,
+  useAviationmetGetTafIwxxm,
+} from "./useAviationmetGetTafIwxxm.js";
 export type { AviationmetGetWarningQueryKey } from "./useAviationmetGetWarning.js";
 export {
   aviationmetGetWarningQueryKey,

@@ -17,8 +17,10 @@ from typing import Any
 import pytest
 from defusedxml import ElementTree as safe_et
 
-from src.eregister import aerodromes, derive, encodings
-from src.eregister.encoders import iwxxm, iwxxm_schematron
+from src.eregister import derive, encodings
+from src.eregister.encoders import iwxxm
+from src.iwxxm import aerodromes, schematron_check
+from src.iwxxm import document as iwxxm_document
 from tests.iwxxm_support import require_schemas
 
 # Every test here validates against the WMO XSD, so they all need the fetched schemas.
@@ -40,7 +42,7 @@ STATION_78958 = derive.PressureSettings(
 )
 XLINK = "http://www.w3.org/1999/xlink"
 NS = {
-    "iwxxm": iwxxm.IWXXM_NAMESPACE,
+    "iwxxm": iwxxm_document.IWXXM_NAMESPACE,
     "gml": "http://www.opengis.net/gml/3.2",
     "aixm": "http://www.aixm.aero/schema/5.1.1",
     "xlink": XLINK,
@@ -123,16 +125,16 @@ def assert_valid(stored: dict[str, Any]) -> None:
     assert stored["valid"] is True, stored["errors"]
     assert stored["errors"] == []
     assert stored["schematron"] == "passed"
-    assert iwxxm.schema_errors(stored["xml"]) == []
+    assert iwxxm_document.schema_errors(stored["xml"]) == []
 
 
 # --- pinned version and reference data --------------------------------------
 
 
 def test_version_is_pinned_and_the_vendored_entry_point_exists() -> None:
-    assert iwxxm.IWXXM_VERSION == "2025-2"
-    assert iwxxm.IWXXM_NAMESPACE == "http://icao.int/iwxxm/2025-2"
-    assert iwxxm.SCHEMA_ENTRY.is_file()
+    assert iwxxm_document.IWXXM_VERSION == "2025-2"
+    assert iwxxm_document.IWXXM_NAMESPACE == "http://icao.int/iwxxm/2025-2"
+    assert iwxxm_document.SCHEMA_ENTRY.is_file()
 
 
 def test_aerodrome_reference_for_the_two_grenada_aerodromes() -> None:
@@ -160,7 +162,7 @@ def test_calm_clear_hour_golden_values() -> None:
     stored = record()
     assert_valid(stored)
     root = parse(stored)
-    assert root.tag == f"{{{iwxxm.IWXXM_NAMESPACE}}}METAR"
+    assert root.tag == f"{{{iwxxm_document.IWXXM_NAMESPACE}}}METAR"
     assert root.get("reportStatus") == "NORMAL"
     assert root.get("permissibleUsage") == "OPERATIONAL"
     assert root.get("automatedStation") == "false"
@@ -299,7 +301,7 @@ def test_correction_of_an_earlier_observation_is_a_cor() -> None:
 def test_speci_uses_the_speci_root_element() -> None:
     stored = record(kind="SPECI")
     assert_valid(stored)
-    assert parse(stored).tag == f"{{{iwxxm.IWXXM_NAMESPACE}}}SPECI"
+    assert parse(stored).tag == f"{{{iwxxm_document.IWXXM_NAMESPACE}}}SPECI"
 
 
 # --- gaps stay visible and the XML stays schema-valid ------------------------------
@@ -311,7 +313,7 @@ def test_unmapped_present_weather_is_an_error_not_a_dropped_group() -> None:
     assert any("ww 06" in error for error in stored["errors"]), stored["errors"]
     assert stored["xml"] is not None
     assert find(parse(stored), ".//iwxxm:presentWeather") is None
-    assert iwxxm.schema_errors(stored["xml"]) == []
+    assert iwxxm_document.schema_errors(stored["xml"]) == []
 
 
 def test_missing_wind_is_reported_with_a_nil_reason() -> None:
@@ -324,7 +326,7 @@ def test_missing_wind_is_reported_with_a_nil_reason() -> None:
     )
     assert surface is not None
     assert surface.get("nilReason") == NIL_MISSING
-    assert iwxxm.schema_errors(stored["xml"]) == []
+    assert iwxxm_document.schema_errors(stored["xml"]) == []
 
 
 def test_unknown_aerodrome_gives_no_xml_and_says_why() -> None:
@@ -338,8 +340,8 @@ def test_unknown_aerodrome_gives_no_xml_and_says_why() -> None:
 
 
 def test_schema_validation_rejects_a_document_that_is_not_iwxxm() -> None:
-    errors = iwxxm.schema_errors(
-        f'<iwxxm:METAR xmlns:iwxxm="{iwxxm.IWXXM_NAMESPACE}"/>'
+    errors = iwxxm_document.schema_errors(
+        f'<iwxxm:METAR xmlns:iwxxm="{iwxxm_document.IWXXM_NAMESPACE}"/>'
     )
     assert errors, "a METAR with no issue time, aerodrome or observation must fail"
 
@@ -363,7 +365,9 @@ def _golden_xml() -> Iterator[str]:
 
 
 def _codelist_members(filename: str) -> set[str]:
-    text = (iwxxm.SCHEMA_DIR / "IWXXM" / "rule" / filename).read_text(encoding="utf-8")
+    text = (iwxxm_document.SCHEMA_DIR / "IWXXM" / "rule" / filename).read_text(
+        encoding="utf-8"
+    )
     return set(re.findall(r'rdf:about="([^"]+)"', text))
 
 
@@ -405,7 +409,7 @@ def test_every_mapped_present_weather_token_is_in_the_wmo_codelist() -> None:
     )
     missing = sorted(
         token
-        for token in set(iwxxm.PRESENT_WEATHER.values())
+        for token in set(iwxxm_document.PRESENT_WEATHER.values())
         if f"http://codes.wmo.int/306/4678/{token}" not in members
     )
     assert missing == [], missing
@@ -417,7 +421,7 @@ def test_every_mapped_present_weather_token_is_in_the_wmo_codelist() -> None:
 def test_schematron_passes_the_encoders_known_good_document() -> None:
     stored = record()
     assert stored["schematron"] == "passed"
-    assert iwxxm_schematron.schematron_errors(stored["xml"]) == []
+    assert schematron_check.schematron_errors(stored["xml"]) == []
 
 
 def test_schematron_rejects_a_known_bad_document_and_blocks_validity() -> None:
@@ -425,8 +429,10 @@ def test_schematron_rejects_a_known_bad_document_and_blocks_validity() -> None:
     good = record()["xml"]
     bad = good.replace('reportStatus="NORMAL"', 'reportStatus="AMENDMENT"')
     assert bad != good
-    assert iwxxm.schema_errors(bad) == []
-    stored = iwxxm.stored_record(iwxxm.Encoded(xml=bad.split("?>\n")[-1], gaps=()))
+    assert iwxxm_document.schema_errors(bad) == []
+    stored = iwxxm_document.stored_record(
+        iwxxm_document.Encoded(xml=bad.split("?>\n")[-1], gaps=())
+    )
     assert stored["schematron"] == "failed"
     assert stored["valid"] is False
     assert any("AMENDMENT" in error for error in stored["errors"])
@@ -441,15 +447,16 @@ def test_schematron_checks_codelist_membership() -> None:
         good,
     )
     assert bad != good
-    assert iwxxm.schema_errors(bad) == []
-    errors = iwxxm_schematron.schematron_errors(bad)
+    assert iwxxm_document.schema_errors(bad) == []
+    errors = schematron_check.schematron_errors(bad)
     assert errors, "a present-weather code outside the WMO code list must fail"
 
 
 def test_an_xsd_failure_leaves_schematron_not_run() -> None:
-    stored = iwxxm.stored_record(
-        iwxxm.Encoded(
-            xml=f'<iwxxm:METAR xmlns:iwxxm="{iwxxm.IWXXM_NAMESPACE}"/>', gaps=()
+    stored = iwxxm_document.stored_record(
+        iwxxm_document.Encoded(
+            xml=f'<iwxxm:METAR xmlns:iwxxm="{iwxxm_document.IWXXM_NAMESPACE}"/>',
+            gaps=(),
         )
     )
     assert stored["valid"] is False
@@ -462,7 +469,7 @@ def test_an_engine_failure_is_an_error_not_a_pass(
     def boom(_xml: str) -> list[str]:
         raise RuntimeError("engine down")
 
-    monkeypatch.setattr(iwxxm_schematron, "schematron_errors", boom)
+    monkeypatch.setattr(schematron_check, "schematron_errors", boom)
     stored = record()
     assert stored["valid"] is False
     assert stored["schematron"] == "not_run"
@@ -472,7 +479,7 @@ def test_an_engine_failure_is_an_error_not_a_pass(
 def test_missing_rules_file_with_xsd_present_is_failed_not_valid(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(iwxxm_schematron, "RULES", iwxxm_schematron.HERE / "no.sch")
+    monkeypatch.setattr(schematron_check, "RULES", schematron_check.HERE / "no.sch")
     stored = record()
     assert stored["schematron"] == "failed"
     assert stored["valid"] is False
@@ -489,25 +496,25 @@ def test_a_compile_failure_is_remembered_then_retried_after_the_ttl(
         raise RuntimeError("bad stylesheet")
 
     clock = [1000.0]
-    monkeypatch.setattr(iwxxm_schematron, "_compile", broken)
-    monkeypatch.setattr(iwxxm_schematron, "_validator", None)
-    monkeypatch.setattr(iwxxm_schematron, "_compile_failure", None)
+    monkeypatch.setattr(schematron_check, "_compile", broken)
+    monkeypatch.setattr(schematron_check, "_validator", None)
+    monkeypatch.setattr(schematron_check, "_compile_failure", None)
     monkeypatch.setattr(
-        iwxxm_schematron, "time", SimpleNamespace(monotonic=lambda: clock[0])
+        schematron_check, "time", SimpleNamespace(monotonic=lambda: clock[0])
     )
     for _ in range(3):
         with pytest.raises(RuntimeError):
-            iwxxm_schematron.schematron_errors("<a/>")
+            schematron_check.schematron_errors("<a/>")
     assert len(calls) == 1, "the failure must be remembered, not recompiled"
-    clock[0] += iwxxm_schematron.COMPILE_FAILURE_TTL_SECONDS + 1
+    clock[0] += schematron_check.COMPILE_FAILURE_TTL_SECONDS + 1
     with pytest.raises(RuntimeError):
-        iwxxm_schematron.schematron_errors("<a/>")
+        schematron_check.schematron_errors("<a/>")
     assert len(calls) == 2
 
 
 def test_all_saxon_work_runs_on_one_thread() -> None:
     names: set[str] = set()
-    original = iwxxm_schematron._run
+    original = schematron_check._run
 
     def spy(xml_text: str) -> str | None:
         names.add(threading.current_thread().name)
@@ -515,8 +522,8 @@ def test_all_saxon_work_runs_on_one_thread() -> None:
 
     xml = record()["xml"]
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(iwxxm_schematron, "_run", spy)
+        patch.setattr(schematron_check, "_run", spy)
         with ThreadPoolExecutor(max_workers=4) as callers:
-            results = list(callers.map(iwxxm_schematron.schematron_errors, [xml] * 6))
+            results = list(callers.map(schematron_check.schematron_errors, [xml] * 6))
     assert results == [[]] * 6
     assert len(names) == 1

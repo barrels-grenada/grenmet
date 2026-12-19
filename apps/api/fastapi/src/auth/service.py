@@ -574,7 +574,10 @@ async def update_user_me(
     )
     session.add(current_user)
     await session.commit()
+    from src.auth.access import load_effective_roles
+
     await session.refresh(current_user)
+    await load_effective_roles(session, current_user)
     return current_user
 
 

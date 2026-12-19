@@ -823,6 +823,7 @@ async def update_profile_for_current_user(
 
     await session.commit()
     await session.refresh(current_user)
+    await auth_access.load_effective_roles(session, current_user)
     return await read_profile_for_user(session=session, current_user=current_user)
 
 
@@ -1152,4 +1153,5 @@ async def update_employment_for_user(
 
     await session.commit()
     await session.refresh(target_user)
+    await auth_access.load_effective_roles(session, target_user)
     return await read_profile_for_user(session=session, current_user=target_user)

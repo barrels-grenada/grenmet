@@ -19,9 +19,15 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from typing import Any
+
+from sqlalchemy.orm import Mapper, mapperlib
 
 from src import database  # noqa: F401  (imports every model module)
+from src.janitorial.models import JanitorialModel
 from src.orm import Base
+from src.transport.models import TransportModel
+from src.wxproducts.models import WeatherModel
 
 ALLOWLIST = (
     Path(__file__).resolve().parent / "snapshots" / "relationship_lazy_allowlist.json"
@@ -31,11 +37,27 @@ SAFE_STRATEGIES = frozenset(
 )
 
 
+def _mappers() -> list[Mapper[Any]]:
+    """Mappers of every declarative base the app defines, not only ``Base``."""
+    registries = set(mapperlib._all_registries())
+    registries |= {
+        base.registry for base in (Base, JanitorialModel, TransportModel, WeatherModel)
+    }
+    for registry in registries:
+        registry.configure()
+    return [mapper for registry in registries for mapper in registry.mappers]
+
+
+def test_the_walk_covers_every_declarative_base() -> None:
+    covered = {mapper.registry for mapper in _mappers()}
+    for base in (Base, JanitorialModel, TransportModel, WeatherModel):
+        assert base.registry in covered
+
+
 def _offenders() -> set[str]:
-    Base.registry.configure()
     return {
         f"{mapper.class_.__module__}.{mapper.class_.__name__}.{rel.key}"
-        for mapper in Base.registry.mappers
+        for mapper in _mappers()
         for rel in mapper.relationships
         if rel.lazy not in SAFE_STRATEGIES
     }

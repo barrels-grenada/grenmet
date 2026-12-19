@@ -1720,6 +1720,8 @@ export { suggestionPublicPropertiesStatusEnum } from "./SuggestionPublicProperti
 export type { SuggestionUpdate } from "./SuggestionUpdate.js";
 export type { SuggestionUpdatePropertiesStatusEnum } from "./SuggestionUpdatePropertiesStatusEnum.js";
 export { suggestionUpdatePropertiesStatusEnum } from "./SuggestionUpdatePropertiesStatusEnum.js";
+export type { SummaryStatus } from "./SummaryStatus.js";
+export { summaryStatus } from "./SummaryStatus.js";
 export type { SuperuserActionReason } from "./SuperuserActionReason.js";
 export type { SuperuserInvitationAccept } from "./SuperuserInvitationAccept.js";
 export type { SuperuserInvitationCodeVerify } from "./SuperuserInvitationCodeVerify.js";

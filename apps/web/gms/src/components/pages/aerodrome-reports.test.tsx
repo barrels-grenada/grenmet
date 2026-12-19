@@ -39,6 +39,7 @@ const weather = (
   aerodrome: "TGPY",
   metar,
   taf,
+  summary_status: "ready",
   summary,
   ...changes,
 });

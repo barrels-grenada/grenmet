@@ -10,7 +10,7 @@ import json
 import logging
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Protocol, cast
 
 from redis.asyncio import Redis
 
@@ -34,6 +34,12 @@ LOCK_TTL_SECONDS = 75
 DAY_KEY_TTL_SECONDS = 2 * 24 * 3600
 
 _client: Redis | None = None
+
+
+class _Transaction(Protocol):
+    """``Pipeline.multi`` as typed here: redis-py leaves it unannotated."""
+
+    def multi(self) -> None: ...
 
 
 class StoreUnavailableError(Exception):
@@ -142,7 +148,7 @@ async def release_lock(digest: str, token: str) -> None:
         async with client.pipeline(transaction=True) as pipe:
             await pipe.watch(key)
             if await pipe.get(key) == token:
-                pipe.multi()
+                cast(_Transaction, pipe).multi()
                 pipe.delete(key)
                 await pipe.execute()
     except Exception:

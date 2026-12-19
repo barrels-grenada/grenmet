@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { aerodromeReportPublicSchema } from "./aerodromeReportPublicSchema.js";
 import { plainSummarySchema } from "./plainSummarySchema.js";
+import { summaryStatusSchema } from "./summaryStatusSchema.js";
 
 /**
  * AerodromeWeatherPublic
@@ -24,6 +25,11 @@ export const aerodromeWeatherPublicSchema = z.object({
    * The current issued TAF or AMD; null when none is current.
    */
   taf: z.union([aerodromeReportPublicSchema, z.null().nullable()]),
+  /**
+   * SummaryStatus
+   * `ready` with a summary; `pending` while it is being written (reports are returned at once, never held back); `off` when the feature is off or a report is missing or expired; `unavailable` when no summary could be made for these reports.
+   */
+  summary_status: summaryStatusSchema,
   /**
    * Plain-language summary written by AI from the two reports above. Null when the feature is off, a report is missing or expired, the daily limit is reached, or the model's answer failed a check. Never for flight planning.
    */

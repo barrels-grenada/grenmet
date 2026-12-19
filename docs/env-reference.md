@@ -36,7 +36,6 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `ADMIN_APP_URL` | web: account, auth | no | no | unset |
 | `ADMIN_SESSION_COOKIE_NAME` | web: gaa-admin | no | no | `"admin_session"` |
 | `ALLOW_PUBLIC_SIGNUP` | api: auth | no | no | `true` |
-| `ANTHROPIC_API_KEY` | api: aviationmet | yes | no | hidden (secret) |
 | `API_BASE_URL` | api: settings | no | no | unset |
 | `API_V1_STR` | api: auth, settings | no | no | `"/api/v1"` |
 | `APP_OPEN_BATCH_SIZE` | api: subscriptions | no | no | `25` |
@@ -53,6 +52,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `AUTH_TURNSTILE_FLAGGED_NETWORKS` | api: turnstile | no | no | `""` |
 | `AUTH_TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
 | `AUTH_VISITOR_PROXY_HOPS` | web: auth | no | no | `1` |
+| `AVIATIONMET_ANTHROPIC_API_KEY` | api: aviationmet | yes | no | hidden (secret) |
 | `AVIATIONMET_ISSUER_ORGANISATION_ID` | api: aviationmet | no | no | `"gaa"` |
 | `AVIATIONMET_SUMMARY_DAILY_CALL_CAP` | api: aviationmet | no | no | `200` |
 | `AWC_BASE_URL` | api: eregister | no | no | `"https://aviationweather.gov/api/data"` |

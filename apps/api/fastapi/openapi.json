@@ -110837,6 +110837,10 @@
             ],
             "description": "The current issued TAF or AMD; null when none is current."
           },
+          "summary_status": {
+            "$ref": "#/components/schemas/SummaryStatus",
+            "description": "`ready` with a summary; `pending` while it is being written (reports are returned at once, never held back); `off` when the feature is off or a report is missing or expired; `unavailable` when no summary could be made for these reports."
+          },
           "summary": {
             "anyOf": [
               {
@@ -110854,6 +110858,7 @@
           "aerodrome",
           "metar",
           "taf",
+          "summary_status",
           "summary"
         ],
         "title": "AerodromeWeatherPublic"
@@ -171922,6 +171927,17 @@
           "status"
         ],
         "title": "SuggestionUpdate"
+      },
+      "SummaryStatus": {
+        "type": "string",
+        "enum": [
+          "off",
+          "pending",
+          "ready",
+          "unavailable"
+        ],
+        "title": "SummaryStatus",
+        "description": "Why ``summary`` is or is not there."
       },
       "SuperuserActionReason": {
         "properties": {

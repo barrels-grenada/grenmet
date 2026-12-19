@@ -2392,6 +2392,14 @@
       "audit_reads": false,
       "description": "Read platform logs in the admin console"
     },
+    "rewards.achievements.manage": {
+      "binding": "organisation",
+      "entitlement": "rewards",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Organisation admin: create achievement definitions"
+    },
     "rewards.achievements.read": {
       "binding": "organisation",
       "entitlement": "rewards",
@@ -2399,6 +2407,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "List the organisation's achievement definitions"
+    },
+    "rewards.challenges.manage": {
+      "binding": "organisation",
+      "entitlement": "rewards",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Organisation admin: create, pause and resume community challenges"
     },
     "rewards.challenges.read": {
       "binding": "organisation",
@@ -2432,6 +2448,14 @@
       "audit_reads": false,
       "description": "Manage Barrels rewards: view all programmes, audited stamp adjustments, review flags"
     },
+    "rewards.programs.manage": {
+      "binding": "organisation",
+      "entitlement": "rewards",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Organisation admin: create, change, pause and resume stamp card programmes"
+    },
     "rewards.read": {
       "binding": "organisation",
       "entitlement": "rewards",
@@ -2448,6 +2472,14 @@
       "audit_reads": false,
       "description": "List the organisation's rewards redemptions"
     },
+    "rewards.trails.manage": {
+      "binding": "organisation",
+      "entitlement": "rewards",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Organisation admin: create and change the organisation's trails and stops"
+    },
     "rewards.trails.read": {
       "binding": "organisation",
       "entitlement": "rewards",
@@ -2455,6 +2487,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "List the organisation's trails and their stops"
+    },
+    "rewards.venues.manage": {
+      "binding": "organisation",
+      "entitlement": "rewards",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Organisation admin: create check-in venues and read their check-in codes"
     },
     "rewards.venues.read": {
       "binding": "organisation",

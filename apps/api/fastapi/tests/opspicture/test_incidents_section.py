@@ -13,14 +13,17 @@ from datetime import datetime, timedelta
 
 import httpx
 import pytest
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.incidents.events import IncidentEvent  # proposed
 from src.incidents.register import PUBLISHER  # proposed
 from src.integration_events import IntegrationEvent
 from src.opspicture import handlers
+from src.opspicture.models import PictureItem
 from src.opspicture.register import DOMAIN
 from src.utils.datetime import utc_now
+from tests.aviationmet.test_warning_routes import _grant
 from tests.opspicture.test_picture import URL, _items, _org
 from tests.organisations.support import headers_for
 
@@ -54,6 +57,13 @@ def _event(
     )
 
 
+async def _org_with_incidents_reader(db: AsyncSession):
+    """An organisation whose ops picture reader also holds the incidents read key."""
+    org, owner, reader, plain = await _org(db, "opspicture", "incidents")
+    await _grant(db, org, reader, "incidents-responder")
+    return org, owner, reader, plain
+
+
 async def _incidents(client: httpx.AsyncClient, user, org: str) -> dict:
     response = await client.get(URL, headers=headers_for(user, org))
     assert response.status_code == 200, response.text
@@ -72,7 +82,7 @@ def test_the_manifest_consumes_the_three_incident_events() -> None:
 async def test_an_opened_incident_is_in_the_section_and_a_closed_one_leaves(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    org, _, reader, _ = await _org(db_async, "opspicture", "incidents")
+    org, _, reader, _ = await _org_with_incidents_reader(db_async)
     opened = _event(OPENED, org, "inc-1")
     for _ in range(2):  # a repeat changes nothing
         await handlers.on_incident(db_async, opened)
@@ -105,7 +115,7 @@ async def test_a_close_that_arrives_before_its_open_keeps_the_incident_closed(
 async def test_another_organisations_incident_never_appears(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    mine, _, reader, _ = await _org(db_async, "opspicture", "incidents")
+    mine, _, reader, _ = await _org_with_incidents_reader(db_async)
     theirs, *_ = await _org(db_async, "opspicture", "incidents")
     await handlers.on_incident(db_async, _event(OPENED, theirs, "inc-other"))
     await db_async.commit()
@@ -135,7 +145,7 @@ async def test_an_unknown_incident_event_is_ignored(db_async: AsyncSession) -> N
 async def test_a_reopened_incident_returns_and_a_later_close_ends_it_again(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    org, _, reader, _ = await _org(db_async, "opspicture", "incidents")
+    org, _, reader, _ = await _org_with_incidents_reader(db_async)
     t0 = utc_now()
     steps = [
         (OPENED, 0, False),
@@ -183,7 +193,7 @@ CHECKLIST = "incidents.checklist_updated"
 async def test_the_item_carries_location_and_checklist_progress(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    org, _, reader, _ = await _org(db_async, "opspicture", "incidents")
+    org, _, reader, _ = await _org_with_incidents_reader(db_async)
     t0 = utc_now()
     await handlers.on_incident(
         db_async,
@@ -198,6 +208,7 @@ async def test_the_item_carries_location_and_checklist_progress(
             org,
             "inc-d",
             t0 + timedelta(minutes=2),
+            location="Gate 3",
             checks_done=2,
             checks_total=4,
         ),
@@ -212,10 +223,81 @@ async def test_the_item_carries_location_and_checklist_progress(
     )
 
 
-async def test_an_older_checklist_event_never_overwrites_a_newer_one(
+async def test_a_reader_without_the_incidents_key_gets_no_incident_section(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     org, _, reader, _ = await _org(db_async, "opspicture", "incidents")
+    await handlers.on_incident(
+        db_async, _event(OPENED, org, "inc-k", location="Gate 3")
+    )
+    await db_async.commit()
+    section = await _incidents(async_client, reader, org)
+    assert section == {"key": "incidents", "enabled": False, "items": []}
+    await _grant(db_async, org, reader, "incidents-responder")
+    [item] = (await _incidents(async_client, reader, org))["items"]
+    assert item["location"] == "Gate 3"
+
+
+async def test_editing_the_location_reaches_the_picture(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    org, _, reader, _ = await _org_with_incidents_reader(db_async)
+    t0 = utc_now()
+    await handlers.on_incident(
+        db_async, _event(OPENED, org, "inc-l", t0, location="Gate 3", checks_total=2)
+    )
+    await handlers.on_checklist(
+        db_async,
+        _event(
+            CHECKLIST,
+            org,
+            "inc-l",
+            t0 + timedelta(minutes=1),
+            checks_done=1,
+            checks_total=2,
+        ),
+    )
+    await handlers.on_checklist(
+        db_async,
+        _event(
+            CHECKLIST,
+            org,
+            "inc-l",
+            t0 + timedelta(minutes=2),
+            location="Apron",
+            checks_done=1,
+            checks_total=2,
+        ),
+    )
+    await db_async.commit()
+    [item] = (await _incidents(async_client, reader, org))["items"]
+    assert item["location"] == "Apron"
+
+
+async def test_a_checklist_event_updates_an_item_with_no_details_yet(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    org, _, reader, _ = await _org_with_incidents_reader(db_async)
+    t0 = utc_now()
+    await handlers.on_incident(db_async, _event(OPENED, org, "inc-n", t0))
+    await db_async.execute(
+        update(PictureItem)
+        .where(PictureItem.source_id == "inc-n")
+        .values(details_at=None, checks_done=None, checks_total=None)
+    )
+    await handlers.on_checklist(
+        db_async,
+        _event(CHECKLIST, org, "inc-n", t0, checks_done=1, checks_total=3),
+    )
+    await db_async.commit()
+    [item] = (await _incidents(async_client, reader, org))["items"]
+    assert (item["checks_done"], item["checks_total"]) == (1, 3)
+
+
+async def test_an_older_checklist_event_never_overwrites_a_newer_one(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    org, _, reader, _ = await _org_with_incidents_reader(db_async)
     t0 = utc_now()
     await handlers.on_incident(
         db_async, _event(OPENED, org, "inc-e", t0, checks_total=3)

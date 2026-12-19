@@ -115,3 +115,25 @@ async def test_a_tick_publishes_progress_and_the_opening_carries_the_place(
         update.payload["data"]["checks_done"],
         update.payload["data"]["checks_total"],
     ) == (1, 1)
+
+
+async def test_editing_the_place_of_an_open_incident_publishes_the_details(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    incident = await _report(async_client, world, world.responder)
+    path = f"{API}/incidents/{incident['id']}"
+    edit = await async_client.patch(
+        path, json={"location": "Gate 1"}, headers=world.h(world.responder)
+    )
+    assert edit.status_code == 200, edit.text
+    assert await _published(db_async, world.org_id, CHECKLIST) == []  # a draft
+
+    await async_client.post(f"{path}/open", headers=world.h(world.responder))
+    for place in ("Gate 1", "Apron"):  # the first is no change
+        edit = await async_client.patch(
+            path, json={"location": place}, headers=world.h(world.responder)
+        )
+        assert edit.status_code == 200, edit.text
+    [event] = await _published(db_async, world.org_id, CHECKLIST)
+    assert event.payload["data"]["location"] == "Apron"

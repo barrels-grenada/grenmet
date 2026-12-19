@@ -10,7 +10,7 @@ import logging
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import case, update
+from sqlalchemy import case, or_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -140,7 +140,8 @@ def _details(data: dict[str, Any], event: IntegrationEvent) -> dict[str, Any]:
 
 
 async def on_checklist(session: AsyncSession, event: IntegrationEvent) -> None:
-    """Update the checklist progress of an incident item already in the picture.
+    """Update the location and checklist progress of an incident item already in
+    the picture (an item with no details yet takes the first event).
     The newest event wins; it never adds an item or changes its state or time,
     and one that arrives before the opening is ignored (the opening carries the
     progress as of then)."""
@@ -164,10 +165,10 @@ async def on_checklist(session: AsyncSession, event: IntegrationEvent) -> None:
             PictureItem.organisation_id == organisation_id,
             PictureItem.section == INCIDENTS,
             PictureItem.source_id == str(incident_id),
-            PictureItem.details_at.is_not(None),
-            PictureItem.details_at <= moment,
+            or_(PictureItem.details_at.is_(None), PictureItem.details_at <= moment),
         )
         .values(
+            location=_details(data, event)["location"],
             checks_done=data.get("checks_done"),
             checks_total=data.get("checks_total"),
             details_at=moment,

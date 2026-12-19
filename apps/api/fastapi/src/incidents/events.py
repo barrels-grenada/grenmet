@@ -2,8 +2,11 @@
 
 ``incidents.incident_opened`` when a draft is opened and ``incidents.incident_closed``
 when an open incident is closed, and ``incidents.incident_reopened`` when a closed one
-is reopened. All carry ``IncidentEvent``: identity, reference,
-title and a severity word only, no names of people and no free-text details.
+is reopened. All carry ``IncidentEvent``: identity, reference, title, a severity
+word, the place and checklist counts (#4459), no names of people and no other
+free-text details. The place is free text, so a consumer shows it only to a reader
+holding ``incidents.incidents.read``. ``incidents.checklist_updated`` (a tick, or
+an edit of the place of an open incident) carries the same payload.
 The occurrence key is ``<incident id>:open`` for the opening and
 ``<incident id>:<close|reopen>:<time of the step>`` after it, so publishing a step
 twice adds nothing while a second close after a reopening is a new event. The event

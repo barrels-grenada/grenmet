@@ -441,7 +441,9 @@ async def update_incident(
         incident.occurred_at = naive_utc(payload.occurred_at)
     if "summary" in sent:
         incident.summary = payload.summary
+    location_changed = False
     if "location" in sent:
+        location_changed = payload.location != incident.location
         incident.location = payload.location
     if "category_id" in sent and payload.category_id != incident.category_id:
         if incident.status != IncidentStatus.DRAFT.value:
@@ -452,6 +454,9 @@ async def update_incident(
             session, organisation_id=organisation_id, category_id=payload.category_id
         )
     await session.flush()
+    if location_changed and incident.status == IncidentStatus.OPEN.value:
+        # The ops picture follows the place (it rides the details event).
+        await incident_events.publish_checklist_updated(session, incident)
     return incident
 
 

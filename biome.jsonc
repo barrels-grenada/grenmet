@@ -110,10 +110,14 @@
   },
   "overrides": [
     {
-      // AGENTS.md files have byte budgets (scripts/guardrails/context-budget
-      // and the Codex chain budget). Biome 2.6 pads Markdown table columns,
-      // which pushes the root file over its budget, so keep them unformatted.
-      "includes": ["**/AGENTS.md"],
+      // Markdown stays unformatted for now, so the push hook and CI apply the
+      // same rule: CI's lint runs per package and never checks Markdown, while
+      // the light push hook checked any Markdown file a branch edited and failed
+      // on formatting the branch did not write (373 of 539 docs are unformatted).
+      // AGENTS.md files also have byte budgets (scripts/guardrails/context-budget
+      // and the Codex chain budget) that table padding would break. To turn it
+      // on: format every Markdown file in one PR, then check Markdown in CI too.
+      "includes": ["**/*.md"],
       "formatter": { "enabled": false }
     },
     {

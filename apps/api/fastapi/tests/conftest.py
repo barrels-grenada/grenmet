@@ -44,10 +44,13 @@ from tests.database_target import (
 
 configure_database(os.environ)
 
+from src.feature_flags import service as feature_flag_service
 from tests.endpoint_ledger import register_if_requested as register_endpoint_ledger
+from tests.isolation import load_allowlist, offends
 from tests.network_guard import block_network, build_allowed_hosts
 from tests.quarantine import load_quarantine, quarantine_key
 from tests.sharding import load_durations, parse_shard, shard_of
+from tests.shuffle import env_seed, resolve_seed, shuffle_items
 
 
 def _bootstrap_test_database() -> None:
@@ -471,6 +474,9 @@ async def db_async(test_database: None) -> AsyncGenerator[AsyncSession]:
     async with async_session_factory() as session:
         await _clear_database_async(session)
         await init_db_async(session)
+        # The flag definitions are cached in process for 30 s; a flag an earlier
+        # test switched on would otherwise outlive the rows it was read from (#2602).
+        feature_flag_service.clear_cache()
         yield session
         await session.rollback()
 
@@ -644,6 +650,31 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         metavar="INDEX/TOTAL",
         help="Run one of TOTAL balanced, file-aligned slices of the selected tests (1-based).",
     )
+    parser.addoption(
+        "--shuffle-seed",
+        default=None,
+        metavar="SEED|random",
+        help="Shuffle test order with this seed ('random' picks and prints one); "
+        "env TEST_SHUFFLE_SEED does the same. Off by default (#2602).",
+    )
+
+
+class _Shuffler:
+    """Shuffles the tests (#2602). Shard selection is by whole file, so it gives the
+    same result whether it runs before or after this hook."""
+
+    def __init__(self, seed: int) -> None:
+        self.seed = seed
+
+    def pytest_report_header(self) -> str:
+        return (
+            f"shuffled test order: seed={self.seed} "
+            f"(replay: TEST_SHUFFLE_SEED={self.seed})"
+        )
+
+    @pytest.hookimpl(trylast=True)
+    def pytest_collection_modifyitems(self, items: list[pytest.Item]) -> None:
+        shuffle_items(items, self.seed)
 
 
 class _ShardSelector:
@@ -676,6 +707,50 @@ def pytest_configure(config: pytest.Config) -> None:
     if shard:
         index, total = parse_shard(shard)
         config.pluginmanager.register(_ShardSelector(index, total), "shard-selector")
+    # An xdist worker re-reads the original command line ("random"), so it takes the
+    # number its controller pinned in the environment instead.
+    is_worker = hasattr(config, "workerinput")
+    seed = resolve_seed(
+        None if is_worker else config.getoption("--shuffle-seed"), env_seed()
+    )
+    if seed is not None:
+        # One seed for the controller and every xdist worker: workers read the option
+        # and the environment, so pin the resolved number in both (a worker that
+        # drew its own "random" seed would collect a different order and xdist stops).
+        config.option.shuffle_seed = str(seed)
+        os.environ["TEST_SHUFFLE_SEED"] = str(seed)
+        config.pluginmanager.register(_Shuffler(seed), "shuffler")
+
+
+_DB_RESET_ALLOWLIST = load_allowlist()
+
+
+@pytest.fixture(autouse=True)
+def _require_db_reset(request: pytest.FixtureRequest) -> None:
+    """Fail a test that uses ``async_client`` without ``db_async`` (#2602).
+
+    Without ``db_async`` the test sees rows an earlier test left behind. Add
+    ``db_async``, or ``@pytest.mark.no_db_reset`` when it reads no shared rows.
+    Known offenders sit in ``tests/db_reset_allowlist.txt``, which only shrinks.
+    Rules: ``tests/isolation.py``.
+    """
+    node = quarantine_key(request.node.nodeid)
+    bad = offends(
+        request.fixturenames,
+        has_marker=request.node.get_closest_marker("no_db_reset") is not None,
+    )
+    listed = node in _DB_RESET_ALLOWLIST
+    if bad and not listed:
+        pytest.fail(
+            f"{node} uses async_client without db_async: add db_async (or "
+            "@pytest.mark.no_db_reset if it reads no shared rows); see tests/isolation.py",
+            pytrace=False,
+        )
+    if listed and not bad:
+        pytest.fail(
+            f"{node} no longer needs its line in tests/db_reset_allowlist.txt: delete it",
+            pytrace=False,
+        )
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

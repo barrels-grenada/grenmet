@@ -65,6 +65,7 @@ async def test_healthy_answers_200_with_no_personal_data(
     assert "@" not in response.text
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_stale_feed_answers_503_and_names_the_check(
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -110,6 +111,7 @@ async def test_dead_email_rows_answer_503_and_name_the_check(
     assert response.json()["failing_checks"] == ["email_outbox.dead_last_window"]
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_missing_telemetry_is_named(
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -125,6 +127,7 @@ async def test_missing_telemetry_is_named(
     assert "telemetry" in response.json()["failing_checks"]
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_missing_or_wrong_credential_is_refused(
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -134,6 +137,7 @@ async def test_missing_or_wrong_credential_is_refused(
     assert (await async_client.get(f"{ENDPOINT}?token={SECRET}")).status_code == 401
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_unconfigured_probe_is_404(
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -142,6 +146,7 @@ async def test_unconfigured_probe_is_404(
     assert (await async_client.get(ENDPOINT, headers=_auth())).status_code == 404
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_short_secret_counts_as_unconfigured(
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -150,6 +155,7 @@ async def test_short_secret_counts_as_unconfigured(
     assert (await async_client.get(ENDPOINT, headers=_auth("short"))).status_code == 404
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.usefixtures("memory_limiter")
 async def test_probe_is_rate_limited_before_the_credential_check(
     async_client: httpx.AsyncClient,

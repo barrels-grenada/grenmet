@@ -214,6 +214,7 @@ async def test_feed_success_is_off_without_telemetry(
     assert await operational_metrics.feed_successes() is None
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_freshness_endpoint_requires_a_signed_in_user(
     async_client: httpx.AsyncClient,
 ) -> None:

@@ -29,7 +29,8 @@ const EXTRACTOR = join(REPO_ROOT, "scripts/docs/env_settings.py");
 const ALIAS_ERROR = /aliases are not supported/u;
 const TS_SOURCE = /\.tsx?$/u;
 const TS_TEST = /\.test\.tsx?$/u;
-const REFERENCE_ROW = /^\| `([A-Z][A-Z0-9_]*)` \|/gmu;
+// One or more spaces: the generated table is padded like Biome formats it.
+const REFERENCE_ROW = /^\| `([A-Z][A-Z0-9_]*)` +\|/gmu;
 
 function writeTree(files) {
   const root = mkdtempSync(join(tmpdir(), "env-reference-"));

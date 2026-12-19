@@ -168,7 +168,14 @@ async def test_patch_role_null_is_ignored(
 @pytest.mark.parametrize("field", ["preferred_shifts", "restricted_shifts"])
 @pytest.mark.parametrize(
     "codes",
-    [["a" * 11], ["A" * 5000], ["N" + NUL], [f"S{i}" for i in range(51)]],
+    [
+        ["a" * 11],
+        ["A" * 5000],
+        ["\u00df" * 10],
+        ["\ufb03" * 10],
+        ["N" + NUL],
+        [f"S{i}" for i in range(51)],
+    ],
 )
 async def test_patch_hr_profile_me_bad_shift_codes_are_422(
     async_client: httpx.AsyncClient,

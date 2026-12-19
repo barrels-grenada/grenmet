@@ -45,7 +45,7 @@ def check(**changes: str) -> tuple[dict[str, str], SynopDecoded]:
 
 # Characters that ``str.isdigit()`` accepts but ``int()`` refuses (superscripts), and
 # decimal digits from other scripts that ``int()`` accepts (#4406).
-NON_ASCII_DIGITS = ["\u00b2", "\u0663", "\uff11", "\u2460"]
+NON_ASCII_DIGITS = ["\u00b2", "\u0663", "\uff11", "\u2460", "\u0e53"]
 
 
 @pytest.mark.parametrize("char", NON_ASCII_DIGITS)
@@ -769,3 +769,10 @@ def test_identical_errors_on_different_fields_are_all_kept() -> None:
         for name in ("low_cloud_type", "mid_cloud_type", "high_cloud_type")
     ]
     assert rules.once_per_row(issues) == issues
+
+
+@pytest.mark.parametrize("char", ["\u0663", "\uff11", "\u0e53"])
+def test_non_ascii_decimal_digit_is_a_validation_error(char: str) -> None:
+    """#4406: Arabic-Indic, fullwidth and Thai digits are refused, not copied into the text."""
+    issues, _ = check(wind_speed=char + char)
+    assert "error:wind_speed" in issues

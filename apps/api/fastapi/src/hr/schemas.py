@@ -9,7 +9,7 @@ from src.auth.models import RoleAssignmentScope, Title
 from src.auth.schemas import clean_name
 from src.hr.leave.models import LeaveType
 from src.models import BaseModel, UtcDateTime
-from src.utils.text import bounded_text, refuse_nul
+from src.utils.text import refuse_nul
 
 from .models import (
     EmploymentStatus,
@@ -265,7 +265,18 @@ class UserProfilePublic(BaseModel):
 # insert an unbounded number of rows. The validator keeps the OpenAPI schema as it was.
 SHIFT_CODE_MAX_LENGTH = 10
 MAX_SHIFT_CODES = 50
-ShiftCode = Annotated[str, bounded_text(SHIFT_CODE_MAX_LENGTH)]
+
+
+def _normalised_shift_code(value: str) -> str:
+    """The code as it is stored (``strip().upper()``, as ``hr.service`` does), checked
+    at that length: upper-casing can lengthen text (``ß`` to ``SS``)."""
+    code = refuse_nul(value).strip().upper()
+    if len(code) > SHIFT_CODE_MAX_LENGTH:
+        raise ValueError(f"Text must be at most {SHIFT_CODE_MAX_LENGTH} characters")
+    return code
+
+
+ShiftCode = Annotated[str, AfterValidator(_normalised_shift_code)]
 
 
 def _cap_shift_codes(codes: list[str]) -> list[str]:

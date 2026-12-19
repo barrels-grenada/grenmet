@@ -157,7 +157,7 @@ def _visibility_check(
     ):
         return []
     ww = (workbook.present_wx or "").strip()
-    if ww.isdecimal() and int(ww) in _EXPLAINS_VISIBILITY:
+    if (ww.isascii() and ww.isdecimal()) and int(ww) in _EXPLAINS_VISIBILITY:
         return []
     return [
         _warn(
@@ -179,7 +179,10 @@ def _tendency_check(
     tendency = (workbook.pressure_tendency or "").strip()
     change = (workbook.pressure_change or "").strip()
     if (
-        not (tendency.isdecimal() and change.isdecimal())
+        not (
+            (tendency.isascii() and tendency.isdecimal())
+            and (change.isascii() and change.isdecimal())
+        )
         or now.station_pressure_pa is None
         or three_hours_ago.station_pressure_pa is None
     ):

@@ -46,6 +46,14 @@ def _strip(text: str) -> str:
     ).strip()
 
 
+HELD_SQL = (
+    "SELECT username_lower, user_id FROM held_username "
+    "WHERE held_until > now() AT TIME ZONE 'UTC'"
+)
+DELETED_SQL = (
+    "SELECT name_hash FROM deleted_username_hold "
+    "WHERE held_until > now() AT TIME ZONE 'UTC'"
+)
 FALLBACK_BASES = ("user", "member", "person")
 MAX_NUMBER = 9999
 
@@ -126,12 +134,9 @@ def upgrade() -> None:
     from src.auth import usernames
     from src.utils.email_hash import hash_username
 
-    now = "now() AT TIME ZONE 'UTC'"
     held_rows = bind.execute(
         # migration-safety: no destructive ops
-        sa.text(
-            f"SELECT username_lower, user_id FROM held_username WHERE held_until > {now}"
-        )
+        sa.text(HELD_SQL)
     ).all()
     held: dict[str, set[object]] = {}
     for name, holder in held_rows:
@@ -140,12 +145,10 @@ def upgrade() -> None:
         row[0]
         for row in bind.execute(
             # migration-safety: no destructive ops
-            sa.text(
-                f"SELECT name_hash FROM deleted_username_hold WHERE held_until > {now}"
-            )
+            sa.text(DELETED_SQL)
         )
     }
-    blocked = make_blocked(
+    blocked = make_blocked(  # migration-safety: no destructive ops
         held,
         deleted_hashes,
         is_well_formed=usernames.is_well_formed,

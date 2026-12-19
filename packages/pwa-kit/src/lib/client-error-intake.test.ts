@@ -18,6 +18,9 @@ interface Sent {
   url: string;
 }
 
+const REPORT_ID_RULE = /^[A-Za-z0-9-]{8,64}$/u;
+const FIRST_ROW_ID = /^row-1$/u;
+
 let sent: Sent[];
 let status: number;
 let disposers: Array<() => void>;
@@ -115,7 +118,15 @@ describe("installErrorIntake: what is captured", () => {
     await settle();
 
     expect(Object.keys(first().body).sort()).toEqual(
-      ["app", "area", "count", "error_class", "occurred_at", "release"].sort()
+      [
+        "app",
+        "area",
+        "count",
+        "error_class",
+        "id",
+        "occurred_at",
+        "release",
+      ].sort()
     );
     expect(first().body.release).toBe("1.15.0");
   });
@@ -285,6 +296,62 @@ describe("installErrorIntake: offline queue", () => {
     reportError(new TypeError("a"), "offline-sync");
     await settle();
     expect(queued()).toHaveLength(1);
+  });
+
+  it("sends a report id the API accepts and reuses it on every retry", async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      "fetch",
+      fakeFetch(() => {
+        calls += 1;
+        return calls === 1 ? 202 : 204;
+      })
+    );
+    vi.useFakeTimers();
+    try {
+      install();
+      reportError(new TypeError("a"), "offline-sync");
+      await vi.advanceTimersByTimeAsync(5);
+      await vi.advanceTimersByTimeAsync(30_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(sent).toHaveLength(2);
+    const id = sent[0]?.body.id;
+    expect(id).toMatch(REPORT_ID_RULE);
+    expect(sent[1]?.body.id).toBe(id);
+  });
+
+  it("gives the part left behind by a send a new id", async () => {
+    let release: (status: number) => void = () => undefined;
+    let first = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: RequestInit) => {
+        sent.push({
+          url: "",
+          body: JSON.parse(String(init.body)) as Record<string, unknown>,
+        });
+        if (first) {
+          first = false;
+          return new Promise<Response>((resolve) => {
+            release = (code) => resolve(new Response(null, { status: code }));
+          });
+        }
+        return Promise.resolve(new Response(null, { status: 503 }));
+      })
+    );
+    install();
+    reportError(new TypeError("a"), "offline-sync");
+    await settle();
+    reportError(new TypeError("a"), "offline-sync");
+    await settle();
+    release(204);
+    await settle();
+
+    const left = queued();
+    expect(left).toHaveLength(1);
+    expect(left[0]?.id).not.toBe(sent[0]?.body.id);
   });
 
   it("keeps a report the server accepted but did not forward (202)", async () => {
@@ -469,18 +536,25 @@ describe("installErrorIntake: the stored queue", () => {
           count: number;
         }[];
         for (const row of rows) {
-          if (row.id === "row-1") row.count += 3;
+          if (row.id === "row-1" && sent.length === 1) row.count += 3;
         }
         window.localStorage.setItem(QUEUE_KEY, JSON.stringify(rows));
-        return Promise.resolve(new Response(null, { status: 204 }));
+        // The remainder is then refused as busy, so it stays to be inspected.
+        return Promise.resolve(
+          new Response(null, { status: sent.length === 1 ? 204 : 503 })
+        );
       })
     );
 
     install();
     await settle();
 
+    expect(sent[0]?.body.count).toBe(1);
     expect(queued()).toEqual([
-      expect.objectContaining({ id: "row-1", count: 3 }),
+      expect.objectContaining({
+        count: 3,
+        id: expect.not.stringMatching(FIRST_ROW_ID),
+      }),
     ]);
   });
 

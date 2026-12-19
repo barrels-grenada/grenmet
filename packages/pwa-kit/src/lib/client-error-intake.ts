@@ -48,6 +48,8 @@ export interface ClientErrorBody {
   area: string;
   count: number;
   error_class: string;
+  /** Chosen once per queued row and reused on every retry, so the API drops a replay. */
+  id?: string;
   occurred_at: string;
   release?: string;
 }
@@ -72,6 +74,16 @@ export interface ErrorIntakeOptions {
 }
 
 let idCounter = 0;
+
+/** A fresh report id (letters, digits and dashes, 8 to 64 long): a UUID when the browser has one. */
+function newReportId(now: number): string {
+  idCounter += 1;
+  const random =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Math.floor(Math.random() * 1e12).toString(36)}`;
+  return `${random}-${now.toString(36)}-${idCounter}`;
+}
 
 /** Retry-After as milliseconds: a count of seconds, or an HTTP date. */
 function retryAfterMilliseconds(
@@ -230,8 +242,7 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
     }
     while (remaining > 0) {
       const take = Math.min(remaining, QUEUE_LIMIT);
-      idCounter += 1;
-      queue.push({ ...report, count: take, id: `${clock()}-${idCounter}` });
+      queue.push({ ...report, count: take, id: newReportId(clock()) });
       remaining -= take;
     }
     writeQueue(queue.slice(-QUEUE_LIMIT));
@@ -247,6 +258,7 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
       error_class: report.error_class,
       occurred_at: report.occurred_at,
       count: report.count,
+      ...(report.id ? { id: report.id } : {}),
       ...(report.release ? { release: report.release } : {}),
     };
     const controller = new AbortController();
@@ -306,7 +318,11 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
         if (item.id !== id) {
           return [item];
         }
-        return remaining > 0 ? [{ ...item, count: remaining }] : [];
+        // The remainder is new occurrences: a new id, or the API would drop it
+        // as a replay of the part it already took.
+        return remaining > 0
+          ? [{ ...item, count: remaining, id: newReportId(clock()) }]
+          : [];
       })
     );
   };

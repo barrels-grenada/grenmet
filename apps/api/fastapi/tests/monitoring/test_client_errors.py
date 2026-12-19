@@ -19,6 +19,7 @@ import redis as redis_sync
 
 from src.monitoring import forward_budget, service
 from src.monitoring.config import monitoring_settings
+from src.monitoring.schemas import ClientErrorApp
 from src.rate_limit import limiter
 from src.redis_config import redis_config
 from src.telemetry import scrub_sentry_event
@@ -106,7 +107,7 @@ def sentry(monkeypatch: pytest.MonkeyPatch) -> _Captured:
             event = processor(event, {})
         captured.events.append(event)
 
-    async def admit_all(_now: Any = None) -> bool:
+    async def admit_all(_now: Any = None, _app: Any = None) -> bool:
         return True
 
     async def note_dropped(_now: Any = None) -> None:
@@ -115,7 +116,17 @@ def sentry(monkeypatch: pytest.MonkeyPatch) -> _Captured:
     monkeypatch.setattr(service.sentry_sdk, "is_initialized", lambda: True)
     monkeypatch.setattr(service.sentry_sdk, "new_scope", new_scope)
     monkeypatch.setattr(service.sentry_sdk, "capture_message", capture_message)
+    seen_ids: set[str] = set()
+
+    async def already_seen(report_id: str) -> bool:
+        return report_id in seen_ids
+
+    async def mark_seen(report_id: str) -> None:
+        seen_ids.add(report_id)
+
     monkeypatch.setattr(forward_budget, "admit", admit_all)
+    monkeypatch.setattr(forward_budget, "already_seen", already_seen)
+    monkeypatch.setattr(forward_budget, "mark_seen", mark_seen)
     monkeypatch.setattr(forward_budget, "note_dropped", note_dropped)
     return captured
 
@@ -371,7 +382,7 @@ async def test_cap_reached_answers_202_and_forwards_nothing(
 ) -> None:
     dropped: list[bool] = []
 
-    async def over_cap(_now: Any = None) -> bool:
+    async def over_cap(_now: Any = None, _app: Any = None) -> bool:
         return False
 
     async def count_dropped(_now: Any = None) -> None:
@@ -440,6 +451,91 @@ async def test_the_hourly_count_is_shared_and_stops_at_the_cap(
     await forward_budget.note_dropped(hour)
 
     assert results == [True, True, False]
+
+
+@pytest.mark.asyncio
+async def test_a_repeated_report_id_is_accepted_but_forwarded_once(
+    async_client: httpx.AsyncClient, sentry: _Captured
+) -> None:
+    body = _report(id="0a1b2c3d-1111-4222-8333-444455556666")
+
+    first = await async_client.post(ENDPOINT, json=body)
+    second = await async_client.post(ENDPOINT, json=body)
+
+    assert first.status_code == 204
+    assert second.status_code == 204
+    assert len(sentry) == 1
+    assert "0a1b2c3d" not in str(sentry.events)
+
+
+@pytest.mark.asyncio
+async def test_a_report_kept_back_is_not_remembered_so_its_retry_is_forwarded(
+    async_client: httpx.AsyncClient,
+    sentry: _Captured,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answers = iter([False, True])
+
+    async def admit(_now: Any = None, _app: Any = None) -> bool:
+        return next(answers)
+
+    monkeypatch.setattr(forward_budget, "admit", admit)
+    body = _report(id="retry-me-0001")
+
+    first = await async_client.post(ENDPOINT, json=body)
+    second = await async_client.post(ENDPOINT, json=body)
+
+    assert first.status_code == 202
+    assert second.status_code == 204
+    assert len(sentry) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad", ["short", "x" * 65, "has space here", "a/b/c/d/e/f/g"])
+async def test_rejects_a_report_id_outside_its_rule(
+    async_client: httpx.AsyncClient, sentry: _Captured, bad: str
+) -> None:
+    response = await async_client.post(ENDPOINT, json=_report(id=bad))
+
+    assert response.status_code == 422
+    assert sentry == []
+
+
+def test_the_reserve_and_the_pool_add_up_to_the_hourly_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(monitoring_settings, "CLIENT_ERROR_FORWARD_PER_HOUR", 601)
+
+    reserved = forward_budget.reserved_per_app()
+    apps = len(ClientErrorApp)
+
+    assert reserved * apps + forward_budget.shared_pool() == 601
+    assert reserved > 0
+    assert forward_budget.shared_pool() > 0
+
+
+@pytest.mark.asyncio
+async def test_one_noisy_app_cannot_use_another_apps_reserve(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url = os.environ.get("REDIS_URL")
+    if not url or not _redis_answers(url):
+        pytest.skip(
+            "needs a reachable Redis server (REDIS_URL) (#4341, review by 2027-01-31)"
+        )
+    monkeypatch.setattr(forward_budget, "_client", None)
+    monkeypatch.setattr(redis_config, "REDIS_URL", url)
+    monkeypatch.setattr(monitoring_settings, "CLIENT_ERROR_FORWARD_PER_HOUR", 8)
+    hour = datetime(2090, 1, 1, 0, tzinfo=UTC) + timedelta(
+        hours=uuid.uuid4().int % 1000
+    )
+
+    # reserve 2 per app, pool 4: the noisy app gets 2 + 4 and no more.
+    noisy = [await forward_budget.admit(hour, ClientErrorApp.PRINTIX) for _ in range(8)]
+    quiet = await forward_budget.admit(hour, ClientErrorApp.EVENTS_SCANNER)
+
+    assert noisy == [True] * 6 + [False] * 2
+    assert quiet is True
 
 
 @pytest.mark.asyncio

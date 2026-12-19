@@ -371,9 +371,14 @@ async def forward_client_error(report: ClientErrorReport, now: datetime) -> bool
     if not sentry_sdk.is_initialized():
         logger.info("Phone app error report accepted; no error service is configured")
         return True
-    if not await forward_budget.admit(now):
+    if report.id is not None and await forward_budget.already_seen(report.id):
+        logger.info("Phone app error report repeated; not forwarded again")
+        return True
+    if not await forward_budget.admit(now, report.app):
         await forward_budget.note_dropped(now)
         return False
+    if report.id is not None:
+        await forward_budget.mark_seen(report.id)
     with sentry_sdk.new_scope() as scope:
         scope.fingerprint = [
             "client-error",

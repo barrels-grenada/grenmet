@@ -186065,6 +186065,19 @@
             "minimum": 1,
             "title": "Count",
             "type": "integer"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9-]{8,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Id"
           }
         },
         "required": [

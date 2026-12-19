@@ -47,12 +47,12 @@ FIXED_FORMATS = {
     "uuid",
     "ipv4",
     "ipv6",
-    "binary",
 }
 BODY_METHODS = {"post", "put", "patch", "delete"}
 
 UNBOUNDED_STRING = "unbounded string"
 OPEN_MAP = "open map or untyped value"
+UNBOUNDED_BINARY = "unbounded binary upload"
 
 
 def _resolve(
@@ -84,7 +84,11 @@ def _walk(
     if any(key in node for key in ("anyOf", "oneOf", "allOf")):
         return
     kind = node.get("type")
-    if kind == "string":
+    if kind == "string" and node.get("format") == "binary":
+        # A raw or multipart file: the schema cannot carry a size cap, so every
+        # upload is listed until a size limit is proven elsewhere.
+        out[UNBOUNDED_BINARY].add(path)
+    elif kind == "string":
         bounded = (
             "maxLength" in node
             or "enum" in node
@@ -98,8 +102,12 @@ def _walk(
         _walk(spec, node.get("items", {}), f"{path}[]", seen, out)
     elif kind == "object" or "properties" in node:
         props = node.get("properties")
-        if not props:
+        extra = node.get("additionalProperties")
+        if not props or extra not in (None, False):
+            # No declared fields, or ``extra="allow"`` / ``dict[str, X]`` beside them.
             out[OPEN_MAP].add(path)
+        if isinstance(extra, dict):
+            _walk(spec, extra, f"{path}{{}}", seen, out)
         for prop, sub in (props or {}).items():
             _walk(spec, sub, f"{path}.{prop}", seen, out)
     elif kind is None and not {"enum", "const"} & node.keys():
@@ -107,21 +115,79 @@ def _walk(
         out[OPEN_MAP].add(path)
 
 
-def _violations() -> dict[str, list[str]]:
-    spec = app.openapi()
-    out: dict[str, set[str]] = {UNBOUNDED_STRING: set(), OPEN_MAP: set()}
-    for operations in spec["paths"].values():
+def _violations(spec: dict[str, Any]) -> dict[str, list[str]]:
+    out: dict[str, set[str]] = {
+        UNBOUNDED_STRING: set(),
+        OPEN_MAP: set(),
+        UNBOUNDED_BINARY: set(),
+    }
+    for url, operations in spec["paths"].items():
         for method, operation in operations.items():
             if method not in BODY_METHODS:
                 continue
+            # Inline bodies are keyed by operation, so one allowlist entry
+            # never covers another route's body.
+            root = f"{method.upper()} {url}"
             for media in operation.get("requestBody", {}).get("content", {}).values():
-                schema = media.get("schema", {})
-                _walk(spec, schema, "", frozenset(), out)
+                _walk(spec, media.get("schema", {}), root, frozenset(), out)
     return {rule: sorted(entries) for rule, entries in out.items() if entries}
 
 
+def test_checker_reports_each_kind_of_violation() -> None:
+    spec: dict[str, Any] = {
+        "components": {
+            "schemas": {
+                "Named": {
+                    "type": "object",
+                    "properties": {
+                        "note": {"type": "string"},
+                        "ok": {"type": "string", "maxLength": 5},
+                    },
+                    "additionalProperties": True,
+                }
+            }
+        },
+        "paths": {
+            "/a": {
+                "post": {
+                    "requestBody": {
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/Named"}
+                            }
+                        }
+                    }
+                }
+            },
+            "/b": {
+                "put": {
+                    "requestBody": {
+                        "content": {"application/json": {"schema": {"type": "object"}}}
+                    }
+                }
+            },
+            "/c": {
+                "post": {
+                    "requestBody": {
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {"type": "string", "format": "binary"}
+                            }
+                        }
+                    }
+                }
+            },
+        },
+    }
+    assert _violations(spec) == {
+        UNBOUNDED_STRING: ["Named.note"],
+        OPEN_MAP: ["Named", "PUT /b"],
+        UNBOUNDED_BINARY: ["POST /c"],
+    }
+
+
 def test_request_fields_are_bounded_only_shrink() -> None:
-    current = _violations()
+    current = _violations(app.openapi())
     allowed: dict[str, list[str]] = json.loads(ALLOWLIST.read_text(encoding="utf-8"))
     if os.environ.get("REQUEST_FIELD_BOUNDS_UPDATE") == "1":
         allowed = {

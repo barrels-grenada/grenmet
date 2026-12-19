@@ -107,6 +107,7 @@
     "PayItemRateCreate.guaranteed_multiplier",
     "PayItemRateCreate.multiplier",
     "PayLineManualCreate.quantity",
+    "PaymentIntentCreate.metadata{}",
     "PayrollExportSettingsUpdate.bank_columns[]",
     "PermissionCreate.access",
     "PermissionCreate.action",
@@ -207,6 +208,7 @@
     "CaseRiskGridUpdate.cells",
     "DerivationInput.options",
     "ImageInput.raw_metadata",
+    "JsonValue",
     "LegacyProductPreviewInput.values",
     "LegacyProductWrite.values",
     "PasskeyCeremonyVerify.credential",
@@ -222,5 +224,8 @@
     "RegisterObservationCreate.iwxxm",
     "RewardsAchievementCreate.parameters",
     "StepUpCeremonyVerify.credential"
+  ],
+  "unbounded binary upload": [
+    "BinaryFile"
   ]
 }

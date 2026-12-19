@@ -25,6 +25,8 @@
 /* The GMS package (Logo light/dark swap uses dark:hidden / dark:block) is
    outside this app too, so scan it as well. */
 @source "../../node_modules/@barrelsgd/gms/src";
+/* The shared admin shell (ADR-0068) carries its own utilities too. */
+@source "../../node_modules/@barrelsgd/admin-kit/src";
 
 /* BEGIN BARRELS DESIGN SYSTEM V1 */
 @custom-variant dark (&:where(.dark, .dark *));

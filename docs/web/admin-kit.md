@@ -17,6 +17,8 @@ Every admin dashboard is built from this kit:
 - the clinic product;
 - the GMS portal (`gaa-admin`).
 
+Adopted: Bookings Studio, the GMS portal (`gaa-admin`, 19 Dec 2026; owner request: every app uses the shared shell).
+
 An app's own lane spec names its colour preset, its navigation and any extra
 blocks. It never redefines the shell. Decision: ADR-0068.
 

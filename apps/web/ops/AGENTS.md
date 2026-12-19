@@ -14,6 +14,10 @@ Port **3044** (`docs/ports.md`), future host `ops.barrels.gd/<org>` (GAA at `/ga
 - `/` lists the person's organisations (`/organisations/mine`; one organisation redirects to its page). `/<org>` is the Now view; `<org>` is the organisation slug, and a slug the person does not belong to is a plain 404 (never confirms it exists). `/api/picture/<org>` is the same read for the 15 s poll (`POLL_MS` in `src/components/now-view.tsx`, half the 30 s acceptance); a failed poll keeps the last picture and says so.
 - Active met warnings (section `aviationmet`) are the banner; other sections are cards. A section the organisation has not switched on says "Not switched on", never "empty".
 
+## Shell (ADR-0068)
+
+Every page except the wall screen draws `AdminShell` from `@barrelsgd/admin-kit` through `src/components/shell.tsx` (`Shell`; `opsNavigation(org)` builds and filters the sidebar: the organisation list at `/`, Now, Incidents and Ops log inside an organisation). The root layout mounts `ThemeBootScript` and `PreferencesStoreProvider` from `@barrelsgd/theme`; the kit draws the skip link, so the wall frame draws its own. Never fork the shell: the owner improves it in the kit. Palette stays the GMS one (`docs/design/ops.md`).
+
 ## Auth (ADR-0016/0017)
 
 - Registry key `ops` in `apps/api/fastapi/src/auth/apps.py`: **staff scope**, on purpose. The org routes this app reads refuse an app-scoped token (only Events is admitted, `organisations/dependencies.py`), so there is no `app.ops.access` key or `ops-member` role: access is decided by the organisation (membership, `opspicture` entitlement, `opspicture.read`), re-checked by FastAPI on every call. Adding a self-service key would need the org dependency to admit an `ops` token first.

@@ -1,9 +1,14 @@
 import { buttonVariants } from "@barrelsgd/ui/components/ui/button";
+import { MAIN_CONTENT_ID } from "@barrelsgd/ui/components/ui/skip-link";
 import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <div className="mx-auto max-w-xl space-y-3 p-6">
+    <main
+      className="mx-auto max-w-xl space-y-3 p-6 outline-none"
+      id={MAIN_CONTENT_ID}
+      tabIndex={-1}
+    >
       <h1 className="text-2xl font-semibold">Page not found</h1>
       <p className="text-muted-foreground">
         This page does not exist or has moved.
@@ -11,6 +16,6 @@ export default function NotFound() {
       <Link className={buttonVariants()} href="/">
         Back to the home page
       </Link>
-    </div>
+    </main>
   );
 }

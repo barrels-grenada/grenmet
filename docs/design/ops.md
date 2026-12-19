@@ -29,6 +29,14 @@ A duty controller or a supervisor with the screen in the corner of their eye. So
   Colour is never the only signal: the severity is written out.
 - Calm when nothing is wrong: no banner, then "No active warnings".
 
+## Shell
+
+Every screen except the wall screen sits in the shared admin shell
+(`@barrelsgd/admin-kit`, ADR-0068; `docs/web/admin-kit.md`): sidebar with Now,
+Incidents and Ops log (the organisation list at `/`), top bar with the page
+title, search, theme and layout controls, and the signed-in person with sign-out
+at the foot of the sidebar. Colours stay the GMS palette.
+
 ## Screens
 
 1. **Now (`/<org>`):** the warnings banner, then one card per other section (incidents, ops

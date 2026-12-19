@@ -15,7 +15,8 @@ Every admin dashboard is built from this kit:
 - HR;
 - Shop Keeper and Salesbus;
 - the clinic product;
-- the GMS portal (`gaa-admin`).
+- the GMS portal (`gaa-admin`);
+- Ops (`apps/web/ops`), except its wall screen (`?wall=1`), which has no chrome on purpose.
 
 An app's own lane spec names its colour preset, its navigation and any extra
 blocks. It never redefines the shell. Decision: ADR-0068.

@@ -39,6 +39,8 @@ export default async function NowPage({
   return (
     <Shell
       email={session.email}
+      name={session.name}
+      org={org}
       title={result.kind === "ok" ? `${result.organisationName}, now` : "Now"}
       wall={wall}
     >

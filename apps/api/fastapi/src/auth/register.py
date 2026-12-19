@@ -52,7 +52,7 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "user.accounts.deactivate",
-            "Deactivate an account within your scope (PATCH is_active false); reactivating stays superuser-only",
+            "Deactivate an account; still superuser-only until an organisation route uses it",
             risk="privileged",
         ),
         PermissionDef(

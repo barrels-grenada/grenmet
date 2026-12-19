@@ -1171,17 +1171,11 @@ async def test_delegated_user_manager_is_never_asked_on_user_writes(
         url, json={"first_name": "Renamed"}, headers=manager.headers
     )
     assert renamed.status_code == 200, renamed.text
-    # user.accounts.deactivate is copied to every user.manage holder (#3424): the
-    # department manager may deactivate within scope, and is not asked for a step-up.
     deactivated = await async_client.patch(
         url, json={"is_active": False}, headers=manager.headers
     )
-    assert deactivated.status_code == 200, deactivated.text
-    reactivated = await async_client.patch(
-        url, json={"is_active": True}, headers=manager.headers
-    )
-    assert reactivated.status_code == 403
-    assert not _needs_step_up(reactivated), reactivated.text
+    assert deactivated.status_code == 403
+    assert not _needs_step_up(deactivated), deactivated.text
     deleted = await async_client.delete(url, headers=manager.headers)
     assert deleted.status_code == 403
     assert not _needs_step_up(deleted), deleted.text

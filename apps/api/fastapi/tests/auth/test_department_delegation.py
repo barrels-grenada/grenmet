@@ -196,9 +196,7 @@ async def test_users_counts_and_id_mutations_are_scoped(
     )
     assert updated.first_name == "Corrected"
     for subject, changes in (
-        # Deactivating is user.accounts.deactivate (copied to user.manage, #3424): it
-        # works in scope. Reactivating stays superuser-only.
-        (target, {"is_active": True}),
+        (target, {"is_active": False}),
         (target, {"is_superuser": True}),
         (actor, {"first_name": "Self"}),
     ):

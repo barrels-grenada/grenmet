@@ -1,4 +1,4 @@
-"""Account onboarding and deactivation behind global keys (#3424 slice 2).
+"""Account onboarding and CMS access behind global keys (#3424 slice 2).
 
 The onboarding routes and two ``PATCH /auth/users/{id}`` fields were superuser-only.
 Each action now has an elevated global key that a superuser holds implicitly and no
@@ -306,7 +306,7 @@ async def test_a_superuser_issued_link_still_works(
     assert done.status_code == 200, done.text
 
 
-# PATCH /auth/users/{id}: deactivate and CMS access.
+# PATCH /auth/users/{id}: CMS access (deactivation stays superuser-only).
 
 
 async def _manager_and_report(db: AsyncSession, *keys: str, stepped_up: bool = True):
@@ -381,6 +381,7 @@ async def test_a_holder_of_the_cms_key_is_asked_for_a_step_up(
     "body",
     [
         {"is_active": True},
+        {"is_active": False},
         {"email": "moved@example.com"},
         {"password": "a-long-enough-pass-1"},
         {"username": "moved-name"},
@@ -406,17 +407,6 @@ async def test_a_superuser_still_deactivates_and_assigns_cms_access(
     for body in ({"cms_access": "writer"}, {"is_active": False}):
         response = await _patch(async_client, target, admin.headers, body)
         assert response.status_code == 200, response.text
-
-
-async def test_deactivating_needs_the_deactivate_key_in_scope(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
-) -> None:
-    stranger = await _holder(db_async, "user.manage", "user.accounts.deactivate")
-    target = await make_user(db_async)
-    response = await _patch(
-        async_client, target, stranger.headers, {"is_active": False}
-    )
-    assert response.status_code == 403, response.text
 
 
 # The keys cannot be reached by a role bundle a non-superuser can hand out.

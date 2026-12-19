@@ -2854,7 +2854,7 @@
       "risk": "privileged",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Deactivate an account within your scope (PATCH is_active false); reactivating stays superuser-only"
+      "description": "Deactivate an account; still superuser-only until an organisation route uses it"
     },
     "user.activation.issue": {
       "binding": "global",

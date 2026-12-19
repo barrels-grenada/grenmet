@@ -15,6 +15,11 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/hr-organisations", () => ({
   loadMyOrganisations: vi.fn(),
 }));
+vi.mock("@/lib/hr-dashboard", () => ({
+  loadLeaveWaiting: vi.fn(async () => ({ ok: false, reason: "not-granted" })),
+  loadPayrollSection: vi.fn(async () => ({ ok: false, reason: "not-granted" })),
+  loadRosterCover: vi.fn(async () => ({ ok: false, reason: "not-granted" })),
+}));
 
 const GAA = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -38,18 +43,6 @@ beforeEach(() => {
 });
 
 describe("organisation home (/<orgSlug>)", () => {
-  it("links to the staff list of the organisation it shows", async () => {
-    vi.mocked(loadMyOrganisations).mockResolvedValue({
-      ok: true,
-      organisations: [GAA, GMS],
-    });
-    render(await OrganisationHomePage(params("gaa")));
-
-    expect(
-      screen.getByRole("link", { name: "View the staff list" })
-    ).toHaveAttribute("href", "/gaa/staff");
-  });
-
   it("links to the roster of the organisation it shows", async () => {
     vi.mocked(loadMyOrganisations).mockResolvedValue({
       ok: true,
@@ -58,8 +51,23 @@ describe("organisation home (/<orgSlug>)", () => {
     render(await OrganisationHomePage(params("gaa")));
 
     expect(
-      screen.getByRole("link", { name: "View the roster" })
+      screen.getByRole("link", { name: "Open the roster" })
     ).toHaveAttribute("href", "/gaa/roster");
+  });
+
+  it("leaves out every section the person has no access to", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    render(await OrganisationHomePage(params("gaa")));
+
+    expect(
+      screen.queryByRole("heading", { name: "Leave to approve" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Payroll period" })
+    ).not.toBeInTheDocument();
   });
 
   it("shows the organisation the person belongs to, with their access", async () => {
@@ -70,10 +78,10 @@ describe("organisation home (/<orgSlug>)", () => {
     render(await OrganisationHomePage(params("gaa")));
 
     expect(
-      screen.getByRole("heading", { level: 1, name: GAA.name })
+      screen.getByRole("heading", { level: 1, name: "Today" })
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Your access: Your department")
+      screen.getByText(`${GAA.name} · Your access: Your department`)
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "All organisations" })

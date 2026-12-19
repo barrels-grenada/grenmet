@@ -37,7 +37,7 @@ export function monitoringReportClientErrorMutationOptions<TContext = unknown>(
 ) {
   const mutationKey = monitoringReportClientErrorMutationKey();
   return mutationOptions<
-    unknown,
+    unknown | unknown,
     ResponseErrorConfig<
       ApiError | ApiError | MonitoringReportClientErrorStatus429
     >,
@@ -57,13 +57,13 @@ export function monitoringReportClientErrorMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/monitoring/public/client-errors`
- * @description Public, anonymous, no cookie. A phone app (for example the Printix scanner) sends one coalesced error: its app, area code, error class name, optional digest and release, the time it happened (within the last 24 hours) and how many times it repeated (1 to 50). No message, stack, URL, scanned value or user is accepted; any other field is refused. Limited per address to 30 a minute and 300 an hour. Answers 204 with no body and echoes nothing.
+ * @description Public, anonymous, no cookie. A phone app (for example the Printix scanner) sends one coalesced error: its app, area code, error class name, optional digest and release, the time it happened (within the last 24 hours) and how many times it repeated (1 to 50). No message, stack, URL, scanned value or user is accepted; any other field is refused. Limited per address to 30 a minute and 300 an hour. Answers 204 with no body when the report was handled, or 202 with no body when it was accepted but not forwarded (hourly budget used up or no shared counter): the app keeps it and sends it again later. Echoes nothing.
  * @summary Report an error from a phone app
  */
 export function useMonitoringReportClientError<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      unknown,
+      unknown | unknown,
       ResponseErrorConfig<
         ApiError | ApiError | MonitoringReportClientErrorStatus429
       >,
@@ -92,7 +92,7 @@ export function useMonitoringReportClientError<TContext>(
   const baseOptions = monitoringReportClientErrorMutationOptions(
     config
   ) as UseMutationOptions<
-    unknown,
+    unknown | unknown,
     ResponseErrorConfig<
       ApiError | ApiError | MonitoringReportClientErrorStatus429
     >,
@@ -101,7 +101,7 @@ export function useMonitoringReportClientError<TContext>(
   >;
 
   return useMutation<
-    unknown,
+    unknown | unknown,
     ResponseErrorConfig<
       ApiError | ApiError | MonitoringReportClientErrorStatus429
     >,
@@ -115,7 +115,7 @@ export function useMonitoringReportClientError<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    unknown,
+    unknown | unknown,
     ResponseErrorConfig<
       ApiError | ApiError | MonitoringReportClientErrorStatus429
     >,

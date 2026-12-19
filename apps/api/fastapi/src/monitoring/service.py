@@ -357,8 +357,12 @@ def _drop_request(event: Event, _hint: Hint) -> Event:
     return event
 
 
-async def forward_client_error(report: ClientErrorReport, now: datetime) -> None:
+async def forward_client_error(report: ClientErrorReport, now: datetime) -> bool:
     """Sends the report to Sentry with the five allowed tags, or only logs that it arrived.
+
+    Returns False when Sentry is configured but the report was kept back (hourly cap
+    reached, or no shared counter), so the caller can tell the app to keep it and
+    try again later. True otherwise, including when no error service is configured.
 
     Sentry is only used when it is configured, and only within the hourly cap
     (forward_budget). The count is validated but not forwarded: it is not an allowed
@@ -366,10 +370,15 @@ async def forward_client_error(report: ClientErrorReport, now: datetime) -> None
     """
     if not sentry_sdk.is_initialized():
         logger.info("Phone app error report accepted; no error service is configured")
-        return
-    if not await forward_budget.admit(now):
+        return True
+    if report.id is not None and await forward_budget.already_seen(report.id):
+        logger.info("Phone app error report repeated; not forwarded again")
+        return True
+    if not await forward_budget.admit(now, report.app):
         await forward_budget.note_dropped(now)
-        return
+        return False
+    if report.id is not None:
+        await forward_budget.mark_seen(report.id)
     with sentry_sdk.new_scope() as scope:
         scope.fingerprint = [
             "client-error",
@@ -387,3 +396,4 @@ async def forward_client_error(report: ClientErrorReport, now: datetime) -> None
         if report.release is not None:
             scope.set_tag("release", report.release)
         sentry_sdk.capture_message("Phone app error reported", level="error")
+    return True

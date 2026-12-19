@@ -4,7 +4,7 @@
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-11
 
-This guide records the current Barrels Grenada security posture and the rules that keep docs and code aligned. It is not a full organizational security policy; it is the repo-level baseline for engineers.
+This guide records the current Barrels Grenada security posture and the rules that keep docs and code aligned. It is not a full organizational security policy; it is the repo-level baseline for engineers. Anonymous write paths and the account-required rule: `docs/security/account-required-audit.md`.
 
 ## Implemented Controls
 

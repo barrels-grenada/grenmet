@@ -285,10 +285,6 @@ ALLOWED: dict[tuple[str, str], str] = {
         "GET",
         "/events/people/{handle}",
     ): "member profile honouring its visibility setting (legacy path)",
-    (
-        "POST",
-        "/events/suggestions",
-    ): "anyone may suggest an event; reviewed before publishing",
 }
 
 

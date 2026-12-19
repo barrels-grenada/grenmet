@@ -6126,6 +6126,7 @@ export {
   eventsCreateSuggestionResponseSchema,
   eventsCreateSuggestionStatus201Schema,
   eventsCreateSuggestionStatus401Schema,
+  eventsCreateSuggestionStatus404Schema,
   eventsCreateSuggestionStatus422Schema,
   eventsCreateSuggestionStatus429Schema,
 } from "./eventsCreateSuggestionSchema.js";

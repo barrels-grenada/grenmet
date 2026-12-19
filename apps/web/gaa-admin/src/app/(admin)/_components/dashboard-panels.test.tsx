@@ -1,0 +1,70 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const loadLatestMetar = vi.fn();
+vi.mock("./home-loaders", () => ({
+  loadLatestMetar: () => loadLatestMetar(),
+}));
+
+import { MetarPanel } from "./metar-panel";
+import { NextIssuesPanel } from "./next-issues-panel";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-19T10:22:00Z"));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  loadLatestMetar.mockReset();
+});
+
+describe("NextIssuesPanel", () => {
+  it("shows five deadlines with the clock and tints the one due", () => {
+    render(<NextIssuesPanel />);
+    expect(screen.getByText("10:22Z · 06:22 AST")).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getAllByText("Due in 38 min")).toHaveLength(2);
+    expect(screen.getByText("TAF TGPY 1918/2018")).toBeTruthy();
+  });
+});
+
+describe("MetarPanel", () => {
+  it("renders the coded report and its decoded figures", async () => {
+    loadLatestMetar.mockResolvedValue({
+      data: [
+        {
+          aerodrome_icao: "TGPY",
+          kind: "METAR",
+          observed_at: "2026-12-19T10:00:00Z",
+          raw_tac: "METAR TGPY 191000Z 08014KT 9999 29/23 Q1014=",
+        },
+      ],
+      ok: true,
+    });
+    render(await MetarPanel({}));
+    expect(
+      screen.getByText("METAR TGPY 191000Z 08014KT 9999 29/23 Q1014=")
+    ).toBeTruthy();
+    expect(screen.getByText("080° 14 kt")).toBeTruthy();
+    expect(screen.getByText("1014")).toBeTruthy();
+  });
+
+  it("says so when the register cannot be read", async () => {
+    loadLatestMetar.mockResolvedValue({
+      message: "METAR register unavailable",
+      ok: false,
+    });
+    render(await MetarPanel({}));
+    expect(screen.getByText("METAR register unavailable")).toBeTruthy();
+  });
+
+  it("says so when the register holds no METAR", async () => {
+    loadLatestMetar.mockResolvedValue({ data: [], ok: true });
+    render(await MetarPanel({}));
+    expect(
+      screen.getByText("No accepted METAR in the register yet.")
+    ).toBeTruthy();
+  });
+});

@@ -20,7 +20,7 @@ export async function AlertsPanel({ className }: { className?: string }) {
       action={{ href: capDeskHref("/cap", deskUrl), label: "CAP composer" }}
       className={className}
       description="Public alerts currently in effect for Grenada"
-      title="Active alerts"
+      title="Active warnings"
     >
       {alerts.ok ? (
         <AlertRows

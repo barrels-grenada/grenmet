@@ -1,4 +1,8 @@
-import type { LucideIcon } from "lucide-react";
+import type {
+  AdminNavGroup,
+  AdminSearchEntry,
+} from "@barrelsgd/admin-kit/lib/navigation";
+import { filterNavigation } from "@barrelsgd/admin-kit/lib/navigation";
 import {
   AlertTriangle,
   BookOpen,
@@ -9,10 +13,12 @@ import {
   ClipboardCheck,
   CloudSun,
   Contact,
+  FileBarChart,
   FileText,
   Fingerprint,
   Gauge,
   House,
+  LayoutGrid,
   Library,
   NotebookPen,
   Package,
@@ -27,43 +33,7 @@ import {
   Waves,
 } from "lucide-react";
 
-export type NavBadge = "new" | "soon";
-
-export interface NavSubItem {
-  badge?: NavBadge;
-  disabled?: boolean;
-  icon?: LucideIcon;
-  id: string;
-  newTab?: boolean;
-  title: string;
-  url: string;
-}
-
-interface NavItemBase {
-  badge?: NavBadge;
-  disabled?: boolean;
-  icon?: LucideIcon;
-  id: string;
-  newTab?: boolean;
-  title: string;
-}
-
-export interface NavMainLinkItem extends NavItemBase {
-  subItems?: never;
-  url: string;
-}
-
-export interface NavMainParentItem extends NavItemBase {
-  subItems: NavSubItem[];
-}
-
-export type NavMainItem = NavMainLinkItem | NavMainParentItem;
-
-export interface NavGroup {
-  id: number;
-  items: NavMainItem[];
-  label?: string;
-}
+export type NavGroup = AdminNavGroup;
 
 // Placeholder destination for target-IA sections that have no page yet.
 // Keeps the "still beta" nav honest: every item lands somewhere real (no 404s)
@@ -73,12 +43,17 @@ export interface NavGroup {
 // surface) sit ungrouped up top, then "Products" (every forecaster-facing
 // product and composer), then "Services" (Climate & Data), then station
 // "Operations".
-const allSidebarItems: NavGroup[] = [
+const allSidebarItems: AdminNavGroup[] = [
   {
-    id: 1,
+    id: "group-1",
     items: [
-      { id: "home", title: "Home", url: "/", icon: House },
-      { id: "calendar", title: "Calendar", url: "/calendar", icon: Calendar },
+      { id: "home", title: "Home", url: "/", icon: <House /> },
+      {
+        id: "calendar",
+        title: "Calendar",
+        url: "/calendar",
+        icon: <Calendar />,
+      },
       {
         // Ordered by daily rhythm: the dashboard people land on, the forms they
         // file, then the supervisory surfaces. HR Setup is deliberately absent
@@ -86,60 +61,60 @@ const allSidebarItems: NavGroup[] = [
         // not a daily destination.
         id: "hr",
         title: "Human Resources",
-        icon: Contact,
+        icon: <Contact />,
         subItems: [
-          { id: "hr-dashboard", title: "Home", url: "/hr", icon: Gauge },
+          { id: "hr-dashboard", title: "Home", url: "/hr", icon: <Gauge /> },
           {
             id: "hr-documents",
             title: "Records",
             url: "/hr/documents",
-            icon: FileText,
+            icon: <FileText />,
           },
           {
             id: "hr-forms",
             title: "Requests",
             url: "/hr/forms",
-            icon: FileText,
+            icon: <FileText />,
           },
           {
             id: "hr-approvals",
             title: "Team approvals",
             url: "/hr/approvals",
-            icon: ClipboardCheck,
+            icon: <ClipboardCheck />,
           },
           {
             id: "hr-terminal",
             title: "Terminal punches",
             url: "/hr/terminal",
-            icon: Fingerprint,
+            icon: <Fingerprint />,
           },
           {
             id: "hr-payroll",
             title: "Payroll inputs",
             url: "/hr/payroll",
-            icon: Calculator,
+            icon: <Calculator />,
           },
           {
             id: "roster",
             title: "Duty Roster",
             url: "/roster",
-            icon: CalendarDays,
+            icon: <CalendarDays />,
           },
         ],
       },
-      { id: "staff", title: "Staff", url: "/users", icon: Users },
+      { id: "staff", title: "Staff", url: "/users", icon: <Users /> },
       {
         // Organisation, workflow and permission-set panels (the roles page moved to
         // the admin console, #2274, so this is the portal's only way in).
         id: "organisation-settings",
         title: "Organisation settings",
         url: "/roles",
-        icon: SlidersHorizontal,
+        icon: <SlidersHorizontal />,
       },
     ],
   },
   {
-    id: 2,
+    id: "group-2",
     label: "Products",
     // Ordered by the production rhythm, most frequent first: hourly
     // observations, continuous station monitoring, the 3×-daily forecast desk,
@@ -150,79 +125,79 @@ const allSidebarItems: NavGroup[] = [
         id: "eregister",
         title: "wxRegister",
         url: "/wxproducts/hourly",
-        icon: NotebookPen,
+        icon: <NotebookPen />,
       },
-      { id: "wxwatch", title: "WxWatch", url: "/wxwatch", icon: Radar },
+      { id: "wxwatch", title: "WxWatch", url: "/wxwatch", icon: <Radar /> },
       {
         id: "forecasts",
         title: "Forecasts",
         url: "/wxproducts/fcsts",
-        icon: CloudSun,
+        icon: <CloudSun />,
       },
       {
         id: "climate-bulletin",
         title: "Climate Bulletin",
         url: "/wxproducts/climate",
-        icon: CalendarDays,
+        icon: <CalendarDays />,
       },
       {
         id: "taf-metar",
         title: "TAF/Metar Composer",
         url: "/wxproducts/aviation",
-        icon: Plane,
+        icon: <Plane />,
       },
       {
         id: "aviation-warnings",
         title: "Aviation warnings",
         url: "/wxproducts/warnings",
-        icon: AlertTriangle,
+        icon: <AlertTriangle />,
       },
       {
         id: "aviation-taf-desk",
         title: "TAF desk",
         url: "/wxproducts/taf",
-        icon: FileText,
+        icon: <FileText />,
       },
       {
         id: "bulletin-marine",
         title: "Alerts",
         url: "/wxproducts/alerts",
-        icon: Waves,
+        icon: <Waves />,
       },
       {
         id: "products-tc-outlook",
         title: "NHC Products",
         url: "/wxproducts/nhc",
-        icon: Tornado,
+        icon: <Tornado />,
       },
     ],
   },
   {
-    id: 3,
+    id: "group-3",
     label: "Services",
     items: [
       {
         id: "climate-data",
         title: "Climate & Data",
         url: "/climate",
-        icon: Thermometer,
+        icon: <Thermometer />,
       },
       {
         id: "quality-metrics",
         title: "Quality metrics",
         url: "/quality-metrics",
-        icon: Gauge,
+        icon: <Gauge />,
       },
       {
         id: "quality-limits",
         title: "Value-check limits",
         url: "/quality-limits",
-        icon: SlidersHorizontal,
+        icon: <SlidersHorizontal />,
       },
     ],
   },
   {
-    id: 4,
+    id: "group-4",
     label: "Operations",
     // Ordered like Products — daily scheduled operations first (transport and
     // facility runs happen every shift/day), then as-needed supplies, then
@@ -232,7 +207,7 @@ const allSidebarItems: NavGroup[] = [
         // Admin portal; drivers and staff use their own apps.
         id: "bus",
         title: "Bus",
-        icon: Bus,
+        icon: <Bus />,
         subItems: [
           { id: "bus-overview", title: "Overview", url: "/bus" },
           { id: "bus-timetable", title: "Timetable", url: "/bus/timetable" },
@@ -243,7 +218,7 @@ const allSidebarItems: NavGroup[] = [
         // Admin/monitoring portal; field work happens in the janitor PWA.
         id: "janitor",
         title: "Janitor",
-        icon: SprayCan,
+        icon: <SprayCan />,
         subItems: [
           { id: "janitor-overview", title: "Overview", url: "/janitor" },
           { id: "janitor-areas", title: "Areas", url: "/janitor/areas" },
@@ -257,7 +232,7 @@ const allSidebarItems: NavGroup[] = [
         // Routes keep the /salesbus prefix until the pages are reworked.
         id: "stores",
         title: "Stores",
-        icon: Package,
+        icon: <Package />,
         subItems: [
           {
             id: "stores-requisition",
@@ -280,19 +255,19 @@ const allSidebarItems: NavGroup[] = [
         id: "it-tickets",
         title: "IT Tickets",
         url: "/it-tickets",
-        icon: Ticket,
+        icon: <Ticket />,
       },
       {
         id: "resources",
         title: "Resources",
         url: "/resources",
-        icon: BookOpen,
+        icon: <BookOpen />,
       },
       {
         id: "docs",
         title: "Documentation",
         url: "/docs",
-        icon: Library,
+        icon: <Library />,
       },
     ],
   },
@@ -316,15 +291,34 @@ export const HIDDEN_SIDEBAR_ITEM_IDS: ReadonlySet<string> = new Set([
 
 /** Drops hidden items, and any group left with no items. */
 export function visibleSidebarGroups(
-  groups: readonly NavGroup[],
+  groups: readonly AdminNavGroup[],
   hidden: ReadonlySet<string> = HIDDEN_SIDEBAR_ITEM_IDS
-): NavGroup[] {
-  return groups.flatMap((group) => {
-    const items = group.items.filter((item) => !hidden.has(item.id));
-    return items.length > 0 ? [{ ...group, items }] : [];
-  });
+): AdminNavGroup[] {
+  return filterNavigation(groups, (item) => !hidden.has(item.id));
 }
 
 export const sidebarItems: NavGroup[] = visibleSidebarGroups(allSidebarItems);
 
 export { allSidebarItems };
+
+/**
+ * Reachable pages that are deliberately not in the sidebar: configuration and
+ * exports, launched from the HR dashboard. They stay findable in the search
+ * palette, so leaving the nav does not mean leaving the product.
+ */
+export const offNavSearchEntries: readonly AdminSearchEntry[] = [
+  {
+    group: "Human Resources",
+    icon: <LayoutGrid />,
+    id: "hr-setup",
+    label: "HR Setup",
+    url: "/hr-setup",
+  },
+  {
+    group: "Human Resources",
+    icon: <FileBarChart />,
+    id: "hr-reports",
+    label: "Reports",
+    url: "/hr/reports",
+  },
+];

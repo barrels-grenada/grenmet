@@ -182,17 +182,12 @@ async def test_concurrent_claims_never_overlap(db_async: AsyncSession) -> None:
         await _seed(db_async, address)
     await db_async.commit()
 
+    key = app_waitlist.list_key(APP)
     async with async_session_factory() as holder:
-        first = [
-            r.id
-            for r in (await holder.scalars(app_open._claim_statement(APP, 2))).all()
-        ]
+        first = [r.id for r in await service.claim_unsent(holder, key, 2)]
         # The holder keeps its row locks until it ends, so another run skips them.
         async with async_session_factory() as other:
-            second = [
-                r.id
-                for r in (await other.scalars(app_open._claim_statement(APP, 10))).all()
-            ]
+            second = [r.id for r in await service.claim_unsent(other, key, 10)]
         await holder.rollback()
 
     assert len(first) == 2

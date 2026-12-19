@@ -7,7 +7,9 @@ suppressed addresses. Emails go through the notifications outbox.
 
 import logging
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from urllib.parse import urlencode
 
 import jwt
@@ -638,3 +640,130 @@ async def opt_out(session: AsyncSession, *, list_key: str, email: str) -> None:
         return
     await _mark_unsubscribed(session, row, utc_now())
     await session.commit()
+
+
+# ── Notify lists: reads and marks for a module that owns a family of lists ───
+
+
+@dataclass(frozen=True)
+class SendCounts:
+    to_send: int
+    already_sent: int
+    suppressed: int
+    set_aside_suppressed: int
+    set_aside_deduped: int
+
+
+def _confirmed_on(list_key: str) -> tuple[Any, ...]:
+    return (
+        ListSubscription.list_key == list_key,
+        ListSubscription.status == SubscriptionStatus.CONFIRMED.value,
+        ListSubscription.email.is_not(None),
+    )
+
+
+async def confirmed_rows(
+    session: AsyncSession, list_key: str
+) -> list[ListSubscription]:
+    """Confirmed rows of one list, oldest confirmation first (read only)."""
+    rows = await session.scalars(
+        select(ListSubscription)
+        .where(
+            ListSubscription.list_key == list_key,
+            ListSubscription.status == SubscriptionStatus.CONFIRMED.value,
+        )
+        .order_by(ListSubscription.confirmed_at, ListSubscription.id)
+    )
+    return list(rows)
+
+
+async def send_counts(session: AsyncSession, list_key: str) -> SendCounts:
+    """What a send to one list would do, read only: confirmed rows with an address,
+    split by the notified and set-aside markers and by current suppression."""
+    suppressed = notification_service.suppressed_address(
+        ListSubscription.email_hash, ListSubscription.email
+    )
+    unsent = (
+        ListSubscription.notified_at.is_(None),
+        ListSubscription.set_aside.is_(None),
+    )
+    row = (
+        await session.execute(
+            select(
+                func.count(ListSubscription.id)
+                .filter(*unsent, ~suppressed)
+                .label("to_send"),
+                func.count(ListSubscription.id)
+                .filter(ListSubscription.notified_at.is_not(None))
+                .label("already_sent"),
+                func.count(ListSubscription.id)
+                .filter(*unsent, suppressed)
+                .label("suppressed"),
+                func.count(ListSubscription.id)
+                .filter(ListSubscription.set_aside == "suppressed")
+                .label("set_aside_suppressed"),
+                func.count(ListSubscription.id)
+                .filter(ListSubscription.set_aside == "deduped")
+                .label("set_aside_deduped"),
+            ).where(*_confirmed_on(list_key))
+        )
+    ).one()
+    return SendCounts(
+        to_send=int(row.to_send),
+        already_sent=int(row.already_sent),
+        suppressed=int(row.suppressed),
+        set_aside_suppressed=int(row.set_aside_suppressed),
+        set_aside_deduped=int(row.set_aside_deduped),
+    )
+
+
+async def claim_unsent(
+    session: AsyncSession, list_key: str, limit: int
+) -> list[ListSubscription]:
+    """Lock up to ``limit`` confirmed, unsent, not set aside, not suppressed rows of one
+    list (``FOR UPDATE SKIP LOCKED``, oldest confirmation first). The locks last until
+    the caller's transaction ends, so mark them with ``mark_notified`` or
+    ``set_aside_row`` in it."""
+    rows = await session.scalars(
+        select(ListSubscription)
+        .where(
+            *_confirmed_on(list_key),
+            ListSubscription.notified_at.is_(None),
+            ListSubscription.set_aside.is_(None),
+            ~notification_service.suppressed_address(
+                ListSubscription.email_hash, ListSubscription.email
+            ),
+        )
+        .order_by(ListSubscription.confirmed_at, ListSubscription.id)
+        .limit(limit)
+        .with_for_update(skip_locked=True)
+    )
+    return list(rows.all())
+
+
+def mark_notified(row: ListSubscription, now: datetime) -> None:
+    """Record that this row's mail is queued. The caller flushes and commits."""
+    row.notified_at = now
+    row.updated_at = now
+
+
+def set_aside_row(row: ListSubscription, reason: str, now: datetime) -> None:
+    """Set a claimed row aside (``no_address``, ``suppressed``, ``deduped``) so the
+    next claim skips it. The caller flushes and commits."""
+    row.set_aside = reason
+    row.updated_at = now
+
+
+async def get_confirmed_row(
+    session: AsyncSession, row_id: uuid.UUID, list_key: str
+) -> ListSubscription | None:
+    """One row by id, only if it is confirmed on ``list_key`` and has an address."""
+    row = await session.get(ListSubscription, row_id)
+    if (
+        row is None
+        or row.status != SubscriptionStatus.CONFIRMED.value
+        or row.list_key != list_key
+        or row.email is None
+    ):
+        return None
+    return row

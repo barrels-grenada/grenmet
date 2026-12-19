@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -1016,6 +1016,20 @@ async def is_suppressed(*, session: AsyncSession, email: str) -> bool:
         )
     )
     return found is not None
+
+
+def suppressed_address(email_hash: Any, email: Any) -> Any:
+    """SQL condition: the address in these columns is suppressed. For queries that
+    filter another table's rows in SQL. New suppressions keep only the keyed hash;
+    legacy rows the plaintext address, compared trimmed and lower-cased as
+    ``normalise_email`` does."""
+    return exists().where(
+        or_(
+            EmailSuppression.email_hash == email_hash,
+            func.lower(func.trim(EmailSuppression.email))
+            == func.lower(func.trim(email)),
+        )
+    )
 
 
 def _queue_delivery(

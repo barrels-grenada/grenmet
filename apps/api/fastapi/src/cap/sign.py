@@ -56,10 +56,8 @@ def sign_xml(xml: str) -> str:
     if not (cert_src and key_src):
         return xml
     from lxml import etree
-    from signxml import (  # type: ignore[attr-defined]
-        CanonicalizationMethod,
-        XMLSigner,
-    )
+    from signxml.algorithms import CanonicalizationMethod
+    from signxml.signer import XMLSigner
 
     root = etree.fromstring(xml.encode("utf-8"), parser=_hardened_parser())
     # CAP 1.2 section 3.3.2.1 requires Exclusive XML Canonicalization.
@@ -75,7 +73,7 @@ def verify_xml(xml: str) -> bool:
     if not cert_src:
         return True
     from lxml import etree
-    from signxml import XMLVerifier  # type: ignore[attr-defined]
+    from signxml.verifier import XMLVerifier
 
     try:
         XMLVerifier().verify(

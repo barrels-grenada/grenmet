@@ -3,7 +3,6 @@ import { PlainText } from "@barrelsgd/bookings-web/components/business-deposit";
 import { PausedNotice } from "@barrelsgd/bookings-web/components/paused-notice";
 import { timeZonePlace } from "@barrelsgd/bookings-web/lib/booking-format";
 import { timeParam } from "@barrelsgd/bookings-web/lib/booking-link";
-import { AccountMenu } from "@barrelsgd/ui/components/account-menu";
 import { FunnelEvent } from "@barrelsgd/ui/components/funnel-event";
 import { JsonLd } from "@barrelsgd/ui/components/json-ld";
 import { cn } from "@barrelsgd/ui/lib/utils";
@@ -198,18 +197,6 @@ export default async function BusinessBookingPage({
         />
       ) : null}
       <header className="space-y-2">
-        {visitor ? (
-          <div className="flex justify-end">
-            <AccountMenu
-              accountUrl={env.ACCOUNT_APP_URL}
-              signOut={{ href: visitor.signedIn.signOutAction }}
-              user={{
-                email: visitor.signedIn.email,
-                name: visitor.signedIn.name || null,
-              }}
-            />
-          </div>
-        ) : null}
         {logo && <StorefrontLogo name={storefront.display_name} src={logo} />}
         <h1
           className={cn(

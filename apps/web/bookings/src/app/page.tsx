@@ -8,6 +8,7 @@ import {
 } from "@barrelsgd/ui/lib/support";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BookingsHeader } from "@/components/bookings-header";
 import { BusinessListing } from "@/components/home/business-listing";
 import { BottomNav, SideRail } from "@/components/home/home-nav";
 import { env } from "@/env";
@@ -36,6 +37,7 @@ export default async function HomePage({
   const showTypes = (listing?.types_available?.length ?? 0) > 0;
   return (
     <div className="bg-ground text-foreground min-h-screen overflow-x-clip md:pl-24">
+      <BookingsHeader />
       <SideRail showTypes={showTypes} />
       <main
         className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:gap-8 md:px-8 md:pt-4 md:pb-12"

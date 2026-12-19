@@ -169,9 +169,14 @@ describe("bookings home page", () => {
       ).toBe("/studio");
     }
     expect(bottom.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(3);
+    // Home and the account control live in the shared header, once.
     expect(
-      within(bottom).getByRole("link", { name: "Sign in" }).getAttribute("href")
-    ).toBe("/signin?returnTo=%2F");
+      within(screen.getByRole("banner")).getByRole("link", {
+        name: "Bookings, from Barrels",
+      })
+    ).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Sign in" })).toHaveLength(1);
+    expect(within(bottom).queryByRole("link", { name: "Sign in" })).toBeNull();
   });
 
   it("has one h1, the hero's Find a business link and the line under the hero", async () => {

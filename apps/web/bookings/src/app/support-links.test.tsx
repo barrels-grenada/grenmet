@@ -36,17 +36,26 @@ vi.mock("next/link", () => ({
 const SUPPORT = "support@barrels.gd";
 const BUSINESS_CONTACT = /contact the business directly/u;
 
+async function renderLayout() {
+  return render(
+    await BusinessLayout({
+      children: <p>Page body</p>,
+      params: Promise.resolve({ slug: "sea-salt-spa" }),
+    })
+  );
+}
+
 describe("Barrels support address on bookings pages", () => {
-  it("links the platform support mailbox from the public business layout", () => {
-    render(<BusinessLayout>{<p>Page body</p>}</BusinessLayout>);
+  it("links the platform support mailbox from the public business layout", async () => {
+    await renderLayout();
     expect(screen.getByRole("link", { name: SUPPORT })).toHaveAttribute(
       "href",
       "mailto:support@barrels.gd"
     );
   });
 
-  it("links the terms and privacy pages from the public business footer", () => {
-    render(<BusinessLayout>{<p>Page body</p>}</BusinessLayout>);
+  it("links the terms and privacy pages from the public business footer", async () => {
+    await renderLayout();
     expect(
       screen.getByRole("link", { name: "Terms of service" })
     ).toHaveAttribute("href", "https://barrels.gd/terms");
@@ -55,8 +64,8 @@ describe("Barrels support address on bookings pages", () => {
     ).toHaveAttribute("href", "https://barrels.gd/privacy");
   });
 
-  it("offers the privacy choices from the public business footer", () => {
-    render(<BusinessLayout>{<p>Page body</p>}</BusinessLayout>);
+  it("offers the privacy choices from the public business footer", async () => {
+    await renderLayout();
     const footer = screen.getByRole("contentinfo");
     expect(
       within(footer).getByRole("button", { name: "Privacy choices" })

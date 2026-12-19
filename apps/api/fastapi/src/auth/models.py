@@ -429,6 +429,43 @@ class AppConnection(Base):
     connected_at: Mapped[datetime] = mapped_column(default=utc_now)
     removed_at: Mapped[datetime | None] = mapped_column(nullable=True)
     source: Mapped[str] = mapped_column(String(20))
+    #: What the consent screen showed when the person last agreed (ADR-0072 decision
+    #: 2, #2541): the field list, comma-separated, which is also its version. Null
+    #: until the person has agreed on this connection; a list that no longer matches
+    #: the app's declared fields asks again.
+    consent_fields: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    consented_at: Mapped[datetime | None] = mapped_column(nullable=True)
+
+
+class AppFieldGrant(Base):
+    """One field a person let an app read, on one connection (ADR-0072, #2541).
+
+    Granted on the consent screen; withdrawn by a later consent that leaves it out,
+    by Leave and by account deletion (``withdrawn_at``). Re-connecting writes a new
+    connection, so earlier grants are never restored. One open row per connection
+    and field (partial unique index); withdrawn rows stay as history.
+    """
+
+    __tablename__ = "app_field_grant"
+    __table_args__ = (
+        Index(
+            "uq_app_field_grant_open",
+            "connection_id",
+            "field",
+            unique=True,
+            postgresql_where=text("withdrawn_at IS NULL"),
+        ),
+        CheckConstraint(
+            "field IN ('email', 'photo', 'phone')",
+            name="ck_app_field_grant_field",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    connection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_connection.id"))
+    field: Mapped[str] = mapped_column(String(20))
+    granted_at: Mapped[datetime] = mapped_column(default=utc_now)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
 
 class HeldUsername(Base):

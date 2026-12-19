@@ -1,13 +1,19 @@
 """Request/response shapes for app-scoped sign-in (src/auth/apps.py)."""
 
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import EmailStr, Field
+from pydantic import EmailStr, Field, model_validator
 
 from src.models import BaseModel, UtcDateTime
 
 PHONE_PATTERN = r"^\+[1-9]\d{7,14}$"
 CODE_PATTERN = r"^\d{6}$"
+
+
+#: Fields an app may ask for beyond id, name and email (``apps.PROFILE_FIELD_MENU``).
+ProfileFieldName = Literal["photo", "phone"]
+#: Every field a consent screen can list: the defaults, then the declared ones.
+ConsentFieldName = Literal["name", "email", "photo", "phone"]
 
 
 class AppIdentityPublic(BaseModel):
@@ -118,6 +124,17 @@ class AppHandoffStart(BaseModel):
     code_challenge_method: Literal["S256"] | None = None
     #: Public clients only: one of the app's registered redirect URIs, exactly.
     redirect_uri: str | None = Field(default=None, max_length=500)
+    #: The consent screen's answer (ADR-0072 decision 2, #2541): the declared fields
+    #: the person ticked, and the ``version`` the screen showed. Sent together or not
+    #: at all; recorded when the app redeems the code.
+    consent_fields: list[ProfileFieldName] | None = Field(default=None, max_length=2)
+    consent_version: str | None = Field(default=None, min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def _consent_together(self) -> Self:
+        if (self.consent_fields is None) != (self.consent_version is None):
+            raise ValueError("Send consent_fields and consent_version together")
+        return self
 
 
 class AppHandoffCode(BaseModel):
@@ -179,3 +196,24 @@ class AppLeaveResult(BaseModel):
     #: True when a role granted some other way (an administrator, an
     #: organisation assignment) still gives access, so leaving changed nothing.
     still_has_access: bool
+
+
+class AppConsentPublic(BaseModel):
+    """What an app reads about the signed-in person, and whether to ask first.
+
+    ``fields`` comes from the server's app registry, never from the caller. Empty
+    for an app that takes no connections (staff tools, CMS, the phone apps)."""
+
+    key: str
+    label: str
+    #: What the consent screen lists, in order: name and email, then the fields the
+    #: app declares.
+    fields: list[ConsentFieldName]
+    #: Send this back as ``consent_version`` with the handoff; null when nothing is asked.
+    version: str | None
+    #: True until the person agrees to this exact list on an open connection.
+    consent_required: bool
+    #: When the person last agreed on the open connection, or null.
+    consented_at: UtcDateTime | None
+    #: Declared fields the person currently lets the app read.
+    granted_fields: list[ProfileFieldName]

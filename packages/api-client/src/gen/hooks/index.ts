@@ -340,6 +340,11 @@ export {
   authGetAccessReviewsQueryOptions,
   useAuthGetAccessReviews,
 } from "./useAuthGetAccessReviews.js";
+export {
+  authGetAccountAppConsentMutationKey,
+  authGetAccountAppConsentMutationOptions,
+  useAuthGetAccountAppConsent,
+} from "./useAuthGetAccountAppConsent.js";
 export type { AuthGetAccountSecurityQueryKey } from "./useAuthGetAccountSecurity.js";
 export {
   authGetAccountSecurityQueryKey,

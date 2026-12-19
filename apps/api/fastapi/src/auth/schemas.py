@@ -559,13 +559,22 @@ class SessionTokenRequest(BaseModel):
 
 
 class SessionUserPublic(BaseModel):
-    """Minimal user projection returned with browser session credentials."""
+    """Minimal user projection returned with browser session credentials.
+
+    A self-service app (ADR-0072 decision 2, #2541) always gets ``is_superuser``
+    false, and ``phone`` and ``has_photo`` only for the fields the person granted
+    it; null means not granted. Staff apps and the account keep this projection.
+    """
 
     email: EmailStr
     full_name: str
     id: uuid.UUID
     is_active: bool
     is_superuser: bool
+    #: The person's verified sign-in number (E.164), when granted to this app.
+    phone: str | None = Field(default=None, max_length=20)
+    #: Whether the person has a profile photo, when the photo is granted to this app.
+    has_photo: bool | None = None
 
 
 # --- Two-factor authentication ---

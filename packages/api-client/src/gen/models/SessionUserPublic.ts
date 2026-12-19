@@ -5,6 +5,9 @@
 
 /**
  * @description Minimal user projection returned with browser session credentials.
+ * A self-service app (ADR-0072 decision 2, #2541) always gets ``is_superuser``
+ * false, and ``phone`` and ``has_photo`` only for the fields the person granted
+ * it; null means not granted. Staff apps and the account keep this projection.
  */
 export type SessionUserPublic = {
   /**
@@ -18,4 +21,6 @@ export type SessionUserPublic = {
   id: string;
   is_active: boolean;
   is_superuser: boolean;
+  phone?: string | null;
+  has_photo?: boolean | null;
 };

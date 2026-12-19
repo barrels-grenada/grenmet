@@ -12,11 +12,12 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Path, status
 from starlette.requests import Request
 
-from src.auth import app_service, cms_access, terms
+from src.auth import app_consent, app_service, cms_access, terms
 from src.auth.app_dependencies import OptionalBearer, unauthorized, user_for_app
 from src.auth.app_schemas import (
     AccountAppPublic,
     AccountSessionRequest,
+    AppConsentPublic,
     AppEmailCodeStart,
     AppEmailCodeVerify,
     AppHandoffCode,
@@ -308,7 +309,7 @@ async def app_phone_link_verify(
     response_model=AppHandoffCode,
     status_code=status.HTTP_200_OK,
     summary="Start single sign-on into an app",
-    description="Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017). A public client (a phone app, ADR-0086) also sends an S256 `code_challenge` and a registered `redirect_uri`, and gets that URI back as `callback_url`.",
+    description="Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017). An app that asks for profile fields gets no code until the person answered its consent screen (ADR-0072, 409 code=app_consent_required); the answer is recorded when the app redeems the code. A public client (a phone app, ADR-0086) also sends an S256 `code_challenge` and a registered `redirect_uri`, and gets that URI back as `callback_url`.",
     responses={
         **_PUBLIC,
         401: {
@@ -318,7 +319,7 @@ async def app_phone_link_verify(
         403: {"model": ApiError, "description": "Account cannot use this app"},
         409: {
             "model": ApiError,
-            "description": "Join required: retry with join=true after the user agrees",
+            "description": "Join required: retry with join=true after the user agrees; or code=app_consent_required: show what the app reads (POST /auth/account/apps/{app}/consent) and retry with consent_fields and consent_version",
         },
         503: {"model": ApiError, "description": "Single sign-on is not configured"},
     },
@@ -362,7 +363,7 @@ async def app_handoff_redeem(
     response_model=AppIdentityPublic,
     status_code=status.HTTP_200_OK,
     summary="Read app-scoped identity",
-    description="Read live identity and CMS editorial permissions using this app's bearer token.",
+    description="Read live identity and CMS editorial permissions using this app's bearer token. A self-service app always reads is_superuser as false (ADR-0072).",
     responses={
         401: {"model": ApiError, "description": "Invalid token or app access revoked"}
     },
@@ -372,7 +373,7 @@ async def get_app_identity(*, app: AppDep, user: AppMember) -> AppIdentityPublic
         id=str(user.id),
         username=user.username,
         email=user.email,
-        is_superuser=user.is_superuser,
+        is_superuser=user.is_superuser and not app_consent.applies(app),
         permission_keys=cms_access.permission_keys(user) if app.key == "cms" else [],
     )
 
@@ -437,5 +438,23 @@ async def leave_account_app(
 ) -> AppLeaveResult:
     _ = request
     return await app_service.leave_account_app(
+        session=session, app=app, session_token=body.session_token
+    )
+
+
+@account_router.post(
+    "/{app}/consent",
+    response_model=AppConsentPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Show what an app reads about you",
+    description="The fields this app reads about the signed-in person (from the server's app registry), the version to send back with the handoff, whether the person must agree first, and what they granted. Needs the auth.barrels.gd account session or the account app's own; a person only ever sees their own answer.",
+    responses={401: _ACCOUNT[401], 404: _ACCOUNT[404]},
+)
+@limiter.limit("60/minute")
+async def get_account_app_consent(
+    *, request: Request, session: SessionDep, app: AppDep, body: AccountSessionRequest
+) -> AppConsentPublic:
+    _ = request
+    return await app_service.account_app_consent(
         session=session, app=app, session_token=body.session_token
     )

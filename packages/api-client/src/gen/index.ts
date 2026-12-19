@@ -76,6 +76,7 @@ export { authEmailConfirm } from "./clients/authEmailConfirm.js";
 export { authEmailRequest } from "./clients/authEmailRequest.js";
 export { authExchangeSessionForAccessToken } from "./clients/authExchangeSessionForAccessToken.js";
 export { authGetAccessReviews } from "./clients/authGetAccessReviews.js";
+export { authGetAccountAppConsent } from "./clients/authGetAccountAppConsent.js";
 export { authGetAccountSecurity } from "./clients/authGetAccountSecurity.js";
 export { authGetAppIdentity } from "./clients/authGetAppIdentity.js";
 export { authGetAppSignInOptions } from "./clients/authGetAppSignInOptions.js";
@@ -1470,6 +1471,11 @@ export {
   authGetAccessReviewsQueryOptions,
   useAuthGetAccessReviews,
 } from "./hooks/useAuthGetAccessReviews.js";
+export {
+  authGetAccountAppConsentMutationKey,
+  authGetAccountAppConsentMutationOptions,
+  useAuthGetAccountAppConsent,
+} from "./hooks/useAuthGetAccountAppConsent.js";
 export type { AuthGetAccountSecurityQueryKey } from "./hooks/useAuthGetAccountSecurity.js";
 export {
   authGetAccountSecurityQueryKey,
@@ -7266,6 +7272,11 @@ export type { ApiKeyPublic } from "./models/ApiKeyPublic.js";
 export type { ApiKeyRotate } from "./models/ApiKeyRotate.js";
 export type { ApiKeyScopeCatalogue } from "./models/ApiKeyScopeCatalogue.js";
 export type { AppAccessStatus } from "./models/AppAccessStatus.js";
+export type { AppConsentPublic } from "./models/AppConsentPublic.js";
+export type { AppConsentPublicPropertiesFieldsItemsEnum } from "./models/AppConsentPublicPropertiesFieldsItemsEnum.js";
+export { appConsentPublicPropertiesFieldsItemsEnum } from "./models/AppConsentPublicPropertiesFieldsItemsEnum.js";
+export type { AppConsentPublicPropertiesGrantedFieldsItemsEnum } from "./models/AppConsentPublicPropertiesGrantedFieldsItemsEnum.js";
+export { appConsentPublicPropertiesGrantedFieldsItemsEnum } from "./models/AppConsentPublicPropertiesGrantedFieldsItemsEnum.js";
 export type { AppEmailCodeStart } from "./models/AppEmailCodeStart.js";
 export type { AppEmailCodeVerify } from "./models/AppEmailCodeVerify.js";
 export type { AppEntitlementUpdate } from "./models/AppEntitlementUpdate.js";
@@ -9377,6 +9388,9 @@ export { apiKeyPublicSchema } from "./zod/apiKeyPublicSchema.js";
 export { apiKeyRotateSchema } from "./zod/apiKeyRotateSchema.js";
 export { apiKeyScopeCatalogueSchema } from "./zod/apiKeyScopeCatalogueSchema.js";
 export { appAccessStatusSchema } from "./zod/appAccessStatusSchema.js";
+export { appConsentPublicPropertiesFieldsItemsEnumSchema } from "./zod/appConsentPublicPropertiesFieldsItemsEnumSchema.js";
+export { appConsentPublicPropertiesGrantedFieldsItemsEnumSchema } from "./zod/appConsentPublicPropertiesGrantedFieldsItemsEnumSchema.js";
+export { appConsentPublicSchema } from "./zod/appConsentPublicSchema.js";
 export { appEmailCodeStartSchema } from "./zod/appEmailCodeStartSchema.js";
 export { appEmailCodeVerifySchema } from "./zod/appEmailCodeVerifySchema.js";
 export { appEntitlementUpdateSchema } from "./zod/appEntitlementUpdateSchema.js";
@@ -10119,6 +10133,17 @@ export {
   authGetAccessReviewsStatus409Schema,
   authGetAccessReviewsStatus422Schema,
 } from "./zod/authGetAccessReviewsSchema.js";
+export {
+  authGetAccountAppConsentBodySchema,
+  authGetAccountAppConsentErrorSchema,
+  authGetAccountAppConsentPathAppSchema,
+  authGetAccountAppConsentPathSchema,
+  authGetAccountAppConsentResponseSchema,
+  authGetAccountAppConsentStatus200Schema,
+  authGetAccountAppConsentStatus401Schema,
+  authGetAccountAppConsentStatus404Schema,
+  authGetAccountAppConsentStatus422Schema,
+} from "./zod/authGetAccountAppConsentSchema.js";
 export {
   authGetAccountSecurityErrorSchema,
   authGetAccountSecurityResponseSchema,

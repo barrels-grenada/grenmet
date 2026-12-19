@@ -124,5 +124,7 @@ DOMAIN = Domain(
         "src.cap.newsletter_source",
         # The warnings in force for wxproducts advisories (#3249).
         "src.cap.advisory_source",
+        # Alerts submitted for approval, for the approvals inbox (#4445).
+        "src.cap.approval_source",
     ),
 )

@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Any
 from src.almanac.register import DOMAIN as ALMANAC
 from src.analytics.register import DOMAIN as ANALYTICS
 from src.app_waitlists.register import DOMAIN as APP_WAITLISTS
+from src.approvals.register import DOMAIN as APPROVALS
 from src.audit.register import DOMAIN as AUDIT
 from src.auth.register import DOMAIN as AUTH
 from src.aviation_reports.register import DOMAIN as AVIATION_REPORTS
@@ -100,6 +101,7 @@ DOMAINS: tuple[Domain, ...] = (
     AVIATION_REPORTS,
     FORECAST_VERIFICATION,
     OPSPICTURE,
+    APPROVALS,
     CASES,
     COMMERCE,
     SALESBUS,
@@ -253,6 +255,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "forecast_verification.org",
     "aviationmet.briefing_org",
     "opspicture.org",
+    "approvals.org",
 )
 
 

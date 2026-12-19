@@ -108530,6 +108530,105 @@
           }
         }
       }
+    },
+    "/api/v1/approvals/org/pending": {
+      "get": {
+        "tags": [
+          "approvals"
+        ],
+        "summary": "Drafts awaiting my approval",
+        "description": "Drafts that wait for a second forecaster and that the caller may approve: TAF and aerodrome or wind-shear warning drafts, and CAP alerts submitted for approval. The caller's own drafts are left out. Each kind appears only when the caller holds its approval key. Newest first.",
+        "operationId": "approvalsListPending",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingApprovalList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -112261,6 +112360,16 @@
           "unpaid"
         ],
         "title": "AppSubscriptionStatus"
+      },
+      "ApprovalKind": {
+        "type": "string",
+        "enum": [
+          "taf",
+          "aerodrome_warning",
+          "wind_shear_warning",
+          "cap_alert"
+        ],
+        "title": "ApprovalKind"
       },
       "ApprovalLine": {
         "properties": {
@@ -153914,6 +154023,66 @@
           "data"
         ],
         "title": "PayslipsPublic"
+      },
+      "PendingApprovalList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PendingApprovalPublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "PendingApprovalList"
+      },
+      "PendingApprovalPublic": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ApprovalKind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "author_name": {
+            "type": "string",
+            "title": "Author Name"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Submitted At"
+          },
+          "link_path": {
+            "type": "string",
+            "title": "Link Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "author_name",
+          "submitted_at",
+          "link_path"
+        ],
+        "title": "PendingApprovalPublic",
+        "description": "One draft the caller may approve. link_path is a path in the desk app."
       },
       "PeopleReportPublic": {
         "properties": {

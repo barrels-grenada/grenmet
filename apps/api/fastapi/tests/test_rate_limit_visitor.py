@@ -1,7 +1,6 @@
 """Per-visitor rate limiting behind a trusted web host (issue #468)."""
 
 import random
-import time
 from typing import Any, cast
 from unittest.mock import MagicMock
 
@@ -137,29 +136,14 @@ async def test_spoofed_header_cannot_dodge_the_limit() -> None:
         assert codes == [200, 200, 200, 429]
 
 
-#: The limit window is 60 seconds from a visitor's first request. Only a run that
-#: finished well inside it proves the limit: a slower one may have crossed into a new
-#: window, which resets the counter (a flake in the merge queue).
-WINDOW_SAFE_SECONDS = 40
-
-
 async def _saturate(
     client: httpx.AsyncClient, url: str, limit: int, headers: dict[str, str]
 ) -> tuple[int, int]:
-    """Return the status of request ``limit`` and of request ``limit + 1``.
-
-    A run slower than ``WINDOW_SAFE_SECONDS`` is repeated for a new visitor, so the
-    counter is never judged across a window boundary."""
-    for attempt in range(5):
-        visitor = headers if attempt == 0 else _trusted(_random_ip())
-        started = time.monotonic()
-        last_ok = 0
-        for _ in range(limit):
-            last_ok = (await client.get(url, headers=visitor)).status_code
-        over = (await client.get(url, headers=visitor)).status_code
-        if time.monotonic() - started < WINDOW_SAFE_SECONDS:
-            return last_ok, over
-    pytest.fail("the machine is too slow to send the requests inside one window")
+    """Return the status of request ``limit`` and of request ``limit + 1``."""
+    last_ok = 0
+    for _ in range(limit):
+        last_ok = (await client.get(url, headers=headers)).status_code
+    return last_ok, (await client.get(url, headers=headers)).status_code
 
 
 async def test_public_flag_route_still_limited_at_600_per_minute(

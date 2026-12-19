@@ -2,9 +2,8 @@
 // Writes docs/api/routes.md from apps/api/fastapi/openapi.json.
 // Usage: node scripts/api/generate-route-index.mjs [--check]
 //   --check  exit 1 when the committed file differs from the rendered output.
-// The output goes through Biome's formatter (as packages/api-client formats
-// src/gen after kubb), so the committed file passes `biome check`; --check
-// compares against that formatted text.
+// renderRouteIndex pads tables the way Biome's Markdown formatter does, so the
+// committed file passes `biome check`; formatWithBiome lets the test prove it.
 
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -46,9 +45,7 @@ export function formatWithBiome(markdown) {
 }
 
 export function renderFromCommittedSpec() {
-  return formatWithBiome(
-    renderRouteIndex(JSON.parse(readFileSync(specPath, "utf8")))
-  );
+  return renderRouteIndex(JSON.parse(readFileSync(specPath, "utf8")));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

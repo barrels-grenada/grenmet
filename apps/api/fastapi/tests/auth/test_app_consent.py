@@ -8,7 +8,7 @@ changed list asks again, and Leave withdraws every grant.
 """
 
 from dataclasses import replace
-from typing import get_args
+from typing import Any, cast, get_args
 
 import pytest
 from pydantic import SecretStr
@@ -105,7 +105,7 @@ def _asks(response) -> bool:
 def test_the_registry_offers_only_the_fixed_menu():
     events = apps.get_app("events")
     with pytest.raises(ValueError, match="menu"):
-        replace(events, profile_fields=("national_id",))  # type: ignore[arg-type]
+        replace(events, profile_fields=cast(Any, ("national_id",)))
     with pytest.raises(ValueError, match="twice"):
         replace(events, profile_fields=("photo", "photo"))
     with pytest.raises(ValueError, match="staff"):

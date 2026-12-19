@@ -41,3 +41,10 @@ BOOKINGS_SELF_SIGNUP = "bookings-self-signup"
 #: The daily climate newsletter fan-out (ADR-0052, #2374). While the flag has no row,
 #: ``NEWSLETTER_DIGEST_ENABLED`` answers; once the row exists the flag decides.
 NEWSLETTER_DIGEST = "newsletter-digest"
+
+#: Plain-language AI summary of the current TAF and METAR for TGPY on the public GMS
+#: site (``src/aviationmet/summary.py``). Both this flag and ``AVIATIONMET_ANTHROPIC_API_KEY`` must be
+#: set, or no call is made and the summary is null. Anonymous subject: audience
+#: ``everyone`` restricted by ``environments``. The owner creates the row by hand with a
+#: success metric (docs/operations/aviation-plain-summary.md); no migration does.
+AVIATIONMET_PLAIN_SUMMARY = "aviationmet-plain-summary"

@@ -29,7 +29,14 @@ from src.organisations import grants
 from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
 
-from . import gmspro_router, rendering, service, settings_router, taf_router
+from . import (
+    gmspro_router,
+    rendering,
+    service,
+    settings_router,
+    summary_router,
+    taf_router,
+)
 from .models import AviationWarning, Transmission, WarningKind, WarningStatus
 from .schemas import (
     AviationAccess,
@@ -348,4 +355,5 @@ async def discard_warning(*, session: SessionDep, org: Writer, warning_id: str) 
 
 router.include_router(taf_router.router)
 router.include_router(gmspro_router.router)
+router.include_router(summary_router.router)
 router.include_router(settings_router.router)

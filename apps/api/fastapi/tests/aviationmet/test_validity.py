@@ -164,7 +164,10 @@ async def test_trailing_newline_equals_and_direction_without_speed_are_refused(
 def test_the_job_is_in_the_manifest() -> None:
     from src.aviationmet.register import DOMAIN
 
-    assert [j.function for j in DOMAIN.jobs] == ["src.aviationmet.jobs:expire_warnings"]
+    assert [j.function for j in DOMAIN.jobs] == [
+        "src.aviationmet.jobs:expire_warnings",
+        "src.aviationmet.jobs:generate_summaries",
+    ]
 
 
 async def test_validity_may_not_have_started_long_ago(

@@ -137,6 +137,7 @@
       "/api/v1/aviationmet/org/tafs",
       "/api/v1/aviationmet/org/tafs/next-window",
       "/api/v1/aviationmet/org/warnings",
+      "/api/v1/aviationmet/public/aerodrome-weather",
       "/api/v1/billing/customers",
       "/api/v1/billing/invoices",
       "/api/v1/billing/org/subscriptions",

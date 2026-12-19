@@ -45,3 +45,4 @@ The test's covered set is `outbound_email`, the `email.send` outbox payloads, `a
 - `email_suppression` stores only `email_hash` for new rows (`email` is a nullable legacy column). `is_suppressed` and `suppress_email` hash the address and also match legacy plaintext rows. The plaintext-removal data migration is a separate, backup-gated step (docs/operations/release-runbook.md).
 
 - Business mail (Bookings, Events) sends as "<Business> via Barrels"; Reply-To only for a verified member email (`notifications.sender_identity`); the From address never changes, and `send_email` cleans both values.
+- Staff letters (#2269) send as "<First> from Barrels" (`email.staff_sender_identity`): a first name holding a reserved term ("Support", "Security", "GMS", "Barrels", look-alikes folded) gives the default sender, and the staff Reply-To is kept only on the domain of `EMAILS_FROM_EMAIL`, else dropped.

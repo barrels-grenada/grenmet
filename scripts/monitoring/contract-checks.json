@@ -164,6 +164,7 @@
       "/api/v1/cap/areas/predefined",
       "/api/v1/cap/audit",
       "/api/v1/cap/catalogs",
+      "/api/v1/cap/channel-status",
       "/api/v1/cap/feeds",
       "/api/v1/cap/gms-catalogue",
       "/api/v1/cap/hazard-profiles",

@@ -115,6 +115,13 @@ export function flaggedListingDecisions(
   });
 }
 
+/** True when `next` should replace `kept` for the same decision. */
+function isOlder(next: Decision, kept: Decision): boolean {
+  if (next.since === null) return false;
+  if (kept.since === null) return true;
+  return new Date(next.since).getTime() < new Date(kept.since).getTime();
+}
+
 /**
  * One list, oldest first, one row per id (a business both waiting and flagged
  * shows once). Items without a time follow the dated ones, in the order given.
@@ -122,12 +129,14 @@ export function flaggedListingDecisions(
 export function mergeDecisions(
   lists: readonly (readonly Decision[])[]
 ): Decision[] {
-  const seen = new Set<string>();
-  const all = lists.flat().filter((decision) => {
-    if (seen.has(decision.id)) return false;
-    seen.add(decision.id);
-    return true;
-  });
+  // On a repeated id keep the dated row (the flagged one, with its reason and
+  // its own link), and the earliest of two dated rows.
+  const byId = new Map<string, Decision>();
+  for (const decision of lists.flat()) {
+    const kept = byId.get(decision.id);
+    if (!kept || isOlder(decision, kept)) byId.set(decision.id, decision);
+  }
+  const all = [...byId.values()];
   const dated = all
     .filter((decision) => decision.since !== null)
     .sort(

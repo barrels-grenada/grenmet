@@ -153,7 +153,7 @@ async function loadDecisions(
   const merged = mergeDecisions(read.map((part) => part.items));
   // Rows seen in two queues are one decision: take the repeats off the total.
   const repeats = fetched.length - merged.length;
-  const hasListings = sources.length > 1;
+  const hasListings = canOpen(holder, accessForPath("/bookings/listings"));
   return {
     kind: "ready",
     value: {

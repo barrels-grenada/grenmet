@@ -145,6 +145,26 @@ describe("decisions", () => {
   });
 });
 
+describe("mergeDecisions on a repeated id", () => {
+  const both = listing({ sender_name_flagged_at: "2026-12-18T09:00:00Z" });
+
+  it("keeps the flagged row whichever queue comes first", () => {
+    const pending = pendingListingDecisions([both]);
+    const flagged = flaggedListingDecisions([both], NOW);
+    for (const lists of [
+      [pending, flagged],
+      [flagged, pending],
+    ]) {
+      const merged = mergeDecisions(lists);
+      expect(merged).toHaveLength(1);
+      expect(merged[0]).toMatchObject({
+        href: "/bookings/listings?queue=flagged",
+        since: "2026-12-18T09:00:00Z",
+      });
+    }
+  });
+});
+
 describe("auditLine", () => {
   it("shows Grenada wall-clock time and who did what", () => {
     const entry = {

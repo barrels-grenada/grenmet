@@ -150,6 +150,12 @@ describe("loadDashboard", () => {
     expect(decisions.kind).toBe("ready");
     if (decisions.kind === "ready") {
       expect(decisions.value.items).toHaveLength(1);
+      // The flagged row wins: it carries the reason, the date and its link.
+      expect(decisions.value.items[0]).toMatchObject({
+        detail: "sender name flagged, asked yesterday",
+        href: "/bookings/listings?queue=flagged",
+        since: "2026-12-18T09:00:00Z",
+      });
       expect(decisions.value.total).toBe(1);
       expect(decisions.value.exact).toBe(false);
     }

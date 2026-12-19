@@ -156,6 +156,8 @@ def sign_and_verify(xml: str, *, now: datetime | None = None) -> str:
     cert_src = cap_config.CAP_SIGNING_CERT
     key_src = cap_config.CAP_SIGNING_KEY
     if not (cert_src and key_src):
+        # Explicit and safe: warnings are never blocked by a missing key (ADR-0089).
+        logger.warning("CAP signing is not configured; publishing unsigned")
         return xml
     try:
         return _checked_sign(xml, cert_src, now or datetime.now(UTC))

@@ -17,9 +17,9 @@ from src.utils.datetime import utc_now
 from . import badges, service, summary
 from .dependencies import (
     EntriesReader,
+    ProgramsManager,
     RedemptionsReader,
     RewardsManager,
-    ProgramsManager,
     RewardsOrgRead,
     RewardsOrgStaff,
 )

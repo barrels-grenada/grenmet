@@ -8,10 +8,8 @@ from src.dependencies import CurrentUser
 from src.organisations.api_key_auth import OrgAccess, org_or_key
 from src.organisations.dependencies import (
     OrgContext,
-    require_org_app,
     require_org_permission,
 )
-from src.organisations.models import MembershipRole
 
 
 async def get_rewards_manager(current_user: CurrentUser) -> User:

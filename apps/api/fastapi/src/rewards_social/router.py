@@ -19,9 +19,9 @@ from src.openapi_responses import (
 )
 from src.rewards.config import rewards_settings
 from src.rewards.dependencies import (
+    ChallengesManager,
     ChallengesReader,
     LeaderboardReader,
-    ChallengesManager,
 )
 
 from . import service

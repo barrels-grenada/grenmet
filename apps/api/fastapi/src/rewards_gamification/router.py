@@ -16,8 +16,8 @@ from src.openapi_responses import (
     ResponseMap,
 )
 from src.rewards.dependencies import (
-    AchievementsReader,
     AchievementsManager,
+    AchievementsReader,
     TrailsManager,
     TrailsReader,
     VenuesManager,

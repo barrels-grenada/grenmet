@@ -71,7 +71,7 @@ async def test_owners_and_admins_hold_every_key_and_members_none(
         )
         assert membership is not None
         held[user.id] = await grants.effective_keys(db_async, membership=membership)
-    assert KEYS <= held[holder.id]
+    assert held[holder.id] >= KEYS
     assert not KEYS & held[member.id]
 
 

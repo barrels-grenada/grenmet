@@ -55,4 +55,14 @@ async def wait_until_blocked(
                 f"expected {count} backend(s) waiting on a lock within {within}s, "
                 f"saw {blocked}"
             )
-        await asyncio.sleep(_POLL_SECONDS)
+        await asyncio.sleep(_POLL_SECONDS)  # sleep-ok: poll interval
+
+
+async def wait_until(predicate: Callable[[], bool], *, within: float = 10.0) -> None:
+    """Return once ``predicate()`` is true: for ordering between in-process tasks
+    or threads that no event covers. Raises ``AssertionError`` after ``within`` seconds."""
+    deadline = time.monotonic() + within
+    while not predicate():
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"condition not met within {within}s")
+        await asyncio.sleep(_POLL_SECONDS)  # sleep-ok: poll interval

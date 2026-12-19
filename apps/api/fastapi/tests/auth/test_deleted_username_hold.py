@@ -22,6 +22,7 @@ from src.worker import retention
 from tests.factories import make_user
 from tests.naive_time import naive_utc
 from tests.organisations.support import headers_for
+from tests.utils.lock_waits import wait_until_blocked
 
 ME = "/api/v1/auth/users/me/username"
 
@@ -496,7 +497,7 @@ async def test_a_rename_in_flight_finishes_before_the_deletion_reads_the_names(
     renaming = asyncio.create_task(rename())
     await renamed.wait()
     deleting = asyncio.create_task(remove())
-    await asyncio.sleep(0.5)
+    await wait_until_blocked()
     # The deletion waits for the rename's row lock; it has not read the old name.
     assert not deleting.done()
     may_commit.set()
@@ -552,7 +553,7 @@ async def test_a_rename_that_waited_for_the_deletion_is_refused(
         await usernames.lock_for_deletion(deleting, person)
         renaming = asyncio.create_task(rename())
         await waiting.wait()
-        await asyncio.sleep(0.5)
+        await wait_until_blocked()
         assert not renaming.done()
         await service.delete_user(session=deleting, user=person)
 
@@ -642,7 +643,7 @@ async def test_the_purge_spares_a_hold_renewed_while_it_waited(
         )
         # The purge has picked the expired row and waits for that lock.
         purging = asyncio.create_task(purge())
-        await asyncio.sleep(0.5)
+        await wait_until_blocked()
         assert not purging.done()
         await renewing.commit()
 

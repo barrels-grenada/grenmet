@@ -472,7 +472,7 @@ async def test_deletion_sees_an_in_flight_uncommitted_accept(
 
 @pytest.mark.parametrize("reactivation", [False, True])
 async def test_an_accept_queued_behind_a_deletion_is_refused(
-    db_async: AsyncSession, reactivation: bool
+    db_async: AsyncSession, reactivation: bool, monkeypatch: pytest.MonkeyPatch
 ):
     """The deletion holds the account lock; an accept queued behind it continues with a
     refreshed account, sees it anonymised and fails: no membership is created or
@@ -497,24 +497,39 @@ async def test_an_accept_queued_behind_a_deletion_is_refused(
     await _invitation_for(db_async, org, email, "token-1523-queued")
     leaving_id, org_id = leaving.id, org.id
 
+    loaded = asyncio.Event()
+    holds_lock = asyncio.Event()
+
     async def accept() -> None:
         async with async_session_factory() as session:
             user = await session.get(
                 User, leaving_id
             )  # loaded before the deletion ends
             assert user is not None
+            loaded.set()
+            await holds_lock.wait()  # the deletion holds the account lock first
             await members.accept_invitation(session, user, "token-1523-queued")
             await session.commit()
 
+    real_lock_rosters = grants.lock_affected_rosters
+
+    async def lock_rosters_then_hold(*args, **kwargs):
+        # The deletion holds the account lock here and has not committed: let the
+        # accept start and wait until the database shows it queued behind the lock.
+        result = await real_lock_rosters(*args, **kwargs)
+        holds_lock.set()
+        await wait_until_blocked()
+        return result
+
+    monkeypatch.setattr(grants, "lock_affected_rosters", lock_rosters_then_hold)
     deleting = async_session_factory()
     task = None
     try:
         user = await deleting.get(User, leaving_id)
         assert user is not None
         task = asyncio.create_task(accept())
-        await auth_service.delete_user(session=deleting, user=user)
-        await wait_until_blocked()  # the accept is now waiting on the account lock
-        await deleting.commit()
+        await asyncio.wait_for(loaded.wait(), timeout=DELETE_TIMEOUT_SECONDS)
+        await auth_service.delete_user(session=deleting, user=user)  # commits
     finally:
         await deleting.close()
     with pytest.raises(AppException):

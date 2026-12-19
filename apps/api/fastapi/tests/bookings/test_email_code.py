@@ -703,9 +703,9 @@ class _DelayedRedis:
     async def get(self, _key: str) -> str:
         # Mirror the client's per-command socket timeout.
         if self.delay > self.limit:
-            await asyncio.sleep(self.limit)
+            await asyncio.sleep(self.limit)  # sleep-ok: stub redis latency
             raise TimeoutError("redis timed out")
-        await asyncio.sleep(self.delay)
+        await asyncio.sleep(self.delay)  # sleep-ok: stub redis latency
         return "stored"
 
 

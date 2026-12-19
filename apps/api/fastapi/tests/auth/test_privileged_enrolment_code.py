@@ -387,7 +387,7 @@ async def test_parallel_setups_share_the_window_cap(
     sent: list[str] = []
 
     async def slow_send(**kwargs: str) -> None:
-        await asyncio.sleep(0.05)
+        await asyncio.sleep(0.05)  # sleep-ok: stub slow send
         sent.append(kwargs["code"])
 
     monkeypatch.setattr(totp_enrolment, "_send_enrolment_code", slow_send)

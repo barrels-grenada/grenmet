@@ -1,79 +1,105 @@
-"""Ratchet: no new sleep-based waits in the API tests (issue #2601).
+"""No unexplained sleep-based waits in the API tests (issue #2601).
 
 A fixed sleep only guesses that a concurrent task has reached its lock. Wait on a real
 signal instead: ``tests.utils.lock_waits.wait_until_blocked`` for database locks, an
-``asyncio.Event`` for in-process ordering. A sleep that is the thing under test (a
-timeout, a stub delay) stays when its line carries a comment starting ``# sleep-ok:``
-with the reason. Sleeps written before the ratchet are counted per file in ``BASELINE``;
-convert one and lower its count, never raise one.
+``asyncio.Event`` or ``lock_waits.wait_until`` for in-process ordering. A sleep that is
+the thing under test (a stub that answers slowly, a poll interval) stays when a comment
+on its call carries ``# sleep-ok: <reason>``.
+
+Every call named ``sleep`` on asyncio, anyio, trio or time, and every bare ``sleep``
+imported from them, counts unless its argument is the constant zero (a bare yield).
+That includes named constants, ``delay=`` keywords and calls split over several lines.
 """
 
-import re
-from collections import Counter
+import ast
 from pathlib import Path
 
 TESTS = Path(__file__).parent
-SLEEP = re.compile(
-    r"\b(?:asyncio|anyio|time)\.sleep\(\s*(?:0?\.\d*[1-9]\d*|[1-9]\d*(?:\.\d+)?)\s*\)"
-)
 SELF = Path(__file__).name
-
-BASELINE: dict[str, int] = {
-    "auth/test_breached_password_routes.py": 1,
-    "auth/test_breached_passwords.py": 1,
-    "auth/test_deleted_username_hold.py": 3,
-    "auth/test_deletion_clears_email_log.py": 1,
-    "auth/test_email_code_send_limit.py": 1,
-    "auth/test_privileged_enrolment_code.py": 1,
-    "auth/test_session_reuse.py": 1,
-    "auth/test_sign_in_setup_lock_order.py": 1,
-    "auth/test_signup_squatting.py": 1,
-    "billing/test_no_network_in_transaction.py": 1,
-    "bookings/test_about_and_gallery.py": 1,
-    "bookings/test_external_calendar.py": 2,
-    "bookings/test_waitlist.py": 1,
-    "cap/test_cap_state_machine.py": 1,
-    "cap/test_dispatch.py": 2,
-    "cap/test_publish_pinning.py": 2,
-    "cap/test_safe_fetch.py": 2,
-    "janitorial/test_contractor_organisation.py": 1,
-    "payments/test_payment_retries.py": 1,
-    "telemetry/test_operational_metrics.py": 1,
-    "test_email_resilience.py": 2,
-    "test_eregister_send.py": 1,
-    "test_fetch_iwxxm_schemas_retry.py": 1,
-    "test_idempotency.py": 1,
-    "test_mail_drain.py": 1,
-    "test_migration_rehearsal_deadlock.py": 1,
-    "webhooks_out/test_pinned_fetch.py": 1,
-}
+MODULES = {"asyncio", "anyio", "trio", "time"}
+REASON = "# sleep-ok:"
 
 
-def _unreasoned_sleeps() -> Counter[str]:
-    found: Counter[str] = Counter()
-    for path in sorted(TESTS.rglob("*.py")):
-        if path.name == SELF:
-            continue
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if SLEEP.search(line) and "# sleep-ok:" not in line:
-                found[path.relative_to(TESTS).as_posix()] += 1
-    return found
+def _bare_sleep_names(tree: ast.Module) -> set[str]:
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module in MODULES:
+            names.update(
+                alias.asname or alias.name
+                for alias in node.names
+                if alias.name == "sleep"
+            )
+    return names
 
 
-def test_no_new_sleep_based_waits() -> None:
-    found = _unreasoned_sleeps()
-    grown = {
-        name: count for name, count in found.items() if count > BASELINE.get(name, 0)
-    }
-    assert not grown, (
-        "new sleep-based waits (use wait_until_blocked or an asyncio.Event, or add "
-        f"'# sleep-ok: <reason>'): {grown}"
+def _is_sleep(call: ast.Call, bare: set[str]) -> bool:
+    func = call.func
+    if isinstance(func, ast.Attribute):
+        return (
+            func.attr == "sleep"
+            and isinstance(func.value, ast.Name)
+            and func.value.id in MODULES
+        )
+    return isinstance(func, ast.Name) and func.id in bare
+
+
+def _is_zero(call: ast.Call) -> bool:
+    values = [*call.args, *(kw.value for kw in call.keywords)]
+    return (
+        len(values) == 1
+        and isinstance(values[0], ast.Constant)
+        and values[0].value == 0
     )
 
 
-def test_baseline_only_shrinks() -> None:
-    found = _unreasoned_sleeps()
-    stale = {
-        name: count for name, count in BASELINE.items() if found.get(name, 0) < count
+def unexplained_sleeps(source: str) -> list[int]:
+    """Line numbers of sleeps with no ``# sleep-ok:`` comment on any line of the call."""
+    tree = ast.parse(source)
+    lines = source.splitlines()
+    bare = _bare_sleep_names(tree)
+    found: list[int] = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and _is_sleep(node, bare)):
+            continue
+        if _is_zero(node):
+            continue
+        end = node.end_lineno or node.lineno
+        if not any(REASON in line for line in lines[node.lineno - 1 : end]):
+            found.append(node.lineno)
+    return sorted(found)
+
+
+def test_no_unexplained_sleep_based_waits() -> None:
+    found = {
+        path.relative_to(TESTS).as_posix(): hits
+        for path in sorted(TESTS.rglob("*.py"))
+        if path.name != SELF
+        and (hits := unexplained_sleeps(path.read_text(encoding="utf-8")))
     }
-    assert not stale, f"lower these BASELINE counts to match the tests: {stale}"
+    assert not found, (
+        "sleep-based waits (use wait_until_blocked, wait_until or an asyncio.Event, "
+        f"or add '{REASON} <reason>'): {found}"
+    )
+
+
+def test_the_guard_sees_every_form_of_sleep() -> None:
+    caught = unexplained_sleeps(
+        "import asyncio, time\n"
+        "from asyncio import sleep\n"
+        "from time import sleep as nap\n"
+        "async def f():\n"
+        "    await asyncio.sleep(0.5)\n"  # 5
+        "    await sleep(1)\n"  # 6
+        "    nap(2)\n"  # 7
+        "    await asyncio.sleep(DELAY)\n"  # 8
+        "    await asyncio.sleep(delay=0.1)\n"  # 9
+        "    await asyncio.sleep(\n"  # 10
+        "        0.2\n"
+        "    )\n"
+        "    await asyncio.sleep(0)\n"
+        "    await asyncio.sleep(0.3)  # sleep-ok: stub\n"
+        "    await asyncio.sleep(\n"
+        "        0.4  # sleep-ok: split call\n"
+        "    )\n"
+    )
+    assert caught == [5, 6, 7, 8, 9, 10]

@@ -17,6 +17,7 @@ from resend.exceptions import ResendError
 
 from src import email as email_module
 from src.email_config import email_settings
+from tests.utils.lock_waits import wait_until
 
 # Captured before conftest swaps both for recorders that never reach the SDK.
 _real_send_email = email_module.send_email
@@ -191,9 +192,9 @@ async def test_run_send_runs_at_most_the_slot_count_at_once(
     async with anyio.create_task_group() as group:
         group.start_soon(one, "a@example.com")
         group.start_soon(one, "b@example.com")
-        await anyio.sleep(0.05)
+        await wait_until(lambda: len(started) == 2)
         group.start_soon(one, "c@example.com")
-        await anyio.sleep(0.4)
+        await wait_until(lambda: "busy" in outcomes)
         release.set()
 
     assert sorted(started) == ["a@example.com", "b@example.com"]

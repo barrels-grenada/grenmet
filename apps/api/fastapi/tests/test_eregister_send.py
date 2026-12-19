@@ -50,6 +50,7 @@ from src.notifications.models import OutboundEmail
 from tests.eregister_split_keys import keys_after_split
 from tests.factories import assign_role, make_role_with_permission, make_user
 from tests.iwxxm_support import require_schemas
+from tests.utils.lock_waits import wait_until_blocked
 
 ROOT = Path(__file__).resolve().parents[1]
 OBSERVED = datetime(2026, 3, 30, 12, 0, tzinfo=UTC)
@@ -1855,7 +1856,7 @@ async def test_an_original_paused_after_claiming_the_hour_cannot_overtake_its_co
             qc_url(original, "correct"), json={"body": fixed_body, "reason": "typo"}
         )
     )
-    await asyncio.sleep(0.5)
+    await wait_until_blocked()
     assert not fixing.done()
     proceed.set()
     assert (await asyncio.wait_for(accepting, 20)).status_code == 200

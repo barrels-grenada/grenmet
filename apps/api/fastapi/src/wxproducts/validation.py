@@ -17,7 +17,6 @@ from src.product_values import number as number
 from src.product_values import optional_number as optional_number
 from src.sectors import unknown_sectors
 from src.utils.timezones import GRENADA as GRENADA
-from src.utils.timezones import local_time
 
 from . import synop_codes, units
 from .schemas import (

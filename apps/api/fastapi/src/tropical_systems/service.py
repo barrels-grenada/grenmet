@@ -24,7 +24,8 @@ from src.auth.models import User
 from src.auth.policy import require_permission
 from src.exceptions import NotFoundError, ProductValidationError
 from src.guidance_schemas import GuidanceFact, GuidanceSystem, ProductGuidance
-from src.utils.timezones import GRENADA, local_time
+from src.product_values import local_time
+from src.utils.timezones import GRENADA
 from src.weather_models import (
     AuthoredProduct,
     ProductRevision,

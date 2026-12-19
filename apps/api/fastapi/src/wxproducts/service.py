@@ -15,7 +15,7 @@ from src import outlook_hooks
 from src.auth import placeholders
 from src.auth.models import User
 from src.database import async_session_factory
-from src.utils.timezones import local_time
+from src.product_values import local_time
 
 from . import guidance, transitions, validation
 from .exceptions import ProductValidationError, RevisionConflict

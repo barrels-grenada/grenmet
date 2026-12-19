@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.utils.timezones import local_time
+from src.product_values import local_time
 
 from . import presentation, service
 from .schemas import (

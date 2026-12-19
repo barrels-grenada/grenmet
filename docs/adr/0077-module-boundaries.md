@@ -115,6 +115,21 @@ TAF without importing `eregister` (a product-to-product import). The SYNOP-based
 METAR/SPECI builder, which needs the register workbook, stays in
 `eregister/encoders/iwxxm.py` and imports `src.iwxxm`. No allowlist entry was added.
 
+## Amendment, 19 Dec 2026 (#3002)
+
+`hazard_library` is a platform module. It holds what both the CAP desk and the
+impact-based matrix read: the `CapSeverity` and `CapCategory` code lists
+(`cap_codes.py`), the hazard profile table and its state (`models.py`, still the
+table `cap.hazard_profile`, no migration), the GMS product and colour rules
+(`levels.py`), the hazard profile and matrix schemas (`schemas.py`, was
+`cap/profile_schemas.py`) and the approved-library lookup (`matrix.py`).
+`cap.models`, `cap.levels` and `cap.ibf_suggest` re-export the moved names as the
+same objects, so callers and OpenAPI component names do not change, and
+`cap/escalation.py` reads the library through `hazard_library.matrix` instead of
+`ibf_suggest`. The CAP-parameter half of `levels.py` stays in `cap`. This is
+slice 0: the IBF and hazard profile routes move in later slices. No allowlist
+entry was added.
+
 ## Consequences
 
 - New coupling is blocked from today. Existing coupling is visible and counted.

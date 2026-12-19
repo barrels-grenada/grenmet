@@ -3,13 +3,13 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from src.cap.levels import GmsColour
-from src.cap.models import CapCategory, CapSeverity
+from src.hazard_library.cap_codes import CapCategory, CapSeverity
+from src.hazard_library.levels import GmsColour
 from src.models import BaseModel, UtcDateTime
 from src.utils import risk_matrix as ibf
 
 # The GMS products a profile can template. "Advisory" is kept for the marine
-# Small Craft Advisory; see src/cap/levels.py.
+# Small Craft Advisory; see src/hazard_library/levels.py.
 ProfileLevel = Literal["Outlook", "Watch", "Warning", "Advisory"]
 
 # The axes of the impact-based forecasting matrix (src/utils/risk_matrix.py).

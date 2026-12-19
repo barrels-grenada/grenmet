@@ -27,7 +27,7 @@ from src.alert_sources import SavedAlert
 from src.auth.models import User
 from src.auth.policy import require_permission
 from src.baseline import product_access
-from src.cap import ibf_suggest, service
+from src.cap import service
 from src.cap.levels import (
     OVERRIDE_REASON,
     GmsColour,
@@ -54,6 +54,7 @@ from src.cap.schemas import (
 )
 from src.cap.transitions import OPEN_STATES
 from src.exceptions import AppValidationError, AuthorizationError
+from src.hazard_library import matrix as library_matrix
 from src.utils import risk_matrix as ibf
 from src.utils.timezones import GRENADA
 
@@ -215,9 +216,9 @@ async def _matrix_parameters(
     )
     if likelihood not in ibf.LIKELIHOODS or impact not in ibf.IMPACTS:
         return []
-    library = await ibf_suggest.latest_approved(session, kind)
+    library = await library_matrix.latest_approved(session, kind)
     definition = library[1] if library else None
-    suggested = ibf_suggest.colour_for_kind(definition, likelihood, impact)
+    suggested = library_matrix.colour_for_kind(definition, likelihood, impact)
     parameters = [
         CapNameValue(value_name=LIKELIHOOD_PARAMETER, value=likelihood),
         CapNameValue(value_name=IMPACT_PARAMETER, value=impact),

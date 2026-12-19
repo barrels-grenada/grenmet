@@ -132,6 +132,9 @@ export { apiKeyPublicSchema } from "./apiKeyPublicSchema.js";
 export { apiKeyRotateSchema } from "./apiKeyRotateSchema.js";
 export { apiKeyScopeCatalogueSchema } from "./apiKeyScopeCatalogueSchema.js";
 export { appAccessStatusSchema } from "./appAccessStatusSchema.js";
+export { appConsentPublicPropertiesFieldsItemsEnumSchema } from "./appConsentPublicPropertiesFieldsItemsEnumSchema.js";
+export { appConsentPublicPropertiesGrantedFieldsItemsEnumSchema } from "./appConsentPublicPropertiesGrantedFieldsItemsEnumSchema.js";
+export { appConsentPublicSchema } from "./appConsentPublicSchema.js";
 export { appEmailCodeStartSchema } from "./appEmailCodeStartSchema.js";
 export { appEmailCodeVerifySchema } from "./appEmailCodeVerifySchema.js";
 export { appEntitlementUpdateSchema } from "./appEntitlementUpdateSchema.js";
@@ -875,6 +878,17 @@ export {
   authGetAccessReviewsStatus409Schema,
   authGetAccessReviewsStatus422Schema,
 } from "./authGetAccessReviewsSchema.js";
+export {
+  authGetAccountAppConsentBodySchema,
+  authGetAccountAppConsentErrorSchema,
+  authGetAccountAppConsentPathAppSchema,
+  authGetAccountAppConsentPathSchema,
+  authGetAccountAppConsentResponseSchema,
+  authGetAccountAppConsentStatus200Schema,
+  authGetAccountAppConsentStatus401Schema,
+  authGetAccountAppConsentStatus404Schema,
+  authGetAccountAppConsentStatus422Schema,
+} from "./authGetAccountAppConsentSchema.js";
 export {
   authGetAccountSecurityErrorSchema,
   authGetAccountSecurityResponseSchema,

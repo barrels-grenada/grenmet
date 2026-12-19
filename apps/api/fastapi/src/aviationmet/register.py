@@ -37,12 +37,21 @@ DOMAIN = Domain(
     events=EVENTS,
     schemas=("aviationmet",),
     model_modules=("src.aviationmet.models",),
-    registrations=("src.aviationmet.audit",),
+    registrations=("src.aviationmet.audit", "src.aviationmet.approval_source"),
     # Issued warnings past their validity leave "issued" (every five minutes).
     jobs=(
         WorkerJob(
             "src.aviationmet.jobs:expire_warnings",
             cron={"minute": set(range(0, 60, 5))},
+        ),
+        # Plain-language summaries queued by the public route; a no-op while off.
+        WorkerJob(
+            "src.aviationmet.jobs:generate_summaries",
+            cron={
+                "second": {5, 20, 35, 50},
+                "timeout": 150,
+                "run_at_startup": False,
+            },
         ),
     ),
     permissions=(

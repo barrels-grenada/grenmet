@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap import newsletter_source as cap_newsletter
 from src.feature_flags import service as flag_service
+from src.forecasts import newsletter_source as wx_newsletter
 from src.subscriptions import newsletter
 from src.subscriptions.config import subscriptions_settings
 from src.subscriptions.constants import HURRICANE_MODE_FLAG
-from src.wxproducts import newsletter_source as wx_newsletter
 
 _NOW = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)  # 11:00 in Grenada
 _DAY = _NOW.astimezone(newsletter.GRENADA).date()

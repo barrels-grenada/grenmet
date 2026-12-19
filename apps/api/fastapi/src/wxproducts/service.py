@@ -1,7 +1,7 @@
 import logging
 from collections.abc import Collection
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -11,11 +11,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import outlook_hooks, published_products
 from src.auth import placeholders
 from src.auth.models import User
 from src.database import async_session_factory
 
-from . import guidance, transitions, tropical_systems, validation
+from . import guidance, transitions, validation
 from .exceptions import ProductValidationError, RevisionConflict
 from .models import (
     AuthoredProduct,
@@ -23,10 +24,10 @@ from .models import (
     AviationDraftRevision,
     ProductRevision,
 )
+from .published_source import issue
 from .schemas import (
     AviationDraftWrite,
     AviationKind,
-    IssueDetails,
     ProductKind,
     ProductPdfSource,
     ProductPdfSourceAdapter,
@@ -39,37 +40,12 @@ from .schemas import (
     stored_record,
     values_as_dict,
 )
-from .validation import ISSUE_HOURS, local_time
 
 logger = logging.getLogger(__name__)
 
 
 def is_current(product: PublishedProduct, now: datetime) -> bool:
-    values = product.values
-    try:
-        if isinstance(values, IssueDetails):
-            issued_value = values.issuedAt or ""
-            valid_from_value = values.validFrom or ""
-            valid_to_value = values.validTo or ""
-        else:
-            issued_value = values.get("issuedAt", "")
-            valid_from_value = values.get("validFrom", "")
-            valid_to_value = values.get("validTo", "")
-        if product.kind in ISSUE_HOURS:
-            day = issued_value[:10]
-            issued = local_time(f"{day}T{ISSUE_HOURS[product.kind]:02}:00")
-            start = issued
-            end = issued.replace(hour=7) + timedelta(
-                days=5 if product.kind == "evening" else 1
-            )
-        else:
-            issued = local_time(issued_value)
-            start = local_time(valid_from_value)
-            end = local_time(valid_to_value)
-        published = datetime.fromisoformat(product.publishedAt)
-        return published <= now and issued <= now and start <= now < end
-    except ValueError, OverflowError:
-        return False
+    return published_products.is_current(issue(product), now)
 
 
 FORECASTER_ID = "forecasterId"
@@ -624,7 +600,7 @@ async def write_product(
         )
         await session.flush()
         # Derived tracked-system entries commit with the revision they index.
-        await tropical_systems.record_revision(
+        await outlook_hooks.record_revision(
             session,
             kind=body.kind,
             product_id=body.id,

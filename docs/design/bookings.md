@@ -184,6 +184,8 @@ service list three screens long.
 
 ## Home page (`/`), version 2 (shop.app feel)
 
+Settings › Profile › Home page: "Type of business" (`business_type`) and "Cover photo" (`cover_file_id`, upload purpose `booking-cover`, 5 MB, the same three-step flow as the logo) save with the profile and feed the home page type tiles and card photos. `types_available` comes from the API, and the page's `type` parameter is validated against `bookingBusinessType`.
+
 Calm, large and rounded, in the manner of shop.app (structure and feel only,
 never its name, marks, purple or images). The page sits on a near-white ground
 (token `--color-ground`, `#fbfbfc`, class `bg-ground`, declared in the app's
@@ -267,16 +269,25 @@ follows the Met Service admin portal: persistent navigation, a page header
 with the title and the page's actions, content in cards. The colours do
 not: the Studio uses the Bookings tokens only, never `--gm-*`.
 
+- **Today** (`/studio/<business>`, #4451; owner-approved preview 19 Dec 2026).
+  A narrow centred column (`max-w-2xl`) in this order: bookings waiting to be
+  confirmed (a `warning`-tinted card, Confirm in place for owners and admins),
+  today's agenda (no free time: the API has no staff-callable read for it),
+  then the week's numbers as three kit `StatTile`s with their change written
+  out. A section with no data stays out; nothing is sample data. Left out until
+  the API has them: free slots, new customers and a booking-source breakdown.
+  Today is the first navigation item and phone tab and carries the waiting
+  count.
 - **Shell** (`components/studio/studio-shell.tsx`, drawn by
   `studio/[orgSlug]/layout.tsx`). The studio is on the shared admin kit
   (`@barrelsgd/admin-kit`, ADR-0068, `docs/web/admin-kit.md`): the Met Service
   portal layout in the Bookings colours. Laptops: an inset collapsible sidebar
   with the business name and a navy "B" mark on top, grouped navigation
-  (Bookings: Agenda, New booking; Business: Services, People, Customers, Settings, Plan &
+  (Bookings: Today, Agenda, New booking; Business: Services, People, Customers, Settings, Plan &
   billing; Your page: View my page, which opens in a new tab), and the signed-in person with Sign out at
   the bottom; a slim top bar with the sidebar toggle, search (command palette
   fed by the same navigation) and, for owners and admins, New booking. Phones:
-  the same top bar (sticky, with the business name, which links to the agenda; it pads for the notch and the home indicator, `viewport-fit=cover` on the studio only) and a bottom tab bar of Agenda, New booking (owners and admins), Services, Customers and More, which opens the sidebar as a sheet. The bar sits in thumb reach and pads for the safe areas; it is hidden from md up. The body does not bounce or pull to refresh. The waiting count is Agenda's
+  the same top bar (sticky, with the business name, which links to Today; it pads for the notch and the home indicator, `viewport-fit=cover` on the studio only) and a bottom tab bar of Today, New booking (owners and admins), Services, Customers and More, which opens the sidebar as a sheet. The bar sits in thumb reach and pads for the safe areas; it is hidden from md up. The body does not bounce or pull to refresh. The waiting count is Today's
   badge. Targets are 44 px or more, the current item carries
   `aria-current="page"`, and the page keeps bottom padding so the bar covers
   nothing. New booking and Plan & billing are for owners and admins only.
@@ -313,7 +324,7 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   agenda reads of 62 days each (the API's limit), so a request older than 11
   weeks, or later than 6 weeks ahead, is not listed or counted. When more than
   100 per window exist it says "Showing n of m". The same
-  count sits on the Agenda navigation item. The count is read on a full page
+  count sits on the Today navigation item. The count is read on a full page
   load and again after Confirm, Decline or Change time; it does not update
   while browsing between pages, and there is no polling for now. "Awaiting deposit" is not listed:
   that waits for the customer.
@@ -342,7 +353,7 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
     "will tell you how to pay this deposit directly" when there are none; the manage
     page shows the amount to pay the business and no payment summary. If the payment cannot start, the request
     stays pending: "The payment could not be started ... Press Confirm again; if it
-    keeps failing, cancel the request." 
+    keeps failing, cancel the request."
   - Customer, before acceptance: service row "Deposit EC$50, paid after your
     request is accepted"; form "Nothing to pay now. This is a request: if
     <business> accepts it, we will email you to pay a deposit of EC$50 (the rest
@@ -385,19 +396,19 @@ not: the Studio uses the Bookings tokens only, never `--gm-*`.
   - "Services to start with": the starter lists for that kind, each listing its
     services with length and EC$ price, plus "Start with no services". The first
     list is chosen when the kind changes; "Blank" is never offered.
-  The memorable element is "Your booking page", a preview of the public page.
-  It shows the typed name in the business-name style, then the kind and town,
-  then the chosen services as 56 px rows ("45 min with <owner>", price on the
-  right), and "Booking by Barrels". A "Not open yet" note sits beside its
-  heading. The submit card holds Turnstile, then a `role="alert"` refusal that
-  takes focus, then "Create my business" ("Creating your business…" while
-  pending), then the trial line. Success opens the new agenda, where "Complete
-  your setup" takes over.
-  An empty `/studio` reads "Start taking bookings online" with the same button
-  while sign-up is on. While it is off it reads "You are not part of a business
-  yet" with "Want online bookings for your business?" (Barrels support's
-  address as a link and as text). Both states end with a "Joining a business
-  that is already here?" card.
+    The memorable element is "Your booking page", a preview of the public page.
+    It shows the typed name in the business-name style, then the kind and town,
+    then the chosen services as 56 px rows ("45 min with <owner>", price on the
+    right), and "Booking by Barrels". A "Not open yet" note sits beside its
+    heading. The submit card holds Turnstile, then a `role="alert"` refusal that
+    takes focus, then "Create my business" ("Creating your business…" while
+    pending), then the trial line. Success opens the new agenda, where "Complete
+    your setup" takes over.
+    An empty `/studio` reads "Start taking bookings online" with the same button
+    while sign-up is on. While it is off it reads "You are not part of a business
+    yet" with "Want online bookings for your business?" (Barrels support's
+    address as a link and as text). Both states end with a "Joining a business
+    that is already here?" card.
 - **Client notes** (#2054). A card titled "Client notes" on the Studio booking
   page, directly under the status notices and above the actions, so an allergy
   is read before the appointment. One plain line says "Only your team sees

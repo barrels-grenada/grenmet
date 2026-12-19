@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-19
 
 How agent work in this repository is defined, run, measured and improved. Each
 layer is a file or a command in this repository, so the factory itself is
@@ -18,6 +18,43 @@ to run as Claude cloud scheduled tasks on the owner's subscription, with
 execution at $0 extra spending, no API keys in repository secrets and usage
 credits off.
 
+## On one page
+
+```mermaid
+flowchart LR
+  I[Issue or owner request] --> C[Context: AGENTS.md + nested briefing]
+  C --> B[Builder in its own worktree]
+  B -->|hooks: blocked git, protected files, failure budget| B
+  B --> P[PR into dev, marked ready]
+  P --> R[Fresh-context review + security-reviewer pass]
+  R -->|finding| B
+  R -->|clean| G[review-gate.mjs: Security review line on risk:high and agent-rules PRs]
+  G -->|enforcement files: hooks, settings, .github, package.json, scripts/agents| OM[Owner merges]
+  G -->|everything else| Q[Merge queue: full CI on dev + PR]
+  OM --> Q
+  Q -->|red| B
+  Q -->|green| D[dev]
+  D --> S[staging, promoted on a schedule]
+  S --> O{Owner approves}
+  O --> Prod[production]
+  D --> M[Measure: agents:flow, agents:delivery]
+  M --> F[factory-improve: one repeated failure becomes one rule or check]
+  F --> C
+```
+
+Three ideas carry the whole design:
+
+1. **Context is a budget.** Every session loads the root `AGENTS.md`; a
+   directory's `AGENTS.md` loads only when work touches it, and stays a short
+   briefing with detail in a reference doc
+   (`scripts/guardrails/context-budget.test.mjs` enforces the size).
+2. **Checks beat instructions.** A rule that matters becomes a hook, a
+   guardrail test or a CI gate, because prose can be skipped and a check
+   cannot.
+3. **The owner holds the irreversible doors.** Agents automate everything up
+   to `dev` except changes to enforcement files, which the owner merges;
+   production, secrets, money and deletions stay with the owner.
+
 ## Layers
 
 | Layer | What it is here | Where |
@@ -28,7 +65,7 @@ credits off.
 | Compute | Local worktrees, the agent devcontainer, cloud routines | [workflow.md](workflow.md), [routines.md](routines.md), `.devcontainer/` |
 | Routing | Which agent and model takes which area. Unmeasured: `routing.json` holds the owner's preferences, not data (#3275) | [routines.md](routines.md) → routing, `docs/agents/routing.json` |
 | Data | Session transcripts both tools already keep on this machine | `pnpm agents:sessions` |
-| Metrics | Changes merged, reverts, lead time, tokens and human prompts per change; merge into `dev` → live on production, releases per week, failed deploys | `pnpm agents:flow`, `pnpm agents:delivery`, `pnpm agents:report` |
+| Metrics | Changes merged, reverts, lead time, tokens and human prompts per change; merge into `dev` → live on production, releases per week, failed deploys | `pnpm agents:flow`, `pnpm agents:delivery`, `pnpm agents:report`; weekly record with CI and review numbers: [factory-scorecard.md](factory-scorecard.md) |
 | Scoring | LLM-as-judge verdicts on sampled past sessions, one rubric per scorer | `pnpm agents:score`, `scripts/agents/scorers/*.md` |
 | Skill evals | Does each skill fire on the prompts it should, and not on near-misses | `pnpm agents:skill-evals` |
 | Benchmarks | 25 fixed tasks graded by hidden tests, per agent and model | [benchmarks/](benchmarks/README.md) |

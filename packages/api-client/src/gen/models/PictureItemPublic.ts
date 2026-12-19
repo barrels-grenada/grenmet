@@ -15,4 +15,7 @@ export type PictureItemPublic = {
    */
   occurred_at: string;
   valid_until?: string | null;
+  location?: string | null;
+  checks_done?: number | null;
+  checks_total?: number | null;
 };

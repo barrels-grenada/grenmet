@@ -35,6 +35,7 @@ LEGACY_MODEL_MODULES: tuple[str, ...] = (
     "src.events.models",
     "src.feature_flags.models",
     "src.feedback.models",
+    "src.hazard_library.models",
     "src.hr.absentee.models",
     "src.hr.attendance.models",
     "src.hr.calendar.models",

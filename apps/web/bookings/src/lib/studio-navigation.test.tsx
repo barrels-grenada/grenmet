@@ -22,6 +22,7 @@ function urls(input: Parameters<typeof studioNavigation>[0]) {
 describe("studioNavigation", () => {
   it("links every studio route for an owner or admin", () => {
     expect(urls(OWNER)).toEqual([
+      "/studio/sea-salt",
       "/studio/sea-salt/agenda",
       "/studio/sea-salt/bookings/new",
       "/studio/sea-salt/waitlist",
@@ -37,6 +38,7 @@ describe("studioNavigation", () => {
   it("leaves New booking and Plan & billing out for a member", () => {
     const member = { ...OWNER, canManage: false };
     expect(urls(member)).toEqual([
+      "/studio/sea-salt",
       "/studio/sea-salt/agenda",
       "/studio/sea-salt/waitlist",
       "/studio/sea-salt/services",
@@ -63,10 +65,10 @@ describe("studioNavigation", () => {
     expect(page).toMatchObject({ newTab: true });
   });
 
-  it("offers Agenda, New booking, Services and Customers on the phone tab bar", () => {
+  it("offers Today, New booking, Services and Customers on the phone tab bar", () => {
     expect(
       getTabItems(studioNavigation(OWNER)).map((item) => item.title)
-    ).toEqual(["Agenda", "New booking", "Services", "Customers"]);
+    ).toEqual(["Today", "New booking", "Services", "Customers"]);
   });
 
   it("leaves New booking off the phone tab bar for a member", () => {
@@ -74,10 +76,10 @@ describe("studioNavigation", () => {
       getTabItems(studioNavigation({ ...OWNER, canManage: false })).map(
         (item) => item.title
       )
-    ).toEqual(["Agenda", "Services", "Customers"]);
+    ).toEqual(["Today", "Services", "Customers"]);
   });
 
-  it("puts the waiting count on Agenda only when there is one", () => {
+  it("puts the waiting count on Today only when there is one", () => {
     const agenda = (pendingCount: number | null) =>
       studioNavigation({ ...OWNER, pendingCount })[0]?.items[0];
     expect(agenda(3)).toMatchObject({
@@ -103,6 +105,7 @@ describe("studioNavigation", () => {
   });
 
   it.each([
+    ["/studio/sea-salt", "today"],
     ["/studio/sea-salt/agenda", "agenda"],
     ["/studio/sea-salt/bookings/new", "new-booking"],
     ["/studio/sea-salt/services", "services"],

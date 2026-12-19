@@ -28,9 +28,8 @@ function profile(
   } as unknown as CapProfilePublic;
 }
 
-const ALL: Pick<DeskPermissions, "approve" | "libraryManage"> = {
-  approve: true,
-  libraryManage: true,
+const ALL: Pick<DeskPermissions, "libraryApprove"> = {
+  libraryApprove: true,
 };
 
 describe("groupProfiles", () => {
@@ -75,7 +74,7 @@ describe("approvalCheck", () => {
   it("refuses without library and approval access", () => {
     const result = approvalCheck(
       profile({ key: "a", version: 1 }),
-      { approve: true, libraryManage: false },
+      { libraryApprove: false },
       REVIEWER
     );
     expect(result.allowed).toBe(false);

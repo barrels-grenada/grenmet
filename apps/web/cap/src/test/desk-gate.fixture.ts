@@ -15,6 +15,7 @@ export const ALL_PERMISSIONS: DeskPermissions = {
   feedsManage: true,
   importAlert: true,
   integrationsRead: true,
+  libraryApprove: true,
   libraryManage: true,
   publish: true,
   read: true,

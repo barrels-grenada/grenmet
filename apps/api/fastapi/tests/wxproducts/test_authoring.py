@@ -11,12 +11,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from src import alert_sources
+from src import advisory_snapshot, alert_sources
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.baseline import product_access
 from src.main import app
-from src.wxproducts import advisories, observation_service, service, validation
+from src.wxproducts import service, validation
 from src.wxproducts.dependencies import get_session
 from src.wxproducts.exceptions import RevisionConflict
 from src.wxproducts.schemas import ProductWrite
@@ -62,67 +62,6 @@ def actor() -> User:
     )
 
 
-@pytest.mark.asyncio
-async def test_synop_observations_use_adopted_schema(weather_sessions):
-    async with weather_sessions() as session:
-        await session.execute(
-            text("""
-            INSERT INTO synop_observations (station_id, obs_datetime_utc, body)
-            VALUES ('78954', '2026-10-06T12:00:00Z', '{"temperature": 28}')
-        """)
-        )
-        rows = await observation_service.list_observations(
-            session, kind="SYNOP", station="78954", start=None, end=None, limit=10
-        )
-        assert len(rows) == 1
-        assert rows[0].station == "78954"
-        assert rows[0].payload == {"temperature": 28}
-        assert rows[0].provenance.raw_tac is None
-
-        for kind in ("METAR", "SPECI"):
-            assert (
-                await observation_service.list_observations(
-                    session, kind=kind, station=None, start=None, end=None, limit=10
-                )
-                == []
-            )
-
-
-@pytest.mark.parametrize("bound", ["start", "end"])
-@pytest.mark.parametrize(
-    "value", ["0001-01-01T00:00:00+00:01", "9999-12-31T23:59:59-00:01"]
-)
-async def test_observations_reject_times_outside_the_utc_range(
-    async_client: httpx.AsyncClient, weather_sessions, actor, bound, value
-):
-    """A bound that cannot be expressed in UTC is a 422, never a server error."""
-    assert weather_sessions is not None
-    app.dependency_overrides[get_browser_or_token_user] = lambda: actor
-    try:
-        response = await async_client.get(
-            "/api/v1/wxproducts/observations", params={"kind": "METAR", bound: value}
-        )
-    finally:
-        app.dependency_overrides.pop(get_browser_or_token_user, None)
-    assert response.status_code == 422
-
-
-async def test_observations_reject_a_station_with_a_null_character(
-    async_client: httpx.AsyncClient, weather_sessions, actor
-):
-    """PostgreSQL text cannot hold NUL; the route answers 422 instead of failing."""
-    assert weather_sessions is not None
-    app.dependency_overrides[get_browser_or_token_user] = lambda: actor
-    try:
-        response = await async_client.get(
-            "/api/v1/wxproducts/observations",
-            params={"kind": "METAR", "station": "MK\x00PG"},
-        )
-    finally:
-        app.dependency_overrides.pop(get_browser_or_token_user, None)
-    assert response.status_code == 422
-
-
 def current_input(**changes) -> ProductWrite:
     values = complete("marine")
     now = datetime.now(validation.GRENADA)
@@ -150,7 +89,7 @@ def stored_values(payload: ProductWrite, actor: User, number: int = 1) -> dict:
 async def test_forecast_save_after_advisory_snapshot(weather_sessions, actor, kind):
     """The save route reads bulletins on the authoring session before writing."""
     async with weather_sessions() as session:
-        snapshot = await advisories.snapshot(None, session)
+        snapshot = await advisory_snapshot.capture(None, session)
         product = await service.write_product(
             session,
             body(kind, action="draft"),

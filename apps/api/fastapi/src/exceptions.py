@@ -73,6 +73,16 @@ class AuthorizationError(AppException):
         super().__init__(message, status.HTTP_403_FORBIDDEN)
 
 
+class ProductValidationError(AppException):
+    """A weather product or tracked tropical system failed validation (422).
+
+    Kernel so wxproducts and the tropical_systems module share it (#3001).
+    """
+
+    def __init__(self, errors: list[str]):
+        super().__init__("\n".join(errors), 422)
+
+
 async def app_exception_handler(
     request: Request,  # noqa: ARG001
     exc: AppException,

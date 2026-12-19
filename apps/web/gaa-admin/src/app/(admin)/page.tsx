@@ -11,7 +11,7 @@ import { MetarPanel } from "./_components/metar-panel";
 import { NextIssuesPanel } from "./_components/next-issues-panel";
 import { PanelSkeleton } from "./_components/panel";
 
-// Every panel reads a live source (CAP, wxproducts, WxWatch, the HR API), so
+// Every panel reads a live source (CAP, the METAR register, WxWatch, the HR API), so
 // the page is rendered per request and streamed panel by panel.
 export const dynamic = "force-dynamic";
 

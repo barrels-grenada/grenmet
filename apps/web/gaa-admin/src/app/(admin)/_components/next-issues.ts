@@ -111,7 +111,9 @@ function metarDeadline(now: Date): Deadline {
 
 function productDeadlines(now: Date): Deadline[] {
   const out: Deadline[] = [];
-  for (const dayOffset of [0, 1, 2]) {
+  // Start a day back: a product issued at 20:00 AST or later falls on the
+  // next UTC day, so between 00Z and its issue time it belongs to "yesterday".
+  for (const dayOffset of [-1, 0, 1, 2]) {
     for (const kind of DESK_PRODUCTS) {
       for (const time of ISSUE_TIMES[kind] ?? []) {
         const [hour = 0, minute = 0] = time.split(":").map(Number);

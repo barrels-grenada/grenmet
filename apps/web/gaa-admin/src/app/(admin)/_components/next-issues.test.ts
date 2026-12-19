@@ -59,3 +59,35 @@ describe("upcomingDeadlines", () => {
     }
   });
 });
+
+describe("upcomingDeadlines across day boundaries", () => {
+  const titles = (now: string, count = 12) =>
+    upcomingDeadlines(new Date(now), count).map((d) => `${d.clock} ${d.title}`);
+
+  it("lists each product once across the Zulu midnight", () => {
+    // 01:00Z on the 20th is 21:00 AST on the 19th.
+    const list = titles("2026-12-20T01:00:00Z", 6);
+    expect(list.filter((x) => x.includes("Marine"))).toEqual([
+      "05:00 AST Marine Forecast",
+    ]);
+    expect(list).toContain("04:00Z TAF TGPY 2006/2106");
+  });
+
+  it("rolls the 18Z TAF into the next UTC day", () => {
+    const list = titles("2026-12-19T17:00:00Z", 3);
+    expect(list).toContain("22:00Z TAF TGPY 2000/2100");
+    const after = titles("2026-12-19T22:30:00Z", 12);
+    expect(after).not.toContain("22:00Z TAF TGPY 2000/2100");
+    expect(after).toContain("04:00Z TAF TGPY 2006/2106");
+  });
+
+  it("numbers TAF validity across a month end", () => {
+    const list = titles("2026-12-31T20:00:00Z");
+    expect(list).toContain("22:00Z TAF TGPY 0100/0200");
+    expect(list).toContain("04:00Z TAF TGPY 0106/0206");
+  });
+
+  it("lists the next day's first METAR at midnight Zulu", () => {
+    expect(titles("2026-12-19T23:30:00Z", 1)).toEqual(["00:00Z METAR TGPY"]);
+  });
+});

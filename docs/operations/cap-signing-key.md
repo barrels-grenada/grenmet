@@ -9,11 +9,11 @@ Signing is off until both settings below are set. With either missing, alerts pu
 
 ## Settings (owner provisions; never commit, never in `.env` files in the repo)
 
-| Setting | Holds | Secret |
-| --- | --- | --- |
-| `CAP_SIGNING_KEY` | Private key, PKCS8 PEM text (preferred) or a path to the file | yes |
-| `CAP_SIGNING_CERT` | Certificate PEM text or a path to the file | no |
-| `CAP_SIGNING_KEY_REF` | Label recorded on each signed snapshot, for example `gms-cap-2026-12` | no |
+| Setting               | Holds                                                                 | Secret |
+| --------------------- | --------------------------------------------------------------------- | ------ |
+| `CAP_SIGNING_KEY`     | Private key, PKCS8 PEM text (preferred) or a path to the file         | yes    |
+| `CAP_SIGNING_CERT`    | Certificate PEM text or a path to the file                            | no     |
+| `CAP_SIGNING_KEY_REF` | Label recorded on each signed snapshot, for example `gms-cap-2026-12` | no     |
 
 They go in the GitHub Environment for staging or production (rendered by `scripts/production/render-env.py`).
 Use a separate key and certificate for staging; receivers must never trust the staging certificate. Changing a

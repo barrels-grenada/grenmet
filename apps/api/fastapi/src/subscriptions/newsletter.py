@@ -108,7 +108,7 @@ def set_alerts_source(loader: AlertsLoader) -> None:
 
 
 def set_forecast_source(loader: ForecastLoader) -> None:
-    """The forecast lines (wxProducts: ``src/wxproducts/newsletter_source.py``)."""
+    """The forecast lines (wxProducts: ``src/forecasts/newsletter_source.py``)."""
     _forecast_source[:] = [loader]
 
 

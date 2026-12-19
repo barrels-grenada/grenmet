@@ -1,8 +1,11 @@
 import { PageHeader } from "@/components/page-header";
+import { AerodromeReports } from "@/components/pages/aerodrome-reports";
 import { InfoTable } from "@/components/pages/info-table";
 import { PageSection } from "@/components/pages/page-section";
 import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
 import { Prose } from "@/components/pages/prose";
+import { UnavailableNotice } from "@/components/pages/unavailable-notice";
+import { fetchAerodromeWeather } from "@/lib/aerodrome-weather";
 
 export const metadata = {
   title: "METAR and TAF",
@@ -10,14 +13,26 @@ export const metadata = {
     "Current aerodrome observations and terminal forecasts for Grenada.",
 };
 
-export default function MetarTafPage() {
+export default async function MetarTafPage() {
+  const { status, weather } = await fetchAerodromeWeather();
+  const hasReport = weather !== null && (weather.metar || weather.taf);
   return (
     <>
       <PageHeader
         description="Current observations and terminal forecasts."
         title="METAR and TAF"
       />
-      <PlaceholderNotice product="The bulletins on this page" />
+      {status === "unavailable" && (
+        <UnavailableNotice product="The bulletins on this page" />
+      )}
+      {status === "ok" && !hasReport && (
+        <PlaceholderNotice product="The bulletins on this page" />
+      )}
+      {weather && hasReport && (
+        <PageSection heading="Maurice Bishop International now">
+          <AerodromeReports weather={weather} />
+        </PageSection>
+      )}
       <PageSection heading="Reading a METAR">
         <InfoTable
           headers={["Group", "Example", "Meaning"]}

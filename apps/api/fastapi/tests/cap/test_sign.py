@@ -196,3 +196,70 @@ def test_any_unexpected_error_becomes_a_signing_failure(
 
     assert "cap-test-detail" not in str(raised.value)
     assert raised.value.__cause__ is None
+
+
+def test_tampered_alert_fails_verification(monkeypatch: pytest.MonkeyPatch) -> None:
+    cert_pem, key_pem = _self_signed()
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_CERT", cert_pem)
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_KEY", key_pem)
+
+    signed = sign.sign_xml(_XML)
+    assert sign.verify_xml(signed) is True
+
+    tampered = signed.replace("SIGN-001", "SIGN-999")
+    assert tampered != signed
+    assert sign.verify_xml(tampered) is False
+
+
+def test_alert_signed_by_another_key_fails_verification(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cert_pem, key_pem = _self_signed()
+    other_cert, _ = _self_signed()
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_CERT", cert_pem)
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_KEY", key_pem)
+    signed = sign.sign_xml(_XML)
+
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_CERT", other_cert)
+    assert sign.verify_xml(signed) is False
+
+
+def test_unsigned_publish_logs_a_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level("WARNING", logger="src.cap.sign"):
+        assert sign.sign_and_verify(_XML) == _XML
+    assert "publishing unsigned" in caplog.text
+
+
+def test_signature_uses_exclusive_canonicalisation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from lxml import etree
+
+    cert_pem, key_pem = _self_signed()
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_CERT", cert_pem)
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_KEY", key_pem)
+
+    root = etree.fromstring(sign.sign_xml(_XML).encode())
+    ns = {"ds": "http://www.w3.org/2000/09/xmldsig#"}
+    algorithms = root.xpath(
+        "//ds:SignedInfo/ds:CanonicalizationMethod/@Algorithm", namespaces=ns
+    )
+    assert algorithms == ["http://www.w3.org/2001/10/xml-exc-c14n#"]
+
+
+def test_signed_alert_verifies_inside_an_outer_element_with_extra_namespace(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cert_pem, key_pem = _self_signed()
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_CERT", cert_pem)
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_KEY", key_pem)
+
+    signed = sign.sign_xml(_XML).replace('<?xml version="1.0"?>', "")
+    wrapped = f'<wrapper xmlns:x="urn:example:extra">{signed}</wrapper>'
+    from lxml import etree
+    from signxml import XMLVerifier  # type: ignore[attr-defined]
+
+    inner = etree.fromstring(wrapped.encode())[0]
+    XMLVerifier().verify(inner, x509_cert=cert_pem)

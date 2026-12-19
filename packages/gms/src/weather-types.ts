@@ -5,7 +5,7 @@
  * forecasts can later be verified against the eRegister hourlies at MBIA.
  *
  * Shared by the forecast editors and the eRegister. FastAPI mirrors the table
- * in `src/wxproducts/synop_codes.py` (`WEATHER_PHENOMENA`); a test keeps them
+ * in `src/synop_codes.py` (`WEATHER_PHENOMENA`); a test keeps them
  * equal, so keep one entry per object with the keys in this order.
  *
  * Stored value: comma-separated `id` or `id:coverage` items, for example

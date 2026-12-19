@@ -20,6 +20,7 @@ vi.mock("@barrelsgd/theme/lib/preferences-storage", () => ({
 import { StudioPlainFrame, StudioShell } from "./studio-shell";
 
 const AGENDA_LINK = /^Agenda/u;
+const TODAY_LINK = /^Today/u;
 const ACCOUNT_MENU = /Account menu/u;
 const SEARCH = /Search/u;
 const THEME = /Current theme/u;
@@ -60,7 +61,7 @@ describe("studio shell", () => {
     render(shell());
     expect(
       screen.getByRole("link", { name: "Sea Salt Spa home" })
-    ).toHaveAttribute("href", "/studio/sea-salt/agenda");
+    ).toHaveAttribute("href", "/studio/sea-salt");
     expect(screen.getAllByText("Sea Salt Spa").length).toBeGreaterThan(0);
     const main = document.getElementById("main-content");
     expect(main).toHaveAttribute("tabindex", "-1");
@@ -75,6 +76,7 @@ describe("studio shell", () => {
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
     for (const href of [
+      "/studio/sea-salt",
       "/studio/sea-salt/agenda",
       "/studio/sea-salt/bookings/new",
       "/studio/sea-salt/services",
@@ -116,14 +118,16 @@ describe("studio shell", () => {
     render(shell({ pendingCount: 4 }));
     const agenda = screen.getAllByRole("link", { name: AGENDA_LINK });
     expect(agenda[0]).toHaveAttribute("aria-current", "page");
-    const row = agenda[0]?.closest("li") as HTMLElement;
+    const today = screen.getAllByRole("link", { name: TODAY_LINK });
+    expect(today[0]).not.toHaveAttribute("aria-current");
+    const row = today[0]?.closest("li") as HTMLElement;
     expect(row).toHaveTextContent("4");
     expect(within(row).getByText("4 waiting to be confirmed")).toHaveClass(
       "sr-only"
     );
   });
 
-  it("gives phones a tab bar of Agenda, New booking, Services, Customers and More", () => {
+  it("gives phones a tab bar of Today, New booking, Services, Customers and More", () => {
     render(shell({ pendingCount: 2 }));
     const tabs = screen.getByRole("navigation", { name: "Main" });
     expect(
@@ -131,7 +135,7 @@ describe("studio shell", () => {
         .getAllByRole("link")
         .map((link) => link.getAttribute("href"))
     ).toEqual([
-      "/studio/sea-salt/agenda",
+      "/studio/sea-salt",
       "/studio/sea-salt/bookings/new",
       "/studio/sea-salt/services",
       "/studio/sea-salt/customers",
@@ -140,7 +144,7 @@ describe("studio shell", () => {
       within(tabs).getByRole("button", { name: "More" })
     ).toBeInTheDocument();
     expect(
-      within(tabs).getByRole("link", { name: AGENDA_LINK })
+      within(tabs).getByRole("link", { name: TODAY_LINK })
     ).toHaveTextContent("2");
   });
 
@@ -159,13 +163,13 @@ describe("studio shell", () => {
     expect(out.closest("form")).toHaveAttribute("method", "post");
   });
 
-  it("shows the business name in the top bar for phones, linked to the agenda", () => {
+  it("shows the business name in the top bar for phones, linked to Today", () => {
     render(shell());
     const bar = screen.getByRole("banner");
     const link = within(bar).getByRole("link", {
-      name: "Sea Salt Spa, agenda",
+      name: "Sea Salt Spa, today",
     });
-    expect(link).toHaveAttribute("href", "/studio/sea-salt/agenda");
+    expect(link).toHaveAttribute("href", "/studio/sea-salt");
     expect(link).toHaveClass("md:hidden");
   });
 

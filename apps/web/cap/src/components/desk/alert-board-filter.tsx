@@ -1,6 +1,7 @@
 "use client";
 
 import type { CapAlertPublic, CapLifecycleState } from "@barrelsgd/api-client";
+import { WARNING_LEVEL_SURFACE } from "@barrelsgd/gms/warning-levels";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
@@ -8,15 +9,16 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { AlertBadges, grenadaTime } from "@/components/desk/desk-panels";
+import { cardSeverity } from "@/lib/desk/board";
 import type { BoardFilter, BoardSection } from "@/lib/desk/board-filter";
 import { ALL_STATES, visibleSections } from "@/lib/desk/board-filter";
 
 const CHIP_LABEL: Record<CapLifecycleState, string> = {
-  APPROVED: "Approved, not yet published",
+  APPROVED: "Approved",
   CANCELLED: "Cancelled",
   DRAFT: "Drafts",
-  EXPIRED: "Expired",
-  PUBLISHED: "In force",
+  EXPIRED: "Ended",
+  PUBLISHED: "In effect",
   SUBMITTED: "Awaiting approval",
 };
 
@@ -25,23 +27,33 @@ const CHIP_STATES: readonly CapLifecycleState[] = [
   "SUBMITTED",
   "APPROVED",
   "PUBLISHED",
+  "EXPIRED",
 ];
 
-function AlertRow({ alert }: { alert: CapAlertPublic }) {
+/** One warning card: headline, event, the issued colour in words, expiry. */
+function AlertCard({ alert }: { alert: CapAlertPublic }) {
   const info = alert.info?.[0];
+  const severity = cardSeverity(alert);
   return (
-    <li className="flex flex-col gap-1 border-b py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <Link
-          className="text-info font-medium hover:underline"
-          href={`/desk/alerts/${alert.id}` as Route}
+    <li className="bg-card space-y-2 rounded-lg border p-3 shadow-xs">
+      <Link
+        className="text-info block font-medium break-words hover:underline"
+        href={`/desk/alerts/${alert.id}` as Route}
+      >
+        {info?.headline ?? alert.identifier}
+      </Link>
+      <p className="text-caption text-muted-foreground">
+        {info?.event ?? "No event"}
+      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span
+          className={`text-caption rounded-full px-2 py-0.5 font-medium ${WARNING_LEVEL_SURFACE[severity.level]}`}
         >
-          {info?.headline ?? alert.identifier}
-        </Link>
-        <p className="text-caption text-muted-foreground">
-          {info?.event ?? "No event"} · Severity {info?.severity ?? "Unknown"} ·
+          {severity.words}
+        </span>
+        <span className="text-caption text-muted-foreground">
           Expires {grenadaTime(info?.expires)}
-        </p>
+        </span>
       </div>
       <AlertBadges alert={alert} />
     </li>
@@ -120,29 +132,47 @@ export function AlertBoardFilter({
           </button>
         </p>
       ) : null}
-      {shown.map((section) => (
-        <section className="bg-card rounded-lg border p-4" key={section.state}>
-          <h2 className="text-lg font-semibold">
-            {section.title}{" "}
-            <span className="text-muted-foreground font-normal">
-              ({section.alerts.length})
-            </span>
-          </h2>
-          {section.alerts.length === 0 ? (
-            <p className="text-body-sm text-muted-foreground py-2">
-              {(countIn(sections, section.state) ?? 0) > 0
-                ? "No alerts in this stage match the search."
-                : section.empty}
-            </p>
-          ) : (
-            <ul>
-              {section.alerts.map((alert) => (
-                <AlertRow alert={alert} key={alert.id} />
-              ))}
-            </ul>
-          )}
-        </section>
-      ))}
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+        {shown.map((section) => (
+          <section
+            aria-labelledby={`${searchId}-${section.state}`}
+            className="bg-muted/50 rounded-xl p-3"
+            key={section.state}
+          >
+            <div className="mb-3 px-1">
+              <h2
+                className="text-sm font-semibold"
+                id={`${searchId}-${section.state}`}
+              >
+                <span>
+                  {section.title}{" "}
+                  <span className="text-muted-foreground tabular-nums">
+                    ({section.alerts.length})
+                  </span>
+                </span>
+              </h2>
+              {section.hint ? (
+                <p className="text-caption text-muted-foreground">
+                  {section.hint}
+                </p>
+              ) : null}
+            </div>
+            {section.alerts.length === 0 ? (
+              <p className="text-body-sm text-muted-foreground px-1 py-2">
+                {(countIn(sections, section.state) ?? 0) > 0
+                  ? "No alerts in this stage match the search."
+                  : section.empty}
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {section.alerts.map((alert) => (
+                  <AlertCard alert={alert} key={alert.id} />
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

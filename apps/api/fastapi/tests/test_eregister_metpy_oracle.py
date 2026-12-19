@@ -24,8 +24,8 @@ from metpy.calc import (
 )
 from metpy.units import units
 
+from src import weather_units as wx_units
 from src.eregister import derive, metar, public, rules
-from src.wxproducts import units as wx_units
 
 # Measured on the grid (see the audit): vapour pressure 0.100 hPa, dew point 0.076 C,
 # relative humidity 0.57 points. The register uses the Magnus constants 6.1094,

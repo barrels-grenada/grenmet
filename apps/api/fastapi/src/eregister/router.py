@@ -44,6 +44,7 @@ from . import (
     stations,
 )
 from .dependencies import PublicRegisterSession, RegisterSession
+from .gmspro_router import router as gmspro_router
 from .schemas import (
     QC_ELEMENT_PATTERN,
     STATION_ID_PATTERN,
@@ -91,6 +92,7 @@ from .schemas import (
 )
 
 router = APIRouter(prefix="/eregister", tags=["eregister"])
+router.include_router(gmspro_router)
 
 # Saved readings show on the public weather site at once (``public.py``), so only
 # register staff may record or read them. QC and senders already work the

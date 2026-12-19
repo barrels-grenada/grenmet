@@ -33,6 +33,7 @@ KERNEL_PACKAGES: frozenset[str] = frozenset({"utils"})
 PLATFORM_MODULES: frozenset[str] = frozenset(
     {
         "analytics",
+        "approvals",
         "audit",
         "auth",
         "baseline",
@@ -46,6 +47,8 @@ PLATFORM_MODULES: frozenset[str] = frozenset(
         "feature_flags",
         "feedback",
         "flights",
+        "gmspro",
+        "hazard_library",
         "iwxxm",
         "monitoring",
         "notifications",
@@ -76,8 +79,10 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
         "aviationmet",
         "bookings",
         "cap",
+        "climate_bulletins",
         "eregister",
         "events",
+        "forecasts",
         "forecast_verification",
         "hr",
         "incidents",
@@ -89,6 +94,7 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
         "stores",
         "ticketing",
         "transport",
+        "tropical_systems",
         "wxproducts",
         "wxwatch",
     }

@@ -2,7 +2,7 @@
 
 **Status:** Active standard (ADR-0068)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-25
+**Last updated:** 2026-12-19
 
 The one shell and page blocks every admin dashboard uses. Layout from the GMS
 staff portal; colours come from each app's own lane spec in `docs/design/`.
@@ -13,10 +13,13 @@ Every admin dashboard is built from this kit:
 - Bookings Studio;
 - the Events organiser area;
 - HR;
+- Ops (`apps/web/ops`), except its wall screen (`?wall=1`), which has no chrome on purpose;
 - Shop Keeper and Salesbus;
 - the clinic product;
 - the GMS portal (`gaa-admin`);
-- Ops (`apps/web/ops`), except its wall screen (`?wall=1`), which has no chrome on purpose.
+- the CAP warning desk (`apps/web/cap`, `/desk`).
+
+Adopted: Bookings Studio, the GMS portal (`gaa-admin`, 19 Dec 2026; owner request: every app uses the shared shell).
 
 An app's own lane spec names its colour preset, its navigation and any extra
 blocks. It never redefines the shell. Decision: ADR-0068.

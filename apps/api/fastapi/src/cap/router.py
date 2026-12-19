@@ -10,6 +10,7 @@ from src.alert_sources import WeatherSessionDep
 from src.cap import (
     attachments,
     cache,
+    channel_status,
     delivery,
     dissemination,
     escalation,
@@ -19,6 +20,7 @@ from src.cap import (
     warning_statistics,
 )
 from src.cap.geo import alerts_to_feature_collection
+from src.cap.gmspro_router import router as gmspro_router
 from src.cap.ibf_router import router as ibf_router
 from src.cap.models import CapLifecycleState, CapMessageType, CapStatus
 from src.cap.profile_router import router as profile_router
@@ -33,6 +35,7 @@ from src.cap.schemas import (
     CapAlertUpdate,
     CapAuditEventListPublic,
     CapCatalogsPublic,
+    CapChannelStatusListPublic,
     CapDeliveryChannelPublic,
     CapDeliveryViewPublic,
     CapDisseminationCreate,
@@ -76,6 +79,7 @@ from src.rate_limit import limiter
 
 router = APIRouter(prefix="/cap", tags=["cap"])
 router.include_router(profile_router)
+router.include_router(gmspro_router)
 router.include_router(ibf_router)
 public_router = APIRouter(prefix="/api/cap", tags=["cap-public"])
 # Public, same-for-everyone CAP feeds: Cloudflare may keep a good answer for a
@@ -831,6 +835,27 @@ async def read_integrations(
     *, session: SessionDep, current_user: CurrentUser
 ) -> dict[str, list[dict[str, object]]]:
     return await service.list_integrations(session=session, current_user=current_user)
+
+
+@router.get(
+    "/channel-status",
+    response_model=CapChannelStatusListPublic,
+    summary="Read when each outbound CAP channel last published",
+    description=(
+        "Last successful and last failed delivery per channel (public feed, "
+        "email, push, webhooks, social image) from stored data, never from a "
+        "queued job. WMO Alert Hub, Google Public Alerts and the radio "
+        "acknowledgement report `not_connected` with no time. Needs "
+        "`cap.integrations.read`."
+    ),
+    responses={**AUTHENTICATED},
+)
+async def read_channel_status(
+    *, session: SessionDep, current_user: CurrentUser
+) -> CapChannelStatusListPublic:
+    return await channel_status.get_channel_status(
+        session=session, current_user=current_user
+    )
 
 
 @router.get(

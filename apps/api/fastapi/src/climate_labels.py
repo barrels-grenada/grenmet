@@ -121,3 +121,35 @@ def range_text(
         return f"{low} – {high}{suffix}"
     only = low or high
     return f"{only}{suffix}" if only else "—"
+
+
+# Printed field lists of the climate sheet, shared by the wxproducts validation
+# and the climate_bulletins sheet (#3001).
+CLIMATE_VERIFICATION = (
+    ("verifyRainfall", "Rainfall (mm)"),
+    ("verifyWetDays", "Wet days"),
+    ("verifyWetSpell", "7-day wet spell"),
+    ("verifyTmax", "Tmax (°C)"),
+    ("verifyTmin", "Tmin (°C)"),
+)
+# Fields of the first climate sheet (before the owner's bulletin examples).
+# Older revisions keep them: writes drop them, the PDF prints them under
+# "Earlier format". One source for both.
+LEGACY_CLIMATE_FIELDS = (
+    ("summary", "Summary of the month"),
+    ("rainfallComment", "Rainfall"),
+    ("temperatureComment", "Temperature"),
+    ("notableEvents", "Notable events"),
+    ("outlook", "Outlook for the coming months"),
+)
+# The implications table's sector rows, in print order (key, row label).
+CLIMATE_SECTORS = (
+    ("impactAgriculture", "Agriculture"),
+    ("impactWater", "Water"),
+    ("impactHealth", "Health"),
+    ("impactTourism", "Tourism"),
+    ("impactDrm", "Disaster Risk Management"),
+    ("impactEnergy", "Energy"),
+    ("impactFisheries", "Fisheries"),
+    ("impactInfrastructure", "Infrastructure"),
+)

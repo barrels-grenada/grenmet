@@ -65,6 +65,34 @@ DOMAIN = Domain(
             "Issue or cancel a one-use sign-in setup link for an account in your scope (needs a two-step session)",
             risk="privileged",
         ),
+        # Account onboarding (#3424 slice 2): were superuser-only. A superuser holds every
+        # global key; no default role holds these. A holder who is not a superuser needs an
+        # MFA session. Issuing an activation link and vouching stay superuser-only.
+        PermissionDef(
+            "user.onboarding_accounts.create",
+            "Create an account for a person to activate, without choosing their password (needs two-step sign-in)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "user.onboarding.read",
+            "See whether an account is activated and what blocks its staff and content access (needs two-step sign-in)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "user.activation.revoke",
+            "Revoke an account's outstanding activation links (needs two-step sign-in)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "user.verification.resend",
+            "Send an account its verification email again (audited with a reason; needs two-step sign-in)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "cms.access.assign",
+            "Choose an account's content (CMS) access: writer, publisher or none (needs two-step sign-in and a fresh step-up)",
+            risk="elevated",
+        ),
         PermissionDef(
             "user.username.change",
             "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)",

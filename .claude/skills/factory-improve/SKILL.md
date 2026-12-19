@@ -18,6 +18,7 @@ pnpm agents:score report --days 30
 pnpm agents:improve --days 30 --min 3
 ```
 
+The weekly numbers (flow, delivery, CI and review) are in `docs/agents/factory-scorecard.md`; `node scripts/agents/factory-scorecard.mjs` prints this week's block.
 Use stored scorer verdicts by default. Run `agents:score run` only through an
 existing subscription or after explicit approval for extra API spending.
 If `agents:score run` reports `Failed to authenticate`, tell the user to log the

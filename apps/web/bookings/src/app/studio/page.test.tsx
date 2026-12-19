@@ -41,13 +41,13 @@ beforeEach(() => {
 });
 
 describe("studio organisation picker", () => {
-  it("goes straight to the agenda when there is exactly one business", async () => {
+  it("goes straight to Today when there is exactly one business", async () => {
     vi.mocked(listMyOrganisations).mockResolvedValue([
       org("sea-salt", "Sea Salt"),
     ]);
     await expect(StudioPage()).rejects.toHaveProperty(
       "message",
-      "NEXT_REDIRECT /studio/sea-salt/agenda"
+      "NEXT_REDIRECT /studio/sea-salt"
     );
   });
 
@@ -103,7 +103,7 @@ describe("studio organisation picker", () => {
     ]);
     render(await StudioPage());
     const link = screen.getByRole("link", { name: PALM });
-    expect(link).toHaveAttribute("href", "/studio/palm/agenda");
+    expect(link).toHaveAttribute("href", "/studio/palm");
     expect(screen.getAllByText("Member")).toHaveLength(2);
   });
 

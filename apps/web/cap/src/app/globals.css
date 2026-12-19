@@ -14,3 +14,5 @@
 @source "../../node_modules/@barrelsgd/ui/src";
 /* The GMS package's components (logo) sit outside this app too. */
 @source "../../node_modules/@barrelsgd/gms/src";
+/* The staff warning desk's shell (`@barrelsgd/admin-kit`, ADR-0068). */
+@source "../../node_modules/@barrelsgd/admin-kit/src";

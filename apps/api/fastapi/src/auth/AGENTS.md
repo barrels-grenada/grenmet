@@ -61,3 +61,14 @@
 
 - **Google and handoff audit (#3139):** `google_finish` (account and app) writes `google_sign_in`, and the app handoff redeem writes `handoff_sign_in` (session id, app, no secrets); a refusal for a known account writes `sign_in_failed` through `audit_events.RefusedSignInAudit`, none before an account is named.
 - **Console grant and end date (#3628):** `create_user_role_assignment` caps a console role's `effective_to` at midnight Grenada time after the person's scheduled `EmploymentRecord.end_date` (open-ended or later expiry only), on create and on update, and writes an `audit_entry` action `CAP_TO_END_DATE` (old value the requested expiry), because the daily job ends roles with no actor or step-up. Tests `tests/auth/test_console_grant_end_date_cap.py`.
+
+## Access control principles
+
+Owner rule, 19 Dec 2026: roles and permissions across the repo are as modular as possible and follow NIST Cybersecurity Framework 2.0; the repo is moving toward ISO/IEC 27001:2022 controls.
+
+- Each module registers its own small, single-purpose keys in its `register.py` (see Permissions above).
+- Least privilege: grant the narrowest key and scope that does the job.
+- Scoped grants are strict: DEPARTMENT or SELF never satisfies an organisation-wide check, except the test-pinned `SCOPE_BOUNDED_KEYS`.
+- Every grant and scope change is audited (including data migrations).
+- Access is reviewable: access reviews and effective-access views stay accurate.
+- Security notes name the CSF 2.0 function they serve: Govern, Identify, Protect, Detect, Respond or Recover.

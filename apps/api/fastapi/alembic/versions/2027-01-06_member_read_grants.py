@@ -12,7 +12,7 @@ customer list key joins the existing ``bookings-member`` bundle, which needs no 
 change.
 
 Revision ID: memberreadgrants20270106
-Revises: auditappendonly20270105
+Revises: appfieldconsent20270106
 """
 
 import sqlalchemy as sa
@@ -20,7 +20,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "memberreadgrants20270106"
-down_revision = "auditappendonly20270105"
+down_revision = "appfieldconsent20270106"
 branch_labels = None
 depends_on = None
 

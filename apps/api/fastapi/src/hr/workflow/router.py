@@ -158,6 +158,9 @@ async def read_inbox(session: SessionDep, current_user: CurrentUser) -> Any:
     rows = await service.list_actionable_instances(
         session=session, current_user=current_user
     )
+    context = await service.inbox_context(
+        session=session, instances=[row[0] for row in rows]
+    )
     items = [
         WorkflowInboxItem(
             instance_id=instance.id,
@@ -174,6 +177,7 @@ async def read_inbox(session: SessionDep, current_user: CurrentUser) -> Any:
             is_required=step.is_required,
             purpose=step.purpose,
             label=step.label,
+            **context.get(instance.id, {}),
         )
         for instance, step, requester in rows
     ]

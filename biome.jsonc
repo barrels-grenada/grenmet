@@ -110,6 +110,13 @@
   },
   "overrides": [
     {
+      // AGENTS.md files have byte budgets (scripts/guardrails/context-budget
+      // and the Codex chain budget). Biome 2.6 pads Markdown table columns,
+      // which pushes the root file over its budget, so keep them unformatted.
+      "includes": ["**/AGENTS.md"],
+      "formatter": { "enabled": false }
+    },
+    {
       "includes": ["**/scripts/**", "*.mjs", "*.cjs"],
       "linter": {
         "rules": {

@@ -10,13 +10,13 @@ from src.auth.models import User
 from src.cap import profiles
 from src.cap.exceptions import CapStateError, CapValidationFailedError
 from src.cap.models import CapHazardProfile
-from src.cap.profile_schemas import (
+from src.database import async_engine
+from src.exceptions import AuthorizationError
+from src.hazard_library.schemas import (
     CapProfileDefinition,
     CapProfileDraftRequest,
     CapProfileSave,
 )
-from src.database import async_engine
-from src.exceptions import AuthorizationError
 from src.orm import Base
 
 

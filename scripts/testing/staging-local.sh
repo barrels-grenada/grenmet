@@ -205,12 +205,25 @@ start_app() {
 }
 start_app auth 3000 AUTH_API_URL="$E2E_API_ORIGIN" ACCOUNT_APP_URL=http://localhost:3018 ACCOUNT_SSO_ENABLED=true
 start_app account 3018 AUTH_APP_URL=http://localhost:3000 ACCOUNT_APP_URL=https://account.e2e.test ACCOUNT_SSO_CLIENT_SECRET="$ACCOUNT_SSO_CLIENT_SECRET"
-start_app gaa-admin 3001
+# A production build ignores a localhost desk address (cap-desk-paths.ts) and links /cap, which
+# does not exist there; a non-loopback name keeps the links absolute (they are not followed).
+start_app gaa-admin 3001 CAP_DESK_URL=http://cap.e2e.test:3010
 start_app gms 3003
 start_app cap 3010
 start_app bookings 3015
-# Games is a static export (output: "export", for Pages), so its files are served as they are.
-(cd apps/web/games/out && exec setsid python3 -m http.server 3045) \
+# Games is a static export (output: "export", for Pages): serve its files the way
+# Pages does, /bingo from bingo.html.
+games_server='import http.server, os
+class H(http.server.SimpleHTTPRequestHandler):
+    def translate_path(self, path):
+        real = super().translate_path(path)
+        if not os.path.exists(real) and os.path.exists(real + ".html"):
+            return real + ".html"
+        if os.path.isdir(real) and os.path.exists(real + ".html"):
+            return real + ".html"
+        return real
+http.server.ThreadingHTTPServer(("", 3045), H).serve_forever()'
+(cd apps/web/games/out && exec setsid python3 -c "$games_server") \
   >"$log_dir/staging-local-games.log" 2>&1 &
 app_pids+=("$!")
 for port in 3000 3018 3001 3003 3010 3015 3045; do

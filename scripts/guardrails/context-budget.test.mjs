@@ -91,7 +91,6 @@ const NESTED_AGENTS_CEILINGS = new Map([
   ["apps/web/gaa-admin/AGENTS.md", 29_090],
   ["apps/web/bookings/AGENTS.md", 28_470],
   ["apps/api/fastapi/src/organisations/AGENTS.md", 26_265],
-  ["apps/api/fastapi/src/cap/AGENTS.md", 25_459],
   ["apps/web/gms/AGENTS.md", 25_180],
   ["apps/web/account/AGENTS.md", 24_759],
   ["apps/api/fastapi/src/auth/AGENTS.md", 24_502],

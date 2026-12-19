@@ -35,6 +35,7 @@ MAX_ROWS = 2000
 REQUIRED = ("employee_number", "leave_type", "balance")
 MAX_BALANCE = Decimal(9999)
 TWO_PLACES = Decimal("0.01")
+OVERFLOW = "_overflow"
 
 
 def _parse(text: str) -> list[tuple[int, dict[str, str]]]:
@@ -44,11 +45,16 @@ def _parse(text: str) -> list[tuple[int, dict[str, str]]]:
     if missing:
         raise AppException(f"CSV is missing column(s): {', '.join(missing)}", 400)
     reader.fieldnames = fields
-    rows = [
-        (index, {key: (value or "").strip() for key, value in row.items() if key})
-        for index, row in enumerate(reader, start=2)
-        if any((value or "").strip() for value in row.values())
-    ]
+    rows: list[tuple[int, dict[str, str]]] = []
+    for index, row in enumerate(reader, start=2):
+        # Cells beyond the header land in a list under the ``None`` key.
+        extra = row.pop(None, None)
+        cells = {key: (value or "").strip() for key, value in row.items() if key}
+        if extra and any(cell.strip() for cell in extra):
+            cells[OVERFLOW] = "1"
+        elif not any(cells.values()):
+            continue
+        rows.append((index, cells))
     if not rows:
         raise AppException("CSV has no data rows", 400)
     if len(rows) > MAX_ROWS:
@@ -127,14 +133,16 @@ async def import_opening_balances(
     postings: list[tuple[uuid.UUID, str, Decimal]] = []
     for index, row in parsed:
         number, leave, raw = (
-            row["employee_number"],
-            row["leave_type"].upper(),
-            row["balance"],
+            row.get("employee_number", ""),
+            row.get("leave_type", "").upper(),
+            row.get("balance", ""),
         )
         problem: str | None = None
         balance: Decimal | None = None
         employment = employments.get(number)
-        if not number:
+        if OVERFLOW in row:
+            problem = "Row has more columns than the header"
+        elif not number:
             problem = "Employee number is empty"
         elif employment is None:
             problem = "No employee with this number in the organisation"

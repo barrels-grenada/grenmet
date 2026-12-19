@@ -13,7 +13,9 @@ export type PermissionLoad =
 /**
  * The permission keys the signed-in person holds (`GET /auth/access/me`). The
  * shell uses them only to decide which links to show. Hiding a link is cosmetic:
- * every page and every API call checks access again. A failed read is reported
+ * every page and every API call checks access again. The read is not per
+ * organisation (it merges the person's live assignments), so a key held in
+ * another organisation can show a link here; the page then refuses. A failed read is reported
  * and answers `ok: false`, so the shell then offers only the links every
  * employee has.
  */

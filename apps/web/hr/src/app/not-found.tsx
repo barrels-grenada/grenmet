@@ -1,16 +1,13 @@
-import { buttonVariants } from "@barrelsgd/ui/components/ui/button";
-import Link from "next/link";
+"use client";
 
+import { NotFoundContent } from "@/components/not-found-content";
+import { RootLandmark } from "@/components/root-skip-link";
+
+// Renders in the root layout, with no shell: it draws its own landmark.
 export default function NotFound() {
   return (
-    <div className="mx-auto max-w-xl space-y-3 px-2 py-6">
-      <h1 className="text-2xl font-semibold">Page not found</h1>
-      <p className="text-muted-foreground">
-        There is no page at this address. Check the link you followed.
-      </p>
-      <Link className={buttonVariants()} href="/">
-        Back to your organisations
-      </Link>
-    </div>
+    <RootLandmark>
+      <NotFoundContent />
+    </RootLandmark>
   );
 }

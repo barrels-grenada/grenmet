@@ -1643,6 +1643,12 @@ export {
   capGetCatalogsQueryOptions,
   useCapGetCatalogs,
 } from "./useCapGetCatalogs.js";
+export type { CapGetChannelStatusQueryKey } from "./useCapGetChannelStatus.js";
+export {
+  capGetChannelStatusQueryKey,
+  capGetChannelStatusQueryOptions,
+  useCapGetChannelStatus,
+} from "./useCapGetChannelStatus.js";
 export type { CapGetEscalationQueryKey } from "./useCapGetEscalation.js";
 export {
   capGetEscalationQueryKey,

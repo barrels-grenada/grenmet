@@ -935,6 +935,26 @@ class CapDeliveryChannelPublic(BaseModel):
     next_retry_at: UtcDateTime | None = None
 
 
+CapChannelState = Literal["connected", "not_connected"]
+
+
+class CapChannelStatusPublic(BaseModel):
+    """Last publish times of one outbound channel, desk-wide. A time exists only
+    when a delivery really succeeded or failed; "not_connected" has none.
+    Never carries URLs, recipients or provider text."""
+
+    key: str
+    label: str
+    state: CapChannelState
+    last_success_at: UtcDateTime | None = None
+    last_failure_at: UtcDateTime | None = None
+    last_error_class: str | None = None
+
+
+class CapChannelStatusListPublic(BaseModel):
+    channels: list[CapChannelStatusPublic]
+
+
 class CapDeliveryViewPublic(BaseModel):
     alert_id: uuid.UUID
     channels: list[CapDeliveryChannelPublic]

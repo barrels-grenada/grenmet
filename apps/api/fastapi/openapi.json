@@ -53042,6 +53042,63 @@
         ]
       }
     },
+    "/api/v1/cap/channel-status": {
+      "get": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Read when each outbound CAP channel last published",
+        "description": "Last successful and last failed delivery per channel (public feed, email, push, webhooks, social image) from stored data, never from a queued job. WMO Alert Hub, Google Public Alerts and the radio acknowledgement report `not_connected` with no time. Needs `cap.integrations.read`.",
+        "operationId": "capGetChannelStatus",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapChannelStatusListPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/cap/audit": {
       "get": {
         "tags": [
@@ -123542,6 +123599,80 @@
         ],
         "title": "CapCertainty"
       },
+      "CapChannelStatusListPublic": {
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/CapChannelStatusPublic"
+            },
+            "type": "array",
+            "title": "Channels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channels"
+        ],
+        "title": "CapChannelStatusListPublic"
+      },
+      "CapChannelStatusPublic": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CapChannelStatusPublicPropertiesStateEnum"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "last_failure_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure At"
+          },
+          "last_error_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Class"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "state"
+        ],
+        "title": "CapChannelStatusPublic",
+        "description": "Last publish times of one outbound channel, desk-wide. A time exists only\nwhen a delivery really succeeded or failed; \"not_connected\" has none.\nNever carries URLs, recipients or provider text."
+      },
       "CapColourRulePublic": {
         "properties": {
           "key": {
@@ -185210,6 +185341,13 @@
           "xml"
         ],
         "default": "xml"
+      },
+      "CapChannelStatusPublicPropertiesStateEnum": {
+        "type": "string",
+        "enum": [
+          "connected",
+          "not_connected"
+        ]
       },
       "CapDeliveryChannelPublicPropertiesStatusEnum": {
         "type": "string",

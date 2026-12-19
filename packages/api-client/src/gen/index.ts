@@ -318,6 +318,7 @@ export { capGetAudit } from "./clients/capGetAudit.js";
 export { capGetCapSettings } from "./clients/capGetCapSettings.js";
 export { capGetCapXml } from "./clients/capGetCapXml.js";
 export { capGetCatalogs } from "./clients/capGetCatalogs.js";
+export { capGetChannelStatus } from "./clients/capGetChannelStatus.js";
 export { capGetEscalation } from "./clients/capGetEscalation.js";
 export { capGetEventIcons } from "./clients/capGetEventIcons.js";
 export { capGetFeeds } from "./clients/capGetFeeds.js";
@@ -2775,6 +2776,12 @@ export {
   capGetCatalogsQueryOptions,
   useCapGetCatalogs,
 } from "./hooks/useCapGetCatalogs.js";
+export type { CapGetChannelStatusQueryKey } from "./hooks/useCapGetChannelStatus.js";
+export {
+  capGetChannelStatusQueryKey,
+  capGetChannelStatusQueryOptions,
+  useCapGetChannelStatus,
+} from "./hooks/useCapGetChannelStatus.js";
 export type { CapGetEscalationQueryKey } from "./hooks/useCapGetEscalation.js";
 export {
   capGetEscalationQueryKey,
@@ -7571,6 +7578,10 @@ export { capCategory } from "./models/CapCategory.js";
 export type { CapCategoryLabelPublic } from "./models/CapCategoryLabelPublic.js";
 export type { CapCertainty } from "./models/CapCertainty.js";
 export { capCertainty } from "./models/CapCertainty.js";
+export type { CapChannelStatusListPublic } from "./models/CapChannelStatusListPublic.js";
+export type { CapChannelStatusPublic } from "./models/CapChannelStatusPublic.js";
+export type { CapChannelStatusPublicPropertiesStateEnum } from "./models/CapChannelStatusPublicPropertiesStateEnum.js";
+export { capChannelStatusPublicPropertiesStateEnum } from "./models/CapChannelStatusPublicPropertiesStateEnum.js";
 export type { CapColourRulePublic } from "./models/CapColourRulePublic.js";
 export type { CapDeliveryChannelPublic } from "./models/CapDeliveryChannelPublic.js";
 export type { CapDeliveryChannelPublicPropertiesStatusEnum } from "./models/CapDeliveryChannelPublicPropertiesStatusEnum.js";
@@ -13038,6 +13049,9 @@ export { capCatalogsPublicSchema } from "./zod/capCatalogsPublicSchema.js";
 export { capCategoryLabelPublicSchema } from "./zod/capCategoryLabelPublicSchema.js";
 export { capCategorySchema } from "./zod/capCategorySchema.js";
 export { capCertaintySchema } from "./zod/capCertaintySchema.js";
+export { capChannelStatusListPublicSchema } from "./zod/capChannelStatusListPublicSchema.js";
+export { capChannelStatusPublicPropertiesStateEnumSchema } from "./zod/capChannelStatusPublicPropertiesStateEnumSchema.js";
+export { capChannelStatusPublicSchema } from "./zod/capChannelStatusPublicSchema.js";
 export { capColourRulePublicSchema } from "./zod/capColourRulePublicSchema.js";
 export {
   capCreateAlertBodySchema,
@@ -13305,6 +13319,14 @@ export {
   capGetCatalogsStatus403Schema,
   capGetCatalogsStatus422Schema,
 } from "./zod/capGetCatalogsSchema.js";
+export {
+  capGetChannelStatusErrorSchema,
+  capGetChannelStatusResponseSchema,
+  capGetChannelStatusStatus200Schema,
+  capGetChannelStatusStatus401Schema,
+  capGetChannelStatusStatus403Schema,
+  capGetChannelStatusStatus422Schema,
+} from "./zod/capGetChannelStatusSchema.js";
 export {
   capGetEscalationErrorSchema,
   capGetEscalationQueryProductIdSchema,

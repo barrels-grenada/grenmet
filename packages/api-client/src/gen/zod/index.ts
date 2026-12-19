@@ -3774,6 +3774,9 @@ export { capCatalogsPublicSchema } from "./capCatalogsPublicSchema.js";
 export { capCategoryLabelPublicSchema } from "./capCategoryLabelPublicSchema.js";
 export { capCategorySchema } from "./capCategorySchema.js";
 export { capCertaintySchema } from "./capCertaintySchema.js";
+export { capChannelStatusListPublicSchema } from "./capChannelStatusListPublicSchema.js";
+export { capChannelStatusPublicPropertiesStateEnumSchema } from "./capChannelStatusPublicPropertiesStateEnumSchema.js";
+export { capChannelStatusPublicSchema } from "./capChannelStatusPublicSchema.js";
 export { capColourRulePublicSchema } from "./capColourRulePublicSchema.js";
 export {
   capCreateAlertBodySchema,
@@ -4041,6 +4044,14 @@ export {
   capGetCatalogsStatus403Schema,
   capGetCatalogsStatus422Schema,
 } from "./capGetCatalogsSchema.js";
+export {
+  capGetChannelStatusErrorSchema,
+  capGetChannelStatusResponseSchema,
+  capGetChannelStatusStatus200Schema,
+  capGetChannelStatusStatus401Schema,
+  capGetChannelStatusStatus403Schema,
+  capGetChannelStatusStatus422Schema,
+} from "./capGetChannelStatusSchema.js";
 export {
   capGetEscalationErrorSchema,
   capGetEscalationQueryProductIdSchema,

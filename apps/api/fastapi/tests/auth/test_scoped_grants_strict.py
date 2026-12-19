@@ -106,7 +106,6 @@ PINNED_SCOPE_BOUNDED_KEYS = [
     "hr.document.create",
     "hr.document.manage",
     "hr.document.read.department",
-    "hr.document.read.restricted",
     "hr.employment.end",
     "hr.employment.grade",
     "hr.employment.manage",

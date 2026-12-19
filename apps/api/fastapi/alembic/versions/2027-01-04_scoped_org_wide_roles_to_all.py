@@ -1,0 +1,156 @@
+"""Widen scoped assignments of purely organisation-wide roles to ALL scope (#4255).
+
+Department- and self-scoped assignments no longer satisfy an organisation-wide
+permission key. A role that holds no scope-bounded key is organisation-wide by
+nature, so a DEPARTMENT or SELF assignment of it only ever worked because the old
+check ignored scope. Setting such a live assignment to ALL in the same organisation
+keeps today's effective access: nobody gains or loses anything on deploy. One
+statement updates the rows and writes one ``MIGRATION_SCOPE`` audit row each.
+Delegated assignments, ended ones and roles with no permission are left alone. The
+key list below is the ``SCOPE_BOUNDED_KEYS`` list as of this revision. Downgrade is
+a no-op: the previous scope is in the audit row and a narrower scope would only
+remove access.
+
+Revision ID: scopedorgwide20270104
+Revises: aviationmetsettings20261225
+"""
+
+import sqlalchemy as sa
+
+from alembic import op
+
+revision = "scopedorgwide20270104"
+down_revision = "aviationmetsettings20261225"
+branch_labels = None
+depends_on = None
+
+SCOPE_BOUNDED_KEYS = (
+    "absentee.report.create",
+    "absentee.report.read.department",
+    "app.account.access",
+    "attendance.punches.approve",
+    "attendance.punches.reject",
+    "attendance.sites.manage",
+    "attendance.terminals.manage",
+    "calendar.event.create",
+    "calendar.manage",
+    "calendar.view",
+    "hr.approval_policy.weaken",
+    "hr.catalogue.apply",
+    "hr.departments.manage",
+    "hr.document.create",
+    "hr.document.manage",
+    "hr.document.read.department",
+    "hr.employment.end",
+    "hr.employment.grade",
+    "hr.employment.manage",
+    "hr.employment.transfer",
+    "hr.payroll.approve",
+    "hr.payroll.export",
+    "hr.payroll.prepare",
+    "hr.payroll.rates.manage",
+    "hr.payroll.read.amounts",
+    "hr.payroll.read.department",
+    "hr.payroll.read.self",
+    "hr.payroll.tables.confirm",
+    "hr.setup.manage",
+    "hr.staff.approve_registration",
+    "hr.staff.offboard",
+    "hr.staff.read",
+    "hr.training.manage",
+    "hr.training.read.department",
+    "leave.request.action",
+    "leave.request.create.self",
+    "parking.permit.create",
+    "parking.permit.issue",
+    "parking.permit.read.department",
+    "roster.import",
+    "roster.manage",
+    "roster.period.close",
+    "roster.period.publish",
+    "roster.rules.manage",
+    "roster.view",
+    "shift_swap.request.action",
+    "shift_swap.request.create.self",
+    "status.report.create",
+    "status.report.read",
+    "stores.approve",
+    "stores.manage",
+    "stores.request",
+    "timesheet.approve",
+    "timesheet.read.department",
+    "timesheet.review.reject",
+    "timesheet.review.return",
+    "timesheet.submit.proxy",
+    "timesheet.submit.self",
+    "user.accounts.create",
+    "user.accounts.deactivate",
+    "user.manage",
+    "user.roles.assign",
+    "user.sign_in_setup.issue",
+    "workflow.instance.action",
+    "workflow.instance.view",
+    "workflow.template.manage",
+    "workflow.template.view",
+)
+
+
+def upgrade() -> None:
+    op.execute(
+        sa.text(
+            """
+            WITH target AS (
+                SELECT a.id, a.user_id, a.organisation_id,
+                    CAST(a.scope AS text) AS old_scope,
+                    a.department_id AS old_department
+                FROM user_role_assignment AS a
+                WHERE a.scope IN ('DEPARTMENT', 'SELF')
+                    AND a.authority_assignment_id IS NULL
+                    AND a.effective_from <= NOW()
+                    AND (a.effective_to IS NULL OR a.effective_to > NOW())
+                    AND EXISTS (
+                        SELECT 1 FROM role_permission AS rp
+                        WHERE rp.role_id = a.role_id
+                    )
+                    AND NOT EXISTS (
+                        SELECT 1 FROM role_permission AS rp
+                        JOIN permission AS p ON p.id = rp.permission_id
+                        WHERE rp.role_id = a.role_id AND p.key = ANY(:keys)
+                    )
+            ),
+            updated AS (
+                UPDATE user_role_assignment AS a
+                SET scope = 'ALL', department_id = NULL, updated_at = NOW()
+                FROM target
+                WHERE a.id = target.id
+                RETURNING a.id
+            )
+            INSERT INTO audit_entry (
+                id, entity_type, entity_id, record_type, record_id,
+                organisation_id, action, changes, created_at
+            )
+            SELECT gen_random_uuid(), 'employee', CAST(target.user_id AS text),
+                'role_assignment', CAST(target.id AS text),
+                target.organisation_id, 'MIGRATION_SCOPE',
+                CAST(
+                    json_build_array(
+                        json_build_object(
+                            'field', 'scope', 'old', target.old_scope,
+                            'new', 'ALL', 'sensitive', false
+                        ),
+                        json_build_object(
+                            'field', 'department_id', 'old', target.old_department,
+                            'new', NULL, 'sensitive', false
+                        )
+                    ) AS json
+                ),
+                NOW()
+            FROM target
+            JOIN updated ON updated.id = target.id
+            """
+        ).bindparams(sa.bindparam("keys", list(SCOPE_BOUNDED_KEYS)))
+    )
+
+
+def downgrade() -> None:
+    """No-op: the earlier scope is kept in the MIGRATION_SCOPE audit rows."""

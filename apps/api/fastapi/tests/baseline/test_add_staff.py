@@ -259,6 +259,39 @@ async def test_superuser_grants_a_role_to_a_verified_account_and_audits(
 
 
 @pytest.mark.asyncio
+async def test_a_purely_organisation_wide_role_is_granted_at_all_scope(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    """No scope-bounded key: department scoping means nothing for it (#4255)."""
+    await _seed(db_async)
+    superuser = await make_user(db_async, superuser=True)
+    target = await make_user(db_async)
+    org_wide, _ = await make_role_with_permission(db_async, "cap.alert.escalate")
+    bounded, _ = await make_role_with_permission(db_async, "roster.view")
+    await db_async.commit()
+
+    response = await async_client.post(
+        URL,
+        json=_body(target.email, role_ids=[str(org_wide.id), str(bounded.id)]),
+        headers=_headers(superuser),
+    )
+
+    assert response.status_code == 200, response.text
+    scopes = {
+        row.role_id: (row.scope, row.department_id)
+        for row in (
+            await db_async.scalars(
+                select(UserRoleAssignment).where(
+                    UserRoleAssignment.user_id == target.id
+                )
+            )
+        )
+    }
+    assert scopes[org_wide.id] == (RoleAssignmentScope.ALL, None)
+    assert scopes[bounded.id][0] == RoleAssignmentScope.DEPARTMENT
+
+
+@pytest.mark.asyncio
 async def test_unverified_new_account_cannot_take_a_non_staff_role(
     async_client: AsyncClient, db_async: AsyncSession
 ) -> None:

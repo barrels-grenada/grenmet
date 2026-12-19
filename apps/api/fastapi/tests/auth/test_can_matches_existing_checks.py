@@ -15,12 +15,13 @@ from datetime import timedelta
 from typing import cast
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import organisation_scope
-from src.auth.access import effective_roles, org_wide_roles
+from src.auth.access import effective_roles
 from src.auth.eligibility import has_effective_permission
-from src.auth.models import RoleAssignmentScope, User
+from src.auth.models import RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.permissions import PERMISSIONS, SCOPE_BOUNDED_KEYS
 from src.auth.policy import (
     AccessScope,
@@ -33,6 +34,7 @@ from src.auth.policy import (
 )
 from src.exceptions import AppException
 from src.staff.models import EmploymentStatus, Organisation
+from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 from tests.factories import (
     assign_role,
@@ -68,13 +70,31 @@ async def legacy_has_effective_permission(
     if user.is_superuser:
         return True
     wanted = key.strip().lower()
-    # Scoped holders pass an organisation-wide key's check no more (#4255), except for
-    # the keys whose routes bound the action by scope themselves.
-    roles = (
-        await effective_roles(session, user)
-        if wanted in SCOPE_BOUNDED_KEYS
-        else await org_wide_roles(session, user)
-    )
+    roles = await effective_roles(session, user)
+    if wanted not in SCOPE_BOUNDED_KEYS:
+        # #4255: an organisation-wide key needs a live ALL assignment, or a role the
+        # person never had an assignment for. Written from the assignment rows, not
+        # from ``org_wide_roles``, so the reference does not check itself.
+        now = utc_now()
+        rows = (
+            await session.execute(
+                select(
+                    UserRoleAssignment.role_id,
+                    UserRoleAssignment.scope,
+                    UserRoleAssignment.effective_from,
+                    UserRoleAssignment.effective_to,
+                ).where(UserRoleAssignment.user_id == user.id)
+            )
+        ).all()
+        ever = {row.role_id for row in rows}
+        live_all = {
+            row.role_id
+            for row in rows
+            if row.scope == RoleAssignmentScope.ALL
+            and row.effective_from <= now
+            and (row.effective_to is None or row.effective_to > now)
+        }
+        roles = [r for r in roles if r.id in live_all or r.id not in ever]
     return any(
         permission.key.lower() == wanted
         for role in roles

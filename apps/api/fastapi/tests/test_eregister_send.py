@@ -1934,6 +1934,39 @@ async def test_a_refused_hand_off_survives_the_rollback_that_expires_the_user(
     assert [log.refused_by_policy for log in logs] == [False, False]
 
 
+@pytest.mark.parametrize(
+    ("environment", "by_policy"),
+    [("staging", True), ("production", False), ("local", False)],
+)
+async def test_an_unconfigured_hand_off_is_policy_on_staging_only(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    environment: str,
+    by_policy: bool,
+) -> None:
+    """Staging has no WIS2 sink or recipients by design (#2788, #2790); a missing
+    configuration anywhere else stays a counted fault (#2789)."""
+    monkeypatch.setattr(sends.settings, "ENVIRONMENT", environment)
+    client, user = send_client
+    observation = await save(client)
+    await set_state(observation, "accepted")
+    db_async.add(user)
+    async with asynccontextmanager(app.dependency_overrides[get_session])() as register:
+        await sends.dispatch_after_acceptance(
+            session=db_async,
+            register=register,
+            observation_id=UUID(observation),
+            user=user,
+        )
+    logs = (await db_async.scalars(select(ERegisterSend))).all()
+    assert {(log.target, log.status) for log in logs} == {
+        ("wis2", "failed"),
+        ("email", "failed"),
+    }
+    assert [log.refused_by_policy for log in logs] == [by_policy, by_policy]
+
+
 @pytest.mark.usefixtures("incoming")
 async def test_a_hand_off_the_gate_refuses_is_marked_as_by_design(
     send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession

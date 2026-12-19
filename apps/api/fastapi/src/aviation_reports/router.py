@@ -1,13 +1,52 @@
-from fastapi import APIRouter, Response
+from typing import Annotated
 
+from fastapi import APIRouter, Query, Response
+
+from src.alert_sources import WeatherSessionDep
 from src.models import AuthoringError
+from src.utils.query_types import SqlDatetime, SqlText
 
 from . import aviation_rules
-from .dependencies import AviationAuthorDep
+from .dependencies import AviationAuthorDep, ProductAuthorDep
+from .observation_service import list_observations
+from .observations import ObservationKind, ObservationList
 from .schemas import AviationValidationRequest, AviationValidationResponse
 
 router = APIRouter()
+# Mounted before the rest of the wxproducts routes, where this route used to be
+# first, so the OpenAPI path order stays as it was (#3001).
+observations_router = APIRouter()
 NO_STORE = {"Cache-Control": "no-store"}
+
+
+@observations_router.get(
+    "/wxproducts/observations",
+    response_model=ObservationList,
+    summary="List time-aligned meteorological observations",
+    description=(
+        "Read-only compatibility view for SYNOP, METAR and SPECI. "
+        "Original payloads and representation provenance are preserved."
+    ),
+    tags=["wxproducts"],
+    responses={401: {"model": AuthoringError}, 403: {"model": AuthoringError}},
+)
+async def load_observations(
+    *,
+    _author: ProductAuthorDep,
+    session: WeatherSessionDep,
+    response: Response,
+    kind: ObservationKind,
+    station: Annotated[SqlText | None, Query(min_length=1, max_length=32)] = None,
+    start: SqlDatetime | None = None,
+    end: SqlDatetime | None = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> ObservationList:
+    response.headers.update(NO_STORE)
+    # ProductAuthorDep authenticates staff access; observation ownership remains in SURFACE.
+    rows = await list_observations(
+        session, kind=kind, station=station, start=start, end=end, limit=limit
+    )
+    return ObservationList(observations=rows)
 
 
 @router.post(

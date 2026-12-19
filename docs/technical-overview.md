@@ -90,7 +90,7 @@ Weather domains retain separate databases owned by FastAPI. HR and CAP use the
 main application database. Salesbus is the Stores requisition module on the FastAPI
 `stores` domain: a GAA internal module delivered by Barrels, not a Barrels product
 (the Salesbus van-sales phone app in `apps/pwa/salesbus`, ADR-0063, is a separate Barrels product). See the
-[portal guide](../apps/web/gaa-admin/AGENTS.md) for module boundaries.
+[portal reference](web/gaa-admin-reference.md) for module boundaries.
 
 ### Events implementation status
 

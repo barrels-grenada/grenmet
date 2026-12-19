@@ -3,13 +3,13 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from src.cap import ibf_suggest
-from src.cap.profile_schemas import (
+from src.dependencies import CurrentUser, SessionDep
+from src.hazard_library.schemas import (
     IbfImpact,
     IbfLikelihood,
     IbfMatrixPublic,
     IbfSuggestion,
 )
-from src.dependencies import CurrentUser, SessionDep
 from src.openapi_responses import AUTHENTICATED
 
 router = APIRouter(prefix="/ibf", tags=["cap"])

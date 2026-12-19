@@ -54,3 +54,10 @@ matcher = "^(startup|resume|clear|compact|fork)$"
 type = "command"
 command = 'hook_root=$(git rev-parse --show-toplevel) && node "$hook_root/.claude/hooks/session-handoff.mjs"'
 timeout = 10
+
+[[hooks.PostToolUse]]
+matcher = "^Bash$"
+[[hooks.PostToolUse.hooks]]
+type = "command"
+command = 'hook_root=$(git rev-parse --show-toplevel) && node "$hook_root/scripts/agents/failure-budget.mjs"'
+timeout = 10

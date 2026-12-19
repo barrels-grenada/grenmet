@@ -6,9 +6,10 @@ from uuid import uuid4
 
 import pytest
 
+from src import advisory_snapshot
 from src.exceptions import AppException
 from src.main import app
-from src.wxproducts import advisories, forecast_pdf, pdf, service, validation
+from src.wxproducts import forecast_pdf, pdf, service, validation
 from src.wxproducts.dependencies import ProductAuthor, get_author
 from src.wxproducts.exceptions import UnsupportedSheetKind
 from src.wxproducts.schemas import ProductPdfSourceAdapter
@@ -185,7 +186,7 @@ async def test_preview_pdf_endpoint_for_marine_forecast_and_climate(
         seen.append(True)
         return SNAPSHOT
 
-    monkeypatch.setattr(advisories, "snapshot", snapshot)
+    monkeypatch.setattr(advisory_snapshot, "capture", snapshot)
     app.dependency_overrides[get_author] = lambda: ProductAuthor(
         actor, ["marine-forecast", "climate-bulletin"]
     )

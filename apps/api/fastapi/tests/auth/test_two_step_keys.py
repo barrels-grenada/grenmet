@@ -28,6 +28,7 @@ TWO_STEP_KEYS = {
     "cap.alert.expire",
     "cap.alert.publish_emergency",
     "cap.library.manage",
+    "cap.library.approve",
     "app.barrels-admin.access",
     "user.date_of_birth.read",  # privileged for #3425 (ADR-0085 s8)
     "user.date_of_birth.override",
@@ -61,6 +62,13 @@ TWO_STEP_KEYS = {
     "auth.roles.delete",
     "auth.permissions.create",
     "auth.access_reviews.decide",
+    # Account onboarding, were superuser-only (#3424 slice 2).
+    "user.onboarding_accounts.create",
+    "user.onboarding.read",
+    "user.activation.revoke",
+    "user.verification.resend",
+    "cms.access.assign",
+    "wxproducts.access.manage",  # was superuser-only (#3424 B2)
     "cap.delivery.retry",  # elevated for #907 (retry a failed CAP channel)
 }
 
@@ -91,6 +99,12 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "auth.roles.delete": "elevated",
         "auth.permissions.create": "elevated",
         "auth.access_reviews.decide": "elevated",
+        "user.onboarding_accounts.create": "elevated",
+        "user.onboarding.read": "elevated",
+        "user.activation.revoke": "elevated",
+        "user.verification.resend": "elevated",
+        "cms.access.assign": "elevated",
+        "wxproducts.access.manage": "elevated",
         "app.barrels-admin.access": "privileged",
         "cap.alert.approve": "elevated",
         "cap.alert.review": "elevated",
@@ -99,6 +113,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "cap.alert.expire": "elevated",
         "cap.alert.publish_emergency": "elevated",
         "cap.library.manage": "elevated",
+        "cap.library.approve": "elevated",
         "janitorial.scope.manage": "elevated",
         "janitorial.visit_photos.open": "elevated",
         "user.date_of_birth.read": "privileged",

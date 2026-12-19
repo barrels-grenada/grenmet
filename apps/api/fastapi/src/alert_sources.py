@@ -7,9 +7,14 @@ products and products never import one another (ADR-0077), so they meet here:
 
 Plain data in, plain data out. With no source registered (weather products
 switched off) the answer is the same 503 a down weather database gives.
+
+The weather session hook also serves the observations list and the aerodrome
+report source in aviation_reports (#3001), which read the weather database
+without importing wxproducts.
 """
 
 from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import aclosing, asynccontextmanager
 from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
@@ -64,8 +69,16 @@ async def weather_session() -> AsyncGenerator[AsyncSession]:
     """FastAPI dependency: the weather session, or 503 when there is none."""
     if _session is None:
         raise WeatherUnavailable
-    async for session in _session():
-        yield session
+    async with aclosing(_session()) as sessions:
+        async for session in sessions:
+            yield session
+
+
+@asynccontextmanager
+async def open_weather_session() -> AsyncGenerator[AsyncSession]:
+    """The weather session for code outside a request; raises like the dependency."""
+    async with aclosing(weather_session()) as sessions:
+        yield await anext(sessions)
 
 
 async def saved_alert(

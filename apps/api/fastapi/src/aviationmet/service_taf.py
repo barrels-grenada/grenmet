@@ -331,7 +331,9 @@ def forecast_of(taf: Taf) -> TafForecast | None:
     return TafForecast.model_validate(taf.forecast) if taf.forecast else None
 
 
-async def latest_issued_for_gmspro(session: AsyncSession) -> Sequence[Taf]:
+async def latest_issued_for_gmspro(
+    session: AsyncSession, *, aerodrome: str | None = None
+) -> Sequence[Taf]:
     """The current issued TAF or AMD per aerodrome of the issuing organisation.
 
     Only status ``issued`` (never draft, checked, cancelled, superseded or
@@ -339,7 +341,8 @@ async def latest_issued_for_gmspro(session: AsyncSession) -> Sequence[Taf]:
     aerodrome the newest issued message wins; when that is a CNL the aerodrome
     has nothing. Only the organisation named by
     ``AVIATIONMET_ISSUER_ORGANISATION_ID``: another tenant's TAFs are never
-    shown as GMS's, and with the setting empty nothing is returned."""
+    shown as GMS's, and with the setting empty nothing is returned. ``aerodrome``
+    narrows the query to one ICAO indicator (the public summary route reads TGPY)."""
     issuer = aviationmet_settings.AVIATIONMET_ISSUER_ORGANISATION_ID.strip()
     if not issuer:
         return []
@@ -355,6 +358,8 @@ async def latest_issued_for_gmspro(session: AsyncSession) -> Sequence[Taf]:
         .distinct(Taf.aerodrome)
         .order_by(Taf.aerodrome, Taf.issued_at.desc(), Taf.id)
     )
+    if aerodrome is not None:
+        query = query.where(Taf.aerodrome == aerodrome)
     rows = (await session.scalars(query)).all()
     return [taf for taf in rows if taf.message_type != cnl]
 

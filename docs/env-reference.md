@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-387 variables.
+389 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -52,7 +52,9 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `AUTH_TURNSTILE_FLAGGED_NETWORKS` | api: turnstile | no | no | `""` |
 | `AUTH_TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
 | `AUTH_VISITOR_PROXY_HOPS` | web: auth | no | no | `1` |
+| `AVIATIONMET_ANTHROPIC_API_KEY` | api: aviationmet | yes | no | hidden (secret) |
 | `AVIATIONMET_ISSUER_ORGANISATION_ID` | api: aviationmet | no | no | `"gaa"` |
+| `AVIATIONMET_SUMMARY_DAILY_CALL_CAP` | api: aviationmet | no | no | `200` |
 | `AWC_BASE_URL` | api: eregister | no | no | `"https://aviationweather.gov/api/data"` |
 | `AWC_CACHE_SECONDS` | api: eregister | no | no | `600` |
 | `AWC_CROSSCHECK_ENABLED` | api: eregister | no | no | `true` |

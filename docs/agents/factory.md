@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-19
 
 How agent work in this repository is defined, run, measured and improved. Each
 layer is a file or a command in this repository, so the factory itself is
@@ -17,6 +17,39 @@ routines are planned, not connected ([routines.md](routines.md)); they are meant
 to run as Claude cloud scheduled tasks on the owner's subscription, with
 execution at $0 extra spending, no API keys in repository secrets and usage
 credits off.
+
+## On one page
+
+```mermaid
+flowchart LR
+  I[Issue or owner request] --> C[Context: AGENTS.md + nested briefing]
+  C --> B[Builder in its own worktree]
+  B -->|hooks: blocked git, protected files, failure budget| B
+  B --> P[Draft PR into dev]
+  P --> R[Fresh-context security review]
+  R -->|finding| B
+  R -->|clean: Security review line| Q[Merge queue: full CI on dev + PR]
+  Q -->|red| B
+  Q -->|green| D[dev]
+  D --> S[staging, promoted on a schedule]
+  S --> O{Owner approves}
+  O --> Prod[production]
+  D --> M[Measure: agents:flow, agents:delivery]
+  M --> F[factory-improve: one repeated failure becomes one rule or check]
+  F --> C
+```
+
+Three ideas carry the whole design:
+
+1. **Context is a budget.** Every session loads the root `AGENTS.md`; a
+   directory's `AGENTS.md` loads only when work touches it, and stays a short
+   briefing with detail in a reference doc
+   (`scripts/guardrails/context-budget.test.mjs` enforces the size).
+2. **Checks beat instructions.** A rule that matters becomes a hook, a
+   guardrail test or a CI gate, because prose can be skipped and a check
+   cannot.
+3. **The owner holds the irreversible doors.** Agents automate everything up
+   to `dev`; production, secrets, money and deletions stay with the owner.
 
 ## Layers
 

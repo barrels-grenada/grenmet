@@ -43,6 +43,9 @@ STEP_HOURS = 6
 PER_NEIGHBOUR = 15
 METAR_HOURS = 360
 PAUSE_SECONDS = 1.0
+MAX_BYTES = (
+    5_000_000  # a 6-hour TAF page is far smaller; this only stops a runaway body
+)
 RETRIES = 3  # the service answers 502 now and then
 OUT = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "aviation_corpus"
 
@@ -63,17 +66,33 @@ TAF_FORECAST_KEYS = (
 METAR_KEYS = ("wdir", "wspd", "wgst", "visib", "temp", "dewp", "altim", "fltCat")
 
 
+def _read(client: httpx.Client, path: str, params: dict[str, str]) -> tuple[int, bytes]:
+    """One GET, streamed and counted: the request is abandoned past ``MAX_BYTES``."""
+    with client.stream("GET", f"{BASE_URL}/{path}", params=params) as response:
+        declared = response.headers.get("content-length")
+        if declared is not None and declared.isdigit() and int(declared) > MAX_BYTES:
+            raise ValueError(f"{path}: the response is larger than {MAX_BYTES} bytes")
+        body = bytearray()
+        for chunk in response.iter_bytes():
+            body.extend(chunk)
+            if len(body) > MAX_BYTES:
+                raise ValueError(
+                    f"{path}: the response is larger than {MAX_BYTES} bytes"
+                )
+        return response.status_code, bytes(body)
+
+
 def _get(client: httpx.Client, path: str, params: dict[str, str]) -> list[Any]:
-    response = client.get(f"{BASE_URL}/{path}", params=params)
+    status, body = _read(client, path, params)
     for attempt in range(1, RETRIES + 1):
-        if response.status_code < httpx.codes.INTERNAL_SERVER_ERROR:
+        if status < httpx.codes.INTERNAL_SERVER_ERROR:
             break
         time.sleep(PAUSE_SECONDS * 5 * attempt)
-        response = client.get(f"{BASE_URL}/{path}", params=params)
-    if response.status_code == httpx.codes.NO_CONTENT:
+        status, body = _read(client, path, params)
+    if status == httpx.codes.NO_CONTENT:
         return []
-    response.raise_for_status()
-    payload = response.json()
+    httpx.Response(status, request=httpx.Request("GET", BASE_URL)).raise_for_status()
+    payload = json.loads(body)
     if not isinstance(payload, list):
         raise TypeError(f"{path}: expected a list, got {type(payload).__name__}")
     return payload

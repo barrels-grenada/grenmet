@@ -76,7 +76,8 @@ export function ForecastPdfFrame({
         if (!controller.signal.aborted) setRendering(false);
       }
     }
-    renderPdf();
+    // renderPdf() reports and shows its own errors.
+    void renderPdf();
     return () => controller.abort();
   }, [request]);
 

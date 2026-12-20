@@ -79,9 +79,10 @@ function useWakeLock(active: boolean) {
       }
     };
     const onVisible = () => {
-      if (document.visibilityState === "visible" && !cancelled) acquire();
+      if (document.visibilityState === "visible" && !cancelled) void acquire();
     };
-    acquire();
+    // acquire() catches its own failure.
+    void acquire();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;

@@ -417,7 +417,8 @@ export function ManageUserDialog({
         if (afterStepUp) toast.error(STEP_UP_AGAIN_MESSAGE);
         else
           stepUp.ask(() => {
-            revoke(assignmentId, roleName, true);
+            // revoke() reports and toasts its own errors.
+            void revoke(assignmentId, roleName, true);
           });
         return;
       }
@@ -441,7 +442,8 @@ export function ManageUserDialog({
         if (afterStepUp) toast.error(REACTIVATE_STEP_UP_MESSAGE);
         else
           stepUp.ask(() => {
-            toggleActive(true);
+            // toggleActive() reports and toasts its own errors.
+            void toggleActive(true);
           });
         return;
       }

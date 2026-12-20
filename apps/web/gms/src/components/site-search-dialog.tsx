@@ -58,7 +58,8 @@ export function SiteSearchDialog({
     if (!open || articles !== null) {
       return;
     }
-    loadArticles().then(setArticles);
+    // loadArticles() returns an empty list on failure, so it never rejects.
+    void loadArticles().then(setArticles);
   }, [open, articles]);
 
   const index = useMemo(() => buildSearchIndex(articles ?? []), [articles]);

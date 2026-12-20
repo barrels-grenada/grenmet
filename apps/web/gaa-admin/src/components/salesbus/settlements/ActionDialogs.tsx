@@ -135,7 +135,8 @@ export function ApproveDialog({ onClose, requisition }: DialogProps) {
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          submit(() =>
+          // submit() shows its own errors in the dialog.
+          void submit(() =>
             approveRequisition(requisition.id, {
               lines: requisition.lines.map((line) => ({
                 line_id: line.id,
@@ -201,7 +202,8 @@ export function RejectDialog({ onClose, requisition }: DialogProps) {
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          submit(() => rejectRequisition(requisition.id, { note }));
+          // submit() shows its own errors in the dialog.
+          void submit(() => rejectRequisition(requisition.id, { note }));
         }}
       >
         <Field>
@@ -254,7 +256,8 @@ export function DeliverDialog({
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          submit(() =>
+          // submit() shows its own errors in the dialog.
+          void submit(() =>
             deliverRequisition(requisition.id, {
               location_id: locationId,
               lines: requisition.lines

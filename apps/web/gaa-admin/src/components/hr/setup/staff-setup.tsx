@@ -582,7 +582,8 @@ export function StaffSetupManager({
     }
   }, [organisationId, unassigned]);
   useEffect(() => {
-    load();
+    // load() catches, reports and shows its own errors.
+    void load();
     return () => {
       requestGeneration.current++;
     };

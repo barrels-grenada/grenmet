@@ -444,7 +444,8 @@ export function EmploymentSection({
       setPendingReview(liveReview);
       return;
     }
-    saveEmployment();
+    // saveEmployment() shows its own errors through attempt().
+    void saveEmployment();
   }
 
   if (isFetching && !empSeeded) {

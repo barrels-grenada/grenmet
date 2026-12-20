@@ -17,7 +17,9 @@ let sentryEnabled = false;
 onPublicEnv(() => {
   sentryEnabled = Boolean(readPublicEnv("NEXT_PUBLIC_SENTRY_DSN"));
   if (!sentryEnabled) return;
-  import("@sentry/nextjs").then(({ init }) => {
+  // Monitoring must never break the page: if the chunk fails to load, carry on.
+  import("@sentry/nextjs")
+    .then(({ init }) => {
     init({
       dsn: readPublicEnv("NEXT_PUBLIC_SENTRY_DSN"),
       environment:
@@ -32,7 +34,8 @@ onPublicEnv(() => {
       debug: false,
       ignoreErrors: ["ResizeObserver loop limit exceeded"],
     });
-  });
+    })
+    .catch(() => undefined);
 });
 
 export const onRouterTransitionStart = async (

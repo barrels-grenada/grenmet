@@ -1,11 +1,12 @@
 """Notifications: workflow events, preferences, settings, email outbox, sweeps."""
 
+from collections.abc import AsyncIterator
 from datetime import date, timedelta
 from decimal import Decimal
 
 import httpx
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
@@ -13,6 +14,9 @@ from src.auth.models import Role, RoleAssignmentScope, User
 from src.config import settings
 from src.email_config import email_settings
 from src.exceptions import AppException
+from src.feature_flags import service as flag_service
+from src.feature_flags.keys import HR_APP_NOTIFICATION_LINKS
+from src.feature_flags.models import FeatureFlag
 from src.hr import notifications as hr_notifications
 from src.hr.leave.schemas import LeaveRequestCreate
 from src.hr.leave.service import create_leave_request
@@ -139,10 +143,29 @@ async def _deliveries(
     return list(rows.scalars().all())
 
 
+async def _set_link_flag(db: AsyncSession, *, on: bool) -> None:
+    await db.execute(
+        delete(FeatureFlag).where(FeatureFlag.key == HR_APP_NOTIFICATION_LINKS)
+    )
+    if on:
+        db.add(
+            FeatureFlag(
+                key=HR_APP_NOTIFICATION_LINKS,
+                enabled=True,
+                audience={"everyone": True},
+            )
+        )
+    await db.commit()
+    flag_service.clear_cache()
+
+
 @pytest.fixture(autouse=True)
-async def _hr_app(monkeypatch: pytest.MonkeyPatch, db_async: AsyncSession) -> None:
-    """The HR app base URL and the organisation slug its links use."""
+async def _hr_app(
+    monkeypatch: pytest.MonkeyPatch, db_async: AsyncSession
+) -> AsyncIterator[None]:
+    """The HR app base URL, its launch flag and the slug its links use."""
     monkeypatch.setattr(auth_settings, "HR_APP_URL", "https://hr.test.example/")
+    await _set_link_flag(db_async, on=True)
     if await db_async.get(PlatformOrganisation, "gaa") is None:
         db_async.add(
             PlatformOrganisation(
@@ -154,6 +177,8 @@ async def _hr_app(monkeypatch: pytest.MonkeyPatch, db_async: AsyncSession) -> No
             )
         )
         await db_async.commit()
+    yield
+    await _set_link_flag(db_async, on=False)
 
 
 @pytest.mark.parametrize(
@@ -192,6 +217,121 @@ async def test_hr_link_keeps_the_portal_where_the_hr_app_has_no_page(
     )
     monkeypatch.setattr(auth_settings, "HR_APP_URL", "")
     assert await hr_notifications.hr_link(db_async, "gaa", "/hr/leave") == "/hr/leave"
+
+
+async def test_hr_link_keeps_the_portal_while_the_launch_flag_is_off(
+    db_async: AsyncSession,
+) -> None:
+    await _set_link_flag(db_async, on=False)
+    assert await hr_notifications.hr_link(db_async, "gaa", "/hr/leave") == "/hr/leave"
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["", "http://localhost:3016", "http://127.0.0.1:3016/", "http://[::1]:3016"],
+)
+async def test_hr_link_ignores_an_unusable_url_outside_local(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    """The worker has no HR_APP_URL and falls back to the localhost default."""
+    monkeypatch.setattr(auth_settings, "HR_APP_URL", url)
+    for environment in ("staging", "production"):
+        monkeypatch.setattr(auth_settings, "ENVIRONMENT", environment)
+        assert await hr_notifications.hr_link(db_async, "gaa", "/hr/leave") == (
+            "/hr/leave"
+        )
+
+
+async def test_hr_link_allows_a_local_url_in_local_development(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(auth_settings, "HR_APP_URL", "http://localhost:3016")
+    monkeypatch.setattr(auth_settings, "ENVIRONMENT", "local")
+    assert await hr_notifications.hr_link(db_async, "gaa", "/hr/leave") == (
+        "http://localhost:3016/gaa/me/leave"
+    )
+
+
+async def test_owner_gets_their_page_and_officers_the_officer_link(
+    db_async: AsyncSession,
+) -> None:
+    dept = await make_department(db_async, "dept_ntf_split")
+    owner = await make_user(db_async)
+    officer = await make_user(db_async)
+    await make_employee(db_async, user=owner, department_id=dept.id)
+    await assign_role(
+        db_async,
+        user=officer,
+        role=await _hr_admin_role(db_async),
+        scope=RoleAssignmentScope.ALL,
+    )
+    await hr_notifications._notify_owner_and_officers(
+        db_async,
+        owner_id=owner.id,
+        owner_link="https://hr.test.example/gaa/me/documents",
+        officer_link="/hr/documents",
+        organisation_id="gaa",
+        event_key="document.expiring",
+        context={
+            "document_title": "Passport",
+            "employee_name": "A B",
+            "expiry_date": "01 Jan 2027",
+            "days_left": 5,
+        },
+    )
+    await db_async.commit()
+    [mine] = await _inbox(db_async, owner)
+    [theirs] = await _inbox(db_async, officer)
+    assert mine.link_path == "https://hr.test.example/gaa/me/documents"
+    assert theirs.link_path == "/hr/documents"
+
+
+async def test_training_expiry_links_the_employee_to_the_portal_and_hr_to_the_hr_app(
+    db_async: AsyncSession,
+) -> None:
+    dept = await make_department(db_async, "dept_ntf_train_links")
+    employee = await make_user(db_async)
+    officer = await make_user(db_async)
+    await make_employee(db_async, user=employee, department_id=dept.id)
+    await assign_role(
+        db_async,
+        user=officer,
+        role=await _hr_admin_role(db_async),
+        scope=RoleAssignmentScope.ALL,
+    )
+    db_async.add(
+        TrainingRecord(
+            organisation_id="gaa",
+            department_id=dept.id,
+            user_id=employee.id,
+            course_name="First aid",
+            provider="GRC",
+            completed_on=date(2024, 1, 1),
+            result="completed",
+            expires_on=hr_notifications.today() + timedelta(days=5),
+            created_by=employee.id,
+        )
+    )
+    await db_async.commit()
+    await hr_notifications.sweep_training_expiry(db_async)
+    await db_async.commit()
+    [mine] = await _inbox(db_async, employee)
+    assert mine.link_path == "/hr/training"  # the HR page is the officers' list
+    officer_links = {
+        n.link_path for n in await _inbox(db_async, officer) if "First aid" in n.title
+    }
+    assert officer_links == {"https://hr.test.example/gaa/training"}
+
+
+async def test_email_link_only_passes_our_own_app_origins() -> None:
+    assert dispatch.link_url("https://evil.example/gaa/me/leave") is None
+    assert dispatch.link_url("http://hr.test.example.evil.example/x") is None
+    assert dispatch.link_url("//evil.example/x") is not None  # joined as a path
+    assert dispatch.link_url("https://hr.test.example/gaa/me/leave") == (
+        "https://hr.test.example/gaa/me/leave"
+    )
+    portal = notification_settings.NOTIFICATIONS_WEB_BASE_URL.rstrip("/")
+    assert dispatch.link_url(f"{portal}/hr/leave") == f"{portal}/hr/leave"
 
 
 async def test_email_link_is_not_joined_to_the_portal_for_an_hr_app_link() -> None:

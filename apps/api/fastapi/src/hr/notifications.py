@@ -8,6 +8,7 @@ import logging
 import uuid
 from datetime import date, datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +17,8 @@ from sqlalchemy.orm import selectinload
 from src.auth import policy as auth_policy
 from src.auth.config import auth_settings
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
+from src.feature_flags import service as feature_flags
+from src.feature_flags.keys import HR_APP_NOTIFICATION_LINKS
 from src.notifications import events
 from src.notifications import service as notification_service
 from src.notifications.events import EventDef
@@ -87,6 +90,22 @@ HR_APP_PAGES: dict[str, str] = {
 }
 
 
+_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
+
+
+def _usable_hr_app_url() -> str | None:
+    """``HR_APP_URL`` without a trailing slash, or None when it cannot go in a
+    notification: empty, or a local address outside local development (the worker
+    falls back to the ``http://localhost:3016`` default when deploy omits it)."""
+    base = auth_settings.HR_APP_URL.strip().rstrip("/")
+    if not base:
+        return None
+    host = urlsplit(base).hostname or ""
+    if auth_settings.ENVIRONMENT != "local" and host in _LOCAL_HOSTS:
+        return None
+    return base
+
+
 async def hr_link(
     session: AsyncSession, organisation_id: str | None, portal_path: str
 ) -> str:
@@ -94,11 +113,18 @@ async def hr_link(
 
     The HR app base URL is ``HR_APP_URL`` (the same setting the sign-in registry
     uses). The link is absolute because the notification email and the in-app
-    list otherwise join a path to the portal address.
+    list otherwise join a path to the portal address. The portal path is kept
+    while the ``hr-app-notification-links`` flag is off for the organisation,
+    when the URL is unusable (see ``_usable_hr_app_url``), when the organisation
+    has no slug, or when the HR app has no such page.
     """
     page = HR_APP_PAGES.get(portal_path)
-    base = auth_settings.HR_APP_URL.rstrip("/")
-    if page is None or not base or organisation_id is None:
+    base = _usable_hr_app_url()
+    if page is None or base is None or organisation_id is None:
+        return portal_path
+    if not await feature_flags.is_enabled(
+        session, HR_APP_NOTIFICATION_LINKS, organisation_id=organisation_id
+    ):
         return portal_path
     slug = await session.scalar(
         select(PlatformOrganisation.slug).where(
@@ -537,10 +563,9 @@ async def workflow_transitioned(
         if instance.entity_type == "shift_swap":
             swap = await session.get(ShiftSwapRequest, instance.entity_id)
             if swap:
+                # The HR app has the form to file an exchange, not a page to answer one.
                 await notify(
-                    "exchange.requested",
-                    (swap.counterpart_user_id,),
-                    await hr_link(session, organisation_id, "/hr/shift"),
+                    "exchange.requested", (swap.counterpart_user_id,), "/hr/shift"
                 )
         return
     if status == previous_status and (
@@ -556,7 +581,12 @@ async def workflow_transitioned(
         )
     elif status == WorkflowStatus.APPROVED:
         await notify("workflow.approved", requester, requester_link)
-        await notify("workflow.final_approved_hr", (), requester_link)
+        # Role holders (HR officers), not the requester: never the requester's own page.
+        await notify(
+            "workflow.final_approved_hr",
+            (),
+            REQUESTER_LINKS.get(instance.entity_type, "/hr"),
+        )
         if instance.entity_type == "leave_request":
             await _acting_appointment(session, instance, organisation_id, context)
     elif status == WorkflowStatus.REJECTED:
@@ -789,6 +819,62 @@ async def _department_id(session: AsyncSession, user_id: uuid.UUID) -> str | Non
     return department_id
 
 
+async def _notify_owner_and_officers(
+    session: AsyncSession,
+    *,
+    owner_id: uuid.UUID,
+    owner_link: str,
+    officer_link: str,
+    organisation_id: str | None,
+    event_key: str,
+    department_id: str | None = None,
+    **kwargs: Any,
+) -> int:
+    """Tell the record's owner and the event's role holders (HR officers), each
+    with the link that suits them. The owner's own HR app page is wrong for an
+    officer, and an officer's page may be refused to the owner, so the two get
+    separate notifications. Equal links need only one."""
+    if owner_link == officer_link:
+        return await notification_service.notify(
+            session,
+            event_key=event_key,
+            organisation_id=organisation_id,
+            department_id=department_id,
+            recipients=(owner_id,),
+            link_path=owner_link,
+            **kwargs,
+        )
+    setting = await notification_service.effective_setting(
+        session, organisation_id, event_key
+    )
+    officers = await notification_service.users_with_roles(
+        session,
+        setting.roles,
+        organisation_id=organisation_id,
+        department_id=department_id,
+    )
+    notified = await notification_service.notify(
+        session,
+        event_key=event_key,
+        organisation_id=organisation_id,
+        department_id=department_id,
+        recipients=(owner_id,),
+        link_path=owner_link,
+        exclude=officers - {owner_id},
+        **kwargs,
+    )
+    return notified + await notification_service.notify(
+        session,
+        event_key=event_key,
+        organisation_id=organisation_id,
+        department_id=department_id,
+        recipients=(),
+        link_path=officer_link,
+        exclude=(owner_id,),
+        **kwargs,
+    )
+
+
 async def sweep_document_expiry(session: AsyncSession) -> int:
     start = today()
     documents = (
@@ -815,18 +901,21 @@ async def sweep_document_expiry(session: AsyncSession) -> int:
             if document.sensitivity == DocumentSensitivity.RESTRICTED
             else document.title
         )
-        notified += await notification_service.notify(
+        notified += await _notify_owner_and_officers(
             session,
             event_key="document.expiring",
             organisation_id=document.organisation_id,
-            recipients=(document.user_id,),
+            owner_id=document.user_id,
             context={
                 "document_title": title,
                 "employee_name": await _name(session, document.user_id),
                 "expiry_date": _day(document.expiry_date),
                 "days_left": days_left,
             },
-            link_path=await hr_link(session, document.organisation_id, "/hr/documents"),
+            owner_link=await hr_link(
+                session, document.organisation_id, "/hr/documents"
+            ),
+            officer_link="/hr/documents",
             entity_type="employee_document",
             entity_id=str(document.id),
             department_id=await _department_id(session, document.user_id),
@@ -864,18 +953,19 @@ async def sweep_training_expiry(session: AsyncSession) -> int:
         )
         if lead is None:
             continue
-        notified += await notification_service.notify(
+        notified += await _notify_owner_and_officers(
             session,
             event_key="training.expiring",
             organisation_id=record.organisation_id,
-            recipients=(record.user_id,),
+            owner_id=record.user_id,
             context={
                 "course_name": record.course_name,
                 "employee_name": await _name(session, record.user_id),
                 "expiry_date": _day(record.expires_on),
                 "days_left": days_left,
             },
-            link_path=await hr_link(session, record.organisation_id, "/hr/training"),
+            owner_link="/hr/training",
+            officer_link=await hr_link(session, record.organisation_id, "/hr/training"),
             entity_type="training_record",
             entity_id=str(record.id),
             department_id=record.department_id,
@@ -910,18 +1000,19 @@ async def sweep_parking_insurance(session: AsyncSession) -> int:
         )
         if lead is None:
             continue
-        notified += await notification_service.notify(
+        notified += await _notify_owner_and_officers(
             session,
             event_key="parking.insurance_expiring",
             organisation_id=organisation_id,
-            recipients=(permit.user_id,),
+            owner_id=permit.user_id,
             context={
                 "employee_name": await _name(session, permit.user_id),
                 "decal_number": permit.decal_number or "",
                 "expiry_date": _day(expiry),
                 "days_left": days_left,
             },
-            link_path=await hr_link(session, organisation_id, "/hr/parking"),
+            owner_link=await hr_link(session, organisation_id, "/hr/parking"),
+            officer_link="/hr/parking",
             entity_type="parking_permit",
             entity_id=str(permit.id),
             department_id=permit.department_id,

@@ -8,6 +8,7 @@ import {
   cleanUrl,
   onStagingHost,
   parseAccessToken,
+  parseSetCookie,
   redact,
   routeAccessRequest,
 } from "./capture.mjs";
@@ -350,4 +351,48 @@ test("a failed staging fetch aborts without the token in any error", async () =>
     () => Promise.reject(new Error("access-test-secret-01"))
   );
   assert.deepEqual(decision, { kind: "abort" });
+});
+
+test("Set-Cookie keeps every flag; a forwarded request keeps the Cookie header", async () => {
+  const seen = [];
+  const headers = new Headers();
+  headers.append(
+    "set-cookie",
+    "sid=abc; Path=/app; HttpOnly; SameSite=Lax; Secure; Max-Age=60"
+  );
+  const fetchImpl = (_url, init) => {
+    seen.push(init);
+    return Promise.resolve(new Response("ok", { headers, status: 200 }));
+  };
+  const decision = await routeAccessRequest(
+    {
+      body: null,
+      headers: { cookie: "prior=1" },
+      method: "GET",
+      url: "https://a.staging.barrels.gd/",
+    },
+    TOKEN,
+    fetchImpl
+  );
+  assert.equal(seen[0].headers.cookie, "prior=1");
+  assert.equal(decision.setCookies.length, 1);
+  const cookie = parseSetCookie(
+    decision.setCookies[0],
+    "https://a.staging.barrels.gd/",
+    0
+  );
+  assert.deepEqual(cookie, {
+    domain: "a.staging.barrels.gd",
+    expires: 60,
+    httpOnly: true,
+    name: "sid",
+    path: "/app",
+    sameSite: "Lax",
+    secure: true,
+    value: "abc",
+  });
+  assert.equal(
+    parseSetCookie("x=1; Domain=evil.example", "https://a.staging.barrels.gd/"),
+    null
+  );
 });

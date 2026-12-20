@@ -96,6 +96,56 @@ const DROPPED_RESPONSE_HEADERS = new Set([
 ]);
 const ROUTE_TIMEOUT_MS = 30_000;
 
+const INTEGER = /^-?\d+$/u;
+const LEADING_DOT = /^\./u;
+const SAME_SITE = { lax: "Lax", none: "None", strict: "Strict" };
+
+/** Applies one Set-Cookie attribute to the cookie, or to `found` for Domain and Path. */
+function applyAttribute(cookie, found, key, value, now) {
+  if (key === "domain" && value) found.domain = value;
+  else if (key === "path" && value.startsWith("/")) found.path = value;
+  else if (key === "secure") cookie.secure = true;
+  else if (key === "httponly") cookie.httpOnly = true;
+  else if (key === "samesite" && value.toLowerCase() in SAME_SITE)
+    cookie.sameSite = SAME_SITE[value.toLowerCase()];
+  else if (key === "max-age" && INTEGER.test(value))
+    cookie.expires = Math.floor(now / 1000) + Number(value);
+  else if (key === "expires" && cookie.expires === undefined) {
+    const time = Date.parse(value);
+    if (!Number.isNaN(time)) cookie.expires = Math.floor(time / 1000);
+  }
+}
+
+/**
+ * Parses one Set-Cookie value into a Playwright cookie, keeping every
+ * attribute (HttpOnly, Secure, SameSite, Expires/Max-Age, Path, Domain).
+ * Mirrors parseSetCookie in tests/staging/access-headers.ts. Null when malformed.
+ */
+export function parseSetCookie(header, requestUrl, now = Date.now()) {
+  const [pair, ...attributes] = header.split(";").map((part) => part.trim());
+  const equals = pair?.indexOf("=") ?? -1;
+  if (!pair || equals <= 0) return null;
+  const cookie = { name: pair.slice(0, equals), value: pair.slice(equals + 1) };
+  const found = {};
+  for (const attribute of attributes) {
+    const index = attribute.indexOf("=");
+    const key = (index < 0 ? attribute : attribute.slice(0, index))
+      .trim()
+      .toLowerCase();
+    const value = index < 0 ? "" : attribute.slice(index + 1).trim();
+    applyAttribute(cookie, found, key, value, now);
+  }
+  const { domain, path } = found;
+  const host = new URL(requestUrl).hostname;
+  if (domain) {
+    const bare = domain.replace(LEADING_DOT, "").toLowerCase();
+    const matches =
+      (host === bare || host.endsWith(`.${bare}`)) && bare.includes(".");
+    if (!matches) return null;
+  }
+  return { ...cookie, domain: domain ?? host, path: path ?? "/" };
+}
+
 /**
  * Decides one routed request. Not a staging host (or no token): "fallback", the
  * browser sends it untouched. Staging: Node's fetch sends it with the Access
@@ -146,7 +196,7 @@ async function addAccessHeaders(context, token) {
     const decision = await routeAccessRequest(
       {
         body: request.postDataBuffer(),
-        headers: request.headers(),
+        headers: await request.allHeaders(),
         method: request.method(),
         url: request.url(),
       },
@@ -154,24 +204,11 @@ async function addAccessHeaders(context, token) {
     );
     if (decision.kind === "fallback") return route.continue();
     if (decision.kind === "abort") return route.abort();
-    if (decision.setCookies.length > 0) {
-      const { url } = request;
-      await context.addCookies(
-        decision.setCookies.flatMap((line) => {
-          const [pair] = line.split(";");
-          const eq = pair.indexOf("=");
-          return eq > 0
-            ? [
-                {
-                  name: pair.slice(0, eq).trim(),
-                  url,
-                  value: pair.slice(eq + 1).trim(),
-                },
-              ]
-            : [];
-        })
-      );
-    }
+    const cookies = decision.setCookies.flatMap((line) => {
+      const cookie = parseSetCookie(line, request.url());
+      return cookie ? [cookie] : [];
+    });
+    if (cookies.length > 0) await context.addCookies(cookies);
     return route.fulfill({
       body: Buffer.from(decision.body),
       headers: decision.headers,

@@ -19,6 +19,7 @@ gets nothing.
 | Environment | Branches allowed | Secrets | Used by |
 | --- | --- | --- | --- |
 | `settings-admin` | `main` | `ENVIRONMENT_SETTINGS_TOKEN` | `environment-settings-drift.yml` › `check` |
+| `cloudflare-drift` | `main` | `CLOUDFLARE_DRIFT_TOKEN` (read-only, zone rulesets), `CLOUDFLARE_DRIFT_ZONE_ID` (not set yet; the check skips with a notice until both exist) | `cloudflare-drift.yml` › `check` |
 | `image-fix` | `main` | `IMAGE_FIX_APP_PRIVATE_KEY` | `image-scan-daily.yml` › `publish` |
 | `staging-e2e` | `main` | `STAGING_BASIC_AUTH`, `STAGING_E2E_EMAIL`, `STAGING_E2E_PASSWORD`, `STAGING_E2E_TOTP_SECRET` | `staging-smoke.yml` › `smoke`, `journeys` |
 | `smokeshow` | `main` | `SMOKESHOW_AUTH_KEY` (not set today; set it if you use the coverage status) | `smokeshow.yml` › `smokeshow` |
@@ -26,6 +27,11 @@ gets nothing.
 | `staging-contract` | `main` | `STAGING_CONTRACT_MEMBER_EMAIL`, `STAGING_CONTRACT_MEMBER_PASSWORD`, `STAGING_CONTRACT_STAFF_EMAIL`, `STAGING_CONTRACT_STAFF_PASSWORD`, and `STAGING_CONTRACT_ADMIN_EMAIL` and `STAGING_CONTRACT_ADMIN_PASSWORD` if you hold them | `live-contract.yml` › `sweep` |
 | `production-contract` | `main` | `PRODUCTION_CONTRACT_MEMBER_EMAIL`, `PRODUCTION_CONTRACT_MEMBER_PASSWORD` (a member-only account, no staff role) | `live-contract.yml` › `production` |
 | `turbo-cache` | `dev`, `staging`, `main` | `TURBO_CACHE_WRITE_TOKEN` (the write token of the Turborepo cache Worker, #2615; the read token is the repository variable `TURBO_CACHE_READ_TOKEN`) | `ci-web.yml` › `type-check`, `tests`, `gaa-admin-tests`, declared on a push only |
+
+`CLOUDFLARE_DRIFT_TOKEN` can read the zone's rulesets, and those include the secret
+`X-Barrels-Origin` header value in the origin-header transform rule, so reading the
+rulesets is reading that secret. Keep the token read-only, scoped to the one zone, and
+only in the branch-locked `cloudflare-drift` environment, never at repository level.
 
 All of these environments admit `main` only, except `base-mirror` (`main`, `staging`
 and `dev`, because the mirror also runs on push to those) and `turbo-cache` (the same three,

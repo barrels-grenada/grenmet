@@ -189,6 +189,7 @@ changes nothing for visitors.
   refused. Export it in your shell as `CLOUDFLARE_API_TOKEN` and the zone ID
   (barrels.gd → Overview, right column) as `CLOUDFLARE_ZONE_ID`. Delete the token
   when finished.
+- **Drift check** (read-only, daily): `cloudflare-drift.yml` runs `scripts/production/cloudflare-drift-check.py`, which lists hosts missing or extra per live rule. It needs a separate token with Zone Rulesets read only, as secrets `CLOUDFLARE_DRIFT_TOKEN` and `CLOUDFLARE_DRIFT_ZONE_ID` in the `cloudflare-drift` environment; without them it skips with a notice.
 - **doctl** logged in (`doctl auth init`) with a DigitalOcean token that can
   write firewalls, and the firewall names from Networking → Firewalls (for
   example `core-staging`, `core-production`; see `docs/operations/host-hardening.md`

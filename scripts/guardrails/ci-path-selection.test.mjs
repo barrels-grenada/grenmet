@@ -301,3 +301,14 @@ test("the path map still selects the API suite for every repository path its tes
     );
   }
 });
+
+test("ci-api-client does not repeat the gaa-admin type-check that ci-web owns (#4494)", () => {
+  assert.doesNotMatch(
+    workflow("ci-api-client.yml"),
+    /^\s*run:.*web-gaa-admin.*type-check/m
+  );
+  assert.match(
+    workflow("ci-web.yml"),
+    /run: pnpm type-check \$\{\{ \(github\.event_name == 'pull_request'/
+  );
+});

@@ -114,5 +114,4 @@ jobs:
       - name: Build API client package
         run: pnpm --filter @barrelsgd/api-client run build
 
-      - name: Type-check admin consumer
-        run: pnpm --filter @barrelsgd/web-gaa-admin run type-check
+      # gaa-admin is type-checked by ci-web Type Check (turbo --affected covers it when the client changes; #4494).

@@ -46,6 +46,7 @@ def upgrade() -> None:
         schema="cap",
     )
     op.create_foreign_key(
+        # migration-safety: brand-new column, NULL on every row, so validating scans nothing; cap.alert is small.
         "fk_cap_alert_reviewed_by_user_id",
         "alert",
         "user",

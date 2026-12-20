@@ -23,7 +23,7 @@ type HrRemoveTerminalUserResponses = {
 
 /**
  * `DELETE /api/v1/hr/attendance/terminal-users/{terminal_user_id}`
- * @description Punches already decided keep their outcome; run reprocess to decide held punches again. Requires roster.manage in the department scope.
+ * @description Punches already decided keep their outcome; run reprocess to decide held punches again. Requires roster.manage and attendance.terminals.manage in the department scope.
  * @summary Remove a terminal user mapping
  */
 export function hrRemoveTerminalUser<ThrowOnError extends boolean = true>(

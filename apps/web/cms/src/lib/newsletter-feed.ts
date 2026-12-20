@@ -1,10 +1,6 @@
 import type { Payload, Where } from "payload";
-import {
-  LIVE_POST_PATH,
-  type SiteCollection,
-  siteAddress,
-  sitePath,
-} from "./gms-site";
+import type { SiteCollection } from "./gms-site";
+import { LIVE_POST_PATH, siteAddress, sitePath } from "./gms-site";
 import { liveWhere } from "./publication-window";
 
 /**

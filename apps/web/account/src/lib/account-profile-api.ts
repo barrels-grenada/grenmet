@@ -1,10 +1,9 @@
 import "server-only";
-
-import {
-  type AccountProfilePublic,
-  type AccountProfileUpdate,
-  accountProfilePublicSchema,
+import type {
+  AccountProfilePublic,
+  AccountProfileUpdate,
 } from "@barrelsgd/api-client";
+import { accountProfilePublicSchema } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 

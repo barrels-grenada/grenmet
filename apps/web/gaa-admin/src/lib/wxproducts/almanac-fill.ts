@@ -1,11 +1,6 @@
 import type { AstronomyResponse, TidesResponse } from "@barrelsgd/api-client";
-import {
-  MOON_PHASES,
-  type ProductField,
-  type ProductValues,
-  parameterKey,
-  TIDE_SLOTS,
-} from "@barrelsgd/gms/products";
+import type { ProductField, ProductValues } from "@barrelsgd/gms/products";
+import { MOON_PHASES, parameterKey, TIDE_SLOTS } from "@barrelsgd/gms/products";
 import { format, parseISO } from "date-fns";
 
 /**

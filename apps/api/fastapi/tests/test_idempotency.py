@@ -18,6 +18,7 @@ from src.idempotency import (
 )
 from src.utils.datetime import utc_now
 from tests.organisations.support import make_org
+from tests.utils.lock_waits import wait_until_blocked
 
 
 async def _org(db: AsyncSession) -> str:
@@ -174,8 +175,9 @@ async def test_concurrent_duplicates_run_the_handler_once(
                 request_body={"x": 1},
                 handler=counter.handler,
             )
-            # Hold the transaction open so the other attempt must wait for it.
-            await asyncio.sleep(0.3)
+            # Hold the transaction open until the other attempt waits for it.
+            if not result.replayed:
+                await wait_until_blocked()
             await session.commit()
             return result
 

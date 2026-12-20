@@ -1,9 +1,11 @@
+import type {
+  TerminalAttentionOutcome,
+  TerminalOutcomeCounts,
+  TerminalPunchOutcome,
+  TerminalPunchPublic,
+} from "@barrelsgd/api-client";
 import {
   clockPunchKind,
-  type TerminalAttentionOutcome,
-  type TerminalOutcomeCounts,
-  type TerminalPunchOutcome,
-  type TerminalPunchPublic,
   terminalAttentionOutcome,
 } from "@barrelsgd/api-client";
 

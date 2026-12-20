@@ -1,4 +1,5 @@
-import { type RenderOptions, render } from "@testing-library/react";
+import type { RenderOptions } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import { GmsCatalogueProvider } from "@/components/desk/gms-catalogue";
 import { gmsCatalogueFixture } from "@/test/cap-gms-catalogue.fixture";

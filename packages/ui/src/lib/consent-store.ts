@@ -4,12 +4,10 @@
  * Every failure (storage blocked, cookies off) leaves optional collection off.
  */
 import { writeBrowserCookie } from "./browser-cookie";
+import type { ConsentChoice, ConsentPurpose, ConsentRecord } from "./consent";
 import {
   CONSENT_LOCAL_KEY,
   CONSENT_MAX_AGE_MS,
-  type ConsentChoice,
-  type ConsentPurpose,
-  type ConsentRecord,
   consentCookie,
   effectiveConsent,
   purposeAllowed,

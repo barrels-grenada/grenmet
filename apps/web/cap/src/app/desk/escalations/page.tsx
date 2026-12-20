@@ -13,8 +13,8 @@ import {
   listPublishedProducts,
   suggestIbf,
 } from "@/lib/desk/api";
+import type { MatrixSuggestion } from "@/lib/desk/escalations";
 import {
-  type MatrixSuggestion,
   matrixInputs,
   raisableLabel,
   raisableProducts,

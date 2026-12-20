@@ -4,8 +4,8 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { useEffect, useId, useState } from "react";
+import type { ConfirmResult } from "@/app/studio/[orgSlug]/settings/confirm-actions";
 import {
-  type ConfirmResult,
   confirmItsYouAction,
   confirmNeedsAction,
   sendConfirmCodeAction,

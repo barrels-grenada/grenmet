@@ -1,7 +1,8 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { SeverityBadge } from "@/components/cap/severity-badge";
-import { type CapPublicAlert, primaryInfo } from "@/lib/cap-api";
+import type { CapPublicAlert } from "@/lib/cap-api";
+import { primaryInfo } from "@/lib/cap-api";
 import { capDeskHref } from "@/lib/cap-desk-paths";
 import { getCapDeskUrl } from "@/lib/env";
 import { relativeTime } from "./home-data";
@@ -19,7 +20,7 @@ export async function AlertsPanel({ className }: { className?: string }) {
       action={{ href: capDeskHref("/cap", deskUrl), label: "CAP composer" }}
       className={className}
       description="Public alerts currently in effect for Grenada"
-      title="Active alerts"
+      title="Active warnings"
     >
       {alerts.ok ? (
         <AlertRows

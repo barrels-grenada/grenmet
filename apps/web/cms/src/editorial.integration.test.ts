@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { sql } from "@payloadcms/db-postgres/drizzle";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
-import { buildConfig, getPayload, type Payload } from "payload";
+import type { Payload } from "payload";
+import { buildConfig, getPayload } from "payload";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DeskUpdates } from "./collections/desk-updates";
 import { Media } from "./collections/media";
@@ -51,6 +52,8 @@ function body(text: string): NonNullable<DeskUpdate["body"]> {
 const DESK_SLUG = /^updates\/\d{4}\/\d{2}\/preparing-for-the-season$/u;
 
 // An isolated schema keeps trial content and all other databases untouched.
+// Skipped without CMS_TEST_DATABASE_URL (the plain unit run); the ci-web.yml storage job
+// runs it through scripts/verification/storage.sh (#4344).
 describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
   let payload: Payload;
   let editor: User;

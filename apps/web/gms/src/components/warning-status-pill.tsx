@@ -2,11 +2,8 @@ import { CircleDashedIcon } from "lucide-react";
 import Link from "next/link";
 import { AlertsIcon, AlertsSummary } from "@/components/alerts-summary";
 import { CHECKING_ALERTS } from "@/components/with-alerts";
-import {
-  type AlertsResult,
-  alertsDisplayLevel,
-  type GreenStatus,
-} from "@/lib/cap-alerts";
+import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
+import { alertsDisplayLevel } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
 import { WARNING_LEVEL_SURFACE } from "@/lib/warning-level";
 

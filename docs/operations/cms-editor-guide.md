@@ -7,7 +7,7 @@
 For Grenada Meteorological Service (GMS) staff who write "From the Desk" posts in the
 CMS (the content editor behind the weather site). It describes what the CMS does
 today. The collection is called **Desk updates** in the admin menu, under **GMS
-Content**. Technical detail for engineers is in `apps/web/cms/AGENTS.md`; writing style (hooks,
+Content**. Technical detail for engineers is in `docs/web/cms-reference.md`; writing style (hooks,
 body, bylines) is in the [GMS CMS content guide](gms-cms-content-guide.md).
 
 ## What a desk post is

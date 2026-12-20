@@ -11,11 +11,11 @@
 // - Refreshes are serialised: concurrent callers share one request.
 // - Nothing else goes in localStorage, and nothing in IndexedDB, a cache or a URL.
 
+import type { SessionLoginResponse } from "@barrelsgd/api-client";
 import {
   authLogoutSession,
   authRefreshSession,
   configureApiClient,
-  type SessionLoginResponse,
   sessionLoginResponseSchema,
 } from "@barrelsgd/api-client";
 import { invalidResponse, isHttpError, sessionEnded } from "@/lib/problems";

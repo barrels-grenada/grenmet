@@ -1,7 +1,7 @@
 "use client";
 
+import type { DepartmentPublic } from "@barrelsgd/api-client";
 import {
-  type DepartmentPublic,
   hrListDepartmentsQueryKey,
   useHrCreateDepartment,
   useHrListDepartments,

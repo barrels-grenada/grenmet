@@ -9,7 +9,8 @@ import { useId, useState, useTransition } from "react";
 import { createWebhook, updateWebhook } from "@/app/desk/integrations/actions";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import type { DeskError } from "@/lib/desk/errors";
-import { statusLabel, type WebhookRow } from "@/lib/desk/integrations";
+import type { WebhookRow } from "@/lib/desk/integrations";
+import { statusLabel } from "@/lib/desk/integrations";
 
 export const NO_WEBHOOKS = "Not configured: no webhook endpoint is set up.";
 

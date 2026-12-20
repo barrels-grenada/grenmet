@@ -25,9 +25,11 @@ gets nothing.
 | `base-mirror` | `main`, `staging`, `dev` | `GHCR_MIRROR_TOKEN` (new), variable `GHCR_MIRROR_USER` | `mirror-base-images.yml` › `mirror` |
 | `staging-contract` | `main` | `STAGING_CONTRACT_MEMBER_EMAIL`, `STAGING_CONTRACT_MEMBER_PASSWORD`, `STAGING_CONTRACT_STAFF_EMAIL`, `STAGING_CONTRACT_STAFF_PASSWORD`, and `STAGING_CONTRACT_ADMIN_EMAIL` and `STAGING_CONTRACT_ADMIN_PASSWORD` if you hold them | `live-contract.yml` › `sweep` |
 | `production-contract` | `main` | `PRODUCTION_CONTRACT_MEMBER_EMAIL`, `PRODUCTION_CONTRACT_MEMBER_PASSWORD` (a member-only account, no staff role) | `live-contract.yml` › `production` |
+| `turbo-cache` | `dev`, `staging`, `main` | `TURBO_CACHE_WRITE_TOKEN` (the write token of the Turborepo cache Worker, #2615; the read token is the repository variable `TURBO_CACHE_READ_TOKEN`) | `ci-web.yml` › `type-check`, `tests`, `gaa-admin-tests`, declared on a push only |
 
-All seven environments admit `main` only, except `base-mirror` (`main`, `staging`
-and `dev`, because the mirror also runs on push to those). Each workflow is a schedule, a `workflow_dispatch`, or
+All of these environments admit `main` only, except `base-mirror` (`main`, `staging`
+and `dev`, because the mirror also runs on push to those) and `turbo-cache` (the same three,
+because CI writes the cache on a push to any of them). Each workflow is a schedule, a `workflow_dispatch`, or
 a `workflow_run`, and all three run the file from the default branch. (A
 `workflow_run` run has `main` as its ref even though it tests `staging`.)
 
@@ -36,7 +38,7 @@ Staying at repository level (accepted):
 | Secret | Why it cannot move |
 | --- | --- |
 | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | `pull_request` jobs log in to Docker Hub to avoid pull limits (`ci-api.yml` › `docker`, `surface`; `ci-surface.yml`; `ci-web.yml` › `container-smoke`, `weather-images`). A job on `pull_request` runs on `refs/pull/N/merge`, which no branch policy can match. The push-only users (`mirror-base-images.yml`, `build-*.yml`, `diagnose-dockerhub.yml`) share the same name, so a repository copy must remain. Residual risk: an old workflow can read it, and so can same-repository pull-request code, which runs after the login (`ci-api.yml` login steps). Nothing pushes to docker.io, so the token only needs public read-only access; step 8 rotates it to that. |
-| `TURBO_REMOTE_CACHE_SIGNATURE_KEY` | `ci-web.yml` reads it on push and blanks it on `pull_request`, but the same job serves both, so it cannot declare an environment. It signs cache entries; it is not a login. |
+| `TURBO_REMOTE_CACHE_SIGNATURE_KEY` | `ci-web.yml` reads it in every run, including `pull_request`, which needs it to verify what it reads from the cache, so it cannot move to an environment. It signs cache entries; it is not a login, and without the write token it cannot plant anything. |
 
 Not moved, because nothing reads it: `ANTHROPIC_API_KEY` (no workflow
 references it; `scripts/ci/ai-review.mjs` is not wired to a workflow). Step 5

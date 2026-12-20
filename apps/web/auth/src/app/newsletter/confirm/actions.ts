@@ -1,9 +1,7 @@
 "use server";
 
-import {
-  type NewsletterConfirm,
-  newsletterConfirmedSchema,
-} from "@barrelsgd/api-client";
+import type { NewsletterConfirm } from "@barrelsgd/api-client";
+import { newsletterConfirmedSchema } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { redirect } from "next/navigation";
 import { getAuthConfig } from "@/lib/auth-config";

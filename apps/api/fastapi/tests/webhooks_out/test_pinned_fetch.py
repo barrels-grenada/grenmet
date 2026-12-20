@@ -69,7 +69,7 @@ async def test_a_transport_failure_names_only_the_exception_type() -> None:
 
 async def test_a_source_slower_than_the_total_deadline_is_refused() -> None:
     async def handler(_request: httpx.Request) -> httpx.Response:
-        await asyncio.sleep(1)
+        await asyncio.sleep(1)  # sleep-ok: stub that answers late
         return httpx.Response(200, content=b"late")
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:

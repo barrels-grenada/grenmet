@@ -11,6 +11,10 @@ class PictureItemPublic(BaseModel):
     severity: str
     occurred_at: UtcDateTime
     valid_until: UtcDateTime | None = None
+    #: Incident items only: the place, and checklist lines done of the total.
+    location: str | None = None
+    checks_done: int | None = None
+    checks_total: int | None = None
 
 
 class PictureSection(BaseModel):

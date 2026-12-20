@@ -9,11 +9,8 @@ import {
 } from "@/components/home/live-sections";
 import { fetchActiveAlerts, fetchPublicAlert } from "@/lib/cap";
 import { postedLabel } from "@/lib/clock";
-import {
-  fetchHomeContent,
-  type HomeContent,
-  type PublishedContent,
-} from "@/lib/cms";
+import type { HomeContent, PublishedContent } from "@/lib/cms";
+import { fetchHomeContent } from "@/lib/cms";
 import {
   fetchPublishedProduct,
   fetchPublishedProducts,

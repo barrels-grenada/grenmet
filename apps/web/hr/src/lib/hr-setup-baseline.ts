@@ -1,16 +1,15 @@
 import "server-only";
-
+import type { EmploymentType, StaffSetup } from "@barrelsgd/api-client";
 import {
   balanceInputSchema,
-  type EmploymentType,
   hrUpdateStaffBalanceStatus200Schema,
   hrUpdateStaffSetupStatus200Schema,
-  type StaffSetup,
   staffInputSchema,
 } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
-import { runWrite, type WriteOutcome } from "@/lib/hr-setup-write";
+import type { WriteOutcome } from "@/lib/hr-setup-write";
+import { runWrite } from "@/lib/hr-setup-write";
 
 export interface StaffServiceFields {
   continuousServiceDate: string | null;

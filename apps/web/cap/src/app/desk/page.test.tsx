@@ -4,7 +4,10 @@ import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import { staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ requireDeskGate: vi.fn() }));
-const api = vi.hoisted(() => ({ listAlerts: vi.fn() }));
+const api = vi.hoisted(() => ({
+  getIntegrations: vi.fn(),
+  listAlerts: vi.fn(),
+}));
 const report = vi.hoisted(() => ({ reportError: vi.fn() }));
 vi.mock("@/lib/desk/gate", () => gate);
 vi.mock("@/lib/desk/api", () => api);
@@ -26,6 +29,10 @@ beforeEach(() => {
   api.listAlerts.mockImplementation(async (_token: string, state: string) => ({
     data: state === "PUBLISHED" ? [LIVE] : [],
   }));
+  api.getIntegrations.mockResolvedValue({
+    job_events: [],
+    webhooks: [{ name: "Radio", status: "ACTIVE" }],
+  });
 });
 
 describe("/desk (board)", () => {
@@ -70,5 +77,49 @@ describe("/desk (board)", () => {
     expect(
       screen.getByRole("link", { name: "Strong wind for St David" })
     ).toHaveAttribute("href", `/desk/alerts/${LIVE.id}`);
+  });
+
+  it("shows the ended stage from expired and cancelled alerts", async () => {
+    api.listAlerts.mockImplementation(async (_t: string, state: string) => ({
+      data:
+        state === "CANCELLED"
+          ? [
+              deskAlert({
+                id: "cccccccc-2222-4333-8444-555555555555",
+                info: [deskInfo({ headline: "Cancelled swell warning" })],
+                lifecycle_state: "CANCELLED",
+              }),
+            ]
+          : [],
+    }));
+    render(await DeskBoard());
+    expect(screen.getByText("Cancelled swell warning")).toBeInTheDocument();
+    expect(api.listAlerts).toHaveBeenCalledWith(expect.anything(), "EXPIRED");
+  });
+
+  it("shows channel health when the account may read integrations", async () => {
+    render(await DeskBoard());
+    expect(screen.getByText("Webhook Radio: enabled")).toBeInTheDocument();
+  });
+
+  it("skips the channel read without cap.integrations.read", async () => {
+    const gateValue = staffGate();
+    gate.requireDeskGate.mockResolvedValue({
+      ...gateValue,
+      permissions: { ...gateValue.permissions, integrationsRead: false },
+    });
+    render(await DeskBoard());
+    expect(api.getIntegrations).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("list", { name: "Outbound channels" })
+    ).toBeNull();
+  });
+
+  it("keeps the board when the channel read fails and says so", async () => {
+    api.getIntegrations.mockRejectedValue(new Error("down"));
+    render(await DeskBoard());
+    expect(screen.getByRole("status")).toHaveTextContent("not an all-clear");
+    expect(screen.getByText("Strong wind for St David")).toBeInTheDocument();
+    expect(report.reportError).toHaveBeenCalled();
   });
 });

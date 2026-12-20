@@ -121,7 +121,7 @@ to the API and web workflows, and `e2e.yml`, `codeql.yml` and
 | `apps/api/**` | API suite (3 shards, fuzz, coverage floor, API documentation, Ruff/mypy, Trivy), core storage integration, API breaking changes, CodeQL Python; `src/**` and `openapi.json` also web tests and browser journeys |
 | `packages/api-client/**`, `openapi.json` | API suite, storage, API breaking changes, web tests, browser journeys |
 | `docs/api/**`, `docs/ports.md` | API suite and storage |
-| `packages/gms/**`, `apps/web/{bookings,hr}/src/app/**`, `apps/web/gaa-admin/drizzle/**` and two fixtures the API tests read | the above web rules plus the API suite |
+| `packages/gms/**`, `apps/web/{bookings,hr}/src/app/**` and two fixtures the API tests read | the above web rules plus the API suite |
 | `surface/**` | SURFACE job only |
 | `.github/**`, `scripts/ci/**`, `infra/github/**`, `infra/docker/**`, root `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `biome.jsonc`, any `tsconfig*.json`, `Dockerfile*`, `package.json`, `pyproject.toml`, `uv.lock` | everything |
 | any other path (including other `scripts/**`), an empty or unreadable change list, more than 2000 files | everything |
@@ -751,7 +751,10 @@ set. Reverting to an image from before it means:
 - running the migration `down` drops both columns, so the distinction is gone for good.
   Do not run it in production (see **Database** above).
 
-**Before reverting such a release,** count what is in flight:
+**Before reverting such a release,** first stop new rows from entering that state: switch
+off pay-after-acceptance (`requires_confirmation`, or the deposit) for each affected
+business in Studio, or have Barrels staff do it. Only then count what is in flight, drain
+it, and count again, so the second count shows nothing came in while you drained:
 
 ```sql
 SELECT status, count(*)
@@ -761,9 +764,9 @@ WHERE pay_after_acceptance
 GROUP BY status;
 ```
 
-Drain it first: have each business accept or decline its `pending` requests, and let
-`pending_payment` holds be paid or expire. If that is not possible in time, prefer a
-**forward fix** shipped as a new release over a revert. Tell the owner either way: a
+Drain it: have each business accept or decline its `pending` requests, and let
+`pending_payment` holds be paid or expire. Run the count again; it must read zero. If that is not possible in time,
+prefer a **forward fix** shipped as a new release over a revert. Tell the owner either way: a
 revert here can take a customer's money without confirming their booking.
 
 Checked against the migration and the model on `dev` (revision, columns, `downgrade()`

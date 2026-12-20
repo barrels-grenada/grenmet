@@ -33,6 +33,7 @@ from src.notifications.models import (
 from src.outbox import Outbox, OutboxStatus
 from src.utils.datetime import utc_now
 from tests.factories import make_user
+from tests.utils.lock_waits import wait_until_blocked
 
 NOTICE_KEY = "account-deleted:"
 
@@ -438,7 +439,7 @@ async def test_a_send_in_flight_during_deletion_leaves_no_address(
         task = asyncio.create_task(
             service.delete_user(session=deletion, user=deleted_user)
         )
-        await asyncio.sleep(1)
+        await wait_until_blocked()
         assert not task.done(), "deletion must wait for the in-flight send"
 
         if outcome == "sent":

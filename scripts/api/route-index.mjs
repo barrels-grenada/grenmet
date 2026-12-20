@@ -93,9 +93,39 @@ export function collectOperations(spec) {
   );
 }
 
-function row(operation) {
+const HEADER = ["Method", "Path", "Zone", "Auth", "Summary", "Operation ID"];
+
+function cells(operation) {
   const id = operation.operationId ? `\`${operation.operationId}\`` : UNKNOWN;
-  return `| ${operation.method} | \`${operation.path}\` | ${operation.zone} | ${operation.auth} | ${operation.summary} | ${id} |`;
+  return [
+    operation.method,
+    `\`${operation.path}\``,
+    operation.zone,
+    operation.auth,
+    operation.summary,
+    id,
+  ];
+}
+
+// Pad every column to its widest cell so the table reads well as plain text.
+// The file is generated, so the padding costs no merge conflicts.
+function table(rows) {
+  const width = (text) => [...text].length;
+  const widths = HEADER.map((_, column) =>
+    Math.max(
+      3,
+      ...[HEADER, ...rows].map((cellsOfRow) => width(cellsOfRow[column]))
+    )
+  );
+  const line = (cellsOfRow) =>
+    `| ${cellsOfRow
+      .map((cell, column) => cell + " ".repeat(widths[column] - width(cell)))
+      .join(" | ")} |`;
+  return [
+    line(HEADER),
+    `| ${widths.map((columnWidth) => "-".repeat(columnWidth)).join(" | ")} |`,
+    ...rows.map(line),
+  ];
 }
 
 export function renderRouteIndex(spec) {
@@ -119,12 +149,10 @@ export function renderRouteIndex(spec) {
       "",
       `## ${domain}`,
       "",
-      "| Method | Path | Zone | Auth | Summary | Operation ID |",
-      "| --- | --- | --- | --- | --- | --- |"
+      ...table(
+        operations.filter((operation) => operation.domain === domain).map(cells)
+      )
     );
-    for (const operation of operations) {
-      if (operation.domain === domain) lines.push(row(operation));
-    }
   }
   return `${lines.join("\n")}\n`;
 }

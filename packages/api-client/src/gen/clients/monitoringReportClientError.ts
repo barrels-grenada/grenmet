@@ -10,6 +10,7 @@ import type { ClientErrorReport } from "../models/ClientErrorReport.js";
 import type { ErrorMessage } from "../models/ErrorMessage.js";
 
 type MonitoringReportClientErrorResponses = {
+  "202": unknown;
   "204": unknown;
   "413": ApiError;
   "422": ApiError;
@@ -18,7 +19,7 @@ type MonitoringReportClientErrorResponses = {
 
 /**
  * `POST /api/v1/monitoring/public/client-errors`
- * @description Public, anonymous, no cookie. A phone app (for example the Printix scanner) sends one coalesced error: its app, area code, error class name, optional digest and release, the time it happened (within the last 24 hours) and how many times it repeated (1 to 50). No message, stack, URL, scanned value or user is accepted; any other field is refused. Limited per address to 30 a minute and 300 an hour. Answers 204 with no body and echoes nothing.
+ * @description Public, anonymous, no cookie. A phone app (for example the Printix scanner) sends one coalesced error: its app, area code, error class name, optional digest and release, the time it happened (within the last 24 hours) and how many times it repeated (1 to 50). No message, stack, URL, scanned value or user is accepted; any other field is refused. Limited per address to 30 a minute and 300 an hour. Answers 204 with no body when the report was handled, or 202 with no body when it was accepted but not forwarded (hourly budget used up or no shared counter): the app keeps it and sends it again later. Echoes nothing.
  * @summary Report an error from a phone app
  */
 export function monitoringReportClientError<

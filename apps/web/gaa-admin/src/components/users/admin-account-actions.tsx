@@ -1,9 +1,8 @@
 "use client";
 
+import type { OnboardingStatus, UserPublic } from "@barrelsgd/api-client";
 import {
   authGetOnboardingStatusQueryKey,
-  type OnboardingStatus,
-  type UserPublic,
   useAuthAdminActivateAccount,
   useAuthAdminResendVerification,
 } from "@barrelsgd/api-client";
@@ -13,10 +12,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { reportError } from "@/lib/report-error";
 import { useSecurityUrl } from "./security-url";
+import type { SuperuserActionFailure } from "./superuser-action-error";
 import {
   describeSuperuserFailure,
-  type SuperuserActionFailure,
+  isStepUpRequired,
+  STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
+import { useStepUpRetry } from "./use-step-up-retry";
 
 const MIN_REASON = 10;
 const MAX_REASON = 500;
@@ -36,6 +38,7 @@ export function AdminAccountActions({
   const securityUrl = useSecurityUrl();
   const activate = useAuthAdminActivateAccount();
   const resend = useAuthAdminResendVerification();
+  const stepUp = useStepUpRetry();
   const [mode, setMode] = useState<Mode>(null);
   const [reason, setReason] = useState("");
   const [failure, setFailure] = useState<SuperuserActionFailure | null>(null);
@@ -82,7 +85,7 @@ export function AdminAccountActions({
     setFailure(described);
   }
 
-  async function submitActivate() {
+  async function submitActivate(afterStepUp = false) {
     setFailure(null);
     try {
       const result = await activate.mutateAsync({
@@ -103,6 +106,19 @@ export function AdminAccountActions({
       });
       setMode(null);
     } catch (error) {
+      if (isStepUpRequired(error)) {
+        // Vouching needs a fresh two-step check (superuser-only action).
+        if (afterStepUp) {
+          setFailure({
+            message: STEP_UP_AGAIN_MESSAGE,
+            mfaRequired: false,
+            unexpected: false,
+          });
+        } else {
+          stepUp.ask(() => submitActivate(true));
+        }
+        return;
+      }
       fail(error);
     }
   }
@@ -170,12 +186,15 @@ export function AdminAccountActions({
           email={user.email}
           mode={mode}
           onCancel={() => open(null)}
-          onConfirm={mode === "activate" ? submitActivate : submitResend}
+          onConfirm={
+            mode === "activate" ? () => submitActivate() : submitResend
+          }
           onReason={setReason}
           reason={reason}
           reasonValid={reasonValid}
         />
       )}
+      {stepUp.prompt}
       {notice ? (
         <p
           className={

@@ -6,9 +6,11 @@ from xml.etree import ElementTree as ET
 from fastapi import APIRouter, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 
+from src.alert_sources import WeatherSessionDep
 from src.cap import (
     attachments,
     cache,
+    channel_status,
     delivery,
     dissemination,
     escalation,
@@ -18,6 +20,7 @@ from src.cap import (
     warning_statistics,
 )
 from src.cap.geo import alerts_to_feature_collection
+from src.cap.gmspro_router import router as gmspro_router
 from src.cap.ibf_router import router as ibf_router
 from src.cap.models import CapLifecycleState, CapMessageType, CapStatus
 from src.cap.profile_router import router as profile_router
@@ -32,6 +35,7 @@ from src.cap.schemas import (
     CapAlertUpdate,
     CapAuditEventListPublic,
     CapCatalogsPublic,
+    CapChannelStatusListPublic,
     CapDeliveryChannelPublic,
     CapDeliveryViewPublic,
     CapDisseminationCreate,
@@ -72,10 +76,10 @@ from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 from src.rate_limit import limiter
-from src.wxproducts.dependencies import AuthoringSessionDep
 
 router = APIRouter(prefix="/cap", tags=["cap"])
 router.include_router(profile_router)
+router.include_router(gmspro_router)
 router.include_router(ibf_router)
 public_router = APIRouter(prefix="/api/cap", tags=["cap-public"])
 # Public, same-for-everyone CAP feeds: Cloudflare may keep a good answer for a
@@ -166,7 +170,7 @@ async def create_escalation(
     # logged-out request is refused even when the weather database is down.
     current_user: CurrentUser,
     session: SessionDep,
-    weather_session: AuthoringSessionDep,
+    weather_session: WeatherSessionDep,
     payload: CapEscalationCreate,
     response: Response,
 ) -> CapEscalationPublic:
@@ -632,7 +636,7 @@ async def expire_alert(
     "/settings",
     response_model=CapSettingsPublic,
     summary="Get CAP settings",
-    description="Returns CAP publication and workflow settings visible to the current user.",
+    description="Returns CAP publication and workflow settings. Needs `cap.settings.read`.",
     responses={**AUTHENTICATED},
 )
 async def read_cap_settings(
@@ -645,7 +649,7 @@ async def read_cap_settings(
     "/settings",
     response_model=CapSettingsPublic,
     summary="Update CAP settings",
-    description="Updates CAP publication and workflow settings for the current user's organisation.",
+    description="Updates CAP publication and workflow settings for the current user's organisation. Needs `cap.settings.manage`.",
     responses={**AUTHENTICATED},
 )
 async def update_cap_settings(
@@ -834,6 +838,27 @@ async def read_integrations(
 
 
 @router.get(
+    "/channel-status",
+    response_model=CapChannelStatusListPublic,
+    summary="Read when each outbound CAP channel last published",
+    description=(
+        "Last successful and last failed delivery per channel (public feed, "
+        "email, push, webhooks, social image) from stored data, never from a "
+        "queued job. WMO Alert Hub, Google Public Alerts and the radio "
+        "acknowledgement report `not_connected` with no time. Needs "
+        "`cap.integrations.read`."
+    ),
+    responses={**AUTHENTICATED},
+)
+async def read_channel_status(
+    *, session: SessionDep, current_user: CurrentUser
+) -> CapChannelStatusListPublic:
+    return await channel_status.get_channel_status(
+        session=session, current_user=current_user
+    )
+
+
+@router.get(
     "/audit",
     response_model=CapAuditEventListPublic,
     summary="List CAP audit events",
@@ -954,7 +979,7 @@ async def export_statistics_csv(
     "/feeds",
     response_model=list[CapFeedImportPublic],
     summary="List CAP feed sources",
-    description="Returns configured external CAP feed sources available to the current user.",
+    description="Returns configured external CAP feed sources. Needs `cap.feed.read`.",
     responses={**AUTHENTICATED},
 )
 async def read_feeds(

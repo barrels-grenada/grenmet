@@ -13,7 +13,8 @@ import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useGmsCatalogue } from "@/components/desk/gms-catalogue";
 import { ProfileField } from "@/components/desk/profile-field";
 import { categoryKeys, categoryLabel } from "@/lib/desk/cap/cap-hazards";
-import { colourLabel, type GmsProduct } from "@/lib/desk/cap/cap-levels";
+import type { GmsProduct } from "@/lib/desk/cap/cap-levels";
+import { colourLabel } from "@/lib/desk/cap/cap-levels";
 import { emptyRule } from "@/lib/desk/profile-defaults";
 import {
   PROFILE_COLOUR_MEANING,

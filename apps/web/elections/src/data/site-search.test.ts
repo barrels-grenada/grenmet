@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type SiteSearchEntry, searchSite } from "@/data/site-search";
+import type { SiteSearchEntry } from "@/data/site-search";
+import { searchSite } from "@/data/site-search";
 
 const index: SiteSearchEntry[] = [
   {

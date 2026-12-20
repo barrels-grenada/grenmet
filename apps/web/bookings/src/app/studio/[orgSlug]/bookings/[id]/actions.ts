@@ -5,11 +5,8 @@
 // browser supplies only the reason and the refund choice. FastAPI still
 // enforces role and legal transitions and answers 403 / 409.
 
-import {
-  type BookingStudioDetail,
-  manualMethod,
-  ResponseError,
-} from "@barrelsgd/api-client";
+import type { BookingStudioDetail } from "@barrelsgd/api-client";
+import { manualMethod, ResponseError } from "@barrelsgd/api-client";
 import { codeOf } from "@barrelsgd/bookings-web/lib/booking-errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -33,11 +30,11 @@ import {
   setCustomerNotes,
   undoDepositReceived,
 } from "@/lib/studio-api";
+import type { StudioFailure } from "@/lib/studio-errors";
 import {
   ADMIN_REQUIRED,
   actionFailure,
   detailText,
-  type StudioFailure,
   studioFailure,
 } from "@/lib/studio-errors";
 import {

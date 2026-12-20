@@ -5,7 +5,8 @@ import { SearchIcon } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
-import { type SearchEntry, searchConstituencies } from "@/data/search";
+import type { SearchEntry } from "@/data/search";
+import { searchConstituencies } from "@/data/search";
 import { reportError } from "@/lib/report-error";
 
 let indexPromise: Promise<SearchEntry[]> | null = null;

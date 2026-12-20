@@ -1,0 +1,68 @@
+{
+  // Ops (operations picture desk, ops.barrels.gd/<org>) on Cloudflare Workers (ADR-0073
+  // phase 3, #2653, slice O1 of #4265). Additive and off until the owner deploys it and
+  // attaches a domain. Docker is not yet set up for ops (no compose service).
+  // Runbook: docs/operations/ops-on-workers.md
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "ops-web",
+  "compatibility_date": "2026-11-01",
+  // nodejs_compat fills process.env from vars and secrets, which src/lib/env.ts reads
+  // (same names as the Docker service would use).
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Custom domains are added by the owner (runbook), never from this file.
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Off: the single sign-on callback (/auth/callback?code=...) carries a one-use
+  // code in its URL, and Workers observability logs request URLs (as account and
+  // bookings do).
+  "observability": { "enabled": false },
+  "services": [
+    // Self reference used by OpenNext for revalidation; must equal "name".
+    { "binding": "WORKER_SELF_REFERENCE", "service": "ops-web" }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "ops-web-opennext-cache"
+    }
+  ],
+  // Public settings only; nothing secret. There is no Sentry in ops yet.
+  "vars": {
+    "AUTH_API_URL": "https://api.barrels.gd",
+    "AUTH_API_V1_STR": "/api/v1",
+    "AUTH_APP_URL": "https://auth.barrels.gd",
+    // Cloudflare is the only proxy in front of a Worker and appends the visitor.
+    "BARRELS_RUNTIME": "workers",
+    "VISITOR_IP_PROXY_HOPS": "1"
+  },
+  // Secrets (never in this file, set with `wrangler secret put`): OPS_SSO_CLIENT_SECRET
+  // (same value as the API; unset keeps sign-in off) and TRUSTED_WEB_SECRET (same value
+  // as the API; lets the Worker pass the visitor address on the sign-in hand-off).
+  "env": {
+    "staging": {
+      "name": "ops-web-staging",
+      "workers_dev": false,
+      "preview_urls": false,
+      "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+      "observability": { "enabled": false },
+      "services": [
+        { "binding": "WORKER_SELF_REFERENCE", "service": "ops-web-staging" }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "NEXT_INC_CACHE_R2_BUCKET",
+          "bucket_name": "ops-web-staging-opennext-cache"
+        }
+      ],
+      "vars": {
+        "AUTH_API_URL": "https://api.staging.barrels.gd",
+        "AUTH_API_V1_STR": "/api/v1",
+        "AUTH_APP_URL": "https://auth.staging.barrels.gd",
+        "BARRELS_RUNTIME": "workers",
+        "VISITOR_IP_PROXY_HOPS": "1"
+      }
+    }
+  }
+}

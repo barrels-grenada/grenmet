@@ -2,12 +2,14 @@
 // the package's Failure results. Only server-side code (actions, pages) uses it.
 
 import { ResponseError } from "@barrelsgd/api-client";
+import type {
+  BookingAction,
+  Failure,
+} from "@barrelsgd/bookings-web/lib/booking-errors";
 import {
-  type BookingAction,
   classifyFailure,
   codeOf,
   detailOf,
-  type Failure,
 } from "@barrelsgd/bookings-web/lib/booking-errors";
 
 /**

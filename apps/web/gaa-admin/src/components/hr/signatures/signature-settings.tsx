@@ -4,7 +4,8 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
-import { type PointerEvent, useRef, useState } from "react";
+import type { PointerEvent } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   deleteSignature,

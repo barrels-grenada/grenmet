@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { ProductKind } from "@barrelsgd/gms/products";
 import {
   emptyProduct,
   grenadaDate,
@@ -7,7 +8,6 @@ import {
   isProductKind,
   localDateTime,
   PRODUCT_KINDS,
-  type ProductKind,
   productFields,
 } from "@barrelsgd/gms/products";
 import { describe, expect, it } from "vitest";

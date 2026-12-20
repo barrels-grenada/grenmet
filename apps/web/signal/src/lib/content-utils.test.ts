@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { ArticleLike } from "./content-utils";
 import {
-  type ArticleLike,
   bySection,
   findArticle,
   publishedArticles,

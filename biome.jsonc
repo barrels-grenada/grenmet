@@ -110,6 +110,19 @@
   },
   "overrides": [
     {
+      // Markdown stays unformatted. Biome 2.6 pads every table cell to its
+      // column's widest cell and has no option to stop: docs/env.md would grow
+      // from 174 KB to 659 KB, AGENTS.md files would break their byte budgets
+      // (scripts/guardrails/context-budget and the Codex chain budget), and one
+      // longer cell would rewrite every row of a table, so parallel branches
+      // conflict. CI's lint (per package) only ever format-checked the Markdown
+      // inside packages, while the light push hook checked any Markdown file a
+      // branch edited, so the two disagreed on docs/ and the repository root.
+      // Markdown is still linted.
+      "includes": ["**/*.md"],
+      "formatter": { "enabled": false }
+    },
+    {
       "includes": ["**/scripts/**", "*.mjs", "*.cjs"],
       "linter": {
         "rules": {
@@ -247,15 +260,12 @@
     {
       // "content-collections" is a tsconfig path to generated code, not a
       // package; runtime-role loads pg from gaa-admin's manifest on purpose.
-      // Keep this list to the files that do that so real undeclared imports
-      // still fail.
+      // The globs cover only the apps that have a content-collections alias
+      // (docs, mbia, signal), so real undeclared imports elsewhere still fail.
       "includes": [
-        "apps/web/docs/src/app/layout.tsx",
-        "apps/web/docs/src/app/*/page.tsx",
-        "apps/web/docs/src/app/sitemap.ts",
-        "apps/web/mbia/src/app/*/*/page.tsx",
-        "apps/web/mbia/src/lib/content.ts",
-        "apps/web/signal/src/lib/content.ts",
+        "apps/web/docs/src/**",
+        "apps/web/mbia/src/**",
+        "apps/web/signal/src/**",
         "scripts/production/runtime-role.integration.test.mjs"
       ],
       "linter": {

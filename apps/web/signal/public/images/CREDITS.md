@@ -5,15 +5,14 @@ of the events described in the demo stories. Original MDX fixtures are unchanged
 Local WebP files are resized to 1400px wide, compressed, and stripped of metadata.
 Display captions preserve context and attribution; no source image is hotlinked.
 
-| Local file | Creator and licence | Source and context |
-| --- | --- | --- |
-| water-tap.webp | Luis Tosta; CC0 1.0 | [Water on tap](https://commons.wikimedia.org/wiki/File:Water_on_tap_(Unsplash).jpg), Marília, Brazil, 2017. Generic water-supply illustration; not a NAWASA facility. |
-| saharan-dust.webp | NASA; public domain | [Saharan dust, 18 June 2020](https://commons.wikimedia.org/wiki/File:Saharan_dust_-_Jun_18,_2020.jpg). Atlantic satellite archive, not a current forecast. |
-| medical-study.webp | Pkd2016; [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Stethoscope](https://commons.wikimedia.org/wiki/File:STETHOSCOPE.jpg), 2018. Illustrative, not a Cuban scholarship programme photograph. Resized and display-cropped; derivative distributed under the same licence. |
-| smartphone.webp | Rodion Kutsaev; CC0 1.0 | [Cellphone](https://commons.wikimedia.org/wiki/File:Cellphone_(Unsplash).jpg), 2017. Illustrative, not a screenshot of the sample scam. |
-| grenada-beach.webp | Vlad Podvorny; [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [A beach in Grenada](https://commons.wikimedia.org/wiki/File:A_beach_in_Grenada_(40549387515).jpg), March 2018. Resized and display-cropped. |
-| carriacou-boats.webp | Diane Holmes; [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [Carriacou Sunset](https://commons.wikimedia.org/wiki/File:Carriacou_Sunset_(148322985).jpeg), Tyrell Bay, May 2008. Resized and display-cropped. Not current sea conditions. |
-
+| Local file           | Creator and licence                                                      | Source and context                                                                                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| water-tap.webp       | Luis Tosta; CC0 1.0                                                      | [Water on tap](https://commons.wikimedia.org/wiki/File:Water_on_tap_(Unsplash).jpg), Marília, Brazil, 2017. Generic water-supply illustration; not a NAWASA facility.                                                 |
+| saharan-dust.webp    | NASA; public domain                                                      | [Saharan dust, 18 June 2020](https://commons.wikimedia.org/wiki/File:Saharan_dust_-_Jun_18,_2020.jpg). Atlantic satellite archive, not a current forecast.                                                            |
+| medical-study.webp   | Pkd2016; [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Stethoscope](https://commons.wikimedia.org/wiki/File:STETHOSCOPE.jpg), 2018. Illustrative, not a Cuban scholarship programme photograph. Resized and display-cropped; derivative distributed under the same licence. |
+| smartphone.webp      | Rodion Kutsaev; CC0 1.0                                                  | [Cellphone](https://commons.wikimedia.org/wiki/File:Cellphone_(Unsplash).jpg), 2017. Illustrative, not a screenshot of the sample scam.                                                                               |
+| grenada-beach.webp   | Vlad Podvorny; [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [A beach in Grenada](https://commons.wikimedia.org/wiki/File:A_beach_in_Grenada_(40549387515).jpg), March 2018. Resized and display-cropped.                                                                          |
+| carriacou-boats.webp | Diane Holmes; [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)  | [Carriacou Sunset](https://commons.wikimedia.org/wiki/File:Carriacou_Sunset_(148322985).jpeg), Tyrell Bay, May 2008. Resized and display-cropped. Not current sea conditions.                                         |
 
 ## October editorial preview additions
 

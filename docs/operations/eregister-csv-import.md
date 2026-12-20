@@ -8,7 +8,7 @@ Use this to load a past month of the paper register for station 78958 into the
 eRegister: first the hourly sheet (CL1 SYNOP), then the observers' daily values.
 Both importers are in `apps/api/fastapi/scripts/`. Their rules live in
 `apps/api/fastapi/src/eregister/cl1_import.py` and `daily_import.py`; the
-design notes are in `apps/api/fastapi/src/eregister/AGENTS.md`.
+design notes are in `docs/api/eregister-reference.md` (Hourly sheet import).
 
 ## Before you start
 
@@ -86,6 +86,6 @@ own drafts can be updated.
 
 ## Related
 
-- `apps/api/fastapi/src/eregister/AGENTS.md`: importer design, carry-over rules and the
+- `docs/api/eregister-reference.md` (Hourly sheet import; Register states): importer design, carry-over rules and the
   archive path (`scripts/mark_imported_historical.py`).
 - `docs/operations/eregister-wmo-conformance.md`: the checks each entry must pass.

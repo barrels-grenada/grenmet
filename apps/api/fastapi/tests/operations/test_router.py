@@ -10,6 +10,7 @@ from sqlalchemy.exc import OperationalError
 from src.config import settings
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_health_check_async(async_client: httpx.AsyncClient) -> None:
     """Async test for health check (pattern for future async integration tests)."""
     response = await async_client.get(f"{settings.API_V1_STR}/utils/health-check/")
@@ -43,12 +44,14 @@ async def test_test_email(
     assert "html_content" in call_args.kwargs
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_ready_ok(async_client: httpx.AsyncClient) -> None:
     response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
     assert response.status_code == 200
     assert response.json() == {"status": "ready"}
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_ready_reports_the_deployed_release(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -60,6 +63,7 @@ async def test_ready_reports_the_deployed_release(
     assert response.json() == {"status": "ready", "release": sha}
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_ready_omits_release_when_the_deploy_sets_none(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -68,6 +72,7 @@ async def test_ready_omits_release_when_the_deploy_sets_none(
     assert response.json() == {"status": "ready"}
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_ready_schema_behind_is_503(async_client: httpx.AsyncClient) -> None:
     """A database this release can still migrate forward is not ready (503).
 
@@ -86,6 +91,7 @@ async def test_known_revisions_include_the_heads() -> None:
     assert _migration_heads() <= _known_revisions()
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.parametrize(
     "error",
     [
@@ -119,6 +125,7 @@ async def test_ready_expected_failures_are_503_and_not_reported(
     )
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_ready_unexpected_exception_still_propagates(
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -155,6 +162,7 @@ def _production(
     monkeypatch.setattr(ts, "TURNSTILE_EMERGENCY_OFF", emergency_off)
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_ready_production_with_bot_check_on_is_ok(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -171,6 +179,7 @@ _SETTING_NAMES = (
 )
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.parametrize(
     ("enabled", "secret", "auth_secret", "reasons"),
     [
@@ -235,6 +244,7 @@ async def test_ready_production_without_bot_check_is_a_generic_503(
         assert name not in caplog.text
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_ready_enabled_switch_without_secret_is_a_generic_503(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -246,6 +256,7 @@ async def test_ready_enabled_switch_without_secret_is_a_generic_503(
     assert response.json() == {"detail": "Not ready"}
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_ready_production_emergency_off_is_ok_and_flagged(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -260,6 +271,7 @@ async def test_ready_production_emergency_off_is_ok_and_flagged(
         assert name not in response.text
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_ready_emergency_off_does_not_excuse_an_enabled_switch_without_secret(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -273,6 +285,7 @@ async def test_ready_emergency_off_does_not_excuse_an_enabled_switch_without_sec
     assert response.json() == {"detail": "Not ready"}
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_ready_production_without_the_switch_has_no_flag(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -281,6 +294,7 @@ async def test_ready_production_without_the_switch_has_no_flag(
     assert response.json() == {"status": "ready"}
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.parametrize("environment", ["local", "staging"])
 @pytest.mark.parametrize("emergency_off", [False, True])
 async def test_ready_outside_production_needs_no_bot_check(
@@ -437,6 +451,7 @@ def test_lifespan_calls_the_guarded_alert_with_the_running_environment(
 _TEST_SECRET = "1x0000000000000000000000000000000AA"
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.parametrize("name", ["TURNSTILE_SECRET_KEY", "AUTH_TURNSTILE_SECRET_KEY"])
 @pytest.mark.parametrize("emergency_off", [False, True])
 @pytest.mark.parametrize(
@@ -475,6 +490,7 @@ async def test_ready_test_turnstile_secret_in_production_is_a_generic_503(
         assert value.strip() not in text
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.parametrize(
     "value",
     [
@@ -499,6 +515,7 @@ async def test_ready_production_accepts_keys_that_are_not_test_keys(
     assert response.json() == {"status": "ready"}
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_ready_staging_runs_on_test_keys(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

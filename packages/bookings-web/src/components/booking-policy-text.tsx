@@ -3,10 +3,8 @@
 
 import type { BookingLateFee } from "@barrelsgd/api-client";
 import { lateFeeLine } from "../lib/booking-extras";
-import {
-  type BookingRulesInput,
-  bookingRulesLine,
-} from "../lib/booking-policy";
+import type { BookingRulesInput } from "../lib/booking-policy";
+import { bookingRulesLine } from "../lib/booking-policy";
 
 export function BookingPolicyText({ text }: { text?: string | null }) {
   if (!text) {

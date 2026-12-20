@@ -1,9 +1,9 @@
-import {
-  APIError,
-  type CollectionBeforeChangeHook,
-  type CollectionBeforeValidateHook,
-  type Field,
+import type {
+  CollectionBeforeChangeHook,
+  CollectionBeforeValidateHook,
+  Field,
 } from "payload";
+import { APIError } from "payload";
 import { canPublish, staffField } from "../access";
 import { isLive, PUBLISHED } from "../lib/publication-status";
 

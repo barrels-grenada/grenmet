@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 // Browser error monitoring loads after the sign-in page is usable (#2718).
 // These run against the page itself and need no API. With the production build
@@ -46,6 +47,30 @@ async function neverIdle(page: Page) {
   await page.addInitScript(() => {
     window.requestIdleCallback = () => 0;
   });
+}
+
+/**
+ * The script URLs that only exist because the SDK was loaded: what a page with
+ * a DSN fetches once the first interaction starts it, minus what it had loaded
+ * by then. A build's chunk names are stable, so the same URLs can be looked
+ * for on a page that has no DSN.
+ */
+async function sdkChunkUrls(page: Page): Promise<string[]> {
+  const scripts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "script") scripts.push(request.url());
+  });
+  await withDsn(page);
+  await neverIdle(page);
+  await page.route(ENVELOPE, (route) =>
+    route.fulfill({ body: "{}", contentType: "application/json" })
+  );
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const before = new Set(scripts);
+  await page.getByRole("heading").first().click();
+  await expect.poll(() => sdkLoaded(page)).toBe(true);
+  return scripts.filter((url) => !before.has(url));
 }
 
 function throwUncaught(page: Page, message: string) {
@@ -106,7 +131,9 @@ test.describe("Browser error monitoring", () => {
     await expect.poll(() => sdkLoaded(page)).toBe(true);
   });
 
-  test("never loads the SDK when no DSN is set", async ({ page }) => {
+  test("never loads the SDK when no DSN is set", async ({ page, context }) => {
+    const sdkChunks = await sdkChunkUrls(await context.newPage());
+    expect(sdkChunks.length).toBeGreaterThan(0);
     await page.route("**/runtime-env.js", async (route) => {
       const response = await route.fetch();
       const body = await response.text();
@@ -135,5 +162,7 @@ test.describe("Browser error monitoring", () => {
     await page.waitForTimeout(1000);
     expect(await sdkLoaded(page)).toBe(false);
     expect(scripts.slice(before)).toEqual([]);
+    // Not even fetched earlier (before the baseline above was taken).
+    expect(scripts.filter((url) => sdkChunks.includes(url))).toEqual([]);
   });
 });

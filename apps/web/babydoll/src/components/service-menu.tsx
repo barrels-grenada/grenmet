@@ -1,7 +1,9 @@
 "use client";
 
-import { type KeyboardEvent, useState } from "react";
-import { formatPrice, SERVICE_MENU, type ServiceCategory } from "@/data/site";
+import type { KeyboardEvent } from "react";
+import { useState } from "react";
+import type { ServiceCategory } from "@/data/site";
+import { formatPrice, SERVICE_MENU } from "@/data/site";
 import type { CtaLink } from "@/lib/book-link";
 
 /** Tabbed price list. Every panel is in the HTML; inactive ones are hidden. */

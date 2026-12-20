@@ -211,7 +211,7 @@ async def _wait_for_a_blocked_statement(
                 return
             if loop.time() > deadline:
                 break
-            await asyncio.sleep(0.02)
+            await asyncio.sleep(0.02)  # sleep-ok: poll interval
     raise AssertionError("the checkout never waited on the winner's customer row")
 
 

@@ -9,7 +9,7 @@ import uuid
 from datetime import timedelta
 from urllib.parse import urlencode
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
@@ -24,7 +24,6 @@ from src.auth import (
     placeholders,
     service,
     sign_in_setup,
-    superuser_mfa,
     totp,
     usernames,
 )
@@ -42,6 +41,7 @@ from src.auth.onboarding_schemas import (
     OnboardingStatus,
     VerificationResend,
 )
+from src.auth.policy import require_permission
 from src.auth.utils import get_password_hash_async
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
@@ -50,7 +50,21 @@ PURPOSE = "staff_activation"
 LIFETIME_MINUTES = 30
 
 
+#: One global key per delegated onboarding action (#3424). A superuser holds every one; no
+#: default role does. Issue and vouch have none: they stay superuser-only. The routes check the key (and MFA or step-up) first; the service checks
+#: again so no other caller can skip it.
+KEY_CREATE = "user.onboarding_accounts.create"
+KEY_READ = "user.onboarding.read"
+KEY_REVOKE = "user.activation.revoke"
+KEY_RESEND = "user.verification.resend"
+
+
+def require_key(actor: User, key: str) -> None:
+    require_permission(current_user=actor, permission_key=key)
+
+
 def require_administrator(actor: User) -> None:
+    """Issuing a link and vouching mint access: superuser-only (#3424)."""
     if not actor.is_superuser:
         raise AppException("Only a superuser can approve account activation", 403)
 
@@ -91,10 +105,12 @@ async def record(
 async def create_account(
     session: AsyncSession, actor: User, body: ActivationAccountCreate
 ) -> User:
-    require_administrator(actor)
+    require_key(actor, KEY_CREATE)
     placeholders.require_usable_identity(email=body.email, username=body.username)
     username = await usernames.require_creatable(session, body.username)
-    if await session.scalar(select(User.id).where(User.email == body.email)):
+    if await session.scalar(
+        select(User.id).where(func.lower(User.email) == str(body.email).lower())
+    ):
         raise AppException("An account already uses that email or username", 409)
     user = User(
         **{**body.model_dump(), "username": username},
@@ -163,7 +179,7 @@ async def issue_activation(
 async def revoke_activation(
     session: AsyncSession, actor: User, user_id: uuid.UUID
 ) -> None:
-    require_administrator(actor)
+    require_key(actor, KEY_REVOKE)
     await target_user(session, user_id)
     await session.execute(
         delete(AuthChallenge).where(
@@ -194,7 +210,6 @@ async def admin_activate(
     (``require_verified_email``). Idempotent: an account that is already verified
     or already administrator-activated is left untouched and not re-audited."""
     require_administrator(actor)
-    superuser_mfa.require_superuser_mfa(actor)
     user = await target_user(session, user_id)
     if not _can_admin_activate(user):
         raise AppException(
@@ -238,7 +253,7 @@ async def admin_activate(
             },
         )
         await session.commit()
-    return await status(session, actor, user_id)
+    return await _status(session, user_id)
 
 
 async def resend_verification(
@@ -249,8 +264,7 @@ async def resend_verification(
     reason: str,
 ) -> VerificationResend:
     """Send the existing-account verification email again and report the outcome."""
-    require_administrator(actor)
-    superuser_mfa.require_superuser_mfa(actor)
+    require_key(actor, KEY_RESEND)
     user = await target_user(session, user_id)
     if not user.is_active:
         raise AppException("Inactive accounts cannot be sent a link", 409)
@@ -346,7 +360,11 @@ async def confirm_activation(session: AsyncSession, body: ActivationConfirm) -> 
 async def status(
     session: AsyncSession, actor: User, user_id: uuid.UUID
 ) -> OnboardingStatus:
-    require_administrator(actor)
+    require_key(actor, KEY_READ)
+    return await _status(session, user_id)
+
+
+async def _status(session: AsyncSession, user_id: uuid.UUID) -> OnboardingStatus:
     user = await target_user(session, user_id)
     common: list[AccessBlocker] = []
     if not user.is_active:

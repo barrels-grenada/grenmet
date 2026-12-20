@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  type FormHTMLAttributes,
-  useActionState,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import type { FormHTMLAttributes } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { CodeField } from "@/components/code-field";
 import {
   errorBoxClass,
@@ -15,11 +10,8 @@ import {
   secondaryButtonClass,
 } from "@/components/form-styles";
 import { superuserInviteAction } from "./actions";
-import {
-  INITIAL_INVITE_STATE,
-  type InviteState,
-  readInviteToken,
-} from "./invite-state";
+import type { InviteState } from "./invite-state";
+import { INITIAL_INVITE_STATE, readInviteToken } from "./invite-state";
 
 type FormAction = NonNullable<FormHTMLAttributes<HTMLFormElement>["action"]>;
 

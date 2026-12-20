@@ -81,7 +81,10 @@ async def get_probe(*, session: SessionDep, response: Response) -> ProbeReport:
         "digest and release, the time it happened (within the last 24 hours) and how "
         "many times it repeated (1 to 50). No message, stack, URL, scanned value or "
         "user is accepted; any other field is refused. Limited per address to 30 a "
-        "minute and 300 an hour. Answers 204 with no body and echoes nothing."
+        "minute and 300 an hour. Answers 204 with no body when the report was handled, "
+        "or 202 with no body when it was accepted but not forwarded (hourly budget "
+        "used up or no shared counter): the app keeps it and sends it again later. "
+        "Echoes nothing."
     ),
     operation_id="monitoringReportClientError",
     # The body is read as a stream (so an oversized one is never buffered), which
@@ -98,6 +101,9 @@ async def get_probe(*, session: SessionDep, response: Response) -> ProbeReport:
         }
     },
     responses={
+        202: {
+            "description": "Accepted but not forwarded; the app should keep it and retry"
+        },
         413: {"model": ApiError, "description": "Report over 2 KB"},
         422: {"model": ApiError, "description": "Report breaks the intake rules"},
         429: {
@@ -111,5 +117,9 @@ async def report_client_error(*, request: Request) -> Response:
     raw = await service.read_client_error_body(request)
     report = service.parse_client_error(raw)
     service.check_client_error_age(report, utc_now())
-    await service.forward_client_error(report, utc_now())
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    forwarded = await service.forward_client_error(report, utc_now())
+    return Response(
+        status_code=status.HTTP_204_NO_CONTENT
+        if forwarded
+        else status.HTTP_202_ACCEPTED
+    )

@@ -1,15 +1,11 @@
 import { ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
-import {
-  type AlertsResult,
-  alertsLevel,
-  alertsSummary,
-  type GreenStatus,
-} from "@/lib/cap-alerts";
+import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
+import { alertsLevel, alertsSummary } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
+import type { WarningLevel } from "@/lib/warning-level";
 import {
   WARNING_LEVEL_GUIDANCE,
   WARNING_LEVEL_SURFACE,
-  type WarningLevel,
 } from "@/lib/warning-level";
 
 const CHECKED = new Intl.DateTimeFormat("en-GB", {

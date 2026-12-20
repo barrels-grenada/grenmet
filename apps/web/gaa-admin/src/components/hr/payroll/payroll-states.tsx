@@ -1,4 +1,5 @@
-import { type TableState, tableState } from "@barrelsgd/api-client";
+import type { TableState } from "@barrelsgd/api-client";
+import { tableState } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import type { ReactNode } from "react";
 import { PayrollStepUpForm } from "./payroll-step-up";

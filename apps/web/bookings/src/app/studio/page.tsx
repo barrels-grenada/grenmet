@@ -44,7 +44,7 @@ export default async function StudioPage() {
   const organisations = result.value;
 
   if (organisations.length === 1 && organisations[0]) {
-    redirect(`/studio/${organisations[0].slug}/agenda`);
+    redirect(`/studio/${organisations[0].slug}`);
   }
 
   if (organisations.length === 0) {
@@ -107,7 +107,7 @@ export default async function StudioPage() {
             <li key={organisation.id}>
               <Link
                 className={`${CARD} hover:bg-muted active:bg-muted focus-visible:outline-ring flex min-h-14 flex-col gap-1 transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2`}
-                href={{ pathname: `/studio/${organisation.slug}/agenda` }}
+                href={{ pathname: `/studio/${organisation.slug}` }}
               >
                 <span className="text-foreground font-semibold">
                   {organisation.name}

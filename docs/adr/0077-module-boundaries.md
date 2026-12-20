@@ -26,6 +26,7 @@ combine modules; modules don't combine each other.
 ## Evidence
 
 **Facts (origin/dev `087ff4ac`, 7 Dec 2026, counted with `ast` by the new test):**
+
 - 42 packages under `src/`. 10 self-register through a manifest (ADR-0031).
 - 9 kernel files (`src/*.py`, `src/utils`) import a module, for example
   `config.py → auth` and `rate_limit.py → worker`.
@@ -63,7 +64,9 @@ Every package under `src/` is in exactly one layer, recorded in
    `database.py` are the only exception: they wire the app.
 2. **Platform modules**: the fundamentals any product may use, such as `auth`,
    `organisations`, `audit`, `notifications`, `storage`, `feature_flags`,
-   `payments`, `billing`, `worker`, `contacts` and `cases`. They may use the
+   `payments`, `billing`, `worker`, `contacts`, `cases` and `iwxxm` (the IWXXM
+   encoders and Schematron checks that eregister and aviationmet both use, #4101;
+   it imports no product). They may use the
    kernel and other platform modules, never a product. Two platform modules must
    not import each other: one depends on the other.
 3. **Product modules**: one business capability each, such as `hr`, `cap`,
@@ -72,6 +75,7 @@ Every package under `src/` is in exactly one layer, recorded in
    product.
 
 **How modules cooperate without importing each other:**
+
 - **Hooks.** A platform module defines a small registry, for example "staff
   profile provider", "user deleted", "files still in use" or "scheduled job". A
   product registers into it from its `register.py`, and the platform calls
@@ -86,6 +90,7 @@ Every package under `src/` is in exactly one layer, recorded in
 
 **The goal, as a test (owner, 7 Dec):** "we can delete a module and everything
 else should operate properly."
+
 - Deleting any product module, meaning its package and its one registration
   line, leaves the app starting and every other module's tests passing.
 - A platform module is a foundation. It can be deleted once no product uses it.
@@ -94,6 +99,7 @@ else should operate properly."
 
 **Enforcement:** `tests/test_module_boundaries.py` reads every file with `ast`,
 so nothing is imported, and fails when:
+
 - a package is unclassified;
 - a new violation appears;
 - an allowlisted violation no longer happens (delete it).
@@ -103,6 +109,49 @@ for renames only, and the review checks that the diff adds no new kind of link.
 
 **A new module** is added to `module_layers.py` in the same change. Choose
 product unless several unrelated products need it and it knows no product.
+
+## Amendment, 18 Dec 2026 (#4101)
+
+`iwxxm` is a platform module. The IWXXM document helpers, the XSD and Schematron
+check, the TAF encoder, the schema manifest and the Grenada aerodrome reference moved
+out of `eregister/encoders` into `src/iwxxm`, so `aviationmet` can encode an issued
+TAF without importing `eregister` (a product-to-product import). The SYNOP-based
+METAR/SPECI builder, which needs the register workbook, stays in
+`eregister/encoders/iwxxm.py` and imports `src.iwxxm`. No allowlist entry was added.
+
+## Amendment, 19 Dec 2026 (#3002)
+
+`hazard_library` is a platform module. It holds what both the CAP desk and the
+impact-based matrix read: the `CapSeverity` and `CapCategory` code lists
+(`cap_codes.py`), the hazard profile table and its state (`models.py`, still the
+table `cap.hazard_profile`, no migration), the GMS product and colour rules
+(`levels.py`), the hazard profile and matrix schemas (`schemas.py`, was
+`cap/profile_schemas.py`) and the approved-library lookup (`matrix.py`).
+`cap.models`, `cap.levels` and `cap.ibf_suggest` re-export the moved names as the
+same objects, so callers and OpenAPI component names do not change, and
+`cap/escalation.py` reads the library through `hazard_library.matrix` instead of
+`ibf_suggest`. The CAP-parameter half of `levels.py` stays in `cap`. No allowlist
+entry was added.
+
+This is slice 0, a transitional stage, and it carries two stated exceptions to
+this ADR:
+
+- **`cap` still uses the library's table.** `cap/profiles.py` reads and writes
+  `CapHazardProfile` rows and `cap/transitions.py` holds the profile state
+  machine (`PROFILE_TRANSITIONS`), although modules do not use another module's
+  tables. It is acceptable for now because the code and the table were one module
+  until this change, nothing else writes the table, and moving the writers in the
+  same change would have moved routes and permission keys too. Slice 2 of #3002
+  ends it: `profiles.py`, `profile_router.py` and `PROFILE_TRANSITIONS` move into
+  `hazard_library`, and `cap` keeps only `create_draft`.
+- **Only `cap` imports the library today.** The rule above is "product unless
+  several unrelated products need it". The library is platform now because a
+  product package would make the `cap` shims product-to-product imports, which
+  the ratchet refuses. Slice 1 of #3002 ends it: the library gets a manifest and
+  mounts the IBF routes, which both the CAP desk and the wxproducts desk call.
+
+Slice 3 deletes the shims. If slices 1 and 2 are dropped, this amendment is
+revisited, not left standing.
 
 ## Consequences
 

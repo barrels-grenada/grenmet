@@ -1,10 +1,19 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listMyOrganisations } from "@/lib/api";
+import { loadOverview } from "@/lib/load-overview";
 import { getSession } from "@/lib/session";
 import Home, { metadata } from "./page";
 
 vi.mock("@/lib/api", () => ({ listMyOrganisations: vi.fn() }));
+vi.mock("@/lib/load-overview", () => ({
+  loadOverview: vi.fn().mockResolvedValue({
+    guidanceNote: "No model run yet.",
+    run: null,
+    summary: null,
+    tafs: [],
+  }),
+}));
 vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
 
 const SIGNED_IN = {
@@ -26,11 +35,13 @@ describe("home page states", () => {
   beforeEach(() => {
     vi.mocked(getSession).mockReset();
     vi.mocked(listMyOrganisations).mockReset();
+    vi.mocked(loadOverview).mockClear();
   });
 
   it("signed out: offers sign-in and no access notice", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     render(await Home());
+    expect(loadOverview).not.toHaveBeenCalled();
     expect(
       screen.getByRole("link", { name: "Sign in to get started" })
     ).toBeInTheDocument();
@@ -63,6 +74,7 @@ describe("home page states", () => {
       },
     ]);
     render(await Home());
+    expect(loadOverview).not.toHaveBeenCalled();
     expect(screen.getByText(ENABLE)).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Request access" })
@@ -82,9 +94,42 @@ describe("home page states", () => {
       },
     ]);
     render(await Home());
+    expect(loadOverview).toHaveBeenCalledWith("token", "org-2");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Overview" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("No model run yet.")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Open meteogram" })
     ).toBeInTheDocument();
     expect(screen.queryByText(ENABLE)).toBeNull();
+  });
+
+  it("names the loaded point in the header", async () => {
+    vi.mocked(getSession).mockResolvedValue(SIGNED_IN);
+    vi.mocked(listMyOrganisations).mockResolvedValue([
+      {
+        id: "org-2",
+        name: "Ready Org",
+        role: "owner",
+        entitled: true,
+        request_status: null,
+      },
+    ]);
+    vi.mocked(loadOverview).mockResolvedValueOnce({
+      guidanceNote: null,
+      run: {
+        attribution: "attr",
+        label: "ECMWF IFS",
+        pointName: "Lauriston Airport (Carriacou)",
+        runTime: "2026-12-19T06:00:00Z",
+      },
+      summary: null,
+      tafs: [],
+    });
+    render(await Home());
+    expect(
+      screen.getByText("Ready Org · Lauriston Airport (Carriacou)")
+    ).toBeInTheDocument();
   });
 });

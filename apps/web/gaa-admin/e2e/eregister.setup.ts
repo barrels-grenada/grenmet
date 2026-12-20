@@ -18,7 +18,10 @@ setup("the eRegister observer is signed in through the API", async () => {
   }
   // Not the journey stack (a developer's own API): sign nobody in, so the journey
   // skips instead of writing there.
-  setup.skip(!(await isJourneyStack(API_URL)), "Not the browser-journeys API.");
+  setup.skip(
+    !(await isJourneyStack(API_URL)),
+    "Not the browser-journeys API (fails in CI, #4342)."
+  );
   const [account] = accountPool(processEnv);
   if (!account) {
     throw new Error("No e2e account is configured.");

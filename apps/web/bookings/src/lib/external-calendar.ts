@@ -4,13 +4,12 @@
 // import them and the rules are testable alone. The address itself is a secret:
 // nothing here takes or returns the full URL, only the API's masked host.
 
-import {
-  type ExternalCalendarFeedPublic,
-  ResponseError,
-} from "@barrelsgd/api-client";
+import type { ExternalCalendarFeedPublic } from "@barrelsgd/api-client";
+import { ResponseError } from "@barrelsgd/api-client";
 import { formatDateTime } from "@barrelsgd/bookings-web/lib/booking-format";
 import type { FormState } from "@barrelsgd/ui/lib/form-state";
-import { type StudioFailure, studioFailure } from "@/lib/studio-errors";
+import type { StudioFailure } from "@/lib/studio-errors";
+import { studioFailure } from "@/lib/studio-errors";
 
 const RE_HTTPS = /^https?:\/\//iu;
 const RE_PATTERN = /[/?#]/u;

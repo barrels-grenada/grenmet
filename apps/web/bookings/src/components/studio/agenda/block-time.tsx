@@ -33,9 +33,11 @@ import {
   INPUT,
   SettingsResult,
 } from "@/components/studio/settings/settings-ui";
-import { type BlockBooking, overlappingBookings } from "@/lib/agenda-blocks";
+import type { BlockBooking } from "@/lib/agenda-blocks";
+import { overlappingBookings } from "@/lib/agenda-blocks";
 import { keepValuesOnSubmit } from "@/lib/keep-values";
-import { type ActionState, IDLE } from "@/lib/studio-action-state";
+import type { ActionState } from "@/lib/studio-action-state";
+import { IDLE } from "@/lib/studio-action-state";
 import type { TimeOffFieldErrors, TimeOffState } from "@/lib/time-off";
 
 // The design spec's minimum touch target.

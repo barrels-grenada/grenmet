@@ -1,14 +1,9 @@
 "use server";
 
-import {
-  type CapPredefinedAreaPublic,
-  capPredefinedAreaCreateSchema,
-} from "@barrelsgd/api-client";
-import {
-  type DeskActionResult,
-  failedAction,
-  runDeskAction,
-} from "@/lib/desk/actions";
+import type { CapPredefinedAreaPublic } from "@barrelsgd/api-client";
+import { capPredefinedAreaCreateSchema } from "@barrelsgd/api-client";
+import type { DeskActionResult } from "@/lib/desk/actions";
+import { failedAction, runDeskAction } from "@/lib/desk/actions";
 import { createPredefinedArea } from "@/lib/desk/admin-writes";
 import { describeDeskError } from "@/lib/desk/errors";
 

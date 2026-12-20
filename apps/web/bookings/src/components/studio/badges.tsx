@@ -1,14 +1,12 @@
 import type { BookingStatus } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
-import {
-  type BadgeTone,
-  type DepositState,
-  depositView,
-  type PaymentKind,
-  paymentWord,
-  type StatusView,
-  statusView,
+import type {
+  BadgeTone,
+  DepositState,
+  PaymentKind,
+  StatusView,
 } from "@/lib/studio-view";
+import { depositView, paymentWord, statusView } from "@/lib/studio-view";
 
 const VARIANT = {
   success: "light-success",

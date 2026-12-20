@@ -6,10 +6,17 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
+
+PUBLISHER = "cap"
 
 DOMAIN = Domain(
     name="cap",
+    events=(
+        EventDef("cap.alert_issued", "src.cap.events:AlertEvent"),
+        EventDef("cap.alert_updated", "src.cap.events:AlertEvent"),
+        EventDef("cap.alert_cancelled", "src.cap.events:AlertEvent"),
+    ),
     mounts=(
         Mount("cap.cap", "src.cap.router:router"),
         Mount("cap.public", "src.cap.router:public_router", versioned=False),
@@ -98,13 +105,20 @@ DOMAIN = Domain(
         PermissionDef(
             "cap.webhooks.manage", "Register, change and disable CAP webhooks"
         ),
+        PermissionDef("cap.settings.read", "Read CAP sender settings"),
         PermissionDef("cap.settings.manage", "Manage CAP settings"),
         PermissionDef("cap.areas.manage", "Manage the saved CAP predefined areas"),
         PermissionDef(
             "cap.library.manage",
-            "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval needs a different reviewer holding cap.library.manage and cap.alert.approve",
+            "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval is cap.library.approve",
             risk="elevated",
         ),
+        PermissionDef(
+            "cap.library.approve",
+            "Approve a hazard library version written by someone else",
+            risk="elevated",
+        ),
+        PermissionDef("cap.feed.read", "List external CAP feed sources"),
         PermissionDef("cap.feed.manage", "Manage external CAP feed sources"),
         PermissionDef("cap.feed.delete", "Delete an external CAP feed source"),
     ),
@@ -115,5 +129,7 @@ DOMAIN = Domain(
         "src.cap.newsletter_source",
         # The warnings in force for wxproducts advisories (#3249).
         "src.cap.advisory_source",
+        # Alerts submitted for approval, for the approvals inbox (#4445).
+        "src.cap.approval_source",
     ),
 )

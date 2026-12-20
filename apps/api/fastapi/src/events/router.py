@@ -208,19 +208,19 @@ async def get_person(
     response_model=Message,
     status_code=status.HTTP_201_CREATED,
     summary="Suggest a missing event",
-    description="Anyone may suggest an event; suggestions are reviewed before anything is published.",
-    responses={429: {"model": RateLimitedBody, "description": "Rate limit exceeded"}},
+    description="A signed-in member may suggest an event; suggestions are reviewed before anything is published.",
+    responses=_MEMBER,
 )
 @limiter.limit("5/minute")
 async def create_suggestion(
     *,
     request: Request,
     session: EventsSession,
-    viewer: EventsViewer,
+    user: EventsMember,
     body: schemas.SuggestionCreate,
 ) -> Message:
     _ = request
-    await service.create_suggestion(session, viewer, body)
+    await service.create_suggestion(session, user, body)
     return Message(message="Thanks — we'll review it before it appears.")
 
 

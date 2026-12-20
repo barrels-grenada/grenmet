@@ -1,5 +1,6 @@
 import logging
 import uuid
+from typing import Any
 
 from sqlalchemy import exists, false, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -253,13 +254,18 @@ TIMESHEET_ACTION_KEYS: dict[WorkflowAction, str] = {
     WorkflowAction.REJECT: "timesheet.review.reject",
     WorkflowAction.RETURN: "timesheet.review.return",
 }
+# Approving a required APPROVAL-purpose step of a timesheet through the generic route
+# needs the same key the timesheet route checks (#4329). Recording and non-required
+# steps are only marked complete and keep their old rule, as do attendance and
+# correction reviews.
+TIMESHEET_APPROVE_KEY = "timesheet.approve"
 
 
 def _timesheet_review_key(
     workflow_instance: WorkflowInstance, action: WorkflowAction
 ) -> str | None:
     """The key a reject, return or cancel of a timesheet, attendance or attendance
-    correction review needs, or None."""
+    correction review needs, or None. Approving is gated on the step acted on."""
     if workflow_instance.entity_type != "timesheet" and not _is_attendance_review(
         workflow_instance.entity_type, workflow_instance.workflow_type
     ):
@@ -594,9 +600,8 @@ async def apply_workflow_action(
     ):
         # Rejecting, returning or cancelling a timesheet, attendance or attendance
         # correction review has its own key on top of the step check (cancel
-        # finalizes as a rejection). Approving through this generic route is not
-        # gated by a key here; that gap is tracked in #4329. A user named on the
-        # step being acted on keeps acting at it without the key (#3424, D5).
+        # finalizes as a rejection). A user named on the step being acted on keeps
+        # acting at it without the key (#3424, D5).
         require_permission(current_user=current_user, permission_key=review_key)
 
     if (
@@ -879,6 +884,22 @@ async def apply_workflow_action(
         raise HRPermissionDeniedError(ERROR_WORKFLOW_PERMISSION_DENIED)
 
     if (
+        require_actor_permission
+        and action_in.action == WorkflowAction.APPROVE
+        and workflow_instance.entity_type == "timesheet"
+        and target_step.is_required
+        and target_step.purpose == "APPROVAL"
+        and not _is_named_assignee_at_current_step(
+            current_user, workflow_instance, steps, target_step.id
+        )
+    ):
+        # Approving a timesheet's approval stage needs timesheet.approve, as the
+        # timesheet route does (#4329). Recording and non-blocking stages are only
+        # marked complete and keep their old rule.
+        require_permission(
+            current_user=current_user, permission_key=TIMESHEET_APPROVE_KEY
+        )
+    if (
         target_step.purpose == "RECORDING" or not target_step.is_required
     ) and action_in.action != WorkflowAction.APPROVE:
         raise HRValidationError(
@@ -1105,6 +1126,60 @@ async def list_actionable_instances(
         (instance, step, requesters.get(instance.requested_by_user_id))
         for instance, step in actionable
     ]
+
+
+async def inbox_context(
+    *, session: AsyncSession, instances: list[WorkflowInstance]
+) -> dict[uuid.UUID, dict[str, Any]]:
+    """Organisation, department name and leave details for inbox rows.
+
+    Two set-based queries for the whole page, whatever its size. Only rows the
+    inbox already returned are described, and the leave fields are what the
+    approver sees on opening the request.
+    """
+    from src.hr.leave.models import LeaveRequest
+    from src.staff.models import Department
+
+    if not instances:
+        return {}
+    department_ids = {instance.department_id for instance in instances}
+    department_rows = await session.execute(
+        select(Department.id, Department.organisation_id, Department.name).where(
+            Department.id.in_(department_ids)
+        )
+    )
+    departments = {row[0]: (row[1], row[2]) for row in department_rows.all()}
+    leave_instance_ids = [
+        instance.id
+        for instance in instances
+        if instance.workflow_type == WorkflowType.LEAVE_REQUEST
+        and instance.entity_type == "leave_request"
+    ]
+    leave_by_entity: dict[uuid.UUID, LeaveRequest] = {}
+    if leave_instance_ids:
+        leave_rows = await session.execute(
+            select(LeaveRequest).where(
+                LeaveRequest.workflow_instance_id.in_(leave_instance_ids)
+            )
+        )
+        leave_by_entity = {leave.id: leave for leave in leave_rows.scalars().all()}
+    context: dict[uuid.UUID, dict[str, Any]] = {}
+    for instance in instances:
+        organisation_id, name = departments.get(instance.department_id, (None, None))
+        values: dict[str, Any] = {
+            "organisation_id": organisation_id,
+            "department_name": name,
+        }
+        leave = leave_by_entity.get(instance.entity_id)
+        if leave is not None and leave.workflow_instance_id == instance.id:
+            values.update(
+                leave_type=leave.leave_type.value,
+                starts_on=leave.start_date,
+                ends_on=leave.end_date,
+                days=leave.days_requested,
+            )
+        context[instance.id] = values
+    return context
 
 
 async def start_workflow_for_entity(

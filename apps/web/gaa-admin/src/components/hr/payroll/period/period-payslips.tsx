@@ -1,8 +1,6 @@
 import "server-only";
-import {
-  hrListPeriodPayslips,
-  type PayPeriodStatus,
-} from "@barrelsgd/api-client";
+import type { PayPeriodStatus } from "@barrelsgd/api-client";
+import { hrListPeriodPayslips } from "@barrelsgd/api-client";
 import { loadPayroll } from "../load-payroll";
 import type { PayrollAccess } from "../payroll-access";
 import { PayrollNoAccess } from "../payroll-states";

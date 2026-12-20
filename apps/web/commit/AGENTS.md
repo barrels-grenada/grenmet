@@ -1,8 +1,9 @@
 # Commit (`@barrelsgd/web-commit`)
 
 Port **3019** (local dev only). Static export (`output: "export"`, written to
-`out/`) hosted on Cloudflare Pages at `commit.barrels.gd`, production only, no
-staging (ADR-0036 amendment). Response headers live in `public/_headers`. Lane
+`out/`) hosted on Cloudflare Pages at `commit.barrels.gd`; staging is
+`commit.staging.barrels.gd` (Pages project `commit-site-staging`, branch `staging`,
+behind Cloudflare Access; owner decision 18 Dec 2026, ADR-0036 amendment). Response headers live in `public/_headers`. Lane
 spec: `docs/design/commit.md`.
 
 Commit is the Barrels Grenada engineering blog: one post per release describing
@@ -70,3 +71,5 @@ detail, personal data or internal hostnames.
 - Tests: `pnpm --filter @barrelsgd/web-commit test`. Dev: `pnpm dev:web:commit`
   (host only).
 - CSP violation reports (#2901): `scripts/pages-headers.mjs` runs after `next build` and, when the build has `NEXT_PUBLIC_SENTRY_DSN`, adds `report-uri`, `report-to` and `Reporting-Endpoints` (shared `scripts/ops/csp-report-headers.mjs`) to `out/_headers`. No Sentry SDK runs here; the policy stays Report-Only.
+- Theme: follows the device (light or dark by `prefers-color-scheme`); check both light and dark before you finish (#2506).
+- Display font: `src/fonts/README.md` says where the font comes from, its licence (`OFL.txt`) and how it was modified; read it before changing or replacing `commit-display.var.woff2` (#2740).

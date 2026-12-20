@@ -1,4 +1,5 @@
-import { SEARCH_INDEX, type SearchEntry } from "@/lib/account-sections";
+import type { SearchEntry } from "@/lib/account-sections";
+import { SEARCH_INDEX } from "@/lib/account-sections";
 
 const WORD_BREAKS = /\s+/u;
 

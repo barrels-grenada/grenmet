@@ -4,6 +4,7 @@
 @import "@barrelsgd/ui/styles/globals";
 
 @source "../../node_modules/@barrelsgd/ui/src";
+@source "../../node_modules/@barrelsgd/admin-kit/src";
 
 /* Installed-app (PWA) only, e.g. the bottom tab bar; the website never shows it. */
 @custom-variant standalone (@media (display-mode: standalone));

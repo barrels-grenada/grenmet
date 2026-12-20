@@ -30,16 +30,15 @@ import { ChevronRight } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  type AdminNavBadge,
-  type AdminNavGroup,
-  type AdminNavItem,
-  type AdminNavLinkItem,
-  type AdminNavParentItem,
-  type AdminNavSubItem,
-  getActiveIds,
-  hasSubItems,
+import type {
+  AdminNavBadge,
+  AdminNavGroup,
+  AdminNavItem,
+  AdminNavLinkItem,
+  AdminNavParentItem,
+  AdminNavSubItem,
 } from "../lib/navigation";
+import { getActiveIds, hasSubItems } from "../lib/navigation";
 
 /** Sidebar rows grow to 44 px on touch screens and stay 32 px with a mouse. */
 export const TOUCH_BUTTON = "pointer-coarse:h-11";

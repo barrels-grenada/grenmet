@@ -1,10 +1,5 @@
-import {
-  type Data,
-  eventNational,
-  eventResult,
-  eventSource,
-  type NationalEvent,
-} from "@/data/events";
+import type { Data, NationalEvent } from "@/data/events";
+import { eventNational, eventResult, eventSource } from "@/data/events";
 import { CODES, getEvent } from "@/data/model";
 import type { ContestResult, SourceRef } from "@/data/types";
 

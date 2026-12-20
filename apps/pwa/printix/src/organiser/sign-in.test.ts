@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Problem } from "@/organiser/errors";
 import {
   ENROLMENT_REQUIRED_CODE,
-  type Problem,
   problemMessage,
   problemOf,
 } from "@/organiser/errors";

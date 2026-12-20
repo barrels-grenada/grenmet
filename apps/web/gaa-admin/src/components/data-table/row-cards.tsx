@@ -1,4 +1,5 @@
-import { flexRender, type RowData } from "@tanstack/react-table";
+import type { RowData } from "@tanstack/react-table";
+import { flexRender } from "@tanstack/react-table";
 import type { LegacyReactTable } from "@tanstack/react-table/legacy";
 import type { ReactNode } from "react";
 

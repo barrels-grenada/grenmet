@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-
-import { type StoreApi, useStore } from "zustand";
+import type { StoreApi } from "zustand";
+import { useStore } from "zustand";
 
 import {
   CONTENT_LAYOUT_VALUES,
@@ -10,10 +10,8 @@ import {
   SIDEBAR_COLLAPSIBLE_VALUES,
   SIDEBAR_VARIANT_VALUES,
 } from "../lib/layout";
-import {
-  createPreferencesStore,
-  type PreferencesState,
-} from "../lib/preferences-store";
+import type { PreferencesState } from "../lib/preferences-store";
+import { createPreferencesStore } from "../lib/preferences-store";
 import { THEME_MODE_VALUES, THEME_PRESET_VALUES } from "../lib/theme";
 import { applyThemeMode, subscribeToSystemTheme } from "../lib/theme-utils";
 

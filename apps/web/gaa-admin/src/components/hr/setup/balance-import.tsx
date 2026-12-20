@@ -1,9 +1,7 @@
 "use client";
 
-import {
-  type BalanceImportResult,
-  useHrImportStaffBalances,
-} from "@barrelsgd/api-client";
+import type { BalanceImportResult } from "@barrelsgd/api-client";
+import { useHrImportStaffBalances } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
   Field,

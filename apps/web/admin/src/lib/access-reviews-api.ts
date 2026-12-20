@@ -1,8 +1,7 @@
 import "server-only";
-
+import type { ReviewInput } from "@barrelsgd/api-client";
 import {
   accessReviewDataSchema,
-  type ReviewInput,
   reviewPublicSchema,
 } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";

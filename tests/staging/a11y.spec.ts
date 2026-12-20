@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, host, signInWithPassword, test } from "./staging";
+import { appUrl, expect, host, signInWithPassword, test } from "./staging";
 
 /**
  * Automated WCAG 2.1 A/AA checks (axe-core) on the pages the public and staff
@@ -48,8 +48,8 @@ const SITE_PAGES = [
   ["cap history", "cap", "/history"],
   ["cap feeds", "cap", "/feeds"],
   ["cap about", "cap", "/about"],
-  ["gmsdash home", "gmsdash", "/"],
-  ["gmsdash sign-in", "gmsdash", "/signin?sign_in=expired"],
+  ["gmspro home", "gmspro", "/"],
+  ["gmspro sign-in", "gmspro", "/signin?sign_in=expired"],
   ["admin sign-in", "admin", "/signin?sign_in=expired"],
   ["docs home", "docs", "/"],
   ["signal home", "signal", "/"],
@@ -67,7 +67,10 @@ const ACCESS_HOST = /cloudflareaccess\.com/u;
 const BEHIND_ACCESS = new Set<string>(["admin"]);
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test.describe(`maintained sites (${colorScheme})`, () => {
+  // @staging-only: most of these sites (gmsdash, admin, docs, Signal, MBIA) are not in the journeys stack.
+  test.describe(`maintained sites (${colorScheme})`, {
+    tag: "@staging-only",
+  }, () => {
     for (const [name, app, path] of SITE_PAGES) {
       test(`${name} has no serious or critical axe violations`, async ({
         page,
@@ -78,7 +81,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         const redirectedToAccess = ACCESS_HOST.test(page.url());
         test.skip(
           redirectedToAccess && BEHIND_ACCESS.has(app),
-          `${app} is behind Cloudflare Access here`
+          `${app} is behind Cloudflare Access and the journeys hold no service token for it: accepted exception (#4343, docs/testing.md)`
         );
         expect(
           redirectedToAccess,
@@ -130,7 +133,7 @@ const ACCOUNT_PAGES = [
   ["account apps", "/apps"],
   ["account tickets", "/tickets"],
 ] as const;
-const ACCOUNT_HOST = /account\./u;
+const ACCOUNT_HOST = appUrl("account", { loose: true });
 
 test.describe("signed-in account pages", () => {
   test.describe.configure({ mode: "serial" });
@@ -139,11 +142,18 @@ test.describe("signed-in account pages", () => {
     test(`account pages have no WCAG 2.1 A/AA violations axe can find (${colorScheme})`, async ({
       page,
       account,
+      requireAccount,
       stagingDomain,
     }) => {
+      // The release gate fails without the account instead of skipping (#3436).
+      if (!account && requireAccount) {
+        throw new Error(
+          "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are required in this run"
+        );
+      }
       test.skip(
         !account,
-        "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set"
+        "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set (skipped locally; the release gate fails, #4343)"
       );
       if (!account) return;
       await page.emulateMedia({ colorScheme });

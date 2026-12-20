@@ -18,11 +18,19 @@ from urllib.parse import urlencode
 import httpx
 import jwt
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
-from src.auth import modern_service, otp, placeholders, service, terms, usernames
+from src.auth import (
+    app_connections,
+    app_consent,
+    modern_service,
+    otp,
+    placeholders,
+    service,
+    terms,
+    usernames,
+)
 from src.auth.account_security import (
     record_factor_failure,
     record_security,
@@ -32,6 +40,7 @@ from src.auth.app_schemas import (
     AccountAppPublic,
     AccountEmailCodeLink,
     AccountEmailCodeStart,
+    AppConsentPublic,
     AppEmailCodeStart,
     AppEmailCodeVerify,
     AppHandoffCode,
@@ -42,7 +51,9 @@ from src.auth.app_schemas import (
     AppPasswordLogin,
     AppPhoneCodeStart,
     AppPhoneCodeVerify,
+    AppShelfPublic,
     ConnectionSource,
+    ConsentFieldName,
     NewsletterConfirm,
     NewsletterConfirmed,
     NewsletterSubscribe,
@@ -226,9 +237,8 @@ async def _account_by_email(session: AsyncSession, email: str) -> User | None:
     user: User | None = await session.scalar(
         select(User)
         .where(func.lower(User.email) == email.lower())
-        # Two rows that differ only by case must resolve the same way every time:
-        # the oldest verified account first, then the id.
-        .order_by(User.email_verified_at.asc().nulls_last(), User.id)
+        # Addresses are unique ignoring case (#4008): at most one row matches.
+        .order_by(User.id)
         .limit(1)
     )
     return user
@@ -302,20 +312,8 @@ async def _connect(
     """
     if not _self_service(app):
         return
-    await session.execute(
-        pg_insert(AppConnection)
-        .values(
-            id=uuid.uuid4(),
-            user_id=user.id,
-            app_key=app.key,
-            connected_at=utc_now(),
-            removed_at=None,
-            source=source,
-        )
-        .on_conflict_do_nothing(
-            index_elements=[AppConnection.user_id, AppConnection.app_key],
-            index_where=AppConnection.removed_at.is_(None),
-        )
+    await app_connections.open_connection(
+        session, user_id=user.id, app_key=app.key, source=source
     )
 
 
@@ -489,7 +487,8 @@ async def _session_response(
         session_token=session_token,
         session_expires_at=db_session.expires_at,
         session=SessionPublic.model_validate(db_session, from_attributes=True),
-        user=SessionUserPublic.model_validate(user, from_attributes=True),
+        # A self-service app reads only what the person let it (ADR-0072, #2541).
+        user=await app_consent.session_user(session, user, app.key),
     )
 
 
@@ -868,6 +867,9 @@ async def password_login(
     await _require_totp(session, user, body.totp_code)
     await _require_app_authenticator(session, app, user)
     await reset_sign_in(email, address)
+    # Same rule as the handoff (#4047): no app session, and no app role, before the
+    # current Terms and Privacy Notice are agreed.
+    await _require_current_terms(session, app, user)
     await ensure_member(session, user, app)
     await record_auth_event(
         session, user, PASSWORD_SIGN_IN, method="password", app=app.key
@@ -989,6 +991,8 @@ async def google_finish(
     await _require_totp(session, user, body.totp_code)
     async with audit:
         await _require_app_authenticator(session, app, user)
+        # Same rule as the handoff (#4047), before the Google identity is linked.
+        await _require_current_terms(session, app, user)
         identity = await session.get(
             ExternalIdentity, (challenge.data["subject"], "google")
         )
@@ -1057,6 +1061,8 @@ async def phone_code_verify(
     )
     await _require_totp(session, user, body.totp_code)
     await _require_app_authenticator(session, app, user)
+    # Same rule as the handoff (#4047), before the code is spent.
+    await _require_current_terms(session, app, user)
     await session.delete(challenge)
     await session.commit()
     await ensure_member(session, user, app)
@@ -1234,6 +1240,8 @@ async def handoff_start(
     account, user = await _account_session_user(session, body.session_token)
     _require_fresh_login(app, account)
     await _require_current_terms(session, app, user)
+    # Asked before anything is granted, so a refused or unanswered screen joins nothing.
+    consent = await _consent_answer(session, app, user, body)
     join_on_redeem = False
     if app.scope == "staff":
         if not await app.admits(session=session, user=user):
@@ -1280,6 +1288,7 @@ async def handoff_start(
             "state": modern_service.digest(body.state),
             "source_session_id": str(account.id),
             **({"join": True} if join_on_redeem else {}),
+            **consent,
             **pkce,
         },
         minutes=HANDOFF_TTL_MINUTES,
@@ -1288,6 +1297,53 @@ async def handoff_start(
     return AppHandoffCode(
         code=code, callback_url=pkce.get("redirect_uri", app.callback_url)
     )
+
+
+async def _consent_answer(
+    session: AsyncSession, app: AppDefinition, user: User, body: AppHandoffStart
+) -> dict[str, Any]:
+    """The consent screen's answer to carry to the redeem, or a 409 to ask first.
+
+    Before first use, and again after the app's declared fields change, no code is
+    issued until the person answers (ADR-0072 decision 2, #2541). The answer is
+    checked against the registry now and recorded when the app redeems the code,
+    for the code's own account only. Apps that declare no fields never ask."""
+    if not app_consent.asks(app):
+        return {}
+    if body.consent_fields is not None and body.consent_version is not None:
+        fields = app_consent.check_answer(
+            app, body.consent_fields, body.consent_version
+        )
+        return {"consent_fields": fields, "consent_version": body.consent_version}
+    if await app_consent.consent_required(session, user, app):
+        raise app_consent.consent_required_error(app)
+    return {}
+
+
+async def _record_consent(
+    session: AsyncSession, app: AppDefinition, user: User, data: dict[str, Any]
+) -> None:
+    """Record the answer a handoff carried, then refuse a code still without one.
+
+    A list changed while the code was out (a deploy) spends the code like any
+    other mismatch: the person is asked again on the next try."""
+    if not app_consent.asks(app):
+        return
+    fields, shown = data.get("consent_fields"), data.get("consent_version")
+    if isinstance(fields, list) and isinstance(shown, str):
+        if shown != app_consent.version(app):
+            raise AppException(HANDOFF_EXPIRED, 400)
+        await app_consent.record(
+            session,
+            user=user,
+            app=app,
+            fields=[str(field_name) for field_name in fields],
+            shown_version=shown,
+            source=CONNECTION_SIGN_IN,
+        )
+        await session.commit()
+    if await app_consent.consent_required(session, user, app):
+        raise AppException(HANDOFF_EXPIRED, 400)
 
 
 async def handoff_redeem(
@@ -1385,6 +1441,7 @@ async def _redeem_handoff(
             session=session, user=user, app_key=app.key
         ):
             raise AppException(HANDOFF_EXPIRED, 400)
+    await _record_consent(session, app, user, data)
     # The app session counts from the account session's original sign-in, so a
     # handoff never restarts the cap (ADR-0061).
     original_sign_in = source.signed_in_at or source.created_at
@@ -1803,6 +1860,37 @@ async def list_account_apps(
     return apps
 
 
+async def list_shelf_apps(*, session: AsyncSession, user: User) -> AppShelfPublic:
+    """The signed-in person's apps for an app's Apps sheet (ADR-0072 decision 5).
+
+    ``user`` comes from the requesting app's own token, so only that person's rows
+    are read. A self-service app is listed while its connection is open and the
+    person can still use it; staff and admin-granted apps are not connections and
+    are listed when the person can use them now. The account app is the Barrels ID
+    link beside the sheet, not an entry on it. Keys only: no labels, sessions or
+    other personal data.
+    """
+    connected = set(
+        (
+            await session.scalars(
+                select(AppConnection.app_key).where(
+                    AppConnection.user_id == user.id,
+                    AppConnection.removed_at.is_(None),
+                )
+            )
+        ).all()
+    )
+    keys: list[str] = []
+    for app in registered_apps():
+        if app.key == ACCOUNT_APP_KEY:
+            continue
+        if _self_service(app) and app.key not in connected:
+            continue
+        if await _uses_app(session, user, app):
+            keys.append(app.key)
+    return AppShelfPublic(app_keys=keys)
+
+
 async def join_account_app(
     *, session: AsyncSession, app: AppDefinition, session_token: str
 ) -> AppJoinResult:
@@ -1814,6 +1902,9 @@ async def join_account_app(
     _, user = await _account_session_user(
         session, session_token, allow_account_app=True
     )
+    # Joining adds an app role or a staff request, so it needs the same agreement the
+    # handoff does (#4047).
+    await _require_current_terms(session, app, user)
     if app.scope == "staff":
         if not await app.admits(session=session, user=user):
             raise AppException(f"{app.label} is for Barrels staff only.", 403)
@@ -1847,16 +1938,9 @@ async def leave_account_app(
         raise AppException("Your Barrels account can't be left from here.", 403)
     if not _self_service(app):
         raise AppException("Access to this app is managed by your administrators.", 403)
-    # The connection, the role link and the sessions change in one transaction.
-    await session.execute(
-        update(AppConnection)
-        .where(
-            AppConnection.user_id == user.id,
-            AppConnection.app_key == app.key,
-            AppConnection.removed_at.is_(None),
-        )
-        .values(removed_at=utc_now())
-    )
+    # The connection (and its field grants), the role link and the sessions change
+    # in one transaction.
+    await app_connections.close_for_app(session, user_id=user.id, app_key=app.key)
     role_id = await session.scalar(select(Role.id).where(Role.name == app.default_role))
     if role_id is not None:
         link = await session.get(UserRoleLink, (user.id, role_id))
@@ -1871,3 +1955,27 @@ async def leave_account_app(
         session=session, user=user, app_key=app.key
     )
     return AppLeaveResult(left=True, still_has_access=still)
+
+
+async def account_app_consent(
+    *, session: AsyncSession, app: AppDefinition, session_token: str
+) -> AppConsentPublic:
+    """What this app reads about the signed-in person, and whether to ask first.
+
+    The list comes from the registry; the answer is the session owner's own. The
+    consent screen at auth.barrels.gd shows it before the handoff (#2541)."""
+    _, user = await _account_session_user(
+        session, session_token, allow_account_app=True
+    )
+    fields, consented_at, required = await app_consent.granted_fields(
+        session, user.id, app
+    )
+    return AppConsentPublic(
+        key=app.key,
+        label=app.label,
+        fields=cast(list[ConsentFieldName], app_consent.shown_fields(app)),
+        version=app_consent.version(app),
+        consent_required=required,
+        consented_at=consented_at,
+        granted_fields=list(fields),
+    )

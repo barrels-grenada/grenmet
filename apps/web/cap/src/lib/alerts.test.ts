@@ -1,7 +1,7 @@
 import type { CapAlertPublicView } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
+import type { AlertView } from "@/lib/alerts";
 import {
-  type AlertView,
   formatClock,
   formatUpdated,
   freshness,

@@ -198,6 +198,10 @@ ALLOWED: dict[tuple[str, str], str] = {
         "POST",
         "/auth/account/apps/{app}/leave",
     ): "the account session secret travels in the body, not a header; a wrong one is 401",
+    (
+        "POST",
+        "/auth/account/apps/{app}/consent",
+    ): "the account session secret travels in the body, not a header; a wrong one is 401",
     ("GET", "/utils/health-check/"): "liveness probe",
     ("GET", "/utils/ready/"): "readiness probe",
     ("GET", "/wxwatch/ready"): "readiness probe",
@@ -285,10 +289,6 @@ ALLOWED: dict[tuple[str, str], str] = {
         "GET",
         "/events/people/{handle}",
     ): "member profile honouring its visibility setting (legacy path)",
-    (
-        "POST",
-        "/events/suggestions",
-    ): "anyone may suggest an event; reviewed before publishing",
 }
 
 

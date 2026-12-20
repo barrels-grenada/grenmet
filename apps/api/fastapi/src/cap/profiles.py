@@ -17,15 +17,15 @@ from src.cap.levels import (
     severity_for,
 )
 from src.cap.models import CapCertainty, CapHazardProfile, CapSeverity, CapUrgency
-from src.cap.profile_schemas import (
+from src.cap.schemas import CapAlertCreate, CapAlertPublic, CapInfoCreate, CapNameValue
+from src.exceptions import AuthorizationError, NotFoundError
+from src.hazard_library.schemas import (
     CapProfileDefinition,
     CapProfileDraftRequest,
     CapProfilePublic,
     CapProfileSave,
     CapProfileSubtype,
 )
-from src.cap.schemas import CapAlertCreate, CapAlertPublic, CapInfoCreate, CapNameValue
-from src.exceptions import AuthorizationError, NotFoundError
 from src.utils import risk_matrix as ibf
 from src.utils.datetime import utc_now
 
@@ -176,8 +176,7 @@ async def get_row(session: AsyncSession, profile_id: uuid.UUID) -> CapHazardProf
 async def approve(
     session: AsyncSession, current_user: User, profile_id: uuid.UUID
 ) -> CapProfilePublic:
-    require_permission(current_user=current_user, permission_key="cap.library.manage")
-    require_permission(current_user=current_user, permission_key="cap.alert.approve")
+    require_permission(current_user=current_user, permission_key="cap.library.approve")
     row = await get_row(session, profile_id)
     transitions.require_profile_move(row.state, "approve")
     if row.created_by == current_user.id:

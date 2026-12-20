@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NAVIGATION } from "../test/fixtures";
+import type { AdminNavGroup } from "./navigation";
 import {
-  type AdminNavGroup,
   filterNavigation,
   getActiveIds,
   getSearchEntries,

@@ -4,7 +4,8 @@ import { eventNational, eventSlug } from "@/data/events";
 import { metricEvidence } from "@/data/evidence";
 import { data } from "@/data/load";
 import { EVENTS } from "@/data/model";
-import { PAGE_LEARNING, type PageLearningTopic } from "@/data/page-learning";
+import type { PageLearningTopic } from "@/data/page-learning";
+import { PAGE_LEARNING } from "@/data/page-learning";
 
 export function PageLearning({ topic }: { topic: PageLearningTopic }) {
   const lesson = PAGE_LEARNING[topic];

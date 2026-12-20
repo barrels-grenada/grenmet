@@ -1,7 +1,12 @@
 import type { OpsPicture } from "@barrelsgd/api-client";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NowView, timeoutSignal } from "@/components/now-view";
+import {
+  IncidentList,
+  NowView,
+  ShiftTimeline,
+  timeoutSignal,
+} from "@/components/now-view";
 import { formatTime } from "@/lib/picture";
 
 function picture(overrides: Partial<OpsPicture> = {}): OpsPicture {
@@ -256,5 +261,62 @@ describe("NowView", () => {
       "/api/picture/gaa?wall=1",
       expect.anything()
     );
+  });
+});
+
+const incident = {
+  id: "inc-1",
+  title: "Baggage belt 2 stopped",
+  severity: "severe",
+  occurred_at: "2026-12-16T11:48:00Z",
+  valid_until: null,
+};
+const older = {
+  ...incident,
+  id: "inc-2",
+  title: "Bird activity",
+  severity: "minor",
+  occurred_at: "2026-12-16T08:15:00Z",
+};
+
+describe("desk sections", () => {
+  it("lists incidents newest first, linked, with the severity written out", () => {
+    render(<IncidentList items={[older, incident]} org="gaa" />);
+    const links = screen.getAllByRole("link");
+    expect(links[0]).toHaveTextContent("Baggage belt 2 stopped");
+    expect(links[0]).toHaveAttribute("href", "/gaa/incidents/inc-1");
+    expect(screen.getByText("severe")).toBeInTheDocument();
+    expect(screen.getByText("minor")).toBeInTheDocument();
+  });
+
+  it("draws the ops log as a timeline linking to each entry", () => {
+    const entry = { ...incident, id: "e/1", title: "Shift handover signed" };
+    render(<ShiftTimeline items={[entry]} org="gaa" />);
+    expect(screen.getByRole("list")).toHaveTextContent("Shift handover signed");
+    expect(screen.getByRole("link")).toHaveAttribute(
+      "href",
+      "/gaa/log/entries/e%2F1"
+    );
+  });
+
+  it("shows the counts, and no links on the wall", () => {
+    const initial = picture({
+      sections: [
+        { key: "aviationmet", enabled: true, items: [] },
+        { key: "incidents", enabled: true, items: [incident, older] },
+        { key: "opslog", enabled: true, items: [] },
+      ],
+    });
+    const { unmount } = render(<NowView initialPicture={initial} org="gaa" />);
+    expect(screen.getByText("2 open")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Baggage belt 2 stopped" })
+    ).toBeInTheDocument();
+    unmount();
+    render(<NowView initialPicture={initial} org="gaa" wall />);
+    expect(
+      screen.queryByRole("link", { name: "Baggage belt 2 stopped" })
+    ).toBeNull();
+    expect(screen.getByText("Baggage belt 2 stopped")).toBeInTheDocument();
   });
 });

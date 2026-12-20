@@ -1,7 +1,8 @@
 "use client";
 
 import { Card } from "@barrelsgd/ui/components/ui/card";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * The shared desk: editor | preview | archive/history. The archive card sits

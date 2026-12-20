@@ -1,10 +1,10 @@
+import type { LucideIcon } from "lucide-react";
 import {
   Briefcase,
   CalendarDays,
   Church,
   Cpu,
   HeartPulse,
-  type LucideIcon,
   Music,
   Palette,
   PartyPopper,

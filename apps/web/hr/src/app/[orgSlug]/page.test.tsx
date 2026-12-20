@@ -1,5 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  loadLeaveWaiting,
+  loadPayrollSection,
+  loadRosterCover,
+} from "@/lib/hr-dashboard";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import OrganisationHomePage from "./page";
 
@@ -14,6 +19,11 @@ vi.mock("@/lib/session", () => ({
 }));
 vi.mock("@/lib/hr-organisations", () => ({
   loadMyOrganisations: vi.fn(),
+}));
+vi.mock("@/lib/hr-dashboard", () => ({
+  loadLeaveWaiting: vi.fn(async () => ({ ok: false, reason: "not-granted" })),
+  loadPayrollSection: vi.fn(async () => ({ ok: false, reason: "not-granted" })),
+  loadRosterCover: vi.fn(async () => ({ ok: false, reason: "not-granted" })),
 }));
 
 const GAA = {
@@ -35,21 +45,16 @@ function params(orgSlug: string) {
 
 beforeEach(() => {
   vi.mocked(loadMyOrganisations).mockReset();
+  for (const loader of [
+    loadLeaveWaiting,
+    loadPayrollSection,
+    loadRosterCover,
+  ]) {
+    vi.mocked(loader).mockClear();
+  }
 });
 
 describe("organisation home (/<orgSlug>)", () => {
-  it("links to the staff list of the organisation it shows", async () => {
-    vi.mocked(loadMyOrganisations).mockResolvedValue({
-      ok: true,
-      organisations: [GAA, GMS],
-    });
-    render(await OrganisationHomePage(params("gaa")));
-
-    expect(
-      screen.getByRole("link", { name: "View the staff list" })
-    ).toHaveAttribute("href", "/gaa/staff");
-  });
-
   it("links to the roster of the organisation it shows", async () => {
     vi.mocked(loadMyOrganisations).mockResolvedValue({
       ok: true,
@@ -58,8 +63,55 @@ describe("organisation home (/<orgSlug>)", () => {
     render(await OrganisationHomePage(params("gaa")));
 
     expect(
-      screen.getByRole("link", { name: "View the roster" })
+      screen.getByRole("link", { name: "Open the roster" })
     ).toHaveAttribute("href", "/gaa/roster");
+  });
+
+  it("loads each section for the organisation's own id", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA, GMS],
+    });
+    await OrganisationHomePage(params("gaa"));
+
+    for (const loader of [
+      loadLeaveWaiting,
+      loadPayrollSection,
+      loadRosterCover,
+    ]) {
+      expect(loader).toHaveBeenCalledWith("tok-1", GAA.id);
+      expect(loader).not.toHaveBeenCalledWith("tok-1", GMS.id);
+    }
+  });
+
+  it("loads nothing for an organisation outside the person's list", async () => {
+    vi.mocked(loadLeaveWaiting).mockClear();
+    vi.mocked(loadPayrollSection).mockClear();
+    vi.mocked(loadRosterCover).mockClear();
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GMS],
+    });
+    await OrganisationHomePage(params("gaa"));
+
+    expect(loadLeaveWaiting).not.toHaveBeenCalled();
+    expect(loadPayrollSection).not.toHaveBeenCalled();
+    expect(loadRosterCover).not.toHaveBeenCalled();
+  });
+
+  it("leaves out every section the person has no access to", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    render(await OrganisationHomePage(params("gaa")));
+
+    expect(
+      screen.queryByRole("heading", { name: "Leave to approve" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Payroll period" })
+    ).not.toBeInTheDocument();
   });
 
   it("shows the organisation the person belongs to, with their access", async () => {
@@ -70,10 +122,10 @@ describe("organisation home (/<orgSlug>)", () => {
     render(await OrganisationHomePage(params("gaa")));
 
     expect(
-      screen.getByRole("heading", { level: 1, name: GAA.name })
+      screen.getByRole("heading", { level: 1, name: "Today" })
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Your access: Your department")
+      screen.getByText(`${GAA.name} · Your access: Your department`)
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "All organisations" })

@@ -45,7 +45,7 @@ from src.hr.models import Department, EmploymentRecord, Grade, Organisation
 from src.staff.models import EmploymentStatus, StaffCredential
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
-from src.wxproducts.dependencies import PRODUCT_ACTION_KEYS, SYSTEM_CREATE_KEY
+from src.wxproducts.dependencies import PRODUCT_ACTION_KEYS
 from tests.factories import (
     make_role_with_permission,
     make_user,
@@ -90,7 +90,9 @@ def grade_access(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_the_action_keys_are_registered_and_granted_to_gms_leads() -> None:
     assert set(ACTION_KEYS) <= set(ALL_PERMISSION_KEYS)
-    assert set(PRODUCT_ACTION_KEYS.values()) | {SYSTEM_CREATE_KEY} <= set(ACTION_KEYS)
+    assert set(PRODUCT_ACTION_KEYS.values()) | {"wxproducts.systems.create"} <= set(
+        ACTION_KEYS
+    )
     for key in ACTION_KEYS:
         assert key in DEFAULT_ROLES["gms-lead"][1]
         # A default-role key, never a late one: seeding must not hand it to a
@@ -174,29 +176,6 @@ async def test_the_key_does_not_replace_the_grade_policy(
 
 
 @pytest.mark.usefixtures("grade_access")
-async def test_starting_a_tropical_system_needs_its_key(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, weather_sessions
-) -> None:
-    assert weather_sessions is not None
-    body = {"name": "Invest 94L", "feature_type": "disturbance", "season": 2026}
-    others = await _headers(
-        db_async,
-        "wxproducts.systems.manage",
-        "wxproducts.products.draft",
-        "wxproducts.products.publish",
-    )
-    refused = await async_client.post(
-        f"{BASE}/tropical-systems", headers=others, json=body
-    )
-    assert refused.status_code == 403, refused.text
-    creator = await _headers(db_async, "wxproducts.systems.create")
-    created = await async_client.post(
-        f"{BASE}/tropical-systems", headers=creator, json=body
-    )
-    assert created.status_code == 201, created.text
-
-
-@pytest.mark.usefixtures("grade_access")
 async def test_saving_an_aviation_draft_needs_the_draft_key(
     async_client: httpx.AsyncClient, db_async: AsyncSession, weather_sessions
 ) -> None:
@@ -226,8 +205,6 @@ async def test_reading_and_previewing_stay_on_grade_access_alone(
         f"{BASE}/products", headers=nobody, params={"kind": "marine"}
     )
     assert listed.status_code == 200, listed.text
-    systems = await async_client.get(f"{BASE}/tropical-systems", headers=nobody)
-    assert systems.status_code == 200, systems.text
 
 
 REVISION = "wxproductactions20261217"

@@ -52,14 +52,13 @@ export default async function EditEventPage({
 
   return (
     <DashShell
-      active="events"
       currentOrganiser={managed.organiser.slug}
       event={shellEventOf(event)}
       eventName={event.title}
       organisers={managed.organisers}
       viewerName={viewer.name}
     >
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <Link
@@ -129,7 +128,7 @@ export default async function EditEventPage({
         ) : null}
         {whatsapp ? <WhatsAppDraftPanel {...whatsapp} /> : null}
         <ActivityPanel entries={activity} />
-      </main>
+      </div>
     </DashShell>
   );
 }

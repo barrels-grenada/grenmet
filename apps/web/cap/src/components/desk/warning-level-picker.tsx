@@ -4,10 +4,10 @@ import type { GmsColour } from "@barrelsgd/api-client";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { useId } from "react";
 import { useGmsCatalogue } from "@/components/desk/gms-catalogue";
+import type { GmsProduct } from "@/lib/desk/cap/cap-levels";
 import {
   COLOUR_SURFACE,
   colourLabel,
-  type GmsProduct,
   needsColour,
   severityForColour,
 } from "@/lib/desk/cap/cap-levels";

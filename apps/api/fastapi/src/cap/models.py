@@ -7,6 +7,13 @@ import sqlalchemy as sa
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+# Moved to ``src.hazard_library`` (#3002). Re-exported under the old names as
+# the same objects, never copies: a second ``CapSeverity`` class would rename
+# the OpenAPI components.
+from src.hazard_library.cap_codes import CapCategory as CapCategory
+from src.hazard_library.cap_codes import CapSeverity as CapSeverity
+from src.hazard_library.models import CapHazardProfile as CapHazardProfile
+from src.hazard_library.models import CapProfileState as CapProfileState
 from src.orm import Base
 from src.utils.datetime import utc_now
 
@@ -55,7 +62,7 @@ def column(
 
 
 def Relationship(*, back_populates: str) -> Any:
-    return relationship(back_populates=back_populates)
+    return relationship(back_populates=back_populates, lazy="raise")
 
 
 class CapLifecycleState(str, Enum):
@@ -65,13 +72,6 @@ class CapLifecycleState(str, Enum):
     PUBLISHED = "PUBLISHED"
     EXPIRED = "EXPIRED"
     CANCELLED = "CANCELLED"
-
-
-class CapProfileState(str, Enum):
-    """Stored in ``CapHazardProfile.state``. Moves: ``transitions.PROFILE_TRANSITIONS``."""
-
-    DRAFT = "DRAFT"
-    APPROVED = "APPROVED"
 
 
 class CapStatus(str, Enum):
@@ -96,21 +96,6 @@ class CapScope(str, Enum):
     PRIVATE = "Private"
 
 
-class CapCategory(str, Enum):
-    GEO = "Geo"
-    MET = "Met"
-    SAFETY = "Safety"
-    SECURITY = "Security"
-    RESCUE = "Rescue"
-    FIRE = "Fire"
-    HEALTH = "Health"
-    ENV = "Env"
-    TRANSPORT = "Transport"
-    INFRA = "Infra"
-    CBRNE = "CBRNE"
-    OTHER = "Other"
-
-
 class CapResponseType(str, Enum):
     SHELTER = "Shelter"
     EVACUATE = "Evacuate"
@@ -128,14 +113,6 @@ class CapUrgency(str, Enum):
     EXPECTED = "Expected"
     FUTURE = "Future"
     PAST = "Past"
-    UNKNOWN = "Unknown"
-
-
-class CapSeverity(str, Enum):
-    EXTREME = "Extreme"
-    SEVERE = "Severe"
-    MODERATE = "Moderate"
-    MINOR = "Minor"
     UNKNOWN = "Unknown"
 
 
@@ -201,6 +178,12 @@ class CapAlert(Base):
     schema_error: Mapped[str | None] = column(default=None, max_length=1000)
     # "feed" or "manual" for an imported alert; None for one authored here.
     import_source: Mapped[str | None] = column(default=None, max_length=16)
+    # Set at publish (ADR-0089): ``signed`` when the stored XML carries a verified
+    # XMLDSig signature; ``signing_failed`` when signing is configured but failed and
+    # an emergency publish or cancellation went out unsigned. Receivers read both
+    # from the public JSON view and the V2-signed webhook body, never from the XML.
+    signed: Mapped[bool] = column(default=False)
+    signing_failed: Mapped[bool] = column(default=False)
     created_by_user_id: Mapped[uuid.UUID] = column(foreign_key="user.id", index=True)
     updated_by_user_id: Mapped[uuid.UUID | None] = column(
         default=None, foreign_key="user.id"
@@ -557,23 +540,3 @@ class CapPostEventReview(Base):
         default=None, foreign_key="user.id"
     )
     created_at: Mapped[datetime] = column(default_factory=utc_now)
-
-
-class CapHazardProfile(Base):
-    __tablename__ = "hazard_profile"
-    __table_args__ = (
-        sa.UniqueConstraint("key", "version", name="uq_cap_profile_version"),
-        {"schema": "cap"},
-    )
-
-    id: Mapped[uuid.UUID] = column(default_factory=uuid.uuid4, primary_key=True)
-    key: Mapped[str] = column(max_length=100, index=True)
-    version: Mapped[int] = column()
-    definition: Mapped[dict[str, object]] = column(
-        sa_column=sa.Column(sa.JSON, nullable=False)
-    )
-    state: Mapped[str] = column(default=CapProfileState.DRAFT.value, max_length=20)
-    created_by: Mapped[uuid.UUID] = column()
-    created_at: Mapped[datetime] = column(default_factory=utc_now)
-    approved_by: Mapped[uuid.UUID | None] = column(default=None)
-    approved_at: Mapped[datetime | None] = column(default=None)

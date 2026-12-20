@@ -1,8 +1,8 @@
 import { getPayload, NotFound } from "payload";
 import { getEnv } from "../../../../env";
 import { readPreviewToken } from "../../../../lib/preview-link";
+import type { ArticleCollection } from "../../../../lib/public-feed";
 import {
-  type ArticleCollection,
   isArticleCollection,
   toArticle,
   toLivePost,

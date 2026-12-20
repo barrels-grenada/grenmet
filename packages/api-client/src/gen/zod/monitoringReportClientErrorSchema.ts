@@ -8,6 +8,8 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { clientErrorReportSchema } from "./clientErrorReportSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 
+export const monitoringReportClientErrorStatus202Schema = z.unknown();
+
 export const monitoringReportClientErrorStatus204Schema = z.unknown();
 
 /**
@@ -30,8 +32,10 @@ export const monitoringReportClientErrorStatus429Schema = z.union([
   errorMessageSchema,
 ]);
 
-export const monitoringReportClientErrorResponseSchema =
-  monitoringReportClientErrorStatus204Schema;
+export const monitoringReportClientErrorResponseSchema = z.union([
+  monitoringReportClientErrorStatus202Schema,
+  monitoringReportClientErrorStatus204Schema,
+]);
 
 export const monitoringReportClientErrorErrorSchema = z.union([
   monitoringReportClientErrorStatus413Schema,

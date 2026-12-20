@@ -8,7 +8,8 @@
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useActionState } from "react";
 import { openBillingPortalAction } from "@/app/studio/[orgSlug]/plan/actions";
-import { type ActionState, IDLE } from "@/lib/studio-action-state";
+import type { ActionState } from "@/lib/studio-action-state";
+import { IDLE } from "@/lib/studio-action-state";
 
 export interface ManageBillingButtonProps {
   orgSlug: string;

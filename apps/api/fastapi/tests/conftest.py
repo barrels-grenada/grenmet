@@ -44,10 +44,13 @@ from tests.database_target import (
 
 configure_database(os.environ)
 
+from src.feature_flags import service as feature_flag_service
 from tests.endpoint_ledger import register_if_requested as register_endpoint_ledger
+from tests.isolation import load_allowlist, offends
 from tests.network_guard import block_network, build_allowed_hosts
 from tests.quarantine import load_quarantine, quarantine_key
 from tests.sharding import load_durations, parse_shard, shard_of
+from tests.shuffle import env_seed, resolve_seed, shuffle_items
 
 
 def _bootstrap_test_database() -> None:
@@ -276,6 +279,8 @@ _APPEND_ONLY = (
     ("aviationmet.transmission", "transmission_append_only"),
     ("aviationmet.briefing", "briefing_retained"),
     ("aviationmet.sigmet_coordination", "sigmet_coordination_retained"),
+    ("audit_entry", "audit_entry_append_only"),
+    ("baseline_audit", "baseline_audit_read_only"),
 )
 _clear_sql: str | None = None
 
@@ -430,6 +435,14 @@ def test_database() -> Generator[None]:
 def disable_rate_limiting() -> Generator[None]:
     """Disable rate limiting during tests to prevent 429 errors from rapid login calls."""
     limiter.enabled = False
+    # One key prefix per test process: RedisStorage.reset() deletes every key under its
+    # prefix, so under pytest-xdist with one shared Redis a test that calls
+    # ``limiter.reset()`` wiped the counters of other workers mid-test (the eleventh
+    # upload answered 200). The in-memory fallback is per process already, and the
+    # sign-in lockout counters live in their own store, so neither is affected.
+    storage = getattr(limiter, "_storage", None)
+    if storage is not None and hasattr(storage, "key_prefix"):
+        storage.key_prefix = f"LIMITS_{os.getpid()}"
     yield
     limiter.enabled = True
 
@@ -461,6 +474,9 @@ async def db_async(test_database: None) -> AsyncGenerator[AsyncSession]:
     async with async_session_factory() as session:
         await _clear_database_async(session)
         await init_db_async(session)
+        # The flag definitions are cached in process for 30 s; a flag an earlier
+        # test switched on would otherwise outlive the rows it was read from (#2602).
+        feature_flag_service.clear_cache()
         yield session
         await session.rollback()
 
@@ -529,6 +545,7 @@ def _open_step_up_gate(
         get_step_up_superuser,
         require_console_step_up,
         require_holder_step_up,
+        require_portal_holder_step_up,
     )
 
     async def no_step_up(*_args: object, **_kwargs: object) -> None:
@@ -540,6 +557,7 @@ def _open_step_up_gate(
     monkeypatch.setattr(step_up, "require_step_up", no_step_up)
     # Inline gates on routes a delegated manager also uses (``/auth/users``).
     monkeypatch.setattr(step_up, "require_step_up_on_console", no_step_up)
+    monkeypatch.setattr(step_up, "require_step_up_on_portal", no_step_up)
     # ``mfa_step_up_gate`` keeps the MFA-session check and skips only the step-up stamp.
     app.dependency_overrides[get_step_up_superuser] = (
         get_current_mfa_superuser
@@ -564,14 +582,17 @@ def _open_step_up_gate(
                 )
 
         app.dependency_overrides[require_holder_step_up] = mfa_holder_gate
+        app.dependency_overrides[require_portal_holder_step_up] = mfa_holder_gate
     else:
         app.dependency_overrides[require_holder_step_up] = open_console_gate
+        app.dependency_overrides[require_portal_holder_step_up] = open_console_gate
     try:
         yield
     finally:
         app.dependency_overrides.pop(get_step_up_superuser, None)
         app.dependency_overrides.pop(require_console_step_up, None)
         app.dependency_overrides.pop(require_holder_step_up, None)
+        app.dependency_overrides.pop(require_portal_holder_step_up, None)
 
 
 @pytest.fixture
@@ -634,6 +655,31 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         metavar="INDEX/TOTAL",
         help="Run one of TOTAL balanced, file-aligned slices of the selected tests (1-based).",
     )
+    parser.addoption(
+        "--shuffle-seed",
+        default=None,
+        metavar="SEED|random",
+        help="Shuffle test order with this seed ('random' picks and prints one); "
+        "env TEST_SHUFFLE_SEED does the same. Off by default (#2602).",
+    )
+
+
+class _Shuffler:
+    """Shuffles the tests (#2602). Shard selection is by whole file, so it gives the
+    same result whether it runs before or after this hook."""
+
+    def __init__(self, seed: int) -> None:
+        self.seed = seed
+
+    def pytest_report_header(self) -> str:
+        return (
+            f"shuffled test order: seed={self.seed} "
+            f"(replay: TEST_SHUFFLE_SEED={self.seed})"
+        )
+
+    @pytest.hookimpl(trylast=True)
+    def pytest_collection_modifyitems(self, items: list[pytest.Item]) -> None:
+        shuffle_items(items, self.seed)
 
 
 class _ShardSelector:
@@ -666,6 +712,50 @@ def pytest_configure(config: pytest.Config) -> None:
     if shard:
         index, total = parse_shard(shard)
         config.pluginmanager.register(_ShardSelector(index, total), "shard-selector")
+    # An xdist worker re-reads the original command line ("random"), so it takes the
+    # number its controller pinned in the environment instead.
+    is_worker = hasattr(config, "workerinput")
+    seed = resolve_seed(
+        None if is_worker else config.getoption("--shuffle-seed"), env_seed()
+    )
+    if seed is not None:
+        # One seed for the controller and every xdist worker: workers read the option
+        # and the environment, so pin the resolved number in both (a worker that
+        # drew its own "random" seed would collect a different order and xdist stops).
+        config.option.shuffle_seed = str(seed)
+        os.environ["TEST_SHUFFLE_SEED"] = str(seed)
+        config.pluginmanager.register(_Shuffler(seed), "shuffler")
+
+
+_DB_RESET_ALLOWLIST = load_allowlist()
+
+
+@pytest.fixture(autouse=True)
+def _require_db_reset(request: pytest.FixtureRequest) -> None:
+    """Fail a test that uses ``async_client`` without ``db_async`` (#2602).
+
+    Without ``db_async`` the test sees rows an earlier test left behind. Add
+    ``db_async``, or ``@pytest.mark.no_db_reset`` when it reads no shared rows.
+    Known offenders sit in ``tests/db_reset_allowlist.txt``, which only shrinks.
+    Rules: ``tests/isolation.py``.
+    """
+    node = quarantine_key(request.node.nodeid)
+    bad = offends(
+        request.fixturenames,
+        has_marker=request.node.get_closest_marker("no_db_reset") is not None,
+    )
+    listed = node in _DB_RESET_ALLOWLIST
+    if bad and not listed:
+        pytest.fail(
+            f"{node} uses async_client without db_async: add db_async (or "
+            "@pytest.mark.no_db_reset if it reads no shared rows); see tests/isolation.py",
+            pytrace=False,
+        )
+    if listed and not bad:
+        pytest.fail(
+            f"{node} no longer needs its line in tests/db_reset_allowlist.txt: delete it",
+            pytrace=False,
+        )
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

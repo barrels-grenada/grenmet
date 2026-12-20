@@ -1,6 +1,7 @@
 "use client";
 
-import { type ReactNode, Suspense, use } from "react";
+import type { ReactNode } from "react";
+import { Suspense, use } from "react";
 import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
 
 /**

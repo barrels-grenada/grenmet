@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
+import { createContext, useContext } from "react";
 import type { SessionUserPublic } from "../types";
 
 const SessionUserContext = createContext<SessionUserPublic | null>(null);

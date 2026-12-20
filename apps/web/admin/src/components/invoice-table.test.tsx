@@ -1,7 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { InvoiceEditor } from "@/components/invoice-editor";
-import { type InvoiceRow, InvoiceTable } from "@/components/invoice-table";
+import type { InvoiceRow } from "@/components/invoice-table";
+import { InvoiceTable } from "@/components/invoice-table";
 
 const DESCRIPTION_LABEL = /^Description \d$/u;
 

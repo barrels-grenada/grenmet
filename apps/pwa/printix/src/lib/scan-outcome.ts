@@ -1,7 +1,5 @@
-import {
-  type TicketingScanResult,
-  ticketingScanOutcome,
-} from "@barrelsgd/api-client";
+import type { TicketingScanResult } from "@barrelsgd/api-client";
+import { ticketingScanOutcome } from "@barrelsgd/api-client";
 import type { PairingProblem, ScanAnswer } from "@/lib/scan-api";
 
 /**

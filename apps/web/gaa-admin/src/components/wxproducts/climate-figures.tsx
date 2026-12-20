@@ -1,9 +1,7 @@
 "use client";
 
-import {
-  eregisterPublicMonthSummary,
-  type PublicMonthSummary,
-} from "@barrelsgd/api-client";
+import type { PublicMonthSummary } from "@barrelsgd/api-client";
+import { eregisterPublicMonthSummary } from "@barrelsgd/api-client";
 import { useEffect, useState } from "react";
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/u;

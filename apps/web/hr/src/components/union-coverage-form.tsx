@@ -5,7 +5,8 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useActionState, useId } from "react";
 import { saveCoverageAction } from "@/app/[orgSlug]/setup/roster-rules/[departmentId]/union/actions";
 import { SELECT_CLASS, SetupMessage } from "@/components/setup-field";
-import { SETUP_FORM_IDLE, type SetupFormState } from "@/lib/setup-form-state";
+import type { SetupFormState } from "@/lib/setup-form-state";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
 /**
  * One person's union coverage and worker type: a plain form with a server

@@ -1,9 +1,8 @@
 import "server-only";
-
+import type { TermsAccept } from "@barrelsgd/api-client";
 import {
   authAcceptMyTermsResponseSchema,
   authGetMyTermsResponseSchema,
-  type TermsAccept,
 } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import type { Route } from "next";

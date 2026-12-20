@@ -1,12 +1,12 @@
 "use server";
 
-import { isAuthApiError, type ValidationErrorItem } from "@barrelsgd/auth";
+import type { ValidationErrorItem } from "@barrelsgd/auth";
+import { isAuthApiError } from "@barrelsgd/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { FlagFormState, FlagNoticeCode } from "@/lib/flag-form";
 import {
   collectValues,
-  type FlagFormState,
-  type FlagNoticeCode,
   parseFlagCreate,
   parseFlagId,
   parseFlagUpdate,
@@ -14,7 +14,8 @@ import {
 import { createFlag, deleteFlag, getFlag, updateFlag } from "@/lib/flags-api";
 import { reportError } from "@/lib/report-error";
 import { requireGate } from "@/lib/staff-gate";
-import { type STEP_UP_NOTICE, stepUpRequired } from "@/lib/step-up";
+import type { STEP_UP_NOTICE } from "@/lib/step-up";
+import { stepUpRequired } from "@/lib/step-up";
 
 // Validate, proxy to FastAPI (which owns the success-metric rule and the flag
 // cache) and either redirect with a fixed notice code or, for a rejected form,

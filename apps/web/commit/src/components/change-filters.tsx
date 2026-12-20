@@ -1,13 +1,14 @@
 "use client";
 
-import { type ChangeEvent, useEffect, useState } from "react";
+import type { ChangeEvent } from "react";
+import { useEffect, useState } from "react";
 import { ChangeList } from "@/components/change-list";
-import { APP_LABELS, type AppSlug } from "@/lib/apps";
+import type { AppSlug } from "@/lib/apps";
+import { APP_LABELS } from "@/lib/apps";
+import type { ChangeEntry, ChangeFilters } from "@/lib/changes";
 import {
   CHANGE_TYPE_LABELS,
   CHANGE_TYPES,
-  type ChangeEntry,
-  type ChangeFilters,
   clearFilters,
   filterEntries,
   GENERAL_APP,

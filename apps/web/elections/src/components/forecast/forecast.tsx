@@ -5,13 +5,11 @@ import { useMemo, useState } from "react";
 import { ChartViewport } from "@/components/chart-viewport";
 import { Flag } from "@/components/flag";
 import { leanLabel } from "@/data/model";
+import type { ModelInputs, ModelSettings, Rating } from "@/data/outlook";
 import {
   leader,
-  type ModelInputs,
-  type ModelSettings,
   percentile,
   RATING_COLUMNS,
-  type Rating,
   rate,
   seatChances,
   simulateThreeWay,

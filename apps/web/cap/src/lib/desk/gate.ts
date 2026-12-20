@@ -9,7 +9,8 @@ import {
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getAuthConfig } from "./auth-config";
-import { type DeskPermissions, deskPermissions } from "./permissions";
+import type { DeskPermissions } from "./permissions";
+import { deskPermissions } from "./permissions";
 
 /**
  * Who is at the warning desk, decided on the server for every request.

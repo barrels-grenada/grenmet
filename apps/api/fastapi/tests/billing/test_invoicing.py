@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.auth.models import RoleAssignmentScope
 from src.billing import calc, emails, invoices, reminders
 from src.billing.models import Invoice, InvoiceReminder, ReminderStage
 from src.billing.schemas import InvoiceDraftWrite, InvoiceLineInput
@@ -1085,7 +1086,7 @@ async def test_billing_manage_permission_grants_access(
 ) -> None:
     user = await make_user(db_async)
     role, _ = await make_role_with_permission(db_async, "billing.manage")
-    await assign_role(db_async, user=user, role=role)
+    await assign_role(db_async, user=user, role=role, scope=RoleAssignmentScope.ALL)
     headers = headers_for(user)
     assert (
         await async_client.get(f"{API}/invoices", headers=headers)

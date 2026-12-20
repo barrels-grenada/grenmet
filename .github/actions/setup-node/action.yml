@@ -10,18 +10,28 @@ inputs:
     default: "false"
   turbo-team:
     description: >-
-      Vercel team slug for the remote cache. Composite actions cannot read the
-      vars context, so the calling workflow passes vars.TURBO_TEAM.
+      Team name the remote cache scopes artifacts by (TURBO_TEAM). Composite actions
+      cannot read the vars context, so the calling workflow passes vars.TURBO_TEAM.
+    default: ""
+  turbo-api:
+    description: >-
+      Base URL of the Turborepo remote cache Worker (TURBO_API). The calling workflow
+      passes vars.TURBO_API; empty means the local cache only.
+    default: ""
+  turbo-token:
+    description: >-
+      Bearer token for the remote cache. The calling workflow passes the write token
+      (a secret of the turbo-cache environment) on a push and the read token
+      (vars.TURBO_CACHE_READ_TOKEN) otherwise; empty means the local cache only.
     default: ""
   turbo-cache:
     description: Restore and save Turborepo's local task cache (.turbo/cache)
     default: "true"
   turbo-remote-cache:
     description: >-
-      Log in to Vercel Remote Cache with a short-lived OIDC token (ADR-0053).
-      Only on trusted events (never pull_request); the calling job must grant
-      id-token: write. Never fails the job: without a token Turborepo uses the
-      local cache.
+      Use the Cloudflare R2 remote cache (ADR-0053, infra/workers/turbo-cache) when
+      turbo-api and turbo-token are set. Never fails the job: without them, or when
+      the cache is unreachable, Turborepo uses the local cache.
     default: "false"
 
 runs:
@@ -68,12 +78,21 @@ runs:
         key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
         restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
 
-    # Trusted events only (never a pull request or a merge group, which run queued
-    # code before it is on dev): a Vercel policy per branch (dev, staging) decides who
-    # may exchange a GitHub OIDC token for a cache-only access token, so a
-    # pull-request run cannot obtain one even if its workflow asks.
-    - if: inputs.turbo-remote-cache == 'true' && github.event_name != 'pull_request' && github.event_name != 'merge_group' && inputs.turbo-team != ''
-      continue-on-error: true
-      uses: vercel/setup-turborepo-remote-cache-action@49d7b1b46ba4c9251e1977986bfe18336feabc8f # v1.1.0
-      with:
-        team: ${{ inputs.turbo-team }}
+    # The caller picks the token: the write token on a push, the read token (GET and
+    # HEAD only, enforced by the Worker) on pull_request, merge_group and release, so
+    # queued or unreviewed code can read the cache but never holds the write token. With no
+    # token or URL nothing is exported and Turborepo uses the local cache; an
+    # unreachable cache only costs a miss.
+    - if: inputs.turbo-remote-cache == 'true' && inputs.turbo-api != '' && inputs.turbo-token != ''
+      shell: bash
+      env:
+        TURBO_API_INPUT: ${{ inputs.turbo-api }}
+        TURBO_TEAM_INPUT: ${{ inputs.turbo-team }}
+        TURBO_TOKEN_INPUT: ${{ inputs.turbo-token }}
+      run: |
+        echo "::add-mask::$TURBO_TOKEN_INPUT"
+        {
+          echo "TURBO_API=$TURBO_API_INPUT"
+          echo "TURBO_TEAM=${TURBO_TEAM_INPUT:-barrels}"
+          echo "TURBO_TOKEN=$TURBO_TOKEN_INPUT"
+        } >> "$GITHUB_ENV"

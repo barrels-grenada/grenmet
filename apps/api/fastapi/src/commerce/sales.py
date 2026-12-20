@@ -8,8 +8,8 @@ sale (negated lines), never an edit: ``sale`` and ``sale_line`` are append-only
 Every query filters on ``organisation_id`` in SQL. Functions flush and never
 commit; the router owns the transaction.
 
-TODO(#2515): write a stock ledger movement for each unit line (and its reversal
-on a void) once the stock ledger exists. Sales record no stock movement yet.
+Sales record no stock movement: writing a stock ledger movement for each unit
+line (and its reversal on a void) is not built (#2515 was the original note).
 """
 
 import hashlib

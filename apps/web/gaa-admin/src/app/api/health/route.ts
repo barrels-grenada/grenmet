@@ -1,3 +1,6 @@
 export function GET() {
-  return Response.json({ status: "ok", service: "web-admin" }, { status: 200 });
+  return Response.json(
+    { status: "ok", service: "web-gaa-admin" },
+    { status: 200 }
+  );
 }

@@ -1,10 +1,7 @@
 import type { TicketingEventSummary } from "@barrelsgd/api-client";
 import { useEffect, useRef, useState } from "react";
-import {
-  type Connection,
-  type PairingProblem,
-  readSummary,
-} from "@/lib/scan-api";
+import type { Connection, PairingProblem } from "@/lib/scan-api";
+import { readSummary } from "@/lib/scan-api";
 
 /** Summary reads are capped at 30 a minute per pairing; five seconds is 12. */
 export const COUNT_POLL_MS = 5000;

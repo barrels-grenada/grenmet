@@ -4,7 +4,8 @@
 // first attempt may have survived (a timeout, a 5xx) rotates the key.
 
 import { ResponseError } from "@barrelsgd/api-client";
-import { detailText, type StudioFailure } from "@/lib/studio-errors";
+import type { StudioFailure } from "@/lib/studio-errors";
+import { detailText } from "@/lib/studio-errors";
 
 const EMAIL_CODE = "email_verification_required";
 

@@ -2,10 +2,10 @@
 
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import type { PublicApp } from "../lib/analytics-policy";
 import {
   analyticsAllowedOnPath,
   configForOrigin,
-  type PublicApp,
   pageSection,
 } from "../lib/analytics-policy";
 import {

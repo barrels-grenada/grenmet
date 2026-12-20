@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ShellEvent } from "@/lib/dash-navigation";
 import { DashShell } from "./dash-shell";
@@ -8,11 +8,11 @@ const RE_ATTENDEES = /Attendees/u;
 const RE_DOOR_BOX_OFFICE = /Door & box office/u;
 const RE_FINANCE = /Finance/u;
 const RE_TICKETS_CAPACITY = /Tickets & capacity/u;
-const RE_LATER_STEP = /later step/u;
 const RE_SETTINGS = /^Settings$/u;
-const RE_HARBOUR_FETE = /Harbour Fete/u;
-const RE_FEEL_FREE_PROMOTIONS = /Feel Free Promotions/u;
+const RE_THEME = /theme/iu;
+const RE_LAYOUT = /layout/iu;
 const RE_NOTIFICATIONS = /notifications/iu;
+const RE_ACCOUNT_MENU = /Account menu for/u;
 
 const rememberEventChoice = vi.fn();
 const reportError = vi.fn();
@@ -52,7 +52,7 @@ function shell(
 ): ReturnType<typeof render> {
   return render(
     <DashShell
-      active="overview"
+      currentOrganiser="alpha"
       eventName="Feel Free Promotions"
       viewerName={VIEWER}
       {...props}
@@ -62,14 +62,36 @@ function shell(
   );
 }
 
-/** The desktop sidebar's workspace nav (the sheet is not rendered until opened). */
-function workspace() {
-  return screen.getByRole("navigation", { name: "Event workspace" });
+/** The sidebar (the shell's only other navigation is the phone tab bar). */
+function sidebar() {
+  const aside = document.querySelector<HTMLElement>('[data-slot="sidebar"]');
+  if (!aside) {
+    throw new Error("no sidebar");
+  }
+  return within(aside);
 }
 
 beforeEach(() => {
   resolvedAction();
   reportError.mockReset();
+});
+
+describe("DashShell frame", () => {
+  it("draws the shared admin shell: one skip link, one main with the page inside", () => {
+    shell();
+    expect(
+      screen.getAllByRole("link", { name: "Skip to content" })
+    ).toHaveLength(1);
+    expect(
+      within(screen.getByRole("main")).getByText("content")
+    ).toBeInTheDocument();
+  });
+
+  it("has no theme switcher or layout controls: the lane is light only", () => {
+    shell();
+    expect(screen.queryByRole("button", { name: RE_THEME })).toBeNull();
+    expect(screen.queryByRole("button", { name: RE_LAYOUT })).toBeNull();
+  });
 });
 
 describe("DashShell navigation", () => {
@@ -84,7 +106,7 @@ describe("DashShell navigation", () => {
 
   it("links event screens into the selected event", () => {
     shell({ event: ticketed });
-    const nav = within(workspace());
+    const nav = sidebar();
     expect(nav.getByRole("link", { name: RE_ORDERS })).toHaveAttribute(
       "href",
       "/dash/events/evt-1/orders"
@@ -106,88 +128,75 @@ describe("DashShell navigation", () => {
     ).toHaveAttribute("href", "/dash/events/evt-1#admission");
   });
 
-  it("sends a non-ticketed event's ticket-only items to its editor", () => {
+  it("offers a non-ticketed event only its editor's tickets item", () => {
     shell({ event: free });
-    const nav = within(workspace());
-    expect(nav.getByRole("link", { name: RE_ORDERS })).toHaveAttribute(
-      "href",
-      "/dash/events/evt-2"
-    );
-    // Orders, Attendees, Door and Finance each carry the hint.
-    expect(nav.getAllByText("Ticketed events only")).toHaveLength(4);
+    const nav = sidebar();
+    expect(
+      nav.getByRole("link", { name: RE_TICKETS_CAPACITY })
+    ).toBeInTheDocument();
+    expect(nav.queryByRole("link", { name: RE_ORDERS })).toBeNull();
+    expect(nav.queryByRole("link", { name: RE_DOOR_BOX_OFFICE })).toBeNull();
+    expect(nav.queryByRole("link", { name: RE_FINANCE })).toBeNull();
   });
 
-  it("links to the event list with a visible hint when no event is selected", () => {
+  it("leaves the event items out when no event is selected", () => {
     shell();
-    const nav = within(workspace());
-    const orders = nav.getByRole("link", { name: RE_ORDERS });
-    expect(orders).toHaveAttribute("href", "/dash/events");
-    expect(orders).toHaveTextContent("Pick an event");
-    expect(orders).not.toHaveAttribute("title");
+    const nav = sidebar();
+    expect(nav.queryByRole("link", { name: RE_ORDERS })).toBeNull();
+    expect(nav.getByRole("link", { name: "My events" })).toHaveAttribute(
+      "href",
+      "/dash/events"
+    );
+  });
+
+  it("offers only the overview before there is an organiser workspace", () => {
+    shell({ currentOrganiser: undefined });
+    const nav = sidebar();
+    expect(nav.getByRole("link", { name: "Overview" })).toBeInTheDocument();
+    expect(nav.queryByRole("link", { name: "Build event" })).toBeNull();
+    expect(nav.queryByRole("link", { name: "Team and roles" })).toBeNull();
   });
 
   it("links Settings to the organiser profile page", () => {
     shell({ event: ticketed });
-    const settings = within(workspace()).getByRole("link", {
-      name: RE_SETTINGS,
-    });
-    expect(settings).toHaveAttribute("href", "/dash/settings");
-    expect(settings).not.toHaveAttribute("aria-disabled");
-    expect(screen.queryByText(RE_LATER_STEP)).toBeNull();
-  });
-
-  it("marks the current section by its key", () => {
-    shell({ active: "orders", event: ticketed });
-    const orders = within(workspace()).getByRole("link", { name: RE_ORDERS });
-    expect(orders).toHaveAttribute("aria-current", "page");
-    expect(
-      within(workspace()).getByRole("link", { name: RE_ATTENDEES })
-    ).not.toHaveAttribute("aria-current");
-  });
-
-  it("shows the selected event title in the event selector", () => {
-    shell({ event: ticketed });
-    const selector = screen.getByRole("link", { name: RE_HARBOUR_FETE });
-    expect(selector).toHaveAttribute("href", "/dash/events");
-    expect(selector).toHaveTextContent("Selected event");
-  });
-
-  it("falls back to the organiser name in the selector with no event", () => {
-    shell();
-    const selector = screen.getByRole("link", {
-      name: RE_FEEL_FREE_PROMOTIONS,
-    });
-    expect(selector).toHaveAttribute("href", "/dash/events");
-    expect(selector).toHaveTextContent("Organiser");
-  });
-});
-
-describe("DashShell viewer and dead controls", () => {
-  it("shows the real signed-in viewer, not a hard-coded owner", () => {
-    shell();
-    expect(screen.getAllByText(VIEWER).length).toBeGreaterThan(0);
-    expect(screen.queryByText("Eugine G.")).toBeNull();
-    expect(screen.queryByText("Owner")).toBeNull();
-    expect(screen.getByText("AB")).toBeInTheDocument();
-  });
-
-  it("has no hard-coded count badge on Door & box office", () => {
-    shell({ event: ticketed });
-    const door = within(workspace()).getByRole("link", {
-      name: RE_DOOR_BOX_OFFICE,
-    });
-    expect(door.textContent).toBe("Door & box office");
-  });
-
-  it("makes Support a real mailto link", () => {
-    shell();
-    expect(screen.getByRole("link", { name: "Support" })).toHaveAttribute(
+    expect(sidebar().getByRole("link", { name: RE_SETTINGS })).toHaveAttribute(
       "href",
-      "mailto:support@barrels.gd"
+      "/dash/settings"
     );
   });
 
-  it("does not render the dead notifications bell", () => {
+  it("marks the current page from the address", () => {
+    shell({ event: ticketed });
+    // usePathname is mocked to /dash: Overview is current, Orders is not.
+    expect(sidebar().getByRole("link", { name: "Overview" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(
+      sidebar().getByRole("link", { name: RE_ORDERS })
+    ).not.toHaveAttribute("aria-current");
+  });
+
+  it("names the selected event in the top bar, or falls back to the organiser", () => {
+    shell({ event: ticketed });
+    expect(screen.getAllByText("Harbour Fete").length).toBeGreaterThan(0);
+  });
+});
+
+describe("DashShell viewer", () => {
+  it("shows the real signed-in viewer and the organiser they act for", () => {
+    shell();
+    expect(screen.getAllByText(VIEWER).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Feel Free Promotions").length).toBeGreaterThan(
+      0
+    );
+    expect(screen.queryByText("Eugine G.")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: RE_ACCOUNT_MENU })
+    ).toHaveAccessibleName(`Account menu for ${VIEWER}`);
+  });
+
+  it("does not render a notifications bell", () => {
     shell();
     expect(screen.queryByRole("button", { name: RE_NOTIFICATIONS })).toBeNull();
   });
@@ -197,6 +206,11 @@ describe("DashShell viewer and dead controls", () => {
     expect(screen.getByRole("combobox", { name: "Organiser" })).toHaveValue(
       "beta"
     );
+  });
+
+  it("hides the organiser switcher for a single organiser", () => {
+    shell({ organisers: organisers.slice(0, 1) });
+    expect(screen.queryByRole("combobox", { name: "Organiser" })).toBeNull();
   });
 });
 
@@ -209,46 +223,5 @@ describe("DashShell remembered event", () => {
   it("does not write a cookie when there is no event", () => {
     shell();
     expect(rememberEventChoice).not.toHaveBeenCalled();
-  });
-});
-
-describe("DashShell mobile menu", () => {
-  it("replaces the pill row with one menu button that opens the navigation", () => {
-    shell({ event: ticketed });
-    expect(
-      screen.queryByRole("navigation", { name: "Mobile event workspace" })
-    ).toBeNull();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Open organiser menu" })
-    );
-
-    const sheet = screen.getByRole("dialog");
-    const nav = within(sheet).getByRole("navigation", {
-      name: "Mobile event workspace",
-    });
-    expect(within(nav).getByRole("link", { name: RE_ORDERS })).toHaveAttribute(
-      "href",
-      "/dash/events/evt-1/orders"
-    );
-    expect(
-      within(sheet).getByRole("link", { name: "View public site" })
-    ).toHaveAttribute("href", "/");
-    expect(
-      within(sheet).getByRole("link", { name: "Support" })
-    ).toHaveAttribute("href", "mailto:support@barrels.gd");
-    expect(within(sheet).getByText(VIEWER)).toBeInTheDocument();
-  });
-
-  it("shows the organiser switcher inside the menu when there are several", () => {
-    shell({ currentOrganiser: "alpha", organisers });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Open organiser menu" })
-    );
-    expect(
-      within(screen.getByRole("dialog")).getByRole("combobox", {
-        name: "Organiser",
-      })
-    ).toHaveValue("alpha");
   });
 });

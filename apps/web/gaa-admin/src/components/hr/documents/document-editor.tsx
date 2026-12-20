@@ -1,15 +1,13 @@
 "use client";
 
-import {
-  type EmployeeDocumentPublic,
-  hrPatchDocument,
-  hrUploadDocument,
-} from "@barrelsgd/api-client";
+import type { EmployeeDocumentPublic } from "@barrelsgd/api-client";
+import { hrPatchDocument, hrUploadDocument } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
-import { type FormEvent, useId, useState } from "react";
+import type { FormEvent } from "react";
+import { useId, useState } from "react";
 import {
   documentCategories,
   documentCategory,

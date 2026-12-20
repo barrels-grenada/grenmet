@@ -42,7 +42,7 @@ describe("POST /api/newsletter/preferences", () => {
       unwrap: () =>
         Promise.resolve({
           lists: [
-            { list_key: "gms-newsletter", list_name: "GMS climate newsletter" },
+            { list_key: "gms-newsletter", list_name: "GMS Weather Brief" },
           ],
         }),
     });
@@ -56,9 +56,7 @@ describe("POST /api/newsletter/preferences", () => {
       })
     );
     expect(await response.json()).toEqual({
-      lists: [
-        { listKey: "gms-newsletter", listName: "GMS climate newsletter" },
-      ],
+      lists: [{ listKey: "gms-newsletter", listName: "GMS Weather Brief" }],
     });
   });
 

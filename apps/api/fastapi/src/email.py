@@ -1,8 +1,9 @@
 import logging
 import re
 import smtplib
+import time
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -10,11 +11,12 @@ from email.utils import formataddr
 from enum import Enum
 from functools import partial
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 import anyio
 import anyio.to_thread
 import httpx
+import requests
 import resend
 from anyio.lowlevel import RunVar
 from jinja2 import Template
@@ -27,6 +29,7 @@ from resend.exceptions import (
     ResendError,
     ValidationError,
 )
+from resend.http_client import HTTPClient
 
 from src import provider_health
 from src.config import settings
@@ -53,7 +56,65 @@ RESEND_IDEMPOTENCY_REUSED = "invalid_idempotent_request"
 # Prefixes callers use for idempotency keys (src/notifications); logged as key_kind.
 IDEMPOTENCY_KEY_KINDS = frozenset({"notification-delivery", "outbound-email", "outbox"})
 
-resend.default_http_client = resend.RequestsClient(timeout=RESEND_TIMEOUT_SECONDS)
+# The whole send, request to last byte of the answer (#2065). The timeout above is per
+# socket operation, so a server that answers a byte at a time never trips it; this cap
+# does. Expiry fails the send as ``HttpClientError``, which the outbox retries.
+RESEND_TOTAL_DEADLINE_SECONDS = 20.0
+_RESEND_CHUNK_BYTES = 8192
+
+
+class _DeadlineRequestsClient(HTTPClient):
+    """The SDK's requests client, with a total time limit on reading the answer.
+
+    The body is read in chunks and the deadline is checked between them, so a slow
+    drip ends the call (and frees the send thread) after at most the deadline plus one
+    per-operation timeout. No new dependency: ``requests`` is the SDK's own."""
+
+    def __init__(self, timeout: int, deadline_seconds: float) -> None:
+        self._timeout = timeout
+        self._deadline_seconds = deadline_seconds
+
+    def request(
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str],
+        json: dict[str, object] | list[object] | None = None,
+        files: dict[str, Any] | None = None,
+        data: dict[str, str] | None = None,
+    ) -> tuple[bytes, int, Mapping[str, str]]:
+        deadline = time.monotonic() + self._deadline_seconds
+        try:
+            response = requests.request(
+                method=method,
+                url=url,
+                headers=headers,
+                json=cast(Any, json) if data is None and files is None else None,
+                files=files,
+                data=data,
+                timeout=self._timeout,
+                stream=True,
+            )
+            try:
+                body = bytearray()
+                for chunk in response.iter_content(chunk_size=_RESEND_CHUNK_BYTES):
+                    body.extend(chunk)
+                    if time.monotonic() > deadline:
+                        raise TimeoutError("send deadline exceeded")
+            finally:
+                response.close()
+            if time.monotonic() > deadline:
+                raise TimeoutError("send deadline exceeded")
+            return bytes(body), response.status_code, response.headers
+        except (requests.RequestException, TimeoutError) as exc:
+            # Caught by the SDK's request.perform(), which raises a retryable
+            # ResendError of type "HttpClientError".
+            raise RuntimeError(f"Request failed: {type(exc).__name__}") from exc
+
+
+resend.default_http_client = _DeadlineRequestsClient(
+    timeout=RESEND_TIMEOUT_SECONDS, deadline_seconds=RESEND_TOTAL_DEADLINE_SECONDS
+)
 # Other React Email renders; the card path passes a shorter timeout (email_layout).
 RENDER_TIMEOUT_SECONDS = 10.0
 #: Connect, write and pool limits for the render call; the read limit is the caller's
@@ -62,6 +123,7 @@ RENDER_CONNECT_TIMEOUT_SECONDS = 5.0
 
 #: Suffix for business mail: "<Business> via Barrels".
 VIA_SUFFIX = " via Barrels"
+FROM_BARRELS_SUFFIX = " from Barrels"
 MAX_DISPLAY_NAME = 60
 MAX_REPLY_TO = 254
 # Characters a display name may not keep: angle brackets and quotes (header
@@ -292,6 +354,51 @@ def business_sender_name(business: str) -> str:
         logger.warning("Business name not used as sender: reserved term")
         return ""
     return f"{base}{VIA_SUFFIX}"
+
+
+def staff_sender_name(first_name: str | None) -> str | None:
+    """The display name "<First> from Barrels" for a personal letter from a Barrels
+    staff member (#2269). Only the first name is used: the text is cleaned like any
+    display name, cut at its first space, and the suffix survives the length cap.
+    A first name holding a reserved term ("Support", "Security", "GMS", "Barrels";
+    the same check, with look-alike folding, as :func:`business_sender_name`) or no
+    usable name gives None, so the default sender is used."""
+    first = _display_name(first_name, MAX_DISPLAY_NAME - len(FROM_BARRELS_SUFFIX))
+    first = first.split(" ", 1)[0]
+    if not first:
+        return None
+    if _is_reserved(first):
+        logger.warning("Staff name not used as sender: reserved term")
+        return None
+    return f"{first}{FROM_BARRELS_SUFFIX}"
+
+
+def staff_reply_to(value: str | None) -> str | None:
+    """``value`` when it is one plain address on the platform's own sending domain
+    (the domain of ``EMAILS_FROM_EMAIL``), else None. A staff Reply-To is
+    unverified text, so an external address is dropped, as ``verified_reply_to``
+    drops an unverified one."""
+    address = safe_reply_to(value)
+    own = str(email_settings.EMAILS_FROM_EMAIL or "").rpartition("@")[2].lower()
+    if address is None or not own:
+        return None
+    if address.rpartition("@")[2].lower() != own:
+        logger.warning("Staff Reply-To dropped: not on the platform's own domain")
+        return None
+    return address
+
+
+def staff_sender_identity(
+    first_name: str | None, reply_to: str | None
+) -> SenderIdentity:
+    """Sender identity for a staff letter: "<First> from Barrels" with the staff
+    member's own Reply-To (own domain only), so a reply reaches that person. An
+    unusable or reserved name, or an outside address, is dropped (the configured
+    sender / no Reply-To), never raised."""
+    return SenderIdentity(
+        from_name=staff_sender_name(first_name),
+        reply_to=staff_reply_to(reply_to),
+    )
 
 
 def safe_reply_to(value: str | None) -> str | None:

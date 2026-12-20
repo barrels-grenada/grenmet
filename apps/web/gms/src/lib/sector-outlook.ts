@@ -1,5 +1,6 @@
 import type { SectorOutlook } from "@barrelsgd/api-client";
-import { SECTORS, type SectorKey } from "@barrelsgd/gms/sectors";
+import type { SectorKey } from "@barrelsgd/gms/sectors";
+import { SECTORS } from "@barrelsgd/gms/sectors";
 import { clock12 } from "@/lib/clock";
 import { warningHref } from "@/lib/warning-detail";
 

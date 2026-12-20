@@ -23,12 +23,12 @@ import {
 } from "@/data/events";
 import { metricEvidence } from "@/data/evidence";
 import { data, geo, results } from "@/data/load";
+import type { ElectionEvent } from "@/data/model";
 import {
   CODES,
   constituencyHref,
   constituencyName,
   contestStats,
-  type ElectionEvent,
   EVENTS,
   getEvent,
 } from "@/data/model";

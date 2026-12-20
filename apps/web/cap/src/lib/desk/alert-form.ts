@@ -16,11 +16,11 @@ import type {
   CapUrgency,
   GmsColour,
 } from "@barrelsgd/api-client";
-import { parseSectors, type SectorKey } from "@barrelsgd/gms/sectors";
+import type { SectorKey } from "@barrelsgd/gms/sectors";
+import { parseSectors } from "@barrelsgd/gms/sectors";
+import type { GmsCatalogue, GmsProduct } from "./cap/cap-levels";
 import {
   AWARENESS_PARAMETER,
-  type GmsCatalogue,
-  type GmsProduct,
   levelParameters,
   needsColour,
   PRODUCT_PARAMETER,

@@ -11,13 +11,8 @@ import {
   DialogTitle,
 } from "@barrelsgd/ui/components/ui/dialog";
 import { Download, Eye, Maximize2, Printer } from "lucide-react";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import type { ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PAPER_HEIGHT, PAPER_SCALE, PAPER_WIDTH } from "./paper";
 import { PrintDocument } from "./print-document";
 import { usePaperScale } from "./use-paper-scale";

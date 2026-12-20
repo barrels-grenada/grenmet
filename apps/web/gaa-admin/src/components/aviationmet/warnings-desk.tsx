@@ -1,5 +1,6 @@
 "use client";
 
+import type { WarningPublic } from "@barrelsgd/api-client";
 import {
   aviationmetGetMyAccessQueryKey,
   aviationmetListWarningsQueryKey,
@@ -7,14 +8,12 @@ import {
   useAviationmetGetMyAccess,
   useAviationmetListWarnings,
   useOrganisationsListMine,
-  type WarningPublic,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useEffect, useState } from "react";
+import type { DeskAccess, DeskSection } from "@/lib/aviationmet/warnings";
 import {
   countdown,
-  type DeskAccess,
-  type DeskSection,
   deskAccess,
   errorStatus,
   formatDesk,

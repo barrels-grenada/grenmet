@@ -1,9 +1,9 @@
 import { useOutboxReplay } from "@barrelsgd/pwa-kit/components/me-tab";
+import type { PunchOutbox } from "@barrelsgd/pwa-kit/lib/punch-outbox";
 import {
   clearAllPunchOutboxes,
   createPunchOutbox,
   localStorageOutboxStore,
-  type PunchOutbox,
 } from "@barrelsgd/pwa-kit/lib/punch-outbox";
 import { useEffect, useMemo } from "react";
 import { punchSender } from "@/lib/me-source";

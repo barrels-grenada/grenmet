@@ -138,6 +138,7 @@ finish() {
       docker rm -f "$(<"$pending")" >/dev/null 2>&1
     done
     echo "::error::Core delivery failed in phase '$current_phase' (last completed: $completed_phase) for revision $GITHUB_SHA"
+    echo "If the db container was recreated, worker and nhc-worker were stopped first and may still be stopped because a later phase failed; check them and start them again."
     # The production pipeline reads this step output to tell a failed external
     # acceptance (smoke) from any other failure before it rolls back (issue #2338).
     printf 'failed_phase=%s\n' "${current_phase:-none}" >> "${GITHUB_OUTPUT:-/dev/null}"
@@ -502,6 +503,22 @@ if [[ -n "$pinned_subnet" && -n "$live_subnets" && " $live_subnets " != *" $pinn
 fi
 
 phase databases
+# Recreating the db container (a new image or configuration) kills any worker job
+# that is mid-write. Stop the workers first, with their own grace period so a running
+# job finishes (job_completion_wait 45 s, stop_grace_period 60 s), only when the db is
+# going to be recreated: an unchanged db keeps its container and the workers keep
+# running. The start phase below brings them back with the rest of the app services.
+# db keeps oom_score_adj -900 and its own stop_grace_period in the deployment file.
+db_container=$(docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" ps -q db 2>/dev/null) || db_container=""
+if [[ -n "$db_container" && "$db_container" != *$'\n'* ]]; then
+  db_wanted_hash=$(docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" config --hash db 2>/dev/null | awk '$1 == "db" {print $2}') || db_wanted_hash=""
+  db_running_hash=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.config-hash"}} {{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$db_container" 2>/dev/null) || db_running_hash=""
+  if [[ -z "$db_wanted_hash" || ( "$db_running_hash" != "$db_wanted_hash healthy" && "$db_running_hash" != "$db_wanted_hash running" ) ]]; then
+    echo "The db container will be recreated: stopping the workers first so no job is killed mid-write; the start phase restarts them."
+    docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" stop --timeout 60 worker nhc-worker ||
+      echo "::warning::Could not stop the workers before recreating db; a running job may be interrupted."
+  fi
+fi
 # shellcheck disable=SC2086
 docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" up -d --wait $data_services
 docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" exec -T db bash /docker-entrypoint-initdb.d/init-databases.sh

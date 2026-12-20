@@ -8,7 +8,8 @@ import { useRef, useState } from "react";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/buttons";
 import { PhotoPicker } from "@/components/photo-picker";
 import { MAX_PHOTOS_PER_RECORD } from "@/lib/photo-store";
-import { type Problem, problemMessage } from "@/lib/problems";
+import type { Problem } from "@/lib/problems";
+import { problemMessage } from "@/lib/problems";
 
 /** The seven kinds of problem, in the words a cleaner uses. */
 export const CATEGORIES: readonly {

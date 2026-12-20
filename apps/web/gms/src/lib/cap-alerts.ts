@@ -8,7 +8,8 @@ import {
   severityLevel as issuedLevel,
   WARNING_SEVERITY_RANK,
 } from "@barrelsgd/gms/warning-levels";
-import { WARNING_LEVEL_LABEL, type WarningLevel } from "@/lib/warning-level";
+import type { WarningLevel } from "@/lib/warning-level";
+import { WARNING_LEVEL_LABEL } from "@/lib/warning-level";
 
 // Pure helpers for the public warning feed, safe in Server and Client
 // Components. Fetching lives in cap.ts, which is server-only.

@@ -11,12 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrganiserApp } from "@/organiser/organiser-app";
 import { FRESH_SIGN_IN_KEY, SESSION_STORAGE_KEY } from "@/organiser/session";
 import { ANALYTICS, SCANS, SUMMARY } from "@/test/fixtures";
+import type { Routes } from "@/test/organiser-fetch";
 import {
   countCalls,
   json,
   loginBody,
   ORIGIN,
-  type Routes,
   routeFetch,
 } from "@/test/organiser-fetch";
 

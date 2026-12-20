@@ -15,11 +15,8 @@ import { Search } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
-import {
-  type AdminNavGroup,
-  type AdminSearchEntry,
-  getSearchEntries,
-} from "../lib/navigation";
+import type { AdminNavGroup, AdminSearchEntry } from "../lib/navigation";
+import { getSearchEntries } from "../lib/navigation";
 
 export interface AdminSearchProps {
   /**

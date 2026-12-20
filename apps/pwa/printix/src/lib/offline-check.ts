@@ -1,11 +1,10 @@
 import { ticketingScanOutcome } from "@barrelsgd/api-client";
 import type { ListMeta, StoredTicket } from "@/lib/offline-store";
 import { REFUSED_OUTCOME } from "@/lib/offline-sync";
+import type { Source, Verdict } from "@/lib/scan-outcome";
 import {
   ADMITTED_DISMISS_MS,
   formatTime,
-  type Source,
-  type Verdict,
   verdictFor,
 } from "@/lib/scan-outcome";
 

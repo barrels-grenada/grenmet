@@ -1,130 +1,49 @@
 # hr (`@barrelsgd/web-hr`) — agent context
 
-Port **3016**. Host `hr.barrels.gd`, planned and not deployed (S1 scaffold). Barrels
-HR is a separate multi-organisation app: the organisation is in the path
-(`hr.barrels.gd/<orgSlug>/...`). HR screens still live in `apps/web/gaa-admin`
-(`/hr`) until a later slice moves them here; the portal's HR dashboard links here when `HR_APP_URL` is set (#2273). Redirects of old portal paths wait until each screen is live in production. Backend and contract:
-`apps/api/fastapi/src/hr/AGENTS.md` and `docs/api/contracts.md` ("HR organisation
-ownership").
+Port **3016**. Host `hr.barrels.gd`, planned and not deployed (S1 scaffold). Barrels HR is a separate multi-organisation app: the organisation is in the path (`hr.barrels.gd/<orgSlug>/...`). HR screens still live in `apps/web/gaa-admin` (`/hr`) until a later slice moves them here; the portal's HR dashboard links here when `HR_APP_URL` is set (#2273). Redirects of old portal paths wait until each screen is live in production. Backend and contract: `apps/api/fastapi/src/hr/AGENTS.md` and `docs/api/contracts.md` ("HR organisation ownership").
 
-## Auth pattern
+This file holds the rules in short form. The route-by-route map (every page, its API calls and what stays in the portal) is in [`docs/web/hr-reference.md`](../../../docs/web/hr-reference.md): read the section for the area you change before editing it, and update it in the same PR.
 
-- Single sign-on (ADR-0017): `/auth/start` hands off to auth.barrels.gd,
-  `/auth/callback` redeems the one-use code with `HR_SSO_CLIENT_SECRET`,
-  `/auth/logout` ends this app's session only. Registry key `hr`, staff scope
-  (`apps/api/fastapi/src/auth/apps.py`). The callback answers 503 while the
-  secret is empty, so sign-in is off.
-- The session is a host-only `HR_SESSION_COOKIE_NAME` cookie (default
-  `hr_session`). `src/lib/session.ts` exchanges it for an app-scoped access token
-  on the server. FastAPI checks that token on every call.
-- `src/proxy.ts` is closed by default. Only `/signin`, `/auth/*` and
-  `/api/health` pass without a cookie. Every other page needs a session.
+## Invariants
 
-## Organisations
-
-- `src/lib/hr-organisations.ts` (server-only) reads
-  `GET /api/v1/hr/me/organisations` with `authApiFetch` and the generated Zod
-  schema. The list is decided by FastAPI from live employment and role
-  assignments; the app never builds it.
-- `/` is the organisation picker. Each organisation links to `/<slug>`. An empty
-  list is the "No HR access yet" state (`src/components/no-access.tsx`). It is not
-  an error and is not reported.
-- `/<orgSlug>` only shows an organisation from the person's own list. Any other
-  slug gets "No access to this organisation", with the same wording whether or
-  not the organisation exists.
-- A failed read says "could not load" and calls
-  `reportError(error, "hr-organisations")`.
-- `src/lib/organisation-access.ts` is the one slug check every organisation page
-  uses. Staff: `src/lib/hr-staff.ts` reads the organisation zone,
-  `GET /api/v1/hr/org/staff?organisation_id=` (list) and `GET /api/v1/hr/org/staff/{userId}?organisation_id=`
-  (one record with department, grade and supervisor names resolved), both needing
-  `hr.staff.read` organisation-wide (#3790). A 403 is "HR administrators only"; a
-  404 on the list is the same no-access wording as a foreign slug, and on the record it is
-  "No staff record found" (foreign and unknown ids answer alike); neither is reported. It never looks like an empty list.
-- Scope wording lives in `src/lib/organisation-scope.ts` (SELF, DEPARTMENT, ALL).
-
-## Rules
-
-- Types, fetch clients and Zod schemas come from `@barrelsgd/api-client`. Never
-  hand-write an HR response type.
-- Server Components by default. No React Query: the browser holds no API token, so a
-  change is a Server Action that checks the slug first (`[orgSlug]/staff/actions.ts`,
-  Add staff, `POST /hr/org/staff`, #3237). The form works with scripts off.
-- Unexpected errors throw to `error.tsx` and `global-error.tsx`. A caught failure
-  that shows a fallback calls `reportError` from `src/lib/report-error.ts`.
-- No personal data in Sentry: pages never pass names or emails to it.
-- Styling uses shadcn semantic tokens and `@barrelsgd/ui` primitives only, with
-  the navy primary button (`docs/design/gaa-admin.md`, `docs/design/account.md`).
+- Single sign-on (ADR-0017): `/auth/start` hands off to auth.barrels.gd, `/auth/callback` redeems the one-use code with `HR_SSO_CLIENT_SECRET`, `/auth/logout` ends this app's session only. Registry key `hr`, staff scope (`apps/api/fastapi/src/auth/apps.py`). The callback answers 503 while the secret is empty, so sign-in is off.
+- The session is a host-only `HR_SESSION_COOKIE_NAME` cookie (default `hr_session`). `src/lib/session.ts` exchanges it for an app-scoped access token on the server. FastAPI checks that token on every call.
+- `src/proxy.ts` is closed by default. Only `/signin`, `/auth/*` and `/api/health` pass without a cookie. Every other page needs a session.
+- `src/lib/hr-organisations.ts` (server-only) reads `GET /api/v1/hr/me/organisations`. The list is decided by FastAPI from live employment and role assignments; the app never builds it.
+- `/<orgSlug>` only shows an organisation from the person's own list. Any other slug gets "No access to this organisation", with the same wording whether or not the organisation exists. `src/lib/organisation-access.ts` is the one slug check every organisation page uses.
+- Staff: both reads need `hr.staff.read` organisation-wide (#3790). A 403 is "HR administrators only"; a 404 on the list is the same no-access wording as a foreign slug, and on the record it is "No staff record found" (foreign and unknown ids answer alike); neither is reported. It never looks like an empty list.
+- Types, fetch clients and Zod schemas come from `@barrelsgd/api-client`. Never hand-write an HR response type.
+- Server Components by default. No React Query: the browser holds no API token, so a change is a Server Action that checks the slug first (`[orgSlug]/staff/actions.ts`, Add staff, `POST /hr/org/staff`, #3237). The form works with scripts off.
+- Server Actions re-read the slug, then the department, period, grade, person or key from the person's own organisation lists; a foreign id is refused before any write.
+- A 403 `step_up_required` says to confirm two-step verification. Pay screens: a 403 `step_up_required` shows a code form (Server Action `payroll/step-up-action.ts` posts `/auth/sessions/me/step-up`, then returns to the screen; fixed `?step_up=` notices, works with scripts off, #3934; "Use your passkey" (#4185) starts `passkey-step-up-actions.ts` (request id in a `__Host-` cookie, then the auth site) and `components/passkey-step-up-return.tsx` on `/` redeems it once and returns to the screen), both unreported. Own payslips need a two-step-verified session (403 explains that and shows no amounts); each PDF link streams with the session token (private, no-store, nosniff; 404 for refusals, 429 passed through). No amounts are logged.
+- Own documents: each Download link asks `GET /hr/documents/{id}/download` with the session token and redirects to the short-lived storage link (404 for every refusal, never a standing link).
+- Payroll is read only here; prepare, approve, export and every rate/table change stay in the portal.
+- Approval policies (#3905): making a policy weaker (self-approval on, distinct approvers off) also needs `hr.approval_policy.weaken` and a fresh step-up, both the API's call: its sentence is shown for the missing key, a 403 `step_up_required` asks for the authenticator code, and a code typed in the form is checked first on the session (`confirmStepUp`) and never kept.
+- Public holidays and shift types are shared catalogues, not this organisation's: the slug is checked, then the API decides (`roster.view` to read, global `roster.manage` to write). The pages say so; a retired shift type keeps its past rosters.
+- Union membership is sensitive: shown only when the API allows the read, never logged, and `lib/hr-setup-union-coverage.ts` reports only the area and HTTP status to Sentry, never the caught error.
+- Terminal: only device IDs and punch times are shown, never fingerprints. No terminal credentials or pairing codes exist in the API.
+- Clock in or out posts with a server-made idempotency key so a double submit cannot toggle arrival into departure.
+- Unexpected errors throw to `error.tsx` and `global-error.tsx`. A caught failure that shows a fallback calls `reportError` from `src/lib/report-error.ts`. A failed read says "could not load" and calls `reportError(error, "hr-organisations")`.
+- No personal data in Sentry: pages never pass names or emails to it. Staff record edits: no personal data is logged or reported (`hr-staff-status-change`, `hr-staff-move`). Anything else unexpected is an alert reported by id only.
+- Every `[orgSlug]/…` page draws inside `AdminShell` from `@barrelsgd/admin-kit` (ADR-0068; `src/app/[orgSlug]/layout.tsx`, `src/components/hr-shell.tsx`), light only. The shell shows only for an organisation in the person's own list; any other slug or no session gets a plain `main`. Pages never render their own `<main>`. Links come from `src/lib/hr-navigation.tsx`, filtered by the person's permission keys; hiding a link is cosmetic, the page and API check again. Detail: `docs/web/hr-reference.md`.
+- Styling uses shadcn semantic tokens and `@barrelsgd/ui` primitives only, with the navy primary button (`docs/design/gaa-admin.md`, `docs/design/account.md`).
 - Env is read only through `src/env.ts`. No `process.env` in app code.
+- Top-level folders must stay in the reserved-names list (`docs/ports.md`, `apps/api/fastapi/src/utils/reserved_names.py`). `tests/test_reserved_names.py` checks this for `hr`. Organisation slugs are dynamic, so they never become folders here.
+- Theme: light only. The `[orgSlug]` layout pins `HR_DEFAULTS` (`src/lib/hr-theme-defaults.ts`) in the boot script and preferences provider; pages outside it have no theme provider.
 
-## Routes
+## Read before you change
 
-```text
-src/app/
-  page.tsx                 ← organisation picker (server read)
-  [orgSlug]/page.tsx       ← one organisation's home (server read, slug checked)
-  [orgSlug]/staff/page.tsx ← staff list for HR admins; Add staff form (grades read first; API decides access)
-  [orgSlug]/staff/[userId]/page.tsx ← one staff record (`GET /hr/org/staff/{userId}`) with edits (#3846): `staff/[userId]/actions.ts` re-reads the slug, then the record from that organisation (a foreign id is refused before any write). Status: `PATCH /hr/employment/{id}` (only `status`; the API checks `hr.employment.end`, the organisation-wide rule and refuses your own). Department and grade: `PUT /hr/setup/staff/{id}` sending only department, grade and supervisor, so service facts and mailbox are never overwritten (`lib/hr-staff-edit.ts`); a same-department grade change needs `hr.employment.grade`, a move `hr.employment.transfer` (the API decides); the picker names each department (`GET /hr/setup/departments`), never its id; the grade chosen decides the department, and a new department clears the supervisor. A 403 `step_up_required` says to confirm two-step verification. Forms show to every reader and the API refuses what the person lacks; no personal data is logged or reported (`hr-staff-status-change`, `hr-staff-move`)
-  [orgSlug]/me/page.tsx    ← own employment and leave balances (slug checked first)
-  [orgSlug]/me/leave/page.tsx ← own leave requests (`GET /hr/leave-requests/me`), links to the form
-  [orgSlug]/me/leave/new/page.tsx ← request leave: department from `/hr/me/employment`, Server Action posts `POST /hr/leave-requests` (days blank = `/hr/leave/working-days`); signs with the saved signature version (`/hr/signature/me`, consent box; saving one is still in the portal) and optional co-approvers from the own department (`/hr/departments/{id}/members`, `roster.view`)
-  [orgSlug]/me/timesheets/page.tsx ← own timesheets (`GET /hr/timesheets/me`, no organisation filter; read only)
-  [orgSlug]/me/documents/page.tsx ← own documents (`GET /hr/documents?organisation_id=`); each Download link goes to `[documentId]/download/route.ts`, which asks `GET /hr/documents/{id}/download` with the session token and redirects to the short-lived storage link (404 for every refusal, never a standing link)
-  [orgSlug]/me/payslips/page.tsx ← own payslips (`GET /hr/payroll/me/payslips`, no organisation filter; needs a two-step-verified session, 403 explains that and shows no amounts); each PDF link goes to `[payslipId]/pdf/route.ts`, which streams `GET /hr/payroll/payslips/{id}/pdf` with the session token (private, no-store, nosniff; 404 for refusals, 429 passed through)
-  [orgSlug]/roster/page.tsx ← read-only roster (#3844): departments from `GET /hr/departments?organisation_id=`, periods `GET /hr/rosters/periods`, shifts `GET /hr/rosters/assignments?scope=department` as a person-by-day grid (`components/roster-grid.tsx`); `?department=&period=` are plain links. FastAPI applies SELF/DEPARTMENT/ALL scope and hides drafts from non-managers; a 403 on departments (no `roster.view`) shows the person's own shifts (`scope=me`) instead. Under the grid (#3845), Server Actions in `roster/actions.ts` re-read the slug, department and period from the person's own lists, then call `lib/hr-roster-edit.ts`: bulk shifts (`POST /hr/rosters/assignments/bulk`, `roster.manage`), publish (`roster.period.publish`) and close (`roster.period.close`), each its own key; each control shows only when the period's status allows it (`allowed_actions`) and the periods read's `caller_actions` (the caller's `roster.manage`, `roster.period.publish`, `roster.period.close` in that department, #3869) include it; the edit form also needs the shift list (`GET /hr/rosters/shifts?include_inactive=true`). A 409 `ROSTER_RULE_WARNINGS` lists the specific warnings (`AuthApiError.body.violations`, names from the department's people), keeps the picked people, days and shift (returned in the action state as `values`), then asks for a written reason and the form is sent again. Viewers see colleagues' Leave and Absent marks (owner, 13 Dec 2026)
-  [orgSlug]/payroll/page.tsx ← pay periods, read only, no amounts (`GET /hr/payroll/periods`; API decides, 403/404 = no payroll access). Prepare, approve, export and every rate/table change stay in the portal; `components/payroll-config.tsx` holds the shared nav and refusal wording (#3792)
-  [orgSlug]/payroll/rates/page.tsx, tables/page.tsx, export-settings/page.tsx ← read only (#3792): basic pay and item rates (`GET /hr/payroll/basic-pay`, `/rates`, `/items`), tax, social insurance and deduction tables with enrolments (`/statutory-tables`, `/employee-deductions`, `/profiles` for names), bank columns and GL codes (`/export-settings`). One loader file `lib/hr-payroll-config.ts`; each read is separate, so one refusal leaves the other sections. FastAPI decides (amounts or rates permission; export for settings): 403/404 = no access, a 403 `step_up_required` shows a code form (`components/pay-step-up-form.tsx`, Server Action `payroll/step-up-action.ts` posts `/auth/sessions/me/step-up`, then returns to the screen; fixed `?step_up=` notices, works with scripts off, #3934; "Use your passkey" (#4185) starts `passkey-step-up-actions.ts` (request id in a `__Host-` cookie, then the auth site) and `components/passkey-step-up-return.tsx` on `/` redeems it once and returns to the screen), both unreported; anything else is an alert reported by id only (`hr-payroll-*`), never an empty list. No amounts are logged. Changes and confirming stay in the portal
-  [orgSlug]/forms/status/page.tsx ← daily status report (#3792 slice 4c): a plain GET form for day and shift (`?date=&shift=`, M/E/N, checked before any read), then the person's own department (`/hr/me/employment`) and the planned roster (`GET /hr/status-reports/staffing`, `lib/hr-daily-status.ts`) as a status pick per person, yes/no answers with their explanations and a saved-signature consent. `forms/status/actions.ts` re-reads the slug, employment and roster, takes statuses only for people the roster returned, and `POST /hr/status-reports` (`as_draft` false, no co-approvers). The API decides who may report and that everyone is confirmed (its message is shown); an unreadable roster is an alert reported by id only. Drafts, PDF preview and approval stay in the portal
-  [orgSlug]/training/page.tsx ← training records (#3793): people in the caller's training scope (`GET /hr/training-employees`, `?search=&page=`), one person's history (`?person=`, `GET /hr/training-records`, `?archived=1`) and an Add form (`POST /hr/training-records`, shown only when the person's `can_create`; `training/actions.ts`). The API decides scope; archiving stays in the portal. Terminal is still in the portal
-  [orgSlug]/terminal/page.tsx ← terminal punches (#3793): department from `GET /hr/departments?organisation_id=` (`?department=`, a foreign id falls back to the first), punches the import could not place (`GET /hr/attendance/terminal-punches`, `?outcome=&offset=`, 50 a page), Decide again (`POST .../terminal-punches/reprocess`) and terminal users: link a device ID to a department member (`POST /hr/attendance/terminal-users`) and remove one (`DELETE`). `terminal/actions.ts` re-reads the slug and the organisation's departments, and takes the person and link ids only from that department's own members and links. FastAPI checks `roster.manage` per department: 403/404 = no access, unreported; anything else is an alert reported by id only (`hr-terminal-*`). Only device IDs and punch times are shown, never fingerprints. Uploading an export stays in the portal: `authApiFetch` sends JSON only, there is no multipart call from this app. No terminal credentials or pairing codes exist in the API
-  [orgSlug]/me/parking/page.tsx ← own parking applications (`GET /hr/parking-permits`, no `department_id`, no organisation filter; `?page=`, 20 a page; read only #3793): status, vehicle insurance and decal expiry in words (`lib/parking-expiry.ts`, Grenada day). Applying, signing, issuing a decal and the department view stay in the portal
-  [orgSlug]/me/clock/page.tsx ← clock in or out (#3793): `?site=<code>` from the QR/NFC link or a typed code; `me/clock/actions.ts` re-checks the slug, then `POST /hr/attendance/clock` (`lib/hr-clock.ts`) with a server-made idempotency key so a double submit cannot toggle arrival into departure. The API decides shift, department and approval (punch is pending until a supervisor approves); fixed refusal wording for 400/403/404/409, anything else reported by id only. Works with scripts off
-  [orgSlug]/payroll/[periodId]/page.tsx ← one period, read only: status and quantities per pay item, no amounts, no actions (`GET /hr/payroll/periods/{id}`; a period of another organisation reads as not granted; 403/404 = no access)
-  [orgSlug]/me/deductions/page.tsx ← own deductions and whether confirmed (`GET /hr/payroll/me/deductions`, no amounts so no two-step needed; 403 = not available); confirming stays in the portal
-  [orgSlug]/forms/page.tsx, reports/page.tsx ← hubs linking to portal forms and to live registers (`src/lib/hr-screens.ts`)
-  [orgSlug]/forms/shift-exchange/page.tsx ← shift exchange (#3792): the signed-in person asks a colleague of their own department to swap duties (`POST /hr/shift-swaps`, submitted, not a draft; `forms/shift-exchange/actions.ts`). Department from `GET /hr/me/employment` and the requester from the session; the colleague must be on the department's own member list (`GET /hr/departments/{id}/members`), all re-read in the action, never taken from the form. Signs with the saved signature (consent box). The colleague becomes a required approver (the API); no extra co-approvers, drafts or PDF preview here. Roster, rest-day and shift-membership rules are the API's (400/403/404/409 shown as its reason, unreported; anything else reported by id only, `hr-shift-exchange`). Works with scripts off
-  [orgSlug]/forms/absentee/page.tsx ← absentee report (#3792 slice 4): the signed-in person files their own (`POST /hr/absentee-reports`, submitted, not a draft; `forms/absentee/actions.ts`). Department from `GET /hr/me/employment` and the person from the session, re-read in the action, never from the form; signs with the saved signature (consent box, `GET /hr/signature/me`). Notes-required reasons, department membership and filing rights are the API's (400/403/404/409 shown as its reason, unreported; anything else reported by id only, `hr-absentee-report`). Works with scripts off. Co-approvers, replacement person, drafts, PDF preview and the list of reports stay in the portal. Daily status forms are still a portal link (`/hr/status-reports` exists in the API); Leave application links to `me/leave/new`
-  [orgSlug]/setup/page.tsx ← HR setup (#3791): jobs in order (Structure, People, Calendar and rules, `lib/setup-sections.ts`) with live counts (departments `GET /hr/setup/departments`, grades, staff); a person without `hr.setup.manage` gets one sentence, a failed count is simply left out. All nine sections are native; no portal links
-  [orgSlug]/setup/departments/page.tsx ← departments list and a one-field Add department Server Action (`POST /hr/departments`, organisation from the checked slug); the department code is made from the name and prefixed with the organisation slug (so codes stay unique across organisations, #3893); rename stays in the portal
-  [orgSlug]/setup/grades/page.tsx, grades/[gradeId]/page.tsx ← grades by department with an add form and an edit page (#3791); `grades/actions.ts` re-reads the slug, then the organisation's departments (new grade) or grades (edit: department is the grade's own) and `PUT /hr/setup/grades/{id}` (random id for a new grade, `hr.setup.manage` by the API)
-  [orgSlug]/setup/holidays/page.tsx (`?year=`), holidays/[holidayId]/page.tsx ← public holidays: `GET/POST/PUT /hr/rosters/public-holidays`. The calendar is the country's, shared by every organisation, not this one's: the slug is checked, then the API decides (`roster.view` to read, global `roster.manage` to write). The page says so. A year outside four digits 2000 to 2100 (blank, `0`) never reaches the API (`lib/route-param.ts`)
-  [orgSlug]/setup/shifts/page.tsx, shifts/[code]/page.tsx ← shift types (`GET /hr/rosters/shifts?include_inactive=true`, `POST`, `PATCH /{code}`, global `roster.manage`); the catalogue is shared by every organisation, and the page says so; a retired type keeps its past rosters. Forms: `lib/setup-form-parse.ts`, write outcomes: `lib/hr-setup-write.ts`. Route params go through `decodeParam` (a malformed `%` is a 404)
-  [orgSlug]/setup/roster-rules/page.tsx, roster-rules/[departmentId]/page.tsx ← roster rules: organisation default (`GET/PUT /hr/rosters/organisations/{id}/rule-set`) and one department's own (`GET/PUT/DELETE /hr/rosters/departments/{id}/rule-set`, DELETE returns the department to the organisation's rules); `roster-rules/actions.ts` re-reads the slug, then the organisation's departments, so a foreign department id is refused; fields in `lib/roster-rule-fields.ts`; blank optional limits switch a rule off. `roster-rules/[departmentId]/union/page.tsx` (#3905): union coverage and worker type per person (`GET /hr/rosters/departments/{id}/rule-profiles`, `PUT /hr/rosters/employees/{id}/rule-profile`, `roster.rules.manage`); `union/actions.ts` re-reads the slug, then the organisation's departments, then that department's own people (a foreign department or person is refused); one form per person, fixed wording, works with scripts off. Union membership is sensitive: shown only when the API allows the read, never logged, and `lib/hr-setup-union-coverage.ts` reports only the area and HTTP status to Sentry, never the caught error. "Saved despite warnings" stays in the portal (Advanced)
-  [orgSlug]/setup/notifications/page.tsx, notifications/[eventKey]/page.tsx ← notification settings (`GET /notifications/settings?organisation_id=`, `PUT /notifications/settings/{event_key}`, `notifications.manage`); the action re-reads the slug and the organisation's events (a foreign key is refused) and accepts only the timing settings that event already has. `notifications/snoozes/page.tsx` (#3905): active snoozes (`GET /notifications/snoozes?organisation_id=`), a Snooze form (`POST`) and End snooze (`DELETE /{id}`), `notifications/snoozes/actions.ts` re-reads the slug and the organisation's own events or snoozes (a foreign key or id is refused); the end time is worked out on the server from a fixed list of lengths (`lib/snooze-durations.ts`); fixed error wording, works with scripts off
-  [orgSlug]/setup/policies/page.tsx ← approval policies (#3905): `GET /hr/setup/policies?organisation_id=`, named by department (`GET /hr/setup/departments`) and request kind (`lib/approval-policy-labels.ts`), never by raw key; `PUT /hr/setup/policies/{key}` with both flags (`hr.setup.manage`). Making a policy weaker (self-approval on, distinct approvers off) also needs `hr.approval_policy.weaken` and a fresh step-up, both the API's call: its sentence is shown for the missing key, a 403 `step_up_required` asks for the authenticator code, and a code typed in the form is checked first on the session (`confirmStepUp`) and never kept. `policies/actions.ts` re-reads the slug and the organisation's policies (a foreign key is refused). Works with scripts off
-  [orgSlug]/setup/baseline/page.tsx, baseline/[userId]/page.tsx ← staff baseline: service and probation dates, employee number, employment type (`PUT /hr/setup/staff/{user_id}`) and an audited leave balance (`POST /hr/setup/staff/{user_id}/balance`). The person is found in the organisation's own staff list; department, grade, supervisor and mailbox come from that record, never the form. The CSV balance import stays in the portal
-  [orgSlug]/advanced/page.tsx ← advanced settings (including the setup tools not built here), each linking to its portal screen (GAA_ADMIN_APP_URL; slice 8)
-  signin/page.tsx          ← server redirect to `/auth/start`; only `sign_in=expired` renders a page
-  auth/start|callback|logout
-  api/health/route.ts
-  runtime-env.js/route.ts  ← public settings for the browser
-  error.tsx, global-error.tsx, not-found.tsx
-```
-
-Top-level folders must stay in the reserved-names list (`docs/ports.md`,
-`apps/api/fastapi/src/utils/reserved_names.py`). `tests/test_reserved_names.py`
-checks this for `hr`. Organisation slugs are dynamic, so they never become
-folders here.
-
-## Not built yet
-
-- Add staff has no role choice: the role list route is superuser-only. It needs an org-zone roles read with its own key.
-- The HR screens (roster, approvals, timesheet entry, document upload, setup) move here
-  from gaa-admin in later slices.
-- Deployment: no Dockerfile, release-scope entry, Compose service, Traefik route
-  or Cloudflare origin rule. These are owner-merge deploy changes.
-- Root `dev:web:hr` script (root `package.json` is owner-merge). Use
-  `pnpm --filter @barrelsgd/web-hr dev`.
-
-## Commands
-
-```bash
-pnpm --filter @barrelsgd/web-hr test        # vitest, jsdom, MSW
-pnpm --filter @barrelsgd/web-hr type-check
-node scripts/ci/check-ports.mjs             # 3016 must agree in every file
-```
-
-Dev server: `pnpm --filter @barrelsgd/web-hr dev` (host only).
+| Area | Reference section |
+| --- | --- |
+| Sign-in, session, proxy | Auth pattern |
+| Organisation picker, slug check, staff list and record | Organisations; Routes (`staff`) |
+| Own leave, timesheets, documents, payslips, parking, clock, deductions | Routes (`me/*`) |
+| Roster and roster rules | Routes (`roster`, `setup/roster-rules`) |
+| Payroll screens, step-up | Routes (`payroll`) |
+| Forms (status, shift exchange, absentee) | Routes (`forms/*`) |
+| Training, terminal | Routes (`training`, `terminal`) |
+| Setup (departments, grades, holidays, shifts, notifications, policies, baseline) | Routes (`setup/*`) |
+| Not built yet, commands | Not built yet; Commands |
 
 <!-- BEGIN:nextjs-agent-rules -->
 

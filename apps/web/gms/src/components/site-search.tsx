@@ -2,7 +2,8 @@
 
 import { SearchIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type ComponentType, useEffect, useRef, useState } from "react";
+import type { ComponentType } from "react";
+import { useEffect, useRef, useState } from "react";
 import { reportError } from "@/lib/report-error";
 import { cn } from "@/lib/utils";
 

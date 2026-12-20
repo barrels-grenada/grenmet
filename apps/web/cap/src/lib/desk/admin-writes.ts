@@ -1,12 +1,13 @@
 import "server-only";
-
+import type {
+  CapFeedImportCreate,
+  CapFeedImportUpdate,
+  CapPredefinedAreaCreate,
+  CapSettingsUpdate,
+  CapWebhookCreate,
+  CapWebhookUpdate,
+} from "@barrelsgd/api-client";
 import {
-  type CapFeedImportCreate,
-  type CapFeedImportUpdate,
-  type CapPredefinedAreaCreate,
-  type CapSettingsUpdate,
-  type CapWebhookCreate,
-  type CapWebhookUpdate,
   capAlertPublicSchema,
   capDeliveryChannelPublicSchema,
   capFeedImportPublicSchema,

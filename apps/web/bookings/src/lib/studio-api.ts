@@ -5,51 +5,63 @@
 // Reads, plus the booking actions (confirm, decline, cancel, no-show, complete).
 
 import "server-only";
-
+import type {
+  AppSubscriptionCheckoutPublic,
+  AppSubscriptionListPublic,
+  BillingPortalSessionPublic,
+  BookingAgenda,
+  BookingAgendaItem,
+  BookingCalendarFeedLink,
+  BookingCalendarFeedStatus,
+  BookingClosureCreate,
+  BookingClosureCreated,
+  BookingClosurePublic,
+  BookingCustomerList,
+  BookingCustomerNoteHistory,
+  BookingCustomerNotes,
+  BookingDepositReceivedMethod,
+  BookingExceptionCreate,
+  BookingExceptionPublic,
+  BookingGalleryPhotoPublic,
+  BookingMyOrganisation,
+  BookingProfilePublic,
+  BookingProfileUpdate,
+  BookingProviderCreate,
+  BookingProviderOffer,
+  BookingProviderOfferUpdate,
+  BookingProviderPublic,
+  BookingProviderUpdate,
+  BookingServiceCreate,
+  BookingServicePublic,
+  BookingServiceUpdate,
+  BookingSettings,
+  BookingSignupCreate,
+  BookingSignupReceipt,
+  BookingStarterTemplate,
+  BookingStatus,
+  BookingStudioCreate,
+  BookingStudioDetail,
+  BookingsPricing,
+  BookingWaitlistEntry,
+  BookingWaitlistSettings,
+  BookingWorkingPeriodIn,
+  BookingWorkingPeriodPublic,
+  ExternalCalendarFeedCreate,
+  ExternalCalendarFeedPublic,
+  ExternalCalendarFeedUpdate,
+  ManualMethod,
+  MerchantAccountListPublic,
+  MerchantAccountPublic,
+  MerchantAccountUpsert,
+  PaymentCheckoutPublic,
+  PaymentRefundPublic,
+  StoredFile,
+  UploadTicket,
+} from "@barrelsgd/api-client";
 import {
-  type AppSubscriptionCheckoutPublic,
-  type AppSubscriptionListPublic,
   authConfirmIdentityMe,
   authGetAccountSecurity,
   authSendConfirmIdentityCode,
-  type BillingPortalSessionPublic,
-  type BookingAgenda,
-  type BookingAgendaItem,
-  type BookingCalendarFeedLink,
-  type BookingCalendarFeedStatus,
-  type BookingClosureCreate,
-  type BookingClosureCreated,
-  type BookingClosurePublic,
-  type BookingCustomerList,
-  type BookingCustomerNoteHistory,
-  type BookingCustomerNotes,
-  type BookingDepositReceivedMethod,
-  type BookingExceptionCreate,
-  type BookingExceptionPublic,
-  type BookingGalleryPhotoPublic,
-  type BookingMyOrganisation,
-  type BookingProfilePublic,
-  type BookingProfileUpdate,
-  type BookingProviderCreate,
-  type BookingProviderOffer,
-  type BookingProviderOfferUpdate,
-  type BookingProviderPublic,
-  type BookingProviderUpdate,
-  type BookingServiceCreate,
-  type BookingServicePublic,
-  type BookingServiceUpdate,
-  type BookingSettings,
-  type BookingSignupCreate,
-  type BookingSignupReceipt,
-  type BookingStarterTemplate,
-  type BookingStatus,
-  type BookingStudioCreate,
-  type BookingStudioDetail,
-  type BookingsPricing,
-  type BookingWaitlistEntry,
-  type BookingWaitlistSettings,
-  type BookingWorkingPeriodIn,
-  type BookingWorkingPeriodPublic,
   billingCreateAppSubscriptionCheckout,
   billingCreateOrgPortalSession,
   billingGetBookingsPricing,
@@ -109,29 +121,21 @@ import {
   bookingsUpdateService,
   bookingsUpsertProfile,
   createClient,
-  type ExternalCalendarFeedCreate,
-  type ExternalCalendarFeedPublic,
-  type ExternalCalendarFeedUpdate,
-  type ManualMethod,
-  type MerchantAccountListPublic,
-  type MerchantAccountPublic,
-  type MerchantAccountUpsert,
-  type PaymentCheckoutPublic,
-  type PaymentRefundPublic,
   paymentsListMerchantAccounts,
   paymentsRecordWipayRefund,
   paymentsSaveMerchantAccount,
   paymentsStartWipayTestCheckout,
   ResponseError,
-  type StoredFile,
   storageCompleteUpload,
   storageCreateUpload,
-  type UploadTicket,
 } from "@barrelsgd/api-client";
+import { headers } from "next/headers";
 import { cache } from "react";
+import { env } from "@/env";
 import { getAuthConfig } from "@/lib/auth-config";
 import { redactRequest, redactRequestAndQuery } from "@/lib/redact-request";
 import { DEFAULT_TIMEZONE, isUuid } from "@/lib/studio-view";
+import { visitorHeaders } from "@/lib/visitor-headers";
 import { WAITLIST_MAX_PAGES, WAITLIST_PAGE_SIZE } from "./waitlist-paging";
 
 /** Used only when the business has no profile yet; matches the Settings page. */
@@ -187,13 +191,20 @@ export function listBusinessTemplates(
  * The person signs their own business up (ADR-0066). The key makes a retry
  * safe: the same key and body replay the first answer.
  */
-export function createMyBusiness(
+export async function createMyBusiness(
   accessToken: string,
   idempotencyKey: string,
   body: BookingSignupCreate
 ): Promise<BookingSignupReceipt> {
+  // The visitor's own address, so the API's 3-an-hour limit counts the person and
+  // not this server (#2050), as `business-signup.ts` does for the status read.
+  const extraHeaders = visitorHeaders(
+    await headers(),
+    env.TRUSTED_WEB_SECRET,
+    env.VISITOR_IP_PROXY_HOPS
+  );
   return bookingsCreateMyOrganisation({
-    client: studioClient(accessToken),
+    client: studioClient(accessToken, undefined, extraHeaders),
     headers: { "Idempotency-Key": idempotencyKey },
     body,
   })

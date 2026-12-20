@@ -2,8 +2,8 @@
 // the visitor, not on this server. Shared logic: @barrelsgd/api-client/visitor.
 // Server only: never import in client code.
 
+import type { HeaderReader } from "@barrelsgd/api-client/visitor";
 import {
-  type HeaderReader,
   visitorAddress as sharedVisitorAddress,
   visitorHeaders as sharedVisitorHeaders,
 } from "@barrelsgd/api-client/visitor";

@@ -1,7 +1,9 @@
 // Load-bearing facts in agent instructions must stay true. Agents follow these
 // files closely, so a stale name sends them after a skill, script or file that
 // no longer exists. Caught so far: a removed skill still named as a fallback,
-// and an app AGENTS.md saying it had no e2e tests after they were added.
+// an app AGENTS.md saying it had no e2e tests after they were added, an app
+// AGENTS.md naming a `pnpm dev:web:<app>` script that was never added, and two
+// apps missing from the app tables people and agents read first.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -33,6 +35,7 @@ const ROOT_PATH =
 const URL_FRAGMENT = /#.*$/u;
 const TRAILING_PUNCTUATION = /[.,;:]$/u;
 const NO_E2E_CLAIM = /no e2e|e2e exists only/iu;
+const DEV_SCRIPT = /`pnpm (dev:(?:web|pwa):[a-z][a-z0-9-]*)/gu;
 const PNPM_BUILTINS = new Set([
   "add",
   "dlx",
@@ -129,4 +132,75 @@ test("app AGENTS.md files agree with their Playwright setup", () => {
       problems.push(`${agents} does not mention its e2e/ smoke tests`);
   }
   assert.deepEqual(problems, []);
+});
+
+test("every `pnpm dev:web:<app>` an instruction file or the README names exists", () => {
+  const scripts = new Set(
+    Object.keys(JSON.parse(read("package.json")).scripts ?? {})
+  );
+  const missing = [];
+  for (const file of trackedFiles("*AGENTS.md", "README.md")) {
+    for (const match of read(file).matchAll(DEV_SCRIPT)) {
+      if (!scripts.has(match[1])) missing.push(`${file}: pnpm ${match[1]}`);
+    }
+  }
+  assert.deepEqual(
+    missing,
+    [],
+    "these files name a dev script the root package.json does not have; name the `pnpm --filter <package> dev` form instead"
+  );
+});
+
+// The static hub has no dev server, so the development guide names it in prose.
+const NO_DEV_ROW = new Set(["barrels"]);
+
+/** Tracked app directories, so a stray local folder never fails the test. */
+function trackedApps(path) {
+  const names = trackedFiles(`${path}/*/package.json`, `${path}/*/AGENTS.md`).map(
+    (file) => file.slice(path.length + 1).split("/")[0]
+  );
+  return [...new Set(names)].sort();
+}
+
+/** The names listed directly under `parent/` in the README layout tree. */
+function treeChildren(readme, parent) {
+  const lines = readme.split("\n");
+  const at = lines.findIndex((line) => line.includes(`── ${parent}/`));
+  if (at === -1) return new Set();
+  const depth = lines[at].indexOf("──");
+  const names = new Set();
+  for (const line of lines.slice(at + 1)) {
+    const position = line.indexOf("──");
+    if (position === -1 || position <= depth) break;
+    const name = line.slice(position + 3).match(/^([\w-]+)\//u)?.[1];
+    if (name !== undefined && position === depth + 4) names.add(name);
+  }
+  return names;
+}
+
+test("the app tables list every app under apps/web and apps/pwa", () => {
+  const readme = read("README.md");
+  const overview = read("docs/technical-overview.md");
+  const development = read("docs/web/development.md");
+  const row = (text, cell) =>
+    text.split("\n").some((line) => line.startsWith(`| ${cell} |`));
+  const webApps = trackedApps("apps/web");
+  const pwaApps = trackedApps("apps/pwa");
+  assert.ok(webApps.length > 10 && pwaApps.length > 2, "app discovery broke");
+  const missing = [];
+  const webTree = treeChildren(readme, "web");
+  const pwaTree = treeChildren(readme, "pwa");
+  for (const app of webApps) {
+    if (!webTree.has(app))
+      missing.push(`README.md layout tree: apps/web/${app}`);
+    if (!row(overview, `\`${app}\``))
+      missing.push(`docs/technical-overview.md app table: ${app}`);
+    if (!(NO_DEV_ROW.has(app) || row(development, app)))
+      missing.push(`docs/web/development.md app table: ${app}`);
+  }
+  for (const app of pwaApps) {
+    if (!pwaTree.has(app))
+      missing.push(`README.md layout tree: apps/pwa/${app}`);
+  }
+  assert.deepEqual(missing, [], "an app is missing from an app table");
 });

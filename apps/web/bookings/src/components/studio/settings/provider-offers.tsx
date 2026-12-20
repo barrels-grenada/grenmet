@@ -24,12 +24,14 @@ import {
   saveProviderOfferAction,
 } from "@/app/studio/[orgSlug]/settings/actions";
 import { keepValuesOnSubmit } from "@/lib/keep-values";
+import type {
+  OfferFieldErrors,
+  OfferRow,
+  OfferState,
+} from "@/lib/provider-offers";
 import {
   OFFER_LENGTH_MAX,
   OFFER_LENGTH_MIN,
-  type OfferFieldErrors,
-  type OfferRow,
-  type OfferState,
   ownPriceText,
 } from "@/lib/provider-offers";
 import { moneyInput } from "@/lib/settings-view";

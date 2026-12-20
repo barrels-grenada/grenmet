@@ -1,4 +1,5 @@
-import { type PayPeriodStatus, payPeriodStatus } from "@barrelsgd/api-client";
+import type { PayPeriodStatus } from "@barrelsgd/api-client";
+import { payPeriodStatus } from "@barrelsgd/api-client";
 
 /**
  * Periods whose lines are final: no more edits, and payslips are only offered

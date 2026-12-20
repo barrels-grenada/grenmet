@@ -1,10 +1,7 @@
 import type { AccountProfilePublic } from "@barrelsgd/api-client";
 import type { Route } from "next";
-import {
-  isChecklistComplete,
-  profileChecklist,
-  type UsernameState,
-} from "@/lib/profile-checklist";
+import type { UsernameState } from "@/lib/profile-checklist";
+import { isChecklistComplete, profileChecklist } from "@/lib/profile-checklist";
 
 /** The steps of the first-sign-in profile flow (#3427), in order. */
 export const ONBOARDING_STEPS = [

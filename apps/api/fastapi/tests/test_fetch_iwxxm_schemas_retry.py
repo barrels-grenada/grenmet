@@ -250,7 +250,7 @@ def test_concurrency_is_limited_to_eight_parallel_requests() -> None:
             in_flight += 1
             peak = max(peak, in_flight)
         try:
-            time.sleep(0.005)
+            time.sleep(0.005)  # sleep-ok: stub request latency to overlap workers
             relative = str(request.url).removeprefix(RAW_BASE)
             return httpx.Response(200, content=contents[relative])
         finally:

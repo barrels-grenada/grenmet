@@ -123,7 +123,9 @@ _feature_flags_audit.register()
 import_models()
 run_registrations()
 
-engine = create_engine(str(settings.SQLALCHEMY_DATABASE_URI))
+# hide_parameters: a database error must not carry bound values (emails, names) into
+# exception text, worker logs or Sentry.
+engine = create_engine(str(settings.SQLALCHEMY_DATABASE_URI), hide_parameters=True)
 db_timeouts.install_psycopg_settings(engine)
 
 # Async engine and session for request path (Phase 2)
@@ -132,6 +134,7 @@ _async_url = str(settings.SQLALCHEMY_DATABASE_URI).replace(
 )
 _async_engine_kwargs: dict[str, Any] = {
     "echo": False,
+    "hide_parameters": True,
     # Ends a leaked connection that sits idle inside a transaction (release runbook).
     "connect_args": db_timeouts.idle_in_transaction_connect_args(
         settings.DB_IDLE_IN_TRANSACTION_TIMEOUT
@@ -184,7 +187,7 @@ def init_db(session: Session) -> None:
     from src.auth.schemas import UserCreate
 
     user = session.execute(
-        select(User).where(User.email == settings.FIRST_SUPERUSER)
+        select(User).where(User.email == settings.FIRST_SUPERUSER.lower())
     ).scalar_one_or_none()
     if not user:
         user_in = UserCreate(
@@ -206,7 +209,7 @@ async def init_db_async(session: AsyncSession) -> None:
 
     await seed_organisation_async(session)
     result = await session.execute(
-        select(User).where(User.email == settings.FIRST_SUPERUSER)
+        select(User).where(User.email == settings.FIRST_SUPERUSER.lower())
     )
     user = result.scalars().first()
     if not user:

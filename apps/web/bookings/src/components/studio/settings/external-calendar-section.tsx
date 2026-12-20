@@ -29,9 +29,9 @@ import {
   removeExternalCalendarAction,
   setExternalCalendarEnabledAction,
 } from "@/app/studio/[orgSlug]/settings/external-calendar-actions";
+import type { ExternalCalendarState } from "@/lib/external-calendar";
 import {
   EXTERNAL_CALENDAR_IDLE,
-  type ExternalCalendarState,
   FEED_STATUS_COPY,
   feedErrorMessage,
   feedStatus,

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { env } from "@/lib/env";
-import { type FlightData, SAMPLE_DATA } from "@/lib/flights";
+import type { FlightData } from "@/lib/flights";
+import { SAMPLE_DATA } from "@/lib/flights";
 import { loadFlightData } from "@/lib/live-flights";
 
 /**

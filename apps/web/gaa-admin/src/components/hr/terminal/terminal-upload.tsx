@@ -1,9 +1,7 @@
 "use client";
 
-import {
-  type TerminalImportPublic,
-  useHrImportTerminalPunches,
-} from "@barrelsgd/api-client";
+import type { TerminalImportPublic } from "@barrelsgd/api-client";
+import { useHrImportTerminalPunches } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
   Field,
@@ -15,7 +13,8 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Spinner } from "@barrelsgd/ui/components/ui/spinner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Upload } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import type { FormEvent } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../api-error";

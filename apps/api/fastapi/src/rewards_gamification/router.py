@@ -15,7 +15,14 @@ from src.openapi_responses import (
     NOT_FOUND,
     ResponseMap,
 )
-from src.rewards.dependencies import RewardsOrgAdmin, RewardsOrgMember
+from src.rewards.dependencies import (
+    AchievementsManager,
+    AchievementsReader,
+    TrailsManager,
+    TrailsReader,
+    VenuesManager,
+    VenuesReader,
+)
 
 from . import qr
 from . import service as gamification
@@ -77,7 +84,7 @@ def _trail(trail: Any, stops: list[Any]) -> RewardsTrailPublic:
     operation_id="rewardsOrgListVenues",
     responses={**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND},
 )
-async def org_list_venues(*, session: SessionDep, org: RewardsOrgMember) -> Any:
+async def org_list_venues(*, session: SessionDep, org: VenuesReader) -> Any:
     return await gamification.list_venues(session, organisation_id=org.organisation_id)
 
 
@@ -94,7 +101,7 @@ async def org_list_venues(*, session: SessionDep, org: RewardsOrgMember) -> Any:
     responses={**WRITE_ERRORS, **UNAVAILABLE},
 )
 async def org_create_venue(
-    *, session: SessionDep, org: RewardsOrgAdmin, payload: RewardsVenueCreate
+    *, session: SessionDep, org: VenuesManager, payload: RewardsVenueCreate
 ) -> Any:
     venue = await gamification.create_venue(
         session, organisation_id=org.organisation_id, name=payload.name
@@ -115,7 +122,7 @@ async def org_create_venue(
     responses={**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **UNAVAILABLE},
 )
 async def org_venue_qr_token(
-    *, session: SessionDep, org: RewardsOrgAdmin, venue_id: uuid.UUID
+    *, session: SessionDep, org: VenuesManager, venue_id: uuid.UUID
 ) -> Any:
     venue = await gamification.get_venue(
         session, venue_id, organisation_id=org.organisation_id
@@ -138,7 +145,7 @@ async def org_venue_qr_token(
     operation_id="rewardsOrgListTrails",
     responses={**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND},
 )
-async def org_list_trails(*, session: SessionDep, org: RewardsOrgMember) -> Any:
+async def org_list_trails(*, session: SessionDep, org: TrailsReader) -> Any:
     rows = await gamification.list_trails(session, organisation_id=org.organisation_id)
     return [_trail(trail, stops) for trail, stops in rows]
 
@@ -156,7 +163,7 @@ async def org_list_trails(*, session: SessionDep, org: RewardsOrgMember) -> Any:
     responses={**WRITE_ERRORS},
 )
 async def org_create_trail(
-    *, session: SessionDep, org: RewardsOrgAdmin, payload: RewardsTrailCreate
+    *, session: SessionDep, org: TrailsManager, payload: RewardsTrailCreate
 ) -> Any:
     trail = await gamification.create_trail(
         session, organisation_id=org.organisation_id, payload=payload
@@ -177,7 +184,7 @@ async def org_create_trail(
 async def org_update_trail(
     *,
     session: SessionDep,
-    org: RewardsOrgAdmin,
+    org: TrailsManager,
     trail_id: uuid.UUID,
     payload: RewardsTrailUpdate,
 ) -> Any:
@@ -202,7 +209,7 @@ async def org_update_trail(
 async def org_add_trail_stop(
     *,
     session: SessionDep,
-    org: RewardsOrgAdmin,
+    org: TrailsManager,
     trail_id: uuid.UUID,
     payload: RewardsTrailStopCreate,
 ) -> Any:
@@ -225,7 +232,7 @@ async def org_add_trail_stop(
     operation_id="rewardsOrgListAchievements",
     responses={**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND},
 )
-async def org_list_achievements(*, session: SessionDep, org: RewardsOrgMember) -> Any:
+async def org_list_achievements(*, session: SessionDep, org: AchievementsReader) -> Any:
     return await gamification.list_definitions(
         session, organisation_id=org.organisation_id
     )
@@ -245,7 +252,7 @@ async def org_list_achievements(*, session: SessionDep, org: RewardsOrgMember) -
     responses={**WRITE_ERRORS},
 )
 async def org_create_achievement(
-    *, session: SessionDep, org: RewardsOrgAdmin, payload: RewardsAchievementCreate
+    *, session: SessionDep, org: AchievementsManager, payload: RewardsAchievementCreate
 ) -> Any:
     definition = await gamification.create_definition(
         session, organisation_id=org.organisation_id, payload=payload

@@ -31,6 +31,7 @@ def test_no_logins_is_refused() -> None:
         bookings_pricing.quote(staff_logins=0, premium=False)
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_price_list_is_public(async_client: httpx.AsyncClient) -> None:
     resp = await async_client.get(_URL)
     assert resp.status_code == 200
@@ -43,6 +44,7 @@ async def test_price_list_is_public(async_client: httpx.AsyncClient) -> None:
     assert body["quote"] is None
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_price_list_quotes_a_team(async_client: httpx.AsyncClient) -> None:
     resp = await async_client.get(_URL, params={"staff_logins": 5, "premium": True})
     assert resp.status_code == 200
@@ -51,6 +53,7 @@ async def test_price_list_quotes_a_team(async_client: httpx.AsyncClient) -> None
     assert quote["total_minor"] == 9000
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.parametrize("logins", [0, 101])
 async def test_quote_rejects_out_of_range_logins(
     async_client: httpx.AsyncClient, logins: int
@@ -59,17 +62,20 @@ async def test_quote_rejects_out_of_range_logins(
     assert resp.status_code == 422
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_hundred_logins_is_the_limit(async_client: httpx.AsyncClient) -> None:
     resp = await async_client.get(_URL, params={"staff_logins": 100})
     assert resp.status_code == 200
     assert resp.json()["quote"]["total_minor"] == 2000 + 99 * 1000
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_fractional_logins_are_refused(async_client: httpx.AsyncClient) -> None:
     resp = await async_client.get(_URL, params={"staff_logins": 1.5})
     assert resp.status_code == 422
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_premium_without_logins_is_refused(
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -77,6 +83,7 @@ async def test_premium_without_logins_is_refused(
     assert resp.status_code == 422
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_premium_features_are_new_features_only(
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -93,6 +100,7 @@ async def test_premium_features_are_new_features_only(
     assert "max-age" in resp.headers["cache-control"]
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_unbuilt_premium_features_are_not_listed_as_available(
     async_client: httpx.AsyncClient,
 ) -> None:

@@ -1,6 +1,7 @@
 import type { BookingStatus } from "@barrelsgd/api-client";
 import { formatDateTime } from "@barrelsgd/bookings-web/lib/booking-format";
 import { describe, expect, it } from "vitest";
+import type { TimelineEvent } from "./studio-view";
 import {
   agendaDepositView,
   availableActions,
@@ -22,7 +23,6 @@ import {
   rotatesKey,
   showsAgendaDeposit,
   statusView,
-  type TimelineEvent,
   timelineEntries,
   timelineEntry,
   todayIn,

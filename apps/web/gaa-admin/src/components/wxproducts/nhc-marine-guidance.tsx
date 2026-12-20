@@ -1,15 +1,9 @@
 "use client";
 
-import {
-  type NhcMarineGuidance,
-  nhcMarineGuidanceSchema,
-  type ProductGuidance,
-} from "@barrelsgd/api-client";
-import {
-  fillableFields,
-  type ProductField,
-  type ProductValues,
-} from "@barrelsgd/gms/products";
+import type { NhcMarineGuidance, ProductGuidance } from "@barrelsgd/api-client";
+import { nhcMarineGuidanceSchema } from "@barrelsgd/api-client";
+import type { ProductField, ProductValues } from "@barrelsgd/gms/products";
+import { fillableFields } from "@barrelsgd/gms/products";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useEffect, useMemo, useState } from "react";
 import { reportError } from "@/lib/report-error";

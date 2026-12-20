@@ -24,15 +24,8 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
-import {
-  type ReactNode,
-  type Ref,
-  useActionState,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import type { ReactNode, Ref } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import {
   cancelBookingAction,
   completeBookingAction,
@@ -43,13 +36,10 @@ import {
 } from "@/app/studio/[orgSlug]/bookings/[id]/actions";
 import { CARD } from "@/components/studio/studio-ui";
 import { keepValuesOnSubmit } from "@/lib/keep-values";
-import { type ActionState, IDLE } from "@/lib/studio-action-state";
-import {
-  availableActions,
-  localTime,
-  type PaymentKind,
-  paymentWord,
-} from "@/lib/studio-view";
+import type { ActionState } from "@/lib/studio-action-state";
+import { IDLE } from "@/lib/studio-action-state";
+import type { PaymentKind } from "@/lib/studio-view";
+import { availableActions, localTime, paymentWord } from "@/lib/studio-view";
 
 // The design spec's minimum touch target; the touch size alone is 48 px.
 const TARGET = "min-h-11";

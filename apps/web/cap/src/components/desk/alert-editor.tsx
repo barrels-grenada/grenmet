@@ -1,15 +1,17 @@
 "use client";
 
+import type {
+  CapAlertPublic,
+  CapAreaCreate,
+  CapCatalogsPublic,
+  CapCategory,
+  CapSettingsPublic,
+  GmsColour,
+  PublicPublishedProduct,
+} from "@barrelsgd/api-client";
 import {
-  type CapAlertPublic,
-  type CapAreaCreate,
-  type CapCatalogsPublic,
-  type CapCategory,
-  type CapSettingsPublic,
   capCreateAlert,
   capUpdateAlert,
-  type GmsColour,
-  type PublicPublishedProduct,
   wxproductsListPublicProducts,
 } from "@barrelsgd/api-client";
 import { BULLETIN_CATEGORIES } from "@barrelsgd/gms/products";
@@ -21,7 +23,8 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useCallback, useId, useMemo, useState } from "react";
+import type { ReactNode } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { AreaPicker } from "@/components/desk/area-picker";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import { useGmsCatalogue } from "@/components/desk/gms-catalogue";
@@ -33,13 +36,15 @@ import {
 import { RiskLadder } from "@/components/desk/risk-ladder";
 import { SectorCheckboxes } from "@/components/desk/sector-checkboxes";
 import { WarningLevelPicker } from "@/components/desk/warning-level-picker";
+import type {
+  AlertFields,
+  AlertFormState,
+  EditCarryOver,
+} from "@/lib/desk/alert-form";
 import {
-  type AlertFields,
-  type AlertFormState,
   blockingError,
   buildCreatePayload,
   buildUpdatePayload,
-  type EditCarryOver,
   emptyForm,
   formFromAlert,
 } from "@/lib/desk/alert-form";
@@ -47,8 +52,8 @@ import {
   readSourceBulletinLink,
   sourceBulletinParameters,
 } from "@/lib/desk/cap/cap-bulletin-link";
+import type { GmsProduct } from "@/lib/desk/cap/cap-levels";
 import {
-  type GmsProduct,
   levelHeading,
   needsColour,
   severityForColour,
@@ -58,7 +63,8 @@ import {
   SEVERITY_ORDER,
   URGENCY_ORDER,
 } from "@/lib/desk/cap/cap-severity";
-import { type DeskError, describeDeskError } from "@/lib/desk/errors";
+import type { DeskError } from "@/lib/desk/errors";
+import { describeDeskError } from "@/lib/desk/errors";
 
 export type AlertEditorProps = {
   catalogs: CapCatalogsPublic;

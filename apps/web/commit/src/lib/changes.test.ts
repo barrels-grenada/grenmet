@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { allPosts } from "../../.content-collections/generated";
+import type { ChangeEntry } from "./changes";
 import {
   appsWithEntries,
   buildChangeIndex,
-  type ChangeEntry,
   clearFilters,
   extractEntries,
   filterEntries,

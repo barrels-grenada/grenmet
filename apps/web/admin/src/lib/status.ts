@@ -110,38 +110,3 @@ export function workerCard(): StatusCardData {
       "The API has no worker heartbeat endpoint yet, so this stays unknown.",
   };
 }
-
-/** This build's own release label; the API has no deploy-history endpoint yet. */
-export function releaseCard(release: string): StatusCardData {
-  const label = release.trim();
-  return {
-    id: "release",
-    title: "This console's release",
-    tone: label ? "ok" : "unknown",
-    summary: label || "Not set",
-    detail: label
-      ? "Release label baked into this build."
-      : "No release label was set for this build. Deploy history is not exposed by the API yet.",
-  };
-}
-
-export function organisationsCard(count: number | null): StatusCardData {
-  const base = { id: "organisations", title: "Organisations" };
-  if (count === null) {
-    return {
-      ...base,
-      tone: "unknown",
-      summary: "Unknown",
-      detail: "The organisation list could not be read.",
-    };
-  }
-  return {
-    ...base,
-    tone: "ok",
-    summary: String(count),
-    detail:
-      count === 1
-        ? "Organisation on the platform."
-        : "Organisations on the platform.",
-  };
-}

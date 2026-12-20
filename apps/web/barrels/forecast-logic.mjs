@@ -26,7 +26,7 @@ const WEEKDAYS = [
   "Friday",
   "Saturday",
 ];
-// The tile build_tiles (wxproducts/presentation.py) gives the weather text.
+// The tile build_tiles (product_presentation.py) gives the weather text.
 const WEATHER_TILE = "Weather type";
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/u;
 

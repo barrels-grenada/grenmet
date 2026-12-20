@@ -1,28 +1,17 @@
 import { BarcodeCamera } from "@barrelsgd/pwa-kit/components/barcode-camera";
-import {
-  createSoundPlayer,
-  type SoundPlayer,
-  vibrate,
-} from "@barrelsgd/pwa-kit/lib/feedback";
+import type { SoundPlayer } from "@barrelsgd/pwa-kit/lib/feedback";
+import { createSoundPlayer, vibrate } from "@barrelsgd/pwa-kit/lib/feedback";
 import { holdScreenAwake } from "@barrelsgd/pwa-kit/lib/wake-lock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CountBar } from "@/components/count-bar";
 import { OfflineStatus } from "@/components/offline-status";
 import { ResultOverlay } from "@/components/result-overlay";
 import { TypedEntry } from "@/components/typed-entry";
-import {
-  type Connection,
-  type PairingProblem,
-  type ScanAnswer,
-  submitScan,
-} from "@/lib/scan-api";
+import type { Connection, PairingProblem, ScanAnswer } from "@/lib/scan-api";
+import { submitScan } from "@/lib/scan-api";
 import { createScanGate } from "@/lib/scan-gate";
-import {
-  formatTime,
-  type Source,
-  type Verdict,
-  verdictFor,
-} from "@/lib/scan-outcome";
+import type { Source, Verdict } from "@/lib/scan-outcome";
+import { formatTime, verdictFor } from "@/lib/scan-outcome";
 import { useLiveCount } from "@/lib/use-live-count";
 import { useOffline } from "@/lib/use-offline";
 

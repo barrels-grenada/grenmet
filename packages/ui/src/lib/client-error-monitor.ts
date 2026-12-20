@@ -1,9 +1,9 @@
-import {
-  type CaptureHint,
-  createDeferredErrorMonitor,
-  type DeferredErrorMonitor,
-  type ErrorMonitorSdk,
+import type {
+  CaptureHint,
+  DeferredErrorMonitor,
+  ErrorMonitorSdk,
 } from "./deferred-error-monitor";
+import { createDeferredErrorMonitor } from "./deferred-error-monitor";
 import { onPublicEnv, readPublicEnv } from "./public-env";
 import { createReportError } from "./report-error";
 

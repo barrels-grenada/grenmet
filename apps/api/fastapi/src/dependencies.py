@@ -49,6 +49,7 @@ from src.auth.constants import (
 )
 from src.auth.models import Role, User
 from src.auth.models import Session as LoginSession
+from src.auth.privileged_mfa import require_mfa_session, require_privileged_mfa
 from src.auth.utils import decode_access_token
 from src.config import Settings, get_settings
 from src.database import async_session_factory
@@ -225,7 +226,6 @@ async def get_current_user(session: SessionDep, token: TokenDep) -> User:
     await require_live_token_session(session, token)
     await require_fresh_account_session(session, token)
     user = await get_authenticated_user(session, user_id)
-    from src.auth.privileged_mfa import require_privileged_mfa
 
     await require_privileged_mfa(session, user, token=token)
     # ADR-0037: the opaque database ID only, never name or email.
@@ -271,7 +271,6 @@ async def get_own_account_user(session: SessionDep, token: TokenDep) -> User:
         allow_unapproved=app is not None,
         session_app=app,
     )
-    from src.auth.privileged_mfa import require_privileged_mfa
 
     if app is None:
         await require_privileged_mfa(session, user, token=token)
@@ -340,6 +339,24 @@ async def get_confirm_identity_user(session: SessionDep, token: TokenDep) -> Use
     return await _own_account_any_user(session, token, CONFIRM_IDENTITY_APPS)
 
 
+#: Apps whose own sessions may open and sync a Scan job (ADR-0076 amendment 2,
+#: access tier 1): the Scan PWA signs in as ``ticketing``. Used by the Scan routes
+#: only; never widen ``OWN_ACCOUNT_APPS`` for this.
+SCAN_APPS = ("account", "ticketing")
+
+
+async def get_scan_user(session: SessionDep, token: TokenDep) -> User:
+    """``get_own_account_any_user`` for the Scan routes: also accepts ``ticketing``."""
+    user = await _own_account_any_user(session, token, SCAN_APPS)
+    app = _token_app_claim(token)
+    if app == "ticketing":
+        # As the ticketing routes do (``require_ticketing_app_user``): the app is
+        # privileged for everyone, so every request, ordinary door staff included,
+        # needs an enrolled authenticator and a session that passed it.
+        await require_mfa_session(session, user, token=token, app_key=app)
+    return user
+
+
 def token_app_claim(token: str) -> str | None:
     """The token's ``app`` claim, or None for a full account token."""
     return _token_app_claim(token)
@@ -400,11 +417,9 @@ async def get_authenticated_user(
         raise AuthorizationError("Your registration is awaiting administrator approval")
     if user.password_setup_pending and user.email_verified_at is None:
         raise AuthorizationError("Finish account activation before continuing")
-    from sqlalchemy.orm.attributes import set_committed_value
+    from src.auth.access import load_effective_roles
 
-    from src.auth.access import effective_roles
-
-    set_committed_value(user, "roles", await effective_roles(session, user))
+    await load_effective_roles(session, user)
     # Attribute this request's audited changes to the signed-in person, and say the
     # sign-in was an account session (app sessions set their own, see organisations).
     from src.audit.service import set_actor, set_actor_session
@@ -420,6 +435,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 AccountUser = Annotated[User, Depends(get_account_user)]
 OwnAccountUser = Annotated[User, Depends(get_own_account_user)]
 OwnAccountAnyUser = Annotated[User, Depends(get_own_account_any_user)]
+ScanUser = Annotated[User, Depends(get_scan_user)]
 ConfirmIdentityUser = Annotated[User, Depends(get_confirm_identity_user)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
@@ -454,6 +470,15 @@ async def remember_own_account_any_limit(
 
 
 RateLimitedOwnAccountAnyUser = Annotated[User, Depends(remember_own_account_any_limit)]
+
+
+async def remember_scan_limit(request: Request, current_user: ScanUser) -> User:
+    """``ScanUser`` that also keys the route's rate limit on the account."""
+    remember_account(request, current_user.id)
+    return current_user
+
+
+RateLimitedScanUser = Annotated[User, Depends(remember_scan_limit)]
 
 
 async def remember_confirm_identity_limit(
@@ -557,7 +582,9 @@ async def require_console_step_up(
 ConsoleStepUp = Annotated[None, Depends(require_console_step_up)]
 
 
-def require_global_permission(permission_key: str) -> Callable[..., Awaitable[User]]:
+def require_global_permission(
+    permission_key: str, *, superuser_mfa_session: bool = False
+) -> Callable[..., Awaitable[User]]:
     """Route dependency: the caller holds one global key (a superuser holds every one).
 
     For platform-wide routes that were superuser-only: the key lets an administrator be
@@ -565,7 +592,9 @@ def require_global_permission(permission_key: str) -> Callable[..., Awaitable[Us
     ``risk="elevated"`` or above (checked here, at definition), and a holder who is not
     a superuser must have an enrolled second factor and a session that passed it, in
     every environment and whatever ``AUTH_PRIVILEGED_MFA_MODE`` says (the same rule as
-    ADR-0050 staff keys). A superuser is unchanged: these routes never asked for more."""
+    ADR-0050 staff keys). A superuser is unchanged: these routes never asked for more,
+    unless ``superuser_mfa_session`` is set, for routes whose superuser check already
+    asked for an enrolled authenticator and an MFA-passed session (``MfaAdminUser``)."""
     from src.auth.permissions import ALL_PERMISSION_KEYS, TWO_STEP_PERMISSION_KEYS
 
     if permission_key not in ALL_PERMISSION_KEYS:
@@ -582,7 +611,9 @@ def require_global_permission(permission_key: str) -> Callable[..., Awaitable[Us
         from src.auth.policy import require_permission
 
         require_permission(current_user=current_user, permission_key=permission_key)
-        if not current_user.is_superuser:
+        if current_user.is_superuser and superuser_mfa_session:
+            superuser_mfa.require_superuser_mfa(current_user)
+        if superuser_mfa_session or not current_user.is_superuser:
             await privileged_mfa.require_mfa_session(session, current_user, token=token)
         return current_user
 
@@ -605,6 +636,22 @@ async def require_holder_step_up(
     await step_up.require_step_up(session, current_user, token)
 
 
+async def require_portal_holder_step_up(
+    current_user: CurrentUser, session: SessionDep, token: TokenDep
+) -> None:
+    """``require_holder_step_up`` for the account screens of the GMS portal (#3424).
+
+    The step-up must sit on the session the caller acts from: ``barrels-admin`` (the
+    console) or ``gaa-admin`` (the GMS portal, whose Users dialogs prompt for the code,
+    #4203). A session of any other app, or none, gets 403 ``step_up_required``. Its own
+    function so the tests can open it and the step-up guard test can name it."""
+    from src.auth import step_up
+
+    if current_user.is_superuser:
+        superuser_mfa.require_superuser_mfa(current_user)
+    await step_up.require_step_up_on_portal(session, current_user, token)
+
+
 def require_global_permission_step_up(
     permission_key: str,
 ) -> Callable[..., Awaitable[User]]:
@@ -619,6 +666,19 @@ def require_global_permission_step_up(
         return user
 
     return dependency
+
+
+async def get_portal_step_up_superuser(
+    admin: MfaAdminUser,
+    _step_up: Annotated[None, Depends(require_portal_holder_step_up)],
+) -> User:
+    """``MfaAdminUser`` (enrolled authenticator, MFA-passed session) plus a fresh
+    step-up on the console or the GMS portal (#3424). For account actions that mint
+    access and so stay superuser-only: issuing an activation link and vouching."""
+    return admin
+
+
+PortalStepUpAdmin = Annotated[User, Depends(get_portal_step_up_superuser)]
 
 
 async def get_current_mfa_sign_in_setup_issuer(

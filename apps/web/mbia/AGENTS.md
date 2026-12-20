@@ -105,6 +105,8 @@ Vitest + Testing Library + jsdom. Tests cover `lib/*` pure logic and
 pnpm --filter @barrelsgd/web-mbia test
 ```
 
+- Theme (#2506 audit): Light only for now: the app sets `color-scheme: light`; the dark navy flight board is a fixed surface, not a theme. Adding dark is a design task.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know

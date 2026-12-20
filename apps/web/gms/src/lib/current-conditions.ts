@@ -1,6 +1,7 @@
 import type { PublicObservation } from "@barrelsgd/api-client";
 import type { Condition } from "@/lib/forecast-data";
-import { DEFAULT_UNITS, formatMeasure, type Measure } from "@/lib/units";
+import type { Measure } from "@/lib/units";
+import { DEFAULT_UNITS, formatMeasure } from "@/lib/units";
 
 /** Freshness limits and their wording live in `@/lib/freshness`. */
 

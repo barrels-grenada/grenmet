@@ -1,12 +1,10 @@
 import "server-only";
-
+import type { RoleCreate, RoleUpdate } from "@barrelsgd/api-client";
 import {
   adminRoleHolderGrantSchema,
   adminRolePublicSchema,
   paginatedResponseAdminPersonPublicSchema,
   paginatedResponseAdminRolePublicSchema,
-  type RoleCreate,
-  type RoleUpdate,
   userPublicSchema,
   userRoleAssignmentsPublicSchema,
 } from "@barrelsgd/api-client";

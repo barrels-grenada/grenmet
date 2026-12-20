@@ -24,12 +24,22 @@ const navigation: AdminNavGroup[] = [
     id: "main",
     items: [
       { id: "home", title: "Home", url: "/", icon: <House />, tab: true },
-      { id: "people", title: "People", url: "/people", icon: <Users />, tab: true },
+      {
+        id: "people",
+        title: "People",
+        url: "/people",
+        icon: <Users />,
+        tab: true,
+      },
     ],
   },
 ];
 
-export default async function Layout({ children }: { children: React.ReactNode }) {
+export default async function Layout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const session = await readSession(); // the app's own session reading
   return (
     <AdminShell
@@ -62,17 +72,17 @@ import { DataTable } from "@barrelsgd/admin-kit/components/data-table";
 
 ## What is in it
 
-| Import path | Exports |
-| --- | --- |
-| `components/admin-shell` | `AdminShell` (server), types `AdminShellProps`, `AdminBrand`, `AdminUserSlot` |
-| `components/admin-shell-frame` | `AdminShellFrame` (low-level: values given, for tests and previews only; apps use `AdminShell`) |
-| `components/nav-main`, `admin-sidebar`, `admin-search`, `admin-tab-bar` | `NavMain`, `AdminSidebar`, `AdminSearch`, `AdminTabBar` |
-| `components/nav-user`, `theme-switcher`, `layout-controls` | `NavUser`, `ThemeSwitcher`, `LayoutControls` |
-| `components/page-header`, `page-section`, `stat-tile`, `empty-state`, `wide-content` | `PageHeader`, `PageSection`, `StatTile`, `EmptyState`, `WideContent` |
-| `components/data-table` | `DataTable`, type `DataTableColumn` |
-| `components/confirm-action` | `ConfirmAction`, type `ConfirmResult` |
-| `components/form-section` | `FormSection`, `SaveButton` |
-| `lib/navigation` | `AdminNavGroup`, `AdminNavItem`, `getActiveIds`, `getTabItems`, `getSearchEntries`, `filterNavigation`, `MAX_TAB_ITEMS` |
+| Import path                                                                          | Exports                                                                                                                 |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `components/admin-shell`                                                             | `AdminShell` (server), types `AdminShellProps`, `AdminBrand`, `AdminUserSlot`                                           |
+| `components/admin-shell-frame`                                                       | `AdminShellFrame` (low-level: values given, for tests and previews only; apps use `AdminShell`)                         |
+| `components/nav-main`, `admin-sidebar`, `admin-search`, `admin-tab-bar`              | `NavMain`, `AdminSidebar`, `AdminSearch`, `AdminTabBar`                                                                 |
+| `components/nav-user`, `theme-switcher`, `layout-controls`                           | `NavUser`, `ThemeSwitcher`, `LayoutControls`                                                                            |
+| `components/page-header`, `page-section`, `stat-tile`, `empty-state`, `wide-content` | `PageHeader`, `PageSection`, `StatTile`, `EmptyState`, `WideContent`                                                    |
+| `components/data-table`                                                              | `DataTable`, type `DataTableColumn`                                                                                     |
+| `components/confirm-action`                                                          | `ConfirmAction`, type `ConfirmResult`                                                                                   |
+| `components/form-section`                                                            | `FormSection`, `SaveButton`                                                                                             |
+| `lib/navigation`                                                                     | `AdminNavGroup`, `AdminNavItem`, `getActiveIds`, `getTabItems`, `getSearchEntries`, `filterNavigation`, `MAX_TAB_ITEMS` |
 
 ## Rules (read before changing the kit)
 

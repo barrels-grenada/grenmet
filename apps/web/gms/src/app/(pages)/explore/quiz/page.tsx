@@ -1,10 +1,8 @@
 import { PageHeader } from "@/components/page-header";
 import { LinkList } from "@/components/pages/link-list";
 import { PageSection } from "@/components/pages/page-section";
-import {
-  type QuizQuestion,
-  WeatherQuiz,
-} from "@/components/pages/weather-quiz";
+import type { QuizQuestion } from "@/components/pages/weather-quiz";
+import { WeatherQuiz } from "@/components/pages/weather-quiz";
 import { fetchQuizzes, quizHref } from "@/lib/cms";
 
 export const metadata = {

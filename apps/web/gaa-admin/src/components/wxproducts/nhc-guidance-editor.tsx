@@ -1,16 +1,18 @@
 "use client";
 
+import type {
+  GuidanceSystem,
+  NhcContent,
+  NhcJob,
+  NhcPage,
+  NhcPrefill,
+  ProductGuidance,
+} from "@barrelsgd/api-client";
 import {
-  type GuidanceSystem,
-  type NhcContent,
-  type NhcJob,
-  type NhcPage,
-  type NhcPrefill,
   nhcContentSchema,
   nhcPageSchema,
   nhcPrefillSchema,
   nhcSourceCheckSchema,
-  type ProductGuidance,
 } from "@barrelsgd/api-client";
 import type { ProductValues } from "@barrelsgd/gms/products";
 import { Button } from "@barrelsgd/ui/components/ui/button";

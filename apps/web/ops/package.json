@@ -14,15 +14,21 @@
     "check:fix": "biome check --write .",
     "check:ci": "biome ci .",
     "type-check": "rm -f next-env.d.ts && rm -rf .next/dev/types && next typegen && tsc --noEmit",
+    "build:cf": "opennextjs-cloudflare build",
+    "preview:cf": "opennextjs-cloudflare build && opennextjs-cloudflare preview --port 3044",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@barrelsgd/admin-kit": "workspace:*",
     "@barrelsgd/api-client": "workspace:*",
     "@barrelsgd/auth": "workspace:*",
     "@barrelsgd/gms": "workspace:*",
+    "@barrelsgd/theme": "workspace:*",
     "@barrelsgd/ui": "workspace:*",
+    "@opennextjs/cloudflare": "catalog:",
     "@t3-oss/env-nextjs": "catalog:",
+    "lucide-react": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -41,7 +47,8 @@
     "jsdom": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "wrangler": "catalog:"
   },
   "engines": {
     "node": "24.x"

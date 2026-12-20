@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { ScanTokenFormat } from "./scan-token";
 import {
   createTokenVerifier,
   MIN_TAG_BYTES,
-  type ScanTokenFormat,
   signScanToken,
 } from "./scan-token";
 

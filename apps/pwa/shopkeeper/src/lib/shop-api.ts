@@ -6,8 +6,10 @@ import {
   commerceListMyOrganisationsResponseSchema,
 } from "@barrelsgd/api-client";
 import { redeemCode } from "@barrelsgd/pwa-kit/lib/sign-in-client";
-import { failed, invalidResponse, type Outcome } from "@/lib/problems";
-import { parseLogin, type ShopSession } from "@/lib/session";
+import type { Outcome } from "@/lib/problems";
+import { failed, invalidResponse } from "@/lib/problems";
+import type { ShopSession } from "@/lib/session";
+import { parseLogin } from "@/lib/session";
 
 /** The app's key in the registry (`AppDefinition.key`). */
 export const SHOP_APP = "shopkeeper";

@@ -17,6 +17,7 @@ def get_engine() -> AsyncEngine | None:
         _engine = create_async_engine(
             url.set(drivername="postgresql+asyncpg"),
             pool_pre_ping=True,
+            hide_parameters=True,
             connect_args={"timeout": 3, "command_timeout": 3},
         )
         db_timeouts.install_asyncpg_settings(_engine)

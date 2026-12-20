@@ -43,7 +43,7 @@ const STAFF = {
   accessToken: "token-abc",
   email: "reviewer@example.org",
   name: "Reviewer",
-  permissions: { approve: true, libraryManage: true } as never,
+  permissions: { libraryApprove: true, libraryManage: true } as never,
   status: "staff",
   userId: "u2",
 };
@@ -65,7 +65,7 @@ describe("approveHazardProfileAction", () => {
   it("refuses without library or approval access, with no call", async () => {
     mocks.getDeskGate.mockResolvedValue({
       ...STAFF,
-      permissions: { approve: true, libraryManage: false },
+      permissions: { libraryApprove: false, libraryManage: true },
     });
     const outcome = await approveHazardProfileAction({ profileId: PROFILE_ID });
     expect(outcome).toMatchObject({

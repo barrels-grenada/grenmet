@@ -190,7 +190,7 @@ export const RAIN_CHANCES = ["Low", "Medium", "High"] as const;
  * oktas (METAR bands) and rain chance to probability bands (%) for scoring;
  * weather types map to present weather ww and METAR codes in
  * `./weather-types` (multi-select since 9 Nov 2026). FastAPI mirrors these tables in
- * `src/wxproducts/synop_codes.py` (a test keeps them equal).
+ * `src/synop_codes.py` (a test keeps them equal).
  */
 export const CONDITION_OKTAS: Record<
   (typeof WEATHER_CONDITIONS)[number],

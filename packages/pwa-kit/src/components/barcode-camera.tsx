@@ -1,16 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  type BarcodeReader,
-  browserDetector,
-  createBarcodeReader,
-} from "../lib/barcode-reader";
-import {
-  CAMERA_PROBLEM_TEXT,
-  type CameraProblem,
-  cameraProblemFor,
-} from "../lib/camera-problem";
+import type { BarcodeReader } from "../lib/barcode-reader";
+import { browserDetector, createBarcodeReader } from "../lib/barcode-reader";
+import type { CameraProblem } from "../lib/camera-problem";
+import { CAMERA_PROBLEM_TEXT, cameraProblemFor } from "../lib/camera-problem";
 import { reportError } from "../lib/report-error";
 import { cleanScan } from "../lib/scan-value";
 import { loadZxingLibrary } from "../lib/zxing-library";

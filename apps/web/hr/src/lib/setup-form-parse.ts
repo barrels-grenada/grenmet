@@ -4,7 +4,8 @@ import type { GradeFields } from "@/lib/hr-setup-grades";
 import type { HolidayFields } from "@/lib/hr-setup-holidays";
 import type { NotificationFields } from "@/lib/hr-setup-notifications";
 import type { ShiftFields } from "@/lib/hr-setup-shifts";
-import { RULE_FIELDS, type RuleField } from "@/lib/roster-rule-fields";
+import type { RuleField } from "@/lib/roster-rule-fields";
+import { RULE_FIELDS } from "@/lib/roster-rule-fields";
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; message: string };
 

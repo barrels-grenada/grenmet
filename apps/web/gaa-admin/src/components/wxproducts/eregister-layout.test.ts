@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
+import type { FieldColumn } from "./eregister-layout";
 import {
   cellUpdates,
   cellValue,
   FIELD_LABELS,
-  type FieldColumn,
   REGISTER_FIELDS,
   REGISTER_KEYS,
   REGISTER_SECTIONS,

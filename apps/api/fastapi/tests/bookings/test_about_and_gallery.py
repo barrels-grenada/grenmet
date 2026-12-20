@@ -34,6 +34,7 @@ from tests.bookings.test_public_bookings import API, Studio, _studio
 from tests.bookings.test_public_listing import _business
 from tests.factories import make_user
 from tests.organisations.support import headers_for
+from tests.utils.lock_waits import wait_until_blocked
 
 GALLERY = f"{API}/org/gallery"
 
@@ -471,7 +472,7 @@ async def test_a_second_add_waits_for_the_first_and_the_limit_still_holds(
             {"key": gallery.lock_key(studio.org_id)},
         )
         tasks = [asyncio.create_task(add(file_id)) for file_id in files]
-        await asyncio.sleep(0.5)
+        await wait_until_blocked(count=len(tasks))
         assert not any(task.done() for task in tasks), (
             "an add did not wait for the gallery lock"
         )

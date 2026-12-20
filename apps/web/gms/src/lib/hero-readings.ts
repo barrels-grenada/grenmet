@@ -1,9 +1,11 @@
 import { clock12 } from "@/lib/clock";
-import { type CurrentConditions, localTime } from "@/lib/current-conditions";
+import type { CurrentConditions } from "@/lib/current-conditions";
+import { localTime } from "@/lib/current-conditions";
 import type { Condition, ForecastDayData } from "@/lib/forecast-data";
 import { UNAVAILABLE_SOURCE } from "@/lib/forecast-selection";
 import { sunTimes } from "@/lib/sky";
-import { DEFAULT_UNITS, formatMeasure, type Measure } from "@/lib/units";
+import type { Measure } from "@/lib/units";
+import { DEFAULT_UNITS, formatMeasure } from "@/lib/units";
 import type { WeatherCondition } from "@/lib/weather-icons";
 
 /* Condition labels, from FastAPI `presentation.conditions` and older issues. */

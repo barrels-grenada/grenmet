@@ -1,6 +1,7 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Image from "next/image";
-import { PHOTOS, type PhotoId } from "@/data/photos";
+import type { PhotoId } from "@/data/photos";
+import { PHOTOS } from "@/data/photos";
 
 /**
  * A newspaper photo: square edges, then a caption with the credit and

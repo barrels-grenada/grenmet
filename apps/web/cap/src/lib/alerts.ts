@@ -1,9 +1,9 @@
 import type { CapAlertPublicView } from "@barrelsgd/api-client";
+import type { WarningLevel } from "@barrelsgd/gms/warning-levels";
 import {
   severityLevel,
   WARNING_LEVEL_LABEL,
   WARNING_SEVERITY_RANK,
-  type WarningLevel,
 } from "@barrelsgd/gms/warning-levels";
 
 // Pure mapping helpers for the public alert hub. Safe in Server and Client

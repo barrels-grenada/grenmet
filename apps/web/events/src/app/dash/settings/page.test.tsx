@@ -24,13 +24,9 @@ vi.mock("@/components/dash/no-organiser-access", () => ({
   NoOrganiserAccess: () => <p>No access</p>,
 }));
 vi.mock("@/components/dash/dash-shell", () => ({
-  DashShell: ({
-    active,
-    children,
-  }: {
-    active: string;
-    children: React.ReactNode;
-  }) => <div data-active={active}>{children}</div>,
+  DashShell: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  ),
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/dash/settings",
@@ -68,12 +64,8 @@ beforeEach(() => {
 describe("Settings page", () => {
   it("shows the profile form, the logo and a link to the public page", async () => {
     getManagedOrganiser.mockResolvedValue(workspace());
-    const { container } = render(await SettingsPage());
+    render(await SettingsPage());
 
-    expect(container.querySelector("[data-active]")).toHaveAttribute(
-      "data-active",
-      "settings"
-    );
     expect(screen.getByRole("heading", { name: "Settings" })).toBeVisible();
     expect(screen.getByLabelText("Organiser name")).toHaveValue("Fete Crew");
     expect(screen.getByLabelText("Instagram")).toHaveValue("crew.gd");

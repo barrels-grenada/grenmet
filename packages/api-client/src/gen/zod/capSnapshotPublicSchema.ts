@@ -41,4 +41,8 @@ export const capSnapshotPublicSchema = z.object({
    * Schema Mismatch
    */
   schema_mismatch: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Signing Failed
+   */
+  signing_failed: z.union([z.string(), z.null().nullable()]).optional(),
 });

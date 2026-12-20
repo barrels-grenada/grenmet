@@ -40,6 +40,13 @@ async def new_account(client, headers):
     return result.json()["id"]
 
 
+@pytest.fixture
+async def superuser_token_headers_async(mfa_admin):
+    """Issuing a link needs a superuser with an authenticator and an MFA session (#3424)."""
+    _, headers = await mfa_admin()
+    return headers
+
+
 @pytest.mark.asyncio
 async def test_activation_without_email_preserves_grants_and_records_audit(
     async_client, db_async, superuser_token_headers_async

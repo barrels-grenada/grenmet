@@ -210,6 +210,12 @@ ALLOWED: dict[tuple[str, str], str] = {
     ): "the parameter is an app name, not a record; the answer is the caller's own "
     "identity in that app",
     (
+        "GET",
+        "/auth/apps/{app}/me/apps",
+    ): "the parameter is an app name, not a record; the answer is the caller's own "
+    "app keys, and tests/auth/test_app_shelf.py proves a second person's token never "
+    "lists the first person's apps",
+    (
         "PUT",
         "/eregister/org/qc-limits/{element}",
     ): "the eRegister is one GMS register in a separate database with no "
@@ -1722,6 +1728,7 @@ CASES: list[Case] = [
     Case("POST", f"{AW}/amend", aviationmet_issued),
     Case("POST", f"{AW}/discard", aviationmet_owned_draft),
     Case("GET", AT, taf_draft),
+    Case("GET", f"{AT}/iwxxm", taf_issued),
     Case("PUT", AT, taf_owned_draft, lambda _params: _taf_body()),
     Case("POST", f"{AT}/check", taf_draft, {"revision": 1}),
     Case("POST", f"{AT}/issue", taf_checked),

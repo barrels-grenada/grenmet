@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -498,7 +498,7 @@ async def receivable_events(
     catalogue = events.all_events()
     if user.is_superuser:
         return catalogue
-    from src.auth.access import effective_roles
+    from src.auth.access import effective_roles, org_wide_permission_keys
     from src.organisations.models import Membership, MembershipStatus
     from src.staff.models import EmploymentRecord, live_employment_clause
     from src.utils.timezones import local_today
@@ -515,7 +515,7 @@ async def receivable_events(
     )
     roles = await effective_roles(session, user)
     role_names = {role.name for role in roles}
-    keys = {permission.key.lower() for role in roles for permission in role.permissions}
+    keys = await org_wide_permission_keys(session, user)
     member = (
         await session.scalar(
             select(Membership.id)
@@ -1016,6 +1016,20 @@ async def is_suppressed(*, session: AsyncSession, email: str) -> bool:
         )
     )
     return found is not None
+
+
+def suppressed_address(email_hash: Any, email: Any) -> Any:
+    """SQL condition: the address in these columns is suppressed. For queries that
+    filter another table's rows in SQL. New suppressions keep only the keyed hash;
+    legacy rows the plaintext address, compared trimmed and lower-cased as
+    ``normalise_email`` does."""
+    return exists().where(
+        or_(
+            EmailSuppression.email_hash == email_hash,
+            func.lower(func.trim(EmailSuppression.email))
+            == func.lower(func.trim(email)),
+        )
+    )
 
 
 def _queue_delivery(

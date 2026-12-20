@@ -1,7 +1,5 @@
-import {
-  type AdminNavGroup,
-  filterNavigation,
-} from "@barrelsgd/admin-kit/lib/navigation";
+import type { AdminNavGroup } from "@barrelsgd/admin-kit/lib/navigation";
+import { filterNavigation } from "@barrelsgd/admin-kit/lib/navigation";
 import {
   BookUser,
   CalendarDays,
@@ -9,6 +7,7 @@ import {
   CreditCard,
   ExternalLink,
   Hourglass,
+  LayoutDashboard,
   Scissors,
   Settings,
   Users,
@@ -30,7 +29,7 @@ export interface StudioNavigationInput {
 /**
  * The studio's one navigation config: the sidebar, the search palette and the
  * phone tab bar all read it. The tab bar (phones only; the sidebar stays from
- * md up) takes the items flagged `tab` in this order, at most four: Agenda,
+ * md up) takes the items flagged `tab` in this order, at most four: Today,
  * New booking, Services, Customers. The kit adds "More" for the rest. Already
  * filtered by role, so nothing is offered that the person cannot use.
  */
@@ -47,13 +46,13 @@ export function studioNavigation({
       label: "Bookings",
       items: [
         {
-          id: "agenda",
-          title: "Agenda",
-          url: `${base}/agenda`,
-          icon: <CalendarDays />,
-          // A booking's detail page belongs to Agenda; New booking's own URL
-          // outranks this prefix, so it stays current on /bookings/new.
-          activePrefixes: [`${base}/bookings/`],
+          id: "today",
+          title: "Today",
+          url: base,
+          icon: <LayoutDashboard />,
+          // Every studio page lives under this address; only the dashboard
+          // itself is Today.
+          activeMatch: "exact",
           tab: true,
           ...(pendingCount
             ? {
@@ -61,6 +60,15 @@ export function studioNavigation({
                 badgeLabel: `${pendingCount} waiting to be confirmed`,
               }
             : {}),
+        },
+        {
+          id: "agenda",
+          title: "Agenda",
+          url: `${base}/agenda`,
+          icon: <CalendarDays />,
+          // A booking's detail page belongs to Agenda; New booking's own URL
+          // outranks this prefix, so it stays current on /bookings/new.
+          activePrefixes: [`${base}/bookings/`],
         },
         {
           id: "new-booking",

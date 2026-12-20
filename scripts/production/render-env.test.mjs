@@ -420,6 +420,15 @@ test("staging and production pass integrations to the intended services", () => 
       );
       assert.equal(api.GAA_ADMIN_APP_URL, portalUrl);
       assert.equal(api.BARRELS_ADMIN_APP_URL, `https://admin.${baseDomain}`);
+      // HR and Operations desks (#4265): URLs always set, secrets optional.
+      assert.equal(api.HR_APP_URL, `https://hr.${baseDomain}`);
+      assert.equal(api.OPS_APP_URL, `https://ops.${baseDomain}`);
+      assert.equal(typeof api.HR_SSO_CLIENT_SECRET, "string");
+      assert.equal(typeof api.OPS_SSO_CLIENT_SECRET, "string");
+      assert.equal(
+        model.services["web-gmsadmin"].environment.HR_APP_URL,
+        `https://hr.${baseDomain}`
+      );
       assert.equal(
         api.BARRELS_ADMIN_SSO_CLIENT_SECRET,
         model.services["web-admin"].environment.BARRELS_ADMIN_SSO_CLIENT_SECRET
@@ -664,6 +673,38 @@ test("app single sign-on secrets must differ per app and are never echoed", () =
         encoding: "utf8",
       }
     );
+    assert.equal(ok.status, 0, ok.stderr);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+test("HR and Ops sign-in secrets must be 32+ characters and differ", () => {
+  const directory = mkdtempSync(join(tmpdir(), "sso-hr-ops-"));
+  try {
+    const { env, config, destination } = fixture(directory);
+    const run = (extra) =>
+      spawnSync(
+        "python3",
+        ["scripts/production/render-env.py", config, destination],
+        { env: { ...env, ...extra }, encoding: "utf8" }
+      );
+    const long = "hr-ops-fixture-0123456789abcdefghijklmnop";
+    for (const key of ["HR_SSO_CLIENT_SECRET", "OPS_SSO_CLIENT_SECRET"]) {
+      const short = run({ [key]: "too-short" });
+      assert.notEqual(short.status, 0);
+      assert.ok(short.stderr.includes(key));
+      assert.equal(short.stderr.includes("too-short"), false);
+    }
+    const shared = run({
+      HR_SSO_CLIENT_SECRET: long,
+      OPS_SSO_CLIENT_SECRET: long,
+    });
+    assert.notEqual(shared.status, 0);
+    assert.ok(shared.stderr.includes("different per app"));
+    const ok = run({
+      HR_SSO_CLIENT_SECRET: long,
+      OPS_SSO_CLIENT_SECRET: `${long}-ops`,
+    });
     assert.equal(ok.status, 0, ok.stderr);
   } finally {
     rmSync(directory, { recursive: true, force: true });

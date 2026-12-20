@@ -12,12 +12,12 @@ import {
   stepUpOptionsAction,
   stepUpVerifyAction,
 } from "./actions";
+import type { StepUpStage } from "./step-up-state";
 import {
   FAILED_TEXT,
   MISSING_TEXT,
   readRequestId,
   SIGN_IN_TEXT,
-  type StepUpStage,
 } from "./step-up-state";
 
 type Options = Parameters<typeof startAuthentication>[0]["optionsJSON"];

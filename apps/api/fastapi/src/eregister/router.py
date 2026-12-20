@@ -44,6 +44,7 @@ from . import (
     stations,
 )
 from .dependencies import PublicRegisterSession, RegisterSession
+from .gmspro_router import router as gmspro_router
 from .schemas import (
     QC_ELEMENT_PATTERN,
     STATION_ID_PATTERN,
@@ -80,6 +81,7 @@ from .schemas import (
     StationCreate,
     StationRecord,
     StationRecordList,
+    StationSendingUpdate,
     StationSettings,
     StationSettingsUpdate,
     StationUpdate,
@@ -90,6 +92,7 @@ from .schemas import (
 )
 
 router = APIRouter(prefix="/eregister", tags=["eregister"])
+router.include_router(gmspro_router)
 
 # Saved readings show on the public weather site at once (``public.py``), so only
 # register staff may record or read them. QC and senders already work the
@@ -442,6 +445,7 @@ async def email_register_observation(
     item = await sends.load_sendable(register, observation_id)
     return await sends.queue_email(
         session=session,
+        register=register,
         item=item,
         observation_id=observation_id,
         user=user,
@@ -534,6 +538,7 @@ async def _decide(
     )
     if action == "accept":
         await ingest.record_accepted(register, observation_id)
+    if action == "accept" and await stations.sends_enabled(register, saved.station_id):
         await sends.dispatch_after_acceptance(
             session=session,
             register=register,
@@ -550,7 +555,8 @@ async def _decide(
     description=(
         "Moves a draft or qc_pending SYNOP to accepted after validation. The "
         "observer who keyed it may accept it alone; other register staff may "
-        "too. Acceptance queues the WIS2 file and the email at once (a refused "
+        "too. Acceptance queues the WIS2 file and the email at once unless the "
+        "station's sending switch is off (`PUT /stations/{id}/sending`; a refused "
         "hand-off never undoes the acceptance; see the send history). Requires "
         "`eregister.observations.accept`. Audited."
     ),
@@ -811,6 +817,7 @@ async def get_wmo_deliveries(
                 on_time=item.on_time,
                 late=item.late,
                 missing=item.missing,
+                sending_off=item.sending_off,
             )
             for item in figures
         ],
@@ -1351,10 +1358,60 @@ async def put_station_settings(
     station = station_id.strip()
     before, saved = await stations.update(session, station, body, actor=str(user.id))
     if before is None or saved is None:
+        await session.rollback()
         raise StationNotFoundError()
     await stations.record_change(
         app_session, user=user, station_id=station, before=before, after=saved
     )
+    await session.commit()
+    return saved
+
+
+@router.put(
+    "/stations/{station_id}/sending",
+    response_model=StationSettings,
+    summary="Turn the sends on approval on or off for a station",
+    description=(
+        "`enabled: false` makes approving an observation record it without "
+        "queuing the WIS2 file and the email (used for the 78958 parallel run); "
+        "`true` is the default and queues them as before. While off, a hand WIS2 "
+        "send (`/publish`) and a hand email send (`/email`) are refused with 409 "
+        "and an audit entry. Audited (entity "
+        "`eregister_station_settings`). Requires `eregister.stations.sending`."
+    ),
+    responses={
+        **STATION_CHANGE_RESPONSES,
+        403: {"model": ApiError, "description": "Missing `eregister.stations.sending`"},
+        404: {"model": ApiError, "description": "Unknown station"},
+    },
+)
+async def put_station_sending(
+    station_id: SqlText,
+    body: StationSendingUpdate,
+    user: BrowserUser,
+    session: RegisterSession,
+    app_session: SessionDep,
+    response: Response,
+) -> StationSettings:
+    require_permission(current_user=user, permission_key="eregister.stations.sending")
+    actor_id = user.id
+    response.headers["Cache-Control"] = "no-store"
+    station = station_id.strip()
+    before, saved = await stations.set_sending(
+        session, station, enabled=body.enabled, actor=str(user.id)
+    )
+    if before is None or saved is None:
+        await session.rollback()
+        raise StationNotFoundError()
+    await stations.record_sending_change(
+        app_session, user=user, station_id=station, before=before, after=saved
+    )
+    await session.commit()
+    if not body.enabled:
+        # The switch is committed: queued files and mail go no further (#4261).
+        await sends.retire_for_switch_off(
+            app_session, station_id=station, actor_id=actor_id
+        )
     return saved
 
 
@@ -1443,8 +1500,14 @@ async def public_month_summary(
         "non-rejected SYNOPs, for one UTC year, per month and for the year: TXx "
         "and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h "
         "rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under "
-        "and from 1 mm; a day without a total ends a run). Days are UTC dates. "
-        "Figures are null when not reported, never zero; `*_days` give coverage. "
+        "and from 1 mm; a day without a total ends a run), R20mm, PRCPTOT, SDII, "
+        "Rx5day (5-day windows ending in the period, so a window may start in the "
+        "previous month or year), TXge30, TXge35 and TMm. Days are UTC dates. "
+        "Figures are null when not reported, never zero. The ETCCDI missing-data "
+        "rule applies to every index: a month with more than 3 missing days of the "
+        "variable, or a year with more than 15 or any such month, is null and the "
+        "variable is listed in `incomplete`; `*_days` and `expected_days` give "
+        "coverage, so the current year reads incomplete, not low. "
         "Provisional until every contributing reading is accepted. `climate` is "
         "null with no readings. Returns 503 when the register is unavailable."
     ),

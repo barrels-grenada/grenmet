@@ -1,14 +1,15 @@
 "use client";
 
+import type { PasskeyPublic } from "@barrelsgd/api-client";
 import {
-  type PasskeyPublic,
   useAuthRemovePasskey,
   useAuthRenamePasskey,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import type { FormEvent } from "react";
+import { useId, useState } from "react";
 import { SignInAgainForm } from "@/components/sign-in-again-form";
 import { ensureSameOriginApiClient } from "@/lib/api-client-setup";
 import { needsFreshSignIn, passkeyDate, passkeyKind } from "@/lib/passkeys";

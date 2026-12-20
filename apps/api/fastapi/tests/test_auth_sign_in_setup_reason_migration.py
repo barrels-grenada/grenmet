@@ -13,6 +13,7 @@ from sqlalchemy import text
 
 from src.config import settings
 from src.database import engine
+from tests.audit_triggers import audit_trigger_lifted
 from tests.database_target import require_owned_database
 
 REVISION = "authsigninreason20261104"
@@ -52,7 +53,8 @@ async def rehearsal(db_async):
             connection.execute(text("SET LOCAL lock_timeout = '5s'"))
             connection.execute(text("SET LOCAL statement_timeout = '30s'"))
             context = MigrationContext.configure(connection)
-            with Operations.context(context):
+            # The migration ran before audit_entry refused updates (#2920).
+            with Operations.context(context), audit_trigger_lifted(connection):
                 yield connection, migration
         finally:
             transaction.rollback()

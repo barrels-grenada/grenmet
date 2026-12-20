@@ -14,8 +14,19 @@ from src.auth.utils import create_access_token
 from src.baseline import service
 from src.exceptions import AppException
 from src.hr.models import Grade
+from src.hr.workflow.models import (
+    WorkflowInstance,
+    WorkflowStatus,
+    WorkflowStepInstance,
+    WorkflowTemplate,
+    WorkflowType,
+)
 from src.notifications import service as notification_service
-from src.notifications.models import OutboundEmail, SuppressionReason
+from src.notifications.models import (
+    NotificationSetting,
+    OutboundEmail,
+    SuppressionReason,
+)
 from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.staff.service import employment_for
 from src.utils.datetime import utc_now
@@ -256,6 +267,88 @@ async def test_superuser_grants_a_role_to_a_verified_account_and_audits(
     )
     assert again.json()["roles_granted"] == []
     assert again.json()["roles_already_held"] == [extra.name]
+
+
+@pytest.mark.asyncio
+async def test_a_purely_organisation_wide_role_is_granted_at_all_scope(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    """No scope-bounded key: department scoping means nothing for it (#4255)."""
+    await _seed(db_async)
+    superuser = await make_user(db_async, superuser=True)
+    target = await make_user(db_async)
+    org_wide, _ = await make_role_with_permission(db_async, "cap.alert.escalate")
+    bounded, _ = await make_role_with_permission(db_async, "roster.view")
+    notice, _ = await make_role_with_permission(db_async, "notifications.notice.send")
+    pending, _ = await make_role_with_permission(db_async, "cap.alert.read")
+    audience, _ = await make_role_with_permission(db_async, "cap.alert.approve")
+    department = await make_department(db_async, "add-staff-pending")
+    db_async.add(
+        NotificationSetting(
+            organisation_id="gaa",
+            event_key="add.staff.audience",
+            recipient_roles=[audience.name],
+        )
+    )
+    template = WorkflowTemplate(
+        department_id=department.id,
+        workflow_type=WorkflowType.LEAVE_REQUEST,
+        name="Pending approvals",
+    )
+    db_async.add(template)
+    await db_async.flush()
+    instance = WorkflowInstance(
+        workflow_template_id=template.id,
+        department_id=department.id,
+        workflow_type=WorkflowType.LEAVE_REQUEST,
+        entity_type="leave_request",
+        entity_id=uuid.uuid4(),
+        requested_by_user_id=target.id,
+        status=WorkflowStatus.PENDING,
+        current_step_order=1,
+    )
+    db_async.add(instance)
+    await db_async.flush()
+    db_async.add(
+        WorkflowStepInstance(
+            workflow_instance_id=instance.id, step_order=1, required_role_id=pending.id
+        )
+    )
+    await db_async.commit()
+
+    response = await async_client.post(
+        URL,
+        json=_body(
+            target.email,
+            role_ids=[
+                str(org_wide.id),
+                str(bounded.id),
+                str(notice.id),
+                str(pending.id),
+                str(audience.id),
+            ],
+        ),
+        headers=_headers(superuser),
+    )
+
+    assert response.status_code == 200, response.text
+    scopes = {
+        row.role_id: (row.scope, row.department_id)
+        for row in (
+            await db_async.scalars(
+                select(UserRoleAssignment).where(
+                    UserRoleAssignment.user_id == target.id
+                )
+            )
+        )
+    }
+    assert scopes[org_wide.id] == (RoleAssignmentScope.ALL, None)
+    assert scopes[bounded.id][0] == RoleAssignmentScope.DEPARTMENT
+    # Pending approval roles and saved audiences keep department scope too.
+    assert scopes[pending.id][0] == RoleAssignmentScope.DEPARTMENT
+    assert scopes[audience.id][0] == RoleAssignmentScope.DEPARTMENT
+    # A key whose check reads the scope keeps department scope.
+    assert scopes[notice.id][0] == RoleAssignmentScope.DEPARTMENT
 
 
 @pytest.mark.asyncio

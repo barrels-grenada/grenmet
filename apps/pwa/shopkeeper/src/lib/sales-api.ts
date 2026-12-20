@@ -3,6 +3,7 @@
 // sale or a void sends its client id twice (in the body and as Idempotency-Key)
 // so a retry after a lost answer returns the stored receipt, never a second one.
 
+import type { SalePublic } from "@barrelsgd/api-client";
 import {
   commerceOrgCreateSale,
   commerceOrgGetSale,
@@ -17,16 +18,14 @@ import {
   commerceOrgListUnits,
   commerceOrgListUnitsResponseSchema,
   commerceOrgVoidSale,
-  type SalePublic,
   salePublicSchema,
 } from "@barrelsgd/api-client";
 import type { VatRule } from "@/lib/cart";
+import type { Outcome, Problem } from "@/lib/problems";
 import {
   failed,
   invalidResponse,
   isHttpError,
-  type Outcome,
-  type Problem,
   problemOf,
 } from "@/lib/problems";
 import type { SaleBody } from "@/lib/sale-attempt";

@@ -1,11 +1,11 @@
 "use client";
 
-import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ALERT, BUTTON, BUTTON_QUIET, FIELD, NOTICE } from "@/components/ui";
+import type { Cart, CartLine } from "@/lib/cart";
 import {
   addLine,
-  type Cart,
-  type CartLine,
   cartTotal,
   itemCount,
   lineTotal,
@@ -15,13 +15,10 @@ import {
   setQuantity,
 } from "@/lib/cart";
 import { formatMoney, formatPrice, parseAmountMinor } from "@/lib/money";
-import { type Problem, problemMessage } from "@/lib/problems";
-import {
-  type Catalogue,
-  loadUnits,
-  type TillProduct,
-  type TillUnit,
-} from "@/lib/sales-api";
+import type { Problem } from "@/lib/problems";
+import { problemMessage } from "@/lib/problems";
+import type { Catalogue, TillProduct, TillUnit } from "@/lib/sales-api";
+import { loadUnits } from "@/lib/sales-api";
 import type { ShopSession } from "@/lib/session";
 
 const SEARCH_RESULTS = 20;

@@ -1,10 +1,7 @@
 import type { BookingProfilePublic } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
-import {
-  businessTakesDeposit,
-  type PolicyService,
-  suggestedPolicy,
-} from "./suggested-policy";
+import type { PolicyService } from "./suggested-policy";
+import { businessTakesDeposit, suggestedPolicy } from "./suggested-policy";
 
 function profile(overrides: Partial<BookingProfilePublic> = {}) {
   return {

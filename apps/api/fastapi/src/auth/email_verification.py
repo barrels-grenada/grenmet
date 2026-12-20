@@ -48,7 +48,8 @@ async def is_admin_activated(session: AsyncSession, user: User) -> bool:
     The marker is the ``account_activation`` / ``activated`` audit entry. Two writers
     exist: ``confirm_activation`` (only for a link issued by an active superuser) and
     ``admin_activate`` (an active superuser with an enrolled authenticator; its entry
-    also carries ``admin_override`` and the reason). Self-registered accounts never have one. The exemption lapses
+    also carries ``admin_override`` and the reason). Both stay superuser-only: the
+    first writes the same marker, so whoever may issue a link also vouches. Self-registered accounts never have one. The exemption lapses
     when the email address changes: ``confirm_activation`` clears
     ``email_verification_required`` and both email-change paths in
     ``auth.service`` set it again."""

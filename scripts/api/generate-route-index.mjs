@@ -2,6 +2,8 @@
 // Writes docs/api/routes.md from apps/api/fastapi/openapi.json.
 // Usage: node scripts/api/generate-route-index.mjs [--check]
 //   --check  exit 1 when the committed file differs from the rendered output.
+// renderRouteIndex pads the table columns itself. Biome does not format
+// Markdown in this repository (biome.jsonc), so nothing else touches the file.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

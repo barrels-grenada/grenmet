@@ -30,6 +30,7 @@ from tests.factories import (
     make_role_with_permission,
     make_user,
 )
+from tests.utils.lock_waits import wait_until_blocked
 
 pytestmark = pytest.mark.asyncio
 
@@ -232,7 +233,7 @@ async def test_offboard_uses_employment_changed_while_it_waited(
             )
         ).one()
         task = asyncio.create_task(_offboard(admin.id, target_id, admin_token))
-        await asyncio.sleep(1.0)
+        await wait_until_blocked()
         assert not task.done()
         record.status = EmploymentStatus.ACTIVE
         hr.add(record)

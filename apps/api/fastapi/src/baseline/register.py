@@ -41,7 +41,7 @@ DOMAIN = Domain(
         # every holder of hr.setup.manage by migration hrstaffread20261218.
         PermissionDef(
             "hr.staff.read",
-            "View the staff list and staff records of the organisation you administer (names, work email, employee number, department, grade, supervisor, service and probation dates, account status flags)",
+            "View the staff list and staff records of the organisation you administer (names, account email, employee number, department, grade, supervisor, employment type, service, probation and end dates, status, staff card number, service-details notes, account status flags); each read is audited",
             audit_reads=True,
         ),
         # Split from hr.setup.manage (#4134): a same-department grade change on the
@@ -61,6 +61,13 @@ DOMAIN = Domain(
         PermissionDef(
             "hr.catalogue.apply",
             "Import the missing GMS reference data (grades, approval policies, workflow templates) for a department",
+        ),
+        # Was superuser-only (#3424 B2). A superuser holds every global key; no default
+        # role holds this one. A non-superuser holder needs an MFA session and a fresh step-up (read needs only the MFA session).
+        PermissionDef(
+            "wxproducts.access.manage",
+            "Choose which GMS grades may author each weather product (needs two-step sign-in and a fresh step-up)",
+            risk="elevated",
         ),
     ),
 )

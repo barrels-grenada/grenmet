@@ -1,4 +1,5 @@
-import Dexie, { type Table } from "dexie";
+import type { Table } from "dexie";
+import Dexie from "dexie";
 
 /**
  * What the phone keeps for checking tickets with no signal, in its own

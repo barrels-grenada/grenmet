@@ -6,7 +6,8 @@
 
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import Link from "next/link";
-import { type FormEvent, startTransition, useEffect, useRef } from "react";
+import type { FormEvent } from "react";
+import { startTransition, useEffect, useRef } from "react";
 import type { ActionState } from "@/lib/studio-action-state";
 import { StudioConfirmItsYou } from "./confirm-its-you";
 

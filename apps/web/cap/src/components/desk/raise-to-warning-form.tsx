@@ -9,14 +9,13 @@ import { raiseToWarningAction } from "@/app/desk/escalations/actions";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import { COLOUR_SURFACE } from "@/lib/desk/cap/cap-levels";
 import type { DeskError } from "@/lib/desk/errors";
+import type { MatrixSuggestion, WarningColour } from "@/lib/desk/escalations";
 import {
   defaultColour,
-  type MatrixSuggestion,
   MIN_OVERRIDE_REASON,
   reasonProblem,
   reasonRequired,
   WARNING_COLOURS,
-  type WarningColour,
 } from "@/lib/desk/escalations";
 import { colourWord } from "@/lib/desk/ibf";
 

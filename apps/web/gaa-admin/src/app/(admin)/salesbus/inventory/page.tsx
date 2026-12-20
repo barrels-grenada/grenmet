@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
-import {
-  CategoryCard,
-  type CategorySummary,
-  LocationsButton,
-} from "@/components/salesbus/inventory";
+import type { CategorySummary } from "@/components/salesbus/inventory";
+import { CategoryCard, LocationsButton } from "@/components/salesbus/inventory";
 import { NoAccess } from "@/components/salesbus/NoAccess";
 import { getCatalogue, getStoresAccessOrNull } from "@/db/stores/queries";
 

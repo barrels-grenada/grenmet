@@ -14,7 +14,8 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
+import { useState } from "react";
 import { useMemberAction } from "@/components/community/use-member-action";
 import { SIGN_IN_REQUIRED } from "@/data/action-result";
 import {
@@ -24,14 +25,13 @@ import {
 } from "@/data/order-actions";
 import { currencySymbol, parseMinor } from "@/domain/money";
 import type { RefundTerms } from "@/domain/types";
+import type { CancelInitiator, RefundChoice } from "@/lib/org-orders";
 import {
   CANCEL_INITIATOR_CHOICES,
-  type CancelInitiator,
   COULDNT_CONFIRM,
   cancelOutcomeMessage,
   defaultRefundFor,
   formatOrderMoney,
-  type RefundChoice,
   refundChoicesFor,
 } from "@/lib/org-orders";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";

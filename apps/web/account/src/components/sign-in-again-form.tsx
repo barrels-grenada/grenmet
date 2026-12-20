@@ -1,5 +1,6 @@
 import { Button } from "@barrelsgd/ui/components/ui/button";
-import { REAUTH_RETURN_FIELD, type ReauthReturnPath } from "@/lib/reauth";
+import type { ReauthReturnPath } from "@/lib/reauth";
+import { REAUTH_RETURN_FIELD } from "@/lib/reauth";
 
 /**
  * A fresh sign-in that also satisfies the authenticator check (#2366). It

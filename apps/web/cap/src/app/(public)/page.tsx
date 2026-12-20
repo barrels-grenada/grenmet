@@ -1,3 +1,4 @@
+import { EventIconsCredit } from "@barrelsgd/gms/components/event-icon";
 import { JsonLd } from "@barrelsgd/ui/components/json-ld";
 import { websiteJsonLd } from "@barrelsgd/ui/lib/seo";
 import type { Metadata } from "next";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/alerts";
 import { fetchActive } from "@/lib/cap-api";
 import { env } from "@/lib/env";
+import { fetchEventIcons } from "@/lib/event-icons";
 
 // Rendered per request so a build never bakes in a feed answer; the edge
 // caches the result for a minute (next.config.ts).
@@ -26,7 +28,10 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   const now = new Date();
+  // Started now so the icon request runs beside the alert request.
+  const iconsRequest = fetchEventIcons();
   const result = await fetchActive();
+  const icons = await iconsRequest;
   const hasData = result.status === "ok" || result.status === "stale";
   const { actual } = hasData ? splitActive(result.data, now) : { actual: [] };
 
@@ -66,7 +71,7 @@ export default async function HomePage() {
             <ul className="space-y-4">
               {actual.map((view) => (
                 <li key={view.identifier}>
-                  <AlertCard heading="h2" now={now} view={view} />
+                  <AlertCard heading="h2" icons={icons} now={now} view={view} />
                 </li>
               ))}
             </ul>
@@ -110,6 +115,10 @@ export default async function HomePage() {
           </li>
         </ul>
       </nav>
+      <EventIconsCredit
+        catalogue={icons}
+        className="text-body-sm text-gm-text-secondary"
+      />
     </div>
   );
 }

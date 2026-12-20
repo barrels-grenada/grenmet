@@ -164,6 +164,8 @@ function PreviewRow({
 
 export interface ReadinessChecklistProps {
   hasArea: boolean;
+  /** Event carries an OASIS event term (#1308); absent while the flag is off. */
+  hasEventTerm?: boolean;
   /** Product chosen, and a colour for every product except an Outlook. */
   hasLevel: boolean;
   hasMessage: boolean;
@@ -172,6 +174,7 @@ export interface ReadinessChecklistProps {
 }
 
 export function ReadinessChecklist({
+  hasEventTerm,
   hasLevel,
   hasMessage,
   riskAssessed,
@@ -180,6 +183,9 @@ export function ReadinessChecklist({
 }: ReadinessChecklistProps) {
   const items = [
     { ok: hasMessage, text: "Headline, event and description present" },
+    ...(hasEventTerm === undefined
+      ? []
+      : [{ ok: hasEventTerm, text: "Event has a standard OASIS event term" }]),
     { ok: hasLevel, text: "Product and colour chosen" },
     { ok: riskAssessed, text: "Severity, urgency, certainty assessed" },
     { ok: hasArea, text: "At least one area selected" },

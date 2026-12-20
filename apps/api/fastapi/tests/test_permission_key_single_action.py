@@ -33,8 +33,8 @@ done by PATCH would not hide (no PUT or PATCH route ends in a verb today). Revie
 choices: on/off pairs sit in one kind because switching a thing off and on again is one
 power; ``return`` (send back for rework) and ``resolve`` are review decisions; ``waiver``
 is approve because excusing a requirement is the approver's decision, never the author's,
-so it must not share a key with ``write``. A POST segment after an item id that is in
-neither ``POST_VERBS`` nor ``UNKNOWN_POST_SEGMENTS`` fails the test, so a new verb is
+so it must not share a key with ``write``. A POST, PUT or PATCH segment after an item id that is in
+neither ``POST_VERBS`` nor ``UNKNOWN_SEGMENTS`` fails the test, so a new verb is
 classified or listed (with a reason) instead of silently counting as ``write``. Nouns
 (``/{id}/notes``) are the listed ones: they create a child record.
 
@@ -44,10 +44,22 @@ when a listed key no longer offends, or covers a different set of kinds, so an e
 deleted the day its key is split (and never grows silently).
 
 Checks made in code (service, helper and handler bodies) are read by a second, static
-scan further down and merged per key with the route findings. What the two scans do not
-see, so a pass is not a clean bill: a key built at run time (``require_case_permission``
-takes a suffix), a key held in a variable that is not a module-level constant with one
-value across ``src``, and a check reached only through a method. Those stay in #3424.
+scan further down and merged per key with the route findings. A guard helper with a
+fixed key hands that key to every function of its own domain package that calls it (to a
+fixed point), and a route also takes the keys of its handler and of the functions the
+handler calls, one level. What the test cannot see, exactly:
+
+* a route that chooses its action from the request body or sets a state
+  (``cases/{id}/status``, ``.../state``, ``.../actions``, ``set_table_state``,
+  ``verify`` and ``unverify``): it counts as one kind, whatever the body asks for;
+* a key built at run time (``require_case_permission`` takes a suffix) or held in a
+  variable that is not a module-level constant with one value across ``src``;
+* a check reached only through a method (``self.x``), or through a helper of another
+  domain package, or more than one call below a route handler;
+* a function whose name carries no action verb: it is listed in ``UNCLASSIFIED`` (its
+  kind is not guessed), so a key checked only there shows no kind at all.
+
+The verb and segment tables cover every API route (POST, PUT and PATCH, keyed or not).
 """
 
 import ast
@@ -61,7 +73,7 @@ from fastapi.routing import APIRoute, iter_route_contexts
 
 from src.config import settings
 from src.main import app
-from tests.test_permission_matrix import _keys_named
+from tests.test_permission_matrix import _callables, _keys_named
 
 API = settings.API_V1_STR
 READ = "read"
@@ -94,6 +106,14 @@ POST_VERBS: dict[str, str] = {
     "deactivate": "close",
     "admin-activate": "close",
     "erase": "delete",
+    "deliver": "close",  # mark a requisition delivered: a lifecycle step
+    "submission": "publish",  # payroll submission
+    "approval": "approve",
+    "issue-approval": "approve",
+    "confirmation": "approve",
+    "closure": "close",
+    "activation": "close",
+    "active": "close",
     "emergency-publish": "publish",
     "resubmit": "publish",
     "offboard": "close",
@@ -227,7 +247,38 @@ KNOWN_MIXED: dict[str, tuple[tuple[str, ...], str]] = {
 #: POST segments after a ``{param}`` that ``POST_VERBS`` does not know: either a noun (a
 #: child record is created) or a verb nobody has classified. A new one fails until it is
 #: put in ``POST_VERBS`` or here with a reason. May only shrink.
-UNKNOWN_POST_SEGMENTS: dict[str, str] = {
+UNKNOWN_SEGMENTS: dict[str, str] = {
+    **dict.fromkeys(
+        (
+            "access",
+            "client",
+            "date-of-birth",
+            "favourite",
+            "hours",
+            "investigation",
+            "membership",
+            "offer",
+            "organisation",
+            "risk-grid",
+            "rule-profile",
+            "rule-set",
+            "rules",
+            "sending",
+            "settings",
+            "summary-subscription",
+            "username",
+            "weather",
+        ),
+        "edit of one field or sub-resource of the item (write)",
+    ),
+    **dict.fromkeys(
+        (
+            "action",
+            "state",
+            "status",
+        ),
+        "the action is chosen from the request body or sets a state, so the route is one kind here (a known blind spot)",
+    ),
     **dict.fromkeys(
         (
             "actions",
@@ -239,21 +290,34 @@ UNKNOWN_POST_SEGMENTS: dict[str, str] = {
             "comments",
             "consents",
             "contributing-factors",
+            "corrections",
             "damage",
             "entries",
             "exceptions",
+            "grants",
+            "invitations",
+            "lines",
             "members",
             "notes",
             "pairings",
             "parties",
             "payments",
+            "photos",
+            "post-event-reviews",
             "prices",
             "resources",
+            "reviews",
             "risk-assessments",
             "scan-jobs",
+            "scans",
+            "steps",
             "stops",
+            "tasks",
             "timeline",
+            "trips",
             "units",
+            "updates",
+            "versions",
             "visits",
             "volunteer-invites",
         ),
@@ -261,45 +325,74 @@ UNKNOWN_POST_SEGMENTS: dict[str, str] = {
     ),
     **dict.fromkeys(
         (
-            "consent",
-            "finish",
-            "handoff",
-            "join",
-            "leave",
-            "login",
-            "redeem",
-            "resend-verification",
-            "sign-in-setup",
-            "start",
-        ),
-        "sign-in or app-membership flow step, not a guarded record action (write)",
-    ),
-    **dict.fromkeys(
-        (
             "amend",
             "balance",
             "bufr-override",
             "check",
+            "clock-in",
+            "computation",
             "correct",
             "deposit-received",
+            "dissemination",
+            "draft",
+            "duplicate",
             "email",
-            "exports",
             "import",
+            "manual-deposit",
             "manual-payments",
             "merge",
             "platform-fee",
             "postpone",
             "refresh",
             "reschedule",
+            "retry",
+            "rotate",
             "rotate-secret",
             "sales",
-            "status",
+            "table-state-refresh",
             "test",
             "till",
             "unverify",
+            "validate",
             "verify",
         ),
-        "verb outside the taxonomy, reviewed as a write of the item (own kind in #3424 where noted)",
+        "verb outside the taxonomy, reviewed as a write of the item",
+    ),
+    **dict.fromkeys(
+        (
+            "bank-transfer.csv",
+            "export.csv",
+            "exports",
+            "gl-journal.csv",
+            "ticket-list",
+        ),
+        "POST that returns an export file (read-like, listed as write)",
+    ),
+    **dict.fromkeys(
+        (
+            "bookings",
+            "consent",
+            "email-code",
+            "finish",
+            "follow",
+            "handoff",
+            "join",
+            "leave",
+            "login",
+            "messages",
+            "notify",
+            "orders",
+            "read",
+            "redeem",
+            "resend-verification",
+            "rsvp",
+            "save",
+            "sign-in-setup",
+            "start",
+            "stop",
+            "waitlist",
+        ),
+        "sign-in, membership or public-visitor flow step, not a guarded record action (write)",
     ),
 }
 
@@ -314,6 +407,33 @@ def classify(method: str, path: str) -> str:
     return POST_VERBS.get(last, "write")
 
 
+def _domain(file: str) -> str:
+    return file.split("/")[1]
+
+
+def _route_keys(route: APIRoute) -> frozenset[str]:
+    """Keys the matrix walk names, plus keys checked by the handler's own code (found by
+    the scan below, so helper chains count) or by a function it calls, which the matrix
+    walk misses for ``module.fn`` calls. One level, same domain package only."""
+    keys = set(_keys_named(route))
+    by_function: dict[tuple[str, str], set[str]] = defaultdict(set)
+    by_name: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for scanned_file, scanned, key in _checked_calls():
+        by_function[scanned_file, scanned].add(key)
+        by_name[scanned].append((scanned_file, key))
+    for handler in [route.endpoint, *_callables(route.dependant)]:
+        name = getattr(handler, "__name__", "")
+        file = f"{getattr(handler, '__module__', '').replace('.', '/')}.py"
+        keys |= by_function.get((file, name), set())
+        for callee in _edges().get((file, name), ()):
+            keys.update(
+                key
+                for callee_file, key in by_name.get(callee, ())
+                if _domain(callee_file) == _domain(file)
+            )
+    return frozenset(keys)
+
+
 def _kinds_by_key() -> dict[str, dict[str, list[str]]]:
     kinds: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
     for context in iter_route_contexts(app.routes):
@@ -323,7 +443,7 @@ def _kinds_by_key() -> dict[str, dict[str, list[str]]]:
             continue
         if not path.startswith(f"{API}/"):
             continue
-        keys = _keys_named(route)
+        keys = _route_keys(route)
         for method in sorted((context.methods or set()) - IGNORED_METHODS):
             relative = path.removeprefix(API)
             for key in keys:
@@ -331,15 +451,18 @@ def _kinds_by_key() -> dict[str, dict[str, list[str]]]:
     return kinds
 
 
-def _unknown_post_segments() -> dict[str, list[str]]:
-    """POST segments after a ``{param}`` that ``POST_VERBS`` does not know."""
+def _unknown_segments() -> dict[str, list[str]]:
+    """POST, PUT and PATCH segments after a ``{param}`` that ``POST_VERBS`` does not know,
+    on every API route (keyed or not)."""
     found: dict[str, list[str]] = defaultdict(list)
     for context in iter_route_contexts(app.routes):
         route = context.original_route
         path = context.path_format
-        if not isinstance(route, APIRoute) or path is None or not _keys_named(route):
+        if not isinstance(route, APIRoute) or path is None:
             continue
-        if "POST" not in (context.methods or set()):
+        if not path.startswith(f"{API}/"):
+            continue
+        if not {"POST", "PUT", "PATCH"} & (context.methods or set()):
             continue
         segments = [segment for segment in path.removeprefix(API).split("/") if segment]
         last = segments[-1]
@@ -386,7 +509,9 @@ def test_a_key_guards_one_kind_of_write() -> None:
     offenders = {
         key: _write_kinds(by_kind)
         for key, by_kind in _kinds_by_key().items()
-        if len(_write_kinds(by_kind)) > 1 and key not in KNOWN_MIXED
+        if len(_write_kinds(by_kind)) > 1
+        and key not in KNOWN_MIXED
+        and key not in SERVICE_MIXED
     }
     assert offenders == {}, (
         "Keys guarding more than one kind of action (split them, never list them):\n"
@@ -433,9 +558,7 @@ def test_known_mixed_keys_still_offend_and_have_not_grown() -> None:
 # named like a read still counts when that function is used as a guard (passed on as a
 # value, e.g. ``Depends(get_hr_setup_user)``).
 #
-# What it cannot see: a key built at run time (``require_case_permission(suffix)``), a key
-# held in a variable or attribute that is not a module-level constant with one value across
-# ``src``, and a check reached only through a method (``self.x``). Those stay in #3424.
+# Blind spots: see the module docstring (the list there is the complete one).
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 CHECKERS = frozenset(
@@ -469,11 +592,13 @@ NAME_VERBS: dict[str, str] = {
             "duplicate",
             "put",
             "patch",
+            "write",
+            "replace",
         ),
         "write",
     ),
     **dict.fromkeys(("delete", "remove", "discard"), "delete"),
-    **dict.fromkeys(("approve", "reject", "decline", "accept"), "approve"),
+    **dict.fromkeys(("approve", "reject", "decline", "accept", "resolve"), "approve"),
     **dict.fromkeys(("publish", "issue", "submit"), "publish"),
     **dict.fromkeys(("cancel", "void", "revoke", "withdraw", "expire"), "cancel"),
     **dict.fromkeys(
@@ -491,6 +616,8 @@ def _name_kind(function: str) -> str:
     words = function.strip("_").split("_")
     if "draft" in words and words[0] in {"delete", "remove", "discard"}:
         return "write"  # discarding one's own draft is part of drafting
+    if words[0] == "set" and words[-1] in {"active", "enabled"}:
+        return "close"  # set_site_active: an on/off switch, like activate and disable
     for word in words:
         if word in NAME_VERBS:
             return NAME_VERBS[word]
@@ -500,7 +627,9 @@ def _name_kind(function: str) -> str:
 @cache
 def _parsed() -> dict[str, ast.Module]:
     return {
-        path.relative_to(SRC.parent).as_posix(): ast.parse(path.read_text())
+        path.relative_to(SRC.parent).as_posix(): ast.parse(
+            path.read_text(encoding="utf-8")
+        )
         for path in sorted(SRC.rglob("*.py"))
     }
 
@@ -687,6 +816,7 @@ class _CheckVisitor(ast.NodeVisitor):
         self.local = local
         self.scope: list[str] = []
         self.calls: list[Call] = []
+        self.edges: list[Call] = []  # (file, function, callee name): who calls whom
 
     def visit_FunctionDef(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
         self.scope.append(node.name)
@@ -702,6 +832,7 @@ class _CheckVisitor(ast.NodeVisitor):
     def visit_Call(self, node: ast.Call) -> None:
         name = _callee(node)
         if self.scope:  # module scope is a route alias, walked above
+            self.edges.append((self.file, self.scope[-1], name))
             if name in CHECKERS:
                 for argument in [*node.args, *(k.value for k in node.keywords)]:
                     self._add(_key_of(argument, self.local))
@@ -716,16 +847,58 @@ class _CheckVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
 
+GUARD_PREFIXES = ("require", "has_", "can_", "get_", "is_")
+
+
+def _is_guard_helper(function: str) -> bool:
+    """A function whose name carries no action and that checks a fixed key: its
+    callers inherit the key (a read-named one only when used as a dependency)."""
+    if _call_kind(function) != UNCLASSIFIED_KIND:
+        return False
+    return function.lstrip("_").startswith(GUARD_PREFIXES) or function in _guard_names()
+
+
 @cache
-def _checked_calls() -> tuple[Call, ...]:
-    calls: list[Call] = []
+def _scan() -> tuple[tuple[Call, ...], dict[tuple[str, str], frozenset[str]]]:
+    calls: set[Call] = set()
+    edges: set[Call] = set()
     for file, tree in _parsed().items():
         if file.endswith("/auth/policy.py"):
             continue  # defines the checkers
         visitor = _CheckVisitor(file, _constants(tree))
         visitor.visit(tree)
-        calls.extend(visitor.calls)
-    return tuple(sorted(set(calls)))
+        calls.update(visitor.calls)
+        edges.update(visitor.edges)
+    # A guard helper with a fixed key hands the key to every function of its own domain
+    # package that calls it, and so on up the chain (a fixed point), so the callers'
+    # names classify it. Same domain only: ``_require_manage`` exists in several.
+    while True:
+        helpers: dict[str, set[tuple[str, str]]] = defaultdict(set)
+        for file, function, key in calls:
+            if _is_guard_helper(function):
+                helpers[function].add((_domain(file), key))
+        inherited = {
+            (file, caller, key)
+            for file, caller, callee in edges
+            if callee in helpers and caller != callee
+            for domain, key in helpers[callee]
+            if domain == _domain(file)
+        }
+        if inherited <= calls:
+            break
+        calls |= inherited
+    called: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for file, caller, callee in edges:
+        called[file, caller].add(callee)
+    return tuple(sorted(calls)), {k: frozenset(v) for k, v in called.items()}
+
+
+def _checked_calls() -> tuple[Call, ...]:
+    return _scan()[0]
+
+
+def _edges() -> dict[tuple[str, str], frozenset[str]]:
+    return _scan()[1]
 
 
 def _call_kind(function: str) -> str:
@@ -789,6 +962,46 @@ SERVICE_MIXED: dict[str, tuple[tuple[str, ...], str]] = {
         ("approve", "write"),
         "approve a registration, and the add-staff permission check names it too",
     ),
+    "timesheet.approve": (
+        ("approve", "write"),
+        "approve a timesheet; the workflow-actions route also posts under it",
+    ),
+    "roster.rules.manage": (
+        ("delete", "write"),
+        "save a rule set (edit) and clear it (DELETE rule-set)",
+    ),
+    "attendance.sites.manage": (
+        ("close", "write"),
+        "create a clock site and switch it active or inactive (set_site_active)",
+    ),
+    "attendance.terminals.manage": (
+        ("delete", "write"),
+        "map and import terminal users, and remove a mapping",
+    ),
+    "hr.payroll.read.amounts": (
+        ("approve", "write"),
+        "read key also named on issue-approval and table-state-refresh (any-of)",
+    ),
+    "notifications.manage": (
+        ("delete", "write"),
+        "settings and snoozes: create and update, delete a snooze",
+    ),
+    "janitorial.scope.manage": (
+        ("cancel", "write"),
+        "contractors and grants: create and assign, revoke a grant",
+    ),
+    "janitorial.shifts.manage": (
+        ("approve", "write"),
+        "shift patterns and assignments plus resolving a problem report",
+    ),
+    "transport.timetable.manage": (
+        ("delete", "write"),
+        "edit the timetable and delete a trip",
+    ),
+    "ticketing.manage": (
+        ("cancel", "close", "write"),
+        "admin console: events, close an event, void and unvoid tickets (ADR-0076)",
+    ),
     "stores.request": (
         ("publish", "write"),
         "own requisition lifecycle on one key: create, edit, submit",
@@ -826,8 +1039,8 @@ SERVICE_MIXED: dict[str, tuple[tuple[str, ...], str]] = {
         "create and submit a timesheet on someone's behalf",
     ),
     "timesheet.submit.self": (
-        ("publish", "write"),
-        "own-timesheet lifecycle on one key: draft, discard the draft, submit",
+        ("delete", "publish", "write"),
+        "own-timesheet lifecycle on one key: draft, submit, and DELETE of the draft",
     ),
 }
 
@@ -850,6 +1063,16 @@ UNCLASSIFIED: dict[Call, str] = {
         "require_review_decider",
         "auth.access_reviews.decide",
     ): GUARD,
+    (
+        "src/auth/access.py",
+        "review",
+        "auth.access_reviews.decide",
+    ): "review: records or decides a review; the word is ambiguous, so not guessed",
+    (
+        "src/auth/access.py",
+        "review_legacy",
+        "auth.access_reviews.decide",
+    ): "review: records or decides a review; the word is ambiguous, so not guessed",
     ("src/auth/admin_service.py", "require_people_reader", "user.read.all"): GUARD,
     (
         "src/auth/assignments.py",
@@ -861,6 +1084,7 @@ UNCLASSIFIED: dict[Call, str] = {
         "require_assignment_management",
         "user.roles.assign",
     ): GUARD,
+    ("src/auth/newsletter_choice.py", "choose", "user.onboarding.read"): READ_ONLY,
     (
         "src/auth/onboarding.py",
         "resend_verification",
@@ -873,6 +1097,11 @@ UNCLASSIFIED: dict[Call, str] = {
         "admin_change_username",
         "user.username.change",
     ): "change a username (a plain edit, own verb)",
+    (
+        "src/auth/routers/governance.py",
+        "record_access_review",
+        "auth.access_reviews.decide",
+    ): "review: records or decides a review; the word is ambiguous, so not guessed",
     ("src/auth/sign_in_setup.py", "_in_scope", "user.sign_in_setup.issue"): GUARD,
     (
         "src/aviationmet/approval_source.py",
@@ -935,11 +1164,6 @@ UNCLASSIFIED: dict[Call, str] = {
     ): "reorder gallery photos (an edit)",
     (
         "src/bookings/router.py",
-        "replace_working_hours",
-        "bookings.hours.replace",
-    ): "replace a provider's hours (an edit)",
-    (
-        "src/bookings/router.py",
         "rotate_calendar_feed",
         "bookings.calendar_feed.rotate",
     ): "rotate a feed token: its own kind (no rotate verb in the taxonomy)",
@@ -971,7 +1195,9 @@ UNCLASSIFIED: dict[Call, str] = {
         "cap.alert.escalate",
     ): "escalate an alert: split as cap.alert.escalate (#3424 A3)",
     ("src/cap/escalation.py", "lookup", "cap.alert.read"): READ_ONLY,
+    ("src/cap/ibf_suggest.py", "matrix", "cap.alert.read"): READ_ONLY,
     ("src/cap/ibf_suggest.py", "require_access", "cap.alert.read"): GUARD,
+    ("src/cap/ibf_suggest.py", "suggest", "cap.alert.read"): READ_ONLY,
     (
         "src/cap/service.py",
         "record_review",
@@ -984,6 +1210,7 @@ UNCLASSIFIED: dict[Call, str] = {
         "user.sign_in_setup.issue",
     ): GUARD,
     ("src/dependencies.py", "get_current_role_assigner", "user.roles.assign"): GUARD,
+    ("src/dependencies.py", "get_current_user_manager", "user.manage"): GUARD,
     ("src/dependencies.py", "is_user_manager", "user.manage"): GUARD,
     ("src/eregister/router.py", "_require_register_access", "eregister.observe"): GUARD,
     (
@@ -1016,6 +1243,11 @@ UNCLASSIFIED: dict[Call, str] = {
         "review_register_observation",
         "eregister.observations.review",
     ): "eRegister review (#3424 B4)",
+    (
+        "src/eregister/router.py",
+        "validate_synop_observation",
+        "eregister.observe",
+    ): READ_ONLY,
     (
         "src/events/dependencies.py",
         "require_moderation_reader",
@@ -1052,6 +1284,12 @@ UNCLASSIFIED: dict[Call, str] = {
     ): GUARD,
     (
         "src/hr/attendance/clock_service.py",
+        "_site_for_manage",
+        "attendance.sites.manage",
+    ): GUARD,
+    ("src/hr/attendance/clock_service.py", "_site_for_manage", "roster.manage"): GUARD,
+    (
+        "src/hr/attendance/clock_service.py",
         "clock_checked",
         "timesheet.submit.self",
     ): "clock a punch in or out for oneself",
@@ -1080,6 +1318,16 @@ UNCLASSIFIED: dict[Call, str] = {
         "_require_roster_manage",
         "roster.manage",
     ): GUARD,
+    (
+        "src/hr/attendance/terminal_service.py",
+        "reprocess",
+        "attendance.terminals.manage",
+    ): "re-run a computation (a write by the system)",
+    (
+        "src/hr/attendance/terminal_service.py",
+        "reprocess",
+        "roster.manage",
+    ): "re-run a computation (a write by the system)",
     ("src/hr/audit.py", "_organisation_admin", "hr.organisations.update"): GUARD,
     (
         "src/hr/audit.py",
@@ -1193,6 +1441,8 @@ UNCLASSIFIED: dict[Call, str] = {
         "compute",
         "hr.payroll.prepare",
     ): "compute a payroll period (a write under prepare)",
+    ("src/hr/payroll/service.py", "period_detail", "hr.payroll.export"): READ_ONLY,
+    ("src/hr/payroll/service.py", "period_detail", "hr.payroll.prepare"): READ_ONLY,
     (
         "src/hr/roster/router.py",
         "bulk_assignments",
@@ -1203,8 +1453,26 @@ UNCLASSIFIED: dict[Call, str] = {
         "_require_department_rules_scope",
         "roster.rules.manage",
     ): GUARD,
+    ("src/hr/roster/rule_service.py", "check_period_rules", "roster.manage"): READ_ONLY,
     ("src/hr/roster/rule_service.py", "check_period_rules", "roster.view"): READ_ONLY,
+    (
+        "src/hr/roster/schemas.py",
+        "_fill_allowed_actions",
+        "hr.payroll.export",
+    ): READ_ONLY,
+    (
+        "src/hr/roster/schemas.py",
+        "_fill_allowed_actions",
+        "hr.payroll.prepare",
+    ): READ_ONLY,
+    ("src/hr/roster/service.py", "caller_roster_actions", "roster.manage"): READ_ONLY,
     ("src/hr/roster/service.py", "can_manage_roster_drafts", "roster.manage"): GUARD,
+    (
+        "src/hr/roster/service.py",
+        "load_provisional_holidays",
+        "roster.manage",
+    ): READ_ONLY,
+    ("src/hr/roster/service.py", "require_draft_visible", "roster.manage"): GUARD,
     (
         "src/hr/roster/service.py",
         "require_global_roster_manage",
@@ -1247,8 +1515,12 @@ UNCLASSIFIED: dict[Call, str] = {
         "apply_workflow_action",
         "workflow.instance.action",
     ): WORKFLOW,
-    ("src/incidents/record_links.py", "_resolve", "incidents.incidents.read"): GUARD,
     ("src/incidents/router.py", "_can_private", "incidents.incidents.private"): GUARD,
+    (
+        "src/incidents/router.py",
+        "_detail_response",
+        "incidents.incidents.private",
+    ): READ_ONLY,
     ("src/janitorial/access.py", "access", "janitorial.catalogue.manage"): GUARD,
     ("src/janitorial/access.py", "access", "janitorial.scope.manage"): GUARD,
     ("src/janitorial/access.py", "access", "janitorial.shifts.manage"): GUARD,
@@ -1265,12 +1537,37 @@ UNCLASSIFIED: dict[Call, str] = {
         "require_scope_admin",
         "janitorial.scope.manage",
     ): GUARD,
+    (
+        "src/janitorial/access.py",
+        "require_scope_admin_for",
+        "janitorial.scope.manage",
+    ): GUARD,
     ("src/janitorial/access.py", "require_shifts", "janitorial.shifts.manage"): GUARD,
     ("src/janitorial/access.py", "require_staff", "janitorial.staff.manage"): GUARD,
+    (
+        "src/janitorial/people/service.py",
+        "grants",
+        "janitorial.scope.manage",
+    ): READ_ONLY,
+    (
+        "src/janitorial/sites/service.py",
+        "_require_manager",
+        "janitorial.scope.manage",
+    ): GUARD,
+    (
+        "src/janitorial/work/problems.py",
+        "photo_link",
+        "janitorial.shifts.manage",
+    ): READ_ONLY,
     (
         "src/janitorial/work/problems.py",
         "visit_photo_link",
         "janitorial.visit_photos.open",
+    ): READ_ONLY,
+    (
+        "src/janitorial/work/service.py",
+        "area_qr",
+        "janitorial.shifts.manage",
     ): READ_ONLY,
     ("src/janitorial/work/service.py", "cleaner", "janitorial.work"): GUARD,
     (
@@ -1311,9 +1608,19 @@ UNCLASSIFIED: dict[Call, str] = {
     ("src/rewards/audit.py", "_rewards_manager", "rewards.manage"): GUARD,
     ("src/rewards/dependencies.py", "get_rewards_manager", "rewards.manage"): GUARD,
     ("src/stores/access.py", "has_organisation_wide_manage", "stores.manage"): GUARD,
+    (
+        "src/stores/access.py",
+        "require_organisation_wide_manage",
+        "stores.manage",
+    ): GUARD,
     ("src/stores/audit.py", "check", "stores.view"): READ_ONLY,
     ("src/stores/service.py", "_authority", "stores.manage"): GUARD,
     ("src/stores/service.py", "_load", "stores.view"): GUARD,
+    (
+        "src/stores/service.py",
+        "record_movement",
+        "stores.manage",
+    ): "record a stock movement (a write)",
     (
         "src/subscriptions/router.py",
         "send_newsletter_test",
@@ -1421,10 +1728,10 @@ def test_unclassified_checks_are_listed_and_still_exist() -> None:
     assert all(reason.strip() for reason in UNCLASSIFIED.values())
 
 
-def test_unknown_post_segments_are_listed_and_still_exist() -> None:
-    present = set(_unknown_post_segments())
-    missing = sorted(present - set(UNKNOWN_POST_SEGMENTS))
-    stale = sorted(set(UNKNOWN_POST_SEGMENTS) - present)
+def test_unknown_segments_are_listed_and_still_exist() -> None:
+    present = set(_unknown_segments())
+    missing = sorted(present - set(UNKNOWN_SEGMENTS))
+    stale = sorted(set(UNKNOWN_SEGMENTS) - present)
     assert missing == [], (
         "POST segments after an item id that the taxonomy does not know; add the verb "
         "to POST_VERBS with its kind, or list it with a reason:\n" + "\n".join(missing)

@@ -107,9 +107,9 @@ test("a low disk alerts once per day on the factory-landed issue, only with --ap
     main([...base, "--apply", "--alert"], { sh: fakeSh(live, low), out: quiet, paths: ["/"], host: "h" });
     assert.ok(live.some((c) => c.startsWith("gh issue comment 77")));
     assert.ok(live.some((c) => c.startsWith("BODY Low disk space: h ")));
-    const quiet = [];
-    main([...base, "--apply", "--alert"], { sh: fakeSh(quiet), out: quiet, paths: ["/"], host: "h" });
-    assert.equal(quiet.some((c) => c.startsWith("gh issue comment")), false);
+    const again = [];
+    main([...base, "--apply", "--alert"], { sh: fakeSh(again), out: quiet, paths: ["/"], host: "h" });
+    assert.equal(again.some((c) => c.startsWith("gh issue comment")), false);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

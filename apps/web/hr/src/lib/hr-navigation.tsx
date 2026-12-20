@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarClock,
   CalendarDays,
+  CircleCheckBig,
   ClipboardList,
   FileText,
   GraduationCap,
@@ -23,6 +24,7 @@ import {
  * an item that several keys open lists them as `a|b`.
  */
 const ANY = "|";
+const LEAVE_APPROVAL_KEY = "workflow.instance.action";
 const PAYROLL_KEYS = [
   "hr.payroll.prepare",
   "hr.payroll.approve",
@@ -123,6 +125,13 @@ export function hrNavigation({
           url: `${base}/roster`,
           icon: <CalendarClock />,
           tab: true,
+        },
+        {
+          id: "leave-approvals",
+          title: "Leave approvals",
+          url: `${base}/leave/approvals`,
+          icon: <CircleCheckBig />,
+          requires: LEAVE_APPROVAL_KEY,
         },
         {
           id: "forms",

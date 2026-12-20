@@ -53,16 +53,15 @@ const COMMAND_TIMEOUT_MS = 60_000;
 const LAND_TIMEOUT_MS = 20 * 60_000; // gate + settle polls + queue wait
 const LAND_QUEUED = 4;
 const MERGE_CONFLICT = /conflict|not mergeable/iu;
-// Sized for the security bundle (about 150 KB after the docs/security.md
+// Sized for the security bundle (about 195 KB after the docs/security.md
 // excerpt) plus nested AGENTS.md files for changed paths, with margin.
-export const MAX_TRUSTED_INSTRUCTIONS = 192 * 1024;
+export const MAX_TRUSTED_INSTRUCTIONS = 256 * 1024;
 const SECTION_HEADING = /^## (.+?)\s*$/u;
 // docs/security.md sections that are reference or tracking material, not review
 // policy; they made the security bundle exceed the size limit (20 Dec 2026).
 const SECURITY_OMITTED_SECTIONS = new Set([
   "Security Gaps To Track",
   "Image vulnerability policy",
-  "Data retention (public forms and mailing lists)",
 ]);
 
 /** Drop reference-only sections from docs/security.md for the trusted bundle. */

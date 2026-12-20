@@ -1800,7 +1800,7 @@ test("security excerpt drops reference sections and keeps the policy", () => {
     "# T",
     "## Rules For Engineers",
     "keep",
-    "## Data retention (public forms and mailing lists)",
+    "## Image vulnerability policy",
     "drop",
     "## Authorization Model",
     "keep2",

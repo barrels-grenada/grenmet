@@ -605,6 +605,7 @@ def test_stores_roles_are_seeded_with_least_privilege() -> None:
 
 
 @pytest.mark.parametrize("path", ["items", "locations", "stock", "requisitions"])
+@pytest.mark.no_db_reset
 async def test_list_endpoints_require_authentication(
     async_client: httpx.AsyncClient, path: str
 ) -> None:

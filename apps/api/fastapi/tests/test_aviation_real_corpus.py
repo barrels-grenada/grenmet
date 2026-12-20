@@ -24,6 +24,7 @@ weather never produce.
 """
 
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -195,11 +196,12 @@ def _taf_differences(message: dict[str, Any], taf: iwxxm_taf.Taf) -> dict[str, A
                 " ".join(forecast.weather) or None,
                 reference["wxString"],
             )
-        if forecast.vertical_visibility_ft is not None:
+        if forecast.vertical_visibility_ft is not None or not carried:
+            vertical = reference["vertVis"]
             differ(
                 f"{at} vertical visibility",
                 forecast.vertical_visibility_ft,
-                reference["vertVis"] * 100,
+                None if vertical is None else vertical * 100,
             )
     return found
 
@@ -296,6 +298,22 @@ def test_the_wmo_metres_per_second_example_is_refused_not_misread() -> None:
 # --- METAR: differential against the reference decode ------------------------------
 
 
+CLOUD_LAYER = re.compile(r"^(FEW|SCT|BKN|OVC)(\d{3})(?:CB|TCU)?$")
+TREND_WORDS = frozenset({"TEMPO", "BECMG", "NOSIG", "RMK"})
+
+
+def _metar_layers(raw: str) -> list[list[Any]]:
+    """The cloud layers of the METAR body (before any trend or remark), as the reference
+    writes them: ``[cover, base in feet]``."""
+    layers: list[list[Any]] = []
+    for token in raw.upper().split():
+        if token in TREND_WORDS:
+            break
+        if layer := CLOUD_LAYER.match(token):
+            layers.append([layer.group(1), int(layer.group(2)) * 100])
+    return sorted(layers)
+
+
 def _metar_differences(message: dict[str, Any]) -> dict[str, Any]:
     decoded = metar_decode.decode(message["raw"])
     elements = awc.elements(message["raw"])
@@ -309,6 +327,7 @@ def _metar_differences(message: dict[str, Any]) -> dict[str, Any]:
         "temperature": (elements["temperature"], reference["temp"]),
         "dew point": (elements["dew_point"], reference["dewp"]),
         "qnh": (elements["qnh"], reference["altim"]),
+        "cloud": (_metar_layers(message["raw"]), sorted(reference["clouds"])),
     }
     return {
         name: {"ours": ours, "reference": theirs}

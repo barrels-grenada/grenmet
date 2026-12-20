@@ -23,7 +23,7 @@ Workflow:
 
 Hard rules:
 - Heavy commands (tests, builds, installs, lint, type-check, commits and pushes) go through `~/.local/bin/heavy`, within its `HEAVY_SLOTS` limit. Never wrap quick reads (`cat`, `grep`, `ps`, `ls`, `git status`, `git log`) in heavy: they queue behind tests for many minutes.
-- Never wait with a `pgrep -f "<pattern>"` loop, inside or outside heavy: the pattern matches the loop's own command line, so it never ends (it froze a heavy slot for 20 minutes, #2125). Never wait on another heavy job from inside a heavy job. Wait on a PID you hold (`wait $pid`, `tail --pid=$pid -f /dev/null`) or on an output file.
+- Never wait with a `pgrep -f "<pattern>"` loop, inside or outside heavy: the pattern matches the loop's own command line, so it never ends (it froze a heavy slot for 20 minutes, #2125). Never wait on another heavy job from inside a heavy job. Wait on a PID you hold (`wait $pid`, `tail --pid=$pid -f /dev/null`) or on an output file. Never `tail --pid=1`, a `--pid=$(pgrep ... || echo 1)` lookup, or a `--pid` that is not your own child: `heavy` refuses them because they never end (#2614).
 - Run long or heavy commands with `run_in_background` and wait with a single Monitor until-loop, or with a timeout of up to 600 s. Never sleep-poll output files or the heavy queue.
 - Never use `git stash`, `git checkout -- <path>`, `git restore`, `git reset --hard`, `git clean`, `git branch -D`, rebase-then-force-push or any force-push. Never pass `--no-verify` or `-c core.hooksPath`. To undo your own edit, edit it back by hand.
 - Always pass file arguments to `pnpm exec ultracite fix`; never run it bare.

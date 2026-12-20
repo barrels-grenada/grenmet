@@ -614,6 +614,7 @@ export { dataFormat } from "./DataFormat.js";
 export type { DataParameter } from "./DataParameter.js";
 export { dataParameter } from "./DataParameter.js";
 export type { DataRequestCreate } from "./DataRequestCreate.js";
+export type { DataRequestMeCreate } from "./DataRequestMeCreate.js";
 export type { DateOfBirthStaffSet } from "./DateOfBirthStaffSet.js";
 export type { DateOfBirthStaffView } from "./DateOfBirthStaffView.js";
 export type { DeductionCategory } from "./DeductionCategory.js";

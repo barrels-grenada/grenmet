@@ -38,5 +38,6 @@ export const contactSendDataRequestErrorSchema = z.union([
 
 /**
  * DataRequestCreate
+ * Deprecated anonymous request (`POST /contact/data-requests`).
  */
 export const contactSendDataRequestBodySchema = dataRequestCreateSchema;

@@ -425,7 +425,7 @@ the table above. All are optional unless stated; empty counts as unset.
 | `BCRYPT_ROUNDS` | Password hash cost (default 12). Below 12 is refused outside `ENVIRONMENT=local`; tests lower it to 4 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Google OAuth web client. All three must be set for Google sign-in; deployment supplies the redirect (`https://auth.<domain>/google/callback`) and the two credentials come from GitHub environment secrets |
 | `GOOGLE_SIGNUP_REQUIRE_HD` | Optional, default `false` (set by the platform owner in the API environment). Off: a verified Google email on any domain may create a new Barrels account. On: a new account on a non-gmail address also needs Google's `hd` claim to equal its domain. Existing accounts always keep the `hd` rule for unlinked matches. |
-| `WEATHER_APP_URL`, `WEATHER_SSO_CLIENT_SECRET` | Legacy: the weather site no longer signs in. Defaults `http://localhost:3003` and empty; see the sign-in section above |
+| `WEATHER_APP_URL`, `WEATHER_SSO_CLIENT_SECRET` | The GMS site signs people in only for the climate data request form (#4067, registry key `weather`). Defaults `http://localhost:3003` and empty; empty secret: the site's sign-in step answers 503. The web app reads the secret and `WEATHER_SESSION_COOKIE_NAME` (default `weather_session`, host-only cookie) too |
 | `MBIA_APP_URL`, `SIGNAL_APP_URL`, `DOCS_APP_URL` | Public URLs of those apps for single sign-on callbacks. Defaults `http://localhost:3005`, `3004` and `3002` |
 | `AUTH_PRIVILEGED_MFA_MODE`, `AUTH_TOTP_ENCRYPTION_KEYS` | Privileged two-step verification; see "Privileged MFA rollout" |
 | `AUTH_STEP_UP_MAX_AGE_MINUTES` | Default `10` (1 to 120). How long after `POST /auth/sessions/me/step-up` (an authenticator code on a `barrels-admin` session) a high-impact superuser action stays allowed; after that the route answers 403 `step_up_required` (ADR-0070 section 3). Not secret |
@@ -547,13 +547,13 @@ Each app names its cookie with its own `<APP>_SESSION_COOKIE_NAME` (for example
 `HR_SESSION_COOKIE_NAME` in `apps/web/hr`), defaulting to the value above. Docs no longer
 reads `DOCS_SESSION_COOKIE_NAME`; only its example file still lists it.
 
-The weather site (gms) has no sign-in (owner, 1 Nov 2026), so it has no entry in
-this table. The API side remains: `src/auth/config.py` still
-reads `WEATHER_APP_URL` and `WEATHER_SSO_CLIENT_SECRET`, `docker-compose.deploy.yml`
-passes both (to the API, and the secret also to `web-gms`), and `deploy.yml` and
-`render-env.py` still carry the secret. They are harmless while the secret is
-empty and can be removed from those owner-merge files together with the API
-registry entry.
+The weather site (gms) has no account button and no general sign-in (owner,
+1 Nov 2026). Its only sign-in is the climate data request form (#4067), which
+uses the `weather` registry key: `src/auth/config.py` reads `WEATHER_APP_URL`
+and `WEATHER_SSO_CLIENT_SECRET`, `docker-compose.deploy.yml` passes both (to the
+API, and the secret also to `web-gms`), and `deploy.yml` and `render-env.py`
+carry the secret. `web-gms` also reads `WEATHER_SESSION_COOKIE_NAME` and
+`AUTH_APP_URL`. Empty secret: that sign-in answers 503.
 
 The units switch is on the home page only (it lives in the home hero card, not
 the header), so other pages show the saved choice without a control.

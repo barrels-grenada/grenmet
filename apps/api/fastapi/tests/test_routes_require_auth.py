@@ -254,7 +254,7 @@ ALLOWED: dict[tuple[str, str], str] = {
     (
         "POST",
         "/contact/data-requests",
-    ): "public data-rights request form (Turnstile and rate limits)",
+    ): "deprecated anonymous data request form (Turnstile and rate limits); the signed-in route is POST /contact/me/data-requests",
     ("POST", "/feedback"): "public feedback form",
     (
         "GET",

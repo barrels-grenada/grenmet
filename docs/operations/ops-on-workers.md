@@ -108,8 +108,11 @@ through auth.barrels.gd on workerd, a signed-in picture (needs a staff session),
 `/csp-report` reached on the Worker, and the Worker bundle size against the plan
 limit. Enforcing CSP is not on; it waits for a clean Report-Only window.
 
+## Deploy workflow and edge (#1887)
+
+`.github/workflows/deploy-ops-workers.yml` builds and deploys on a `staging` push and a published release (needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in each environment; no Sentry). `ops` is on the redirect rule's allowlist (`scripts/production/cloudflare-hosts.json`) and the staging host has an Access application in `infra/cloudflare/tofu/staging`.
+
 ## Later slices (not in O1)
 
-A deploy workflow (`.github/workflows`, a copy of the gaa-admin one), the Docker
-service and its release scope, and e2e journeys for the Now view and the two
+The Docker service and its release scope, and e2e journeys for the Now view and the two
 forms.

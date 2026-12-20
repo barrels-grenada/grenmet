@@ -4,7 +4,7 @@ Signed-in data requests take the account's name (first + last up to 201, or the
 username up to 255), which did not fit String(120). Additive widening only.
 
 Revision ID: datareqname20270106
-Revises: memberreadgrants20270106
+Revises: caplibraryapprove20270107
 """
 
 import sqlalchemy as sa
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "datareqname20270106"
-down_revision = "memberreadgrants20270106"
+down_revision = "caplibraryapprove20270107"
 branch_labels = None
 depends_on = None
 # Widening varchar(120) to 255 keeps every row and old code keeps working,

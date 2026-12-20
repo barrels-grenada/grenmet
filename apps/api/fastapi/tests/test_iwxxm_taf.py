@@ -75,6 +75,15 @@ def test_hour_24_is_the_end_of_the_day() -> None:
     assert taf.valid_to == datetime(2026, 12, 17, 0, tzinfo=UTC)
 
 
+def test_a_non_ascii_digit_issue_time_is_not_echoed_as_a_missing_z() -> None:
+    with pytest.raises(iwxxm_taf.TafParseError) as caught:
+        iwxxm_taf.parse(
+            "TAF TGPY \u0661\u0668\u0660\u0664\u0660\u0660 1806/1906 10013KT", ISSUED
+        )
+    assert "\u0661" not in str(caught.value)
+    assert "letter Z" not in str(caught.value)
+
+
 @pytest.mark.parametrize(
     ("text", "reason"),
     [

@@ -31,6 +31,10 @@ const UNKNOWN_ARG = /unknown argument/u;
 const NEEDS_NUMBER = /number/u;
 const DRY_LOG = /dry run on testhost/u;
 const UV_LOG = /would run `uv cache prune`/u;
+const FILE_RECENT = /file changed recently/u;
+const GIT_INDEX = /git index/u;
+const SESSION_LOCK = /session lock/u;
+const PROC_INSIDE = /process \d+ is running inside/u;
 const quiet = () => undefined;
 const FORMATTED = /5\.0 GB free of 100 GB \(5%\)/u;
 const DF =
@@ -278,20 +282,20 @@ test("a recent git index, untracked file, session lock or process in it makes it
   const dir = oldRepo();
   try {
     writeFileSync(join(dir, "new.txt"), "n"); // untracked and fresh
-    assert.match(activityReason(dir, 2 * HOUR), /file changed recently/u);
+    assert.match(activityReason(dir, 2 * HOUR), FILE_RECENT);
     rmSync(join(dir, "new.txt"));
     spawnSync("touch", [join(dir, ".git", "index")]);
-    assert.match(activityReason(dir, 2 * HOUR), /git index/u);
+    assert.match(activityReason(dir, 2 * HOUR), GIT_INDEX);
     spawnSync("touch", ["-d", "2020-01-01", join(dir, ".git", "index")]);
     mkdirSync(join(dir, ".claude"));
     writeFileSync(join(dir, ".claude", "session.lock"), "");
     spawnSync("touch", ["-d", "2020-01-01", join(dir, ".claude", "session.lock"), join(dir, ".claude")]);
-    assert.match(activityReason(dir, 2 * HOUR), /session lock/u);
+    assert.match(activityReason(dir, 2 * HOUR), SESSION_LOCK);
     rmSync(join(dir, ".claude"), { recursive: true });
     const sleeper = spawn("sleep", ["30"], { cwd: dir, stdio: "ignore" });
     await new Promise((r) => setTimeout(r, 200));
     try {
-      assert.match(activityReason(dir, 2 * HOUR), /process \d+ is running inside/u);
+      assert.match(activityReason(dir, 2 * HOUR), PROC_INSIDE);
     } finally {
       sleeper.kill();
     }

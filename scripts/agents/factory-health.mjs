@@ -41,8 +41,21 @@ const NUMBER = /^\d+(\.\d+)?$/u;
 const ISSUE_NUMBER = /^\d+$/u;
 const PERCENT_OR_GB_OR_HOURS = /pct|gb|hours/iu;
 const WHITESPACE = /\s+/u;
+const DIGITS = /^\d+$/u;
+const PNPM_ARG = /(^|\/)pnpm(\.c?js)?$/u;
 const PLAYWRIGHT_DIRS = new Set(["test-results", "playwright-report"]);
 const SKIP_WALK = new Set(["node_modules", ".git", ".next", ".turbo"]);
+
+function setValue(out, key, arg, value) {
+  if (value === undefined) return `${arg} needs a value`;
+  if (!PERCENT_OR_GB_OR_HOURS.test(key)) {
+    out[key] = value;
+    return null;
+  }
+  if (!NUMBER.test(value)) return `${arg} needs a number`;
+  out[key] = Number(value);
+  return null;
+}
 
 export function parseArgs(argv, home = homedir()) {
   const out = {
@@ -66,18 +79,18 @@ export function parseArgs(argv, home = homedir()) {
     "--uv-cap-gb": "uvCapGb",
     "--idle-hours": "idleHours",
   };
+  const flags = {
+    "--apply": "apply",
+    "--alert": "alert",
+    "--prune-store": "pruneStore",
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--apply") out.apply = true;
-    else if (arg === "--alert") out.alert = true;
-    else if (arg === "--prune-store") out.pruneStore = true;
+    if (flags[arg]) out[flags[arg]] = true;
     else if (valued[arg]) {
       const value = argv[++i];
-      if (value === undefined) return { error: `${arg} needs a value` };
-      if (PERCENT_OR_GB_OR_HOURS.test(valued[arg])) {
-        if (!NUMBER.test(value)) return { error: `${arg} needs a number` };
-        out[valued[arg]] = Number(value);
-      } else out[valued[arg]] = value;
+      const bad = setValue(out, valued[arg], arg, value);
+      if (bad) return { error: bad };
     } else return { error: `unknown argument ${arg}` };
   }
   return out;
@@ -200,7 +213,7 @@ export function processesInside(dir, procRoot = "/proc", ownPid = process.pid) {
   const found = [];
   let pids;
   try {
-    pids = readdirSync(procRoot).filter((n) => /^\d+$/u.test(n));
+    pids = readdirSync(procRoot).filter((n) => DIGITS.test(n));
   } catch {
     return ["process list unreadable"];
   }
@@ -260,11 +273,11 @@ export function activityReason(
 /** True when another pnpm process is running (scans /proc cmdlines). */
 export function pnpmRunning(procRoot = "/proc", ownPid = process.pid) {
   try {
-    for (const pid of readdirSync(procRoot).filter((n) => /^\d+$/u.test(n))) {
+    for (const pid of readdirSync(procRoot).filter((n) => DIGITS.test(n))) {
       if (Number(pid) === ownPid) continue;
       try {
         const argv = readFileSync(join(procRoot, pid, "cmdline"), "utf8").split("\0");
-        if (argv.some((a) => /(^|\/)pnpm(\.c?js)?$/u.test(a))) return true;
+        if (argv.some((a) => PNPM_ARG.test(a))) return true;
       } catch {
         // exited meanwhile
       }

@@ -146,7 +146,7 @@ class MonitoringTests(unittest.TestCase):
         )
         return opener
 
-    def test_access_token_reaches_only_hosts_behind_cloudflare_access(self):
+    def test_access_token_reaches_only_staging_hosts_and_the_access_protected_one(self):
         token = {
             "PROBE_ACCESS_CLIENT_ID": "id.access",
             "PROBE_ACCESS_CLIENT_SECRET": "s",
@@ -156,14 +156,35 @@ class MonitoringTests(unittest.TestCase):
             self.assertEqual(sent["CF-Access-Client-Id"], "id.access")
             self.assertEqual(sent["CF-Access-Client-Secret"], "s")
             for app, environment in (
-                ("admin", "staging"),
                 ("auth", "production"),
                 ("api", "production"),
+                ("events", "production"),
             ):
                 service = self._live(app)
                 headers = request_headers(service, environment)
                 self.assertNotIn("CF-Access-Client-Id", headers)
                 self.assertNotIn("CF-Access-Client-Secret", headers)
+            # Every https host under the staging domain gets the token (one
+            # Access gate), the API and the Cloudflare Pages ones included.
+            for app in ("admin", "auth", "api", "events", "shopkeeper"):
+                headers = request_headers(self._live(app), "staging")
+                self.assertEqual(headers["CF-Access-Client-Id"], "id.access", app)
+                self.assertEqual(headers["CF-Access-Client-Secret"], "s", app)
+            # Never a host outside the staging domain, even in the staging column.
+            for origin in (
+                "https://admin.barrels.gd",
+                "https://admin.staging.barrels.gd.evil.example",
+                "https://evil-staging.barrels.gd",
+                "http://admin.staging.barrels.gd",
+                "https://admin.staging.barrels.gd:8443",
+                "",
+                None,
+            ):
+                service = self._live("admin")
+                service["environments"]["staging"]["origin"] = origin
+                headers = request_headers(service, "staging")
+                self.assertNotIn("CF-Access-Client-Id", headers, origin)
+                self.assertNotIn("CF-Access-Client-Secret", headers, origin)
         with patch.dict(
             os.environ,
             {"PROBE_ACCESS_CLIENT_ID": "id.access", "PROBE_ACCESS_CLIENT_SECRET": ""},

@@ -1,10 +1,10 @@
 /**
- * Cloudflare Access service-token headers for the staging sites behind Access:
- * Events (GMS Pro left Access for the staging password, #3638). The rule matches scripts/production/smoke.mjs
- * `withAccessToken`: the two headers go only on requests whose origin is exactly
- * https://<app>.<domain> for the one app a journey opts in to, never on the API,
- * the Barrels sign-in host or another app, and nothing is sent when either
- * credential is unset.
+ * Cloudflare Access service-token headers for the staging hosts. One Access gate
+ * covers every `*.staging.barrels.gd` host, so the two headers go on requests to
+ * any https host that is exactly the staging domain or a subdomain of it (no
+ * port, no http), and never to production, a look-alike host or any other
+ * origin. The rule matches scripts/production/smoke.mjs `withAccessToken`.
+ * Nothing is sent when either credential is unset.
  *
  * The request that carries the token is made with Node's fetch, not with a
  * Playwright API request: Playwright writes the headers of its own requests into
@@ -16,7 +16,7 @@ export interface CloudflareAccessCredentials {
 }
 
 /**
- * The options a journey uses to reach the Events site with the Access token. The
+ * The options a journey uses to reach the staging hosts with the Access token. The
  * journey that carries the token records no trace, screenshot or video.
  */
 export const EVENTS_ACCESS_USE = {
@@ -26,28 +26,33 @@ export const EVENTS_ACCESS_USE = {
   video: "off",
 } as const;
 
-/**
- * The app label whose origin carries the token. Only Events is behind Access: GMS Pro
- * staging site uses the same browser password as every other staging host, not
- * Access (#3638).
- */
-export type AccessApp = string;
-
 /** The headers for `url`, or null when this request must not carry them. */
 export function accessHeadersFor(
   url: string,
   domain: string,
-  credentials: CloudflareAccessCredentials | undefined,
-  app: AccessApp = "events"
+  credentials: CloudflareAccessCredentials | undefined
 ): Record<string, string> | null {
   if (!(credentials?.clientId && credentials.clientSecret)) return null;
-  let origin: string;
+  let parsed: URL;
   try {
-    origin = new URL(url).origin;
+    parsed = new URL(url);
   } catch {
     return null;
   }
-  if (origin !== `https://${app}.${domain}`) return null;
+  const bare = domain.toLowerCase();
+  const onStagingHost =
+    parsed.hostname === bare || parsed.hostname.endsWith(`.${bare}`);
+  if (
+    !(
+      onStagingHost &&
+      parsed.protocol === "https:" &&
+      parsed.port === "" &&
+      parsed.username === "" &&
+      parsed.password === ""
+    )
+  ) {
+    return null;
+  }
   return {
     "CF-Access-Client-Id": credentials.clientId,
     "CF-Access-Client-Secret": credentials.clientSecret,
@@ -76,8 +81,6 @@ export type RouteDecision =
     };
 
 export interface RouteOptions {
-  /** The app whose origin carries the token. Defaults to "events". */
-  readonly app?: AccessApp;
   /**
    * The staging basic-auth gate (STAGING_BASIC_AUTH). Traefik checks it behind
    * Access on every staging web host, Events included. The browser sends it only
@@ -126,8 +129,8 @@ const DROPPED_RESPONSE_HEADERS = new Set([
 const DEFAULT_TIMEOUT_MS = 30_000;
 
 /**
- * Decides one routed request. Requests off the exact app origin, or with no
- * credentials, fall back to the browser untouched. Events requests are sent by
+ * Decides one routed request. Requests off the staging domain, or with no
+ * credentials, fall back to the browser untouched. Staging requests are sent by
  * Node's fetch with the Access headers and never follow a redirect: a 3xx from
  * Access goes back to the browser as it is, so the login host never sees the
  * headers. Any failure becomes "abort" with no error kept, so no message, cause or
@@ -140,8 +143,7 @@ export async function routeAccessRequest(
   const extra = accessHeadersFor(
     request.url,
     options.domain,
-    options.credentials,
-    options.app
+    options.credentials
   );
   if (!extra) return { kind: "fallback" };
   const headers: Record<string, string> = {};

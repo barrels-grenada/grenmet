@@ -28,7 +28,7 @@ function basicAuth(): { username: string; password: string } | undefined {
   return { username: value.slice(0, index), password: value.slice(index + 1) };
 }
 
-/** The Cloudflare Access service token for the Events site; unset sends nothing. */
+/** The Cloudflare Access service token for the staging hosts; unset sends nothing. */
 function cloudflareAccess(): StagingOptions["cloudflareAccess"] {
   if (localTarget) return undefined;
   const clientId = process.env.CF_ACCESS_CLIENT_ID;

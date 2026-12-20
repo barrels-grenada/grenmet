@@ -2,7 +2,7 @@ import type { Page, Response } from "@playwright/test";
 import { test as base, expect } from "@playwright/test";
 import { processEnv } from "../kit/env";
 import { claimTotp } from "../kit/totp";
-import type { AccessApp, CloudflareAccessCredentials } from "./access-headers";
+import type { CloudflareAccessCredentials } from "./access-headers";
 import {
   accessHeadersFor,
   parseSetCookie,
@@ -44,14 +44,14 @@ export interface StagingOptions {
   /** The staging basic-auth gate, for browser contexts a spec opens itself. */
   basicAuth: { username: string; password: string } | undefined;
   /**
-   * The Cloudflare Access service token for the Events site (CF_ACCESS_CLIENT_ID
-   * and CF_ACCESS_CLIENT_SECRET). Undefined sends nothing. Sent only to the exact
-   * Events origin (access-headers.ts); never printed.
+   * The Cloudflare Access service token (CF_ACCESS_CLIENT_ID and
+   * CF_ACCESS_CLIENT_SECRET). Undefined sends nothing. Sent only to https hosts
+   * under the staging domain (access-headers.ts); never printed.
    */
   cloudflareAccess: CloudflareAccessCredentials | undefined;
   /**
-   * True only in the journeys that reach the Events site (access-headers.ts
-   * EVENTS_ACCESS_USE). Off everywhere else, so no other journey carries the token.
+   * True only in the journeys that carry the token (access-headers.ts
+   * EVENTS_ACCESS_USE: no trace, screenshot or video). Off everywhere else.
    */
   eventsAccess: boolean;
   /**
@@ -228,29 +228,22 @@ export const test = base.extend<
       { context, basicAuth, cloudflareAccess, eventsAccess, stagingDomain },
       use
     ) => {
-      const gated: {
-        app: AccessApp;
-        credentials: CloudflareAccessCredentials | undefined;
-        enabled: boolean;
-      }[] = [
-        { app: "events", credentials: cloudflareAccess, enabled: eventsAccess },
-      ];
-      for (const { app, credentials, enabled } of gated) {
-        if (
-          !(
-            enabled &&
-            accessHeadersFor(
-              `https://${app}.${stagingDomain}/`,
-              stagingDomain,
-              credentials,
-              app
-            )
-          )
-        ) {
-          continue;
-        }
+      if (
+        eventsAccess &&
+        accessHeadersFor(
+          `https://${stagingDomain}/`,
+          stagingDomain,
+          cloudflareAccess
+        )
+      ) {
+        // Every host under the staging domain (the apex and `*.<domain>`); the
+        // pattern is anchored so a look-alike host never matches, and
+        // accessHeadersFor re-checks each URL. Set-Cookie values are stored on
+        // the context (never printed) so a hop through the sign-in host keeps
+        // its session.
+        const escaped = stagingDomain.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
         await context.route(
-          `https://${app}.${stagingDomain}/**`,
+          new RegExp(`^https://([a-z0-9-]+\\.)*${escaped}/`, "iu"),
           async (route) => {
             const request = route.request();
             const decision = await routeAccessRequest(
@@ -261,11 +254,11 @@ export const test = base.extend<
                 body: request.postDataBuffer(),
               },
               {
-                app,
                 domain: stagingDomain,
-                credentials,
+                credentials: cloudflareAccess,
                 // The staging basic-auth gate is Traefik's; the Worker has none.
                 basicAuth,
+                keepCookies: true,
               }
             );
             if (decision.kind === "fallback") {

@@ -51,12 +51,29 @@ test("the Events origin gets both headers", () => {
   assert.deepEqual(accessHeadersFor(EVENTS_URL, DOMAIN, CREDENTIALS), EXPECTED);
 });
 
-test("other hosts, including the API and look-alike hosts, get none", () => {
+test("every https host under the staging domain gets both headers", () => {
   for (const url of [
     `https://api.${DOMAIN}/api/v1/health`,
     `https://auth.${DOMAIN}/`,
+    `https://gmspro.${DOMAIN}/meteogram`,
+    `https://a.b.${DOMAIN}/`,
+    `https://${DOMAIN}/`,
+  ]) {
+    assert.deepEqual(accessHeadersFor(url, DOMAIN, CREDENTIALS), EXPECTED, url);
+  }
+});
+
+test("production, look-alike, http and other-port hosts get none", () => {
+  for (const url of [
+    "https://barrels.gd/",
+    "https://api.barrels.gd/api/v1/health",
+    "https://events.barrels.gd/",
     `https://events.${DOMAIN}.evil.example.test/`,
-    `https://evil-events.${DOMAIN}/`,
+    `https://evil-${DOMAIN}/`,
+    `https://evil${DOMAIN}/`,
+    `https://${DOMAIN}.example/`,
+    `https://${DOMAIN}@evil.example.test/`,
+    `https://user:pw@events.${DOMAIN}/`,
     `http://events.${DOMAIN}/`,
     `https://events.${DOMAIN}:8443/`,
     "not a url",
@@ -164,7 +181,7 @@ test("the staging basic-auth gate behind Access is answered too (#3718 follow-up
 
 test("other origins and missing credentials fall back, and nothing is fetched", async () => {
   const urls = [
-    `https://api.${DOMAIN}/api/v1/health`,
+    "https://api.barrels.gd/api/v1/health",
     `https://events.${DOMAIN}.evil.example.test/`,
   ];
   for (const url of urls) {
@@ -185,6 +202,26 @@ test("other origins and missing credentials fall back, and nothing is fetched", 
   });
   assert.deepEqual(unset, { kind: "fallback" });
   assert.equal(stub.calls.length, 0);
+});
+
+test("the API and apex hosts of the staging domain are fetched with the token", async () => {
+  for (const url of [
+    `https://api.${DOMAIN}/api/v1/health`,
+    `https://${DOMAIN}/`,
+  ]) {
+    const stub = fetchStub(ok);
+    const decision = await routeEventsRequest(routed(url), {
+      domain: DOMAIN,
+      credentials: CREDENTIALS,
+      fetchImpl: stub.fetchImpl,
+    });
+    assert.equal(decision.kind, "fulfill", url);
+    assert.equal(stub.calls.length, 1, url);
+    assert.equal(
+      stub.calls[0].init.headers["CF-Access-Client-Id"],
+      CREDENTIALS.clientId
+    );
+  }
 });
 
 test("an Access redirect goes back to the browser as it is, once", async () => {
@@ -237,31 +274,6 @@ test("a timeout or unreadable body aborts too", async () => {
   assert.deepEqual(decision, { kind: "abort" });
 });
 
-test("the gmspro origin gets the headers only when the journey names that app", () => {
-  const url = `https://gmspro.${DOMAIN}/meteogram`;
-  assert.deepEqual(
-    accessHeadersFor(url, DOMAIN, CREDENTIALS, "gmspro"),
-    EXPECTED
-  );
-  assert.equal(accessHeadersFor(url, DOMAIN, CREDENTIALS), null);
-  assert.equal(
-    accessHeadersFor(EVENTS_URL, DOMAIN, CREDENTIALS, "gmspro"),
-    null
-  );
-  for (const other of [
-    `https://auth.${DOMAIN}/signin`,
-    `https://api.${DOMAIN}/api/v1/health`,
-    `https://gmspro.${DOMAIN}.evil.example.test/`,
-    `http://gmspro.${DOMAIN}/`,
-  ]) {
-    assert.equal(
-      accessHeadersFor(other, DOMAIN, CREDENTIALS, "gmspro"),
-      null,
-      other
-    );
-  }
-});
-
 test("set-cookie values are returned only when the route keeps cookies", async () => {
   const reply = () => {
     const headers = new Headers();
@@ -271,7 +283,6 @@ test("set-cookie values are returned only when the route keeps cookies", async (
   };
   const url = `https://gmspro.${DOMAIN}/auth/callback`;
   const kept = await routeEventsRequest(routed(url), {
-    app: "gmspro",
     domain: DOMAIN,
     credentials: CREDENTIALS,
     keepCookies: true,
@@ -280,7 +291,6 @@ test("set-cookie values are returned only when the route keeps cookies", async (
   assert.deepEqual(kept.setCookies, ["a=1; Path=/; HttpOnly", "b=2; Secure"]);
   assert.equal(kept.headers["set-cookie"], undefined);
   const dropped = await routeEventsRequest(routed(url), {
-    app: "gmspro",
     domain: DOMAIN,
     credentials: CREDENTIALS,
     fetchImpl: () => Promise.resolve(reply()),

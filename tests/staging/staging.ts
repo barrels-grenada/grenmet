@@ -14,7 +14,7 @@ import {
   SLOW_PAINT_DEADLINE_MS,
   scrollsSideways,
 } from "./network-profile";
-import { formatReport, isOwnHost, watchContextHealth } from "./page-health";
+import { formatReport, watchContextHealth } from "./page-health";
 import { fillSecret } from "./secret-fill";
 
 /**
@@ -165,7 +165,7 @@ export const test = base.extend<
       // noise from the page it skipped on is let through.
       const skippedOnThirdParty =
         testInfo.status === "skipped" &&
-        !issues.some((issue) => isOwnHost(issue.source));
+        !issues.some((issue) => issue.ownHost !== false);
       if (testInfo.status === testInfo.expectedStatus && !skippedOnThirdParty) {
         throw new Error(
           `The page showed ${issues.length} error(s) (page-health.ts):\n${report}`

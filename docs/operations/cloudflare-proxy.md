@@ -499,7 +499,8 @@ See the inventory below. During the soak, Cloudflare → Analytics → look for 
 **Staging must not be opened without a gate.** Staging has no password layer: the
 Cloudflare Access gate over `*.staging.barrels.gd` is its only protection, and it
 is reached only through Cloudflare. With the origin gate off, or the firewall
-restored open (`--restore-open`), a request to the droplet can skip Access (for
+restored open (`--restore-open`, which the script refuses on a staging
+firewall without `--i-understand-staging-is-ungated`), a request to the droplet can skip Access (for
 example another account's Worker sending `Host: hr.staging.barrels.gd`).
 `render-env.py` therefore refuses to render staging unless
 `CLOUDFLARE_PROXY_ENABLED` is `true`, so the switch-off step below does not apply
@@ -512,7 +513,7 @@ change to the last, so do steps 1 to 3 back to back.
 
 1. **Firewall first** (otherwise a grey record cannot be reached):
    ```bash
-   python3 scripts/production/cloudflare-origin-firewall.py --firewall core-staging --restore-open --apply
+   python3 scripts/production/cloudflare-origin-firewall.py --firewall core-production --restore-open --apply
    ```
    Or in the dashboard: Networking → Firewalls → the firewall → Rules → set 80 and
    443 sources back to All IPv4 and All IPv6.
@@ -531,12 +532,12 @@ change to the last, so do steps 1 to 3 back to back.
 4. **Cache rules and the origin header rule** (optional, any time after step 2;
    they do nothing while grey, and removing the header rule while the switch is
    on and records are orange would make every request 403):
-   `python3 scripts/production/cloudflare-origin-header.py --environment staging --remove --apply`,
-   `python3 scripts/production/cloudflare-cache-rules.py --environment staging --remove --apply`.
+   `python3 scripts/production/cloudflare-origin-header.py --environment production --remove --apply`,
+   `python3 scripts/production/cloudflare-cache-rules.py --environment production --remove --apply`.
 5. **Always Use HTTPS** can stay on: it does nothing for grey records, and
    the TLS challenge is back once the switch is off.
 6. Keep the advanced certificate and its subscription unless the proxy is
-   abandoned for good; cancel only after every staging record is grey.
+   abandoned for good; cancel only after every production record is grey.
 
 ## Requests longer than Cloudflare's timeout (inventory)
 

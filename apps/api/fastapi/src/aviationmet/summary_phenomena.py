@@ -29,12 +29,14 @@ _WEATHER = re.compile(
 _CB_CLOUD = re.compile(r"^(?:FEW|SCT|BKN|OVC)\d{3}CB$")
 _CB_REMARK = re.compile(r"^CB(?:-|,|$)")
 _WIND_SHEAR = re.compile(r"^WS(?:\d{3}/.*|)$")
-_VIS_M = re.compile(r"^\d{4}$")
-_CEILING = re.compile(r"^(?:BKN|OVC|VV)(\d{3})$")
+_VIS_M = re.compile(r"^\d{4}(?:N|NE|E|SE|S|SW|W|NW)?$")
+_CEILING = re.compile(r"^(?:BKN|OVC|VV)(\d{3})(?:CB|TCU)?$")
 
 #: What each phenomenon is called in a summary. Order matters only for ``thunder``.
 WORDS: dict[str, re.Pattern[str]] = {
-    "thunderstorm": re.compile(r"\b(?:thunder(?:storms?|y)?|lightning)\b", re.I),
+    "thunderstorm": re.compile(
+        r"\b(?:thunder(?:storms?|showers?|y)?|lightning)\b", re.I
+    ),
     "cumulonimbus": re.compile(
         r"\b(?:cumulonimbus|cb|thunderclouds?|thunderheads?)\b", re.I
     ),
@@ -75,6 +77,13 @@ _NEGATION = re.compile(
     r"|neither|nor|never)\b(?:\W+\w+){0,5}\W*$",
     re.I,
 )
+#: A word after the hazard that says it is not (or no longer) happening.
+_NEGATED_AFTER = re.compile(
+    r"\b(?:not|never|unlikely|absent|ended|ending|ceased|passed|gone|clearing|cleared"
+    r"|no\s+longer|nil)\b|n't\b",
+    re.I,
+)
+_AFTER_BREAK = re.compile(r"[.;:,!?\n]|\bbut\b", re.I)
 _CLAUSE_BREAK = re.compile(r"[.;:,!?\n]|\bbut\b|\bwith\b|\band\b", re.I)
 
 
@@ -99,7 +108,8 @@ def stated(*reports: str) -> tuple[set[str], set[str]]:
         if groups := _weather_groups(token):
             lead, desc, what = groups
             needed = lead != "RE"  # recent weather backs a mention, is not required
-            if "TS" in desc:
+            codes = re.findall("..", what)  # whole two-letter codes, never SGSN as GS
+            if "TS" in re.findall("..", desc):
                 found.add("thunderstorm")
             for code, name in (
                 ("GR", "hail"),
@@ -108,9 +118,9 @@ def stated(*reports: str) -> tuple[set[str], set[str]]:
                 ("FC", "funnel cloud"),
                 ("VA", "volcanic ash"),
             ):
-                if code in what:
+                if code in codes:
                     found.add(name)
-            if "FG" in what:
+            if "FG" in codes:
                 present.add("fog")
             if lead == "+" and needed:
                 required.add("heavy")
@@ -118,7 +128,7 @@ def stated(*reports: str) -> tuple[set[str], set[str]]:
             found.add("cumulonimbus")
         if _WIND_SHEAR.match(token):
             found.add("wind shear")
-        if _VIS_M.match(token) and int(token) < LOW_VISIBILITY_M:
+        if _VIS_M.match(token) and int(token[:4]) < LOW_VISIBILITY_M:
             required.add("low visibility")
         if (ceiling := _CEILING.match(token)) and (
             int(ceiling.group(1)) * 100 < LOW_CEILING_FT
@@ -142,7 +152,10 @@ def mentions(text: str, name: str) -> bool:
         # Only the clause the mention sits in can negate it.
         breaks = list(_CLAUSE_BREAK.finditer(before))
         clause = before[breaks[-1].end() :] if breaks else before
-        if not _NEGATION.search(clause):
+        after = text[match.end() :]
+        if breaks_after := _AFTER_BREAK.search(after):
+            after = after[: breaks_after.start()]
+        if not _NEGATION.search(clause) and not _NEGATED_AFTER.search(after):
             return True
     return False
 

@@ -204,3 +204,40 @@ def test_naming_a_hazard_absent_from_a_real_pair_is_rejected() -> None:
             assert reason == "phenomenon not in report", (case["name"], name)
             checked += 1
     assert checked >= 100
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Thunderstorms are not expected.",
+        "Fog is not forecast.",
+        "Thunderstorms unlikely; cumulonimbus absent.",
+        "No rain, thunderstorms are not forecast.",
+        "Thunderstorms have ended.",
+        "Thunderstorms no longer expected.",
+        "Thunderstorms clearing.",
+        "Thunderstorms and hail are not expected.",
+    ],
+)
+def test_a_mention_negated_after_the_word_is_neither_invented_nor_naming(
+    text: str,
+) -> None:
+    assert _reason(now=text) is None
+    assert _reason(taf=STORM_TAF, now=text) == "phenomenon omitted"
+
+
+def test_a_negation_in_another_clause_does_not_hide_a_mention() -> None:
+    assert _reason(taf=STORM_TAF, now="Thunderstorms later, not fog.") is None
+    assert _reason(taf=STORM_TAF, now="Thunderstorms over the sea.") is None
+
+
+def test_groups_with_a_suffix_and_double_codes_are_read_correctly() -> None:
+    taf = TAF.replace("FEW020", "OVC003TCU")
+    assert _reason(taf=taf) == "phenomenon omitted"
+    assert _reason(metar=METAR.replace("9999", "0800NE")) == "phenomenon omitted"
+    # SGSN is snow grains and snow, not hail.
+    assert _reason(metar=METAR.replace("NOSIG", "SGSN")) is None
+    assert _reason(metar=METAR.replace("NOSIG", "SGSN"), now="Hail") == (
+        "phenomenon not in report"
+    )
+    assert _reason(taf=STORM_TAF, now="Thundershowers possible.") is None

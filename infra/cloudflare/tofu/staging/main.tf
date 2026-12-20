@@ -58,3 +58,38 @@ module "gaa_admin" {
     allowed_emails = var.gaa_admin_access_emails
   }
 }
+
+module "hr" {
+  source = "../modules/web-host"
+
+  account_id         = var.account_id
+  zone_id            = var.zone_id
+  hostname           = "hr.staging.barrels.gd"
+  target             = var.hr_target
+  require_access     = true
+  worker_service     = "hr-web-staging"
+  worker_environment = null
+
+  # No password gate in the Worker, so Access fronts it. HR holds staff records.
+  access = {
+    enabled        = true
+    allowed_emails = var.hr_access_emails
+  }
+}
+
+module "ops" {
+  source = "../modules/web-host"
+
+  account_id         = var.account_id
+  zone_id            = var.zone_id
+  hostname           = "ops.staging.barrels.gd"
+  target             = var.ops_target
+  require_access     = true
+  worker_service     = "ops-web-staging"
+  worker_environment = null
+
+  access = {
+    enabled        = true
+    allowed_emails = var.ops_access_emails
+  }
+}

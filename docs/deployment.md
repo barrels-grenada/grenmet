@@ -13,7 +13,7 @@ This monorepo uses GitHub Actions with self-hosted runners to deploy the Docker 
 runs on its own dedicated Digital Ocean droplet.
 The static sites (Barrels homepage, Babydoll, Elections, `commit.barrels.gd`) are on Cloudflare Pages ([ADR-0036](adr/0036-hosting-split.md) amendment), with `main` as the production branch and, since 18 Dec 2026, a `staging` project each for the homepage, Commit and Elections (note below the domain table); Elections has [its own deployment guide](web/elections-deployment.md). The phone apps on Pages are listed in the [domain table](#canonical-app-domains).
 
-Under [ADR-0073](adr/0073-web-front-ends-on-cloudflare.md) the Next.js front ends are moving to Cloudflare Workers. `deploy-<app>-workers.yml` builds and deploys `gms`, `gmsdash`, `events`, `bookings` and `account` as Workers (staging when the `staging` branch moves, production for a published release). Those workflows never switch a custom domain: that is an owner step in each app's runbook (`operations/<app>-on-workers.md`), and the Docker service keeps serving until then. Which hosts have switched is a live fact; check the runbook, not this guide.
+Under [ADR-0073](adr/0073-web-front-ends-on-cloudflare.md) the Next.js front ends are moving to Cloudflare Workers. `deploy-<app>-workers.yml` builds and deploys `gms`, `gmsdash`, `events`, `bookings`, `account`, `hr` and `ops` as Workers (staging when the `staging` branch moves, production for a published release). Those workflows never switch a custom domain: that is an owner step in each app's runbook (`operations/<app>-on-workers.md`), and the Docker service keeps serving until then. Which hosts have switched is a live fact; check the runbook, not this guide.
 
 Cloudflare configuration (DNS, domains, Access, R2, zone rules) is moving to code under `infra/cloudflare/tofu`; see [ADR-0083](adr/0083-cloudflare-configuration-as-code.md). Until it lands, changes follow the current process.
 
@@ -1030,7 +1030,8 @@ the end of this section after a host change.
 | Babydoll Beauty Bar site (`apps/web/babydoll`) | 3014 | https://babydollbeautybar.com | None | Babydoll Beauty Bar (client) | Cloudflare Pages; the client's zone, on Barrels' Cloudflare account | Live: 200; `www.babydollbeautybar.com` 301 to the apex |
 | Babydoll site, Barrels address (same Pages project) | Static | https://babydoll.barrels.gd | None | Babydoll Beauty Bar (client) | Cloudflare Pages (explicit DNS record) | Live: 301 to `https://babydollbeautybar.com/` |
 | Adminer database browser | 8080 | None (staging profile only) | https://adminer.staging.barrels.gd | Barrels | DigitalOcean | Staging 401 (basic auth); `adminer.barrels.gd` answers 302 to the homepage from the `unused-host` router |
-| Barrels HR (`apps/web/hr`), in development (staff list and record, Add staff, my leave and leave request, Advanced page) | 3016 | https://hr.barrels.gd (not deployed) | https://hr.staging.barrels.gd (not deployed) | Barrels | Cloudflare Workers, planned (ADR-0073); no Workers build or compose service yet | 302 to barrels.gd (Cloudflare rule) on production and staging; the old 403 is [resolved](#hrbarrelsgd-403-resolved) |
+| Barrels HR (`apps/web/hr`), in development (staff list and record, Add staff, my leave and leave request, Advanced page) | 3016 | https://hr.barrels.gd (Worker `hr-web`; not attached until the owner steps in [the runbook](operations/hr-on-workers.md)) | https://hr.staging.barrels.gd (Worker `hr-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-hr-workers.yml`, ADR-0073); no Docker service, so no Traefik router | Allowlisted on both hosts in the edge rule; 302 to barrels.gd until the Worker domain is attached; the old 403 is [resolved](#hrbarrelsgd-403-resolved) |
+| Operations picture desk (`apps/web/ops`, `ops.barrels.gd/<org>`) | 3044 | https://ops.barrels.gd (Worker `ops-web`; not attached until the owner steps in [the runbook](operations/ops-on-workers.md)) | https://ops.staging.barrels.gd (Worker `ops-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-ops-workers.yml`, ADR-0073); no Docker service, so no Traefik router | Allowlisted on both hosts in the edge rule; 302 to barrels.gd until the Worker domain is attached |
 | Shopkeeping, reserved | 3008 | https://shop.barrels.gd (planned) | https://shop.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
 | Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
 | Status page | — | https://status.barrels.gd (live 8 Dec 2026) | none (staging is throwaway) | Barrels | Better Stack hosted (DNS-only CNAME; [status page runbook](operations/status-page.md)) | Better Stack's page; `status.staging.barrels.gd` gets the edge 302 to barrels.gd (off the allowlist 11 Dec 2026, #3054) |
@@ -1047,18 +1048,18 @@ redirect to `https://barrels.gd/` from the origin (issue #1657). Observed on 11 
 `bus` or `mail` gets a **302** to the homepage and a **HEAD** (`curl -I`) gets a **307**.
 These three are on the edge rule's allowlist, so both methods reach the origin, where
 Traefik's temporary redirect middleware answers 302 for GET and 307 for any other
-method (HEAD included). `hr` is not on the allowlist, so the edge answers 302 to both.
+method (HEAD included). `hr` and `ops` are Workers hosts (no origin): they are on the allowlist, so once their Worker domain is attached the Worker answers, and before that Cloudflare finds no origin for them.
 Staging answers 401 from its basic-auth gate. Probe with a GET
 (`curl -s -o /dev/null -w '%{http_code}'`), not `curl -I`. `status` left
 that router on 8 Dec 2026: `status.barrels.gd` is a DNS-only CNAME to Better
 Stack, and `status.staging.barrels.gd` has no router or certificate on the
 origin, so the Redirect Rule below sends it to the homepage (it left the
 allowlist on 11 Dec 2026, #3054).
-`hr`, `developers`, the retired names and
+`developers`, the retired names and
 any other name under the wildcard never reach the origin: since 30 Nov 2026 a Cloudflare
 Redirect Rule answers them with a 302 to `https://barrels.gd/` at the edge
 ([Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts)). Before the rule they
-answered 403 (`hr`) or Cloudflare error 526 (the rest).
+answered 403 (`hr`) or Cloudflare error 526 (the rest); `hr` and `ops` joined the allowlist on 20 Dec 2026.
 Planned moves (owner decisions, 22 Nov 2026, issue #1656): the whole CAP module
 moves to `cap.barrels.gd`, salesbus to `salesbus.barrels.gd`, janitor to
 `janitor.barrels.gd` (a PWA) and bus to its own app or PWA. ADR-0079 (7 Dec 2026) settles both: Janitor and Bus PWAs, Barrels products with the organisation in the path. Domains held by
@@ -1070,7 +1071,7 @@ Re-check every host with:
 ```bash
 for h in barrels.gd www.barrels.gd babydollbeautybar.com www.babydollbeautybar.com \
   auth account admin api bookings events signal elections commit scan gms weather cap gmsdash cms docs mbia \
-  babydoll adminer hr shop bus mail shopkeeper salesbus janitor developers; do
+  babydoll adminer hr ops shop bus mail shopkeeper salesbus janitor developers; do
   case $h in *.*) hosts=$h ;; *) hosts="$h.barrels.gd $h.staging.barrels.gd" ;; esac
   for host in $hosts; do
     printf '%s %s\n' "$host" "$(curl -sS -o /dev/null --max-time 15 -w '%{http_code}' "https://$host/")"
@@ -1118,14 +1119,14 @@ those files (the test pins the list), then re-run the script.
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist, 56 hosts (18 Dec 2026).** Production (27): `www`, `auth`, `account`, `admin`,
+- **Allowlist, 60 hosts (20 Dec 2026).** Production (29): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`. Staging (29, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `hr`, `ops`. Staging (31, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
   `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `surface`, `wis2box`,
-  `barrels`, `commit`, `elections`. `admin.barrels.gd` is listed and stays
+  `barrels`, `commit`, `elections`, `hr`, `ops`. `admin.barrels.gd` is listed and stays
   behind Cloudflare Access, which answers before the app. `status.barrels.gd` and
   `status.staging.barrels.gd` left the list on 11 Dec 2026 (the production record is
   a DNS-only CNAME to Better Stack, so the rule never sees it; the staging name now
@@ -1141,7 +1142,11 @@ those files (the test pins the list), then re-run the script.
   list. `games.barrels.gd` is not on the production list: the games app is not on `dev`
   yet (PR #4338); add it when it lands. After a change here the owner runs
   `python3 scripts/production/cloudflare-redirect-rules.py`, then `--apply`.
-- **Redirected:** everything else, for example `hr`,
+- **Hr and ops (20 Dec 2026, #2273, #1887).** Both are Cloudflare Workers hosts with no
+  Docker service, so they sit in `cloudflare-hosts.json` (not the Traefik router lists)
+  and need no origin header. They join the rule before their Workers domains are
+  attached, so the owner re-runs `cloudflare-redirect-rules.py --apply` first.
+- **Redirected:** everything else, for example
   `developers`, the retired names (`gmsadmin`, `gaa-admin`, `wxwatch`,
   `wxproducts`, `hurricane`, `spice`, `sales`, `proxy`, `grenmet`) and any
   unknown name, on both environments.
@@ -1153,7 +1158,7 @@ those files (the test pins the list), then re-run the script.
   addition to the origin-header step for a new host
   ([Adding a deployed service or a required secret](#adding-a-deployed-service-or-a-required-secret)).
 - **Check:**
-  `curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' https://hr.barrels.gd/`
+  `curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' https://developers.barrels.gd/`
   prints `302 https://barrels.gd/` (verified 1 Dec 2026 for `hr`,
   `janitor`, `developers`, the retired names and an unknown name, on
   production and staging), and
@@ -1172,6 +1177,10 @@ reach the origin and get the 403. When the HR app is deployed, it gets its own
 `web-hr` router and its class in `cloudflare_rulesets.py` in the same change,
 the origin header is re-applied for each environment, and `hr` and
 `hr.staging` join the redirect rule's allowlist before launch.
+
+Update 20 Dec 2026 (#2273): HR is served by a Worker, not Traefik, so it has no
+`web-hr` router and no class in `cloudflare_rulesets.py`; `hr` and `ops` are in
+`cloudflare-hosts.json` and on the allowlist instead.
 
 ### DNS, certificates and rollout
 

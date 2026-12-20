@@ -1,14 +1,17 @@
 import "server-only";
 
-import type { GmsProTaf } from "@barrelsgd/api-client";
+import type { GmsProLatestMetar, GmsProWarning } from "@barrelsgd/api-client";
 import type { OverviewProps } from "@/components/overview";
 import {
   GuidanceApiError,
   getCatalogue,
+  getLatestMetar,
   getLatestTafs,
   getMeteogram,
+  getWarnings,
 } from "@/lib/api";
 import { pickHomePoint, summariseRun } from "@/lib/overview";
+import { reportError } from "@/lib/report-error";
 
 /**
  * Everything the overview shows, fetched in parallel. Each section fails on
@@ -20,22 +23,37 @@ export async function loadOverview(
   organisationId: string,
   now: number = Date.now()
 ): Promise<OverviewProps> {
-  const [guidance, tafs] = await Promise.all([
+  const [guidance, tafs, metar, warnings] = await Promise.all([
     loadGuidance(accessToken, organisationId, now),
-    loadTafs(accessToken, organisationId),
+    loadSection(
+      "taf",
+      async () => (await getLatestTafs(accessToken, organisationId)).data
+    ),
+    loadSection<GmsProLatestMetar>("metar", () =>
+      getLatestMetar(accessToken, organisationId)
+    ),
+    loadSection<readonly GmsProWarning[]>(
+      "warnings",
+      async () => (await getWarnings(accessToken, organisationId)).data
+    ),
   ]);
-  return { ...guidance, tafs };
+  return { ...guidance, metar, now, tafs, warnings };
 }
 
-async function loadTafs(
-  accessToken: string,
-  organisationId: string
-): Promise<readonly GmsProTaf[] | null> {
+/**
+ * One section's call. Any failure (API error, timeout, network error, a
+ * response that fails its schema) becomes null so the other sections still
+ * render; the error is reported with the section name only.
+ */
+async function loadSection<T>(
+  section: string,
+  read: () => Promise<T>
+): Promise<T | null> {
   try {
-    return (await getLatestTafs(accessToken, organisationId)).data;
+    return await read();
   } catch (error) {
-    if (error instanceof GuidanceApiError) return null;
-    throw error;
+    reportError(error, `gmsdash-overview-${section}`);
+    return null;
   }
 }
 
@@ -79,12 +97,12 @@ async function loadGuidance(
       summary,
     };
   } catch (error) {
-    if (!(error instanceof GuidanceApiError)) throw error;
-    if (error.status === 404) {
+    if (error instanceof GuidanceApiError && error.status === 404) {
       return none(
         "No model run has been stored for this point yet. Runs appear a few hours after each model cycle."
       );
     }
+    reportError(error, "gmsdash-overview-guidance");
     return none(
       "Model guidance could not be loaded just now. Try again in a moment."
     );

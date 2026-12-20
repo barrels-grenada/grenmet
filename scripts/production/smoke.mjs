@@ -203,8 +203,14 @@ export function onStagingHost(url, domain) {
   );
 }
 
+const STAGING_ACCESS_DOMAIN = "staging.barrels.gd";
+
 export function withAccessToken(fetcher, domain, clientId, clientSecret) {
   if (!(clientId && clientSecret)) return fetcher;
+  // Production safety does not rest on the workflow guard alone: a domain that
+  // is not the staging domain or a subdomain of it gets no token at all.
+  if (!onStagingHost(`https://${domain}/`, STAGING_ACCESS_DOMAIN))
+    return fetcher;
   const send = async (url, init, hops) => {
     if (!onStagingHost(url, domain)) return fetcher(url, init);
     const headers = new Headers(init.headers);

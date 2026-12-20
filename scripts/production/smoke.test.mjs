@@ -241,7 +241,7 @@ test("CMS handoff rejects wrong origin, app, path, missing state and non-redirec
 });
 
 test("staging edge credentials reach web hosts of the domain only", async () => {
-  const domain = "staging.example.test";
+  const domain = "staging.barrels.gd";
   const seen = new Map();
   const fetcher = (url, init = {}) => {
     seen.set(url, new Headers(init.headers).get("authorization"));
@@ -265,7 +265,7 @@ test("staging edge credentials reach web hosts of the domain only", async () => 
 });
 
 test("Access token headers go to every staging host and never leak", async () => {
-  const domain = "staging.example.test";
+  const domain = "staging.barrels.gd";
   const seen = new Map();
   const fetcher = (url, init = {}) => {
     const h = new Headers(init.headers);
@@ -301,8 +301,33 @@ test("Access token headers go to every staging host and never leak", async () =>
   assert.equal(withAccessToken(fetcher, domain, undefined, undefined), fetcher);
 });
 
+test("a production or foreign domain gets no Access token, even with credentials set", () => {
+  const fetcher = () => Promise.resolve(new Response("ok"));
+  for (const domain of [
+    "barrels.gd",
+    "example.test",
+    "staging.example.test",
+    "evil-staging.barrels.gd",
+    "staging.barrels.gd.evil.test",
+    "",
+  ])
+    assert.equal(
+      withAccessToken(fetcher, domain, "id-01", "secret-01"),
+      fetcher,
+      domain
+    );
+  assert.notEqual(
+    withAccessToken(fetcher, "staging.barrels.gd", "id-01", "secret-01"),
+    fetcher
+  );
+  assert.notEqual(
+    withAccessToken(fetcher, "admin.staging.barrels.gd", "id-01", "secret-01"),
+    fetcher
+  );
+});
+
 test("Access token follows a redirect inside the staging domain only", async () => {
-  const domain = "staging.example.test";
+  const domain = "staging.barrels.gd";
   const seen = [];
   const fetcher = (url, init = {}) => {
     seen.push([url, new Headers(init.headers).get("cf-access-client-id")]);
@@ -339,7 +364,7 @@ test("Access token requests never follow a redirect to another origin", async ()
   const url = `http://127.0.0.1:${origin.address().port}/`;
   try {
     // Stand in for events.<domain>: route that origin to the local server.
-    const domain = "staging.example.test";
+    const domain = "staging.barrels.gd";
     const routed = (u, init) =>
       fetch(u.replace(`https://events.${domain}/`, url), init);
     const wrapped = withAccessToken(routed, domain, "id-01", "secret-01");
@@ -366,11 +391,11 @@ test("Access token secret is not logged", async () => {
   try {
     const wrapped = withAccessToken(
       () => Promise.resolve(new Response("ok")),
-      "staging.example.test",
+      "staging.barrels.gd",
       "id-01",
       "secret-01"
     );
-    await wrapped("https://events.staging.example.test/");
+    await wrapped("https://events.staging.barrels.gd/");
   } finally {
     for (const restore of spies) restore();
   }

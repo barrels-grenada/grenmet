@@ -557,6 +557,11 @@ def render(config, environment, notices=None):
     deployment_environment = config.get("ENVIRONMENT")
     if deployment_environment not in {"staging", "production"}:
         raise ValueError("ENVIRONMENT must be staging or production")
+    # Staging has no password layer: Cloudflare Access is its only gate, and it works
+    # only while the origin accepts Cloudflare-proxied traffic carrying the origin
+    # secret. With the switch off a request could reach Traefik around Access.
+    if deployment_environment == "staging" and values.get("CLOUDFLARE_PROXY_ENABLED") != "true":
+        raise ValueError("CLOUDFLARE_PROXY_ENABLED must be true on staging: Cloudflare Access is its only gate and the origin gate must be on")
     values.update(bot_check(environment, values, deployment_environment))
     storage, legacy_used = app_storage(environment, deployment_environment)
     values.update(storage)

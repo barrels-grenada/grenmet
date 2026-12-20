@@ -76,6 +76,10 @@ function fixture(directory) {
   ])
     env[key] = `test-only-configuration-value-32-characters-${key}`;
   env.ADMINER_BASIC_AUTH_USERS = HTPASSWD_ENTRY("dba");
+  // Staging refuses to render with the origin gate off: Cloudflare Access is its
+  // only gate. Tests that need the switch off render production or override it.
+  env.CLOUDFLARE_PROXY_ENABLED = "true";
+  env.CLOUDFLARE_ORIGIN_SECRET = "a1b2c3d4".repeat(8);
   // Production refuses to render without the bot check (#2665); staging ignores it.
   Object.assign(env, BOT_CHECK_ON);
   env.TURNSTILE_EMERGENCY_OFF = undefined;
@@ -1599,7 +1603,9 @@ function vendoredRanges() {
 
 test("the Cloudflare switch is off by default and leaves Traefik at its defaults", () => {
   for (const value of [undefined, "", "false"]) {
-    const { result, output } = render({ CLOUDFLARE_PROXY_ENABLED: value });
+    const { result, output } = renderFor("production", {
+      CLOUDFLARE_PROXY_ENABLED: value,
+    });
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(edgeValues(output), {
       CLOUDFLARE_PROXY_ENABLED: "false",
@@ -1610,6 +1616,17 @@ test("the Cloudflare switch is off by default and leaves Traefik at its defaults
       TRAEFIK_ORIGIN_GATE_RULE: "ClientIP(`255.255.255.255/32`)",
     });
   }
+});
+
+test("staging refuses to render unless the Cloudflare origin gate is on", () => {
+  for (const value of [undefined, "", "false"]) {
+    const { result } = render({ CLOUDFLARE_PROXY_ENABLED: value });
+    assert.notEqual(result.status, 0, String(value));
+    assert.ok(
+      result.stderr.includes("CLOUDFLARE_PROXY_ENABLED must be true on staging")
+    );
+  }
+  assert.equal(render({ CLOUDFLARE_PROXY_ENABLED: "true" }).result.status, 0);
 });
 
 test("the Cloudflare switch trusts exactly the vendored ranges and moves hops, depth and challenge", () => {
@@ -2060,7 +2077,10 @@ test("the origin secret is required when the switch is on, well formed and uniqu
       assert.equal(result.stderr.includes(secret), false);
   }
   // Off, the secret is not needed and not used.
-  const off = render({ CLOUDFLARE_ORIGIN_SECRET: "" });
+  const off = renderFor("production", {
+    CLOUDFLARE_PROXY_ENABLED: "false",
+    CLOUDFLARE_ORIGIN_SECRET: "",
+  });
   assert.equal(off.result.status, 0, off.result.stderr);
 });
 

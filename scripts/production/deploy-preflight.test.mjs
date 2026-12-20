@@ -66,6 +66,9 @@ function syntheticSecrets(omit) {
     secretNames.map((name) => [name, `${PLACEHOLDER}${name}`.padEnd(40, "x")])
   );
   Object.assign(secrets, FORMATTED_VALUES);
+  // Staging's only gate is Cloudflare Access, so it renders only with the origin gate on.
+  secrets.CLOUDFLARE_PROXY_ENABLED = "true";
+  secrets.CLOUDFLARE_ORIGIN_SECRET = "0123456789abcdef".repeat(4);
   if (omit) delete secrets[omit];
   return secrets;
 }
@@ -287,6 +290,16 @@ for (const environment of ["staging", "production"]) {
           CLOUDFLARE_PROXY_ENABLED: switchValue,
           CLOUDFLARE_ORIGIN_SECRET: ORIGIN_SECRET,
         });
+        if (environment === "staging" && switchValue !== "true") {
+          // No password layer on staging: it must not render with the gate off.
+          assert.notEqual(result.status, 0);
+          assert.ok(
+            result.stderr.includes(
+              "CLOUDFLARE_PROXY_ENABLED must be true on staging"
+            )
+          );
+          return;
+        }
         assert.equal(result.status, 0, result.stderr);
         const { services } = composeModel(environment, destination);
         const command = services.proxy.command;

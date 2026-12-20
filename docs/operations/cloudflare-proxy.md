@@ -496,6 +496,17 @@ See the inventory below. During the soak, Cloudflare → Analytics → look for 
 
 ## Rollback
 
+**Staging must not be opened without a gate.** Staging has no password layer: the
+Cloudflare Access gate over `*.staging.barrels.gd` is its only protection, and it
+is reached only through Cloudflare. With the origin gate off, or the firewall
+restored open (`--restore-open`), a request to the droplet can skip Access (for
+example another account's Worker sending `Host: hr.staging.barrels.gd`).
+`render-env.py` therefore refuses to render staging unless
+`CLOUDFLARE_PROXY_ENABLED` is `true`, so the switch-off step below does not apply
+to staging. To roll staging back, put a gate in front first (Access, or a
+temporary Traefik basic-auth middleware), never open it bare. The steps below are
+for production.
+
 The same one-sitting rule as the way in: the lockout window runs from the first
 change to the last, so do steps 1 to 3 back to back.
 

@@ -180,6 +180,7 @@ async def test_a_key_holder_still_reaches_the_register(
     assert response.status_code == 503, response.text
 
 
+@pytest.mark.no_db_reset
 @pytest.mark.usefixtures("register_down")
 @pytest.mark.parametrize("route", ROUTES, ids=IDS)
 async def test_signed_out_is_401(

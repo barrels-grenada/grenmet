@@ -172,7 +172,7 @@ def _header(tokens: list[str], issued_at: datetime) -> tuple[Taf, int, _Resolver
         raise TafParseError(
             f"{tokens[i + 1]} comes before the station: write TAF {tokens[i + 1]} {icao}"
         )
-    if stamp is None and re.fullmatch(r"\d{6}", tokens[i + 1]):
+    if stamp is None and re.fullmatch(r"[0-9]{6}", tokens[i + 1]):
         raise TafParseError(
             f"the issue time needs the letter Z after {tokens[i + 1]} (write {tokens[i + 1]}Z)"
         )

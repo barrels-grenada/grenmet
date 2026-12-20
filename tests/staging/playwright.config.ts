@@ -196,6 +196,11 @@ function projects(): NonNullable<
  * hand with `pnpm e2e:staging` (needs STAGING_BASIC_AUTH). Read-only: no
  * journey issues, sends or deletes anything.
  */
+const REQUIRE_FLAGS = {
+  requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
+  requireAdminAccount: process.env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1",
+};
+
 export default defineConfig<StagingOptions>({
   testDir: ".",
   // With STAGING_SHA set (the Staging Smoke workflow), stop untested when staging
@@ -223,8 +228,14 @@ export default defineConfig<StagingOptions>({
   // The commit under test; read by global-setup.mjs and global-teardown.mjs.
   metadata: { stagingSha: process.env.STAGING_SHA },
   reporter: process.env.CI
-    ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
-    : "list",
+    ? [
+        ["list"],
+        ["html", { open: "never", outputFolder: "playwright-report" }],
+        // Names the journeys skipped for a missing secret; fails the run when
+        // that secret is required (#4343).
+        ["./skip-report.ts", REQUIRE_FLAGS],
+      ]
+    : [["list"], ["./skip-report.ts", REQUIRE_FLAGS]],
   // A committed .only must fail the CI run, not skip the other tests.
   forbidOnly: Boolean(process.env.CI),
   use: {

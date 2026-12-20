@@ -32,12 +32,13 @@ METAR = "METAR TGPY 191600Z 06012KT 9999 FEW018 SCT100 28/23 Q1013 NOSIG="
 @pytest.fixture(autouse=True)
 def station(monkeypatch: pytest.MonkeyPatch) -> None:
     """One METAR 20 minutes old, and Redis in memory; nothing else is reachable."""
+    # Fixed once: deriving it from each request's clock made reported_at and
+    # valid_until move between two reads and flaked the equality assertions.
+    observed_at = utc_now() - timedelta(minutes=20)
 
     async def nearest(station: str, at: datetime) -> AerodromeReport | None:
         assert station == "TGPY"
-        return AerodromeReport(
-            station=station, observed_at=at - timedelta(minutes=20), text=METAR
-        )
+        return AerodromeReport(station=station, observed_at=observed_at, text=METAR)
 
     monkeypatch.setattr(aerodrome_reports, "nearest", nearest)
     client = FakeAsyncRedis(decode_responses=True)

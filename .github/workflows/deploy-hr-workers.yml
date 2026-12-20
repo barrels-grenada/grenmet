@@ -1,0 +1,115 @@
+name: Deploy hr to Cloudflare Workers
+
+# #4265 slice H1 / #2273: Barrels HR (hr) as a Worker through @opennextjs/cloudflare.
+# This workflow only builds and deploys the Worker. It does not switch any custom
+# domain (owner step, docs/operations/hr-on-workers.md). HR has no Docker service, so
+# the Worker version is the only rollback.
+#
+# Gating mirrors the Docker pipelines: staging deploys when the `staging`
+# branch moves (promote-staging.yml), production only for a published release
+# on a v* tag, behind the `production` environment's required reviewer. A manual
+# dispatch may only run from `staging` or a v* tag.
+#
+# Needs, in each of the `staging` and `production` GitHub environments (never
+# repository secrets, and not the Pages-preview token): secret
+# CLOUDFLARE_API_TOKEN (Workers and R2 edit) and variable CLOUDFLARE_ACCOUNT_ID,
+# plus the optional public value below (variable SENTRY_DSN_HR). The Worker's own
+# secret (HR_SSO_CLIENT_SECRET) is set once with `wrangler secret put`, never here.
+
+on:
+  push:
+    branches: [staging]
+    paths:
+      - "apps/web/hr/**"
+      - "packages/ui/**"
+      - "packages/auth/**"
+      - "packages/admin-kit/**"
+      - "packages/theme/**"
+      - "packages/api-client/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/deploy-hr-workers.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: hr-workers-${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Same trusted-reference gate as deploy.yml: production needs a v* tag whose
+  # commit is on main and a published release; staging needs the staging branch.
+  validate-ref:
+    name: Validate the reference
+    runs-on: ubuntu-latest
+    if: >-
+      ${{ github.event_name != 'pull_request' && github.event_name != 'pull_request_target'
+      && (github.ref == 'refs/heads/staging' || startsWith(github.ref, 'refs/tags/v')) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate trusted reference
+        env:
+          DEPLOY_ENV: ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/production/validate-ref.sh
+
+  deploy:
+    name: Deploy ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
+    needs: validate-ref
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Public by design; the same values the Docker deploy reads.
+      PUBLIC_SENTRY_DSN: ${{ vars.SENTRY_DSN_HR }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-node
+        with:
+          turbo-cache: "false"
+
+      - name: Choose the Worker environment
+        id: target
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "wrangler_env=" >> "$GITHUB_OUTPUT"
+          else
+            echo "wrangler_env=staging" >> "$GITHUB_OUTPUT"
+          fi
+
+      # No Cloudflare credentials here: install scripts and the Next build
+      # never see the token.
+      - name: Build the Worker
+        working-directory: apps/web/hr
+        env:
+          NEXT_PUBLIC_RELEASE: sha-${{ github.sha }}
+          # Source maps go to the matching Sentry project; the build plugin
+          # skips the upload with a warning when the token is absent (forks).
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_PROJECT: ${{ startsWith(github.ref, 'refs/tags/v') && 'grenmet-production' || 'grenmet-staging' }}
+        run: pnpm exec opennextjs-cloudflare build
+
+      - name: Deploy the Worker
+        working-directory: apps/web/hr
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_ENV: ${{ steps.target.outputs.wrangler_env }}
+          RELEASE: sha-${{ github.sha }}
+        run: |
+          args=(--var "NEXT_PUBLIC_RELEASE:${RELEASE}")
+          [[ -n "${PUBLIC_SENTRY_DSN}" ]] && args+=(--var "NEXT_PUBLIC_SENTRY_DSN:${PUBLIC_SENTRY_DSN}")
+          env_args=()
+          [[ -n "${WRANGLER_ENV}" ]] && env_args=(--env "${WRANGLER_ENV}")
+          pnpm exec opennextjs-cloudflare deploy "${env_args[@]}" -- "${args[@]}"

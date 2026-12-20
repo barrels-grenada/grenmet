@@ -1,16 +1,22 @@
-import type { CapAlertPublicView } from "@barrelsgd/api-client";
+import type {
+  CapAlertPublicView,
+  CapEventIconsPublic,
+} from "@barrelsgd/api-client";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchAlert } from "@/lib/cap-api";
+import { fetchEventIcons } from "@/lib/event-icons";
 import AlertPage from "./page";
 
 vi.mock("@/lib/cap-api", () => ({ fetchAlert: vi.fn() }));
+vi.mock("@/lib/event-icons", () => ({ fetchEventIcons: vi.fn() }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("not found");
   },
 }));
 
+const CREDIT = /CC BY 3\.0 IGO/u;
 const ORANGE_STRIP = /Orange · Be prepared · High wind/u;
 const ENDED = /Ended/u;
 const WAS_ORANGE = /Was Orange · Be prepared/u;
@@ -56,9 +62,42 @@ async function renderPage(id = "w1") {
 
 beforeEach(() => {
   vi.mocked(fetchAlert).mockReset();
+  vi.mocked(fetchEventIcons).mockReset();
+  vi.mocked(fetchEventIcons).mockResolvedValue(null);
 });
 
 describe("alert page", () => {
+  it("shows the event icon and its credit when event terms are on", async () => {
+    vi.mocked(fetchAlert).mockResolvedValue(ok(alert()));
+    vi.mocked(fetchEventIcons).mockResolvedValue({
+      credit: "Source: OCHA",
+      credit_url: "https://example.org/credit",
+      enabled: true,
+      items: [
+        {
+          code: "OET-042",
+          event: "high wind",
+          icon: {
+            shapes: [{ attributes: { d: "M1 1" }, tag: "path" }],
+            view_box: "0 0 48 48",
+          },
+          term: "wind",
+        },
+      ],
+    } as unknown as CapEventIconsPublic);
+    const { container } = render(
+      await AlertPage({ params: Promise.resolve({ id: "w1" }) })
+    );
+    expect(container.querySelector("svg[aria-hidden] path")).not.toBeNull();
+    expect(screen.getByText(CREDIT)).toBeVisible();
+  });
+
+  it("shows no icon and no credit while event terms are off", async () => {
+    vi.mocked(fetchAlert).mockResolvedValue(ok(alert()));
+    await renderPage();
+    expect(screen.queryByText(CREDIT)).toBeNull();
+  });
+
   it("opens an active warning with the issued colour and no Ended strip", async () => {
     vi.mocked(fetchAlert).mockResolvedValue(ok(alert()));
     await renderPage();

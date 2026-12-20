@@ -10,6 +10,10 @@ report. Two light guards sit between the model and the public:
   be any time number in the reports. One that does not is an invented or converted value
   and the whole summary is rejected.
 - **Advice:** the summary states what the report says and never what to do.
+- **Phenomena** (``summary_phenomena.py``): no hazard word the reports do not state, and
+  no significant phenomenon they state left out (thunderstorm, cumulonimbus, squall,
+  hail, funnel cloud, volcanic ash, wind shear, heavy ``+`` groups, low visibility or
+  ceiling).
 
 This is not a decoder: a value the model spells out in words is not seen, which is why
 the instructions require digits. A wrong rejection costs only the summary.
@@ -19,6 +23,7 @@ import hashlib
 import re
 from decimal import Decimal
 
+from . import summary_phenomena
 from .schemas_summary import HEADLINE_MAX, SummaryText
 
 _WIND = re.compile(r"^(?:\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(?:KT|MPS)$")
@@ -192,4 +197,10 @@ def rejection_reason(summary: SummaryText, *, taf: str, metar: str) -> str | Non
             return "advice"
         if _invented(text, kinds):
             return "number not in report"
+    texts = _fields(summary)
+    present, required = summary_phenomena.stated(taf, metar)
+    if summary_phenomena.invented(texts, present):
+        return "phenomenon not in report"
+    if summary_phenomena.omitted(texts, required):
+        return "phenomenon omitted"
     return None

@@ -8,6 +8,7 @@ Covers two hardening fixes:
   authenticated CAP route.
 """
 
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -17,7 +18,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.baseline.models import ApprovalPolicy
-from src.cap.models import CapAlert, CapStatus
+from src.cap.models import CapAlert, CapMessageType, CapStatus
 
 pytestmark = pytest.mark.asyncio
 
@@ -358,3 +359,115 @@ async def test_non_actual_alert_absent_from_past_and_replacement_links(
     await db_async.commit()
     after = await async_client.get(f"/api/cap/alerts/{original}")
     assert after.json()["replaced_by_identifier"] is None
+
+
+@pytest.mark.parametrize("status", ["Exercise", "Test"])
+async def test_desk_reads_xml_of_non_actual_alert_public_still_404(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    superuser_token_headers_async: dict[str, str],
+    second_superuser_headers_async: dict[str, str],
+    normal_user_token_headers_async: dict[str, str],
+    status: str,
+) -> None:
+    """The desk link works for every status; the public feed stays Actual-only."""
+    db_async.add(ApprovalPolicy(key="cap", allow_self_approval=True))
+    await db_async.commit()
+    identifier = await _publish_alert(
+        async_client,
+        superuser_token_headers_async,
+        second_superuser_headers_async,
+        scope="Public",
+        status=status,
+    )
+    alert_id = (
+        await db_async.execute(
+            select(CapAlert.id).where(CapAlert.identifier == identifier)
+        )
+    ).scalar_one()
+    url = f"/api/v1/cap/alerts/{alert_id}/xml"
+
+    desk = await async_client.get(url, headers=superuser_token_headers_async)
+    assert desk.status_code == 200, desk.text
+    assert desk.headers["content-type"].startswith("application/xml")
+    assert identifier in desk.text
+    assert f"<status>{status}</status>" in desk.text
+
+    assert (await async_client.get(f"/api/cap/{identifier}.xml")).status_code == 404
+    assert (await async_client.get(url)).status_code == 401
+    refused = await async_client.get(url, headers=normal_user_token_headers_async)
+    assert refused.status_code == 403
+    missing = await async_client.get(
+        f"/api/v1/cap/alerts/{uuid.uuid4()}/xml",
+        headers=superuser_token_headers_async,
+    )
+    assert missing.status_code == 404
+
+
+async def test_desk_xml_of_unpublished_draft_is_a_preview(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    created = await async_client.post(
+        "/api/v1/cap/alerts",
+        headers=superuser_token_headers_async,
+        json=_alert_payload(scope="Public"),
+    )
+    assert created.status_code == 201, created.text
+    response = await async_client.get(
+        f"/api/v1/cap/alerts/{created.json()['id']}/xml",
+        headers=superuser_token_headers_async,
+    )
+    assert response.status_code == 200, response.text
+    assert created.json()["identifier"] in response.text
+
+
+async def test_desk_alert_links_forward_to_its_cancel_message(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    superuser_token_headers_async: dict[str, str],
+    second_superuser_headers_async: dict[str, str],
+) -> None:
+    """A cancelled Exercise alert names its Cancel message, and that message is
+    listed as published (the board's In effect column) (#918)."""
+    db_async.add(ApprovalPolicy(key="cap", allow_self_approval=True))
+    await db_async.commit()
+    headers = superuser_token_headers_async
+    identifier = await _publish_alert(
+        async_client,
+        headers,
+        second_superuser_headers_async,
+        scope="Public",
+        status="Exercise",
+    )
+    alert_id = (
+        await db_async.execute(
+            select(CapAlert.id).where(CapAlert.identifier == identifier)
+        )
+    ).scalar_one()
+    before = await async_client.get(f"/api/v1/cap/alerts/{alert_id}", headers=headers)
+    assert before.json()["cancelled_by_identifier"] is None
+    cancelled = await async_client.post(
+        f"/api/v1/cap/alerts/{alert_id}/cancel", headers=headers, json={"note": "Over"}
+    )
+    assert cancelled.status_code == 200, cancelled.text
+
+    cancel_identifier = (
+        await db_async.execute(
+            select(CapAlert.identifier).where(
+                CapAlert.msg_type == CapMessageType.CANCEL
+            )
+        )
+    ).scalar_one()
+    original = await async_client.get(f"/api/v1/cap/alerts/{alert_id}", headers=headers)
+    assert original.status_code == 200
+    assert original.json()["lifecycle_state"] == "CANCELLED"
+    assert original.json()["cancelled_by_identifier"] == cancel_identifier
+
+    listed = await async_client.get(
+        "/api/v1/cap/alerts",
+        headers=headers,
+        params={"lifecycle_state": "PUBLISHED"},
+    )
+    assert listed.status_code == 200, listed.text
+    assert cancel_identifier in {item["identifier"] for item in listed.json()["data"]}

@@ -316,6 +316,7 @@ export { capGetAlertDelivery } from "./clients/capGetAlertDelivery.js";
 export { capGetAlertDissemination } from "./clients/capGetAlertDissemination.js";
 export { capGetAlerts } from "./clients/capGetAlerts.js";
 export { capGetAlertsGeojson } from "./clients/capGetAlertsGeojson.js";
+export { capGetAlertXml } from "./clients/capGetAlertXml.js";
 export { capGetAudit } from "./clients/capGetAudit.js";
 export { capGetCapSettings } from "./clients/capGetCapSettings.js";
 export { capGetCapXml } from "./clients/capGetCapXml.js";
@@ -2769,6 +2770,12 @@ export {
   capGetAlertsGeojsonQueryOptions,
   useCapGetAlertsGeojson,
 } from "./hooks/useCapGetAlertsGeojson.js";
+export type { CapGetAlertXmlQueryKey } from "./hooks/useCapGetAlertXml.js";
+export {
+  capGetAlertXmlQueryKey,
+  capGetAlertXmlQueryOptions,
+  useCapGetAlertXml,
+} from "./hooks/useCapGetAlertXml.js";
 export type { CapGetAuditQueryKey } from "./hooks/useCapGetAudit.js";
 export {
   capGetAuditQueryKey,
@@ -13356,6 +13363,17 @@ export {
   capGetAlertsStatus403Schema,
   capGetAlertsStatus422Schema,
 } from "./zod/capGetAlertsSchema.js";
+export {
+  capGetAlertXmlErrorSchema,
+  capGetAlertXmlPathAlertIdSchema,
+  capGetAlertXmlPathSchema,
+  capGetAlertXmlResponseSchema,
+  capGetAlertXmlStatus200Schema,
+  capGetAlertXmlStatus401Schema,
+  capGetAlertXmlStatus403Schema,
+  capGetAlertXmlStatus404Schema,
+  capGetAlertXmlStatus422Schema,
+} from "./zod/capGetAlertXmlSchema.js";
 export {
   capGetAuditErrorSchema,
   capGetAuditQueryAlertIdSchema,

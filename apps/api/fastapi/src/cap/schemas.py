@@ -370,6 +370,9 @@ class CapAlertPublic(BaseModel):
     info: list[CapInfoPublic] = Field(default_factory=list)
     xml_url: str | None = None
     replaced_by_identifier: str | None = None
+    # Desk reads only (``GET /cap/alerts/{id}``): the Cancel message that
+    # withdrew this alert, whatever its status and scope.
+    cancelled_by_identifier: str | None = None
     cancellation_reason: str | None = None
     # ADR-0089: true when the published XML carries a verified XMLDSig signature.
     signed: bool = False

@@ -136,6 +136,12 @@ export const capAlertPublicSchema = z.object({
    */
   replaced_by_identifier: z.union([z.string(), z.null().nullable()]).optional(),
   /**
+   * Cancelled By Identifier
+   */
+  cancelled_by_identifier: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
+  /**
    * Cancellation Reason
    */
   cancellation_reason: z.union([z.string(), z.null().nullable()]).optional(),

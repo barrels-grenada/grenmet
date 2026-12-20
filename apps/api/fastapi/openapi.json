@@ -50948,6 +50948,81 @@
         }
       }
     },
+    "/api/v1/cap/alerts/{alert_id}/xml": {
+      "get": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Get the CAP XML of an alert for the desk",
+        "description": "The CAP 1.2 XML of one alert whatever its status (Actual, Exercise, Test, System) and scope, for signed-in desk users. The public XML feed serves Actual, Public alerts only. An alert never published returns an unsigned preview. Requires `cap.alert.read`.",
+        "operationId": "capGetAlertXml",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CAP XML document",
+            "content": {
+              "application/xml": {}
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cap/alerts/{alert_id}/duplicate": {
       "post": {
         "tags": [
@@ -123158,6 +123233,17 @@
               }
             ],
             "title": "Replaced By Identifier"
+          },
+          "cancelled_by_identifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled By Identifier"
           },
           "cancellation_reason": {
             "anyOf": [

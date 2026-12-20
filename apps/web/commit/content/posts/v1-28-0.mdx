@@ -9,11 +9,11 @@ highlights:
   - "Second-person review of aviation warnings and forecasts is an organisation setting, off by default."
   - "A station can record approved observations without sending them, for parallel runs."
   - "Signed warnings are verified before they go out; emergency alerts are never blocked."
-  - "The weather office portal, the warning desk, HR and the Bookings studio share one shell, each with a new home dashboard."
+  - "Eight staff apps share one shell; the weather office portal, the warning desk, HR and the Bookings studio each have a new home dashboard."
   - "More actions have their own permission keys, and department-scoped roles no longer pass organisation-wide checks."
 ---
 
-Version 1.28.0 carries the work merged after v1.27.0: about 630 commits in 109
+Version 1.28.0 carries the work merged after v1.27.0: about 660 commits in 118
 pull requests. It includes 16 database migrations; none is a destructive
 (contract) step. The sprint's focus was the weather office and airport work.
 
@@ -47,6 +47,10 @@ pull requests. It includes 16 database migrations; none is a destructive
 <Entry app="gms">Moved the weather office portal onto the shared admin shell. #4439</Entry>
 <Entry app="gms">Moved the warning desk onto the shared shell with grouped navigation. #4390</Entry>
 <Entry>Moved every organisation page of the HR app onto the shared admin shell. #4436</Entry>
+<Entry app="admin">Moved the platform admin console onto the shared admin shell. #4460</Entry>
+<Entry app="events">Moved the Events organiser console onto the shared admin shell. #4462</Entry>
+<Entry>Moved the Operations desk onto the shared admin shell. #4437</Entry>
+<Entry>Moved GMS Pro onto the shared admin shell. #4440</Entry>
 <Entry app="api">Added the organisation, department and leave details to HR inbox items. #4464</Entry>
 <Entry app="bookings">Put the shared header on the public booking pages. #4421</Entry>
 <Entry app="gms">Renamed the daily email to "GMS Weather Brief", and made the bulletin check flag a Watch or Warning purpose. #4386</Entry>

@@ -14,7 +14,7 @@ import {
   SLOW_PAINT_DEADLINE_MS,
   scrollsSideways,
 } from "./network-profile";
-import { formatReport, watchContextHealth } from "./page-health";
+import { formatReport, isOwnHost, watchContextHealth } from "./page-health";
 import { fillSecret } from "./secret-fill";
 
 /**
@@ -159,13 +159,14 @@ export const test = base.extend<
           contentType: "text/plain",
         });
       }
-      // A test that already failed keeps its own error, and a skipped test
-      // asserted nothing (for example a page behind Cloudflare Access): the
-      // report is attached either way.
-      if (
-        testInfo.status === testInfo.expectedStatus &&
-        testInfo.status !== "skipped"
-      ) {
+      // A test that already failed keeps its own error; the report is attached.
+      // A skipped test (for example one that landed on the Cloudflare Access
+      // login) still fails on any issue from our own hosts; only third-party
+      // noise from the page it skipped on is let through.
+      const skippedOnThirdParty =
+        testInfo.status === "skipped" &&
+        !issues.some((issue) => isOwnHost(issue.source));
+      if (testInfo.status === testInfo.expectedStatus && !skippedOnThirdParty) {
         throw new Error(
           `The page showed ${issues.length} error(s) (page-health.ts):\n${report}`
         );

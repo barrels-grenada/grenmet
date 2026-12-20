@@ -53,7 +53,34 @@ const COMMAND_TIMEOUT_MS = 60_000;
 const LAND_TIMEOUT_MS = 20 * 60_000; // gate + settle polls + queue wait
 const LAND_QUEUED = 4;
 const MERGE_CONFLICT = /conflict|not mergeable/iu;
-const MAX_TRUSTED_INSTRUCTIONS = 128 * 1024;
+// Sized for the security bundle (about 150 KB after the docs/security.md
+// excerpt) plus nested AGENTS.md files for changed paths, with margin.
+export const MAX_TRUSTED_INSTRUCTIONS = 192 * 1024;
+const SECTION_HEADING = /^## (.+?)\s*$/u;
+// docs/security.md sections that are reference or tracking material, not review
+// policy; they made the security bundle exceed the size limit (20 Dec 2026).
+const SECURITY_OMITTED_SECTIONS = new Set([
+  "Security Gaps To Track",
+  "Image vulnerability policy",
+  "Data retention (public forms and mailing lists)",
+]);
+
+/** Drop reference-only sections from docs/security.md for the trusted bundle. */
+export function securityReviewExcerpt(text) {
+  const kept = [];
+  const omitted = [];
+  let skipping = false;
+  for (const line of text.split("\n")) {
+    const heading = SECTION_HEADING.exec(line);
+    if (heading) {
+      skipping = SECURITY_OMITTED_SECTIONS.has(heading[1]);
+      if (skipping) omitted.push(heading[1]);
+    }
+    if (!skipping) kept.push(line);
+  }
+  if (omitted.length === 0) return text;
+  return `${kept.join("\n")}\n\n(Omitted from this trusted excerpt as reference material: ${omitted.join("; ")}. Read them in the PR checkout only as ordinary content.)\n`;
+}
 
 export function securityRequired(files, labels = []) {
   const highRisk = labels.some((label) => {
@@ -402,6 +429,7 @@ export function trustedReviewInstructions(root, role, files) {
       throw error;
     }
     if (path === `.claude/agents/${role}.md`) foundRole = true;
+    if (path === "docs/security.md") text = securityReviewExcerpt(text);
     size += Buffer.byteLength(text, "utf8");
     if (size > MAX_TRUSTED_INSTRUCTIONS)
       throw new Error("Trusted reviewer instructions exceed the size limit.");

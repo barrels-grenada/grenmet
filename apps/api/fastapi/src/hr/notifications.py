@@ -14,10 +14,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.auth import policy as auth_policy
+from src.auth.config import auth_settings
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.notifications import events
 from src.notifications import service as notification_service
 from src.notifications.events import EventDef
+from src.organisations.models import PlatformOrganisation
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA
 
@@ -66,6 +68,45 @@ REQUESTER_LINKS: dict[str, str] = {
     "pay_period": "/hr/payroll",
 }
 APPROVALS_LINK = "/hr/approvals"
+
+# The page of the HR app (apps/web/hr, under ``/<org slug>``) that replaces a
+# portal path. A portal path missing here has no HR page yet and keeps its portal
+# link: approvals (the HR approvals inbox is not in dev yet; leave approvals are
+# PR #4498) and the fallback ``/hr``.
+HR_APP_PAGES: dict[str, str] = {
+    "/hr/leave": "/me/leave",
+    "/hr/absentee": "/forms/absentee",
+    "/hr/shift": "/forms/shift-exchange",
+    "/hr/status": "/forms/status",
+    "/hr/timesheet": "/me/timesheets",
+    "/hr/parking": "/me/parking",
+    "/hr/payroll": "/payroll",
+    "/hr/documents": "/me/documents",
+    "/hr/training": "/training",
+    "/roster": "/roster",
+}
+
+
+async def hr_link(
+    session: AsyncSession, organisation_id: str | None, portal_path: str
+) -> str:
+    """Link for a notification: the HR app page when it has one, else the portal path.
+
+    The HR app base URL is ``HR_APP_URL`` (the same setting the sign-in registry
+    uses). The link is absolute because the notification email and the in-app
+    list otherwise join a path to the portal address.
+    """
+    page = HR_APP_PAGES.get(portal_path)
+    base = auth_settings.HR_APP_URL.rstrip("/")
+    if page is None or not base or organisation_id is None:
+        return portal_path
+    slug = await session.scalar(
+        select(PlatformOrganisation.slug).where(
+            PlatformOrganisation.id == organisation_id
+        )
+    )
+    return f"{base}/{slug}{page}" if slug else portal_path
+
 
 REQUEST_VARIABLES = ("request_type", "requester_name", "department", "summary")
 # Who can receive HR events (#2362): staff, and approvers who act through a role
@@ -469,7 +510,9 @@ async def workflow_transitioned(
         "exclude": (actor_id,),
     }
     requester = (instance.requested_by_user_id,)
-    requester_link = REQUESTER_LINKS.get(instance.entity_type, "/hr")
+    requester_link = await hr_link(
+        session, organisation_id, REQUESTER_LINKS.get(instance.entity_type, "/hr")
+    )
     # Payroll is approved on its own page (MFA), not in the approvals inbox.
     approvals_link = (
         requester_link if instance.entity_type == "pay_period" else APPROVALS_LINK
@@ -495,7 +538,9 @@ async def workflow_transitioned(
             swap = await session.get(ShiftSwapRequest, instance.entity_id)
             if swap:
                 await notify(
-                    "exchange.requested", (swap.counterpart_user_id,), "/hr/shift"
+                    "exchange.requested",
+                    (swap.counterpart_user_id,),
+                    await hr_link(session, organisation_id, "/hr/shift"),
                 )
         return
     if status == previous_status and (
@@ -577,7 +622,9 @@ async def roster_published(
             "department": department.name if department else period.department_id,
             "period": f"{_day(period.period_start)} to {_day(period.period_end)}",
         },
-        link_path="/roster",
+        link_path=await hr_link(
+            session, department.organisation_id if department else None, "/roster"
+        ),
         entity_type="roster_period",
         entity_id=str(period.id),
         exclude=(actor_id,),
@@ -603,7 +650,9 @@ async def roster_changed(
             "department": department.name if department else period.department_id,
             "period": f"{_day(period.period_start)} to {_day(period.period_end)}",
         },
-        link_path="/roster",
+        link_path=await hr_link(
+            session, department.organisation_id if department else None, "/roster"
+        ),
         entity_type="roster_period",
         entity_id=str(period.id),
         exclude=(actor_id,),
@@ -777,7 +826,7 @@ async def sweep_document_expiry(session: AsyncSession) -> int:
                 "expiry_date": _day(document.expiry_date),
                 "days_left": days_left,
             },
-            link_path="/hr/documents",
+            link_path=await hr_link(session, document.organisation_id, "/hr/documents"),
             entity_type="employee_document",
             entity_id=str(document.id),
             department_id=await _department_id(session, document.user_id),
@@ -826,7 +875,7 @@ async def sweep_training_expiry(session: AsyncSession) -> int:
                 "expiry_date": _day(record.expires_on),
                 "days_left": days_left,
             },
-            link_path="/hr/training",
+            link_path=await hr_link(session, record.organisation_id, "/hr/training"),
             entity_type="training_record",
             entity_id=str(record.id),
             department_id=record.department_id,
@@ -872,7 +921,7 @@ async def sweep_parking_insurance(session: AsyncSession) -> int:
                 "expiry_date": _day(expiry),
                 "days_left": days_left,
             },
-            link_path="/hr/parking",
+            link_path=await hr_link(session, organisation_id, "/hr/parking"),
             entity_type="parking_permit",
             entity_id=str(permit.id),
             department_id=permit.department_id,

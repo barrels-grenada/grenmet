@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.config import auth_settings
 from src.auth.models import Role, RoleAssignmentScope, User
 from src.config import settings
 from src.email_config import email_settings
@@ -40,6 +41,7 @@ from src.notifications.schemas import (
     NotificationPreferenceUpdate,
     NotificationSettingUpdate,
 )
+from src.organisations.models import OrganisationKind, PlatformOrganisation
 from src.utils.datetime import utc_now
 from tests.factories import (
     assign_role,
@@ -137,6 +139,69 @@ async def _deliveries(
     return list(rows.scalars().all())
 
 
+@pytest.fixture(autouse=True)
+async def _hr_app(monkeypatch: pytest.MonkeyPatch, db_async: AsyncSession) -> None:
+    """The HR app base URL and the organisation slug its links use."""
+    monkeypatch.setattr(auth_settings, "HR_APP_URL", "https://hr.test.example/")
+    if await db_async.get(PlatformOrganisation, "gaa") is None:
+        db_async.add(
+            PlatformOrganisation(
+                id="gaa",
+                slug="gaa",
+                name="Grenada Airports Authority",
+                kind=OrganisationKind.BUSINESS.value,
+                status="active",
+            )
+        )
+        await db_async.commit()
+
+
+@pytest.mark.parametrize(
+    ("portal_path", "page"),
+    [
+        ("/hr/leave", "/me/leave"),
+        ("/hr/absentee", "/forms/absentee"),
+        ("/hr/shift", "/forms/shift-exchange"),
+        ("/hr/status", "/forms/status"),
+        ("/hr/timesheet", "/me/timesheets"),
+        ("/hr/parking", "/me/parking"),
+        ("/hr/payroll", "/payroll"),
+        ("/hr/documents", "/me/documents"),
+        ("/hr/training", "/training"),
+        ("/roster", "/roster"),
+    ],
+)
+async def test_hr_link_points_at_the_hr_app_page(
+    db_async: AsyncSession, portal_path: str, page: str
+) -> None:
+    link = await hr_notifications.hr_link(db_async, "gaa", portal_path)
+    assert link == f"https://hr.test.example/gaa{page}"
+
+
+async def test_hr_link_keeps_the_portal_where_the_hr_app_has_no_page(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for portal_path in ("/hr/approvals", "/hr"):
+        assert await hr_notifications.hr_link(db_async, "gaa", portal_path) == (
+            portal_path
+        )
+    # No organisation, an organisation without a slug row, or no HR app URL.
+    assert await hr_notifications.hr_link(db_async, None, "/hr/leave") == "/hr/leave"
+    assert await hr_notifications.hr_link(db_async, "nope", "/hr/leave") == (
+        "/hr/leave"
+    )
+    monkeypatch.setattr(auth_settings, "HR_APP_URL", "")
+    assert await hr_notifications.hr_link(db_async, "gaa", "/hr/leave") == "/hr/leave"
+
+
+async def test_email_link_is_not_joined_to_the_portal_for_an_hr_app_link() -> None:
+    url = "https://hr.test.example/gaa/me/leave"
+    assert dispatch.link_url(url) == url
+    assert dispatch.link_url("/hr/approvals") == (
+        f"{notification_settings.NOTIFICATIONS_WEB_BASE_URL.rstrip('/')}/hr/approvals"
+    )
+
+
 async def test_submit_notifies_approver_not_requester(db_async: AsyncSession) -> None:
     dept, requester, approver, _ = await _leave_setup(db_async, "dept_ntf_submit")
     await _submit_leave(db_async, requester, dept.id)
@@ -165,7 +230,8 @@ async def test_final_approval_notifies_requester_and_hr(db_async: AsyncSession) 
     [approved] = await _inbox(db_async, requester)
     assert approved.event_key == "workflow.approved"
     assert approved.title == "Your leave request was approved"
-    assert approved.link_path == "/hr/leave"
+    # The HR app has the requester's leave page; approvals stay on the portal.
+    assert approved.link_path == "https://hr.test.example/gaa/me/leave"
     hr_events = {n.event_key for n in await _inbox(db_async, hr_admin)}
     assert "workflow.final_approved_hr" in hr_events
     # The approver caused the event and is not told about their own action.

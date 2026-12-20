@@ -114,6 +114,8 @@ def _retry_delay_seconds(attempts: int) -> int:
 def link_url(link_path: str | None) -> str | None:
     if not link_path:
         return None
+    if link_path.startswith(("https://", "http://")):
+        return link_path  # Another app's page (Barrels HR), not a portal path.
     return f"{notification_settings.NOTIFICATIONS_WEB_BASE_URL.rstrip('/')}{link_path}"
 
 

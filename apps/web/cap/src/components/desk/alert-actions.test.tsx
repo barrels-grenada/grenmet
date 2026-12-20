@@ -35,6 +35,7 @@ const PATTERN_3 = /Note \(needed/u;
 const PATTERN_4 = /not a valid date/u;
 const PATTERN_5 = /severity Critical is not a CAP value/u;
 const PATTERN_6 = /checked this imported alert/u;
+const SELF_APPROVED_REVIEWED = /Self-approved, then reviewed/u;
 const PATTERN_7 = /A public CAP Cancel message was issued/u;
 
 const ALL: DeskPermissions = {
@@ -434,5 +435,66 @@ describe("buttons follow the API's allowed_actions", () => {
   it("keeps Edit draft for a submitted or approved alert, which reverts on save", () => {
     show(deskAlert({ lifecycle_state: "APPROVED" }));
     expect(screen.getByRole("link", { name: "Edit draft" })).toBeVisible();
+  });
+});
+
+describe("a self-approved warning awaiting review", () => {
+  const pending = () =>
+    deskAlert({
+      lifecycle_state: "PUBLISHED",
+      review_pending: true,
+      self_approved: true,
+    });
+
+  it("shows the badge text and lets a colleague mark it reviewed, once published", async () => {
+    api.capRecordAlertReview.mockReturnValue(ok(deskAlert()));
+    show(pending(), ALL, "colleague-id");
+    expect(screen.getByText("Self-approved — review pending")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Mark reviewed" }));
+    await waitFor(() =>
+      expect(api.capRecordAlertReview).toHaveBeenCalledWith({
+        body: { note: null, outcome: "reviewed" },
+        path: { alert_id: pending().id },
+      })
+    );
+  });
+
+  it("offers Mark reviewed once, also while still approved", () => {
+    show(
+      deskAlert({
+        lifecycle_state: "APPROVED",
+        review_pending: true,
+        self_approved: true,
+      }),
+      ALL,
+      "colleague-id"
+    );
+    expect(
+      screen.getAllByRole("button", { name: "Mark reviewed" })
+    ).toHaveLength(1);
+  });
+
+  it("does not offer the button to the author or without cap.alert.review", () => {
+    show(pending(), ALL, "author-id");
+    expect(screen.getByText("Self-approved — review pending")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
+    cleanup();
+    show(pending(), { ...ALL, review: false }, "colleague-id");
+    expect(screen.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
+  });
+
+  it("says it was reviewed once a colleague has", () => {
+    show(
+      deskAlert({
+        lifecycle_state: "PUBLISHED",
+        review_pending: false,
+        reviewed_at: "2026-11-01T13:00:00Z",
+        self_approved: true,
+      }),
+      ALL,
+      "colleague-id"
+    );
+    expect(screen.getByText(SELF_APPROVED_REVIEWED)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
   });
 });

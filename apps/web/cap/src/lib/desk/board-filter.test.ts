@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import type { BoardSection } from "./board-filter";
-import { ALL_STATES, matchesSearch, visibleSections } from "./board-filter";
+import {
+  ALL_STATES,
+  matchesSearch,
+  REVIEW_PENDING,
+  reviewPendingCount,
+  visibleSections,
+} from "./board-filter";
 
 const RAIN = deskAlert({
   id: "aaaaaaaa-2222-4333-8444-555555555555",
@@ -64,5 +70,33 @@ describe("visibleSections", () => {
     expect(shown).toHaveLength(3);
     expect(shown[0]?.alerts).toEqual([RAIN]);
     expect(shown[2]?.alerts).toEqual([]);
+  });
+});
+
+describe("review pending filter", () => {
+  const SELF = deskAlert({
+    id: "cccccccc-2222-4333-8444-555555555555",
+    lifecycle_state: "PUBLISHED",
+    review_pending: true,
+    self_approved: true,
+  });
+  const MIXED: BoardSection[] = [
+    { alerts: [RAIN], empty: "No drafts.", state: "DRAFT", title: "Drafts" },
+    {
+      alerts: [WIND, SELF],
+      empty: "No live alerts.",
+      state: "PUBLISHED",
+      title: "In force",
+    },
+  ];
+
+  it("counts self-approved warnings nobody has reviewed", () => {
+    expect(reviewPendingCount(MIXED)).toBe(1);
+    expect(reviewPendingCount(SECTIONS)).toBe(0);
+  });
+
+  it("lists only those warnings, across stages", () => {
+    const shown = visibleSections(MIXED, REVIEW_PENDING, "");
+    expect(shown.flatMap((s) => s.alerts)).toEqual([SELF]);
   });
 });

@@ -96,6 +96,18 @@ const PRODUCTS: readonly GmsProduct[] = [
   "Advisory",
 ];
 
+/**
+ * The status a new warning starts with. Staging is for rehearsal, so a new
+ * warning there starts as Exercise (the public feeds label it a drill and no
+ * email, push or webhook goes out); anywhere else it starts as Actual. The
+ * forecaster can still pick Actual on staging to test the public feed. The
+ * environment name is the deployment's own (`NEXT_PUBLIC_SENTRY_ENVIRONMENT`),
+ * never a host check.
+ */
+export function defaultAlertStatus(environment: string | undefined): CapStatus {
+  return environment === "staging" ? "Exercise" : "Actual";
+}
+
 export const DEFAULT_FIELDS: AlertFields = {
   certainty: "Unknown",
   contact: "meteorology@gaa.gd; 1-473-444-4142",
@@ -120,7 +132,10 @@ export const DEFAULT_FIELDS: AlertFields = {
  * A new alert. Only the sender's identity is seeded (from CAP settings); no
  * hazard content is ever prefilled.
  */
-export function emptyForm(settings?: CapSettingsPublic | null): AlertFormState {
+export function emptyForm(
+  settings?: CapSettingsPublic | null,
+  status: CapStatus = DEFAULT_FIELDS.status
+): AlertFormState {
   return {
     areas: [],
     categories: [],
@@ -129,6 +144,7 @@ export function emptyForm(settings?: CapSettingsPublic | null): AlertFormState {
       ...DEFAULT_FIELDS,
       contact: settings?.contact || DEFAULT_FIELDS.contact,
       senderName: settings?.sender_name || DEFAULT_FIELDS.senderName,
+      status,
       web: settings?.web ?? DEFAULT_FIELDS.web,
     },
     product: null,

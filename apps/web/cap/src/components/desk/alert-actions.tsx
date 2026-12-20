@@ -52,9 +52,9 @@ type Dialog = "cancel" | "emergency" | "expire" | "publish" | null;
 
 const STATE_TEXT: Record<string, string> = {
   DRAFT:
-    "Draft. Validate it, then request review. Publishing needs an approval, which you may give yourself.",
+    "Draft. Validate it, then request review. Publishing needs an approval. You may give it yourself while the approval policy allows; a colleague then reviews it afterwards.",
   SUBMITTED:
-    "Awaiting approval. You may approve it yourself; a colleague can review it first.",
+    "Awaiting approval. You may approve it yourself while the approval policy allows; a colleague then marks it reviewed.",
   APPROVED:
     "Approved. Publishing issues this alert to the public and every distribution channel.",
 };
@@ -198,6 +198,61 @@ function ImportedNotice({
       ) : null}
     </div>
   );
+}
+
+/**
+ * A self-approved warning went out without waiting for a second person. This
+ * says so and, for someone who is not the author and holds the review key,
+ * offers the follow-up review (`POST /cap/alerts/{id}/reviews`, `reviewed`).
+ */
+function SelfApprovalReview({
+  alert,
+  busy,
+  canReview,
+  onRun,
+}: {
+  readonly alert: CapAlertPublic;
+  readonly busy: boolean;
+  readonly canReview: boolean;
+  readonly onRun: (action: Action) => void;
+}) {
+  if (alert.review_pending) {
+    return (
+      <div
+        className="border-warning bg-warning-soft text-warning-soft-foreground space-y-2 rounded-lg border p-4"
+        role="note"
+      >
+        <p className="font-semibold">Self-approved — review pending</p>
+        <p className="text-body-sm">
+          The author approved this warning, so it did not wait for a second
+          person. A colleague who did not write it should check it and mark it
+          reviewed.
+        </p>
+        {canReview ? (
+          <Button
+            disabled={busy}
+            onClick={() => onRun("reviewed")}
+            type="button"
+            variant="outline"
+          >
+            Mark reviewed
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
+  if (alert.self_approved && alert.reviewed_at) {
+    return (
+      <p className="bg-muted text-body-sm rounded-lg border p-3" role="note">
+        Self-approved, then reviewed by a colleague on{" "}
+        {new Date(alert.reviewed_at).toLocaleString("en-GB", {
+          timeZone: "America/Grenada",
+        })}
+        .
+      </p>
+    );
+  }
+  return null;
 }
 
 function ValidationSummary({
@@ -356,7 +411,10 @@ function ReviewButtons({
           Approve
         </Button>
       ) : null}
-      {permissions.review && !isAuthor && awaitingReview ? (
+      {permissions.review &&
+      !isAuthor &&
+      awaitingReview &&
+      !alert.review_pending ? (
         <>
           <Button
             onClick={() => onRun("reviewed")}
@@ -537,6 +595,13 @@ export function AlertActions({
         </p>
       ) : null}
       <DeskErrorNotice error={error} />
+
+      <SelfApprovalReview
+        alert={alert}
+        busy={busy}
+        canReview={permissions.review && !isAuthor}
+        onRun={run}
+      />
 
       {imported && (inReview || withdrawable) ? (
         <ImportedNotice

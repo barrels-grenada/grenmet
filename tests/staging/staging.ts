@@ -1,8 +1,8 @@
-import type { Page, Response } from "@playwright/test";
+import type { BrowserContext, Page, Response } from "@playwright/test";
 import { test as base, expect } from "@playwright/test";
 import { processEnv } from "../kit/env";
 import { claimTotp } from "../kit/totp";
-import type { AccessApp, CloudflareAccessCredentials } from "./access-headers";
+import type { CloudflareAccessCredentials } from "./access-headers";
 import {
   accessHeadersFor,
   parseSetCookie,
@@ -44,16 +44,11 @@ export interface StagingOptions {
   /** The staging basic-auth gate, for browser contexts a spec opens itself. */
   basicAuth: { username: string; password: string } | undefined;
   /**
-   * The Cloudflare Access service token for the Events site (CF_ACCESS_CLIENT_ID
-   * and CF_ACCESS_CLIENT_SECRET). Undefined sends nothing. Sent only to the exact
-   * Events origin (access-headers.ts); never printed.
+   * The Cloudflare Access service token (CF_ACCESS_CLIENT_ID and
+   * CF_ACCESS_CLIENT_SECRET). Undefined sends nothing. Sent only to https hosts
+   * under the staging domain (access-headers.ts); never printed.
    */
   cloudflareAccess: CloudflareAccessCredentials | undefined;
-  /**
-   * True only in the journeys that reach the Events site (access-headers.ts
-   * EVENTS_ACCESS_USE). Off everywhere else, so no other journey carries the token.
-   */
-  eventsAccess: boolean;
   /**
    * "slow" throttles the browser to the #2872 baseline (400 ms, 400 kbit/s) and
    * records paint and load times; set per project from NETWORK_PROFILE (#2905).
@@ -120,6 +115,58 @@ function readTimings(page: Page): Promise<PageTimings> {
       clientWidth: root.clientWidth,
     };
   });
+}
+
+/**
+ * Sends the Cloudflare Access token (and the basic-auth gate) on every request
+ * a browser context makes to a host under the staging domain: the apex and
+ * `*.<domain>`. The pattern is anchored so a look-alike host never matches, and
+ * accessHeadersFor re-checks each URL. Set-Cookie values are stored on the
+ * context (never printed) so a hop through the sign-in host keeps its session.
+ * A context a spec opens itself calls this too. No-op without credentials.
+ */
+export async function routeStagingAccess(
+  context: BrowserContext,
+  options: {
+    basicAuth: { username: string; password: string } | undefined;
+    credentials: CloudflareAccessCredentials | undefined;
+    domain: string;
+  }
+): Promise<void> {
+  const { basicAuth, credentials, domain } = options;
+  if (!accessHeadersFor(`https://${domain}/`, domain, credentials)) return;
+  const escaped = domain.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  await context.route(
+    new RegExp(`^https://([a-z0-9-]+\\.)*${escaped}/`, "iu"),
+    async (route) => {
+      const request = route.request();
+      const decision = await routeAccessRequest(
+        {
+          url: request.url(),
+          method: request.method(),
+          headers: request.headers(),
+          body: request.postDataBuffer(),
+        },
+        { domain, credentials, basicAuth, keepCookies: true }
+      );
+      if (decision.kind === "fallback") {
+        await route.fallback();
+      } else if (decision.kind === "abort") {
+        await route.abort("failed").catch(() => undefined);
+      } else {
+        const cookies = decision.setCookies.flatMap((value) => {
+          const cookie = parseSetCookie(value, request.url());
+          return cookie ? [cookie] : [];
+        });
+        if (cookies.length > 0) await context.addCookies(cookies);
+        await route.fulfill({
+          status: decision.status,
+          headers: decision.headers,
+          body: Buffer.from(decision.body),
+        });
+      }
+    }
+  );
 }
 
 export const test = base.extend<
@@ -216,77 +263,19 @@ export const test = base.extend<
   stagingDomain: ["staging.barrels.gd", { option: true }],
   basicAuth: [undefined, { option: true }],
   cloudflareAccess: [undefined, { option: true }],
-  eventsAccess: [false, { option: true }],
   // Adds the Access headers to requests for an Access-gated app's origin, and
-  // only in the journeys that opt in (eventsAccess). The request
+  // in every journey (the suite records no trace, playwright.config.ts). The request
   // is made with Node's fetch, not a Playwright request, so no Playwright log can
   // hold the headers; see routeAccessRequest for the redirect and error rules.
   // GMS Pro keeps its Set-Cookie values (the signed-in journey needs
   // its session); they are stored on the context, never printed.
   accessHeaders: [
-    async (
-      { context, basicAuth, cloudflareAccess, eventsAccess, stagingDomain },
-      use
-    ) => {
-      const gated: {
-        app: AccessApp;
-        credentials: CloudflareAccessCredentials | undefined;
-        enabled: boolean;
-      }[] = [
-        { app: "events", credentials: cloudflareAccess, enabled: eventsAccess },
-      ];
-      for (const { app, credentials, enabled } of gated) {
-        if (
-          !(
-            enabled &&
-            accessHeadersFor(
-              `https://${app}.${stagingDomain}/`,
-              stagingDomain,
-              credentials,
-              app
-            )
-          )
-        ) {
-          continue;
-        }
-        await context.route(
-          `https://${app}.${stagingDomain}/**`,
-          async (route) => {
-            const request = route.request();
-            const decision = await routeAccessRequest(
-              {
-                url: request.url(),
-                method: request.method(),
-                headers: request.headers(),
-                body: request.postDataBuffer(),
-              },
-              {
-                app,
-                domain: stagingDomain,
-                credentials,
-                // The staging basic-auth gate is Traefik's; the Worker has none.
-                basicAuth,
-              }
-            );
-            if (decision.kind === "fallback") {
-              await route.fallback();
-            } else if (decision.kind === "abort") {
-              await route.abort("failed").catch(() => undefined);
-            } else {
-              const cookies = decision.setCookies.flatMap((value) => {
-                const cookie = parseSetCookie(value, request.url());
-                return cookie ? [cookie] : [];
-              });
-              if (cookies.length > 0) await context.addCookies(cookies);
-              await route.fulfill({
-                status: decision.status,
-                headers: decision.headers,
-                body: Buffer.from(decision.body),
-              });
-            }
-          }
-        );
-      }
+    async ({ context, basicAuth, cloudflareAccess, stagingDomain }, use) => {
+      await routeStagingAccess(context, {
+        basicAuth,
+        credentials: cloudflareAccess,
+        domain: stagingDomain,
+      });
       await use(undefined);
     },
     { auto: true },

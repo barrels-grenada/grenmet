@@ -108,7 +108,8 @@ function keep(issue: PageIssue): PageIssue | undefined {
   }
   return {
     ...issue,
-    ownHost: isOwnHost(issue.source),
+    // An unknown source counts as our own, so a skipped journey cannot hide it.
+    ownHost: issue.source ? isOwnHost(issue.source) : true,
     detail: scrubText(issue.detail).slice(0, MAX),
     source: scrubText(redactUrl(issue.source)),
   };

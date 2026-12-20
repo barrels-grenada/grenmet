@@ -77,10 +77,6 @@ MACHINE = (
     "machine credential route: the caller is a probe or API key, not a signed-in "
     "account"
 )
-SEPARATE_DB = (
-    "answers 503 in tests because the separate eregister database is not configured, "
-    "so the key check is not reached here"
-)
 VALIDATES_FIRST = (
     "the key is checked inside the handler body, after FastAPI validates the request, "
     "so a caller without the key sees 422 for a bad body or query"
@@ -89,12 +85,6 @@ VALIDATES_FIRST = (
 EXCEPTIONS: dict[tuple[str, str], str] = {
     ("GET", "/organisations/org/key-info"): MACHINE,
     ("GET", "/monitoring/admin/freshness/probe"): MACHINE,
-    ("GET", "/eregister/org/qms-metrics"): SEPARATE_DB,
-    ("GET", "/eregister/org/missing-hours"): SEPARATE_DB,
-    ("POST", "/eregister/org/missing-hours/recover"): SEPARATE_DB,
-    ("GET", "/eregister/org/qc-limits"): SEPARATE_DB,
-    ("PUT", "/eregister/org/qc-limits/{element}"): SEPARATE_DB,
-    ("GET", "/eregister/org/qc-flags"): SEPARATE_DB,
     ("GET", "/auth/org/roles"): VALIDATES_FIRST,
     ("PATCH", "/auth/admin/people/{user_id}/username"): VALIDATES_FIRST,
     ("PUT", "/auth/admin/people/{user_id}/date-of-birth"): VALIDATES_FIRST,

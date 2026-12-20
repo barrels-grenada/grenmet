@@ -159,8 +159,13 @@ export const test = base.extend<
           contentType: "text/plain",
         });
       }
-      // A test that already failed keeps its own error; the report is attached.
-      if (testInfo.status === testInfo.expectedStatus) {
+      // A test that already failed keeps its own error, and a skipped test
+      // asserted nothing (for example a page behind Cloudflare Access): the
+      // report is attached either way.
+      if (
+        testInfo.status === testInfo.expectedStatus &&
+        testInfo.status !== "skipped"
+      ) {
         throw new Error(
           `The page showed ${issues.length} error(s) (page-health.ts):\n${report}`
         );

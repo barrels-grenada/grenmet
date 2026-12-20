@@ -11,6 +11,9 @@ const BINGO_CARD = /^barrels bingo$/iu;
 const SIGN_IN = /^sign in$/iu;
 const AUTH_LINK = /^https:\/\/auth\.[^/]+\/\?.*app=games/u;
 const PROJECTOR_HEADING = /barrels\s*bingo live/iu;
+const ACCESS_HOST = /cloudflareaccess\.com/u;
+const BEHIND_ACCESS =
+  "games is behind Cloudflare Access on staging and the journeys hold no service token for it: accepted exception, as for admin in a11y.spec.ts (#4343, docs/testing.md)";
 
 test.describe("Games, home and Bingo", {
   tag: "@journey-games-bingo",
@@ -21,6 +24,7 @@ test.describe("Games, home and Bingo", {
   }) => {
     const errors = watchPageErrors(page);
     const response = await page.goto(host(stagingDomain, "games", "/"));
+    test.skip(ACCESS_HOST.test(page.url()), BEHIND_ACCESS);
     expect(response?.status()).toBe(200);
     await expect(
       page.getByRole("heading", { level: 1, name: GAMES_HEADING })
@@ -41,6 +45,7 @@ test.describe("Games, home and Bingo", {
   }) => {
     const errors = watchPageErrors(page);
     const response = await page.goto(host(stagingDomain, "games", "/bingo"));
+    test.skip(ACCESS_HOST.test(page.url()), BEHIND_ACCESS);
     expect(response?.status()).toBe(200);
     await expect(
       page.getByRole("heading", { level: 1, name: PROJECTOR_HEADING })

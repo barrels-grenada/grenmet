@@ -79,11 +79,11 @@ _NEGATION = re.compile(
 )
 #: A word after the hazard that says it is not (or no longer) happening.
 _NEGATED_AFTER = re.compile(
-    r"\b(?:not|never|unlikely|absent|ended|ending|ceased|passed|gone|clearing|cleared"
+    r"\b(?:not|never|none|improbable|unlikely|absent|ended|ending|ceased|passed|gone|clearing|cleared"
     r"|no\s+longer|nil)\b|n't\b",
     re.I,
 )
-_AFTER_BREAK = re.compile(r"[.;:,!?\n]|\bbut\b", re.I)
+_AFTER_BREAK = re.compile(r"[.;,!?\n]|\bbut\b", re.I)
 _CLAUSE_BREAK = re.compile(r"[.;:,!?\n]|\bbut\b|\bwith\b|\band\b", re.I)
 
 

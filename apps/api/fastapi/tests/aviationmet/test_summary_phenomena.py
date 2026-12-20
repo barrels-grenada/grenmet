@@ -217,6 +217,12 @@ def test_naming_a_hazard_absent_from_a_real_pair_is_rejected() -> None:
         "Thunderstorms no longer expected.",
         "Thunderstorms clearing.",
         "Thunderstorms and hail are not expected.",
+        "Thunderstorms: not forecast.",
+        "Thunderstorms: none expected.",
+        "Thunderstorms and cumulonimbus: none.",
+        "Thunderstorms - none.",
+        "Thunderstorms: nil.",
+        "Thunderstorms improbable.",
     ],
 )
 def test_a_mention_negated_after_the_word_is_neither_invented_nor_naming(

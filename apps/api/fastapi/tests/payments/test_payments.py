@@ -520,6 +520,7 @@ async def test_webhook_provider_and_configuration_errors(
 
 
 @pytest.mark.usefixtures("stripe_env")
+@pytest.mark.no_db_reset
 async def test_webhook_refuses_a_misconfigured_secret(
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,

@@ -5,6 +5,7 @@ from src.storage import service
 
 
 @pytest.mark.asyncio
+@pytest.mark.no_db_reset
 async def test_weather_images_require_identity(async_client: httpx.AsyncClient) -> None:
     response = await async_client.get("/api/v1/wxwatch/images/goes19/test.png")
     assert response.status_code in {401, 403}

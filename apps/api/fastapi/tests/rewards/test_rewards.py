@@ -649,6 +649,7 @@ async def test_my_tickets_lists_only_my_tickets(
 
 
 @pytest.mark.asyncio
+@pytest.mark.no_db_reset
 async def test_rewards_routes_need_sign_in(async_client: httpx.AsyncClient) -> None:
     for path in ("/me", "/me/badges", "/me/tickets", "/me/entries", "/admin/programs"):
         assert (await async_client.get(API + path)).status_code == 401

@@ -4,6 +4,7 @@ import { DeskRefused, DeskUnavailable } from "@/components/desk/desk-panels";
 import { GmsCatalogueProvider } from "@/components/desk/gms-catalogue";
 import { getCatalogs, getGmsCatalogue, getSettings } from "@/lib/desk/api";
 import { requireDeskGate } from "@/lib/desk/gate";
+import { fetchEventIcons } from "@/lib/event-icons";
 import { reportError } from "@/lib/report-error";
 
 export const metadata: Metadata = { title: "New warning" };
@@ -33,10 +34,17 @@ export default async function NewWarningPage() {
     reportError(error, "cap-desk-settings");
     return null;
   });
+  // Icons are decoration and the term is added by the server: no failure blocks the desk.
+  const eventTerms = await fetchEventIcons();
   const [catalogs, catalogue] = loaded;
   return (
     <GmsCatalogueProvider catalogue={catalogue}>
-      <AlertEditor catalogs={catalogs} mode="create" settings={settings} />
+      <AlertEditor
+        catalogs={catalogs}
+        eventTerms={eventTerms}
+        mode="create"
+        settings={settings}
+      />
     </GmsCatalogueProvider>
   );
 }

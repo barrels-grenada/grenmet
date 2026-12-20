@@ -1,3 +1,5 @@
+import type { CapEventIconsPublic } from "@barrelsgd/api-client";
+import { EventIcon } from "@barrelsgd/gms/components/event-icon";
 import Link from "next/link";
 import type { AlertView } from "@/lib/alerts";
 import {
@@ -7,6 +9,7 @@ import {
   WARNING_LEVEL_SURFACE,
   warningLevelHeading,
 } from "@/lib/alerts";
+import { eventTermFor } from "@/lib/event-term";
 
 /** Severity, urgency and certainty as words: colour is never the only signal. */
 export function AlertFacts({ view }: { view: AlertView }) {
@@ -56,11 +59,15 @@ export function AlertTimes({ view }: { view: AlertView }) {
  */
 export function LevelStrip({
   ended = false,
+  icons,
   view,
 }: {
   ended?: boolean;
+  /** Event terms and icons; null or absent while the flag is off. */
+  icons?: CapEventIconsPublic | null;
   view: AlertView;
 }) {
+  const icon = eventTermFor(icons, view.event)?.icon ?? null;
   if (ended) {
     const when = endedTime(view);
     return (
@@ -94,7 +101,14 @@ export function LevelStrip({
     <p
       className={`text-body px-4 py-2 font-bold tracking-wide uppercase ${WARNING_LEVEL_SURFACE[view.level]}`}
     >
-      <span aria-hidden="true">! </span>
+      {icon ? (
+        <EventIcon
+          className="mr-2 inline-block size-5 align-text-bottom"
+          icon={icon}
+        />
+      ) : (
+        <span aria-hidden="true">! </span>
+      )}
       {warningLevelHeading(view.level)} · {view.event}
     </p>
   );
@@ -103,15 +117,17 @@ export function LevelStrip({
 export function AlertCard({
   view,
   heading: Heading = "h3",
+  icons,
   now,
 }: {
+  icons?: CapEventIconsPublic | null;
   view: AlertView;
   heading?: "h2" | "h3";
   now: Date;
 }) {
   return (
     <article className="rounded-gm-card border-gm-border bg-gm-surface-page overflow-hidden border">
-      <LevelStrip ended={!isInForce(view, now)} view={view} />
+      <LevelStrip ended={!isInForce(view, now)} icons={icons} view={view} />
       <div className="space-y-3 p-4">
         <Heading className="text-gm-heading text-heading-sm font-semibold">
           <Link

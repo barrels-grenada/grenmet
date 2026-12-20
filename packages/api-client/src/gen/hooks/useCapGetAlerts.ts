@@ -23,6 +23,7 @@ type CapGetAlertsOptions = {
   path?: never;
   query?: {
     lifecycle_state?: CapLifecycleState | null;
+    review_pending?: boolean | null;
     page?: number;
     size?: number;
   };

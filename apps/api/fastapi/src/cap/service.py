@@ -51,6 +51,7 @@ from src.cap.exceptions import (
     CapSigningFailedError,
     CapStateError,
     CapValidationFailedError,
+    SelfApprovalRefusedError,
 )
 from src.cap.feed_links import MAX_FEED_ENTRIES, entry_links
 from src.cap.import_coerce import coerce_for_import
@@ -257,6 +258,7 @@ async def list_alerts(
     session: AsyncSession,
     current_user: User,
     lifecycle_state: CapLifecycleState | None = None,
+    review_pending: bool | None = None,
     skip: int = 0,
     limit: int = 100,
 ) -> tuple[list[CapAlertPublic], int]:
@@ -264,6 +266,10 @@ async def list_alerts(
     base = select(CapAlert)
     if lifecycle_state is not None:
         base = base.where(CapAlert.lifecycle_state == lifecycle_state)
+    if review_pending:
+        base = base.where(
+            CapAlert.self_approved.is_(True), CapAlert.reviewed_at.is_(None)
+        )
     total = await session.scalar(select(sa.func.count()).select_from(base.subquery()))
     stmt = (
         base.order_by(CapAlert.sent.desc())
@@ -547,6 +553,9 @@ async def update_alert(
     if can_transition(alert.lifecycle_state, "revert_to_draft"):
         _set_lifecycle(alert, "revert_to_draft")
         alert.approved_at = None
+        alert.self_approved = False
+        alert.reviewed_by_user_id = None
+        alert.reviewed_at = None
     alert.updated_by_user_id = current_user.id
     alert.updated_at = utc_now()
     session.add(alert)
@@ -905,9 +914,20 @@ async def approve_alert(
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.approve")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
-    # Owner decision 2026-10-23 (ADR-0023 amendment): the author may approve
-    # their own alert; an independent review is optional (record_review) and
-    # always audited.
+    from src.baseline.models import ApprovalPolicy
+
+    # ADR-0023 amendments (2026-10-23, 2026-12-20): the author may approve their
+    # own warning only while the CAP approval policy allows it. Publishing is not
+    # delayed; the warning is recorded as self-approved and waits for someone
+    # else to mark it reviewed (``record_review``).
+    self_approving = alert.created_by_user_id == current_user.id
+    if self_approving:
+        policy = await session.get(ApprovalPolicy, "cap")
+        if policy is None or not policy.allow_self_approval:
+            raise SelfApprovalRefusedError()
+    alert.self_approved = self_approving
+    alert.reviewed_by_user_id = None
+    alert.reviewed_at = None
     return await _transition(
         session=session,
         current_user=current_user,
@@ -951,6 +971,11 @@ async def record_review(
         from src.exceptions import AppException
 
         raise AppException("A review must come from someone other than the author", 403)
+    if payload.outcome == "reviewed" and alert.self_approved and not alert.reviewed_at:
+        # The follow-up review of a self-approved warning: who and when.
+        alert.reviewed_by_user_id = current_user.id
+        alert.reviewed_at = utc_now()
+        session.add(alert)
     return await _record_review_event(
         session=session,
         current_user=current_user,
@@ -968,7 +993,9 @@ async def _record_review_event(
     action: str,
     note: str | None,
 ) -> CapAlertPublic:
-    if alert.lifecycle_state not in REVIEWABLE_STATES:
+    # A self-approved warning is reviewed after the fact, so it stays reviewable
+    # once published, expired or cancelled.
+    if alert.lifecycle_state not in REVIEWABLE_STATES and not alert.self_approved:
         raise CapStateError("Only a submitted or approved alert can be reviewed.")
     state = alert.lifecycle_state.value
     _record_audit(

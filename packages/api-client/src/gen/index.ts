@@ -13355,6 +13355,7 @@ export {
   capGetAlertsErrorSchema,
   capGetAlertsQueryLifecycleStateSchema,
   capGetAlertsQueryPageSchema,
+  capGetAlertsQueryReviewPendingSchema,
   capGetAlertsQuerySchema,
   capGetAlertsQuerySizeSchema,
   capGetAlertsResponseSchema,

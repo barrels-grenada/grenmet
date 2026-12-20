@@ -102,11 +102,21 @@ async def read_alerts(
     current_user: CurrentUser,
     pagination: PaginationDep,
     lifecycle_state: Annotated[CapLifecycleState | None, Query()] = None,
+    review_pending: Annotated[
+        bool | None,
+        Query(
+            description=(
+                "True lists only self-approved warnings no colleague has "
+                "marked reviewed yet."
+            )
+        ),
+    ] = None,
 ) -> CapAlertListPublic:
     alerts, total = await service.list_alerts(
         session=session,
         current_user=current_user,
         lifecycle_state=lifecycle_state,
+        review_pending=review_pending,
         skip=pagination.skip,
         limit=pagination.limit,
     )
@@ -389,7 +399,9 @@ async def submit_alert(
     description=(
         "Records an optional review by someone other than the author: "
         "`reviewed` or `changes_requested`, with a note. Never changes the "
-        "alert's state. Requires `cap.alert.review`. Audited."
+        "alert's state. On a self-approved warning, `reviewed` also records who "
+        "reviewed it and when, and ends its review pending. Requires "
+        "`cap.alert.review`. Audited."
     ),
     responses={
         **AUTHENTICATED,

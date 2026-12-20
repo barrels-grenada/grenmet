@@ -1,0 +1,307 @@
+"""Self-approval policy and the follow-up review (ADR-0023 amendment, 2026-12-20).
+
+The author may approve their own warning only while the ``cap`` approval policy
+allows it. Publishing is not delayed; the warning is recorded as self-approved with
+its review pending, and someone other than the author marks it reviewed.
+"""
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.models import User
+from src.baseline.models import ApprovalPolicy
+from src.cap.exceptions import CapStateError, SelfApprovalRefusedError
+from src.cap.models import CapAlert, CapAuditEvent, CapLifecycleState
+from src.cap.schemas import (
+    CapAlertAction,
+    CapAlertCreate,
+    CapAlertUpdate,
+    CapPublishAction,
+    CapReviewRecord,
+)
+from src.cap.service import (
+    approve_alert,
+    create_alert,
+    list_alerts,
+    publish_alert,
+    record_review,
+    submit_alert,
+    update_alert,
+)
+from src.exceptions import AppException
+from tests.cap import test_cap_state_machine as machine
+from tests.factories import assign_role, make_role_with_permission, make_user
+
+pytestmark = pytest.mark.asyncio
+
+
+async def _policy(session: AsyncSession, *, allow: bool) -> None:
+    policy = await session.get(ApprovalPolicy, "cap")
+    if policy is None:
+        session.add(ApprovalPolicy(key="cap", allow_self_approval=allow))
+    else:
+        policy.allow_self_approval = allow
+    await session.commit()
+
+
+async def _staff(session: AsyncSession, *keys: str) -> User:
+    user = await make_user(session)
+    role, _ = await make_role_with_permission(session, *keys)
+    await assign_role(session, user=user, role=role)
+    return user
+
+
+async def _submitted_by(session: AsyncSession, author: User) -> CapAlert:
+    alert = await create_alert(
+        session=session,
+        current_user=author,
+        payload=CapAlertCreate.model_validate(machine._VALID_PAYLOAD_DICT),
+    )
+    await submit_alert(
+        session=session,
+        current_user=author,
+        alert_id=alert.id,
+        payload=CapAlertAction(),
+    )
+    row = await session.get(CapAlert, alert.id)
+    assert row is not None
+    return row
+
+
+async def test_author_self_approves_when_policy_allows(db_async: AsyncSession) -> None:
+    await _policy(db_async, allow=True)
+    author = await make_user(db_async, superuser=True)
+    alert = await _submitted_by(db_async, author)
+
+    approved = await approve_alert(
+        session=db_async,
+        current_user=author,
+        alert_id=alert.id,
+        payload=CapAlertAction(),
+    )
+
+    assert approved.lifecycle_state == CapLifecycleState.APPROVED
+    assert approved.self_approved is True
+    assert approved.review_pending is True
+    assert approved.reviewed_at is None
+    assert approved.reviewed_by_user_id is None
+
+
+async def test_author_self_approval_refused_when_policy_forbids(
+    db_async: AsyncSession,
+) -> None:
+    await _policy(db_async, allow=False)
+    author = await make_user(db_async, superuser=True)
+    alert = await _submitted_by(db_async, author)
+
+    with pytest.raises(SelfApprovalRefusedError) as refused:
+        await approve_alert(
+            session=db_async,
+            current_user=author,
+            alert_id=alert.id,
+            payload=CapAlertAction(),
+        )
+
+    assert refused.value.status_code == 403
+    assert refused.value.extra["code"] == "CAP_SELF_APPROVAL_NOT_ALLOWED"
+    await db_async.refresh(alert)
+    assert alert.lifecycle_state == CapLifecycleState.SUBMITTED
+    assert alert.self_approved is False
+
+
+async def test_another_approver_is_not_self_approval(db_async: AsyncSession) -> None:
+    await _policy(db_async, allow=False)
+    author = await make_user(db_async, superuser=True)
+    approver = await _staff(db_async, "cap.alert.approve")
+    alert = await _submitted_by(db_async, author)
+
+    approved = await approve_alert(
+        session=db_async,
+        current_user=approver,
+        alert_id=alert.id,
+        payload=CapAlertAction(),
+    )
+
+    assert approved.lifecycle_state == CapLifecycleState.APPROVED
+    assert approved.self_approved is False
+    assert approved.review_pending is False
+
+
+async def test_self_approved_warning_publishes_at_once_then_reviewer_marks_it(
+    db_async: AsyncSession,
+) -> None:
+    await _policy(db_async, allow=True)
+    author = await make_user(db_async, superuser=True)
+    reviewer = await _staff(db_async, "cap.alert.review", "cap.alert.read")
+    alert = await _submitted_by(db_async, author)
+    await approve_alert(
+        session=db_async,
+        current_user=author,
+        alert_id=alert.id,
+        payload=CapAlertAction(),
+    )
+
+    published, _snapshot = await publish_alert(
+        session=db_async,
+        current_user=author,
+        alert_id=alert.id,
+        payload=CapPublishAction(),
+    )
+    assert published.lifecycle_state == CapLifecycleState.PUBLISHED
+    assert published.review_pending is True
+
+    pending, total = await list_alerts(
+        session=db_async, current_user=author, review_pending=True
+    )
+    assert alert.id in {item.id for item in pending}
+    assert total >= 1
+
+    reviewed = await record_review(
+        session=db_async,
+        current_user=reviewer,
+        alert_id=alert.id,
+        payload=CapReviewRecord(outcome="reviewed", note="Checked after issue"),
+    )
+
+    assert reviewed.lifecycle_state == CapLifecycleState.PUBLISHED
+    assert reviewed.self_approved is True
+    assert reviewed.review_pending is False
+    assert reviewed.reviewed_by_user_id == reviewer.id
+    assert reviewed.reviewed_at is not None
+    audit = (
+        (
+            await db_async.execute(
+                select(CapAuditEvent).where(
+                    CapAuditEvent.alert_id == alert.id,
+                    CapAuditEvent.action == "reviewed",
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert [event.actor_user_id for event in audit] == [reviewer.id]
+    pending_after, _ = await list_alerts(
+        session=db_async, current_user=author, review_pending=True
+    )
+    assert alert.id not in {item.id for item in pending_after}
+
+
+async def test_author_cannot_review_their_own_warning(db_async: AsyncSession) -> None:
+    await _policy(db_async, allow=True)
+    author = await make_user(db_async, superuser=True)
+    alert = await _submitted_by(db_async, author)
+    await approve_alert(
+        session=db_async,
+        current_user=author,
+        alert_id=alert.id,
+        payload=CapAlertAction(),
+    )
+
+    with pytest.raises(AppException) as refused:
+        await record_review(
+            session=db_async,
+            current_user=author,
+            alert_id=alert.id,
+            payload=CapReviewRecord(outcome="reviewed"),
+        )
+
+    assert refused.value.status_code == 403
+    await db_async.refresh(alert)
+    assert alert.reviewed_at is None
+    assert alert.reviewed_by_user_id is None
+
+
+async def test_review_needs_the_review_permission(db_async: AsyncSession) -> None:
+    await _policy(db_async, allow=True)
+    author = await make_user(db_async, superuser=True)
+    approver_only = await _staff(db_async, "cap.alert.approve")
+    alert = await _submitted_by(db_async, author)
+    await approve_alert(
+        session=db_async,
+        current_user=author,
+        alert_id=alert.id,
+        payload=CapAlertAction(),
+    )
+
+    with pytest.raises(AppException) as refused:
+        await record_review(
+            session=db_async,
+            current_user=approver_only,
+            alert_id=alert.id,
+            payload=CapReviewRecord(outcome="reviewed"),
+        )
+
+    assert refused.value.status_code == 403
+    await db_async.refresh(alert)
+    assert alert.reviewed_at is None
+
+
+async def test_approving_needs_the_approve_permission_even_for_the_author(
+    db_async: AsyncSession,
+) -> None:
+    await _policy(db_async, allow=True)
+    author = await _staff(db_async, "cap.alert.submit", "cap.alert.create")
+    alert = await _submitted_by(db_async, author)
+
+    with pytest.raises(AppException) as refused:
+        await approve_alert(
+            session=db_async,
+            current_user=author,
+            alert_id=alert.id,
+            payload=CapAlertAction(),
+        )
+
+    assert refused.value.status_code == 403
+    assert not isinstance(refused.value, SelfApprovalRefusedError)
+
+
+async def test_reviewing_a_warning_nobody_self_approved_stays_state_limited(
+    db_async: AsyncSession,
+) -> None:
+    """An ordinary draft still cannot be reviewed; only self-approved ones outlive approval."""
+    await _policy(db_async, allow=True)
+    author = await make_user(db_async, superuser=True)
+    reviewer = await _staff(db_async, "cap.alert.review")
+    alert = await create_alert(
+        session=db_async,
+        current_user=author,
+        payload=CapAlertCreate.model_validate(machine._VALID_PAYLOAD_DICT),
+    )
+
+    with pytest.raises(CapStateError):
+        await record_review(
+            session=db_async,
+            current_user=reviewer,
+            alert_id=alert.id,
+            payload=CapReviewRecord(outcome="reviewed"),
+        )
+
+
+async def test_editing_after_self_approval_clears_the_record(
+    db_async: AsyncSession,
+) -> None:
+    await _policy(db_async, allow=True)
+    author = await make_user(db_async, superuser=True)
+    alert = await _submitted_by(db_async, author)
+    await approve_alert(
+        session=db_async,
+        current_user=author,
+        alert_id=alert.id,
+        payload=CapAlertAction(),
+    )
+    await db_async.refresh(alert)
+    assert alert.self_approved is True
+
+    await update_alert(
+        session=db_async,
+        current_user=author,
+        alert_id=alert.id,
+        payload=CapAlertUpdate(note="Reworded"),
+    )
+    await db_async.refresh(alert)
+
+    assert alert.lifecycle_state == CapLifecycleState.DRAFT
+    assert alert.self_approved is False
+    assert alert.reviewed_at is None

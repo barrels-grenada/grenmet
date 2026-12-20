@@ -363,6 +363,12 @@ class CapAlertPublic(BaseModel):
     approved_at: UtcDateTime | None = None
     published_at: UtcDateTime | None = None
     expired_at: UtcDateTime | None = None
+    # The author approved their own warning (ADR-0023 amendment 2026-12-20).
+    self_approved: bool = False
+    # Self-approved and no colleague has marked it reviewed yet.
+    review_pending: bool = False
+    reviewed_by_user_id: uuid.UUID | None = None
+    reviewed_at: UtcDateTime | None = None
     created_at: UtcDateTime
     updated_at: UtcDateTime
     references: list[CapReferencePublic] = Field(default_factory=list)

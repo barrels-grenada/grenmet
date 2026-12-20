@@ -28,7 +28,7 @@ function basicAuth(): { username: string; password: string } | undefined {
   return { username: value.slice(0, index), password: value.slice(index + 1) };
 }
 
-/** The Cloudflare Access service token for the Events site; unset sends nothing. */
+/** The Cloudflare Access service token for the staging hosts; unset sends nothing. */
 function cloudflareAccess(): StagingOptions["cloudflareAccess"] {
   if (localTarget) return undefined;
   const clientId = process.env.CF_ACCESS_CLIENT_ID;
@@ -213,11 +213,10 @@ export default defineConfig<StagingOptions>({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   // Flake policy (ADR-0081 step 7, docs/testing.md "Flaky tests"): CI retries
-  // twice and keeps a trace of the first retry; a test that passes only after a
+  // twice (no trace here, see `use`); a test that passes only after a
   // retry fails the run (failOnFlakyTests) and gets an issue. Quarantined tests are skipped in CI.
   retries: process.env.CI ? 2 : 0,
-  // A run where a test passed only after a retry fails: the retry keeps the
-  // trace, it must not hide an intermittent real failure.
+  // A run where a test passed only after a retry fails: a retry must not hide an intermittent real failure.
   failOnFlakyTests: Boolean(process.env.CI),
   // Only the full tag form skips a test (check-browser-tests.mjs enforces it).
   // The production Pages sites (@production-site, #3306) are outside the
@@ -273,7 +272,10 @@ export default defineConfig<StagingOptions>({
       origins: [],
     },
     httpCredentials: basicAuth(),
-    trace: "on-first-retry",
+    // The Access token rides on every staging request (access-headers.ts) and
+    // Playwright traces record request headers, so the suite keeps no trace.
+    // Screenshots hold pixels only, not headers, so they stay.
+    trace: "off",
     screenshot: "only-on-failure",
   },
   projects: projects(),

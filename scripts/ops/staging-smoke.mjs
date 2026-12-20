@@ -24,6 +24,19 @@ export function authHeaders(basicAuth) {
   };
 }
 
+// The Cloudflare Access service token (CF_ACCESS_CLIENT_ID and
+// CF_ACCESS_CLIENT_SECRET), sent only when both are set. Every check URL is a
+// staging host (STAGING_HOST); the caller must not use these for any other URL.
+export function accessHeaders(clientId, clientSecret) {
+  if (!(clientId && clientSecret)) {
+    return {};
+  }
+  return {
+    "cf-access-client-id": clientId,
+    "cf-access-client-secret": clientSecret,
+  };
+}
+
 function headProblems(check, response) {
   const problems = [];
   const expected = check.expectStatus ?? [200];
@@ -170,7 +183,13 @@ async function main() {
     fileURLToPath(new URL("staging-smoke.checks.json", import.meta.url))
   );
   const config = JSON.parse(readFileSync(configPath, "utf8"));
-  const headers = authHeaders(process.env.STAGING_BASIC_AUTH);
+  const headers = {
+    ...authHeaders(process.env.STAGING_BASIC_AUTH),
+    ...accessHeaders(
+      process.env.CF_ACCESS_CLIENT_ID,
+      process.env.CF_ACCESS_CLIENT_SECRET
+    ),
+  };
   const waitCheck = config.checks.find((check) => check.id === config.waitFor);
   if (waitCheck) {
     const health = await waitForHealthy(waitCheck, {

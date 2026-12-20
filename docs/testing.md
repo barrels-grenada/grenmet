@@ -476,7 +476,10 @@ failures. A test that fails every time is a bug, not a flaky test: fix it.
 ### Browser journeys (ADR-0081 step 7)
 
 - **Retries.** In CI every Playwright config retries a failing test twice and
-  records a trace on the first retry (`retries: 2`, `trace: "on-first-retry"`).
+  records a trace on the first retry (`retries: 2`, `trace: "on-first-retry"`),
+  except the staging suite (`tests/staging`): it sends the Cloudflare Access
+  service token on every request and Playwright traces record request headers,
+  so it sets `trace: "off"` (screenshots hold pixels only and stay).
   Locally there are no retries. Every CI config also sets
   `failOnFlakyTests: true`, so a test that passes only after a retry
   (**flaky**) fails the run: the retry still gives the trace, but an

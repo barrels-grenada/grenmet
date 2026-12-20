@@ -1,0 +1,11 @@
+[Unit]
+Description=Grenmet factory disk cleanup, daily
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=grenmet-factory-health.service
+
+[Install]
+WantedBy=timers.target

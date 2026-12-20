@@ -238,3 +238,49 @@ test("ahead and waiting counts are right and a fresh holder is not called long",
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// #2614: waits that can never end are refused before they take a slot.
+function refused(args, extra = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "heavy-refuse-"));
+  try {
+    return spawnSync(heavy, args, { env: env(dir, extra), encoding: "utf8", timeout: 10_000 });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+for (const [name, args] of [
+  ["tail --pid=1", ["tail", "--pid=1", "-f", "/dev/null"]],
+  ["tail --pid 1", ["tail", "--pid", "1", "-f", "/dev/null"]],
+  ["a pgrep lookup that falls back to PID 1", ["bash", "-c", "tail --pid=$(pgrep -o -x pytest || echo 1) -f /dev/null"]],
+  ["a bare '|| echo 1)' fallback", ["bash", "-c", "x=$(thing || echo 1) ; sleep 1"]],
+]) {
+  test(`refuses ${name}`, () => {
+    const done = refused(args);
+    assert.equal(done.status, 2);
+    assert.match(done.stderr, /heavy: refused/u);
+    assert.match(done.stderr, /foreground|output file/u);
+  });
+}
+
+test("refuses a --pid that is not a child of the caller", () => {
+  const done = refused(["tail", `--pid=${process.ppid}`, "-f", "/dev/null"]);
+  assert.equal(done.status, 2);
+  assert.match(done.stderr, /not a child of the caller/u);
+});
+
+test("allows a --pid that is the caller's own child", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "heavy-child-"));
+  try {
+    const sleeper = spawn("sleep", ["0.5"], { stdio: "ignore" }); // our own child
+    const job = run(dir, ["tail", `--pid=${sleeper.pid}`, "-f", "/dev/null"]);
+    assert.equal(await job.done, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("HEAVY_ALLOW_PID_WAIT lets a deliberate wait through", () => {
+  const done = refused(["bash", "-c", "echo ok"], { HEAVY_ALLOW_PID_WAIT: "1" });
+  assert.equal(done.status, 0);
+});

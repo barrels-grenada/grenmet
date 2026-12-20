@@ -1,0 +1,15 @@
+[Unit]
+Description=Grenmet factory disk cleanup and free-space alert
+
+[Service]
+Type=oneshot
+# Runs from the main checkout on dev, through the heavy wrapper (one slot, memory cap).
+WorkingDirectory=%h/grenmet
+ExecStart=/usr/bin/bash -lc 'exec heavy node scripts/agents/factory-health.mjs --apply --alert'
+TimeoutStartSec=45min
+KillMode=control-group
+TimeoutStopSec=60
+UMask=0077
+Nice=15
+IOWeight=20
+Restart=no

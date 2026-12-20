@@ -28,7 +28,7 @@ function basicAuth(): { username: string; password: string } | undefined {
   return { username: value.slice(0, index), password: value.slice(index + 1) };
 }
 
-/** The Cloudflare Access service token for the Events site; unset sends nothing. */
+/** The Cloudflare Access service token for the staging hosts; unset sends nothing. */
 function cloudflareAccess(): StagingOptions["cloudflareAccess"] {
   if (localTarget) return undefined;
   const clientId = process.env.CF_ACCESS_CLIENT_ID;
@@ -196,6 +196,11 @@ function projects(): NonNullable<
  * hand with `pnpm e2e:staging` (needs STAGING_BASIC_AUTH). Read-only: no
  * journey issues, sends or deletes anything.
  */
+const REQUIRE_FLAGS = {
+  requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
+  requireAdminAccount: process.env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1",
+};
+
 export default defineConfig<StagingOptions>({
   testDir: ".",
   // With STAGING_SHA set (the Staging Smoke workflow), stop untested when staging
@@ -208,11 +213,10 @@ export default defineConfig<StagingOptions>({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   // Flake policy (ADR-0081 step 7, docs/testing.md "Flaky tests"): CI retries
-  // twice and keeps a trace of the first retry; a test that passes only after a
+  // twice (no trace here, see `use`); a test that passes only after a
   // retry fails the run (failOnFlakyTests) and gets an issue. Quarantined tests are skipped in CI.
   retries: process.env.CI ? 2 : 0,
-  // A run where a test passed only after a retry fails: the retry keeps the
-  // trace, it must not hide an intermittent real failure.
+  // A run where a test passed only after a retry fails: a retry must not hide an intermittent real failure.
   failOnFlakyTests: Boolean(process.env.CI),
   // Only the full tag form skips a test (check-browser-tests.mjs enforces it).
   // The production Pages sites (@production-site, #3306) are outside the
@@ -223,8 +227,14 @@ export default defineConfig<StagingOptions>({
   // The commit under test; read by global-setup.mjs and global-teardown.mjs.
   metadata: { stagingSha: process.env.STAGING_SHA },
   reporter: process.env.CI
-    ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
-    : "list",
+    ? [
+        ["list"],
+        ["html", { open: "never", outputFolder: "playwright-report" }],
+        // Names the journeys skipped for a missing secret; fails the run when
+        // that secret is required (#4343).
+        ["./skip-report.ts", REQUIRE_FLAGS],
+      ]
+    : [["list"], ["./skip-report.ts", REQUIRE_FLAGS]],
   // A committed .only must fail the CI run, not skip the other tests.
   forbidOnly: Boolean(process.env.CI),
   use: {
@@ -262,7 +272,10 @@ export default defineConfig<StagingOptions>({
       origins: [],
     },
     httpCredentials: basicAuth(),
-    trace: "on-first-retry",
+    // The Access token rides on every staging request (access-headers.ts) and
+    // Playwright traces record request headers, so the suite keeps no trace.
+    // Screenshots hold pixels only, not headers, so they stay.
+    trace: "off",
     screenshot: "only-on-failure",
   },
   projects: projects(),

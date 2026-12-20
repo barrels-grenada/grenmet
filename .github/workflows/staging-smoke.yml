@@ -129,6 +129,9 @@ jobs:
         id: smoke
         env:
           STAGING_BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
+          # Cloudflare Access service token; sent to staging hosts only.
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           STAGING_SHA: ${{ needs.resolve.outputs.sha }}
         run: |
           set +e
@@ -224,7 +227,7 @@ jobs:
           # verification on so the code step is tested too (#2899).
           STAGING_E2E_TOTP_SECRET: ${{ secrets.STAGING_E2E_TOTP_SECRET }}
           # Events sits behind Cloudflare Access on staging. The journeys send
-          # this service token to events.staging.* only (tests/staging/staging.ts).
+          # this service token to https hosts under staging.barrels.gd only (tests/staging/staging.ts).
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           # gmspro.staging sits behind its own Access application (#3638); its

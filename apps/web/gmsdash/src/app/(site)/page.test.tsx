@@ -9,9 +9,12 @@ vi.mock("@/lib/api", () => ({ listMyOrganisations: vi.fn() }));
 vi.mock("@/lib/load-overview", () => ({
   loadOverview: vi.fn().mockResolvedValue({
     guidanceNote: "No model run yet.",
+    metar: { metar: null },
+    now: 0,
     run: null,
     summary: null,
     tafs: [],
+    warnings: [],
   }),
 }));
 vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
@@ -118,6 +121,8 @@ describe("home page states", () => {
     ]);
     vi.mocked(loadOverview).mockResolvedValueOnce({
       guidanceNote: null,
+      metar: { metar: null },
+      now: 0,
       run: {
         attribution: "attr",
         label: "ECMWF IFS",
@@ -126,6 +131,7 @@ describe("home page states", () => {
       },
       summary: null,
       tafs: [],
+      warnings: [],
     });
     render(await Home());
     expect(

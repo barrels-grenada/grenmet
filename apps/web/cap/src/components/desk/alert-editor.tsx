@@ -5,6 +5,7 @@ import type {
   CapAreaCreate,
   CapCatalogsPublic,
   CapCategory,
+  CapEventIconsPublic,
   CapSettingsPublic,
   GmsColour,
   PublicPublishedProduct,
@@ -27,6 +28,7 @@ import type { ReactNode } from "react";
 import { useCallback, useId, useMemo, useState } from "react";
 import { AreaPicker } from "@/components/desk/area-picker";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
+import { EventTermNote } from "@/components/desk/event-term-note";
 import { useGmsCatalogue } from "@/components/desk/gms-catalogue";
 import { HazardClassification } from "@/components/desk/hazard-classification";
 import {
@@ -65,9 +67,12 @@ import {
 } from "@/lib/desk/cap/cap-severity";
 import type { DeskError } from "@/lib/desk/errors";
 import { describeDeskError } from "@/lib/desk/errors";
+import { eventTermFor } from "@/lib/event-term";
 
 export type AlertEditorProps = {
   catalogs: CapCatalogsPublic;
+  /** OASIS event terms and icons (#1308); null while the flag is off. */
+  eventTerms?: CapEventIconsPublic | null;
   settings?: CapSettingsPublic | null;
 } & ({ mode: "create" } | { alert: CapAlertPublic; mode: "edit" });
 
@@ -300,6 +305,7 @@ export function AlertEditor(props: AlertEditorProps) {
   const [bulletinsLoading, setBulletinsLoading] = useState(false);
 
   const { fields } = form;
+  const eventTerm = eventTermFor(props.eventTerms, fields.event);
   const hasLevel =
     form.product !== null &&
     (!needsColour(catalogue, form.product) || form.colour !== null);
@@ -453,6 +459,7 @@ export function AlertEditor(props: AlertEditorProps) {
           </Section>
 
           <Section title="Hazard">
+            <EventTermNote eventTerms={props.eventTerms} term={eventTerm} />
             <HazardClassification
               categories={form.categories}
               event={fields.event}
@@ -690,6 +697,7 @@ export function AlertEditor(props: AlertEditorProps) {
           />
           <ReadinessChecklist
             hasArea={form.areas.length > 0}
+            hasEventTerm={props.eventTerms ? eventTerm !== null : undefined}
             hasLevel={hasLevel}
             hasMessage={Boolean(
               fields.headline.trim() &&

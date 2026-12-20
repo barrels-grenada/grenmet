@@ -346,7 +346,8 @@ it("asks for the sector outlook without waiting for the products", async () => {
   );
   vi.mocked(fetchSectorOutlook).mockClear();
   // The products never settle, so the outlook was requested alongside them.
-  ForecastDesk();
+  // The test must not await: the products promise never settles.
+  void ForecastDesk();
   await vi.waitFor(() => expect(fetchSectorOutlook).toHaveBeenCalled());
 });
 

@@ -1,127 +1,187 @@
 # CAP warning desk: forecaster acceptance (staging)
 
-**Status:** Draft test script for the parallel run; nothing here has been run yet  
+**Status:** Not yet run. Written 2026-12-20 from the code on `dev`; no step below has been performed by anyone.  
 **Owner:** GMS (sign-off); maintained by Barrels Grenada engineering  
-**Last updated:** 2026-11-23  
-**Applies to:** staging only
+**Last updated:** 2026-12-20  
+**Applies to:** staging only (`https://cap.staging.barrels.gd`)
 
-The new warning desk lives at `https://cap.staging.barrels.gd/desk`. The
-current desk stays at `https://gms.staging.barrels.gd/cap` and keeps working
-throughout the parallel run. Do each step in **both** desks and compare. Use
-status **Exercise** for every test alert, so the public site labels it a drill
-and no email, push or webhook is sent (only Actual, Public alerts fan out).
+**Sprint 4 goal this sheet proves:** on staging, a GMS forecaster runs a whole
+warning cycle on the warning desk: draft, approve, publish, cancel.
 
-Sign-off means: every row below gives the same result in both desks, or the
-difference is written down and accepted.
+The warning desk is the only desk. The old GMS Admin CAP desk was retired
+(#2277), so nothing here compares against it. Run the steps in order and tick
+**Pass** or **Fail** in each row; write what you saw in **Notes**, and copy the
+alert identifier into the notes of step 3 so the later steps can use it.
+
+You run the cycle **twice**:
+
+- **Run 1, Exercise.** Safe: the status is Exercise, so nothing is sent to
+  email, push or webhooks and the alert is **not on the public feeds** (see
+  step 9).
+- **Run 2, Actual.** Needed to see the alert on the public feed and in the
+  public CAP XML, because the public feeds carry only `Actual` alerts with
+  scope `Public` (`apps/api/fastapi/src/cap/public_queries.py`). An Actual,
+  Public alert also fans out to every channel switched on for staging. Do Run 2
+  only after the owner has looked at the channel chips on the board (step 2)
+  and agreed, and give the alert an obviously fake headline such as
+  `TEST ONLY staging acceptance`.
 
 ## Before you start
 
-1. The staging secret `CAP_SSO_CLIENT_SECRET` is set (GitHub `staging`
-   environment, at least 32 characters, different from every other app's
-   secret) and staging has been redeployed. Without it the desk shows "Desk
-   sign-in is switched off".
-2. Cloudflare: if the Cloudflare proxy is on for `cap.*`, a cache bypass rule
-   must cover `/desk*` and `/auth*` (see "Caching" below). Check it before
-   signing in.
-3. Your account has a CAP role (at least `cap.alert.read`; to publish,
-   `cap.alert.publish`; for emergency publish, the duty-supervisor role). To
-   raise GMS alerts (step 13) you also need `cap.alert.escalate` and GMS product
-   access for the hazard; without the access the page says so and shows no
-   raise form.
-4. Open GMS Admin → CAP. Click **Try the new desk**. You are asked to sign in
-   through auth.barrels.gd once, then land on the warning board.
+| #   | Check                                                                                                                                                                                                                                                                   | Done |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| P1  | Staging is behind Cloudflare Access (`docs/deployment.md` lists `cap.staging.barrels.gd` as "staging 401" to anonymous requests). Open `https://cap.staging.barrels.gd/desk` and pass the Access sign-in with your `@barrels.gd` email first.                              | [ ]  |
+| P2  | The desk then sends you to single sign-on at auth.barrels.gd (`/auth/start`). Sign in as a GMS staff account. If you see "Desk sign-in is switched off", the staging secret `CAP_SSO_CLIENT_SECRET` is not set: stop and tell engineering.                                  | [ ]  |
+| P3  | Your account holds the keys below. Without `cap.alert.read` the desk says "No access to CAP warnings". A missing key hides its button (it is not greyed with a reason).                                                                                                    | [ ]  |
+| P4  | The CAP approval policy exists in HR Setup (Submit stops with "Configure the CAP approval policy in HR Setup before submitting" otherwise; `service.submit_alert`). Staging normally has it from the baseline seed (`src/baseline/catalogue.py`); you only learn at step 6. | [ ]  |
+| P5  | The Cloudflare caching check at the end of this page has been done once.                                                                                                                                                                                                   | [ ]  |
 
-## Steps
+### Roles and keys
 
-| #   | Action                                       | Old desk (gms.../cap)                                   | New desk (cap.../desk)                                                                                                                                                                                                   | Check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| --- | -------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Sign in, sign out                            | GMS Admin sign-in                                       | Try the new desk → board; your name at the bottom of the sidebar → **Sign out**                                                                                                                                          | Signing out of the new desk does not sign you out of GMS Admin. A colleague without a CAP role sees "No access to CAP warnings".                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| 2   | Board                                        | Alerts tab                                              | Board                                                                                                                                                                                                                    | Same drafts, waiting, approved and in-force alerts. Empty sections still show.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| 3   | Create a draft                               | Editor → New                                            | **New warning**                                                                                                                                                                                                          | Status Exercise, Heavy Rainfall Watch, Yellow, St. Andrew + St. David, an expiry tomorrow. Saving with a field missing says what is missing. The saved alert opens. Severity reads Moderate (from the colour).                                                                                                                                                                                                                                                                                                                                                                                       |
-| 4   | Edit the draft                               | not available                                           | Alert page → **Edit draft**                                                                                                                                                                                              | Change the headline, add St. Patrick, change the colour to Orange. Save. The alert page shows the new headline, three parishes and Severe. Nothing else changed (sender, contact, sectors, source bulletin).                                                                                                                                                                                                                                                                                                                                                                                         |
-| 5   | Validate                                     | Validate alert                                          | **Validate**                                                                                                                                                                                                             | Same errors and warnings. Buttons stay off until validation passes and you tick "I have reviewed…".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| 6   | Request review                               | Request review                                          | **Request review**                                                                                                                                                                                                       | State becomes SUBMITTED in both.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| 7   | Colleague review (optional)                  | Mark reviewed / Request changes                         | same                                                                                                                                                                                                                     | A colleague (not the author) can record either; the author does not see these buttons. The state does not change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| 8   | Approve                                      | Record approval                                         | **Approve**                                                                                                                                                                                                              | State becomes APPROVED. You may approve your own alert.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| 9   | Edit after approval                          | —                                                       | **Edit draft** on an approved alert                                                                                                                                                                                      | The editor warns it goes back to Draft. After saving, the state is DRAFT and needs approval again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| 10  | Publish                                      | Publish CAP alert                                       | **Publish** → **Publish now**                                                                                                                                                                                            | A confirmation is asked first. The alert appears on `cap.staging.barrels.gd` labelled as an exercise.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| 11  | Schema refusal                               | —                                                       | Publish an alert that fails the CAP 1.2 schema (ask Barrels for a test case)                                                                                                                                             | "Not published: the CAP XML does not follow the official CAP 1.2 schema", with each problem on its own line. Nothing is published.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| 12  | Issue update                                 | not available                                           | Published alert → **Issue update**                                                                                                                                                                                       | A new draft opens with the same content, type Update, and "replaces <identifier> when published". Change the colour to Red and extend the expiry. Approve and publish. The original moves to the past list on the public site with "replaced by". Clicking Issue update twice opens the same draft, not a second one.                                                                                                                                                                                                                                                                                |
-| 13  | Raise to warning                             | GMS Admin, GMS alerts → Raise to warning                | **GMS alerts** (`/desk/escalations`) → **Raise to warning** on a hazard alert in force → pick Yellow, Orange or Red (a reason of at least 10 characters if it differs from the matrix suggestion) → **Raise to warning** | The page opens the new draft's edit page. Raising the same alert again does not make a second draft: the page shows "already raised" with a link to the warning and its state. While a warning from the alert is published, the page still shows "already raised" (in force) and offers no raise button. A forecaster without access to that hazard's GMS product sees a plain message instead of the form. The draft appears under Drafts on the board, can be edited and published there, and its source-bulletin link is kept after editing. Nothing is submitted, approved or sent by the raise. |
-| 14  | Imported alert                               | Import                                                  | **Import** (`/desk/import`)                                                                                                                                                                                              | Import a partner alert (on either desk). On the new board it shows **Imported**. On its page, Publish and Emergency publish stay off until you tick "I have checked this imported alert against its source". A non-conforming import shows its schema problems. Issue update is not offered for it.                                                                                                                                                                                                                                                                                                  |
-| 15  | Emergency publish                            | Emergency publish                                       | Note: write a reason → **Emergency publish** → confirm                                                                                                                                                                   | Needs a reason. Publishes a DRAFT without approval. The audit history shows `emergency_publish` with the reason.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| 16  | Emergency with a format problem              | —                                                       | Emergency publish the schema test case from step 11                                                                                                                                                                      | The warning goes out. The page says "Published with a CAP format problem" with the problem, and after reloading the red banner "This alert went out with a CAP format problem" stays. The duty supervisor gets the notification.                                                                                                                                                                                                                                                                                                                                                                     |
-| 17  | Cancel                                       | Cancel alert                                            | Cancellation reason → **Cancel alert** → confirm                                                                                                                                                                         | Needs a reason. A public CAP Cancel message is issued; the alert leaves the active list.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| 18  | Mark expired                                 | Mark expired                                            | **Mark expired** → confirm                                                                                                                                                                                               | The alert leaves the active list; no public message. The manual action stays. The system also expires a published alert on its own, within about 5 minutes after every info block's end time has passed (its audit row says "expired by the system: end time passed", with no user). An alert with any info block still in force, or with no end time, is never expired by the system. After any expiry, automatic or manual, the warning cannot be cancelled: Cancel is for warnings still in force.                                                                                                |
-| 19  | Errors                                       | —                                                       | Let the session expire (or log out in another tab), then press any action                                                                                                                                                | "Your desk session has ended. Sign in again" with a link. A refused action names the reason.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| 20  | Plain http feed (either desk)                | GMS Admin, Feeds                                        | **Feeds** (`/desk/feeds`)                                                                                                                                                                                                | Open a feed saved on plain `http` before the https rule. It shows `insecure_since` and a grace end date (`grace_ends_at`), 14 days after `insecure_since`, and is still fetched until then. Saving an https address clears the date. Once the date has passed it shows `grace_expired` and is skipped, without being deleted, with the message "plain http no longer allowed". Agree a test feed with Barrels; do not move a real partner's date.                                                                                                                                                    |
-| 21  | Impact matrix picks the colour (either desk) | GMS Admin, GMS alerts and hazard profiles               | **Impact matrix** (`/desk/matrix`) for the grid; **GMS alerts** for the raise check                                                                                                                                      | For one hazard, pick a likelihood and impact on the matrix: the suggested colour (green, yellow, orange or red) matches the grid. A hazard with an approved profile (key `ibf-<hazard>`) uses its own grid; otherwise the standard WMO grid applies. On Raise to warning, choosing a colour that differs from the suggestion asks for a reason of at least 10 characters.                                                                                                                                                                                                                            |
-| 22  | Draft a new hazard profile version           | GMS Admin, hazard profiles → **Save new draft version** | `/desk/profiles` → **Edit draft** (on a draft) or **Draft new version** (on an approved version) → change one wording → **Save as new draft version**                                                                    | The saved version has the next number and state **draft**, and the page says it needs approval. The version it started from is unchanged, and an approved version never changes in place. A draft's older version stays in the history. A colleague without hazard library access sees the reason in plain words and no save button.                                                                                                                                                                                                                                                                 |
-| 23  | Approve a profile version                    | GMS Admin → **Approve saved version**                   | `/desk/profiles` → **Approve version N** → confirm                                                                                                                                                                       | Approval is refused for the author's own version ("A different reviewer must approve it"). Approval is never one click: the dialog names the profile and version. After approval the version is marked approved with the approver and time. No warning is issued.                                                                                                                                                                                                                                                                                                                                    |
-| 24  | Start a warning from an approved profile     | GMS Admin → **Create alert draft**                      | `/desk/profiles` → "Start a warning from this version" → subtype, product, colour → **Create warning draft**                                                                                                             | Opens a new warning draft on its page with the version's wording. Nothing is submitted, approved, published or sent. A draft version (not yet approved) shows "Approve this version before starting a warning from it."                                                                                                                                                                                                                                                                                                                                                                              |
+The cycle needs these permission keys. The default roles
+(`apps/api/fastapi/src/auth/permissions.py`) split them like this, so a
+forecaster usually needs more than one role:
+
+| Step       | Key                                      | Default role that holds it                    |
+| ---------- | ---------------------------------------- | --------------------------------------------- |
+| Open desk  | `cap.alert.read`                         | every CAP role                                |
+| Draft      | `cap.alert.create`, `cap.alert.edit`     | `cap-author`, `cap-duty-supervisor`, `cap-admin` |
+| Request review | `cap.alert.submit`                   | same                                          |
+| Approve    | `cap.alert.approve`                      | `cap-approver`, `cap-admin`, `gms-lead`       |
+| Publish    | `cap.alert.publish`                      | `cap-publisher`, `cap-duty-supervisor`, `cap-admin` |
+| Cancel     | `cap.alert.cancel`                       | `cap-publisher`, `cap-duty-supervisor`, `cap-admin` |
+
+**One account is enough.** The author may approve their own alert (owner
+decision 2026-10-23, ADR-0023 amendment; `service.approve_alert` has no
+author check, and the desk text says "You may approve it yourself"). The
+easiest set is the `cap-admin` role (every key above). `cap-duty-supervisor`
+cannot approve, and `cap-admin` cannot emergency publish. A **second account
+is optional**: it only exercises the optional colleague review (later section).
+
+## Run the cycle
+
+Status for the **Run 1** column is `Exercise`; for **Run 2** it is `Actual`.
+Tick one box per run.
+
+| #   | Action                                                                                                                                                                                                                                                                                                                                                                                                                                     | Expected result                                                                                                                                                                                                                                                                                                                                                         | Run 1 | Run 2 | Notes |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ----- | ----- |
+| 1   | Open `https://cap.staging.barrels.gd/desk`. Sign in if asked. Look at the sidebar.                                                                                                                                                                                                                                                                                                                                                         | You land on **Warning board**. Sidebar group **Warnings** shows **Board** and **New warning** (needs `cap.alert.create`). Your name is at the bottom of the sidebar.                                                                                                                                                                                                     | [ ] P / [ ] F | [ ] P / [ ] F |       |
+| 2   | Read the board.                                                                                                                                                                                                                                                                                                                                                                                                                            | Five columns always show, even empty: **Drafts**, **Awaiting approval**, **Approved**, **In effect**, **Ended**. Each says "No drafts." and so on when empty. If you hold `cap.integrations.read`, channel chips show which channels are on. Before Run 2, write which channels are on in Notes and get the owner's OK.                                              | [ ] P / [ ] F | [ ] P / [ ] F |       |
+| 3   | **Draft.** Press **New warning**. In **Message** type a headline (Run 1: `EXERCISE staging acceptance`), set **Status** (Run 1 `Exercise`, Run 2 `Actual`) and keep **Scope** `Public`. In **Hazard** pick an event. In **Level and risk** pick Yellow. In **Affected areas** pick at least one parish. In **Timing and sender** set **Expires** to a time later today (required). Write a **Description**. Press **Save draft**.   | The page leaves the editor for the alert page. A red "Status: Exercise. This is not a live warning" box shows in the editor for Exercise. The alert shows state **DRAFT**, type **Alert**, a long identifier (copy it into Notes), your headline, **Severity Moderate** (from Yellow), **Expires** in Grenada time ("AST"), and the parish under **Areas**. It is under **Drafts** on the board. A missing required field says what is missing and nothing is saved. **Note:** the status defaults to **Actual**, so check it before saving. | [ ] P / [ ] F | [ ] P / [ ] F |       |
+| 4   | On the alert page, in **Review and publish**, press **Validate**.                                                                                                                                                                                                                                                                                                                                                                          | "Validation passed." with any warnings listed. The checkbox "I have reviewed this saved alert and its validation results." is now tickable. Tick it. Until then **Request review** and **Approve** stay off.                                                                                                                                                              | [ ] P / [ ] F | [ ] P / [ ] F |       |
+| 5   | (Optional) Press **Edit draft**, change the headline, **Save draft**, return.                                                                                                                                                                                                                                                                                                                                                              | The new headline shows; state still DRAFT. Saving clears validation, so repeat step 4 before going on.                                                                                                                                                                                                                                                                    | [ ] P / [ ] F | [ ] P / [ ] F |       |
+| 6   | Press **Request review**.                                                                                                                                                                                                                                                                                                                                                                                                                  | Message "Review requested." State **SUBMITTED**; the alert moves to **Awaiting approval**. (A 409 about the CAP approval policy means P4 failed.) Validation resets after every action: press **Validate** and tick the checkbox again, as in step 4.                                                                                                                                                  | [ ] P / [ ] F | [ ] P / [ ] F |       |
+| 7   | **Approve.** Validate and tick the checkbox again if asked, then press **Approve**.                                                                                                                                                                                                                                                                                                                                                         | Message "Approved." State **APPROVED**; the alert is under **Approved**. The audit history on the page lists the submit and approve events with your name. You may approve your own alert.                                                                                                                                                                                | [ ] P / [ ] F | [ ] P / [ ] F |       |
+| 8   | **Publish.** Validate, tick the checkbox, press **Publish**, then in the dialog "Publish this alert?" press **Publish now**.                                                                                                                                                                                                                                                                                                                | Message "Published." State **PUBLISHED**; the alert is under **In effect**. A link **CAP XML for this alert** appears. No red "Published with a CAP format problem" box (if it shows, copy the text into Notes and mark Fail). The delivery panel lists the channels. Run 1: no email, push or webhook goes out.                                                         | [ ] P / [ ] F | [ ] P / [ ] F |       |
+| 9   | **Verify the public CAP.** Open `https://cap.staging.barrels.gd/feeds/alerts/<identifier>.xml` (the link in step 8, or paste the identifier from step 3). Also open `https://cap.staging.barrels.gd/feeds/rss.xml` and `https://cap.staging.barrels.gd/` (active alerts page).                                                                                                                                                              | **Run 1 (Exercise): the XML link is "Not found" and the alert is on neither the RSS nor the home page. That is correct**, because public feeds carry Actual only; mark Pass when it is absent. **Run 2 (Actual):** the XML opens and the alert is in the RSS and on the home page. Check the XML fields in the table below.                                              | [ ] P / [ ] F | [ ] P / [ ] F |       |
+| 10  | **Cancel.** Back on the alert page, under **Change or withdraw** type a reason in **Cancellation reason** (for example `Exercise ended`). Press **Cancel alert**, then **Confirm cancellation** in "Cancel this alert?".                                                                                                                                                                                                                    | **Cancel alert** stays off until a reason is typed. Message "Cancelled. A public CAP Cancel message was issued for this alert." The original is state **CANCELLED** and sits under **Ended**.                                                                                                                                                                              | [ ] P / [ ] F | [ ] P / [ ] F |       |
+| 11  | **Verify the Cancel message.** Find the Cancel message: the board **In effect** column or the RSS feed (Run 2) should list a new alert of type **Cancel** whose headline is empty or yours; open it. Run 2: open its XML at `/feeds/alerts/<cancel identifier>.xml`. Reload the home page and RSS.                                                                                                                                         | The Cancel message has type **Cancel**, the same **Status** and **Scope** as the original, your reason as its note, and under **Replaces** (its reference) the **original identifier**. Run 2 XML: `<msgType>Cancel</msgType>` and `<references>` = `sender,original identifier,original sent` (same instant as the original's `<sent>`). The home page no longer shows the original. Run 1: the Cancel XML is "Not found" like step 9. | [ ] P / [ ] F | [ ] P / [ ] F |       |
+
+### What to check in the public XML (step 9)
+
+For the published alert in **Run 2**, open the XML and tick each line:
+
+| Field               | Expected                                                                                          | Pass |
+| ------------------- | ------------------------------------------------------------------------------------------------- | ---- |
+| `<identifier>`      | The identifier shown on the alert page                                                            | [ ]  |
+| `<sender>`          | The sender shown on the alert page                                                                | [ ]  |
+| `<sent>`            | Publication time, with a UTC offset (compare with "sent" on the page, which is in Grenada time)   | [ ]  |
+| `<status>`          | `Actual`                                                                                          | [ ]  |
+| `<msgType>`         | `Alert`                                                                                           | [ ]  |
+| `<scope>`           | `Public`                                                                                          | [ ]  |
+| `<info><event>`     | The hazard you picked                                                                             | [ ]  |
+| `<severity>`        | `Moderate` for Yellow (Orange gives Severe)                                                       | [ ]  |
+| `<urgency>`, `<certainty>` | The values you chose in **Level and risk**                                                 | [ ]  |
+| `<headline>`        | Your headline                                                                                     | [ ]  |
+| `<expires>`         | The time you set (it must be present; CAP 1.2 needs it on every Actual Alert)                     | [ ]  |
+| `<area><areaDesc>`  | The parish you picked                                                                             | [ ]  |
+| `<signature>`       | Present only if XML signing is on for staging; note which it is                                   | [ ]  |
+
+## Later (not part of the goal cycle)
+
+These steps from the 23 Nov sheet are still real features of the desk. Run
+them after the goal cycle passes; each is short. Their old-desk comparison
+columns are dropped. The old steps 11, 13 to 16 and 18 to 24 are kept in this
+shorter form; the old steps 1 to 10 and 17 are now the cycle above.
+
+| Item                | Where on the desk                                                                                  | Expected                                                                                                                                                                                  | Pass |
+| ------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| Colleague review    | A second account: alert awaiting approval → **Mark reviewed** or **Request changes** (needs a note) | "Review recorded in the audit history." State does not change. The author never sees these buttons (`cap.alert.review`).                                                                    | [ ]  |
+| Edit after approval | **Edit draft** on an Approved alert                                                                | The editor warns it goes back to Draft; after saving it is DRAFT and needs approval again.                                                                                                 | [ ]  |
+| Schema refusal      | **Publish** an alert that fails the CAP 1.2 schema (ask engineering for a case)                    | "Not published: the CAP XML does not follow the official CAP 1.2 schema", each problem on its own line.                                                                                   | [ ]  |
+| Issue update        | Published Actual or Update alert → **Issue update**                                                | New draft of type Update that replaces the original; approve and publish it; the original is replaced on the public site. Pressing twice opens the same draft.                             | [ ]  |
+| Mark expired        | **Mark expired** → **Confirm: mark expired**                                                       | The alert leaves the active list; no public message.                                                                                                                                      | [ ]  |
+| Emergency publish   | Needs `cap.alert.publish_emergency` (`cap-duty-supervisor`). Write a note → **Emergency publish** → **Confirm emergency publish** | Publishes a DRAFT without approval; the audit history shows `emergency_publish` with the reason. A format problem shows "Published with a CAP format problem".                           | [ ]  |
+| Raise to warning    | **GMS alerts** (`/desk/escalations`, needs `cap.alert.escalate`) → **Raise to warning**             | Opens a new draft; raising twice shows "already raised".                                                                                                                                  | [ ]  |
+| Import              | **Import** (`/desk/import`, `cap.alert.import`)                                                    | Shows **Imported**; Publish stays off until you tick the "I have checked this imported alert" box.                                                                                         | [ ]  |
+| Session ended       | Log out in another tab, then press any action                                                      | "Your desk session has ended. Sign in again" with a link.                                                                                                                                 | [ ]  |
+| Feeds, matrix, profiles | `/desk/feeds`, `/desk/matrix`, `/desk/profiles`                                                | Plain-`http` feed grace dates, impact-matrix colours, hazard-profile draft, approve and start-a-warning flows work as the pages describe. Detailed steps: the previous revision of this file (git history, 23 Nov). | [ ]  |
+
+## Known gaps found while writing
+
+Each is something the desk or API does today that makes the goal cycle harder
+to run or verify. None is fixed in this PR.
+
+1. **An Exercise or Test alert cannot be verified on the public XML or feeds.**
+   `latest_snapshot_for_identifier` (`apps/api/fastapi/src/cap/public_queries.py`
+   line 172) and every public feed filter on `status == Actual`, so the desk's
+   own **CAP XML for this alert** link (`apps/web/cap/src/app/desk/alerts/[id]/page.tsx`,
+   shown whenever `xml_url` is set, `mapping.py` line 131) leads to "Not found"
+   for Exercise, Test and non-Public alerts. The forecaster has no way to read
+   the XML of a safe test alert; seeing the published CAP needs an Actual alert,
+   which sends to real channels. A staff-only snapshot read, or hiding the
+   link when it would 404, would close this.
+2. **A new warning defaults to Actual and Public** (`apps/web/cap/src/lib/desk/alert-form.ts`
+   lines 111 to 114). The Exercise warning box appears only after the status is
+   changed, so a test is easy to send as a real one.
+3. **The board says "A second forecaster signs" under Awaiting approval**
+   (`apps/web/cap/src/lib/desk/board.ts`), but ADR-0023 (amended 2026-10-23)
+   and `service.approve_alert` let the author approve their own alert. The
+   board text, not the code, is wrong for the sprint goal ("approve").
+   `ApprovalPolicy.allow_self_approval` is copied onto the alert at submit
+   (`service.py` line 839) but nothing reads it, so the HR Setup switch does
+   nothing for CAP.
+4. **No single default role runs the whole cycle with emergency publish**, and
+   the approve key lives only in `cap-approver`, `cap-admin` and `gms-lead`
+   (`auth/permissions.py` lines 404 to 485). Which role a GMS forecaster gets on
+   staging is not recorded anywhere in the repo; confirm the tester's account
+   holds the keys in the table above before Monday.
+5. **The original alert's page does not link to its Cancel message.** `SavedAlert`
+   (`apps/web/cap/src/components/desk/desk-panels.tsx`) shows "Replaces" on the
+   Cancel message only; the cancelled original lists nothing forward, so step 11
+   finds the Cancel through the board or the RSS feed. Whether the Cancel
+   message appears under **In effect** on the board (it is stored as a published
+   message, `service.cancel_alert`) is not confirmed here: step 11 is the check.
+6. **Stale text points at a desk that no longer exists.** The sign-in-off page
+   (`apps/web/cap/src/app/desk/signin/page.tsx`) and `DeskUnavailable`
+   (`desk-panels.tsx`) say "Use the CAP desk in GMS Admin", and
+   `apps/web/cap/AGENTS.md` should be checked for the same after #2277.
+7. **Staging access is two sign-ins** (Cloudflare Access, then auth.barrels.gd
+   single sign-on). Whether staging's public routes (`/feeds/...`) are also
+   behind Access for anonymous readers was not checked; step 9 reads them while
+   signed in.
 
 ## Caching (check once)
 
-From a terminal:
+From a terminal (Cloudflare Access service-token headers are needed on staging):
 
 ```bash
 curl -sI https://cap.staging.barrels.gd/desk | grep -i cache-control   # private, no-store
 curl -sI https://cap.staging.barrels.gd/about | grep -i cache-control  # public, ... s-maxage=60 ...
 ```
 
-The desk and `/auth/*` must never show `s-maxage` or a Cloudflare `cf-cache-status: HIT`.
-With the Cloudflare proxy on for `cap.*`, `cf-cache-status` must be `DYNAMIC`
-or `BYPASS` for `/desk`, `/desk/signin` and `/auth/start`. The cache rules from
-`scripts/production/cloudflare-cache-rules.py` (docs/operations/cloudflare-proxy.md)
-cache static assets only and bypass any request that carries a `*_session`
-cookie (the desk's is `cap_desk_session`), so the desk is already outside the
-cache. The "never cache" rule also names `/desk` and `/auth/` explicitly as a second
-line of defence. That rule changes only when the owner re-runs
-`cloudflare-cache-rules.py --apply` for the environment; until then rely on the
-check above.
+The desk and `/auth/*` must never show `s-maxage` or a Cloudflare
+`cf-cache-status: HIT`. With the Cloudflare proxy on for `cap.*`,
+`cf-cache-status` must be `DYNAMIC` or `BYPASS` for `/desk`, `/desk/signin` and
+`/auth/start`. Rules and the apply script: `scripts/production/cloudflare-cache-rules.py`
+and `docs/operations/cloudflare-proxy.md`.
 
-## What the new desk does
+## Not yet run
 
-The warning desk at `cap.<environment>/desk` covers the whole warning flow, so
-the old desk is needed only for the side-by-side run:
+Nobody has run this sheet. When you do, record the date, the staging commit
+(ask engineering), the account used and the
+result here, and file each failure as an issue.
 
-- **Warnings:** the board, new warning, edit draft, validate, submit, review,
-  approve, publish, emergency publish, cancel, mark expired and issue update,
-  with each alert's page showing its audit history and any schema problem.
-- **GMS alerts:** the list of hazard alerts in force, with **Raise to warning**
-  (step 13). It shows the matrix's colour, asks for a reason when the colour
-  differs, and says when a warning already exists from that alert.
-- **Import:** a partner CAP alert from a public address or pasted XML, flagged
-  as imported (step 14).
-- **Impact matrix and hazard profiles:** the read-only matrix, and hazard
-  profile versions with approval and warning drafts (steps 21 to 24).
-- **Admin screens:** sender settings, predefined areas, external feeds,
-  integrations, the audit trail (`/desk/audit`) and statistics.
-
-Settings and feeds are changed on the desk by staff with the matching
-permission; the API checks each change again.
-
-## What the new desk does not do yet
-
-- **Raise to warning** only lists GMS alerts that are in force now. An alert
-  that is withdrawn or has expired is not listed, and it cannot be raised.
-- A published warning blocks a new raise from the same alert on this desk
-  only. The API refuses a second draft only while a draft, submitted or
-  approved warning from that alert is open, so a raise sent to the API
-  directly after publishing would create a second draft. Known gap; the API
-  is not changed here.
-- A raised warning is never green. A GMS alert stays green until a forecaster
-  withdraws it; this desk does not withdraw it.
-- The GMS alerts page shows each alert's validity times and the matrix colour
-  only. The full wording of the GMS alert stays in the GMS desk.
-- GMS Admin's CAP screens remain in place until the owner signs off this
-  run. Nothing in GMS Admin has been switched off.
-
-New warnings are always created as an Alert. An Update comes from **Issue
-update** and a Cancel from **Cancel alert**.
-
-## Rollback
-
-Nothing is switched over: the old desk keeps working. To take the new desk
-offline, empty `CAP_SSO_CLIENT_SECRET` and redeploy; sign-in then shows
-"Desk sign-in is switched off" and no session can be created.
+| Date | Tester | Account roles | Staging commit | Result |
+| ---- | ------ | ------------- | -------------- | ------ |
+|      |        |               |                |        |

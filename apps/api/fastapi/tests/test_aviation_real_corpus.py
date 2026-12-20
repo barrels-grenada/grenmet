@@ -195,11 +195,12 @@ def _taf_differences(message: dict[str, Any], taf: iwxxm_taf.Taf) -> dict[str, A
                 " ".join(forecast.weather) or None,
                 reference["wxString"],
             )
-        if forecast.vertical_visibility_ft is not None:
+        if forecast.vertical_visibility_ft is not None or not carried:
+            vertical = reference["vertVis"]
             differ(
                 f"{at} vertical visibility",
                 forecast.vertical_visibility_ft,
-                reference["vertVis"] * 100,
+                None if vertical is None else vertical * 100,
             )
     return found
 
@@ -293,7 +294,30 @@ def test_the_wmo_metres_per_second_example_is_refused_not_misread() -> None:
         iwxxm_taf.parse(WMO_A5_1, WMO_ISSUED)
 
 
+def test_a_planted_vertical_visibility_is_read_in_the_base_and_a_change_group() -> None:
+    """No recorded TAF carries VV, so a reader that dropped or invented it would pass
+    the corpus; this synthetic one pins it."""
+    taf = iwxxm_taf.parse(
+        "TAF TGPY 150500Z 1506/1612 09010KT 0200 FG VV002 TEMPO 1508/1510 0500 FG VV004 "
+        "BECMG 1510/1512 9999 FEW020",
+        datetime(2026, 12, 15, 5, tzinfo=UTC),
+    )
+    assert taf.base is not None
+    assert taf.base.vertical_visibility_ft == 200
+    tempo, becoming = taf.changes
+    assert tempo.vertical_visibility_ft == 400
+    assert becoming.vertical_visibility_ft is None
+    assert becoming.layers
+
+
 # --- METAR: differential against the reference decode ------------------------------
+
+
+def _reference_ceiling(clouds: list[list[Any]]) -> int | None:
+    """The lowest BKN or OVC base in the reference decode (the reader also counts VV;
+    no recorded METAR has one)."""
+    bases = [base for cover, base in clouds if cover in ("BKN", "OVC")]
+    return min(bases, default=None)
 
 
 def _metar_differences(message: dict[str, Any]) -> dict[str, Any]:
@@ -309,6 +333,7 @@ def _metar_differences(message: dict[str, Any]) -> dict[str, Any]:
         "temperature": (elements["temperature"], reference["temp"]),
         "dew point": (elements["dew_point"], reference["dewp"]),
         "qnh": (elements["qnh"], reference["altim"]),
+        "ceiling": (decoded.ceiling_ft, _reference_ceiling(reference["clouds"])),
     }
     return {
         name: {"ours": ours, "reference": theirs}

@@ -91,6 +91,17 @@ Environment URLs:
 
 Deployment requires FastAPI liveness and the health checks for every routed web container (`/api/health`). External web-root checks are logged but non-fatal. FastAPI readiness (`/utils/ready/`) gates traffic: the API container's Compose healthcheck and Traefik's load-balancer check both use it, so a container that is not ready leaves rotation. It answers 503 when the database is unreachable or its schema is behind the release, and 200 when the schema is current or ahead (an older image during a deploy or a rollback, which additive migrations keep working).
 
+### Workers web apps without a Docker service (hr, ops)
+
+HR and Ops are Cloudflare Workers only (ADR-0073); `deploy-hr-workers.yml` and `deploy-ops-workers.yml` deploy them, and nothing in the Compose deploy health-checks them. Check them from outside once the owner attaches the Worker domains (staging sits behind Cloudflare Access, so send the Access service-token headers):
+
+| Service | Staging check | Production check | Expected |
+| --- | --- | --- | --- |
+| HR | `https://hr.staging.barrels.gd/api/health` | `https://hr.barrels.gd/api/health` | `{"service":"web-hr","status":"ok"}`; `/` answers 307 to `/signin` |
+| Ops | `https://ops.staging.barrels.gd/api/health` | `https://ops.barrels.gd/api/health` | `{"service":"web-ops","status":"ok"}`; `/` answers 307 to `/signin` |
+
+Rollback is `wrangler rollback` per Worker (runbooks: [HR](operations/hr-on-workers.md), [Ops](operations/ops-on-workers.md)).
+
 ### Database PITR (once enabled)
 
 | Check | Command | Expected |

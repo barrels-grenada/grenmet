@@ -116,7 +116,8 @@ export function ClockIn({ initialCode = "" }: ClockInProps) {
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        submit();
+        // submit() reports and shows its own errors.
+        void submit();
       }}
     >
       {initialCode ? null : (

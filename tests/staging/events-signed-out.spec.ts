@@ -1,4 +1,3 @@
-import { EVENTS_ACCESS_USE } from "./access-headers";
 import {
   appUrl,
   brokenImages,
@@ -11,10 +10,8 @@ import {
 // Read-only journeys for Barrels Events beyond the home and listing check in
 // products.spec.ts: another public page, and the member and organiser pages
 // that must send a signed-out visitor to the Barrels sign-in. The Events site
-// sits behind Cloudflare Access, so the file carries the service token
-// (access-headers.ts) and records no trace, screenshot or video.
-test.use(EVENTS_ACCESS_USE);
-
+// sits behind Cloudflare Access; every staging journey carries the service
+// token (access-headers.ts).
 const AUTH_HOST_URL = appUrl("auth");
 const NAMES_EVENTS = /signing in to Events with your Barrels account/iu;
 const GROUPS = /groups & meetups/iu;

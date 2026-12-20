@@ -1,7 +1,14 @@
 import { readFile } from "node:fs/promises";
 import type { Browser, BrowserContext, Download, Page } from "@playwright/test";
 import { chromium, devices, webkit } from "@playwright/test";
-import { expect, host, isOnApp, signInWithPassword, test } from "./staging";
+import {
+  expect,
+  host,
+  isOnApp,
+  routeStagingAccess,
+  signInWithPassword,
+  test,
+} from "./staging";
 
 /**
  * Staging rehearsal of the Printix printed-ticket flow (#2802, part of #2538).
@@ -101,13 +108,15 @@ const TRAILING_SLASHES = /\/+$/u;
 async function phoneContext(
   browser: Browser,
   device: (typeof devices)[string],
-  httpCredentials: { username: string; password: string } | undefined
+  httpCredentials: { username: string; password: string } | undefined,
+  access: Parameters<typeof routeStagingAccess>[1]
 ): Promise<BrowserContext> {
   const { defaultBrowserType: _ignored, ...options } = device;
   const context = await browser.newContext({
     ...options,
     httpCredentials,
   });
+  await routeStagingAccess(context, access);
   await context.addInitScript(FAKE_CAMERA);
   context.setDefaultTimeout(30_000);
   return context;
@@ -178,6 +187,7 @@ test("Printix printed-ticket flow on staging", {
   account,
   stagingDomain,
   basicAuth,
+  cloudflareAccess,
   printixRehearsal,
 }) => {
   test.skip(
@@ -332,11 +342,22 @@ test("Printix printed-ticket flow on staging", {
     : webkit
   ).launch();
   try {
-    const gateA = await phoneContext(browser, devices["Pixel 7"], basicAuth);
+    const access = {
+      basicAuth,
+      credentials: cloudflareAccess,
+      domain: stagingDomain,
+    };
+    const gateA = await phoneContext(
+      browser,
+      devices["Pixel 7"],
+      basicAuth,
+      access
+    );
     const gateB = await phoneContext(
       iphone,
       devices[secondGateBrowser === "chromium" ? "iPhone 13" : "iPhone 15"],
-      basicAuth
+      basicAuth,
+      access
     );
     contexts.push(gateA, gateB);
     const phoneA = await gateA.newPage();

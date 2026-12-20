@@ -10,7 +10,7 @@ slices.
 | Path | What |
 | --- | --- |
 | `modules/web-host` | One host: Workers custom domain (`target`) and an optional Access application with an allow policy. `target` is `none` or `worker` for now |
-| `staging` | `gmspro.staging.barrels.gd` and the old `gmsdash.staging.barrels.gd` (both Worker `gmsdash-web-staging`, no Access: it has its own password gate, #3638) and `gms.staging.barrels.gd` (Worker `gaa-admin-web-staging`, Access) |
+| `staging` | `gmspro.staging.barrels.gd` and the old `gmsdash.staging.barrels.gd` (both Worker `gmsdash-web-staging`, no Access: it has its own password gate, #3638) and `gms.staging.barrels.gd` (Worker `gaa-admin-web-staging`, Access), `hr.staging.barrels.gd` (`hr-web-staging`, Access) and `ops.staging.barrels.gd` (`ops-web-staging`, Access); all targets default to `none` |
 
 `weather.staging.barrels.gd` is left out: weather stays on Docker (decision of
 11 Dec 2026, `docs/operations/gms-on-workers.md`). Both targets default to
@@ -22,7 +22,7 @@ slices.
 None in the repo. The API token is `CLOUDFLARE_API_TOKEN`, the state keys are
 `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (R2 API token), all environment
 variables. The allowed Access emails are set with `TF_VAR_gaa_admin_access_emails`
-or an untracked `*.auto.tfvars`. State and plans are encrypted client-side with
+or an untracked `*.auto.tfvars`; likewise `TF_VAR_hr_access_emails` and `TF_VAR_ops_access_emails`. State and plans are encrypted client-side with
 the `TF_ENCRYPTION` environment variable (OpenTofu state encryption, `pbkdf2`
 key provider plus `aes_gcm`; the passphrase is the owner's secret).
 

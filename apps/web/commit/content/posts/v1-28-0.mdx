@@ -13,9 +13,10 @@ highlights:
   - "More actions have their own permission keys, and department-scoped roles no longer pass organisation-wide checks."
 ---
 
-Version 1.28.0 carries the work merged after v1.27.0: about 660 commits in 118
-pull requests. It includes 16 database migrations; none is a destructive
-(contract) step. The sprint's focus was the weather office and airport work.
+Version 1.28.0 carries the work merged after v1.27.0: about 710 commits in 128
+pull requests. It includes 17 database migrations; none removes data. One
+widens the name column of the GMS data request table from 120 to 255 characters
+without losing any row. The sprint's focus was the weather office and airport work.
 
 <New>
 <Entry app="gms">Added the current routine airport weather report (METAR) and terminal aerodrome forecast (TAF) to the public aviation page. #4481</Entry>
@@ -39,6 +40,9 @@ pull requests. It includes 16 database migrations; none is a destructive
 <Entry>Added a games site with Barrels Bingo as its first game; game state stays in the browser. #4338</Entry>
 <Entry app="api" status="coming-soon">Added pairing, heartbeat and revocation for on-site push agents; the feature is off by default. #4297</Entry>
 <Entry app="api">Added a route that lets an app list the other apps a person uses. #4417</Entry>
+<Entry app="gms">Required sign-in for the GMS data request; the name and email come from the account, and the earlier open route is kept as deprecated for now. #4424</Entry>
+<Entry app="gms">Added live airport conditions and warnings in force to the GMS Pro overview, each section failing on its own with a note. #4504</Entry>
+<Entry>Added a leave approvals screen to the HR app, shown only to people who hold the workflow action key. #4498</Entry>
 </New>
 
 <Improved>
@@ -71,6 +75,9 @@ pull requests. It includes 16 database migrations; none is a destructive
 <Entry app="api">Moved Bookings self sign-up and the newsletter digest to feature flags. #4402</Entry>
 <Entry app="api">Split the weather products code into smaller modules with no change in behaviour. #4486</Entry>
 <Entry>Made the GitHub checks runnable locally with one command. #4347</Entry>
+<Entry app="gms">Made the TAF reader say what to fix when it refuses a message: a COR, AMD or CCx after the station, or an issue time without the letter Z. #4497</Entry>
+<Entry app="gms">Added real-message checks for vertical visibility and the METAR ceiling, and a size cap on the corpus download. #4499</Entry>
+<Entry>Made the staging journeys skip the Games journey while its staging site is behind a login, and report journeys skipped for missing secrets. #4502 #4505</Entry>
 </Improved>
 
 <Fixed>
@@ -87,4 +94,6 @@ pull requests. It includes 16 database migrations; none is a destructive
 <Entry app="api">Answered badly formed profile and observation-check input with a validation error, not a server error. #4412</Entry>
 <Entry app="api">Stopped staging from counting hand-offs it is not configured for as failed sends. #4431</Entry>
 <Entry app="api">Fixed five open review findings, including a time limit on the email provider's reply. #4391</Entry>
+<Entry app="admin">Made the six eRegister organisation routes check the permission key first, so a caller without it gets 403 even when the register is down; no one gains or loses access. #4509</Entry>
+<Entry app="gms">Made the GAA and GMS apps handle failed background calls, so an error shows a message instead of leaving a screen stuck. #4510</Entry>
 </Fixed>

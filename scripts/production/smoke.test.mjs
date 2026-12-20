@@ -241,7 +241,7 @@ test("CMS handoff rejects wrong origin, app, path, missing state and non-redirec
 });
 
 test("staging edge credentials reach web hosts of the domain only", async () => {
-  const domain = "staging.example.test";
+  const domain = "staging.barrels.gd";
   const seen = new Map();
   const fetcher = (url, init = {}) => {
     seen.set(url, new Headers(init.headers).get("authorization"));
@@ -264,8 +264,8 @@ test("staging edge credentials reach web hosts of the domain only", async () => 
   assert.equal(withEdgeCredentials(fetcher, domain, undefined), fetcher);
 });
 
-test("Access token headers go to the events host only and never leak", async () => {
-  const domain = "staging.example.test";
+test("Access token headers go to every staging host and never leak", async () => {
+  const domain = "staging.barrels.gd";
   const seen = new Map();
   const fetcher = (url, init = {}) => {
     const h = new Headers(init.headers);
@@ -276,23 +276,76 @@ test("Access token headers go to the events host only and never leak", async () 
     return Promise.resolve(new Response("ok"));
   };
   const wrapped = withAccessToken(fetcher, domain, "id-01", "secret-01");
-  await wrapped(`https://events.${domain}/`, {
-    headers: { accept: "text/html" },
-  });
-  await wrapped(`https://api.${domain}/api/v1/utils/ready/`);
-  await wrapped(`https://weather.${domain}/`);
-  await wrapped(`https://events.${domain}.evil.test/`);
-  await wrapped("https://events.other.test/");
-  assert.deepEqual(seen.get(`https://events.${domain}/`), [
-    "id-01",
-    "secret-01",
-  ]);
-  for (const [url, value] of seen)
-    if (url !== `https://events.${domain}/`)
-      assert.deepEqual(value, [null, null], url);
+  const inside = [
+    `https://events.${domain}/`,
+    `https://api.${domain}/api/v1/utils/ready/`,
+    `https://weather.${domain}/`,
+    `https://${domain}/`,
+  ];
+  const outside = [
+    "https://api.example.test/",
+    "https://events.example.test/",
+    `https://events.${domain}.evil.test/`,
+    `https://evil-${domain}/`,
+    `http://events.${domain}/`,
+    `https://events.${domain}:8443/`,
+    "https://events.barrels.gd/",
+  ];
+  for (const url of [...inside, ...outside])
+    await wrapped(url, { headers: { accept: "text/html" } });
+  for (const url of inside)
+    assert.deepEqual(seen.get(url), ["id-01", "secret-01"], url);
+  for (const url of outside) assert.deepEqual(seen.get(url), [null, null], url);
   assert.equal(withAccessToken(fetcher, domain, "", "secret-01"), fetcher);
   assert.equal(withAccessToken(fetcher, domain, "id-01", undefined), fetcher);
   assert.equal(withAccessToken(fetcher, domain, undefined, undefined), fetcher);
+});
+
+test("a production or foreign domain gets no Access token, even with credentials set", () => {
+  const fetcher = () => Promise.resolve(new Response("ok"));
+  for (const domain of [
+    "barrels.gd",
+    "example.test",
+    "staging.example.test",
+    "evil-staging.barrels.gd",
+    "staging.barrels.gd.evil.test",
+    "",
+  ])
+    assert.equal(
+      withAccessToken(fetcher, domain, "id-01", "secret-01"),
+      fetcher,
+      domain
+    );
+  assert.notEqual(
+    withAccessToken(fetcher, "staging.barrels.gd", "id-01", "secret-01"),
+    fetcher
+  );
+  assert.notEqual(
+    withAccessToken(fetcher, "admin.staging.barrels.gd", "id-01", "secret-01"),
+    fetcher
+  );
+});
+
+test("Access token follows a redirect inside the staging domain only", async () => {
+  const domain = "staging.barrels.gd";
+  const seen = [];
+  const fetcher = (url, init = {}) => {
+    seen.push([url, new Headers(init.headers).get("cf-access-client-id")]);
+    if (url === `https://a.${domain}/`)
+      return Promise.resolve(Response.redirect(`https://b.${domain}/x`, 302));
+    if (url === `https://b.${domain}/x`)
+      return Promise.resolve(
+        Response.redirect("https://login.example.org/", 302)
+      );
+    return Promise.resolve(new Response("ok"));
+  };
+  const wrapped = withAccessToken(fetcher, domain, "id-01", "secret-01");
+  const res = await wrapped(`https://a.${domain}/`, { redirect: "follow" });
+  assert.equal(res.status, 302);
+  assert.deepEqual(seen, [
+    [`https://a.${domain}/`, "id-01"],
+    [`https://b.${domain}/x`, "id-01"],
+  ]);
 });
 
 test("Access token requests never follow a redirect to another origin", async () => {
@@ -311,7 +364,7 @@ test("Access token requests never follow a redirect to another origin", async ()
   const url = `http://127.0.0.1:${origin.address().port}/`;
   try {
     // Stand in for events.<domain>: route that origin to the local server.
-    const domain = "staging.example.test";
+    const domain = "staging.barrels.gd";
     const routed = (u, init) =>
       fetch(u.replace(`https://events.${domain}/`, url), init);
     const wrapped = withAccessToken(routed, domain, "id-01", "secret-01");
@@ -338,11 +391,11 @@ test("Access token secret is not logged", async () => {
   try {
     const wrapped = withAccessToken(
       () => Promise.resolve(new Response("ok")),
-      "staging.example.test",
+      "staging.barrels.gd",
       "id-01",
       "secret-01"
     );
-    await wrapped("https://events.staging.example.test/");
+    await wrapped("https://events.staging.barrels.gd/");
   } finally {
     for (const restore of spies) restore();
   }

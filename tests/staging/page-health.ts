@@ -17,6 +17,8 @@ export type IssueKind = "page-error" | "console-error" | "csp" | "request";
 export interface PageIssue {
   detail: string;
   kind: IssueKind;
+  /** Set from the raw source before redaction, which can strip the host. */
+  ownHost?: boolean;
   /** Where it came from: the page URL, the request URL or the script URL. */
   source: string;
 }
@@ -106,6 +108,8 @@ function keep(issue: PageIssue): PageIssue | undefined {
   }
   return {
     ...issue,
+    // An unknown source counts as our own, so a skipped journey cannot hide it.
+    ownHost: issue.source ? isOwnHost(issue.source) : true,
     detail: scrubText(issue.detail).slice(0, MAX),
     source: scrubText(redactUrl(issue.source)),
   };

@@ -1,10 +1,13 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.browser import BrowserUser
+from src.auth.models import User
+from src.auth.policy import require_permission
 from src.eregister.exceptions import RegisterDatabaseUnavailableError
 
 from . import database
@@ -22,6 +25,31 @@ async def get_session() -> AsyncGenerator[AsyncSession]:
 
 
 RegisterSession = Annotated[AsyncSession, Depends(get_session)]
+
+
+def key_holder(permission_key: str) -> Callable[[User], Awaitable[User]]:
+    """The signed-in caller, refused (403) without ``permission_key``.
+
+    Declared before ``RegisterSession`` on a route, the key is checked before the
+    register is opened and before the request is validated, so a caller without the
+    key sees 403, never 503 or 422 (#4346)."""
+
+    async def holder(user: BrowserUser) -> User:
+        require_permission(current_user=user, permission_key=permission_key)
+        return user
+
+    return holder
+
+
+QmsReader = Annotated[User, Depends(key_holder("eregister.qms.read"))]
+MissingHoursReader = Annotated[
+    User, Depends(key_holder("eregister.missing_hours.read"))
+]
+MissingHoursRecoverer = Annotated[
+    User, Depends(key_holder("eregister.missing_hours.recover"))
+]
+QcLimitsReader = Annotated[User, Depends(key_holder("eregister.qc_limits.read"))]
+QcLimitsSetter = Annotated[User, Depends(key_holder("eregister.qc_limits.set"))]
 
 
 async def get_public_session() -> AsyncGenerator[AsyncSession | None]:

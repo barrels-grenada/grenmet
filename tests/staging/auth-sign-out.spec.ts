@@ -79,9 +79,15 @@ test.describe("Auth, sign-in and sign-out", {
     // app keeps its own session cookie, so ending only the auth one would leave
     // /profile open.
     // The route refuses a POST without its own Origin (logout CSRF, #4365).
-    await page.request.post(host(stagingDomain, "account", "/auth/logout"), {
-      headers: { origin: new URL(host(stagingDomain, "account")).origin },
-    });
+    // Sent from the page, not page.request: the browser's own request goes
+    // through the staging Access route and carries the token, and the browser
+    // adds the Origin header itself.
+    await page.evaluate(
+      async (url) => {
+        await fetch(url, { method: "POST", credentials: "include" });
+      },
+      host(stagingDomain, "account", "/auth/logout")
+    );
     await page.goto(
       host(stagingDomain, "auth", "/signed-out?app=account&device=1")
     );

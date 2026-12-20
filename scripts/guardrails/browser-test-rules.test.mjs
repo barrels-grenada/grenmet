@@ -35,6 +35,7 @@ const CONFIG_FAIL_FLAKY = /failOnFlakyTests:\s*Boolean\(process\.env\.CI\)/u;
 const UNANCHORED_GREP = /\/@quarantine\/u/u;
 const RENEWED = /cannot be renewed/u;
 const FIRST_RETRY = /"on-first-retry"/u;
+const TRACE_OFF = /trace: "off"/u;
 const RETAIN = /retain-on-failure/u;
 const EXPIRED = /expired/u;
 const TOO_FAR = /at most 14 days/u;
@@ -289,7 +290,14 @@ test("every Playwright config retries twice in CI, keeps first-retry traces and 
   for (const file of configs) {
     const text = readFileSync(join(REPO, file), "utf8");
     assert.match(text, CONFIG_RETRIES, file);
-    assert.match(text, FIRST_RETRY, file);
+    // The staging suite sends the Access token on every request and keeps no
+    // trace (Playwright traces record request headers); the others keep the
+    // first-retry trace.
+    if (file === "tests/staging/playwright.config.ts") {
+      assert.match(text, TRACE_OFF, file);
+    } else {
+      assert.match(text, FIRST_RETRY, file);
+    }
     assert.match(text, CONFIG_GREP, file);
     assert.match(text, CONFIG_FAIL_FLAKY, file);
     assert.ok(text.includes(QUARANTINE_GREP_SOURCE), file);

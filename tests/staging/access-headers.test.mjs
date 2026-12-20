@@ -3,12 +3,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   accessHeadersFor,
-  EVENTS_ACCESS_USE,
   parseSetCookie,
   routeAccessRequest as routeEventsRequest,
 } from "./access-headers.ts";
 
 const GMSDASH_ACCESS = /ACCESS_USE|gmsdashAccess/u;
+const EVENTS_OPT_IN = /eventsAccess/u;
+const TRACE_OFF = /^\s*trace: "off",$/mu;
+const TRACE_ON =
+  /trace: "(?:on|on-first-retry|retain-on-failure|on-all-retries)"/u;
+const CONFIG_CREDENTIALS = /cloudflareAccess: cloudflareAccess\(\)/u;
 const DOMAIN = "staging.example.test";
 const CREDENTIALS = {
   clientId: "access-test-client-id-01",
@@ -99,13 +103,6 @@ test("nothing is sent when either credential is unset or empty", () => {
     }),
     null
   );
-});
-
-test("the Events journey records no trace, screenshot or video", () => {
-  assert.equal(EVENTS_ACCESS_USE.eventsAccess, true);
-  assert.equal(EVENTS_ACCESS_USE.trace, "off");
-  assert.equal(EVENTS_ACCESS_USE.screenshot, "off");
-  assert.equal(EVENTS_ACCESS_USE.video, "off");
 });
 
 test("the Events origin is fetched with Node, with the headers, never following a redirect", async () => {
@@ -333,34 +330,20 @@ test("parseSetCookie reads Domain, Max-Age and Expires", () => {
   );
 });
 
-test("each Access spec opts in to its own app only, at file level before its describes", () => {
+test("no spec opts in to the token: the config sends it to every journey and records no trace", () => {
   const specs = readdirSync(new URL("./", import.meta.url)).filter((name) =>
     name.endsWith(".spec.ts")
   );
-  const read = (name) =>
-    readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
-  const optingIn = (constant) =>
-    specs.filter((name) => read(name).includes(constant));
-  assert.deepEqual(optingIn("EVENTS_ACCESS_USE"), [
-    "events-signed-out.spec.ts",
-    "products.spec.ts",
-  ]);
-  // GMS Pro staging site uses the staging password, not Access (#3638).
-  const gmsdashSpecs = specs.filter((name) => name.startsWith("gmsdash-"));
-  assert.ok(gmsdashSpecs.length >= 4);
-  for (const name of gmsdashSpecs) {
-    assert.doesNotMatch(read(name), GMSDASH_ACCESS, name);
+  for (const name of specs) {
+    const source = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, GMSDASH_ACCESS, name);
+    assert.doesNotMatch(source, EVENTS_OPT_IN, name);
   }
-  for (const [name, constant] of [
-    ["events-signed-out.spec.ts", "EVENTS_ACCESS_USE"],
-    ["products.spec.ts", "EVENTS_ACCESS_USE"],
-  ]) {
-    const source = read(name);
-    const use = source.indexOf(`test.use(${constant})`);
-    assert.ok(use >= 0, `${name} sets the options`);
-    assert.ok(
-      use < source.indexOf("test.describe("),
-      `${name}: set at file level, before the describes`
-    );
-  }
+  const config = readFileSync(
+    new URL("./playwright.config.ts", import.meta.url),
+    "utf8"
+  );
+  assert.match(config, TRACE_OFF);
+  assert.doesNotMatch(config, TRACE_ON);
+  assert.match(config, CONFIG_CREDENTIALS);
 });

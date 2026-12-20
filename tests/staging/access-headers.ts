@@ -15,17 +15,6 @@ export interface CloudflareAccessCredentials {
   readonly clientSecret: string;
 }
 
-/**
- * The options a journey uses to reach the staging hosts with the Access token. The
- * journey that carries the token records no trace, screenshot or video.
- */
-export const EVENTS_ACCESS_USE = {
-  eventsAccess: true,
-  trace: "off",
-  screenshot: "off",
-  video: "off",
-} as const;
-
 /** The headers for `url`, or null when this request must not carry them. */
 export function accessHeadersFor(
   url: string,

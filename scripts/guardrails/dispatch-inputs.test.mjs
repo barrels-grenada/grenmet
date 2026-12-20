@@ -70,6 +70,10 @@ const VALIDATED_STRINGS = {
     ".github/workflows/dev-images.yml",
     /INPUT_SHA" =~ \^\[0-9a-f\]\{40\}\$/u,
   ],
+  "staging-smoke.yml:sha": [
+    ".github/workflows/staging-smoke.yml",
+    /grep -Eq '\^\[0-9a-f\]\{40\}\$'/u,
+  ],
   "draft-release.yml:tag": [
     ".github/workflows/draft-release.yml",
     /next-release-tag\.mjs --validate "\$TAG_OVERRIDE"/u,

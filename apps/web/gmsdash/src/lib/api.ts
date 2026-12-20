@@ -3,7 +3,9 @@ import "server-only";
 import {
   accessRequestPublicSchema,
   accessStatusPublicSchema,
+  gmsProLatestMetarSchema,
   gmsProTafListSchema,
+  gmsProWarningListSchema,
   guidanceCatalogueSchema,
   guidanceOrganisationPublicSchema,
   meteogramPublicSchema,
@@ -134,6 +136,22 @@ export function requestAccess(
 /** Issued TAFs only; the API never returns drafts or amendments in progress. */
 export function getLatestTafs(accessToken: string, organisationId: string) {
   return call("/aviationmet/gmspro/tafs/latest", gmsProTafListSchema, {
+    accessToken,
+    organisationId,
+  });
+}
+
+/** Newest accepted TGPY METAR; `metar` is null when none is accepted. */
+export function getLatestMetar(accessToken: string, organisationId: string) {
+  return call("/eregister/gmspro/metar/latest", gmsProLatestMetarSchema, {
+    accessToken,
+    organisationId,
+  });
+}
+
+/** Published public CAP warnings that have not expired, newest first. */
+export function getWarnings(accessToken: string, organisationId: string) {
+  return call("/cap/gmspro/warnings", gmsProWarningListSchema, {
     accessToken,
     organisationId,
   });

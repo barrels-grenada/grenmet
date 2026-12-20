@@ -8,6 +8,7 @@ const HOUR = 3_600_000;
 const T0 = Date.UTC(2026, 11, 19, 14);
 const TAF_TEXT = /TAF TGPY 190440Z/u;
 const GMS_ISSUER = /Grenada Meteorological Service/u;
+const NO_RUN = /No model run/u;
 const NO_TAF = /No TAF has been issued yet/u;
 const NOT_OFFICIAL = "Model guidance, not an official forecast";
 
@@ -43,11 +44,19 @@ const taf: GmsProTaf = {
   valid_to: new Date(T0 + 24 * HOUR).toISOString(),
 } as GmsProTaf;
 
+const base = {
+  guidanceNote: null,
+  metar: { metar: null },
+  now: T0,
+  run,
+  summary,
+  tafs: [taf],
+  warnings: [],
+};
+
 describe("Overview", () => {
   it("shows model tiles, the labelled meteogram and the raw TAF", () => {
-    render(
-      <Overview guidanceNote={null} run={run} summary={summary} tafs={[taf]} />
-    );
+    render(<Overview {...base} tafs={[taf]} />);
     expect(screen.getByText("E 14 kt")).toBeInTheDocument();
     expect(screen.getByText("22 kt")).toBeInTheDocument();
     expect(screen.getByText("At 12:00 Grenada time")).toBeInTheDocument();
@@ -64,28 +73,52 @@ describe("Overview", () => {
     expect(screen.getByText(GMS_ISSUER)).toBeInTheDocument();
   });
 
+  it("leads with current conditions and warnings above the model", () => {
+    render(
+      <Overview
+        {...base}
+        metar={{
+          metar: {
+            flight_category: "MVFR",
+            icao: "TGPY",
+            observed_at: new Date(T0).toISOString(),
+            raw_text: "METAR TGPY 191400Z 08014KT 6000 BKN015=",
+            visibility_m: 6000,
+            wind: { direction_deg: 80, speed_kt: 14 },
+          },
+        }}
+      />
+    );
+    const conditions = screen.getByText("Flight category");
+    const model = screen.getByText("Model wind");
+    expect(conditions.compareDocumentPosition(model)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+    expect(screen.getByText("MVFR")).toBeInTheDocument();
+    expect(
+      screen.getByText("No GMS warnings are in effect.")
+    ).toBeInTheDocument();
+  });
+
   it("explains a missing model run and still shows the TAF", () => {
     render(
       <Overview
+        {...base}
         guidanceNote="No model run has been stored for this point yet."
         run={null}
         summary={null}
         tafs={[taf]}
       />
     );
-    expect(screen.getByRole("status")).toHaveTextContent("No model run");
+    expect(screen.getByText(NO_RUN)).toBeInTheDocument();
     expect(screen.queryByText(NOT_OFFICIAL)).toBeNull();
     expect(screen.getByText(TAF_TEXT)).toBeInTheDocument();
   });
 
   it("says plainly when no TAF is issued or the call failed", () => {
-    const { rerender } = render(
-      <Overview guidanceNote={null} run={run} summary={summary} tafs={[]} />
-    );
+    const { rerender } = render(<Overview {...base} tafs={[]} />);
     expect(screen.getByText(NO_TAF)).toBeInTheDocument();
-    rerender(
-      <Overview guidanceNote={null} run={run} summary={summary} tafs={null} />
-    );
+    rerender(<Overview {...base} tafs={null} />);
     expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded");
   });
 });

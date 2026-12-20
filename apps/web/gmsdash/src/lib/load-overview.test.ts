@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GuidanceApiError,
   getCatalogue,
+  getLatestMetar,
   getLatestTafs,
   getMeteogram,
+  getWarnings,
 } from "@/lib/api";
 import { loadOverview } from "@/lib/load-overview";
 
@@ -19,8 +21,10 @@ vi.mock("@/lib/api", () => {
   return {
     GuidanceApiError,
     getCatalogue: vi.fn(),
+    getLatestMetar: vi.fn(),
     getLatestTafs: vi.fn(),
     getMeteogram: vi.fn(),
+    getWarnings: vi.fn(),
   };
 });
 
@@ -49,6 +53,10 @@ beforeEach(() => {
   vi.mocked(getCatalogue).mockReset();
   vi.mocked(getMeteogram).mockReset();
   vi.mocked(getLatestTafs).mockReset();
+  vi.mocked(getLatestMetar).mockReset();
+  vi.mocked(getWarnings).mockReset();
+  vi.mocked(getLatestMetar).mockResolvedValue({ metar: null });
+  vi.mocked(getWarnings).mockResolvedValue({ data: [] });
   vi.mocked(getCatalogue).mockResolvedValue({
     disclaimer: "d",
     enabled: true,
@@ -78,6 +86,25 @@ describe("loadOverview", () => {
     expect(result.run).toBeNull();
     expect(result.guidanceNote).toMatch(NO_RUN);
     expect(result.tafs).toBeNull();
+  });
+
+  it("loads the METAR and warnings, and fails each on its own", async () => {
+    vi.mocked(getMeteogram).mockResolvedValue(meteogram as never);
+    vi.mocked(getLatestTafs).mockResolvedValue({ data: [] } as never);
+    vi.mocked(getLatestMetar).mockResolvedValue({
+      metar: { icao: "TGPY" },
+    } as never);
+    vi.mocked(getWarnings).mockRejectedValue(new GuidanceApiError(502, "x"));
+    const result = await loadOverview("t", "org", NOW);
+    expect(getLatestMetar).toHaveBeenCalledWith("t", "org");
+    expect(result.metar?.metar?.icao).toBe("TGPY");
+    expect(result.warnings).toBeNull();
+    expect(result.now).toBe(NOW);
+    vi.mocked(getLatestMetar).mockRejectedValue(new GuidanceApiError(403, "x"));
+    vi.mocked(getWarnings).mockResolvedValue({ data: [] });
+    const failed = await loadOverview("t", "org", NOW);
+    expect(failed.metar).toBeNull();
+    expect(failed.warnings).toEqual([]);
   });
 
   it("rethrows errors that are not API errors", async () => {

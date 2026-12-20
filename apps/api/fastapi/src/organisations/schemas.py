@@ -456,3 +456,91 @@ class TeamCapabilitiesPublic(BaseModel):
     is_admin_or_owner: bool
     # Holds events.door.scan here (Events hides Open Scan without it, #4044).
     can_scan_doors: bool
+
+
+# ── On-site push agents (#1314) ──────────────────────────────────────────────────
+
+PushAgentLabel = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+]
+PushAgentVersion = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=40, pattern=r"^[\w.+-]+$"
+    ),
+]
+
+
+class PushAgentPairingCodeCreate(BaseModel):
+    organisation_id: str = Field(max_length=100)
+    label: PushAgentLabel = Field(
+        description="What the device is, for example `Terminal 1, arrivals hall`."
+    )
+    expires_in_minutes: int = Field(
+        default=60,
+        ge=5,
+        le=2880,
+        description="How long the code works, in minutes (at most 48 hours).",
+    )
+
+
+class PushAgentPairingCodeCreated(BaseModel):
+    id: str
+    organisation_id: str
+    label: str
+    code: str = Field(
+        description="The one-time pairing code. Shown once; only its hash is stored."
+    )
+    expires_at: UtcDateTime
+    created_at: UtcDateTime
+
+
+class PushAgentPairingRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=128)
+    agent_version: PushAgentVersion | None = None
+
+
+class PushAgentPaired(BaseModel):
+    device_id: str
+    organisation_id: str
+    label: str
+    device_token: str = Field(
+        description=(
+            "The device credential, sent as `Authorization: Bearer <token>`. "
+            "Shown once; only its hash is stored."
+        )
+    )
+    expires_at: UtcDateTime
+    heartbeat_interval_seconds: int
+
+
+class PushAgentHeartbeatRequest(BaseModel):
+    agent_version: PushAgentVersion | None = None
+
+
+class PushAgentHeartbeatPublic(BaseModel):
+    device_id: str
+    organisation_id: str
+    received_at: UtcDateTime
+    heartbeat_interval_seconds: int
+
+
+class PushAgentDevicePublic(BaseModel):
+    id: str
+    organisation_id: str
+    label: str
+    token_prefix: str
+    agent_version: str | None = None
+    paired_by_user_id: uuid.UUID | None = None
+    expires_at: UtcDateTime
+    last_heartbeat_at: UtcDateTime | None = None
+    revoked_at: UtcDateTime | None = None
+    revoked_by_user_id: uuid.UUID | None = None
+    created_at: UtcDateTime
+
+
+class PushAgentDeviceListPublic(BaseModel):
+    data: list[PushAgentDevicePublic]
+    count: int
+    page: int
+    size: int

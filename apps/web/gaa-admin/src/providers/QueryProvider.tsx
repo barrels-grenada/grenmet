@@ -1,7 +1,8 @@
 "use client";
 
 import { QueryClientProvider } from "@tanstack/react-query";
-import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { queryClient } from "@/lib/query-client";
 
 /**

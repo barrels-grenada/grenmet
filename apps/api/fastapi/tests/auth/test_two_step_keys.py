@@ -28,12 +28,16 @@ TWO_STEP_KEYS = {
     "cap.alert.expire",
     "cap.alert.publish_emergency",
     "cap.library.manage",
+    "cap.library.approve",
     "app.barrels-admin.access",
     "user.date_of_birth.read",  # privileged for #3425 (ADR-0085 s8)
     "user.date_of_birth.override",
     "webhooks.admin.read",  # elevated for #3424 (was superuser-only)
     "webhooks.admin.disable",
     "hr.organisations.create",  # elevated for #3424 (was superuser-only)
+    "hr.organisations.update",
+    "hr.workflows.read",
+    "hr.workflows.manage",
     "contacts.admin.read",  # elevated for #3424 (was superuser-only)
     "events.organisers.approve",  # elevated for #3424 (was superuser-only)
     "app_waitlists.app_open.send",
@@ -52,12 +56,22 @@ TWO_STEP_KEYS = {
     "organisations.sites.manage",
     "organisations.api_keys.read",
     "organisations.api_keys.revoke",
+    "organisations.push_agents.pair",
+    "organisations.push_agents.read",
+    "organisations.push_agents.revoke",
     # Role definition writes, were superuser-only (#3424 B3).
     "auth.roles.create",
     "auth.roles.update",
     "auth.roles.delete",
     "auth.permissions.create",
     "auth.access_reviews.decide",
+    # Account onboarding, were superuser-only (#3424 slice 2).
+    "user.onboarding_accounts.create",
+    "user.onboarding.read",
+    "user.activation.revoke",
+    "user.verification.resend",
+    "cms.access.assign",
+    "wxproducts.access.manage",  # was superuser-only (#3424 B2)
     "cap.delivery.retry",  # elevated for #907 (retry a failed CAP channel)
 }
 
@@ -80,11 +94,20 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "organisations.sites.manage": "elevated",
         "organisations.api_keys.read": "elevated",
         "organisations.api_keys.revoke": "elevated",
+        "organisations.push_agents.pair": "elevated",
+        "organisations.push_agents.read": "elevated",
+        "organisations.push_agents.revoke": "elevated",
         "auth.roles.create": "elevated",
         "auth.roles.update": "elevated",
         "auth.roles.delete": "elevated",
         "auth.permissions.create": "elevated",
         "auth.access_reviews.decide": "elevated",
+        "user.onboarding_accounts.create": "elevated",
+        "user.onboarding.read": "elevated",
+        "user.activation.revoke": "elevated",
+        "user.verification.resend": "elevated",
+        "cms.access.assign": "elevated",
+        "wxproducts.access.manage": "elevated",
         "app.barrels-admin.access": "privileged",
         "cap.alert.approve": "elevated",
         "cap.alert.review": "elevated",
@@ -93,6 +116,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "cap.alert.expire": "elevated",
         "cap.alert.publish_emergency": "elevated",
         "cap.library.manage": "elevated",
+        "cap.library.approve": "elevated",
         "janitorial.scope.manage": "elevated",
         "janitorial.visit_photos.open": "elevated",
         "user.date_of_birth.read": "privileged",
@@ -100,6 +124,9 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "webhooks.admin.read": "elevated",
         "webhooks.admin.disable": "elevated",
         "hr.organisations.create": "elevated",
+        "hr.organisations.update": "elevated",
+        "hr.workflows.read": "elevated",
+        "hr.workflows.manage": "elevated",
         "contacts.admin.read": "elevated",
         "events.organisers.approve": "elevated",
         "app_waitlists.app_open.send": "elevated",

@@ -19,20 +19,19 @@ Run `pnpm start` and `pnpm dev:web:*` on the host, not in the devcontainer.
 ## Shared task cache
 
 Turborepo results (type-check, lint, tests, builds) are shared between CI and local
-runs through a signed remote cache (ADR-0053; CI uses short-lived tokens on trusted
-branches, never on pull requests), so a check that already passed on `dev` is
-replayed locally instead of rerun. To use it on a machine, once:
+runs through a signed remote cache on Cloudflare R2 (ADR-0053; setup and tokens:
+[turbo remote cache](../operations/turbo-remote-cache.md)). CI writes it on trusted
+branches only; pull requests read it. A check that already passed on `dev` is replayed
+locally instead of rerun. To use it on a machine, once, export in your shell profile:
 
-1. `pnpm exec turbo login`, then `pnpm exec turbo link` in the main checkout
-   (choose the team that owns the repository's Vercel projects).
-2. Export the team for worktrees, which have no link file:
-   `export TURBO_TEAM=<team slug>` in your shell profile.
-3. Export the signing key from a private file outside the repository:
-   `export TURBO_REMOTE_CACHE_SIGNATURE_KEY="$(cat ~/.config/grenmet/turbo-signature-key)"`.
+1. `TURBO_API=<the Worker URL>` and `TURBO_TEAM=<the team name>` (the values of the
+   repository variables of the same names). No `turbo login` or `turbo link`.
+2. `TURBO_TOKEN=$(cat ~/.config/grenmet/turbo-read-token)`: the **read** token from a
+   private file outside the repository. It cannot write.
+3. `TURBO_REMOTE_CACHE_SIGNATURE_KEY="$(cat ~/.config/grenmet/turbo-signature-key)"`.
    Without the key, runs still work; they just cannot trust remote results.
-4. Make local runs read-only: `export TURBO_CACHE=local:rw,remote:r`. Only CI
-   publishes to the remote cache, so a result from unreviewed local code is never
-   replayed in CI. The `turbo login` token is a user token; keep it to this machine.
+4. `TURBO_CACHE=local:rw,remote:r`. Only CI publishes to the remote cache, so a result
+   from unreviewed local code is never replayed in CI.
 
 The token and key are the owner's; never commit them or put them in an env file.
 
@@ -57,6 +56,8 @@ The token and key are the owner's; never commit them or put them in an env file.
 | hr | `pnpm -C apps/web/hr dev` (no root script) | 3016 | Yes | Scaffold, not deployed |
 | account | `pnpm dev:web:account` | 3018 | Yes (every page) | Profile and profile photo (ADR-0057) |
 | commit | `pnpm dev:web:commit` | 3019 | No | Static engineering blog |
+| ops | `pnpm --filter @barrelsgd/web-ops dev` (no root script) | 3044 | Yes | Operations Center; not deployed |
+| games | `pnpm --filter @barrelsgd/web-games dev` (no root script) | 3045 | No | Static export; Barrels Bingo |
 
 The phone apps in `apps/pwa` (printix, shopkeeper, salesbus, janitor) and the static
 `apps/web/barrels` homepage have their own commands; see each folder's `AGENTS.md`.

@@ -28,6 +28,7 @@ COPY apps/web/bookings/package.json apps/web/bookings/
 COPY apps/web/cap/package.json apps/web/cap/
 COPY apps/web/cms/package.json apps/web/cms/
 COPY apps/web/commit/package.json apps/web/commit/
+COPY apps/web/games/package.json apps/web/games/
 COPY apps/pwa/printix/package.json apps/pwa/printix/
 COPY apps/pwa/shopkeeper/package.json apps/pwa/shopkeeper/
 COPY apps/pwa/salesbus/package.json apps/pwa/salesbus/
@@ -76,6 +77,7 @@ ENV NEXT_PUBLIC_SENTRY_ENVIRONMENT=$NEXT_PUBLIC_SENTRY_ENVIRONMENT
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # Explicit application sources and workspace dependency closure.
+COPY packages/admin-kit/ packages/admin-kit/
 COPY packages/api-client/ packages/api-client/
 COPY packages/auth/ packages/auth/
 COPY packages/gms/ packages/gms/

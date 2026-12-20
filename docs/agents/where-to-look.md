@@ -27,15 +27,18 @@ the few rows every task needs. Paths are drift-tested by `pnpm test:docs`.
 | Release promotion | `docs/operations/release-runbook.md` |
 | Infrastructure, backups, incidents | `docs/infrastructure.md` |
 | Security baseline | `docs/security.md` |
+| Anonymous (account-less) write paths | `docs/security/account-required-audit.md` |
 | Troubleshooting | `docs/troubleshooting.md` |
 | Design system and workflow | `docs/design-system.md` |
 | Data architecture and governance | `docs/data-architecture.md` |
+| Data protection statement per product (Bookings, Events, HR) | `docs/privacy/README.md` |
 | GMS programme / SOPs | `docs/internal/` |
 | HR forms and new form modules | `docs/hr/adding-a-form-module.md` |
 | HR forms, roster, attendance and timesheet alignment | `docs/hr/end-to-end-alignment.md` |
 | Agent workflow, git, blast radius, hooks | `docs/agents/workflow.md` |
 | Agent helpers, principles, routines, run records, benchmarks | `docs/agents/README.md` |
 | Agent factory: flow metrics, session scoring, self-improvement loop | `docs/agents/factory.md` |
+| Weekly factory scorecard (flow, delivery, CI and review numbers, trend) | `docs/agents/factory-scorecard.md` |
 | Writing or changing a skill (spec limits, testing, Codex parity) | `docs/agents/skill-standard.md` |
 | Agent configuration (how this layout works) | `docs/agent-configuration-guide.md` |
 | Vendored ops apps (SURFACE, wis2box) | `VENDORED.md` |

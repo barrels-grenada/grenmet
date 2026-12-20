@@ -20,13 +20,12 @@ export default async function NewEventPage() {
   }
   return (
     <DashShell
-      active="build"
       currentOrganiser={managed.organiser.slug}
       eventName="New event"
       organisers={managed.organisers}
       viewerName={viewer.name}
     >
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-6">
         <div>
           <Link
             className="text-caption text-muted-foreground hover:underline"
@@ -43,7 +42,7 @@ export default async function NewEventPage() {
           listingId={null}
           organisationId={managed.organiser.organisationId ?? null}
         />
-      </main>
+      </div>
     </DashShell>
   );
 }

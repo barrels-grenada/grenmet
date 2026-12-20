@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { constituencyGrowth, type RegisterFile } from "./register";
+import type { RegisterFile } from "./register";
+import { constituencyGrowth } from "./register";
 
 describe("constituency register change", () => {
   it("retains removed divisions and weights change by electors, not division percentages", () => {

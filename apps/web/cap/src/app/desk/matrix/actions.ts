@@ -3,7 +3,8 @@
 import type { IbfSuggestion } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { suggestIbf } from "@/lib/desk/api";
-import { type DeskError, describeDeskError } from "@/lib/desk/errors";
+import type { DeskError } from "@/lib/desk/errors";
+import { describeDeskError } from "@/lib/desk/errors";
 import { getDeskGate } from "@/lib/desk/gate";
 import { suggestInputSchema } from "@/lib/desk/ibf";
 import { reportError } from "@/lib/report-error";

@@ -1,13 +1,15 @@
 "use client";
 
+import type {
+  RosterRuleWarningsErrorPublic,
+  WorkflowAction,
+  WorkflowInboxItem,
+  WorkflowType,
+} from "@barrelsgd/api-client";
 import {
   hrGetInboxQueryKey,
-  type RosterRuleWarningsErrorPublic,
   useHrGetInbox,
   useHrTakeAction,
-  type WorkflowAction,
-  type WorkflowInboxItem,
-  type WorkflowType,
 } from "@barrelsgd/api-client";
 import {
   AlertDialog,

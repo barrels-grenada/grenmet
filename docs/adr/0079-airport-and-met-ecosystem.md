@@ -167,7 +167,7 @@ On 7 Dec 2026 the repository had:
 5. **The Met desk is the single producer of weather.**
    - A new product module, aviation met, owns:
      - the airport forecast lifecycle: issue, amend, cancel, one valid forecast
-       at a time, and a second-person check;
+       at a time, and an optional second-person check (an organisation setting, off by default; #4115);
      - aerodrome warnings and wind-shear warnings;
      - the transmission log;
      - forecast verification records.

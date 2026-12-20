@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
+import type { Mailbox } from "../../../../tests/kit";
 import {
   addVirtualAuthenticator,
   declinedConsent,
   expect,
-  type Mailbox,
   test,
 } from "../../../../tests/kit";
 

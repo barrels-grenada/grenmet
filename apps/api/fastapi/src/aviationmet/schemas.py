@@ -199,3 +199,20 @@ class AviationAccess(BaseModel):
     """The ``aviationmet.*`` keys the caller holds in the organisation (sorted)."""
 
     permission_keys: list[str] = Field(description="Effective aviationmet.* keys.")
+
+
+class AviationSettingsPublic(BaseModel):
+    """The organisation's aviation met settings."""
+
+    require_second_person: bool = Field(
+        description=(
+            "When true, a drafter cannot check their own work and a checker cannot "
+            "issue it. Off by default: a second person may review but is not required."
+        )
+    )
+    updated_by: uuid.UUID | None = Field(description="Who last changed the setting.")
+    updated_at: UtcDateTime | None = Field(description="When it was last changed.")
+
+
+class AviationSettingsUpdate(BaseModel):
+    require_second_person: bool

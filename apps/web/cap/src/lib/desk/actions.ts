@@ -2,7 +2,8 @@ import "server-only";
 
 import { isAuthApiError } from "@barrelsgd/auth";
 import { reportError } from "@/lib/report-error";
-import { type DeskError, describeDeskError } from "./errors";
+import type { DeskError } from "./errors";
+import { describeDeskError } from "./errors";
 import { getDeskGate } from "./gate";
 import type { DeskPermissions } from "./permissions";
 

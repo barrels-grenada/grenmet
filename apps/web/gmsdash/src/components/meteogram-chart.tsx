@@ -1,8 +1,8 @@
+import type { Nullable } from "@/lib/chart";
 import {
   formatDay,
   linePath,
   localMidnights,
-  type Nullable,
   niceAxis,
   scaleLinear,
 } from "@/lib/chart";

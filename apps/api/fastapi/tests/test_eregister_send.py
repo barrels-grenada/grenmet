@@ -26,6 +26,9 @@ from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.eregister import (
+    database as register_database,
+)
+from src.eregister import (
     derive,
     entries,
     gate,
@@ -47,6 +50,7 @@ from src.notifications.models import OutboundEmail
 from tests.eregister_split_keys import keys_after_split
 from tests.factories import assign_role, make_role_with_permission, make_user
 from tests.iwxxm_support import require_schemas
+from tests.utils.lock_waits import wait_until_blocked
 
 ROOT = Path(__file__).resolve().parents[1]
 OBSERVED = datetime(2026, 3, 30, 12, 0, tzinfo=UTC)
@@ -251,6 +255,12 @@ async def send_client(
         async with AsyncSession(engine, expire_on_commit=False) as value:
             yield value
 
+    # The publisher opens its own register session; it fails closed without one.
+    monkeypatch.setattr(
+        register_database,
+        "create_session",
+        lambda: AsyncSession(engine, expire_on_commit=False),
+    )
     user = await make_user(db_async, superuser=True)
     app.dependency_overrides[get_session] = register_session
     app.dependency_overrides[get_browser_or_token_user] = lambda: user
@@ -1846,7 +1856,7 @@ async def test_an_original_paused_after_claiming_the_hour_cannot_overtake_its_co
             qc_url(original, "correct"), json={"body": fixed_body, "reason": "typo"}
         )
     )
-    await asyncio.sleep(0.5)
+    await wait_until_blocked()
     assert not fixing.done()
     proceed.set()
     assert (await asyncio.wait_for(accepting, 20)).status_code == 200
@@ -1922,6 +1932,39 @@ async def test_a_refused_hand_off_survives_the_rollback_that_expires_the_user(
     # design, so the failed-send duty alert still counts both (#2789).
     assert [log.detail for log in logs] == [{"refused": True, "policy": False}] * 2
     assert [log.refused_by_policy for log in logs] == [False, False]
+
+
+@pytest.mark.parametrize(
+    ("environment", "by_policy"),
+    [("staging", True), ("production", False), ("local", False)],
+)
+async def test_an_unconfigured_hand_off_is_policy_on_staging_only(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    environment: str,
+    by_policy: bool,
+) -> None:
+    """Staging has no WIS2 sink or recipients by design (#2788, #2790); a missing
+    configuration anywhere else stays a counted fault (#2789)."""
+    monkeypatch.setattr(sends.settings, "ENVIRONMENT", environment)
+    client, user = send_client
+    observation = await save(client)
+    await set_state(observation, "accepted")
+    db_async.add(user)
+    async with asynccontextmanager(app.dependency_overrides[get_session])() as register:
+        await sends.dispatch_after_acceptance(
+            session=db_async,
+            register=register,
+            observation_id=UUID(observation),
+            user=user,
+        )
+    logs = (await db_async.scalars(select(ERegisterSend))).all()
+    assert {(log.target, log.status) for log in logs} == {
+        ("wis2", "failed"),
+        ("email", "failed"),
+    }
+    assert [log.refused_by_policy for log in logs] == [by_policy, by_policy]
 
 
 @pytest.mark.usefixtures("incoming")

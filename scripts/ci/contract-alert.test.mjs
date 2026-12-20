@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { decide, previousConclusions } from "./contract-alert.mjs";
+import { decide, previousConclusions, runsPath } from "./contract-alert.mjs";
+
+const PRODUCTION_JOB_NAME = /\n {2}production:\n {4}name: (.+)\n/u;
+const ALERT_JOB_NAME = /JOB_NAME: (.+)\n/u;
 
 test("a clean night closes an open issue and otherwise does nothing", () => {
   assert.equal(
@@ -86,5 +90,27 @@ test("previousConclusions keeps earlier runs of the named job, newest first", ()
   assert.deepEqual(
     previousConclusions({ runs, jobsByRun, jobName: "prod", currentRunId: 9 }),
     ["failure", "success"]
+  );
+});
+
+test("the run history counts only scheduled runs on main", () => {
+  const path = runsPath({ repo: "o/r", threshold: 2 });
+  assert.ok(path.includes("&branch=main&"), path);
+  assert.ok(path.includes("&event=schedule&"), path);
+  assert.ok(path.endsWith("per_page=5"), path);
+});
+
+test("the workflow names the production job exactly as the alert looks it up", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/live-contract.yml", import.meta.url),
+    "utf8"
+  );
+  const job = PRODUCTION_JOB_NAME.exec(workflow)?.[1];
+  const alertName = ALERT_JOB_NAME.exec(workflow)?.[1];
+  assert.ok(job, "the production job has a name");
+  assert.equal(
+    alertName?.trim(),
+    job.trim(),
+    "JOB_NAME must equal the production job name, or the streak silently breaks"
   );
 });

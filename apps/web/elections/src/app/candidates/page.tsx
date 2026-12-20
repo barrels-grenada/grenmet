@@ -1,9 +1,7 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
-import {
-  CandidateDirectory,
-  type DirectoryRow,
-} from "@/components/candidates/directory";
+import type { DirectoryRow } from "@/components/candidates/directory";
+import { CandidateDirectory } from "@/components/candidates/directory";
 import { Flag } from "@/components/flag";
 import { PartyDot } from "@/components/party-chip";
 import { PageHead, Section } from "@/components/section";

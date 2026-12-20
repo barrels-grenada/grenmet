@@ -1,8 +1,9 @@
 import "server-only";
-
+import type {
+  AbsenceReason,
+  AbsenteeReportPublic,
+} from "@barrelsgd/api-client";
 import {
-  type AbsenceReason,
-  type AbsenteeReportPublic,
   absenteeReportCreateSchema,
   hrCreateAbsenteeReportStatus201Schema,
 } from "@barrelsgd/api-client";

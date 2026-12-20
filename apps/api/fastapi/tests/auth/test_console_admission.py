@@ -724,7 +724,7 @@ async def test_admission_reads_roles_through_user_role_assignment(
                 organisation_id="gaa",
                 user_id=user.id,
                 role_id=role_id,
-                scope=RoleAssignmentScope.SELF,
+                scope=RoleAssignmentScope.ALL,
                 effective_to=effective_to,
             )
         )

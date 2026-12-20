@@ -1,8 +1,10 @@
 "use client";
+import type {
+  AviationDraftRead,
+  AviationIssue,
+  AviationRevisionRead,
+} from "@barrelsgd/api-client";
 import {
-  type AviationDraftRead,
-  type AviationIssue,
-  type AviationRevisionRead,
   aviationDraftListSchema,
   aviationDraftReadSchema,
   aviationHistorySchema,

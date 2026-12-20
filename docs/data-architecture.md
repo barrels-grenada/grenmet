@@ -83,7 +83,7 @@ The workflow uses custom-format `pg_dump`, verifies each dump by restoring into 
 
 ## Personal data inventory and vendors
 
-First draft for #2355 (part of the #2341 security audit), derived from the models, the domain `AGENTS.md` files, [ADR-0058](adr/0058-shared-profile-fundamentals-and-loyalty.md) and [security.md](security.md) "Data retention". It names categories and vendors only, never people or account identifiers. This is the single list the public privacy policy is checked against (the comparison is in `docs/privacy-policy-gap.md` (added by #2354)). Anything not confirmed from the repository is marked **to confirm**.
+First draft for #2355 (part of the #2341 security audit), derived from the models, the domain `AGENTS.md` files, [ADR-0058](adr/0058-shared-profile-fundamentals-and-loyalty.md) and [security.md](security.md) "Data retention". It names categories and vendors only, never people or account identifiers. This is the single list the public privacy policy is checked against (the comparison is in `docs/privacy-policy-gap.md` (added by #2354)). Anything not confirmed from the repository is marked **to confirm**. The per-product statements built from it are in [privacy/README.md](privacy/README.md).
 
 ### Where personal data lives
 
@@ -107,7 +107,7 @@ First draft for #2355 (part of the #2341 security audit), derived from the model
 | `events.*` (`orders`, `tickets`, `rsvps`, `member_profiles`, `messages`, `follows`, `threads`) | Buyer and attendee names and emails, messages between members, saved listings | No automatic purge | Buyer link hidden on organiser reads after erasure (#2235) |
 | `push.push_subscription` | Browser push endpoint plus its public key and auth secret; no account link | Until the browser unsubscribes, the push service answers 404 or 410, or 10 failures | Not linked to an account |
 | `printix.*` (`pairing`, `scan_log`, `ticket`) | Ticket scan records, device pairing | To confirm | To confirm |
-| `audit_entry` and domain audit tables (`cap.audit_event`, `approval_action_log`, `booking_event`) | Actor user id, field changes | 10 years minimum (documented, not encoded) | Kept; actor row anonymised |
+| `audit_entry` and domain audit tables (`cap.audit_event`, `approval_action_log`, `booking_event`) | Actor user id, field changes | 10 years minimum (documented, not encoded) | Kept; actor row anonymised. `audit_entry` and `baseline_audit` are append-only in the database (#2920): a trigger refuses DELETE and UPDATE, except that account deletion and the HR retention job replace values inside `changes` through `audit.service.redact_changes` |
 | `storage.upload` and Spaces objects | Uploaded files (photos, attachments), owner and organisation ids | Unreferenced `booking-*` uploads swept within 25 hours; others while referenced | Profile photo deleted; other uploads stay with the organisation |
 | `cases.*`, `incidents.*`, `opslog.*`, `stores.*`, `janitorial.*`, `transport.*` | Staff names or ids on operational records, incident parties and photographs | Operational record: to confirm | Kept; actor anonymised via the user row |
 | Redis | Rate-limit counters keyed by client IP and account id, login lockouts, upload budgets, ARQ job payloads | Short time to live (minutes to a day) | Expires on its own |

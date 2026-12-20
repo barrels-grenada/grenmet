@@ -1,4 +1,5 @@
-import { type NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { reportError } from "@/lib/report-error";

@@ -11,12 +11,11 @@ import {
   updateRoleAction,
 } from "@/app/(console)/roles/actions";
 import { StepUpForm } from "@/components/step-up-form";
+import type { RoleFormState, RoleFormValues } from "@/lib/roles-form";
 import {
   emptyRoleState,
   ROLE_DESCRIPTION_MAX,
   ROLE_NAME_MAX,
-  type RoleFormState,
-  type RoleFormValues,
 } from "@/lib/roles-form";
 
 // Role writes return the API's refusal into form state (useActionState), so the message

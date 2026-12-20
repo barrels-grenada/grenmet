@@ -1,5 +1,6 @@
 "use server";
 
+import type { UserDeleteMe } from "@barrelsgd/api-client";
 import {
   authConfirmIdentityMe,
   authDeleteUserMe,
@@ -7,16 +8,14 @@ import {
   authSendConfirmIdentityCode,
   createClient,
   ResponseError,
-  type UserDeleteMe,
 } from "@barrelsgd/api-client";
 import { clearSessionCookie } from "@barrelsgd/auth/server";
 import { redirect } from "next/navigation";
 import { getAuthConfig } from "@/lib/auth-config";
+import type { ConfirmResult, DeleteAccountState } from "@/lib/delete-account";
 import {
   CONFIRM_FIELD,
-  type ConfirmResult,
   DELETE_CONFIRMATION,
-  type DeleteAccountState,
   ERASE_FIELD,
   isDeleteConfirmed,
   RECENT_SIGN_IN_REQUIRED_CODE,

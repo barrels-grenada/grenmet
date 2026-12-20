@@ -172,7 +172,7 @@ def test_render_env_requires_the_pepper_too() -> None:
 
 def test_every_deployed_sso_secret_is_checked() -> None:
     lengths = _render_env_list(r"for key in \[(\"GAA_ADMIN_SSO_CLIENT_SECRET\".*?)\]:")
-    assert lengths <= set(SSO_CLIENT_SECRET_FIELDS.values())
+    assert lengths == set(SSO_CLIENT_SECRET_FIELDS.values())
 
 
 def test_sso_fields_cover_every_registered_app() -> None:

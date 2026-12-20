@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap import newsletter_source as cap_newsletter
 from src.feature_flags import service as flag_service
+from src.forecasts import newsletter_source as wx_newsletter
 from src.subscriptions import newsletter
 from src.subscriptions.config import subscriptions_settings
 from src.subscriptions.constants import HURRICANE_MODE_FLAG
-from src.wxproducts import newsletter_source as wx_newsletter
 
 _NOW = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)  # 11:00 in Grenada
 _DAY = _NOW.astimezone(newsletter.GRENADA).date()
@@ -188,7 +188,7 @@ def test_props_carry_the_unsubscribe_link_and_only_test_sends_show_a_notice() ->
     assert props["preferencesLink"] == (
         "https://gms/climate/newsletter/preferences?token=t"
     )
-    assert props["listName"] == "GMS climate newsletter"
+    assert props["listName"] == "GMS Weather Brief"
     assert props["testNotice"] is None
     assert props["alerts"][0]["headline"] == "Yellow heavy rain warning"
     assert props["forecastLines"] == ["line"]

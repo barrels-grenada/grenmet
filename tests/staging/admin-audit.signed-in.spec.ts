@@ -1,4 +1,8 @@
-import { ADMIN_ERROR_BOUNDARY, openAdminConsole } from "./admin";
+import {
+  ADMIN_ERROR_BOUNDARY,
+  openAdminConsole,
+  requireAdminTestAccount,
+} from "./admin";
 import { expect, test, watchPageErrors } from "./staging";
 
 const AUDIT_HEADING = /^audit log$/iu;
@@ -9,18 +13,16 @@ const AUDIT_HEADING = /^audit log$/iu;
  * STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are set.
  */
 test.describe("Admin console, audit", {
-  tag: "@journey-admin-audit",
+  // @staging-only: the admin console (3012) is not in the journeys stack and sits behind Access on staging.
+  tag: ["@journey-admin-audit", "@staging-only"],
 }, () => {
   test("an admin opens the audit log", async ({
     page,
     adminAccount,
+    requireAdminAccount,
     stagingDomain,
   }) => {
-    test.skip(
-      !adminAccount,
-      "STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are not set"
-    );
-    if (!adminAccount) return;
+    if (!requireAdminTestAccount(adminAccount, requireAdminAccount)) return;
     const errors = watchPageErrors(page);
     await openAdminConsole(page, adminAccount, stagingDomain, "/audit");
     await expect(

@@ -1,7 +1,7 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
+import type { LucideIcon } from "lucide-react";
 import {
   CalendarCheck,
-  type LucideIcon,
   ScanLine,
   Sparkles,
   Store,

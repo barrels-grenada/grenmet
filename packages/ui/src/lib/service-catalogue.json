@@ -755,7 +755,7 @@
           }
         },
         "staging": {
-          "origin": "https://gmsdash.staging.barrels.gd",
+          "origin": "https://gmspro.staging.barrels.gd",
           "deployment": "unverified",
           "release": null,
           "analytics": {
@@ -782,7 +782,7 @@
           }
         },
         "production": {
-          "origin": "https://gmsdash.barrels.gd",
+          "origin": "https://gmspro.barrels.gd",
           "deployment": "unverified",
           "release": null,
           "analytics": {

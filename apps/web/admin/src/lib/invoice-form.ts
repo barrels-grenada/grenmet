@@ -7,7 +7,8 @@
  * (cents) by string parsing, never through floating point.
  */
 
-import { type InvoiceStatus, invoiceStatus } from "@barrelsgd/api-client";
+import type { InvoiceStatus } from "@barrelsgd/api-client";
+import { invoiceStatus } from "@barrelsgd/api-client";
 
 export const LINE_SLOTS = 8;
 export const PAYMENT_METHODS = ["bank_transfer", "cash", "cheque"] as const;

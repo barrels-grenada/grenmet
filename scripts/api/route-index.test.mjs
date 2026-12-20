@@ -181,6 +181,8 @@ test("sorting is stable for shuffled paths and methods", () => {
   );
 });
 
+const unpadded = (text) => text.replace(/ {2,}/gu, " ");
+
 test("one added operation adds exactly one table row", () => {
   const base = {
     paths: {
@@ -193,6 +195,7 @@ test("one added operation adds exactly one table row", () => {
       "/api/v1/auth/logout": { post: op("authLogout", { tags: ["auth"] }) },
     },
   };
+  // Column padding follows the widest cell, so compare rows without it.
   const rowsOf = (text) =>
     text
       .split("\n")
@@ -201,7 +204,8 @@ test("one added operation adds exactly one table row", () => {
           line.startsWith("| ") &&
           !line.startsWith("| Method") &&
           !line.startsWith("| ---")
-      );
+      )
+      .map(unpadded);
   const before = rowsOf(renderRouteIndex(base));
   const after = rowsOf(renderRouteIndex(extended));
   assert.equal(after.length - before.length, 1);
@@ -209,11 +213,12 @@ test("one added operation adds exactly one table row", () => {
 });
 
 test("renders the header (no totals line, #3468) and one section per domain", () => {
-  const text = renderRouteIndex({
+  const rendered = renderRouteIndex({
     paths: {
       "/api/v1/auth/token": { post: op("authToken", { tags: ["auth"] }) },
     },
   });
+  const text = unpadded(rendered);
   assert.ok(text.startsWith("# API route index\n"));
   assert.ok(
     text.includes(
@@ -221,6 +226,11 @@ test("renders the header (no totals line, #3468) and one section per domain", ()
     )
   );
   assert.ok(!text.includes("Totals:"));
+  assert.ok(
+    rendered.includes(
+      "| Method | Path                 | Zone | Auth | Summary   | Operation ID |\n| ------ | -------------------- | ---- | ---- | --------- | ------------ |"
+    )
+  );
   assert.ok(
     text.includes(
       "## auth\n\n| Method | Path | Zone | Auth | Summary | Operation ID |"

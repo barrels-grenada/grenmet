@@ -2,12 +2,8 @@ import type { AccountProfilePublic } from "@barrelsgd/api-client";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
 import { ONBOARDING_PATH, profilePercent } from "@/lib/onboarding";
-import {
-  type ChecklistItem,
-  isChecklistComplete,
-  profileChecklist,
-  type UsernameState,
-} from "@/lib/profile-checklist";
+import type { ChecklistItem, UsernameState } from "@/lib/profile-checklist";
+import { isChecklistComplete, profileChecklist } from "@/lib/profile-checklist";
 
 interface ProfileChecklistProps {
   /** Null when the photo could not be checked. */

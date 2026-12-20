@@ -1,17 +1,17 @@
 "use server";
 
+import type { StepUpCeremonyVerify } from "@barrelsgd/api-client";
 import {
   passkeyOptionsPublicSchema,
-  type StepUpCeremonyVerify,
   stepUpCompletedSchema,
   stepUpRequestInfoSchema,
 } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { cookies } from "next/headers";
 import { getAuthConfig } from "@/lib/auth-config";
+import type { CeremonyFailure } from "@/lib/passkey-ceremony";
 import {
   accountAccessToken,
-  type CeremonyFailure,
   ceremonyCookieName,
   ceremonyCookieOptions,
   ceremonyFailure,

@@ -1,4 +1,5 @@
-import { type NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { isOrganisationPathId } from "@/lib/account-links";
 import { legacyAccountRedirect } from "@/lib/legacy-account-redirect";
 

@@ -1,7 +1,8 @@
 "use client";
 
 import { cn } from "@barrelsgd/ui/lib/utils";
-import { type ReactNode, type Ref, useState } from "react";
+import type { ReactNode, Ref } from "react";
+import { useState } from "react";
 import { inputClass, labelClass } from "@/components/form-styles";
 import { MIN_PASSWORD_LENGTH, scorePassword } from "@/lib/password-strength";
 

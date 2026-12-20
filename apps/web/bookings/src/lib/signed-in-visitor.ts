@@ -13,7 +13,8 @@ import type {
 } from "@barrelsgd/bookings-web/components/booking-flow";
 import { getMyChoices } from "@/lib/booking-api";
 import { reportError } from "@/lib/report-error";
-import { getSession, type StudioSession } from "@/lib/session";
+import type { StudioSession } from "@/lib/session";
+import { getSession } from "@/lib/session";
 
 /** Where the booking page's "Sign out" button posts (ends this app's session only). */
 export const SIGN_OUT_ACTION = "/auth/logout";

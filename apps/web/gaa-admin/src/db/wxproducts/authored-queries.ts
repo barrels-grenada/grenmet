@@ -1,8 +1,6 @@
 import "server-only";
-import {
-  type PublicPublishedProduct,
-  publishedProductsSchema,
-} from "@barrelsgd/api-client";
+import type { PublicPublishedProduct } from "@barrelsgd/api-client";
+import { publishedProductsSchema } from "@barrelsgd/api-client";
 import type { ProductKind } from "@barrelsgd/gms/products";
 import { getAuthApiBaseUrl, getAuthApiPrefix } from "@/lib/auth-config";
 

@@ -10,7 +10,8 @@ import {
   SELECT_CLASS,
   SetupMessage,
 } from "@/components/setup-field";
-import { SETUP_FORM_IDLE, type SetupFormState } from "@/lib/setup-form-state";
+import type { SetupFormState } from "@/lib/setup-form-state";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
 /**
  * Add or edit a grade: a plain form with a server action, so it submits with

@@ -6,15 +6,15 @@
  * Runs early in <head> to apply the correct data attributes before hydration,
  * preventing layout or theme flicker and keeping RootLayout fully static.
  */
+import type { PreferenceValueMap } from "../lib/preferences-config";
 import {
   PREFERENCE_DEFAULTS,
   PREFERENCE_PERSISTENCE,
-  type PreferenceValueMap,
 } from "../lib/preferences-config";
 
 /**
  * `defaults` overrides the shared first-load values for one app — e.g. the
- * public GMS site starts in "system" mode while gaa-admin keeps "light".
+ * public GMS site starts in "light" mode while the shared default is "system".
  */
 export function ThemeBootScript({
   defaults: overrides,

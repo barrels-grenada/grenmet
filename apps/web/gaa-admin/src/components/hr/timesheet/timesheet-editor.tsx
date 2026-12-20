@@ -1,11 +1,13 @@
 "use client";
 
+import type {
+  RosterRuleWarningsErrorPublic,
+  TimesheetEntryInput,
+  TimesheetPrefillEntry,
+} from "@barrelsgd/api-client";
 import {
   hrGetMyTimesheetsQueryKey,
   hrGetTimesheetPrefill,
-  type RosterRuleWarningsErrorPublic,
-  type TimesheetEntryInput,
-  type TimesheetPrefillEntry,
   useHrCreateTimesheet,
   useHrDeleteDraftTimesheet,
   useHrGetHrProfileMe,
@@ -46,12 +48,12 @@ import {
 import { reportError } from "@/lib/report-error";
 import { ruleWarningsFrom } from "../roster/rule-codes";
 import { RuleOverrideDialog } from "../roster/rule-override-dialog";
+import type { TimesheetRow } from "./timesheet-document";
 import {
   EMPTY_TIMESHEET,
   EMPTY_TIMESHEET_ROW,
   TIMESHEET_COLUMNS,
   TimesheetDocument,
-  type TimesheetRow,
 } from "./timesheet-document";
 
 /** A row counts as empty when every editable column is blank. */
@@ -357,7 +359,8 @@ export function TimesheetEditor() {
                   inert={createMutation.isPending || submitMutation.isPending}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    form.handleSubmit();
+                    // No form-level onSubmit: the buttons run the saves, so there is nothing to await.
+                    void form.handleSubmit();
                   }}
                 >
                   <FieldGroup>

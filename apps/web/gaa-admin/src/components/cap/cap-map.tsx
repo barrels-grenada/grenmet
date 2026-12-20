@@ -3,13 +3,15 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
+import type {
+  LayerProps,
+  MapLayerMouseEvent,
+  MapRef,
+} from "react-map-gl/maplibre";
 import {
   AttributionControl,
   Layer,
-  type LayerProps,
-  type MapLayerMouseEvent,
   Map as MapLibreMap,
-  type MapRef,
   NavigationControl,
   ScaleControl,
   Source,

@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { StaffOnly } from "@/components/staff-only";
-import { StatusCard } from "@/components/status-card";
 
 const EMAIL_TEXT = /resident@example\.com/u;
 
@@ -36,20 +35,4 @@ it("still explains the refusal when the email is not known", () => {
   expect(
     screen.getByText("The account you are signed in with does not have access.")
   ).toBeTruthy();
-});
-
-it("writes the status out instead of relying on colour", () => {
-  render(
-    <StatusCard
-      card={{
-        id: "api-readiness",
-        title: "API and database",
-        tone: "down",
-        summary: "Not ready",
-        detail: "The database is unreachable or its schema is out of date.",
-      }}
-    />
-  );
-  expect(screen.getByText("Not ready")).toBeTruthy();
-  expect(screen.getByText("Problem")).toBeTruthy();
 });

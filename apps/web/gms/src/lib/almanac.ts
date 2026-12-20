@@ -1,6 +1,6 @@
 import "server-only";
-
-import { type TidesResponse, tidesResponseSchema } from "@barrelsgd/api-client";
+import type { TidesResponse } from "@barrelsgd/api-client";
+import { tidesResponseSchema } from "@barrelsgd/api-client";
 import { cache } from "react";
 import { endpoint } from "@/lib/products";
 import { reportError } from "@/lib/report-error";

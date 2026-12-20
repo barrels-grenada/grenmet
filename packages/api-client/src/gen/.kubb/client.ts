@@ -171,7 +171,8 @@ export const securitySchemes = {
     flows: { password: { tokenUrl: "/api/v1/auth/token" } },
   },
   OrganisationApiKey: { type: "http", scheme: "bearer" },
-  APIKeyCookie: { type: "apiKey", name: "admin_session", in: "cookie" },
+  PushAgentDevice: { type: "apiKey", name: "Authorization", in: "header" },
   HTTPBearer: { type: "http", scheme: "bearer" },
+  APIKeyCookie: { type: "apiKey", name: "admin_session", in: "cookie" },
   TicketingPairing: { type: "apiKey", name: "Authorization", in: "header" },
 } as const;

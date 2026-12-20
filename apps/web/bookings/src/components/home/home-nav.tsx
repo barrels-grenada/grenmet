@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AccountControl } from "@/components/account-control";
 
 // Real destinations only. "My bookings" and "Account" live in the account app,
 // whose address this app has no typed setting for, so they are not linked yet.
@@ -78,36 +77,26 @@ function Icon({ children }: Readonly<{ children: ReactNode }>) {
   );
 }
 
-/** Floating left rail on laptops: the home mark, the icons and the account control. */
+/** Floating left rail on laptops: the icons (home and account live in the shared header). */
 export function SideRail({ showTypes = true }: Readonly<NavProps>) {
   const items = navItems(showTypes);
   return (
-    <>
-      <Link
-        aria-label="Barrels Bookings home"
-        className={`${ITEM_BASE} bg-primary text-primary-foreground fixed top-5 left-5 z-30 hidden size-14 rounded-[18px] text-2xl font-extrabold shadow-lg md:inline-flex`}
-        href={{ pathname: "/" }}
-      >
-        B
-      </Link>
-      <nav
-        aria-label="Main"
-        className="bg-background fixed top-1/2 left-5 z-30 hidden -translate-y-1/2 flex-col items-center gap-1.5 rounded-full p-1.5 shadow-lg md:flex"
-      >
-        {items.map((item) => (
-          <Link
-            aria-current={item.current ? "page" : undefined}
-            aria-label={item.label}
-            className={`${ITEM} size-12 ${item.current ? "bg-foreground/10 text-foreground" : "text-muted-foreground"}`}
-            href={item.href}
-            key={item.label}
-          >
-            <Icon>{item.icon}</Icon>
-          </Link>
-        ))}
-      </nav>
-      <AccountControl className="bg-background text-secondary-foreground fixed bottom-5 left-5 z-30 hidden h-14 w-14 text-center text-xs leading-tight font-semibold shadow-lg md:inline-flex" />
-    </>
+    <nav
+      aria-label="Main"
+      className="bg-background fixed top-1/2 left-5 z-30 hidden -translate-y-1/2 flex-col items-center gap-1.5 rounded-full p-1.5 shadow-lg md:flex"
+    >
+      {items.map((item) => (
+        <Link
+          aria-current={item.current ? "page" : undefined}
+          aria-label={item.label}
+          className={`${ITEM} size-12 ${item.current ? "bg-foreground/10 text-foreground" : "text-muted-foreground"}`}
+          href={item.href}
+          key={item.label}
+        >
+          <Icon>{item.icon}</Icon>
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -117,22 +106,19 @@ export function BottomNav({ showTypes = true }: Readonly<NavProps>) {
   return (
     <nav
       aria-label="Quick links"
-      className="bg-background fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-between rounded-full p-2 shadow-lg md:hidden"
+      className="bg-background fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-around rounded-full p-2 shadow-lg md:hidden"
     >
       {items.map((item) => (
         <Link
           aria-current={item.current ? "page" : undefined}
           aria-label={item.label}
-          className={`${ITEM} h-12 w-16 ${item.current ? "bg-foreground/10 text-foreground" : "text-muted-foreground"}`}
+          className={`${ITEM} h-12 w-20 ${item.current ? "bg-foreground/10 text-foreground" : "text-muted-foreground"}`}
           href={item.href}
           key={item.label}
         >
           <Icon>{item.icon}</Icon>
         </Link>
       ))}
-      <AccountControl
-        className={`${ITEM} text-secondary-foreground h-12 text-[13px] font-semibold`}
-      />
     </nav>
   );
 }

@@ -6,11 +6,11 @@ import { redirect } from "next/navigation";
 import { createSite, listOrganisationSites, updateSite } from "@/lib/api";
 import { parseOrganisationId } from "@/lib/organisation-form";
 import { reportError } from "@/lib/report-error";
+import type { SiteNoticeCode } from "@/lib/site-form";
 import {
   parseSiteCreate,
   parseSiteId,
   parseSiteUpdate,
-  type SiteNoticeCode,
   siteNoticeForStatus,
 } from "@/lib/site-form";
 import { requireGate } from "@/lib/staff-gate";

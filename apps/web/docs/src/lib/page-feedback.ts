@@ -1,5 +1,6 @@
 import { feedbackSendPageFeedback, ResponseError } from "@barrelsgd/api-client";
-import { FEEDBACK_SITE, type FeedbackInput } from "@/lib/feedback";
+import type { FeedbackInput } from "@/lib/feedback";
+import { FEEDBACK_SITE } from "@/lib/feedback";
 import { reportError } from "@/lib/report-error";
 
 export type PageFeedbackResult = { ok: true } | { ok: false; message: string };

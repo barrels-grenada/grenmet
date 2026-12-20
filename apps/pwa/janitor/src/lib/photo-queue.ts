@@ -2,12 +2,10 @@
 // the bytes in IndexedDB and add a `photo` job. The job sends it (work-queue.ts).
 
 import type { WorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
-import {
-  hasRoomFor,
-  MAX_PHOTOS_PER_RECORD,
-  type PhotoStore,
-} from "@/lib/photo-store";
-import { type PhotoSetup, preparePhoto } from "@/lib/photo-upload";
+import type { PhotoStore } from "@/lib/photo-store";
+import { hasRoomFor, MAX_PHOTOS_PER_RECORD } from "@/lib/photo-store";
+import type { PhotoSetup } from "@/lib/photo-upload";
+import { preparePhoto } from "@/lib/photo-upload";
 import type { PhotoTarget, WorkPayload } from "@/lib/work-queue";
 
 export const PHOTO_MESSAGES = {

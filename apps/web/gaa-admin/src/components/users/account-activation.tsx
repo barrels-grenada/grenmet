@@ -1,8 +1,10 @@
 "use client";
+import type {
+  AccessBlocker,
+  ActivationLink,
+  UserPublic,
+} from "@barrelsgd/api-client";
 import {
-  type AccessBlocker,
-  type ActivationLink,
-  type UserPublic,
   useAuthGetOnboardingStatus,
   useAuthIssueActivation,
   useAuthRevokeActivation,
@@ -14,6 +16,11 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { reportError } from "@/lib/report-error";
 import { AdminAccountActions } from "./admin-account-actions";
+import {
+  isStepUpRequired,
+  STEP_UP_AGAIN_MESSAGE,
+} from "./superuser-action-error";
+import { useStepUpRetry } from "./use-step-up-retry";
 
 const reasons: Record<AccessBlocker, string> = {
   inactive: "Account is disabled. Review this before enabling access.",
@@ -48,10 +55,11 @@ function ActivationDetails({
   const status = useAuthGetOnboardingStatus({ path: { user_id: user.id } });
   const issue = useAuthIssueActivation();
   const revoke = useAuthRevokeActivation();
+  const stepUp = useStepUpRetry();
   const [confirmed, setConfirmed] = useState(false);
   const [link, setLink] = useState<ActivationLink | null>(null);
   const [error, setError] = useState<string | null>(null);
-  async function generate() {
+  async function generate(afterStepUp = false) {
     setError(null);
     try {
       const result = await issue.mutateAsync({
@@ -61,6 +69,12 @@ function ActivationDetails({
       setLink(result);
       await status.refetch();
     } catch (caught) {
+      // Issuing a link needs a fresh two-step check (superuser-only action).
+      if (isStepUpRequired(caught)) {
+        if (afterStepUp) setError(STEP_UP_AGAIN_MESSAGE);
+        else stepUp.ask(() => generate(true));
+        return;
+      }
       reportError(caught, "account-activation");
       setError("Unable to issue a link. Refresh the account and try again.");
     }
@@ -147,7 +161,7 @@ function ActivationDetails({
               </p>
               <Button
                 disabled={!confirmed || issue.isPending || revoke.isPending}
-                onClick={generate}
+                onClick={() => generate()}
                 type="button"
                 variant="outline"
               >
@@ -187,6 +201,7 @@ function ActivationDetails({
           </p>
         </div>
       ) : null}
+      {stepUp.prompt}
       {error ? <p role="alert">{error}</p> : null}
     </section>
   );

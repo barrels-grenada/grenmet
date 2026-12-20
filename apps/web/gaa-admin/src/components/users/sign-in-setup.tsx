@@ -1,7 +1,6 @@
 "use client";
+import type { ActivationLink, UserPublic } from "@barrelsgd/api-client";
 import {
-  type ActivationLink,
-  type UserPublic,
   useAuthIssueSignInSetup,
   useAuthRevokeSignInSetup,
 } from "@barrelsgd/api-client";

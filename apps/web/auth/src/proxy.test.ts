@@ -1,5 +1,5 @@
+import type { CspApp } from "@barrelsgd/ui/lib/content-security-policy";
 import {
-  type CspApp,
   ENFORCED_APPS,
   scriptNonceFromHeaders,
 } from "@barrelsgd/ui/lib/content-security-policy";

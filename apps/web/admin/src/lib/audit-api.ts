@@ -2,7 +2,8 @@ import "server-only";
 
 import { auditListAdminAuditEntriesResponseSchema } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
-import { type AuditFilters, auditApiQuery } from "@/lib/audit-form";
+import type { AuditFilters } from "@/lib/audit-form";
+import { auditApiQuery } from "@/lib/audit-form";
 import { getAuthConfig } from "@/lib/auth-config";
 
 // Global audit log (apps/api/fastapi/src/audit, ADR-0070 decision 5). Needs the
@@ -16,6 +17,24 @@ export function listAuditEntries(
   cursor: string | undefined
 ) {
   const params = auditApiQuery(filters, cursor);
+  return authApiFetch(
+    getAuthConfig(),
+    `/audit/admin/entries?${params}`,
+    auditListAdminAuditEntriesResponseSchema,
+    { accessToken }
+  );
+}
+
+/** The newest entries since an instant (the overview's "last hour"). No filters, one page. */
+export function listAuditEntriesSince(
+  accessToken: string,
+  since: Date,
+  limit: number
+) {
+  const params = new URLSearchParams({
+    created_from: since.toISOString(),
+    limit: String(limit),
+  });
   return authApiFetch(
     getAuthConfig(),
     `/audit/admin/entries?${params}`,

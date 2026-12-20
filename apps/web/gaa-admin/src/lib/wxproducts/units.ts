@@ -1,8 +1,5 @@
-import {
-  isMarineKind,
-  type ProductField,
-  type ProductKind,
-} from "@barrelsgd/gms/products";
+import type { ProductField, ProductKind } from "@barrelsgd/gms/products";
+import { isMarineKind } from "@barrelsgd/gms/products";
 
 /**
  * Editor presentation only; FastAPI keeps canonical knots/metres and

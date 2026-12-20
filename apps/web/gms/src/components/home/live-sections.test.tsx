@@ -9,11 +9,8 @@ import {
 } from "@/components/home/live-sections";
 import { fetchActiveAlerts, fetchPublicAlert } from "@/lib/cap";
 import { postedLabel } from "@/lib/clock";
-import {
-  fetchHomeContent,
-  type HomeContent,
-  type PublishedContent,
-} from "@/lib/cms";
+import type { HomeContent, PublishedContent } from "@/lib/cms";
+import { fetchHomeContent } from "@/lib/cms";
 import {
   fetchPublishedProduct,
   fetchPublishedProducts,
@@ -349,7 +346,8 @@ it("asks for the sector outlook without waiting for the products", async () => {
   );
   vi.mocked(fetchSectorOutlook).mockClear();
   // The products never settle, so the outlook was requested alongside them.
-  ForecastDesk();
+  // The test must not await: the products promise never settles.
+  void ForecastDesk();
   await vi.waitFor(() => expect(fetchSectorOutlook).toHaveBeenCalled());
 });
 

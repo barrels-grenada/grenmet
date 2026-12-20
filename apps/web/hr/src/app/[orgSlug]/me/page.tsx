@@ -8,7 +8,8 @@ import {
   NotGrantedOrganisation,
   OrganisationPage,
 } from "@/components/organisation-page";
-import { type EmploymentLoad, loadMyEmployment } from "@/lib/hr-me-employment";
+import type { EmploymentLoad } from "@/lib/hr-me-employment";
+import { loadMyEmployment } from "@/lib/hr-me-employment";
 import {
   codeLabel,
   EMPLOYMENT_STATUS,

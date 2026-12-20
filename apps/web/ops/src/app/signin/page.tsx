@@ -1,4 +1,8 @@
 import { getSafeLocalReturnTo } from "@barrelsgd/auth/server";
+import {
+  MAIN_CONTENT_ID,
+  SkipLink,
+} from "@barrelsgd/ui/components/ui/skip-link";
 import type { Metadata, Route } from "next";
 import { redirect } from "next/navigation";
 
@@ -31,21 +35,24 @@ export default async function SignIn({ searchParams }: SignInPageProps) {
   if (first(params.sign_in) !== "expired") redirect(start as Route);
 
   return (
-    <main
-      className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6"
-      id="main-content"
-    >
-      <h1 className="text-2xl font-semibold">Sign-in did not finish</h1>
-      <p className="text-muted-foreground" role="alert">
-        The sign-in link expired or was refused. Try again, or contact the
-        Barrels Grenada if it keeps happening.
-      </p>
-      <a
-        className="hover:bg-muted w-fit rounded-md border px-3 py-1.5 text-sm"
-        href={start}
+    <>
+      <SkipLink />
+      <main
+        className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6"
+        id={MAIN_CONTENT_ID}
       >
-        Try again
-      </a>
-    </main>
+        <h1 className="text-2xl font-semibold">Sign-in did not finish</h1>
+        <p className="text-muted-foreground" role="alert">
+          The sign-in link expired or was refused. Try again, or contact the
+          Barrels Grenada if it keeps happening.
+        </p>
+        <a
+          className="hover:bg-muted w-fit rounded-md border px-3 py-1.5 text-sm"
+          href={start}
+        >
+          Try again
+        </a>
+      </main>
+    </>
   );
 }

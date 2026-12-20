@@ -1,7 +1,7 @@
 "use client";
+import type { UserPublic } from "@barrelsgd/api-client";
 import {
   authGetUsersQueryKey,
-  type UserPublic,
   useAuthCreateOnboardingAccount,
 } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
@@ -100,7 +100,8 @@ function CreateAccount({ onCreated }: { onCreated?: () => void }) {
               // No form action: React 19 would reset every field when
               // mutateAsync throws, wiping what the admin typed.
               event.preventDefault();
-              submit(new FormData(event.currentTarget));
+              // submit() reports and shows its own errors.
+              void submit(new FormData(event.currentTarget));
             }}
           >
             {(

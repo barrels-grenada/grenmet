@@ -4,7 +4,8 @@ import {
   exchangeSessionForAccessToken,
   readSessionCookie,
 } from "@barrelsgd/auth/server";
-import { type NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/desk/auth-config";
 import {
   DESK_API_PREFIX,

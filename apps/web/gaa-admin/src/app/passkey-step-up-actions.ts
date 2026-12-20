@@ -10,12 +10,12 @@ import {
   redeemPasskeyStepUp,
   sessionAccessToken,
 } from "@/lib/passkey-step-up";
-import {
-  isPasskeyStepUpAction,
-  type PasskeyRedeemResult,
-  type PasskeyStartResult,
-  type PasskeyStepUpAction,
+import type {
+  PasskeyRedeemResult,
+  PasskeyStartResult,
+  PasskeyStepUpAction,
 } from "@/lib/passkey-step-up-shared";
+import { isPasskeyStepUpAction } from "@/lib/passkey-step-up-shared";
 import { reportError } from "@/lib/report-error";
 
 const FORBIDDEN = 403;

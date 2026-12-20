@@ -5,15 +5,20 @@ the key ``ibf-<kind>`` (for example ``ibf-flood``). Without one, the colour stil
 comes from the WMO grid and only the wording is left to the forecaster.
 """
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.auth.policy import has_permission
 from src.baseline import product_access
 from src.cap.levels import GmsColour, awareness_value, severity_for
-from src.cap.models import CapHazardProfile, CapProfileState
-from src.cap.profile_schemas import (
+from src.exceptions import AuthorizationError, NotFoundError
+from src.hazard_library.matrix import (
+    colour_for_kind,
+    grid_of,
+    latest_approved,
+    library_key,
+)
+from src.hazard_library.schemas import (
     CapProfileDefinition,
     CapProfileSubtype,
     IbfImpact,
@@ -22,12 +27,19 @@ from src.cap.profile_schemas import (
     IbfMatrixPublic,
     IbfSuggestion,
 )
-from src.exceptions import AuthorizationError, NotFoundError
 from src.utils import risk_matrix as ibf
 
-
-def library_key(kind: str) -> str:
-    return f"ibf-{kind}"
+# Moved to ``src.hazard_library.matrix`` (#3002); the same objects, re-exported
+# so ``ibf_suggest.<name>`` keeps working.
+__all__ = [
+    "colour_for_kind",
+    "grid_of",
+    "latest_approved",
+    "library_key",
+    "matrix",
+    "require_access",
+    "suggest",
+]
 
 
 async def require_access(session: AsyncSession, user: User, kind: str) -> None:
@@ -37,35 +49,6 @@ async def require_access(session: AsyncSession, user: User, kind: str) -> None:
     if kind in await product_access.allowed_kinds(session, user):
         return
     raise AuthorizationError("You are not authorised to use the alert matrix.")
-
-
-async def latest_approved(
-    session: AsyncSession, kind: str
-) -> tuple[CapHazardProfile, CapProfileDefinition] | None:
-    row = (
-        (
-            await session.execute(
-                select(CapHazardProfile)
-                .where(
-                    CapHazardProfile.key == library_key(kind),
-                    CapHazardProfile.state == CapProfileState.APPROVED.value,
-                )
-                .order_by(CapHazardProfile.version.desc())
-                .limit(1)
-            )
-        )
-        .scalars()
-        .first()
-    )
-    if row is None:
-        return None
-    return row, CapProfileDefinition.model_validate(row.definition)
-
-
-def grid_of(definition: CapProfileDefinition | None) -> list[list[str]]:
-    if definition is not None and definition.matrix is not None:
-        return definition.matrix.grid()
-    return [list(row) for row in ibf.WMO_MATRIX]
 
 
 def _subtype(
@@ -95,12 +78,6 @@ async def matrix(session: AsyncSession, user: User, kind: str) -> IbfMatrixPubli
             found[0].version if found and definition and definition.matrix else None
         ),
     )
-
-
-def colour_for_kind(
-    definition: CapProfileDefinition | None, likelihood: str, impact: str
-) -> str:
-    return ibf.colour_for(likelihood, impact, grid_of(definition))
 
 
 async def suggest(

@@ -7,7 +7,8 @@ import {
 } from "@/components/organisation-page";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import { loadOrganisationGrades, loadOrganisationStaff } from "@/lib/hr-staff";
-import { SETUP_GROUPS, type SetupSection } from "@/lib/setup-sections";
+import type { SetupSection } from "@/lib/setup-sections";
+import { SETUP_GROUPS } from "@/lib/setup-sections";
 
 export const metadata: Metadata = {
   title: "HR setup",

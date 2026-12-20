@@ -7,7 +7,8 @@ vi.mock("@/app/studio/[orgSlug]/bookings/[id]/actions", () => ({
   recordWipayRefundAction,
 }));
 
-import { WiPayRefund, type WiPayRefundProps } from "./wipay-refund";
+import type { WiPayRefundProps } from "./wipay-refund";
+import { WiPayRefund } from "./wipay-refund";
 
 const INTENT_ID = "44444444-4444-4444-8444-444444444444";
 const ZONE = "America/Grenada";

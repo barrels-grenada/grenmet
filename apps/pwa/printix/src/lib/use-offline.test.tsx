@@ -16,11 +16,8 @@ vi.mock("@/lib/scan-api", async (importOriginal) => {
   };
 });
 
-import {
-  type OfflineListAnswer,
-  readOfflineList,
-  sendOfflineAdmissions,
-} from "@/lib/scan-api";
+import type { OfflineListAnswer } from "@/lib/scan-api";
+import { readOfflineList, sendOfflineAdmissions } from "@/lib/scan-api";
 
 const listMock = vi.mocked(readOfflineList);
 const sendMock = vi.mocked(sendOfflineAdmissions);

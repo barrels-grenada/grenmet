@@ -17,7 +17,7 @@ export default defineConfig({
       thresholds: { lines: 83.8, branches: 74.3 },
     },
     globals: true,
-    setupFiles: ["./src/test/setup.ts"],
+    setupFiles: ["./src/test/setup.tsx"],
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
   },
   resolve: {

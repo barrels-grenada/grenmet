@@ -18,7 +18,7 @@ The five folded modules, their route prefix, and data source:
 |---|---|---|
 | `/hr` | FastAPI `/api/v1/hr/*` | duty roster, approvals inbox, HR Setup |
 | `/cap` | retired (#2277): `src/proxy.ts` redirects to the CAP desk (`apps/web/cap`) | no pages left |
-| `/salesbus` | FastAPI `/api/v1/stores/*` (Stores module: internal requisition) | own `CartProvider`, own `AppShell`; PWA dropped; URL kept until a rename is approved |
+| `/salesbus` | FastAPI `/api/v1/stores/*` (Stores module: internal requisition) | own `CartProvider`, the shared `AdminShell`; PWA dropped; URL kept until a rename is approved |
 | `/wxwatch` | FastAPI `/api/v1/wxwatch/*` | image downloads via `/_backend/wxwatch/` |
 | `/wxproducts` | FastAPI `/api/v1/wxproducts/*`, **separate wxproducts Postgres** | Saved-revision PDF export via FastAPI `/products/{id}/revisions/{revision}/pdf` |
 
@@ -52,7 +52,7 @@ strength: check all five modules, not just the one you started in.
 - **Database separation**: `janitorial`, `transport`,
   `wxwatch`/`wxproducts` (all FastAPI/Alembic) are separate domain databases —
   never merge them, even if a query would be simpler joined.
-- **salesbus** keeps its own `CartProvider` and `AppShell`, scoped via
+- **salesbus** keeps its own `CartProvider` and uses the shared `AdminShell` like every app, scoped via
   `(admin)/salesbus/layout.tsx` — don't lift its state into a shared provider.
 
 ## Verification

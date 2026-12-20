@@ -116,6 +116,21 @@ async def is_enabled(
     return _on(definition, organisation_id=organisation_id, user_id=user_id)
 
 
+async def is_enabled_or(session: AsyncSession, key: str, *, fallback: bool) -> bool:
+    """Whether ``key`` is on, or ``fallback`` while the flag has no row.
+
+    Product switches that used to be environment variables (#2374) use this: once the
+    owner creates the row, the flag decides (so switching it off wins over an
+    environment variable that is still ``true``); until then the old variable answers.
+    The subject is anonymous, like ``require_flag``: only environment and ``everyone``
+    rules can be on.
+    """
+    definition = (await _definitions(session)).get(key)
+    if definition is None:
+        return fallback
+    return _on(definition, organisation_id=None, user_id=None)
+
+
 async def evaluate_exposed(
     session: AsyncSession,
     *,

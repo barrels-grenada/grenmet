@@ -1,11 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import {
-  type ContentCollection,
-  fetchPublishedContent,
-  isOptimizableImage,
-} from "@/lib/cms";
-import { contentToArticle, type WeatherArticle } from "@/lib/editorial";
+import type { ContentCollection } from "@/lib/cms";
+import { fetchPublishedContent, isOptimizableImage } from "@/lib/cms";
+import type { WeatherArticle } from "@/lib/editorial";
+import { contentToArticle } from "@/lib/editorial";
 
 function NewsCard({ post }: { post: WeatherArticle }) {
   return (

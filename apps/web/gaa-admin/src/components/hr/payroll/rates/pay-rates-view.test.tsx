@@ -15,7 +15,8 @@ import {
 } from "vitest";
 import type { PayrollAccess } from "../payroll-access";
 import { PayrollLoading } from "../payroll-states";
-import { type PayRatesData, PayRatesView } from "./pay-rates-view";
+import type { PayRatesData } from "./pay-rates-view";
+import { PayRatesView } from "./pay-rates-view";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));

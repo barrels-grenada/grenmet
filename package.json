@@ -105,6 +105,7 @@
     "test:delivery": "node --test scripts/ci/*.test.mjs scripts/production/*.test.mjs scripts/pwa/*.test.mjs scripts/ops/*.test.mjs apps/web/gaa-admin/scripts/*.test.mjs apps/web/cms/scripts/adopt.test.mjs",
     "verify:quick": "pnpm check && pnpm type-check && pnpm test",
     "verify:changed": "node scripts/verification/changed.mjs",
+    "ci:local": "node scripts/verification/ci-local.mjs",
     "verify:backend": "node scripts/verification/run.mjs backend",
     "verify:collectors": "bash scripts/verification/collectors.sh",
     "verify:storage": "node scripts/verification/run.mjs storage",

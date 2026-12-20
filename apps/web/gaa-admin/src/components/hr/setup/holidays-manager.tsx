@@ -1,8 +1,8 @@
 "use client";
 
+import type { PublicHolidayPublic } from "@barrelsgd/api-client";
 import {
   hrListHolidaysQueryKey,
-  type PublicHolidayPublic,
   useHrCreateHoliday,
   useHrListHolidays,
   useHrLoadProvisionalHolidays,
@@ -238,7 +238,8 @@ export function HolidaysManager({ canManage }: HolidaysManagerProps) {
           className="space-y-3 border-t pt-4"
           onSubmit={(event) => {
             event.preventDefault();
-            save();
+            // save() reports and toasts its own errors.
+            void save();
           }}
         >
           <h3 className="text-sm font-medium">

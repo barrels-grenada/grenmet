@@ -64,14 +64,13 @@ beforeEach(() => {
 });
 
 describe("Door page", () => {
-  it("marks Door & box office as the current section and passes the event", async () => {
+  it("passes the event to the shell", async () => {
     render(await show());
     expect(screen.getByRole("heading", { name: "Door" })).toBeInTheDocument();
     expect(screen.getByText("Open Scan control")).toBeInTheDocument();
     expect(screen.getByText("Volunteer links control")).toBeInTheDocument();
     expect(shell).toHaveBeenCalledWith(
       expect.objectContaining({
-        active: "door",
         viewerName: "Ada Byron",
         event: { id: EVENT_ID, ticketed: true, title: "Harbour Fete" },
       })

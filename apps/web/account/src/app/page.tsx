@@ -17,11 +17,8 @@ import { NewsletterSwitch } from "@/components/newsletter-switch";
 import { PhoneSearch } from "@/components/phone-search";
 import { ProfileChecklist } from "@/components/profile-checklist/profile-checklist";
 import { getMyProfile } from "@/lib/account-profile-api";
-import {
-  accountGroups,
-  PRIVACY_NOTE,
-  type SecuritySummary,
-} from "@/lib/account-sections";
+import type { SecuritySummary } from "@/lib/account-sections";
+import { accountGroups, PRIVACY_NOTE } from "@/lib/account-sections";
 import { getMyUsernameStatus } from "@/lib/account-username-api";
 import { authPageUrl } from "@/lib/auth-links";
 import { getNewsletter } from "@/lib/newsletter-api";
@@ -30,7 +27,8 @@ import {
   ONBOARDING_PATH,
   shouldStartOnboarding,
 } from "@/lib/onboarding";
-import { fullName, type UsernameState } from "@/lib/profile-checklist";
+import type { UsernameState } from "@/lib/profile-checklist";
+import { fullName } from "@/lib/profile-checklist";
 import { getMyProfilePhotoOnce } from "@/lib/profile-photo-api";
 import { profilePhotoSrc } from "@/lib/profile-photo-src";
 import { reportError } from "@/lib/report-error";

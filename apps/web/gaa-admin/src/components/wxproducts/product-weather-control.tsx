@@ -1,13 +1,15 @@
 "use client";
 
+import type {
+  WeatherCoverage,
+  WeatherItem,
+  WeatherPhenomenonId,
+} from "@barrelsgd/gms/weather-types";
 import {
   formatWeather,
   parseWeather,
   WEATHER_COVERAGE,
   WEATHER_PHENOMENA,
-  type WeatherCoverage,
-  type WeatherItem,
-  type WeatherPhenomenonId,
 } from "@barrelsgd/gms/weather-types";
 import { Checkbox } from "@barrelsgd/ui/components/ui/checkbox";
 import {

@@ -1,9 +1,8 @@
 "use client";
 
 import { cn } from "@barrelsgd/ui/lib/utils";
+import type { FormEvent, ReactNode } from "react";
 import {
-  type FormEvent,
-  type ReactNode,
   startTransition,
   useActionState,
   useEffect,
@@ -11,11 +10,11 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  type FormAction,
-  type FormState,
-  IDLE,
+import type {
+  FormAction,
+  FormState,
 } from "@/app/organisations/[organisationId]/rewards/state";
+import { IDLE } from "@/app/organisations/[organisationId]/rewards/state";
 import {
   compactButtonClass,
   errorBoxClass,

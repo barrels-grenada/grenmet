@@ -1,4 +1,5 @@
-import { configureApiClient, type UserPublic } from "@barrelsgd/api-client";
+import type { UserPublic } from "@barrelsgd/api-client";
+import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   cleanup,
@@ -18,6 +19,9 @@ const STAFF_BASELINE_STEP = /open the Staff baseline tab/u;
 
 const actor = vi.hoisted(() => ({ is_superuser: true }));
 vi.mock("@barrelsgd/auth", () => ({ useSessionUser: () => actor }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 
 import { AccountActivation } from "./account-activation";
 import { SecurityUrlProvider } from "./security-url";
@@ -136,6 +140,48 @@ it("requires identity confirmation, displays blockers, and can revoke a private 
     ).not.toBeInTheDocument()
   );
 });
+it("asks for the authenticator code when issuing a link needs step-up, then issues once (#3424)", async () => {
+  let posts = 0;
+  server.use(
+    http.post(
+      "http://localhost/api/v1/auth/onboarding/test-user/activation",
+      () => {
+        posts += 1;
+        if (posts === 1) {
+          return HttpResponse.json(
+            { detail: "Step-up required", code: "step_up_required" },
+            { status: 403 }
+          );
+        }
+        issued = true;
+        return HttpResponse.json(
+          {
+            activation_url: "https://auth.example/activate#token=private",
+            expires_at: "2026-10-07T23:00:00Z",
+          },
+          { status: 201 }
+        );
+      }
+    ),
+    http.post("http://localhost/api/v1/auth/sessions/me/step-up", () =>
+      HttpResponse.json({ step_up_verified_at: "2026-12-19T10:00:00Z" })
+    )
+  );
+  mount();
+  fireEvent.click(await screen.findByRole("checkbox"));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Create activation link" })
+  );
+  fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+    target: { value: "123456" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  expect(
+    await screen.findByLabelText("Copy this private activation link")
+  ).toHaveValue("https://auth.example/activate#token=private");
+  expect(posts).toBe(2);
+});
+
 it("hides identity approval from ordinary staff", () => {
   actor.is_superuser = false;
   mount();

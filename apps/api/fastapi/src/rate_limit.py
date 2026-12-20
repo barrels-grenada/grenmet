@@ -323,6 +323,9 @@ class AsyncSafeLimiter(Limiter):
 limiter = AsyncSafeLimiter(
     key_func=visitor_address,
     storage_uri=redis_config.REDIS_URL,
+    # A fixed window resets at its boundary, which allows twice the limit across it and
+    # made tests flake; a moving window counts the last period (NIST CSF 2.0: Protect).
+    strategy="moving-window",
     # slowapi types the options as str, but redis-py needs numbers
     storage_options=cast(
         "dict[str, str]",

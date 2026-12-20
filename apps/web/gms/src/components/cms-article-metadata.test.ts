@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { cmsArticleMetadata } from "@/components/cms-article";
-import { fetchContentBySlug, type PublishedContent } from "@/lib/cms";
+import type { PublishedContent } from "@/lib/cms";
+import { fetchContentBySlug } from "@/lib/cms";
 import { SITE_DESCRIPTION, SITE_LOCALE } from "@/lib/site-metadata";
 import { SITE_NAME } from "@/lib/site-name";
 

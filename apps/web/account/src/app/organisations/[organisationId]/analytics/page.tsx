@@ -12,11 +12,11 @@ import {
 import { SettingsSection } from "@/components/settings-rows";
 import { listMyOrganisations } from "@/lib/account-organisations";
 import { getDashboard } from "@/lib/org-analytics";
+import type { RangeDays } from "@/lib/org-analytics-range";
 import {
   eventLabel,
   parseDays,
   RANGE_DAYS,
-  type RangeDays,
   rangeFor,
 } from "@/lib/org-analytics-range";
 import { classifyFailure, FAILURE_TEXT } from "@/lib/org-rewards-errors";

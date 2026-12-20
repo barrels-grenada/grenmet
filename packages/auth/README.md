@@ -4,10 +4,10 @@ Shared authentication and session package for all Barrels web apps.
 
 Two entry points — client and server — with a strict boundary between them:
 
-| Import | Runtime | Use when |
-|---|---|---|
-| `@barrelsgd/auth` | Client (browser) | Reading the current user in a component, signing out |
-| `@barrelsgd/auth/server` | Server only | Middleware, Server Components, Route Handlers, API routes |
+| Import                   | Runtime          | Use when                                                  |
+| ------------------------ | ---------------- | --------------------------------------------------------- |
+| `@barrelsgd/auth`        | Client (browser) | Reading the current user in a component, signing out      |
+| `@barrelsgd/auth/server` | Server only      | Middleware, Server Components, Route Handlers, API routes |
 
 The server entry point imports `server-only` and will throw a build error if imported in a Client Component.
 
@@ -43,11 +43,7 @@ Wrap your app (or a subtree) to make the current user available via `useSessionU
 import { SessionUserProvider } from "@barrelsgd/auth";
 
 export default function Layout({ children, user }) {
-  return (
-    <SessionUserProvider user={user}>
-      {children}
-    </SessionUserProvider>
-  );
+  return <SessionUserProvider user={user}>{children}</SessionUserProvider>;
 }
 ```
 
@@ -104,9 +100,7 @@ import {
   writeSessionCookie,
   clearSessionCookie,
   clearSessionCookieOnResponse,
-
   writeSessionCookieOnResponse,
-
   // Session helpers
   createSession,
   exchangeSessionForAccessToken,
@@ -117,21 +111,17 @@ import {
   loginWithPassword,
   requestPasswordRecovery,
   resetPassword,
-
   // Single sign-on into an app (ADR-0017)
   startAppSignIn,
   completeAppSignIn,
-
   // Account status routes for public sites
   accountStatusResponse,
   signOutResponse,
   noticeCookieName,
-
   // Redirect helpers
   buildSharedSignInUrl,
   getSafeLocalReturnTo,
   getRequestOrigin,
-
   // Typed fetch
   authApiFetch,
   authApiFetchResponse,
@@ -173,7 +163,11 @@ const sessionToken = await readSessionCookie(authConfig);
 Write the session cookie on the response (e.g. after sign-in).
 
 ```ts
-await writeSessionCookie(authConfig, session.session_token, session.session_expires_at);
+await writeSessionCookie(
+  authConfig,
+  session.session_token,
+  session.session_expires_at
+);
 ```
 
 #### `clearSessionCookie(config)`
@@ -203,14 +197,21 @@ clearSessionCookieOnResponse(authConfig, response);
 Exchange a session token for a short-lived access token and the current user. This is the primary way to authenticate a server request.
 
 ```ts
-import { readSessionCookie, exchangeSessionForAccessToken } from "@barrelsgd/auth/server";
+import {
+  readSessionCookie,
+  exchangeSessionForAccessToken,
+} from "@barrelsgd/auth/server";
 import { redirect } from "next/navigation";
 
 export default async function ProtectedPage() {
   const sessionToken = await readSessionCookie(authConfig);
-  if (!sessionToken) redirect(buildSharedSignInUrl(authConfig, { origin: "..." }));
+  if (!sessionToken)
+    redirect(buildSharedSignInUrl(authConfig, { origin: "..." }));
 
-  const { user, access_token } = await exchangeSessionForAccessToken(authConfig, sessionToken);
+  const { user, access_token } = await exchangeSessionForAccessToken(
+    authConfig,
+    sessionToken
+  );
   // user: SessionUserPublic
   // access_token: string — use this in Authorization headers for FastAPI calls
 }
@@ -228,7 +229,11 @@ const session = await createSession(authConfig, {
   password: "...",
   appName: "web-auth",
 });
-await writeSessionCookie(authConfig, session.session_token, session.session_expires_at);
+await writeSessionCookie(
+  authConfig,
+  session.session_token,
+  session.session_expires_at
+);
 ```
 
 #### `refreshSession(config, sessionToken)`

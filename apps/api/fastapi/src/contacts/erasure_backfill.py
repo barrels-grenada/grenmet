@@ -29,23 +29,34 @@ Run once by enqueueing the worker job ``backfill_erased_contact_copies``. Each b
 commits on its own, so a crash leaves whole batches done and the rest for the next run.
 
 The worker gives a job 300 seconds and no retry. The mail pass cost grows with the
-number of log pages, so a large mail log can time out part way through. That is safe:
-committed pages stay done and the job is idempotent. Re-enqueue it until a run logs
-``contacts_remaining`` 0. On a first run, a "matched no mail" warning points at the pepper; on a rerun it is expected.
+number of log pages, so a large mail log cannot be walked in one run. The mail pass
+therefore stops on its own at a deadline (``MAIL_DEADLINE_SECONDS``, below the job
+limit) after committing a page. The last page key done is ``BackfillResult.mail_cursor``
+(organisation, mail row id): no personal data, but still never returned by the job. The
+worker job keeps it in Redis (seven days) and the next run resumes after it.
+Re-enqueue until a run logs ``mail_complete`` true: ``contacts_remaining`` covers the
+copy pass only, never the mail pass. A rerun with no cursor is safe too (idempotent),
+it just walks the pages again. On a first run, a "matched no mail" warning points at
+the pepper; on a rerun it is expected.
 
 Read ``mail_rows`` for what was purged. ``mail_addresses`` counts matched (organisation,
-address) pairs even when a matched pair had nothing left to clear.
+address) matches per page (an address on two pages counts twice), even when a match had
+nothing left to clear.
 
 No audit entry is written, unlike ``erase_contact``. This is a repair, not an erasure
 request, and the log lines above are its record.
 """
 
 import logging
+import time
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy import (
     ColumnElement,
+    Uuid,
+    cast,
     exists,
     false,
     func,
@@ -53,7 +64,7 @@ from sqlalchemy import (
     or_,
     select,
     tuple_,
-    union,
+    union_all,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -70,6 +81,9 @@ logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 100
 MAIL_BATCH_SIZE = 500
+#: The mail pass stops after the page that crosses this many seconds, well under the
+#: worker's 300 s job limit, so the run returns its cursor instead of being cancelled.
+MAIL_DEADLINE_SECONDS = 240.0
 
 
 class ErasureBackfillError(RuntimeError):
@@ -93,9 +107,17 @@ class BackfillResult:
     #: Erased contacts still holding a copy when the run ended (a locked contact is
     #: skipped and counted here; a rerun clears it).
     contacts_remaining: int = 0
+    #: Key of the last mail page committed, ``(organisation, row id)``; pass it back as
+    #: ``mail_cursor`` to resume. None until a page is done. It holds no address;
+    #: ``as_dict`` still leaves it out.
+    mail_cursor: tuple[str, str] | None = None
+    #: True when the mail pass reached the end of the log; False when the deadline
+    #: stopped it first (re-enqueue with ``mail_cursor``).
+    mail_complete: bool = False
 
-    def as_dict(self) -> dict[str, int]:
-        """Flat counts for the log: every registered copy check, zero when untouched."""
+    def as_dict(self) -> dict[str, Any]:
+        """Flat counts for logs and the job result: every registered copy check, zero
+        when untouched. Never the mail cursor."""
         copies = {
             check.name: self.copy_rows.get(check.name, 0)
             for check in references.copy_checks()
@@ -106,6 +128,7 @@ class BackfillResult:
             "mail_addresses": self.mail_addresses,
             "mail_rows": self.mail_rows,
             "contacts_remaining": self.contacts_remaining,
+            "mail_complete": self.mail_complete,
         }
 
 
@@ -162,8 +185,9 @@ async def _clear_contact_batch(
 
 
 def _mail_pairs(after: tuple[str, str] | None, batch_size: int) -> Any:
-    """Distinct (organisation, address) pairs of logged and queued mail, keyset-paged,
-    for organisations that hold an erased contact with a tombstone."""
+    """Logged and queued mail rows as (organisation, row id, address), keyset-paged by
+    (organisation, row id) so the resume point holds no personal data, for organisations
+    that hold an erased contact with a tombstone."""
     erased_orgs = (
         select(Contact.organisation_id)
         .where(Contact.erased_at.is_not(None), Contact.email_hash.is_not(None))
@@ -171,23 +195,25 @@ def _mail_pairs(after: tuple[str, str] | None, batch_size: int) -> Any:
     )
     logged = select(
         OutboundEmail.organisation_id.label("org"),
+        OutboundEmail.id.label("row_id"),
         OutboundEmail.to_email.label("address"),
     ).where(OutboundEmail.organisation_id.is_not(None))
     queued = select(
         Outbox.organisation_id.label("org"),
+        Outbox.id.label("row_id"),
         Outbox.payload["to_email"].astext.label("address"),
     ).where(Outbox.topic == EMAIL_SEND, Outbox.organisation_id.is_not(None))
-    pairs = union(logged, queued).subquery("pairs")
-    query = select(pairs.c.org, pairs.c.address).where(
+    pairs = union_all(logged, queued).subquery("pairs")
+    query = select(pairs.c.org, pairs.c.row_id, pairs.c.address).where(
         pairs.c.org.in_(erased_orgs), pairs.c.address.is_not(None)
     )
     if after is not None:
-        after_org, after_address = after
+        after_org, after_id = after
         query = query.where(
-            tuple_(pairs.c.org, pairs.c.address)
-            > tuple_(literal(after_org), literal(after_address))
+            tuple_(pairs.c.org, pairs.c.row_id)
+            > tuple_(literal(after_org), cast(literal(after_id), Uuid))
         )
-    return query.order_by(pairs.c.org, pairs.c.address).limit(batch_size)
+    return query.order_by(pairs.c.org, pairs.c.row_id).limit(batch_size)
 
 
 async def _purge_mail_batch(
@@ -202,7 +228,7 @@ async def _purge_mail_batch(
     if not rows:
         return None
     wanted: dict[tuple[str, str], str] = {}
-    for org, address in rows:
+    for org, _row_id, address in rows:
         if address and address.strip():
             wanted.setdefault((org, hash_email(address)), address)
     if wanted:
@@ -224,7 +250,7 @@ async def _purge_mail_batch(
             )
     await session.commit()
     last = rows[-1]
-    return (last.org, last.address)
+    return (last.org, str(last.row_id))
 
 
 async def backfill_erased_copies(
@@ -232,6 +258,9 @@ async def backfill_erased_copies(
     *,
     batch_size: int = BATCH_SIZE,
     mail_batch_size: int = MAIL_BATCH_SIZE,
+    mail_cursor: Sequence[str] | None = None,
+    mail_deadline_seconds: float = MAIL_DEADLINE_SECONDS,
+    clock: Callable[[], float] = time.monotonic,
 ) -> BackfillResult:
     """Apply erasure's clearing rules to every erased contact still holding a copy, then
     purge the mail of erased addresses. Commits per batch; a rerun changes nothing it
@@ -242,6 +271,9 @@ async def backfill_erased_copies(
         raise ErasureBackfillError(
             "no copy check is registered: import src.database before running the backfill"
         )
+    if mail_cursor is not None and len(mail_cursor) != 2:
+        raise ValueError("mail_cursor is [organisation_id, mail_row_id]")
+    started = clock()
     result = BackfillResult()
     while await _clear_contact_batch(session, batch_size=batch_size, result=result):
         pass
@@ -253,20 +285,36 @@ async def backfill_erased_copies(
         )
         or 0
     )
-    after: tuple[str, str] | None = None
+    after: tuple[str, str] | None = (
+        (mail_cursor[0], mail_cursor[1]) if mail_cursor else None
+    )
+    result.mail_cursor = after
     while True:
         last = await _purge_mail_batch(
             session, after=after, batch_size=mail_batch_size, result=result
         )
         if last is None:
+            result.mail_complete = True
             break
         after = last
+        result.mail_cursor = last
+        if clock() - started >= mail_deadline_seconds:
+            break
+    if not result.mail_complete:
+        logger.warning(
+            "Erased-contact backfill mail pass stopped at its deadline: re-enqueue the job to resume",
+            extra=result.as_dict(),
+        )
     if result.contacts_remaining:
         logger.warning(
             "Erased-contact backfill left contacts with copies (locked; rerun)",
             extra=result.as_dict(),
         )
-    if result.mail_addresses == 0 and await _has_mail_tombstones(session):
+    if (
+        result.mail_complete
+        and result.mail_addresses == 0
+        and await _has_mail_tombstones(session)
+    ):
         # Zeros look like success. A rotated pepper, or a mail log that no longer holds
         # the addresses, matches nothing, so say so: this is the failure to look for.
         logger.warning(

@@ -1,9 +1,11 @@
 "use client";
 
+import type {
+  AbsenceReason,
+  AbsenteeReportCreate,
+  AbsenteeReportPublic,
+} from "@barrelsgd/api-client";
 import {
-  type AbsenceReason,
-  type AbsenteeReportCreate,
-  type AbsenteeReportPublic,
   hrGetAbsenteeReportsQueryKey,
   useHrCreateAbsenteeReport,
   useHrGetAbsenteeReports,
@@ -51,10 +53,8 @@ import {
   useSigning,
 } from "@/components/hr/signatures/signature-api";
 import { SigningPanel } from "@/components/hr/signatures/signing-panel";
-import {
-  SubmissionDate,
-  type SubmissionMetadata,
-} from "@/components/hr/submission-date";
+import type { SubmissionMetadata } from "@/components/hr/submission-date";
+import { SubmissionDate } from "@/components/hr/submission-date";
 import {
   useEditorPrefill,
   useProfileReference,
@@ -387,7 +387,8 @@ export function AbsenteeEditor() {
                   inert={pendingAction !== null}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    form.handleSubmit();
+                    // No form-level onSubmit: the buttons run the saves, so there is nothing to await.
+                    void form.handleSubmit();
                   }}
                 >
                   <FieldGroup>

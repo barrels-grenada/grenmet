@@ -9,7 +9,8 @@
 import { getPayload } from "payload";
 import { slugPart } from "../src/fields/slug";
 import config from "../src/payload.config";
-import { DISCOVER_SEEDS, type DiscoverSeed } from "./seeds/discover";
+import type { DiscoverSeed } from "./seeds/discover";
+import { DISCOVER_SEEDS } from "./seeds/discover";
 import { QUESTION_SEEDS } from "./seeds/questions";
 
 export function lexical(paragraphs: string[]) {

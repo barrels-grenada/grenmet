@@ -3,7 +3,8 @@
 // auth.barrels.gd, never here.
 
 import { redeemCode } from "@barrelsgd/pwa-kit/lib/sign-in-client";
-import { failed, type Outcome } from "@/organiser/errors";
+import type { Outcome } from "@/organiser/errors";
+import { failed } from "@/organiser/errors";
 import { ORGANISER_PATH } from "@/organiser/routing";
 import type { OrganiserSession } from "@/organiser/session";
 import { parseLogin } from "@/organiser/session";

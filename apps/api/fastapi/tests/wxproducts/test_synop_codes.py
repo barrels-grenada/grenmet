@@ -3,9 +3,10 @@
 import re
 from pathlib import Path
 
-import pytest
-
-from src.wxproducts import forecast_pdf, presentation, synop_codes, validation
+from src import product_presentation as presentation
+from src import synop_codes
+from src.wxproducts import forecast_pdf, validation
+from tests.dependency_policy import missing_dependency
 
 PACKAGE = Path(__file__).resolve().parents[5] / "packages/gms/src"
 PRODUCTS = PACKAGE / "products.ts"
@@ -26,7 +27,7 @@ def _ts_block(source: str, name: str) -> str:
 
 def test_tables_match_the_web_definitions():
     if not PRODUCTS.exists():
-        pytest.skip("monorepo packages not mounted (API-only container)")
+        missing_dependency("monorepo packages not mounted (API-only container, #4341)")
     source = PRODUCTS.read_text()
     oktas = re.findall(
         r'"?([A-Za-z ]+)"?: \[(\d+), (\d+)\]', _ts_block(source, "CONDITION_OKTAS")
@@ -42,7 +43,7 @@ def test_tables_match_the_web_definitions():
 
 def test_weather_phenomena_match_the_shared_table():
     if not WEATHER_TYPES.exists():
-        pytest.skip("monorepo packages not mounted (API-only container)")
+        missing_dependency("monorepo packages not mounted (API-only container, #4341)")
     source = WEATHER_TYPES.read_text()
     groups = {
         "CONVECTIVE": ("isolated", "scattered", "numerous"),

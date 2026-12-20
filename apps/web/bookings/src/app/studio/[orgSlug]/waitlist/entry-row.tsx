@@ -1,9 +1,7 @@
 import type { BookingWaitlistEntry } from "@barrelsgd/api-client";
 import { formatDateTime } from "@barrelsgd/bookings-web/lib/booking-format";
-import {
-  WAITLIST_WINDOW_LABELS,
-  type WaitlistWindow,
-} from "@barrelsgd/bookings-web/lib/waitlist";
+import type { WaitlistWindow } from "@barrelsgd/bookings-web/lib/waitlist";
+import { WAITLIST_WINDOW_LABELS } from "@barrelsgd/bookings-web/lib/waitlist";
 import { RemoveWaitlistEntry } from "./remove-entry";
 
 const STATUS_LABELS: Record<string, string> = {

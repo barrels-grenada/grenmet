@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { type ActionResult, SIGN_IN_REQUIRED } from "@/data/action-result";
+import type { ActionResult } from "@/data/action-result";
+import { SIGN_IN_REQUIRED } from "@/data/action-result";
 import { goToSignIn } from "@/lib/navigation";
 import { useMemberAction } from "./use-member-action";
 

@@ -2,13 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { loadRosterDepartments } from "@/lib/hr-roster";
+import type { TerminalWrite } from "@/lib/hr-terminal";
 import {
   addTerminalUser,
   loadTerminalMembers,
   loadTerminalUsers,
   removeTerminalUser,
   reprocessTerminalPunches,
-  type TerminalWrite,
 } from "@/lib/hr-terminal";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { requireSession } from "@/lib/session";

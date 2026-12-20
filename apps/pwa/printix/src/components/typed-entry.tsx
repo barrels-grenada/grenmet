@@ -1,5 +1,6 @@
 import { Sheet } from "@barrelsgd/pwa-kit/components/sheet";
-import { type FormEvent, type RefObject, useId, useRef, useState } from "react";
+import type { FormEvent, RefObject } from "react";
+import { useId, useRef, useState } from "react";
 
 /** The API refuses longer values; a printed number is a few characters. */
 export const TYPED_MAX_LENGTH = 32;

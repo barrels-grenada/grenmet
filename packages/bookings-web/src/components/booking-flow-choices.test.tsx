@@ -10,7 +10,8 @@ import {
   saveBookingDetails,
 } from "../lib/booking-details-store";
 import type { BookingFlowActions } from "../lib/booking-types";
-import { BookingFlow, type BookingFlowProps } from "./booking-flow";
+import type { BookingFlowProps } from "./booking-flow";
+import { BookingFlow } from "./booking-flow";
 
 const CLASSIC_LASHES = /Classic lashes/u;
 const HIDDEN_FROM_RADIO = /Read more|Full policy|Late arrivals/u;

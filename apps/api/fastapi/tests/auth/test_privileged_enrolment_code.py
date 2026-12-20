@@ -19,6 +19,7 @@ from src.auth.config import auth_settings
 from src.auth.modern_models import AuthChallenge
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
+from tests.audit_triggers import audit_trigger_lifted_session
 from tests.email_change_proof import code_for
 from tests.factories import make_user
 
@@ -255,15 +256,17 @@ async def test_five_wrong_guesses_lock_the_enrolment_then_setup_restarts(
 async def _age_audit(db, user, action: str, *, minutes: int) -> None:
     from datetime import timedelta
 
-    for entry in (
-        await db.scalars(
-            select(AuditEntry).where(
-                AuditEntry.record_id == str(user.id), AuditEntry.action == action
+    # Ageing a row is a test-only rewrite of an append-only table (#2920).
+    async with audit_trigger_lifted_session(db):
+        for entry in (
+            await db.scalars(
+                select(AuditEntry).where(
+                    AuditEntry.record_id == str(user.id), AuditEntry.action == action
+                )
             )
-        )
-    ).all():
-        entry.created_at = utc_now() - timedelta(minutes=minutes)
-    await db.commit()
+        ).all():
+            entry.created_at = utc_now() - timedelta(minutes=minutes)
+        await db.flush()
 
 
 async def test_a_failed_send_does_not_use_up_a_try(async_client, db_async, monkeypatch):
@@ -387,7 +390,7 @@ async def test_parallel_setups_share_the_window_cap(
     sent: list[str] = []
 
     async def slow_send(**kwargs: str) -> None:
-        await asyncio.sleep(0.05)
+        await asyncio.sleep(0.05)  # sleep-ok: stub slow send
         sent.append(kwargs["code"])
 
     monkeypatch.setattr(totp_enrolment, "_send_enrolment_code", slow_send)
@@ -477,15 +480,16 @@ async def test_old_codes_outside_the_window_do_not_count(async_client, db_async)
     headers = await bearer(async_client, user)
     for _ in range(totp_enrolment.ENROLMENT_CODES_PER_WINDOW):
         await async_client.post(SETUP, headers=headers)
-    for entry in (
-        await db_async.scalars(
-            select(AuditEntry).where(
-                AuditEntry.action == totp_enrolment.ENROLMENT_CODE_SENT
+    async with audit_trigger_lifted_session(db_async):
+        for entry in (
+            await db_async.scalars(
+                select(AuditEntry).where(
+                    AuditEntry.action == totp_enrolment.ENROLMENT_CODE_SENT
+                )
             )
-        )
-    ).all():
-        entry.created_at = utc_now() - timedelta(hours=1)
-    await db_async.commit()
+        ).all():
+            entry.created_at = utc_now() - timedelta(hours=1)
+        await db_async.flush()
     assert (await async_client.post(SETUP, headers=headers)).status_code == 200
 
 

@@ -5,7 +5,8 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { useActionState } from "react";
 import { saveProfileAction } from "@/app/studio/[orgSlug]/settings/actions";
-import { IDLE, type ProfileState } from "@/lib/studio-action-state";
+import type { ProfileState } from "@/lib/studio-action-state";
+import { IDLE } from "@/lib/studio-action-state";
 import { useHydrated } from "@/lib/use-hydrated";
 import { keepTyped, SettingsResult } from "./settings-ui";
 

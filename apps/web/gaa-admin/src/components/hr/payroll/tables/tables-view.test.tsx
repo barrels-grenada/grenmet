@@ -14,7 +14,8 @@ import {
   vi,
 } from "vitest";
 import type { PayrollAccess } from "../payroll-access";
-import { type TablesData, TablesView } from "./tables-view";
+import type { TablesData } from "./tables-view";
+import { TablesView } from "./tables-view";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));

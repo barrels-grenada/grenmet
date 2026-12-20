@@ -56,7 +56,7 @@ export function authRevokeActivationMutationOptions<TContext = unknown>(
 
 /**
  * `DELETE /api/v1/auth/onboarding/{user_id}/activation`
- * @description Superuser invalidates outstanding activation links for an account.
+ * @description Holder of `user.activation.revoke` (a superuser holds it) invalidates outstanding activation links for an account.
  * @summary Revoke an activation link
  */
 export function useAuthRevokeActivation<TContext>(

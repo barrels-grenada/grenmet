@@ -8,11 +8,11 @@ import {
 import { WebhookManager } from "@/components/desk/webhook-manager";
 import { getIntegrations } from "@/lib/desk/api";
 import { requireDeskGate } from "@/lib/desk/gate";
+import type { IntegrationRecord } from "@/lib/desk/integrations";
 import {
   fieldValue,
   groupRecords,
   INTEGRATION_GROUPS,
-  type IntegrationRecord,
   webhookRows,
 } from "@/lib/desk/integrations";
 import { reportError } from "@/lib/report-error";

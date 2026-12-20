@@ -1,8 +1,10 @@
 "use client";
 
+import type {
+  ClockPunchesPublic,
+  ClockPunchPendingPublic,
+} from "@barrelsgd/api-client";
 import {
-  type ClockPunchesPublic,
-  type ClockPunchPendingPublic,
   clockPunchKind,
   hrGetAttendanceReviewQueryKey,
   hrGetAttendanceWeekQueryKey,
@@ -34,7 +36,8 @@ import { Spinner } from "@barrelsgd/ui/components/ui/spinner";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../api-error";
@@ -251,7 +254,8 @@ export function PunchApprovals() {
   }
 
   function approvePunch(punch: ClockPunchPendingPublic) {
-    decide(
+    // decide() reports and toasts its own errors.
+    void decide(
       punch,
       "approve",
       () => approve.mutateAsync({ path: { punch_id: punch.id }, body: {} }),

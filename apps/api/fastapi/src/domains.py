@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Any
 from src.almanac.register import DOMAIN as ALMANAC
 from src.analytics.register import DOMAIN as ANALYTICS
 from src.app_waitlists.register import DOMAIN as APP_WAITLISTS
+from src.approvals.register import DOMAIN as APPROVALS
 from src.audit.register import DOMAIN as AUDIT
 from src.auth.register import DOMAIN as AUTH
 from src.aviation_reports.register import DOMAIN as AVIATION_REPORTS
@@ -36,6 +37,7 @@ from src.billing.register import DOMAIN as BILLING
 from src.bookings.register import DOMAIN as BOOKINGS
 from src.cap.register import DOMAIN as CAP
 from src.cases.register import DOMAIN as CASES
+from src.climate_bulletins.register import DOMAIN as CLIMATE_BULLETINS
 from src.commerce.register import DOMAIN as COMMERCE
 from src.contact_forms.register import DOMAIN as CONTACT_FORMS
 from src.contacts.register import DOMAIN as CONTACTS
@@ -55,6 +57,7 @@ from src.feature_flags.register import DOMAIN as FEATURE_FLAGS
 from src.feedback.register import DOMAIN as FEEDBACK
 from src.flights.register import DOMAIN as FLIGHTS
 from src.forecast_verification.register import DOMAIN as FORECAST_VERIFICATION
+from src.forecasts.register import DOMAIN as FORECASTS
 from src.hr.register import DOMAIN as HR
 from src.incidents.register import DOMAIN as INCIDENTS
 from src.janitorial.register import DOMAIN as JANITORIAL
@@ -78,6 +81,7 @@ from src.stores.register import DOMAIN as STORES
 from src.subscriptions.register import DOMAIN as SUBSCRIPTIONS
 from src.ticketing.register import DOMAIN as TICKETING
 from src.transport.register import DOMAIN as TRANSPORT
+from src.tropical_systems.register import DOMAIN as TROPICAL_SYSTEMS
 from src.webhooks.register import DOMAIN as WEBHOOKS
 from src.webhooks_out.register import DOMAIN as WEBHOOKS_OUT
 from src.wxproducts.register import DOMAIN as WXPRODUCTS
@@ -98,8 +102,12 @@ DOMAINS: tuple[Domain, ...] = (
     INCIDENTS,
     AVIATIONMET,
     AVIATION_REPORTS,
+    CLIMATE_BULLETINS,
+    TROPICAL_SYSTEMS,
+    FORECASTS,
     FORECAST_VERIFICATION,
     OPSPICTURE,
+    APPROVALS,
     CASES,
     COMMERCE,
     SALESBUS,
@@ -183,6 +191,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "stores.stores",
     "notifications.notifications",
     "organisations.organisations",
+    "organisations.push_agents",
     "feature_flags.feature_flags",
     "contacts.contacts",
     "cap.cap",
@@ -203,9 +212,14 @@ MOUNT_ORDER: tuple[str, ...] = (
     "environmental.environmental",
     "almanac.almanac",
     "models_guidance.models_guidance",
+    "aviation_reports.observations",
     "wxproducts.wxproducts",
+    "forecasts.forecasts",
+    "wxproducts.wxproducts_drafts",
     "aviation_reports.validation",
     "wxproducts.wxproducts_tail",
+    "tropical_systems.tropical_systems",
+    "wxproducts.wxproducts_end",
     "eregister.eregister",
     "wxwatch.wxwatch",
     "wxwatch.public",
@@ -252,6 +266,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "forecast_verification.org",
     "aviationmet.briefing_org",
     "opspicture.org",
+    "approvals.org",
 )
 
 

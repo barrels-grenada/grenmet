@@ -28,7 +28,8 @@ import {
   SECONDARY_ACTION,
 } from "@/components/studio/studio-ui";
 import { keepValuesOnSubmit } from "@/lib/keep-values";
-import { type ActionState, IDLE } from "@/lib/studio-action-state";
+import type { ActionState } from "@/lib/studio-action-state";
+import { IDLE } from "@/lib/studio-action-state";
 import { useHydrated } from "@/lib/use-hydrated";
 
 export const NOTES_MAX = 2000;

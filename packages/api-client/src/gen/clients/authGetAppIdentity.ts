@@ -22,7 +22,7 @@ type AuthGetAppIdentityResponses = {
 
 /**
  * `GET /api/v1/auth/apps/{app}/me`
- * @description Read live identity and CMS editorial permissions using this app's bearer token.
+ * @description Read live identity and CMS editorial permissions using this app's bearer token. A self-service app always reads is_superuser as false (ADR-0072).
  * @summary Read app-scoped identity
  */
 export function authGetAppIdentity<ThrowOnError extends boolean = true>(

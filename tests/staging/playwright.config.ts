@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { accountPool } from "../kit/accounts";
 import {
   isStagingDomain,
   SIGNED_IN_ARTIFACTS,
@@ -8,9 +9,19 @@ import {
 } from "./journey-policy";
 import { parseNetworkProfile } from "./network-profile";
 import type { StagingOptions } from "./staging";
+import { LOCAL_DOMAIN } from "./staging";
+
+/**
+ * STAGING_TARGET=local runs these journeys against the locally built journeys
+ * stack (e2e-api.sh and the app builds of e2e.yml): no basic auth, no
+ * Cloudflare Access token, no authenticator, the seeded superuser, loopback
+ * hosts, and the specs tagged @staging-only left out. Unset, nothing changes.
+ */
+const localTarget = process.env.STAGING_TARGET === "local";
 
 /** The staging basic-auth gate, from STAGING_BASIC_AUTH ("user:password"). */
 function basicAuth(): { username: string; password: string } | undefined {
+  if (localTarget) return undefined;
   const value = process.env.STAGING_BASIC_AUTH;
   const index = value?.indexOf(":") ?? -1;
   if (!value || index < 0) return undefined;
@@ -19,12 +30,23 @@ function basicAuth(): { username: string; password: string } | undefined {
 
 /** The Cloudflare Access service token for the Events site; unset sends nothing. */
 function cloudflareAccess(): StagingOptions["cloudflareAccess"] {
+  if (localTarget) return undefined;
   const clientId = process.env.CF_ACCESS_CLIENT_ID;
   const clientSecret = process.env.CF_ACCESS_CLIENT_SECRET;
   return clientId && clientSecret ? { clientId, clientSecret } : undefined;
 }
 
+/** The seeded journeys superuser; never a staging secret, whatever the shell holds. */
+function localAccount(): StagingOptions["account"] {
+  return accountPool({
+    FIRST_SUPERUSER: process.env.FIRST_SUPERUSER,
+    FIRST_SUPERUSER_PASSWORD: process.env.FIRST_SUPERUSER_PASSWORD,
+    E2E_API_URL: process.env.E2E_API_URL,
+  })[0];
+}
+
 function account(): StagingOptions["account"] {
+  if (localTarget) return localAccount();
   const email = process.env.STAGING_E2E_EMAIL;
   const password = process.env.STAGING_E2E_PASSWORD;
   // Set when the test account has two-step verification on (#2899).
@@ -34,6 +56,7 @@ function account(): StagingOptions["account"] {
 
 /** The admin console test account (#2902); unset until the owner adds the secrets. */
 function adminAccount(): StagingOptions["adminAccount"] {
+  if (localTarget) return undefined;
   const email = process.env.STAGING_ADMIN_EMAIL;
   const password = process.env.STAGING_ADMIN_PASSWORD;
   const totpSecret = process.env.STAGING_ADMIN_TOTP_SECRET || undefined;
@@ -41,6 +64,7 @@ function adminAccount(): StagingOptions["adminAccount"] {
 }
 
 function printixRehearsal(): StagingOptions["printixRehearsal"] {
+  if (localTarget) return undefined;
   const totpFile = process.env.PRINTIX_TOTP_FILE;
   if (process.env.PRINTIX_REHEARSAL !== "1" || !totpFile) {
     return undefined;
@@ -62,16 +86,34 @@ const PRODUCTION_OR_QUARANTINE = new RegExp(
 );
 
 // The grepInvert per mode: CI also skips the dated quarantine tags.
-const SKIP_IN_CI = productionOnly ? QUARANTINE : PRODUCTION_OR_QUARANTINE;
-const SKIP_LOCALLY = productionOnly ? undefined : PRODUCTION_SITE;
+// The local target (STAGING_TARGET=local) also leaves out what needs the real
+// edge or an app the journeys stack does not build (@staging-only; the spec
+// carries the reason), and always skips the quarantine, in CI or not.
+const STAGING_ONLY = /@staging-only/u;
+const SKIP_LOCAL_TARGET = new RegExp(
+  [STAGING_ONLY.source, PRODUCTION_OR_QUARANTINE.source].join("|"),
+  "u"
+);
+function skipInCi(): RegExp {
+  if (localTarget) return SKIP_LOCAL_TARGET;
+  return productionOnly ? QUARANTINE : PRODUCTION_OR_QUARANTINE;
+}
+function skipLocally(): RegExp | undefined {
+  if (localTarget) return SKIP_LOCAL_TARGET;
+  return productionOnly ? undefined : PRODUCTION_SITE;
+}
+const SKIP_IN_CI = skipInCi();
+const SKIP_LOCALLY = skipLocally();
 
 // NETWORK_PROFILE=slow swaps the projects for one slow phone project (#2905);
 // unset, the run selects exactly the tests it always did.
 const networkProfile = parseNetworkProfile(process.env.NETWORK_PROFILE);
 
-const stagingDomain = process.env.STAGING_DOMAIN ?? "staging.barrels.gd";
+const stagingDomain = localTarget
+  ? LOCAL_DOMAIN
+  : (process.env.STAGING_DOMAIN ?? "staging.barrels.gd");
 // Refuse before any journey runs: these tests sign in with real test accounts.
-if (!isStagingDomain(stagingDomain)) {
+if (!(localTarget || isStagingDomain(stagingDomain))) {
   throw new Error(
     `STAGING_DOMAIN must be staging.barrels.gd or a subdomain of it, not "${stagingDomain}"`
   );
@@ -93,19 +135,81 @@ const signedInSpecs = signedInSpecMatchers(
     }))
 );
 
+const PUBLIC_AND_SITES_SPEC = /(?:public|sites)\.spec\.ts/u;
+const PUBLIC_SPEC = /public\.spec\.ts/u;
+
+/** One desktop project for the local target; the staging projects otherwise. */
+function projects(): NonNullable<
+  Parameters<typeof defineConfig>[0]["projects"]
+> {
+  if (localTarget) {
+    return [
+      {
+        // Signed-in specs record no artifacts, so every spec runs without
+        // traces, screenshots or video.
+        name: "local",
+        use: { ...devices["Desktop Chrome"], ...SIGNED_IN_ARTIFACTS },
+      },
+    ];
+  }
+  return networkProfile === "slow"
+    ? [
+        {
+          // Pixel 7 is 412 px wide; the baseline on #2872 is 390 px.
+          name: "phone-slow",
+          use: {
+            ...devices["Pixel 7"],
+            viewport: { width: 390, height: 844 },
+            networkProfile,
+          },
+          // Public pages only: signed-in screens are not measured (#2905).
+          testMatch: PUBLIC_AND_SITES_SPEC,
+          // Two page loads at 400 kbit/s outlast the default 60 s.
+          timeout: 120_000,
+        },
+      ]
+    : [
+        {
+          name: "desktop",
+          use: { ...devices["Desktop Chrome"] },
+          testIgnore: signedInSpecs,
+        },
+        {
+          name: "phone",
+          use: { ...devices["Pixel 7"] },
+          // Layout on a phone matters for the public site only.
+          testMatch: PUBLIC_SPEC,
+        },
+        {
+          // Every spec that signs in: no traces, screenshots or video (they
+          // would capture passwords, codes and page content on failure).
+          name: "signed-in",
+          use: { ...devices["Desktop Chrome"], ...SIGNED_IN_ARTIFACTS },
+          testMatch: signedInSpecs,
+        },
+      ];
+}
+
 /**
  * Journeys against the deployed staging stack (owner decision, 11 Nov 2026):
  * run after each staging deploy by .github/workflows/staging-smoke.yml, or by
  * hand with `pnpm e2e:staging` (needs STAGING_BASIC_AUTH). Read-only: no
  * journey issues, sends or deletes anything.
  */
+const REQUIRE_FLAGS = {
+  requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
+  requireAdminAccount: process.env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1",
+};
+
 export default defineConfig<StagingOptions>({
   testDir: ".",
   // With STAGING_SHA set (the Staging Smoke workflow), stop untested when staging
   // serves another commit, and fail as "staging changed" if a deploy lands
   // mid-run (#3063, ADR-0081).
-  globalSetup: "./global-setup.mjs",
-  globalTeardown: "./global-teardown.mjs",
+  // Locally the setup checks the journeys-stack marker instead and nothing
+  // changes mid-run, so there is no teardown.
+  globalSetup: localTarget ? "./global-setup-local.ts" : "./global-setup.mjs",
+  globalTeardown: localTarget ? undefined : "./global-teardown.mjs",
   timeout: 60_000,
   expect: { timeout: 15_000 },
   // Flake policy (ADR-0081 step 7, docs/testing.md "Flaky tests"): CI retries
@@ -124,14 +228,21 @@ export default defineConfig<StagingOptions>({
   // The commit under test; read by global-setup.mjs and global-teardown.mjs.
   metadata: { stagingSha: process.env.STAGING_SHA },
   reporter: process.env.CI
-    ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
-    : "list",
+    ? [
+        ["list"],
+        ["html", { open: "never", outputFolder: "playwright-report" }],
+        // Names the journeys skipped for a missing secret; fails the run when
+        // that secret is required (#4343).
+        ["./skip-report.ts", REQUIRE_FLAGS],
+      ]
+    : [["list"], ["./skip-report.ts", REQUIRE_FLAGS]],
   // A committed .only must fail the CI run, not skip the other tests.
   forbidOnly: Boolean(process.env.CI),
   use: {
     account: account(),
     adminAccount: adminAccount(),
     requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
+    requireAdminAccount: process.env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1",
     stagingDomain,
     basicAuth: basicAuth(),
     cloudflareAccess: cloudflareAccess(),
@@ -151,11 +262,11 @@ export default defineConfig<StagingOptions>({
               ? "barrels_consent_staging"
               : "barrels_consent",
           value: `1.declined.${Date.now()}`,
-          domain: `.${stagingDomain}`,
+          domain: localTarget ? stagingDomain : `.${stagingDomain}`,
           path: "/",
           expires: -1,
           httpOnly: false,
-          secure: true,
+          secure: !localTarget,
           sameSite: "Lax",
         },
       ],
@@ -165,41 +276,5 @@ export default defineConfig<StagingOptions>({
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
-  projects:
-    networkProfile === "slow"
-      ? [
-          {
-            // Pixel 7 is 412 px wide; the baseline on #2872 is 390 px.
-            name: "phone-slow",
-            use: {
-              ...devices["Pixel 7"],
-              viewport: { width: 390, height: 844 },
-              networkProfile,
-            },
-            // Public pages only: signed-in screens are not measured (#2905).
-            testMatch: /(?:public|sites)\.spec\.ts/u,
-            // Two page loads at 400 kbit/s outlast the default 60 s.
-            timeout: 120_000,
-          },
-        ]
-      : [
-          {
-            name: "desktop",
-            use: { ...devices["Desktop Chrome"] },
-            testIgnore: signedInSpecs,
-          },
-          {
-            name: "phone",
-            use: { ...devices["Pixel 7"] },
-            // Layout on a phone matters for the public site only.
-            testMatch: /public\.spec\.ts/u,
-          },
-          {
-            // Every spec that signs in: no traces, screenshots or video (they
-            // would capture passwords, codes and page content on failure).
-            name: "signed-in",
-            use: { ...devices["Desktop Chrome"], ...SIGNED_IN_ARTIFACTS },
-            testMatch: signedInSpecs,
-          },
-        ],
+  projects: projects(),
 });

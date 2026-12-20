@@ -1,7 +1,8 @@
 "use client";
 
 import type { BookingBusinessContact } from "@barrelsgd/api-client";
-import { type ContactLink, contactLinks } from "../lib/business-contact";
+import type { ContactLink } from "../lib/business-contact";
+import { contactLinks } from "../lib/business-contact";
 
 const NEW_TAB_HINT = "(opens in a new tab)";
 

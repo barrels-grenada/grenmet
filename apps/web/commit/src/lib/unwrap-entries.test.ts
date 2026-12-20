@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { postComponents } from "@/components/entries";
 import { allPosts } from "../../.content-collections/generated";
-import { type MdastNode, remarkUnwrapEntries } from "./unwrap-entries";
+import type { MdastNode } from "./unwrap-entries";
+import { remarkUnwrapEntries } from "./unwrap-entries";
 
 const LI_IN_P = /<p>(?:(?!<\/p>)[\s\S])*<li/u;
 const UL_WITH_OTHER = /<ul[^>]*>(?!<li)/u;

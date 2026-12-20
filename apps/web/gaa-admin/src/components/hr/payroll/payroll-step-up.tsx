@@ -6,10 +6,10 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { startPasskeyStepUpAction } from "@/app/passkey-step-up-actions";
+import type { PasskeyStepUpAction } from "@/lib/passkey-step-up-shared";
 import {
   PASSKEY_MESSAGES,
   PASSKEY_PENDING_KEY,
-  type PasskeyStepUpAction,
 } from "@/lib/passkey-step-up-shared";
 import { reportError } from "@/lib/report-error";
 

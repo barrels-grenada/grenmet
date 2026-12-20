@@ -36,7 +36,12 @@ export default async function LogEntryPage({
 
   if (result.kind !== "ok") {
     return (
-      <Shell email={session.email} title="Ops log entry">
+      <Shell
+        email={session.email}
+        name={session.name}
+        org={org}
+        title="Ops log entry"
+      >
         <p role="alert">
           {result.kind === "no-access"
             ? "The ops log is not switched on for this organisation, or your role does not include it."
@@ -48,7 +53,12 @@ export default async function LogEntryPage({
   const { entry } = result;
 
   return (
-    <Shell email={session.email} title={`${result.organisationName}, ops log`}>
+    <Shell
+      email={session.email}
+      name={session.name}
+      org={org}
+      title={`${result.organisationName}, ops log`}
+    >
       <a
         className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
         href={`${base}/log`}

@@ -13,16 +13,19 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { useActionState, useState } from "react";
 import { saveProfileAction } from "@/app/studio/[orgSlug]/settings/actions";
+import type {
+  DepositRuleFields,
+  DepositRuleResult,
+  ExampleService,
+} from "@/lib/deposit-rule";
 import {
-  type DepositRuleFields,
-  type DepositRuleResult,
   depositPreviewMinor,
   depositRuleFields,
-  type ExampleService,
   minimumPriceFields,
 } from "@/lib/deposit-rule";
 import { moneyInput } from "@/lib/settings-view";
-import { IDLE, type ProfileState } from "@/lib/studio-action-state";
+import type { ProfileState } from "@/lib/studio-action-state";
+import { IDLE } from "@/lib/studio-action-state";
 import { useHydrated } from "@/lib/use-hydrated";
 import { DepositHoldField } from "./deposit-hold-field";
 import { keepTyped, SettingsResult } from "./settings-ui";

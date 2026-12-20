@@ -4,15 +4,18 @@ import type {
   BookingPublicProvider,
   BookingPublicService,
 } from "@barrelsgd/api-client";
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
+import { useId, useRef, useState } from "react";
 import { formatDay, localDay } from "../lib/booking-format";
+import type {
+  WaitlistActions,
+  WaitlistFailureCode,
+  WaitlistWindow,
+} from "../lib/waitlist";
 import {
   WAITLIST_CONFIRMATION,
   WAITLIST_WINDOW_LABELS,
   WAITLIST_WINDOWS,
-  type WaitlistActions,
-  type WaitlistFailureCode,
-  type WaitlistWindow,
   waitlistMessage,
 } from "../lib/waitlist";
 import { Turnstile } from "./turnstile";

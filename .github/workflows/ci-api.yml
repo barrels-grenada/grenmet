@@ -204,6 +204,8 @@ jobs:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: changethis
       POSTGRES_DB: app
+      # The Redis service below; the shared rate-limit cap test skips without it (#4305).
+      REDIS_URL: redis://localhost:6379/0
       FIRST_SUPERUSER: admin@example.com
       FIRST_SUPERUSER_PASSWORD: changethis
       SECRET_KEY: test-secret-key-min-32-characters-long
@@ -232,6 +234,16 @@ jobs:
           --health-retries 5
         ports:
           - 5432:5432
+      redis:
+        # Same digest as the compose Redis; the mirror copies it (docs/operations/ci-base-images.md).
+        image: ghcr.io/barrels-grenada/base/redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
 
     steps:
       - name: Checkout code
@@ -597,6 +609,7 @@ jobs:
       - name: Enforce image vulnerability policy
         uses: ./.github/actions/scan-image
         with:
+          fix-app-slug: ${{ vars.IMAGE_FIX_APP_SLUG }}
           image: test-image:latest
           scope: apps/api/fastapi/Dockerfile.prod#runtime
           name: api

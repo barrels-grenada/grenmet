@@ -2,11 +2,11 @@ import type { LeaveType } from "@barrelsgd/api-client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestLeaveAction } from "@/app/[orgSlug]/me/leave/actions";
-import {
-  type CoApproverChoices,
-  LeaveRequestForm,
-  type SignatureChoice,
+import type {
+  CoApproverChoices,
+  SignatureChoice,
 } from "@/components/leave-request-form";
+import { LeaveRequestForm } from "@/components/leave-request-form";
 
 vi.mock("@/app/[orgSlug]/me/leave/actions", () => ({
   requestLeaveAction: vi.fn(),

@@ -1,15 +1,14 @@
 """Notify-me sign-up for coming-soon apps (#2475). Moved out of subscriptions (#2998)."""
 
 import logging
+from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.lockout import LoginLockout
 from src.notifications import service as notification_service
 from src.redis_config import redis_config
 from src.subscriptions import service as subscriptions_service
-from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.email_hash import hash_email
 
 from . import app_waitlist
@@ -49,20 +48,12 @@ async def subscribe_to_app_notice(
     )
 
 
-async def app_open_recipients(
-    session: AsyncSession, app_id: str
-) -> list[ListSubscription]:
+async def app_open_recipients(session: AsyncSession, app_id: str) -> list[Any]:
     """Confirmed addresses on one app's notify list (read only, no marker check).
 
     The "now open" sender (``app_open.send_batch``) does not use this: it claims
     unsent rows itself, in SQL, so a row is marked in the same transaction as its
     mail. This list is for reads. It does not check the catalogue."""
-    rows = await session.scalars(
-        select(ListSubscription)
-        .where(
-            ListSubscription.list_key == app_waitlist.list_key(app_id),
-            ListSubscription.status == SubscriptionStatus.CONFIRMED.value,
-        )
-        .order_by(ListSubscription.confirmed_at, ListSubscription.id)
+    return await subscriptions_service.confirmed_rows(
+        session, app_waitlist.list_key(app_id)
     )
-    return list(rows)

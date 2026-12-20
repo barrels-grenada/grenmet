@@ -1,8 +1,10 @@
 "use client";
 
+import type {
+  TerminalAttentionOutcome,
+  TerminalPunchPublic,
+} from "@barrelsgd/api-client";
 import {
-  type TerminalAttentionOutcome,
-  type TerminalPunchPublic,
   useHrListTerminalPunches,
   useHrReprocessTerminalPunches,
 } from "@barrelsgd/api-client";
@@ -28,7 +30,8 @@ import {
 } from "@barrelsgd/ui/components/ui/table";
 import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import {

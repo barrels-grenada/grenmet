@@ -1,4 +1,5 @@
-import { PRODUCT_KINDS, type ProductKind } from "@barrelsgd/gms/products";
+import type { ProductKind } from "@barrelsgd/gms/products";
+import { PRODUCT_KINDS } from "@barrelsgd/gms/products";
 
 /**
  * Human download names for PDFs saved from the browser. They mirror the names

@@ -37,12 +37,21 @@ DOMAIN = Domain(
     events=EVENTS,
     schemas=("aviationmet",),
     model_modules=("src.aviationmet.models",),
-    registrations=("src.aviationmet.audit",),
+    registrations=("src.aviationmet.audit", "src.aviationmet.approval_source"),
     # Issued warnings past their validity leave "issued" (every five minutes).
     jobs=(
         WorkerJob(
             "src.aviationmet.jobs:expire_warnings",
             cron={"minute": set(range(0, 60, 5))},
+        ),
+        # Plain-language summaries queued by the public route; a no-op while off.
+        WorkerJob(
+            "src.aviationmet.jobs:generate_summaries",
+            cron={
+                "second": {5, 20, 35, 50},
+                "timeout": 150,
+                "run_at_startup": False,
+            },
         ),
     ),
     permissions=(
@@ -60,7 +69,7 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "aviationmet.warnings.check",
-            "Aviation met: check another person's draft warning (second-person check)",
+            "Aviation met: check a draft warning (another person's when the organisation requires a second person)",
             binding="organisation",
             entitlement=_ENTITLEMENT,
         ),
@@ -96,7 +105,7 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "aviationmet.tafs.check",
-            "Aviation met: check another person's draft TAF (second-person check)",
+            "Aviation met: check a draft TAF (another person's when the organisation requires a second person)",
             binding="organisation",
             entitlement=_ENTITLEMENT,
         ),
@@ -139,6 +148,12 @@ DOMAIN = Domain(
         PermissionDef(
             "aviationmet.sigmet_log.write",
             "Aviation met: log a SIGMET coordination step",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.settings.manage",
+            "Aviation met: turn the organisation's second-person check and issue rule on or off",
             binding="organisation",
             entitlement=_ENTITLEMENT,
         ),

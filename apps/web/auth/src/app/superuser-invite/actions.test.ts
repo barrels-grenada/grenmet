@@ -20,7 +20,8 @@ vi.mock("@/lib/session", () => ({
 }));
 
 import { superuserInviteAction } from "./actions";
-import { INITIAL_INVITE_STATE, type InviteState } from "./invite-state";
+import type { InviteState } from "./invite-state";
+import { INITIAL_INVITE_STATE } from "./invite-state";
 
 const TOKEN = "t".repeat(40);
 const SENT = "A new code was sent, if the invitation is still open.";

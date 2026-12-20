@@ -120,7 +120,9 @@ INVENTORY: dict[str, Decision] = {
     "src/cap/models.py:CapMqttBroker.status": _CAP_SWITCH,
     "src/cap/models.py:CapFeedImport.status": _CAP_SWITCH,
     "src/cap/models.py:CapJobEvent.status": _table("src/cap/publish/dispatch.py"),
-    "src/cap/models.py:CapHazardProfile.state": _table("src/cap/transitions.py"),
+    "src/hazard_library/models.py:CapHazardProfile.state": _table(
+        "src/cap/transitions.py"
+    ),
     "src/content_distribution/models.py:ContentDelivery.status": _in_place(
         "pending to scheduled, then posted, skipped, dry-run sent or dead; checked "
         "in content_distribution/service.py, left out of the shared retry helper"
@@ -253,8 +255,8 @@ INVENTORY: dict[str, Decision] = {
     "src/webhooks_out/models.py:WebhookDelivery.status": _table(
         "src/webhooks_out/delivery.py"
     ),
-    "src/wxproducts/models.py:TropicalSystem.status": _table(
-        "src/wxproducts/transitions.py"
+    "src/weather_models.py:TropicalSystem.status": _table(
+        "src/tropical_systems/transitions.py"
     ),
 }
 
@@ -277,7 +279,7 @@ STATUS_WRITERS: dict[str, str] = {
     "src/content_distribution/service.py": "delivery lifecycle (IN_PLACE)",
     "src/eregister/cl1_import.py": "an import report object, not a stored row",
     "src/eregister/daily_import.py": "an import report object, not a stored row",
-    "src/eregister/encoders/iwxxm_taf.py": "the TAF status of a parsed message (NORMAL, AMENDMENT), not a stored row",
+    "src/iwxxm/taf.py": "the TAF status of a parsed message (NORMAL, AMENDMENT), not a stored row",
     "src/eregister/publisher.py": "send lifecycle (IN_PLACE)",
     "src/eregister/sends.py": "send lifecycle (IN_PLACE)",
     "src/events/service/moderation.py": "report and suggestion labels (SWITCH)",

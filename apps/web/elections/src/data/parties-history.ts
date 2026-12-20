@@ -1,7 +1,8 @@
 /**
  * Each party's record at every general election, from the results data only.
  */
-import { type Data, eventNational } from "@/data/events";
+import type { Data } from "@/data/events";
+import { eventNational } from "@/data/events";
 import { CODES, EVENTS } from "@/data/model";
 
 export interface PartyYear {

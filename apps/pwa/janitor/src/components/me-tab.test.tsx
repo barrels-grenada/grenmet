@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 
-import {
-  createPunchOutbox,
-  type PunchOutbox,
-} from "@barrelsgd/pwa-kit/lib/punch-outbox";
+import type { PunchOutbox } from "@barrelsgd/pwa-kit/lib/punch-outbox";
+import { createPunchOutbox } from "@barrelsgd/pwa-kit/lib/punch-outbox";
 import {
   cleanup,
   fireEvent,
@@ -97,6 +95,8 @@ function outboxFor(active: JanitorSession): PunchOutbox {
   });
 }
 
+const RE_SYSTEM_PING = /Internal ping/u;
+const RE_DRAFT_TEXT = /Unsent text/u;
 const RE_WAITING_WARNING = /2 waiting to send. Signing out deletes it/u;
 const RE_WAITING = /waiting to send/u;
 
@@ -139,6 +139,43 @@ describe("Me tab in Janitor", () => {
     expect(await screen.findByText("Rota change")).toBeInTheDocument();
     expect(await screen.findByText("High wind")).toBeInTheDocument();
     expect(screen.getByText("Gusts to 60 km/h (Grenada)")).toBeInTheDocument();
+  });
+
+  it("labels drills and hides messages that are not for the public", async () => {
+    const alert = (identifier: string, event: string, status: string) => ({
+      identifier,
+      event,
+      headline: " headline",
+      areas: ["Grenada"],
+      expires: null,
+      severity: "Moderate",
+      status,
+    });
+    routeFetch({
+      ...allRoutes,
+      [WARNINGS]: () =>
+        json(200, {
+          ...WARNING_FEED,
+          groups: [
+            {
+              name: "Wind",
+              alerts: [
+                alert("w-1", "High wind", "Actual"),
+                alert("w-2", "Siren check", "Test"),
+                alert("w-3", "Evacuation drill", "Exercise"),
+                alert("w-4", "Internal ping", "System"),
+                alert("w-5", "Unsent text", "Draft"),
+              ],
+            },
+          ],
+        }),
+    });
+    renderMe(session());
+    expect(await screen.findByText("High wind")).toBeInTheDocument();
+    expect(screen.getByText("Test: Siren check")).toBeInTheDocument();
+    expect(screen.getByText("Exercise: Evacuation drill")).toBeInTheDocument();
+    expect(screen.queryByText(RE_SYSTEM_PING)).toBeNull();
+    expect(screen.queryByText(RE_DRAFT_TEXT)).toBeNull();
   });
 
   it("warns before sign-out when work is still waiting to send", () => {

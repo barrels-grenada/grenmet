@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { contentSchema, type PublishedContent } from "@/lib/cms";
+import type { PublishedContent } from "@/lib/cms";
+import { contentSchema } from "@/lib/cms";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
 

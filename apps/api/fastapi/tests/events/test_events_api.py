@@ -212,19 +212,20 @@ async def test_organisers_manage_their_listings(events_db):
 
 
 @pytest.mark.asyncio
-async def test_anyone_can_suggest_an_event(events_db):
+async def test_only_a_member_can_suggest_an_event(events_db):
     _ = events_db
+    suggestion = {
+        "title": "Fish Friday",
+        "event_date": "2026-11-06",
+        "venue": "Gouyave",
+        "category": "food",
+        "parish": "st-john",
+    }
     async with client_as(None) as client:
-        response = await client.post(
-            f"{BASE}/suggestions",
-            json={
-                "title": "Fish Friday",
-                "event_date": "2026-11-06",
-                "venue": "Gouyave",
-                "category": "food",
-                "parish": "st-john",
-            },
-        )
+        response = await client.post(f"{BASE}/suggestions", json=suggestion)
+        assert response.status_code == 401
+    async with client_as(ALEX) as client:
+        response = await client.post(f"{BASE}/suggestions", json=suggestion)
         assert response.status_code == 201
 
 

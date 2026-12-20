@@ -1,9 +1,7 @@
 import type { PayloadHandler } from "payload";
 import { getEnv } from "../env";
-import {
-  ATTACHMENT_KINDS,
-  type AttachmentKind,
-} from "./social-attachments-view";
+import type { AttachmentKind } from "./social-attachments-view";
+import { ATTACHMENT_KINDS } from "./social-attachments-view";
 
 const FILE_SUFFIX: Record<AttachmentKind, string> = {
   social: "-social.png",

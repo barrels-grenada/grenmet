@@ -37,12 +37,13 @@ mirrors the state.
 from __future__ import annotations
 
 import re
+import unicodedata
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -181,8 +182,19 @@ UNAVAILABLE_MESSAGE = "That username isn't available. Choose another."
 DELETED_MESSAGE = "That account has been deleted."
 
 
+def strip_format_characters(text: str) -> str:
+    """The text in compatibility form (NFKC) without invisible format characters
+    (Unicode category Cf: zero-width space and joiners, soft hyphen, word joiner, byte
+    order mark, bidirectional marks). They make a name look like another one (#2708)."""
+    return "".join(
+        char
+        for char in unicodedata.normalize("NFKC", text)
+        if unicodedata.category(char) != "Cf"
+    )
+
+
 def normalise(raw: str) -> str:
-    return raw.strip().lower()
+    return strip_format_characters(raw).strip().lower()
 
 
 def _variants(text: str) -> set[str]:
@@ -473,11 +485,7 @@ async def redact_audit_names(session: AsyncSession, *, user_id: uuid.UUID) -> in
     for entry_id, changes in rows.all():
         redacted, changed = redact_username_changes(list(changes))
         if changed:
-            await session.execute(
-                update(AuditEntry)
-                .where(AuditEntry.id == entry_id)
-                .values(changes=redacted)
-            )
+            await audit.redact_changes(session, entry_id=entry_id, changes=redacted)
             count += 1
     return count
 

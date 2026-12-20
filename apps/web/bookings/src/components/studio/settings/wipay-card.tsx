@@ -17,13 +17,11 @@ import {
   startWipayTestCheckoutAction,
 } from "@/app/studio/[orgSlug]/settings/wipay-actions";
 import { keepValuesOnSubmit } from "@/lib/keep-values";
-import { type ActionState, IDLE } from "@/lib/studio-action-state";
+import type { ActionState } from "@/lib/studio-action-state";
+import { IDLE } from "@/lib/studio-action-state";
 import { useHydrated } from "@/lib/use-hydrated";
-import {
-  WIPAY_STATE_TEXT,
-  type WipayTestNotice,
-  wipayState,
-} from "@/lib/wipay-account";
+import type { WipayTestNotice } from "@/lib/wipay-account";
+import { WIPAY_STATE_TEXT, wipayState } from "@/lib/wipay-account";
 import { SettingsResult } from "./settings-ui";
 
 const SECTION =

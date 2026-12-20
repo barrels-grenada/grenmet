@@ -74,7 +74,7 @@ export function StudioShell({
       brand={{
         collapsedLogo: <BookingsMark />,
         hideName: true,
-        href: `/studio/${orgSlug}/agenda`,
+        href: `/studio/${orgSlug}`,
         logo: <BusinessBrand name={name} />,
         name,
       }}
@@ -82,12 +82,12 @@ export function StudioShell({
       // bar (it is already in the sidebar from md up).
       breadcrumb={
         <Link
-          aria-label={`${name}, agenda`}
+          aria-label={`${name}, today`}
           className={cn(
             FOCUS,
             "text-foreground flex min-h-11 max-w-[9rem] items-center truncate text-sm font-semibold sm:max-w-[14rem] md:hidden"
           )}
-          href={{ pathname: `/studio/${orgSlug}/agenda` }}
+          href={{ pathname: `/studio/${orgSlug}` }}
           title={name}
         >
           <span className="truncate">{name}</span>

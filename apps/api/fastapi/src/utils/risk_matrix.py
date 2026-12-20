@@ -6,7 +6,7 @@ it imports nothing from the rest of the application, so PDF rendering, CAP
 drafting and the hazard library share one definition.
 
 GMS may adopt a different grid for a hazard (``CapProfileMatrix`` in
-``profile_schemas.py``); every grid must pass ``matrix_errors``.
+``src/hazard_library/schemas.py``); every grid must pass ``matrix_errors``.
 """
 
 from collections.abc import Sequence

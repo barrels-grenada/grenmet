@@ -29,10 +29,9 @@ const values = <T extends readonly { value: string }[]>(items: T) =>
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u, "Enter a valid date.");
 
+/** Who is asking is the signed-in account's name and email, never part of the form. */
 export const dataRequestSchema = z
   .object({
-    name: z.string().trim().min(2, "Enter your name.").max(120),
-    email: z.string().trim().email("Enter a valid email address.").max(254),
     organisation: z.string().trim().min(1, "Enter your organisation.").max(200),
     purpose: z
       .string()
@@ -48,10 +47,6 @@ export const dataRequestSchema = z
     dataFormat: z.enum(values(DATA_FORMATS)),
     intendedUse: z.enum(values(INTENDED_USES)),
     consent: z.literal(true, "Please agree to the conditions of use."),
-    // Honeypot: people never see this field; bots fill it.
-    website: z.string().max(200).optional(),
-    // Cloudflare Turnstile token; FastAPI verifies it.
-    turnstileToken: z.string().max(2048).optional(),
   })
   .refine((data) => data.periodEnd >= data.periodStart, {
     message: "The end date must not be before the start date.",

@@ -18,7 +18,8 @@ so their unsubscribe and preferences pages keep the real name after launch, and 
 holds the public URL the "now open" mail links to. Both come from the catalogue.
 """
 
-from typing import NamedTuple
+import uuid
+from typing import NamedTuple, Protocol
 
 LIST_KEY_PREFIX = "app-open-"
 
@@ -107,3 +108,12 @@ def mailing_lists() -> dict[str, tuple[str, str]]:
         list_key(app_id): (list_key(app_id), name)
         for app_id, name in COMING_SOON_APP_NAMES.items()
     }
+
+
+class ListRow(Protocol):
+    """The two fields of a subscription row that the release needs."""
+
+    @property
+    def id(self) -> uuid.UUID: ...
+    @property
+    def list_key(self) -> str: ...

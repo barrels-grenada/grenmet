@@ -9,7 +9,8 @@ import type {
   EmailCodeSent,
   EmailProof,
 } from "../lib/booking-types";
-import { BookingFlow, type SignedInVisitor } from "./booking-flow";
+import type { SignedInVisitor } from "./booking-flow";
+import { BookingFlow } from "./booking-flow";
 
 const DEPOSIT_LASHES = /Deposit lashes/u;
 const HOLD_LINE =

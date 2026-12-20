@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
+import type { Mailbox } from "../../../../tests/kit";
 import {
   claimTotp,
   declinedConsent,
   expect,
-  type Mailbox,
   processEnv,
   test,
 } from "../../../../tests/kit";

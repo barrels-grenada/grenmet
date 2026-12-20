@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildPeople, findPerson } from "@/data/candidates";
 import resultsJson from "@/data/derived/results";
+import type { Data } from "@/data/events";
 import {
-  type Data,
   eventDivisions,
   eventNational,
   eventResult,

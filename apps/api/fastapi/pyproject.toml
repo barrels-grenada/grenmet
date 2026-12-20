@@ -23,18 +23,16 @@ dependencies = [
     # Limiter._check_request_limit and sets request.state._rate_limiting_complete.
     # Upgrade deliberately and re-run tests/test_rate_limit_*.py.
     "slowapi==0.1.10",
-    "python-json-logger>=2.0.0",
     "boto3>=1.43.36",
     "arq>=0.28.0",
     "redis>=5.3.1",
-    "msgpack>=1.2.4",
-    "setuptools>=78.1.1",
     "pyotp>=2.10.0",
     "shapely>=2.1.2",
-    "feedparser>=6.0.12",
     "signxml>=5.3.0",
     "defusedxml>=0.7.1",
     "stripe>=16.0.0,<17.0.0",
+    # Plain-language TAF/METAR summary (src/aviationmet/summary*.py); off until the owner adds the key.
+    "anthropic>=1.0.0,<2.0.0",
     "weasyprint>=70",
     "copernicusmarine>=2.5.1",
     "cdsapi>=0.7.7",
@@ -80,6 +78,7 @@ dev = [
     # Independent decoders used only to cross-check eregister.encode (SYNOP TAC, BUFR CSV).
     "pymetdecoder>=0.2.2",
     "metpy>=1.7.1",
+    "cosmic-ray>=8.4",
 ]
 
 [build-system]
@@ -107,7 +106,6 @@ module = [
     "copernicusmarine.*",
     "pandas.*",
     "botocore.*",
-    "feedparser",
     "gms_ingest.*",
     "lxml.*",
     "pymetdecoder.*",
@@ -249,6 +247,7 @@ markers = [
     "real_payment_confirmation: keep the real \"Confirm it's you\" check on Bookings payment fields and the WiPay account (tests/conftest.py opens it by default)",
     "mfa_step_up_gate: open only the step-up stamp check; keep the MFA session check (tests/conftest.py)",
     "allow_network: let this test reach real hosts (default: only the test database, Redis and loopback; #2603)",
+    "no_db_reset: uses async_client without db_async because it reads no shared rows (tests/isolation.py, #2602)",
     "fuzz: Schemathesis API fuzzing; skipped by default, CI runs it with -m fuzz",
 ]
 filterwarnings = [

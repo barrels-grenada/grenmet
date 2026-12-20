@@ -3,8 +3,8 @@
 // The download link is never fetched here (the page's CSP allows only the API
 // origin); the screen opens it as a plain download.
 
+import type { TicketingScanExportPublic } from "@barrelsgd/api-client";
 import {
-  type TicketingScanExportPublic,
   ticketingGetOrgScansExport,
   ticketingGetOrgScansExportResponseSchema,
   ticketingRequestOrgScansExport,

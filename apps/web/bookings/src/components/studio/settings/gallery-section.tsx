@@ -3,10 +3,10 @@
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import Image from "next/image";
 import { useRef, useState } from "react";
+import type { GalleryResult } from "@/app/studio/[orgSlug]/settings/actions";
 import {
   addGalleryPhotoAction,
   finishGalleryUploadAction,
-  type GalleryResult,
   loadGalleryAction,
   removeGalleryPhotoAction,
   reorderGalleryAction,
@@ -14,11 +14,11 @@ import {
 } from "@/app/studio/[orgSlug]/settings/actions";
 import { logoSrc } from "@/lib/brand-logo";
 import { reportClientError } from "@/lib/client-error-monitor";
+import type { GalleryPhotoView } from "@/lib/gallery-photo";
 import {
   GALLERY_ACCEPT,
   GALLERY_MAX_LABEL,
   GALLERY_MAX_PHOTOS,
-  type GalleryPhotoView,
   galleryPhotoProblem,
   moved,
   REMOVED_IMAGE_NOTE,

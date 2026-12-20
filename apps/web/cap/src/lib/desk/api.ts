@@ -1,11 +1,12 @@
 import "server-only";
-
+import type {
+  CapAlertImportRequest,
+  CapEscalationCreate,
+  CapLifecycleState,
+  CapProfileDraftRequest,
+  CapProfileSave,
+} from "@barrelsgd/api-client";
 import {
-  type CapAlertImportRequest,
-  type CapEscalationCreate,
-  type CapLifecycleState,
-  type CapProfileDraftRequest,
-  type CapProfileSave,
   capAlertListPublicSchema,
   capAlertPublicSchema,
   capAuditEventListPublicSchema,
@@ -29,10 +30,8 @@ import {
 import { authApiFetch, authApiFetchResponse } from "@barrelsgd/auth/server";
 import { z } from "zod";
 import { getAuthConfig } from "./auth-config";
-import {
-  type StatisticsFilter,
-  statisticsQueryString,
-} from "./statistics-query";
+import type { StatisticsFilter } from "./statistics-query";
+import { statisticsQueryString } from "./statistics-query";
 
 /**
  * Server-side reads for the warning desk with the signed-in forecaster's

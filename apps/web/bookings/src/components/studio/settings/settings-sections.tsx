@@ -31,10 +31,8 @@ import type { ReactNode } from "react";
 import { AddOnsForm } from "@/components/studio/settings/add-ons-form";
 import { BookingPolicyForm } from "@/components/studio/settings/booking-policy-form";
 import { BookingRequestsForm } from "@/components/studio/settings/booking-requests-form";
-import {
-  ClosedDays,
-  type ClosedDaysProps,
-} from "@/components/studio/settings/closed-days";
+import type { ClosedDaysProps } from "@/components/studio/settings/closed-days";
+import { ClosedDays } from "@/components/studio/settings/closed-days";
 import { ContactForm } from "@/components/studio/settings/contact-form";
 import { ExternalCalendarSection } from "@/components/studio/settings/external-calendar-section";
 import { GallerySection } from "@/components/studio/settings/gallery-section";
@@ -55,10 +53,8 @@ import { lateFeeSentence } from "@/lib/late-fee";
 import { offerRows } from "@/lib/provider-offers";
 import { hhmm, periodsByDay, WEEKDAYS } from "@/lib/settings-view";
 import { servicesNobodyDoes } from "@/lib/setup-checklist";
-import {
-  businessTakesDeposit,
-  type PolicyService,
-} from "@/lib/suggested-policy";
+import type { PolicyService } from "@/lib/suggested-policy";
+import { businessTakesDeposit } from "@/lib/suggested-policy";
 
 /** The jump menu's targets, in the order the sections appear. */
 export const SETTINGS_SECTIONS = [

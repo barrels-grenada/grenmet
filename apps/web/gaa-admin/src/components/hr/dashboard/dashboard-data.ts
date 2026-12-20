@@ -1,10 +1,10 @@
 import type { HrDashboardPublic } from "@barrelsgd/api-client";
+import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeftRight,
   CalendarOff,
   ClipboardCheck,
   Clock,
-  type LucideIcon,
   UserX,
 } from "lucide-react";
 

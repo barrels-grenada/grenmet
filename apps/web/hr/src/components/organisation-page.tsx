@@ -2,15 +2,15 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-const PAGE_CLASS = "mx-auto flex w-full max-w-3xl flex-col gap-8 p-6";
+const PAGE_CLASS = "mx-auto flex w-full max-w-3xl flex-col gap-8";
 
-/** The page frame every organisation page shares. */
+/**
+ * The page body every organisation page shares. The `main` landmark (and its
+ * padding and skip-link target) belongs to the frame in `[orgSlug]/layout.tsx`:
+ * the admin shell, or the plain frame.
+ */
 export function OrganisationPage({ children }: { children: ReactNode }) {
-  return (
-    <main className={PAGE_CLASS} id="main-content">
-      {children}
-    </main>
-  );
+  return <div className={PAGE_CLASS}>{children}</div>;
 }
 
 /** Back to the organisation picker. Wording depends on how many organisations the person has. */

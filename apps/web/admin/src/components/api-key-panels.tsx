@@ -11,7 +11,8 @@ import {
 } from "@barrelsgd/ui/components/ui/table";
 import { revokeApiKeyAction } from "@/app/(console)/organisations/api-key-actions";
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
-import { type KeyState, keyState } from "@/lib/api-key-form";
+import type { KeyState } from "@/lib/api-key-form";
+import { keyState } from "@/lib/api-key-form";
 
 const DATE_LENGTH = 10;
 

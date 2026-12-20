@@ -1,10 +1,6 @@
 import "server-only";
-
-import {
-  type UsernameChoose,
-  type UsernameStatus,
-  usernameStatusSchema,
-} from "@barrelsgd/api-client";
+import type { UsernameChoose, UsernameStatus } from "@barrelsgd/api-client";
+import { usernameStatusSchema } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 

@@ -48,5 +48,6 @@
     "tests/staging/signed-in.spec.ts": {
       "journey-tag": 1
     }
-  }
+  },
+  "stagingOnly": 20
 }

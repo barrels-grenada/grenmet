@@ -15,7 +15,8 @@ import {
   lateFeeSentence,
 } from "@/lib/late-fee";
 import { moneyInput } from "@/lib/settings-view";
-import { IDLE, type ProfileState } from "@/lib/studio-action-state";
+import type { ProfileState } from "@/lib/studio-action-state";
+import { IDLE } from "@/lib/studio-action-state";
 import { suggestedPolicy } from "@/lib/suggested-policy";
 import { useHydrated } from "@/lib/use-hydrated";
 import { INPUT, keepTyped, SettingsField, SettingsResult } from "./settings-ui";

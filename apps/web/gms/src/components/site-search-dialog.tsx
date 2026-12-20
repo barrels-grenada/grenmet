@@ -13,11 +13,8 @@ import { FileTextIcon } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import {
-  buildSearchIndex,
-  type SearchArticle,
-  searchIndex,
-} from "@/lib/search";
+import type { SearchArticle } from "@/lib/search";
+import { buildSearchIndex, searchIndex } from "@/lib/search";
 
 const QUICK_LINKS = [
   "/alerts",
@@ -61,7 +58,8 @@ export function SiteSearchDialog({
     if (!open || articles !== null) {
       return;
     }
-    loadArticles().then(setArticles);
+    // loadArticles() returns an empty list on failure, so it never rejects.
+    void loadArticles().then(setArticles);
   }, [open, articles]);
 
   const index = useMemo(() => buildSearchIndex(articles ?? []), [articles]);

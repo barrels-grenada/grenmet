@@ -21,4 +21,5 @@ export type CapSnapshotPublic = {
   signed_at?: string | null;
   signing_key_ref?: string | null;
   schema_mismatch?: string | null;
+  signing_failed?: string | null;
 };

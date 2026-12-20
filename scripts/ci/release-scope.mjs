@@ -45,6 +45,8 @@ export const webImages = [
   { app: "cap", image: "web-cap", path: "apps/web/cap", port: 3010 },
   {
     app: "gmsdash",
+    // Served at gmspro.barrels.gd since #4264; gmsdash.* redirects there.
+    host: "gmspro",
     image: "web-gmsdash",
     path: "apps/web/gmsdash",
     port: 3013,

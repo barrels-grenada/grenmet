@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  type CaptureError,
-  createReportError,
-  shouldReportError,
-} from "./report-error";
+import type { CaptureError } from "./report-error";
+import { createReportError, shouldReportError } from "./report-error";
 
 describe("shouldReportError", () => {
   it("reports errors without an HTTP status, including bugs", () => {

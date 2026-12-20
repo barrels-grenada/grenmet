@@ -10,11 +10,11 @@ import {
 } from "@/components/desk/desk-panels";
 import { getStatistics } from "@/lib/desk/api";
 import { requireDeskGate } from "@/lib/desk/gate";
+import type { StatisticsFilter } from "@/lib/desk/statistics-query";
 import {
   isCalendarDay,
   parseStatisticsQuery,
   rawStatisticsFilter,
-  type StatisticsFilter,
   statisticsQueryString,
 } from "@/lib/desk/statistics-query";
 import { reportError } from "@/lib/report-error";

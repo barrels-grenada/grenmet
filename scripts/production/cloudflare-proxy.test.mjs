@@ -648,15 +648,64 @@ test("the origin header rule also covers router aliases such as api.weather.gd",
 // ── Redirect rules and /sw.js, kept in the repository (#2941) ──────────────────
 
 const PRODUCTION_ALLOWLIST = [
-  "www", "auth", "account", "admin", "api", "bookings", "events", "signal",
-  "elections", "commit", "scan", "gms", "weather", "cap", "gmsdash", "cms",
-  "docs", "mbia", "babydoll", "adminer", "shop", "bus", "mail", "shopkeeper",
-  "salesbus", "janitor",
+  "www",
+  "auth",
+  "account",
+  "admin",
+  "api",
+  "bookings",
+  "events",
+  "signal",
+  "elections",
+  "commit",
+  "scan",
+  "gms",
+  "weather",
+  "cap",
+  "gmsdash",
+  "gmspro",
+  "cms",
+  "docs",
+  "mbia",
+  "babydoll",
+  "adminer",
+  "shop",
+  "bus",
+  "mail",
+  "shopkeeper",
+  "salesbus",
+  "janitor",
 ];
 const STAGING_ALLOWLIST = [
-  "auth", "account", "admin", "api", "bookings", "events", "signal", "gms",
-  "weather", "cap", "gmsdash", "cms", "docs", "mbia", "scan", "adminer",
-  "shop", "bus", "mail", "shopkeeper", "salesbus", "janitor",
+  "auth",
+  "account",
+  "admin",
+  "api",
+  "bookings",
+  "events",
+  "signal",
+  "gms",
+  "weather",
+  "cap",
+  "gmsdash",
+  "gmspro",
+  "cms",
+  "docs",
+  "mbia",
+  "scan",
+  "adminer",
+  "shop",
+  "bus",
+  "mail",
+  "shopkeeper",
+  "salesbus",
+  "janitor",
+  "games",
+  "surface",
+  "wis2box",
+  "barrels",
+  "commit",
+  "elections",
 ];
 const HOST_IN_BRACES = /"([a-z0-9.-]+)"/gu;
 const NO_WRITE = "CALLS \n";
@@ -681,7 +730,11 @@ function withLive(rules, run) {
 test("redirect rules: babydoll, then www, then the unknown-hosts catch-all, in that order", () => {
   const rules = redirectRules();
   assert.deepEqual(
-    rules.map((rule) => [rule.ref, rule.action, rule.action_parameters.from_value.status_code]),
+    rules.map((rule) => [
+      rule.ref,
+      rule.action,
+      rule.action_parameters.from_value.status_code,
+    ]),
     [
       ["grenmet-zone-babydoll", "redirect", 301],
       ["grenmet-zone-www-to-root", "redirect", 301],
@@ -694,17 +747,30 @@ test("redirect rules: babydoll, then www, then the unknown-hosts catch-all, in t
     babydoll.action_parameters.from_value.target_url.expression,
     'concat("https://babydollbeautybar.com", http.request.uri.path)'
   );
-  assert.equal(babydoll.action_parameters.from_value.preserve_query_string, true);
+  assert.equal(
+    babydoll.action_parameters.from_value.preserve_query_string,
+    true
+  );
   assert.equal(www.expression, '(http.host eq "www.barrels.gd")');
-  assert.equal(unknown.action_parameters.from_value.target_url.value, "https://barrels.gd/");
-  assert.equal(unknown.action_parameters.from_value.preserve_query_string, false);
-  assert.ok(unknown.expression.startsWith('(ends_with(http.host, ".barrels.gd")'));
+  assert.equal(
+    unknown.action_parameters.from_value.target_url.value,
+    "https://barrels.gd/"
+  );
+  assert.equal(
+    unknown.action_parameters.from_value.preserve_query_string,
+    false
+  );
   assert.ok(
-    unknown.expression.includes('and not starts_with(http.request.uri.path, "/.well-known/")')
+    unknown.expression.startsWith('(ends_with(http.host, ".barrels.gd")')
+  );
+  assert.ok(
+    unknown.expression.includes(
+      'and not starts_with(http.request.uri.path, "/.well-known/")'
+    )
   );
 });
 
-test("the unknown-hosts allowlist is generated from the one host list: 26 production, 22 staging, janitor on both", () => {
+test("the unknown-hosts allowlist is generated from the one host list: 27 production, 29 staging, janitor on both", () => {
   const unknown = redirectRules()[2].expression;
   const inBraces = unknown.slice(unknown.indexOf("not http.host in {"));
   const hosts = [...inBraces.matchAll(HOST_IN_BRACES)].map((match) => match[1]);
@@ -713,7 +779,7 @@ test("the unknown-hosts allowlist is generated from the one host list: 26 produc
     ...STAGING_ALLOWLIST.map((name) => `${name}.staging.barrels.gd`),
   ];
   assert.deepEqual([...hosts].sort(), [...expected].sort());
-  assert.equal(new Set(hosts).size, 48);
+  assert.equal(new Set(hosts).size, 56);
   assert.ok(hosts.includes("janitor.staging.barrels.gd"));
   assert.ok(hosts.includes("janitor.barrels.gd"));
   for (const gone of ["status", "hr", "developers"]) {
@@ -724,7 +790,13 @@ test("the unknown-hosts allowlist is generated from the one host list: 26 produc
 
 test("a re-run is idempotent and a dashboard-made rule is adopted in place, keeping foreign rules", () => {
   const managed = redirectRules();
-  const foreign = (name) => ({ ref: name, description: name, expression: "true", action: "block", enabled: true });
+  const foreign = (name) => ({
+    ref: name,
+    description: name,
+    expression: "true",
+    action: "block",
+    enabled: true,
+  });
   // Already in place: nothing to do.
   const settled = withLive([foreign("a"), ...managed, foreign("b")], (file) =>
     python([REDIRECT, "--live-file", file])
@@ -734,13 +806,33 @@ test("a re-run is idempotent and a dashboard-made rule is adopted in place, keep
   // Dashboard-made rules (other refs, the babydoll one with its own name) are replaced, not duplicated.
   const dashboard = [
     foreign("a"),
-    { ref: "d1", description: "Send babydoll to its own site", expression: '(http.host eq "babydoll.barrels.gd")', action: "redirect", enabled: true },
+    {
+      ref: "d1",
+      description: "Send babydoll to its own site",
+      expression: '(http.host eq "babydoll.barrels.gd")',
+      action: "redirect",
+      enabled: true,
+    },
     foreign("b"),
-    { ref: "d2", description: "Redirect from WWW to root [Template]", expression: '(http.host eq "www.barrels.gd")', action: "redirect", enabled: true },
-    { ref: "d3", description: "Unbuilt and unknown hosts to the Barrels homepage", expression: "old", action: "redirect", enabled: true },
+    {
+      ref: "d2",
+      description: "Redirect from WWW to root [Template]",
+      expression: '(http.host eq "www.barrels.gd")',
+      action: "redirect",
+      enabled: true,
+    },
+    {
+      ref: "d3",
+      description: "Unbuilt and unknown hosts to the Barrels homepage",
+      expression: "old",
+      action: "redirect",
+      enabled: true,
+    },
     foreign("c"),
   ];
-  const plan = withLive(dashboard, (file) => python([REDIRECT, "--live-file", file]));
+  const plan = withLive(dashboard, (file) =>
+    python([REDIRECT, "--live-file", file])
+  );
   assert.equal(plan.status, 0, plan.stderr);
   assert.equal(lines(plan.stdout, "replace").length, 3, plan.stdout);
   assert.equal(lines(plan.stdout, "add").length, 0);
@@ -754,7 +846,9 @@ test("a plan from a saved zone needs no token and can never write", () => {
   assert.equal(result.status, 0, result.stderr);
   assert.equal(lines(result.stdout, "add").length, 3);
   const refused = withLive([], (file) =>
-    python([REDIRECT, "--live-file", file, "--apply"], { env: { PATH: process.env.PATH } })
+    python([REDIRECT, "--live-file", file, "--apply"], {
+      env: { PATH: process.env.PATH },
+    })
   );
   assert.notEqual(refused.status, 0);
   assert.ok(refused.stderr.includes("read-only"));
@@ -776,7 +870,13 @@ test("a plan from a saved zone needs no token and can never write", () => {
       ].join("\n"),
       REDIRECT,
     ],
-    { env: { PATH: process.env.PATH, CLOUDFLARE_API_TOKEN: "test-token", CLOUDFLARE_ZONE_ID: "0".repeat(32) } }
+    {
+      env: {
+        PATH: process.env.PATH,
+        CLOUDFLARE_API_TOKEN: "test-token",
+        CLOUDFLARE_ZONE_ID: "0".repeat(32),
+      },
+    }
   );
   assert.equal(live.status, 0, live.stderr);
   assert.ok(live.stdout.includes("CALLS GET\n"));
@@ -791,7 +891,10 @@ test("account is covered by the never-cache rules in both environments (#2941: s
     const rules = cacheRules(environment);
     for (const suffix of ["default-no-cache", "never-cache-private"]) {
       const rule = rules.find((item) => item.ref.endsWith(`-${suffix}`));
-      assert.ok(rule.expression.includes(`"account.${domain}"`), `${suffix} ${environment}`);
+      assert.ok(
+        rule.expression.includes(`"account.${domain}"`),
+        `${suffix} ${environment}`
+      );
     }
   }
 });
@@ -801,12 +904,17 @@ test("/sw.js is never cached on the phone-app hosts, in both environments", () =
     ["staging", "staging.barrels.gd"],
     ["production", "barrels.gd"],
   ]) {
-    const rule = cacheRules(environment).find((item) => item.ref.endsWith("-service-worker"));
+    const rule = cacheRules(environment).find((item) =>
+      item.ref.endsWith("-service-worker")
+    );
     assert.ok(rule, environment);
     assert.equal(rule.action_parameters.cache, false);
     assert.ok(rule.expression.includes('http.request.uri.path eq "/sw.js"'));
     for (const host of ["shopkeeper", "salesbus", "janitor", "scan"])
-      assert.ok(rule.expression.includes(`"${host}.${domain}"`), `${host}.${domain}`);
+      assert.ok(
+        rule.expression.includes(`"${host}.${domain}"`),
+        `${host}.${domain}`
+      );
   }
 });
 
@@ -815,13 +923,17 @@ test("the flight board is edge-cacheable on the API host: signed-out GETs, origi
     ["staging", "staging.barrels.gd"],
     ["production", "barrels.gd"],
   ]) {
-    const storm = cacheRules(environment).find((rule) => rule.ref.endsWith("-storm-feeds"));
+    const storm = cacheRules(environment).find((rule) =>
+      rule.ref.endsWith("-storm-feeds")
+    );
     assert.ok(
       storm.expression.includes(
         `(http.host eq "api.${domain}" and (http.request.uri.path eq "/api/v1/flights/board" or `
       )
     );
-    assert.ok(storm.expression.startsWith('(http.request.method eq "GET") and ('));
+    assert.ok(
+      storm.expression.startsWith('(http.request.method eq "GET") and (')
+    );
     // Cookie or Authorization on the request means no cache, so a signed-in call never shares an answer.
     assert.ok(storm.expression.includes('http.cookie contains "_session"'));
     assert.ok(storm.expression.includes('== "authorization"'));
@@ -845,9 +957,27 @@ test("adoption matches ref and description first, then a rule that is exactly th
   const unknown = managed[2];
   // The live allowlist rule quotes both hosts inside its expression.
   const live = {
-    babydoll: { ref: "x1", description: "Send babydoll", expression: '(http.host eq "babydoll.barrels.gd")', action: "redirect", enabled: true },
-    www: { ref: "x2", description: "Redirect from WWW to root [Template]", expression: '(http.host eq "www.barrels.gd")', action: "redirect", enabled: true },
-    unknown: { ref: "x3", description: "Unbuilt and unknown hosts to the Barrels homepage", expression: unknown.expression, action: "redirect", enabled: true },
+    babydoll: {
+      ref: "x1",
+      description: "Send babydoll",
+      expression: '(http.host eq "babydoll.barrels.gd")',
+      action: "redirect",
+      enabled: true,
+    },
+    www: {
+      ref: "x2",
+      description: "Redirect from WWW to root [Template]",
+      expression: '(http.host eq "www.barrels.gd")',
+      action: "redirect",
+      enabled: true,
+    },
+    unknown: {
+      ref: "x3",
+      description: "Unbuilt and unknown hosts to the Barrels homepage",
+      expression: unknown.expression,
+      action: "redirect",
+      enabled: true,
+    },
   };
   const orders = [
     ["unknown", "babydoll", "www"],
@@ -857,11 +987,16 @@ test("adoption matches ref and description first, then a rule that is exactly th
     ["babydoll", "www", "unknown"],
   ];
   for (const order of orders) {
-    const result = withLive(order.map((name) => live[name]), (file) =>
-      python([REDIRECT, "--live-file", file])
+    const result = withLive(
+      order.map((name) => live[name]),
+      (file) => python([REDIRECT, "--live-file", file])
     );
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(lines(result.stdout, "replace").length, 3, `${order}: ${result.stdout}`);
+    assert.equal(
+      lines(result.stdout, "replace").length,
+      3,
+      `${order}: ${result.stdout}`
+    );
     assert.equal(lines(result.stdout, "add").length, 0, order.join());
     assert.ok(result.stdout.includes("3 after"), `${order}: ${result.stdout}`);
   }
@@ -870,21 +1005,37 @@ test("adoption matches ref and description first, then a rule that is exactly th
 test("an empty --live-file is refused, with or without --apply, and never reaches the live path", () => {
   for (const extra of [[], ["--apply"]]) {
     const result = python([REDIRECT, "--live-file", "", ...extra], {
-      env: { PATH: process.env.PATH, CLOUDFLARE_API_TOKEN: "test-token", CLOUDFLARE_ZONE_ID: "0".repeat(32) },
+      env: {
+        PATH: process.env.PATH,
+        CLOUDFLARE_API_TOKEN: "test-token",
+        CLOUDFLARE_ZONE_ID: "0".repeat(32),
+      },
     });
     assert.notEqual(result.status, 0);
-    assert.ok(result.stderr.includes("--live-file needs a path"), result.stderr);
+    assert.ok(
+      result.stderr.includes("--live-file needs a path"),
+      result.stderr
+    );
   }
-  const cache = python([CACHE, "--environment", "staging", "--live-file", "", "--apply"], {
-    env: { PATH: process.env.PATH, CLOUDFLARE_API_TOKEN: "test-token", CLOUDFLARE_ZONE_ID: "0".repeat(32) },
-  });
+  const cache = python(
+    [CACHE, "--environment", "staging", "--live-file", "", "--apply"],
+    {
+      env: {
+        PATH: process.env.PATH,
+        CLOUDFLARE_API_TOKEN: "test-token",
+        CLOUDFLARE_ZONE_ID: "0".repeat(32),
+      },
+    }
+  );
   assert.notEqual(cache.status, 0);
   assert.ok(cache.stderr.includes("--live-file needs a path"), cache.stderr);
 });
 
 test("the hosts file names the test that keeps it and the docs agreeing", () => {
-  const comment = JSON.parse(readFileSync("scripts/production/cloudflare-hosts.json", "utf8"))._comment;
+  const comment = JSON.parse(
+    readFileSync("scripts/production/cloudflare-hosts.json", "utf8")
+  )._comment;
   assert.ok(comment.includes("cloudflare-proxy.test.mjs"));
-  // The allowlist test above pins the 48 hosts; changing the list means changing it and docs/deployment.md together.
+  // The allowlist test above pins the 56 hosts; changing the list means changing it and docs/deployment.md together.
   assert.ok(comment.includes("pins"));
 });

@@ -1,8 +1,10 @@
 "use client";
 
+import type {
+  AttendanceShiftPublic,
+  RosterRuleWarningsErrorPublic,
+} from "@barrelsgd/api-client";
 import {
-  type AttendanceShiftPublic,
-  type RosterRuleWarningsErrorPublic,
   useHrGetAttendanceWeek,
   useHrProposeAttendanceCorrection,
   useHrSaveAttendance,
@@ -156,7 +158,8 @@ function AttendanceShift({
         onCancel={() => {
           setOverride(null);
           // The save before the held submission raised the revision.
-          refresh();
+          // A failed refetch keeps the current data; query state shows the error.
+          void refresh();
         }}
         onConfirm={(ruleReason) =>
           override
@@ -207,7 +210,8 @@ function AttendanceShift({
               onClick={() => {
                 const marked = localDateTime(new Date().toISOString());
                 setArrival(marked);
-                persist(false, marked, departure);
+                // persist() reports and shows its own errors.
+                void persist(false, marked, departure);
               }}
               size="sm"
               variant="outline"
@@ -231,7 +235,8 @@ function AttendanceShift({
               onClick={() => {
                 const marked = localDateTime(new Date().toISOString());
                 setDeparture(marked);
-                persist(false, arrival, marked);
+                // persist() reports and shows its own errors.
+                void persist(false, arrival, marked);
               }}
               size="sm"
               variant="outline"

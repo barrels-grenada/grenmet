@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
 from src import email_layout, operational_metrics
+from src.auth import placeholders
 from src.auth.models import User
 from src.email_config import email_settings
 from src.outbox import Outbox
@@ -459,6 +460,38 @@ async def _deliver_outbound(
     # Links in props carry tokens; nothing needs them once the mail is out.
     row.props = {}
     row.html = None
+
+
+async def drop_unsent_by_key(
+    session: AsyncSession, *, dedupe_key: str, reason: str
+) -> int:
+    """Settle the unsent mail queued under one dedupe key as skipped (``drop_unsent``)
+    and return how many changed. Rows are locked, so a concurrent send waits. The
+    caller commits."""
+    mails = (
+        await session.scalars(
+            select(OutboundEmail)
+            .where(
+                OutboundEmail.dedupe_key == dedupe_key,
+                or_(
+                    OutboundEmail.status == OutboundEmailStatus.PENDING.value,
+                    (OutboundEmail.status == OutboundEmailStatus.FAILED.value)
+                    & OutboundEmail.next_retry_at.is_not(None),
+                ),
+            )
+            .with_for_update()
+        )
+    ).all()
+    return sum(
+        drop_unsent(
+            mail,
+            reason=reason,
+            placeholder=placeholders.placeholder_email(
+                placeholders.new_placeholder_token()
+            ),
+        )
+        for mail in mails
+    )
 
 
 def is_unsent(row: OutboundEmail) -> bool:

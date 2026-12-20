@@ -5,7 +5,8 @@ import { cn } from "@barrelsgd/ui/lib/utils";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useId, useState } from "react";
+import type { FormEvent } from "react";
+import { useId, useState } from "react";
 import { searchAccount } from "@/lib/account-search";
 
 /**

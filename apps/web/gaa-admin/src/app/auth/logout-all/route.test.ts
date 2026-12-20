@@ -1,6 +1,6 @@
 vi.mock("server-only", () => ({}));
 
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const readSessionCookie = vi.hoisted(() => vi.fn());
 const logoutAllSessions = vi.hoisted(() => vi.fn());
@@ -31,6 +31,10 @@ function post(
 }
 
 describe("logout-all", () => {
+  beforeEach(() => {
+    logoutAllSessions.mockReset();
+  });
+
   it("ends every session and lands on the signed-out-everywhere page", async () => {
     readSessionCookie.mockResolvedValue("admin-session");
     const response = await post("text/html");
@@ -38,6 +42,25 @@ describe("logout-all", () => {
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe(
       "https://auth.barrels.test/signed-out?app=gaa-admin&all=1"
+    );
+  });
+
+  it("does not claim every session ended when the API call fails", async () => {
+    readSessionCookie.mockResolvedValue("admin-session");
+    logoutAllSessions.mockRejectedValue(new Error("down"));
+    const response = await post("text/html");
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(
+      "https://auth.barrels.test/signed-out?app=gaa-admin"
+    );
+  });
+
+  it("does not claim every session ended when there is no session cookie", async () => {
+    readSessionCookie.mockResolvedValue(null);
+    const response = await post("text/html");
+    expect(logoutAllSessions).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toBe(
+      "https://auth.barrels.test/signed-out?app=gaa-admin"
     );
   });
 

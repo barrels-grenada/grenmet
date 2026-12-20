@@ -1,6 +1,7 @@
 "use client";
 
-import { type ClockResult, useHrClock } from "@barrelsgd/api-client";
+import type { ClockResult } from "@barrelsgd/api-client";
+import { useHrClock } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
   Field,
@@ -115,7 +116,8 @@ export function ClockIn({ initialCode = "" }: ClockInProps) {
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        submit();
+        // submit() reports and shows its own errors.
+        void submit();
       }}
     >
       {initialCode ? null : (

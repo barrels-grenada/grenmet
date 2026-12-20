@@ -77,7 +77,7 @@ export function hrListTerminalPunchesQueryOptions(
 
 /**
  * `GET /api/v1/hr/attendance/terminal-punches`
- * @description By default UNMAPPED, NO_SHIFT and REFUSED punches, oldest first. Filter by one outcome, terminal label or Grenada local date range. Requires roster.manage in the department scope.
+ * @description By default UNMAPPED, NO_SHIFT and REFUSED punches, oldest first. Filter by one outcome, terminal label or Grenada local date range. Requires roster.manage and attendance.terminals.manage in the department scope.
  * @summary List terminal punches that need HR attention
  */
 export function useHrListTerminalPunches<

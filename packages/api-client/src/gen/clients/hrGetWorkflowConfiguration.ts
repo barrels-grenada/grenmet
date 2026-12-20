@@ -24,7 +24,7 @@ type HrGetWorkflowConfigurationResponses = {
 
 /**
  * `GET /api/v1/hr/setup/workflows`
- * @description Read active department templates with stage assignees and approval restrictions.
+ * @description Read active department templates with stage assignees and approval restrictions, for the caller's own organisations (a superuser sees all). Needs `hr.workflows.read`.
  * @summary Read workflow configuration
  */
 export function hrGetWorkflowConfiguration<ThrowOnError extends boolean = true>(

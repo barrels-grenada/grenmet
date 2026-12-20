@@ -2,7 +2,8 @@ import {
   contactSendSiteContactMessage,
   ResponseError,
 } from "@barrelsgd/api-client";
-import { CONTACT_SITE_KEY, type ContactInput } from "@/lib/contact";
+import type { ContactInput } from "@/lib/contact";
+import { CONTACT_SITE_KEY } from "@/lib/contact";
 import { reportError } from "@/lib/report-error";
 
 export type ContactResult = { ok: true } | { ok: false; message: string };

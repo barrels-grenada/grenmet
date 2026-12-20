@@ -11,11 +11,8 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import Link from "next/link";
 import { useActionState, useId } from "react";
 import { saveDateOfBirthAction } from "@/app/profile/actions";
-import {
-  type DateOfBirthFormState,
-  DOB_PURPOSE,
-  DOB_RULES,
-} from "@/lib/profile-form";
+import type { DateOfBirthFormState } from "@/lib/profile-form";
+import { DOB_PURPOSE, DOB_RULES } from "@/lib/profile-form";
 
 interface DateOfBirthFormProps {
   /** The stored date (YYYY-MM-DD), or empty. */

@@ -70,7 +70,12 @@ in `AGENTS.md`; do not request existing session authorization again.
    never hand-merge: take dev's side, then regenerate:
    `git checkout --theirs packages/api-client/src/gen && pnpm generate:api-client && git add packages/api-client/src/gen`
    (`--theirs` is dev when you are merging dev into your branch; in a rebase it
-   is your side, so use `--ours`). Regenerate `openapi.json` first if it conflicted too.
+   is your side, so use `--ours`). If `openapi.json` conflicted too, take dev's
+   side first (`git checkout --theirs apps/api/fastapi/openapi.json`) and
+   regenerate it with the env block of "Generate OpenAPI schema" in
+   `.github/workflows/ci-api.yml`, then run the client command above, then
+   `pnpm generate:api-routes`. Finish with `pnpm check:drift` and commit the
+   merge. `node scripts/agents/merge-dev.mjs` does all of this for you.
 9. **Commit `openapi.json` and the generated client changes together** (per
    `docs/api/contracts.md`) — never split them across commits.
 

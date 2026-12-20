@@ -1,8 +1,8 @@
 "use client";
 
+import type { ShiftSwapRequestPublic } from "@barrelsgd/api-client";
 import {
   hrListMyShiftSwapsQueryKey,
-  type ShiftSwapRequestPublic,
   useHrCreateShiftSwap,
   useHrGetHrProfileMe,
   useHrListAssignments,
@@ -347,7 +347,8 @@ export function ShiftExchangeEditor() {
                   inert={pendingAction !== null}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    form.handleSubmit();
+                    // No form-level onSubmit: the buttons run the saves, so there is nothing to await.
+                    void form.handleSubmit();
                   }}
                 >
                   <FieldGroup>

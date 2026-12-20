@@ -1,13 +1,13 @@
 import "server-only";
-
+import type { GradeSetup } from "@barrelsgd/api-client";
 import {
-  type GradeSetup,
   gradeInputSchema,
   hrUpdateSetupGradeStatus200Schema,
 } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
-import { runWrite, type WriteOutcome } from "@/lib/hr-setup-write";
+import type { WriteOutcome } from "@/lib/hr-setup-write";
+import { runWrite } from "@/lib/hr-setup-write";
 
 export interface GradeFields {
   band: string;

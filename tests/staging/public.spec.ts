@@ -1,4 +1,11 @@
-import { brokenImages, expect, host, test, watchPageErrors } from "./staging";
+import {
+  appUrl,
+  brokenImages,
+  expect,
+  host,
+  test,
+  watchPageErrors,
+} from "./staging";
 
 const WEATHER_TITLE = /weather/iu;
 const BRAND_LINE = /your spice weather/iu;
@@ -6,7 +13,7 @@ const ALERTS_TITLE = /alerts/iu;
 const ISSUED_TITLE = /issued forecasts/iu;
 const NOT_FOUND = /page not found/iu;
 const EMAIL = /email/iu;
-const AUTH_HOST = /auth\./u;
+const AUTH_HOST = appUrl("auth", { loose: true });
 
 // One screen for sign-in and sign-up (since 24 Nov 2026): the email, then
 // Continue sends a code; a password sits behind "More ways to sign in". The
@@ -51,10 +58,10 @@ test.describe("public weather site", () => {
     expect(errors).toEqual([]);
   });
 
-  test("the issued products feed is RSS", async ({
-    request,
-    stagingDomain,
-  }) => {
+  // @staging-only: the issued-products list reads the weather database, which the journeys stack does not create (the API answers 503).
+  test("the issued products feed is RSS", {
+    tag: "@staging-only",
+  }, async ({ request, stagingDomain }) => {
     const response = await request.get(
       host(stagingDomain, "weather", "/weather/issued/feed.xml")
     );

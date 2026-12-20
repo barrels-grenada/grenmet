@@ -3,8 +3,8 @@ import "server-only";
 import { validationErrorItemSchema } from "@barrelsgd/api-client";
 import { cookies, headers } from "next/headers";
 import type { NextResponse } from "next/server";
-import type { AuthConfig } from "../types";
-import { AuthApiError, type ValidationErrorItem } from "../types";
+import type { AuthConfig, ValidationErrorItem } from "../types";
+import { AuthApiError } from "../types";
 import { isProductionRuntime } from "./env";
 import { visitorAddressFromHeaders } from "./visitor-forward";
 

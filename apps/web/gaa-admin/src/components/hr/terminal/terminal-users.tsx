@@ -1,7 +1,7 @@
 "use client";
 
+import type { TerminalUserPublic } from "@barrelsgd/api-client";
 import {
-  type TerminalUserPublic,
   useHrAddTerminalUser,
   useHrListDepartmentMembers,
   useHrListTerminalUsers,
@@ -35,7 +35,8 @@ import {
 } from "@barrelsgd/ui/components/ui/table";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link2, Trash2 } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { rosterLabel } from "@/lib/people";
 import { reportError } from "@/lib/report-error";

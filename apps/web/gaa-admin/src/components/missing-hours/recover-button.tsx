@@ -1,9 +1,7 @@
 "use client";
 
-import {
-  eregisterRecoverMissingHour,
-  type RecoverHourResult,
-} from "@barrelsgd/api-client";
+import type { RecoverHourResult } from "@barrelsgd/api-client";
+import { eregisterRecoverMissingHour } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useState } from "react";

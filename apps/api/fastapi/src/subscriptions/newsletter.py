@@ -108,7 +108,7 @@ def set_alerts_source(loader: AlertsLoader) -> None:
 
 
 def set_forecast_source(loader: ForecastLoader) -> None:
-    """The forecast lines (wxProducts: ``src/wxproducts/newsletter_source.py``)."""
+    """The forecast lines (wxProducts: ``src/forecasts/newsletter_source.py``)."""
     _forecast_source[:] = [loader]
 
 
@@ -214,7 +214,7 @@ async def fetch_flagged_posts(
 
 def _subject(alerts: list[DigestAlert], day: date, *, test: bool) -> str:
     if not alerts:
-        head = "GMS climate newsletter"
+        head = "GMS Weather Brief"
     elif len(alerts) == 1:
         head = f"Weather alert: {alerts[0].headline}"
     else:

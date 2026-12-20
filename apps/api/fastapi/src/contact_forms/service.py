@@ -12,7 +12,7 @@ from src.utils.datetime import utc_now
 from . import email_cards
 from .config import contact_settings, recipient_for
 from .models import ContactDataRequest, ContactMessage
-from .schemas import ContactMessageBody, DataRequestCreate
+from .schemas import ContactMessageBody, DataRequestCreate, DataRequestFields
 
 logger = logging.getLogger(__name__)
 
@@ -94,17 +94,26 @@ GMS_SITE = "gms-data-request"
 async def submit_data_request(
     *, session: AsyncSession, payload: DataRequestCreate
 ) -> ContactDataRequest | None:
-    """Store a GMS climate data request; mail the inbox and confirm to the requester.
+    """Store an anonymous (deprecated route) request.
 
     A filled honeypot field is dropped silently (the caller still sees success).
     """
     if payload.website:
         logger.info("Data request honeypot tripped; dropped")
         return None
+    return await store_data_request(
+        session=session, payload=payload, name=payload.name, email=str(payload.email)
+    )
+
+
+async def store_data_request(
+    *, session: AsyncSession, payload: DataRequestFields, name: str, email: str
+) -> ContactDataRequest:
+    """Store a GMS climate data request; mail the inbox and confirm to the requester."""
     item = ContactDataRequest(
         site=GMS_SITE,
-        name=payload.name.strip(),
-        email=str(payload.email).strip(),
+        name=name.strip(),
+        email=email.strip(),
         organisation=payload.organisation.strip(),
         purpose=payload.purpose.strip(),
         parameters=[p.value for p in payload.parameters],

@@ -55,6 +55,12 @@ class AuthoringError(BaseModel):
     detail: str | list[dict[str, Any]]
 
 
+# Error body of the public weather product feeds (wxproducts, forecasts). A comment,
+# not a docstring: a docstring would change the OpenAPI schema.
+class ProductFeedError(BaseModel):
+    error: str
+
+
 class ErrorMessage(BaseModel):
     """Error envelope keyed ``error`` rather than ``detail``; the rate limiter answers 429 with it."""
 

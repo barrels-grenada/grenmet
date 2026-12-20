@@ -36,14 +36,13 @@ export default async function SettlementPage({
 
   return (
     <DashShell
-      active="finance"
       currentOrganiser={managed.organiser.slug}
       event={listing ? shellEventOf(listing) : null}
       eventName={report.title}
       organisers={managed.organisers}
       viewerName={viewer.name}
     >
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <Link
@@ -69,7 +68,7 @@ export default async function SettlementPage({
           </a>
         </div>
         <SettlementReport report={report} />
-      </main>
+      </div>
     </DashShell>
   );
 }

@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
-  existsSync,
   readdirSync,
-  statSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,6 +20,10 @@ import {
   migrationServices,
   routedServices,
 } from "../ci/release-scope.mjs";
+
+const INIT_SCRIPT_MISSING = /infra\/postgres\/init-databases\.sh is missing/u;
+const POSTGRES_BIND_MOUNT = /^\s+- \.\.\/postgres\//mu;
+const WORKER_STOP = / stop --timeout 60 worker nhc-worker$/u;
 
 const DOCKER_25_REQUIRED = /Docker Engine 25 or later is required/u;
 
@@ -372,7 +376,7 @@ test("a deploy refuses when a db script is missing from the checkout (#3917)", (
     skipDbScripts: ["init-databases.sh"],
   });
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /infra\/postgres\/init-databases\.sh is missing/u);
+  assert.match(result.stderr, INIT_SCRIPT_MISSING);
   assert.equal(calls.includes("up -d"), false);
 });
 
@@ -380,7 +384,7 @@ test("the deploy compose mounts the db scripts from CORE_DB_SCRIPTS_DIR only", (
   const text = readFileSync(DEPLOY_COMPOSE, "utf8");
   for (const script of DB_SCRIPTS)
     assert.ok(text.includes(`\${CORE_DB_SCRIPTS_DIR:-../postgres}/${script}:`));
-  assert.equal(/^\s+- \.\.\/postgres\//mu.test(text), false);
+  assert.equal(POSTGRES_BIND_MOUNT.test(text), false);
 });
 
 for (const environment of ["staging", "production"]) {
@@ -528,6 +532,29 @@ test("a changed network subnet stops the whole project before the databases star
     false,
     "stopping the project must keep its volumes"
   );
+});
+
+test("the workers stop before the db container is recreated and start again after (#2068)", () => {
+  const { result, calls } = runDeploy({ environment: "staging" });
+  assert.equal(result.status, 0, result.stderr);
+  const lines = calls.split("\n");
+  const stop = lines.findIndex((line) => WORKER_STOP.test(line));
+  const databases = lines.findIndex((line) => line.includes(" up -d --wait"));
+  const start = lines.findIndex(
+    (line) => line.includes(" up -d ") && line.includes("--no-deps")
+  );
+  assert.notEqual(stop, -1, "expected the workers to be stopped");
+  assert.ok(stop < databases, "workers must stop before the db is recreated");
+  assert.ok(databases < start, "the app services start after the databases");
+});
+
+test("an unchanged db container leaves the workers running (#2068)", () => {
+  const { result, calls } = runDeploy({
+    environment: "staging",
+    extraEnv: { TEST_UNCHANGED_SERVICE: "db" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(calls.includes(" stop --timeout 60"), false);
 });
 
 test("a failure after the project was stopped says nothing is serving", () => {

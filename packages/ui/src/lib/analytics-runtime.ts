@@ -1,12 +1,10 @@
 import type { CaptureResult, PostHog } from "posthog-js";
-import {
-  type AnalyticsConfig,
-  type AnalyticsEvent,
-  type EventProperties,
-  pageSection,
-  SCHEMA_VERSION,
-  sanitizeEvent,
+import type {
+  AnalyticsConfig,
+  AnalyticsEvent,
+  EventProperties,
 } from "./analytics-policy";
+import { pageSection, SCHEMA_VERSION, sanitizeEvent } from "./analytics-policy";
 import { writeBrowserCookie } from "./browser-cookie";
 import { analyticsAllowed } from "./consent-store";
 import {

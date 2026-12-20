@@ -1,17 +1,19 @@
 "use client";
 
+import type {
+  LeaveRequestPublic,
+  LeaveType,
+  ProfAppointmentType,
+  WorkingDaysPublic,
+} from "@barrelsgd/api-client";
 import {
   hrGetMyLeaveRequestsQueryKey,
-  type LeaveRequestPublic,
-  type LeaveType,
-  type ProfAppointmentType,
   useHrCreateLeaveRequest,
   useHrGetHrProfileMe,
   useHrGetMyLeaveRequests,
   useHrGetWorkingDays,
   useHrSubmitLeaveRequest,
   useHrUpdateLeaveRequest,
-  type WorkingDaysPublic,
 } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Checkbox } from "@barrelsgd/ui/components/ui/checkbox";
@@ -52,10 +54,8 @@ import {
   useSigning,
 } from "@/components/hr/signatures/signature-api";
 import { SigningPanel } from "@/components/hr/signatures/signing-panel";
-import {
-  SubmissionDate,
-  type SubmissionMetadata,
-} from "@/components/hr/submission-date";
+import type { SubmissionMetadata } from "@/components/hr/submission-date";
+import { SubmissionDate } from "@/components/hr/submission-date";
 import {
   useEditorPrefill,
   useProfileReference,
@@ -599,7 +599,8 @@ export function LeaveApplicationEditor() {
                   inert={pendingAction !== null}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    form.handleSubmit();
+                    // No form-level onSubmit: the buttons run the saves, so there is nothing to await.
+                    void form.handleSubmit();
                   }}
                 >
                   <FieldGroup>
@@ -801,7 +802,6 @@ export function LeaveApplicationEditor() {
                           htmlFor={field.name}
                         >
                           <Checkbox
-                            aria-label="Request salary in advance"
                             checked={field.state.value}
                             id={field.name}
                             onCheckedChange={(checked) =>
@@ -886,7 +886,6 @@ export function LeaveApplicationEditor() {
                           htmlFor={field.name}
                         >
                           <Checkbox
-                            aria-label="An acting appointment will be required"
                             checked={field.state.value}
                             id={field.name}
                             onCheckedChange={(checked) =>

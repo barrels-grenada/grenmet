@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
 import referendumJson from "@/data/derived/referendum";
 import resultsJson from "@/data/derived/results";
+import type { Data, ReferendumFile } from "@/data/events";
 import {
-  type Data,
   eventDivisions,
   eventNational,
   eventResult,
   eventSource,
   isOfficial,
-  type ReferendumFile,
 } from "@/data/events";
 import type { ResultsFile } from "@/data/types";
 

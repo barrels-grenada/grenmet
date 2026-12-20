@@ -1,10 +1,12 @@
 import "server-only";
+import type {
+  EffectiveAccess,
+  OrganisationPublic,
+} from "@barrelsgd/api-client";
 import {
   authGetEffectiveAccess,
   createClient,
-  type EffectiveAccess,
   hrGetOrganisations,
-  type OrganisationPublic,
   ResponseError,
 } from "@barrelsgd/api-client";
 import {
@@ -16,7 +18,8 @@ import {
   exchangeSessionForAccessToken,
   readSessionCookie,
 } from "@/lib/server-session";
-import { type PayrollAccess, payrollAccess } from "./payroll-access";
+import type { PayrollAccess } from "./payroll-access";
+import { payrollAccess } from "./payroll-access";
 import { isMfaRequired, isStepUpRequired } from "./payroll-failure";
 
 const API_PREFIX = /\/api\/v1(?=\/|$)/u;

@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-376 variables.
+389 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -43,7 +43,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `AUTH_ALLOWED_RETURN_HOSTS` | web: auth | no | no | `""` |
 | `AUTH_API_URL` | web: account, admin, auth, bookings, cap, cms, events, gaa-admin, gms, gmsdash, hr, ops | no | no | `"http://localhost:8000"` |
 | `AUTH_API_V1_STR` | web: account, admin, auth, bookings, cap, events, gaa-admin, gms, gmsdash, hr, ops | no | no | `"/api/v1"` |
-| `AUTH_APP_URL` | web: account, admin, auth, bookings, cap, cms, events, gaa-admin, gmsdash, hr, ops | no | no | `"http://localhost:3000"` |
+| `AUTH_APP_URL` | web: account, admin, auth, bookings, cap, cms, events, gaa-admin, gms, gmsdash, hr, ops | no | no | `"http://localhost:3000"` |
 | `AUTH_FRONTEND_URL` | api: auth | no | no | `"http://localhost:3000"` |
 | `AUTH_PRIVILEGED_MFA_MODE` | api: auth | no | no | unset |
 | `AUTH_SESSION_COOKIE_NAME` | web: auth | no | no | `"auth_session"` |
@@ -52,7 +52,9 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `AUTH_TURNSTILE_FLAGGED_NETWORKS` | api: turnstile | no | no | `""` |
 | `AUTH_TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
 | `AUTH_VISITOR_PROXY_HOPS` | web: auth | no | no | `1` |
+| `AVIATIONMET_ANTHROPIC_API_KEY` | api: aviationmet | yes | no | hidden (secret) |
 | `AVIATIONMET_ISSUER_ORGANISATION_ID` | api: aviationmet | no | no | `"gaa"` |
+| `AVIATIONMET_SUMMARY_DAILY_CALL_CAP` | api: aviationmet | no | no | `200` |
 | `AWC_BASE_URL` | api: eregister | no | no | `"https://aviationweather.gov/api/data"` |
 | `AWC_CACHE_SECONDS` | api: eregister | no | no | `600` |
 | `AWC_CROSSCHECK_ENABLED` | api: eregister | no | no | `true` |
@@ -143,6 +145,13 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `ENVIRONMENT_FORECAST_HOURS` | api: environmental | no | no | `120` |
 | `ENVIRONMENT_REQUEST_TIMEOUT_SECONDS` | api: environmental | no | no | `600` |
 | `ENVIRONMENT_STALE_AFTER_HOURS` | api: environmental | no | no | `12` |
+| `EONET_BASE_URL` | api: environmental | no | no | `"https://eonet.gsfc.nasa.gov/api/v3/events"` |
+| `EONET_CONNECT_TIMEOUT_SECONDS` | api: environmental | no | no | `10.0` |
+| `EONET_ENABLED` | api: environmental | no | no | `false` |
+| `EONET_LOOKBACK_DAYS` | api: environmental | no | no | `30` |
+| `EONET_RADIUS_KM` | api: environmental | no | no | `1000.0` |
+| `EONET_READ_TIMEOUT_SECONDS` | api: environmental | no | no | `30.0` |
+| `EONET_STALE_AFTER_HOURS` | api: environmental | no | no | `8` |
 | `EREGISTER_DATABASE_URL` | api: eregister | yes | no | hidden (secret) |
 | `EREGISTER_DB_NAME` | api: eregister/migrations/env | no | no | `"eregister"` |
 | `EREGISTER_OBS_RECIPIENTS` | api: eregister | no | no | `""` |
@@ -166,6 +175,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `FRONTEND_HOST` | api: settings | no | no | unset |
 | `GAA_ADMIN_APP_URL` | api: auth; web: hr | no | no | `"http://localhost:3001"` |
 | `GAA_ADMIN_SSO_CLIENT_SECRET` | api: auth; web: gaa-admin | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
+| `GAMES_SITE_URL` | web: games | no | no | see `apps/web/games/src/env.ts` |
 | `GMSDASH_APP_URL` | api: auth | no | no | `"http://localhost:3013"` |
 | `GMSDASH_SESSION_COOKIE_NAME` | web: gmsdash | no | no | `"gmsdash_session"` |
 | `GMSDASH_SSO_CLIENT_SECRET` | api: auth; web: gmsdash | yes | no | hidden (secret) |
@@ -227,6 +237,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEWSLETTER_POSTS_FEED_URL` | api: subscriptions | no | no | unset |
 | `NEXT_PHASE` | web: account | no | no | unset |
 | `NEXT_PUBLIC_API_URL` | web: docs, gaa-admin, mbia, signal; pwa: janitor, salesbus, shopkeeper | no | no | web docs, web mbia, web signal: `"http://localhost:8000"`; web gaa-admin: `""`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
+| `NEXT_PUBLIC_AUTH_APP_URL` | web: games | no | no | see `apps/web/games/src/env.ts` |
 | `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY` | web: auth | no | no | `""` |
 | `NEXT_PUBLIC_AUTH_URL` | pwa: janitor, salesbus, shopkeeper | no | no | pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | web: gms | no | no | `""` |
@@ -257,6 +268,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `OPS_APP_URL` | api: auth | no | no | `"http://localhost:3044"` |
 | `OPS_SESSION_COOKIE_NAME` | web: ops | no | no | `"ops_session"` |
 | `OPS_SSO_CLIENT_SECRET` | api: auth; web: ops | yes | no | hidden (secret) |
+| `ORG_PUSH_AGENTS_ENABLED` | api: organisations | no | no | `false` |
 | `ORG_SECRET_ENCRYPTION_KEYS` | api: organisations | yes | no | hidden (secret) |
 | `OUTBOX_ALERT_THRESHOLD` | api: worker | no | no | `0` |
 | `OUTBOX_DEAD_WINDOW_HOURS` | api: worker | no | no | `24` |
@@ -373,7 +385,8 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `VITE_API_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
 | `VITE_AUTH_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
 | `WEATHER_APP_URL` | api: auth | no | no | `"http://localhost:3003"` |
-| `WEATHER_SSO_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
+| `WEATHER_SESSION_COOKIE_NAME` | web: gms | no | no | `"weather_session"` |
+| `WEATHER_SSO_CLIENT_SECRET` | api: auth; web: gms | yes | no | hidden (secret) |
 | `WEBPUSH_CONTACT` | api: push | no | no | unset |
 | `WEBPUSH_MAX_FAILURES` | api: push | no | no | `10` |
 | `WEBPUSH_VAPID_PRIVATE_KEY` | api: push | yes | no | hidden (secret) |

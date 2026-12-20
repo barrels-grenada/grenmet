@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  hrGetParkingPermitsStatus200Schema,
-  type ParkingPermitListPublic,
-} from "@barrelsgd/api-client";
+import type { ParkingPermitListPublic } from "@barrelsgd/api-client";
+import { hrGetParkingPermitsStatus200Schema } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";

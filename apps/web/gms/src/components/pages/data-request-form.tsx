@@ -8,16 +8,14 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
-import { Turnstile } from "@barrelsgd/ui/components/ui/turnstile";
 import type { FormState } from "@barrelsgd/ui/lib/form-state";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DATA_FORMATS,
   DATA_PARAMETERS,
   dataRequestSchema,
   INTENDED_USES,
 } from "@/lib/data-request";
-import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
 import { useHydrated } from "@/lib/use-hydrated";
 
@@ -25,8 +23,6 @@ function readForm(form: HTMLFormElement) {
   const data = new FormData(form);
   const text = (key: string) => String(data.get(key) ?? "");
   return {
-    name: text("name"),
-    email: text("email"),
     organisation: text("organisation"),
     purpose: text("purpose"),
     parameters: data.getAll("parameters").map(String),
@@ -36,16 +32,86 @@ function readForm(form: HTMLFormElement) {
     dataFormat: text("dataFormat"),
     intendedUse: text("intendedUse"),
     consent: data.get("consent") === "on",
-    website: text("website"),
   };
 }
 
+interface AccountStatus {
+  email?: string;
+  name?: string;
+  signedIn?: boolean;
+}
+
+interface Account {
+  email: string;
+  name: string;
+}
+
+/** The sign-in step: a plain link, so it works before the page script runs. */
+function SignInStep() {
+  return (
+    <div className="border-gm-border bg-gm-surface max-w-2xl space-y-3 rounded border-l-4 px-4 py-4">
+      <h3 className="text-gm-heading text-lg font-semibold">
+        Sign in to request data
+      </h3>
+      <p className="text-body-base text-gm-text-secondary">
+        Data requests need a Barrels account, so we can reply to you and keep
+        your requests together. Signing in takes a minute, and you come back to
+        this form.
+      </p>
+      <Button asChild>
+        <a href="/auth/start?returnTo=/climate/data-request">
+          Sign in to request data
+        </a>
+      </Button>
+    </div>
+  );
+}
+
+/** Reads who is signed in from `/auth/me` (the page itself stays static). */
 export function DataRequestForm() {
+  const [account, setAccount] = useState<Account | null | undefined>(undefined);
+
+  useEffect(() => {
+    let live = true;
+    fetch("/auth/me", { cache: "no-store" })
+      .then((res): Promise<AccountStatus | null> | null =>
+        res.ok ? (res.json() as Promise<AccountStatus>) : null
+      )
+      .then(
+        (
+          body: { signedIn?: boolean; name?: string; email?: string } | null
+        ) => {
+          if (!live) {
+            return;
+          }
+          setAccount(
+            body?.signedIn && body.email
+              ? { email: body.email, name: body.name || body.email }
+              : null
+          );
+        }
+      )
+      .catch((error: unknown) => {
+        reportError(error, "gms-data-request-account");
+        if (live) {
+          setAccount(null);
+        }
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (!account) {
+    return <SignInStep />;
+  }
+  return <DataRequestFields account={account} />;
+}
+
+function DataRequestFields({ account }: { account: Account }) {
   const hydrated = useHydrated();
   const [state, setState] = useState<FormState>({ status: "idle" });
   const errorRef = useRef<HTMLParagraphElement>(null);
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const [turnstileReset, setTurnstileReset] = useState(0);
 
   function fail(message: string) {
     setState({ status: "error", message });
@@ -66,13 +132,14 @@ export function DataRequestForm() {
       const res = await fetch("/api/data-request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...parsed.data,
-          turnstileToken: turnstileToken ?? undefined,
-        }),
+        body: JSON.stringify(parsed.data),
       });
+      if (res.status === 401) {
+        // The session ended while the form was open: back to the sign-in step.
+        window.location.assign("/auth/start?returnTo=/climate/data-request");
+        return;
+      }
       if (!res.ok) {
-        setTurnstileReset((n) => n + 1);
         const body = (await res.json().catch(() => ({}))) as {
           error?: string;
         };
@@ -115,8 +182,9 @@ export function DataRequestForm() {
             autoComplete="name"
             id="dr-name"
             name="name"
-            required
+            readOnly
             type="text"
+            value={account.name}
           />
         </div>
         <div className="space-y-2">
@@ -126,8 +194,9 @@ export function DataRequestForm() {
             id="dr-email"
             inputMode="email"
             name="email"
-            required
+            readOnly
             type="email"
+            value={account.email}
           />
         </div>
       </div>
@@ -230,17 +299,6 @@ export function DataRequestForm() {
           ))}
         </NativeSelect>
       </div>
-      {/* Honeypot: hidden from people and assistive technology. */}
-      <div aria-hidden="true" className="absolute -left-[9999px]">
-        <label htmlFor="dr-website">Leave this field empty</label>
-        <input
-          autoComplete="off"
-          id="dr-website"
-          name="website"
-          tabIndex={-1}
-          type="text"
-        />
-      </div>
       <label className="text-body-base flex items-start gap-3">
         <input
           className="accent-primary mt-1 size-5 shrink-0"
@@ -254,11 +312,6 @@ export function DataRequestForm() {
           email about this request.
         </span>
       </label>
-      <Turnstile
-        onToken={setTurnstileToken}
-        resetKey={turnstileReset}
-        siteKey={env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
-      />
       <Button
         disabled={!hydrated || state.status === "submitting"}
         type="submit"

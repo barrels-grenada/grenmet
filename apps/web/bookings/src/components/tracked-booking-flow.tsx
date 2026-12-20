@@ -1,11 +1,11 @@
 "use client";
 
-import {
-  BookingFlow,
-  type BookingFlowProps,
-  type BookingTrackEvent,
-  type BookingTrackProperties,
+import type {
+  BookingFlowProps,
+  BookingTrackEvent,
+  BookingTrackProperties,
 } from "@barrelsgd/bookings-web/components/booking-flow";
+import { BookingFlow } from "@barrelsgd/bookings-web/components/booking-flow";
 import { createFunnel } from "@barrelsgd/ui/lib/funnel-analytics";
 
 const funnel = createFunnel("bookings");

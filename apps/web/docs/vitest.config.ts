@@ -12,6 +12,12 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
   },
   resolve: {
-    alias: { "@": path.resolve(import.meta.dirname, "./src") },
+    alias: {
+      "content-collections": path.resolve(
+        import.meta.dirname,
+        "./.content-collections/generated/index.js"
+      ),
+      "@": path.resolve(import.meta.dirname, "./src"),
+    },
   },
 });

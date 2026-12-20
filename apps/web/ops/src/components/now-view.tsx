@@ -79,9 +79,10 @@ function useWakeLock(active: boolean) {
       }
     };
     const onVisible = () => {
-      if (document.visibilityState === "visible" && !cancelled) acquire();
+      if (document.visibilityState === "visible" && !cancelled) void acquire();
     };
-    acquire();
+    // acquire() catches its own failure.
+    void acquire();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
@@ -128,13 +129,119 @@ function Banner({
   );
 }
 
+/** Incidents as cards: title, a written severity and the opening time, each linking to the incident. */
+export function IncidentList({
+  items,
+  org,
+}: {
+  items: readonly PictureItemPublic[];
+  org: string;
+}) {
+  return (
+    <ul className="space-y-3">
+      {newestFirst(items).map((item) => (
+        <li className="rounded-lg border p-3" key={item.id}>
+          <div className="flex items-start justify-between gap-2">
+            <a
+              className="text-sm font-medium hover:underline"
+              href={`/${encodeURIComponent(org)}/incidents/${encodeURIComponent(item.id)}`}
+            >
+              {item.title}
+            </a>
+            <span
+              className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${
+                isSevere(item.severity)
+                  ? "border-destructive bg-destructive/10"
+                  : "border-warning bg-warning/10"
+              }`}
+            >
+              {item.severity}
+            </span>
+          </div>
+          <p className="text-muted-foreground mt-0.5 text-xs">
+            Opened {formatTime(item.occurred_at)}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The shift log as a timeline, newest first; each entry links to its page. */
+export function ShiftTimeline({
+  items,
+  org,
+}: {
+  items: readonly PictureItemPublic[];
+  org: string;
+}) {
+  return (
+    <ol className="relative space-y-4 border-l pl-4">
+      {newestFirst(items).map((item) => (
+        <li className="relative" key={item.id}>
+          <span
+            aria-hidden="true"
+            className="bg-primary absolute top-1.5 -left-[21px] size-2 rounded-full"
+          />
+          <p className="font-mono text-xs tabular-nums">
+            {formatTime(item.occurred_at)}
+          </p>
+          <a
+            className="text-sm hover:underline"
+            href={`/${encodeURIComponent(org)}/log/entries/${encodeURIComponent(item.id)}`}
+          >
+            {item.title}
+          </a>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function SectionItems({
+  items,
+  org,
+  sectionKey,
+  size,
+  wall,
+}: {
+  items: readonly PictureItemPublic[];
+  org: string;
+  sectionKey: string;
+  size: Size;
+  wall: boolean;
+}) {
+  if (!wall && sectionKey === "incidents")
+    return <IncidentList items={items} org={org} />;
+  if (!wall && sectionKey === OPSLOG_SECTION)
+    return <ShiftTimeline items={items} org={org} />;
+  return (
+    <ul className={`space-y-1 ${size.item}`}>
+      {newestFirst(items).map((item) => (
+        <li className="flex gap-3" key={item.id}>
+          <span className="text-muted-foreground tabular-nums">
+            {formatTime(item.occurred_at)}
+          </span>
+          <span>{item.title}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Section({
   countOnly = false,
   enabled,
   items,
+  org,
+  sectionKey,
   size,
   title,
+  wall,
 }: {
+  org: string;
+  sectionKey: string;
+  wall: boolean;
   /** Wall mode shows how many entries, never their text: the room reads the wall. */
   countOnly?: boolean;
   enabled: boolean;
@@ -142,9 +249,21 @@ function Section({
   size: Size;
   title: string;
 }) {
+  const open = items.length;
   return (
     <section aria-label={title} className="bg-card rounded-md border p-4">
-      <h2 className={`mb-2 ${size.title}`}>{title}</h2>
+      <h2
+        className={`mb-2 flex items-baseline justify-between gap-2 ${size.title}`}
+      >
+        {title}
+        {!wall && enabled && open > 0 ? (
+          <span className="text-muted-foreground text-xs font-normal">
+            {sectionKey === "incidents"
+              ? `${open} open`
+              : `${open} ${open === 1 ? "entry" : "entries"}`}
+          </span>
+        ) : null}
+      </h2>
       {enabled ? null : (
         <p className={`text-muted-foreground ${size.item}`}>Not switched on</p>
       )}
@@ -156,17 +275,14 @@ function Section({
           {items.length} {items.length === 1 ? "entry" : "entries"}
         </p>
       ) : null}
-      {enabled && !countOnly && items.length > 0 ? (
-        <ul className={`space-y-1 ${size.item}`}>
-          {newestFirst(items).map((item) => (
-            <li className="flex gap-3" key={item.id}>
-              <span className="text-muted-foreground tabular-nums">
-                {formatTime(item.occurred_at)}
-              </span>
-              <span>{item.title}</span>
-            </li>
-          ))}
-        </ul>
+      {enabled && !countOnly && open > 0 ? (
+        <SectionItems
+          items={items}
+          org={org}
+          sectionKey={sectionKey}
+          size={size}
+          wall={wall}
+        />
       ) : null}
     </section>
   );
@@ -315,8 +431,11 @@ export function NowView({
               enabled={s.enabled}
               items={s.items}
               key={s.key}
+              org={org}
+              sectionKey={s.key}
               size={size}
               title={sectionTitle(s.key)}
+              wall={wall}
             />
           ))}
       </div>

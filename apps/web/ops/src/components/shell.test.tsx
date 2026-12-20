@@ -1,0 +1,84 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/gaa/incidents/1",
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock("@barrelsgd/theme/components/preferences-provider", () => {
+  const state: Record<string, unknown> = {
+    isSynced: false,
+    sidebarCollapsible: "icon",
+    sidebarVariant: "inset",
+    themeMode: "light",
+    resolvedThemeMode: "light",
+    themePreset: "default",
+    font: "inter",
+    contentLayout: "centered",
+    navbarStyle: "sticky",
+  };
+  return {
+    PreferencesStoreProvider: ({ children }: { children: React.ReactNode }) =>
+      children,
+    usePreferencesStore: (selector: (s: Record<string, unknown>) => unknown) =>
+      selector(state),
+  };
+});
+// AdminShell is an async Server Component (it reads cookies): render the
+// kit's own frame with fixed values instead.
+vi.mock("@barrelsgd/admin-kit/components/admin-shell", async () => {
+  const { AdminShellFrame } = await import(
+    "@barrelsgd/admin-kit/components/admin-shell-frame"
+  );
+  return {
+    AdminShell: (props: Parameters<typeof AdminShellFrame>[0]) => (
+      <AdminShellFrame
+        {...props}
+        collapsible="icon"
+        defaultOpen
+        variant="inset"
+      />
+    ),
+  };
+});
+
+import { opsNavigation, Shell } from "./shell";
+
+const ids = (org?: string) =>
+  opsNavigation(org).flatMap((g) => g.items.map((i) => i.id));
+
+describe("ops shell", () => {
+  it("offers only the organisation list before an organisation is chosen", () => {
+    expect(ids()).toEqual(["organisations"]);
+  });
+
+  it("offers the three views for an organisation, never the list", () => {
+    expect(ids("gaa")).toEqual(["now", "incidents", "log"]);
+  });
+
+  it("draws the admin shell with its main, user and sign-out", () => {
+    render(
+      <Shell email="a@b.test" name="Ada" org="gaa" title="GAA, incidents">
+        <p>Page</p>
+      </Shell>
+    );
+    const main = screen.getByRole("main");
+    expect(within(main).getByText("Page")).toBeInTheDocument();
+    expect(screen.getAllByText("GAA, incidents").length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole("link", { name: "Incidents" }).length
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText("Ada").length).toBeGreaterThan(0);
+  });
+
+  it("keeps the wall screen free of chrome", () => {
+    render(
+      <Shell email="a@b.test" org="gaa" title="GAA, now" wall>
+        <p>Picture</p>
+      </Shell>
+    );
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.queryByText("a@b.test")).toBeNull();
+    expect(within(screen.getByRole("main")).getByText("Picture")).toBeVisible();
+  });
+});

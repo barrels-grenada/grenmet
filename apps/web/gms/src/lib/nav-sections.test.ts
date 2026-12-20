@@ -5,12 +5,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import type { NavSection } from "@/lib/nav-sections";
 import {
   FOOTER_GROUP,
   FOOTER_GROUP_SECTION,
   isComing,
   NAV_SECTIONS,
-  type NavSection,
   PUBLIC_NAV_SECTIONS,
   plannedPaths,
   sectionLinks,

@@ -32,7 +32,7 @@ test("a warning is drafted, checked by a second forecaster, issued and cancelled
 }, async ({ browser }) => {
   test.skip(
     !(STATE_A && STATE_B),
-    "Needs E2E_AVIATION_STATE_A and E2E_AVIATION_STATE_B (two staging forecasters)."
+    "Needs E2E_AVIATION_STATE_A and E2E_AVIATION_STATE_B (two staging forecasters; a manual journey no workflow runs yet, #4344, docs/testing.md)."
   );
 
   const drafter = await browser.newContext({

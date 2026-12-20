@@ -1,11 +1,11 @@
 // The account menu lives in @barrelsgd/ui. Its tests run here because this app
 // already has the jsdom and Testing Library setup; packages/ui has neither.
-import {
-  AccountMenu,
-  type AccountMenuApp,
-  type AccountMenuSignOut,
-  type AccountMenuUser,
+import type {
+  AccountMenuApp,
+  AccountMenuSignOut,
+  AccountMenuUser,
 } from "@barrelsgd/ui/components/account-menu";
+import { AccountMenu } from "@barrelsgd/ui/components/account-menu";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";

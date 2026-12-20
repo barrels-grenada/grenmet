@@ -1,18 +1,20 @@
 import "server-only";
-
+import type {
+  RosterRuleSetPublic,
+  RosterRuleSetUpdate,
+} from "@barrelsgd/api-client";
 import {
   hrGetDepartmentRuleSetStatus200Schema,
   hrGetOrganisationRuleSetStatus200Schema,
   hrPutDepartmentRuleSetStatus200Schema,
   hrPutOrganisationRuleSetStatus200Schema,
-  type RosterRuleSetPublic,
-  type RosterRuleSetUpdate,
   rosterRuleSetUpdateSchema,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch, authApiFetchResponse } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
-import { runWrite, type WriteOutcome } from "@/lib/hr-setup-write";
+import type { WriteOutcome } from "@/lib/hr-setup-write";
+import { runWrite } from "@/lib/hr-setup-write";
 import { reportError } from "@/lib/report-error";
 
 export type RuleSetLoad =

@@ -8,10 +8,8 @@ import { NotificationPreferencesPanel } from "@/components/notification-preferen
 import { ReauthNotice } from "@/components/reauth-notice";
 import { SignInAgainForm } from "@/components/sign-in-again-form";
 import { getMyNotificationPreferences } from "@/lib/notification-preferences-api";
-import {
-  MFA_ENROLMENT_REQUIRED_CODE,
-  type ReauthReturnPath,
-} from "@/lib/reauth";
+import type { ReauthReturnPath } from "@/lib/reauth";
+import { MFA_ENROLMENT_REQUIRED_CODE } from "@/lib/reauth";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
 

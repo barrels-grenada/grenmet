@@ -1,0 +1,11 @@
+# Cosmic Ray mutation run for the API (#3294). Run from apps/api/fastapi so the
+# `src.*` import root resolves; mutmut cannot (it rejects modules named `src.*`).
+# Guide: docs/testing.md, Mutation testing.
+[cosmic-ray]
+module-path = "src/utils/signed_token.py"
+timeout = 120.0
+excluded-modules = []
+test-command = "uv run --frozen --package fast-back pytest tests/utils/test_signed_token.py -x -q --no-cov -p no:cacheprovider"
+
+[cosmic-ray.distributor]
+name = "local"

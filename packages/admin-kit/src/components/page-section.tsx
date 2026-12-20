@@ -8,7 +8,8 @@ import {
 } from "@barrelsgd/ui/components/ui/card";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import type { ReactNode } from "react";
-import { EmptyState, type EmptyStateProps } from "./empty-state";
+import type { EmptyStateProps } from "./empty-state";
+import { EmptyState } from "./empty-state";
 
 export interface PageSectionProps {
   /** Buttons or links for the section (top right). */

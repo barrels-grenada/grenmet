@@ -6,7 +6,8 @@ import {
   SectorDeskCard,
   SectorWeek,
 } from "@/components/home/data-sections";
-import { fetchHomeContent, type HomeContent } from "@/lib/cms";
+import type { HomeContent } from "@/lib/cms";
+import { fetchHomeContent } from "@/lib/cms";
 import { fetchMonthSummary, fetchSectorOutlook } from "@/lib/products";
 
 vi.mock("@/lib/cms", async (importOriginal) => {

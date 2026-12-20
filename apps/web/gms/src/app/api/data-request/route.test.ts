@@ -1,22 +1,38 @@
 // @vitest-environment node
+
 import { ResponseError } from "@barrelsgd/api-client";
+import { AuthApiError } from "@barrelsgd/auth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const contactSendDataRequest = vi.hoisted(() => vi.fn());
+const contactSendMyDataRequest = vi.hoisted(() => vi.fn());
 const reportError = vi.hoisted(() => vi.fn());
 
 vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
-  contactSendDataRequest,
+  contactSendMyDataRequest,
 }));
-vi.mock("@/lib/env", () => ({ env: { AUTH_API_URL: "http://api.test" } }));
+const readSessionCookie = vi.hoisted(() => vi.fn());
+const exchangeSessionForAccessToken = vi.hoisted(() => vi.fn());
+const isSameOrigin = vi.hoisted(() => vi.fn());
+
+vi.mock("@barrelsgd/auth/server", () => ({
+  readSessionCookie,
+  exchangeSessionForAccessToken,
+  isSameOrigin,
+}));
+vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
+vi.mock("@/lib/env", () => ({
+  env: {
+    AUTH_API_URL: "http://api.test",
+    TRUSTED_WEB_SECRET: "trusted-web-secret-01",
+    VISITOR_IP_PROXY_HOPS: 1,
+  },
+}));
 vi.mock("@/lib/report-error", () => ({ reportError }));
 
 import { POST } from "./route";
 
 const valid = {
-  name: "Ada Researcher",
-  email: "ada@example.test",
   organisation: "University of Somewhere",
   purpose: "Rainfall trends for a flood study.",
   parameters: ["rainfall", "temperature"],
@@ -47,20 +63,24 @@ function responseError(status: number) {
 }
 
 beforeEach(() => {
-  contactSendDataRequest.mockReset();
+  contactSendMyDataRequest.mockReset();
   reportError.mockReset();
+  isSameOrigin.mockReset().mockReturnValue(true);
+  readSessionCookie.mockReset().mockResolvedValue("session-secret");
+  exchangeSessionForAccessToken
+    .mockReset()
+    .mockResolvedValue({ access_token: "access-1" });
 });
 
 describe("POST /api/data-request", () => {
   it("maps a valid request to the FastAPI body", async () => {
-    contactSendDataRequest.mockReturnValue({
+    contactSendMyDataRequest.mockReturnValue({
       unwrap: () => Promise.resolve({ ok: true }),
     });
     const response = await POST(request(valid));
     expect(response.status).toBe(202);
-    expect(contactSendDataRequest).toHaveBeenCalledWith(
+    expect(contactSendMyDataRequest).toHaveBeenCalledWith(
       expect.objectContaining({
-        baseURL: "http://api.test",
         body: expect.objectContaining({
           organisation: "University of Somewhere",
           period_start: "2000-01-01",
@@ -68,7 +88,6 @@ describe("POST /api/data-request", () => {
           data_format: "csv",
           intended_use: "academic",
           consent: true,
-          website: null,
         }),
       })
     );
@@ -80,57 +99,93 @@ describe("POST /api/data-request", () => {
       {},
       { ...valid, consent: false },
       { ...valid, parameters: [] },
-      { ...valid, email: "nope" },
       { ...valid, periodStart: "2021-01-01", periodEnd: "2020-01-01" },
     ]) {
       const response = await POST(request(body));
       expect(response.status).toBe(400);
     }
-    expect(contactSendDataRequest).not.toHaveBeenCalled();
+    expect(contactSendMyDataRequest).not.toHaveBeenCalled();
   });
 
-  it("forwards the honeypot value so FastAPI can drop the request", async () => {
-    contactSendDataRequest.mockReturnValue({
+  it("sends the account's access token and no name or email", async () => {
+    contactSendMyDataRequest.mockReturnValue({
       unwrap: () => Promise.resolve({ ok: true }),
     });
-    await POST(request({ ...valid, website: "http://spam.test" }));
-    expect(contactSendDataRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
-        body: expect.objectContaining({ website: "http://spam.test" }),
+    await POST(request({ ...valid, name: "Someone Else", email: "x@y.test" }));
+    const call = contactSendMyDataRequest.mock.calls[0]?.[0] as {
+      body: Record<string, unknown>;
+      client: { getConfig: () => { headers: Record<string, string> } };
+    };
+    expect(call.client.getConfig().headers.Authorization).toBe(
+      "Bearer access-1"
+    );
+    expect(call.body).not.toHaveProperty("name");
+    expect(call.body).not.toHaveProperty("email");
+  });
+
+  it("answers 403 for a cross-origin request, and calls nothing", async () => {
+    isSameOrigin.mockReturnValue(false);
+    const response = await POST(request(valid));
+    expect(response.status).toBe(403);
+    expect(readSessionCookie).not.toHaveBeenCalled();
+    expect(contactSendMyDataRequest).not.toHaveBeenCalled();
+  });
+
+  it("forwards the visitor address so the rate limit keys on the visitor", async () => {
+    contactSendMyDataRequest.mockReturnValue({
+      unwrap: () => Promise.resolve({ ok: true }),
+    });
+    await POST(
+      new Request("https://gms.example.test/api/data-request", {
+        method: "POST",
+        headers: { "x-forwarded-for": "203.0.113.7" },
+        body: JSON.stringify(valid),
       })
     );
+    const call = contactSendMyDataRequest.mock.calls[0]?.[0] as {
+      client: { getConfig: () => { headers: Record<string, string> } };
+    };
+    const headers = call.client.getConfig().headers;
+    expect(headers.Authorization).toBe("Bearer access-1");
+    expect(Object.values(headers).join(" ")).toContain("203.0.113.7");
+  });
+
+  it("answers 401 sign-in required without a session, and calls nothing", async () => {
+    readSessionCookie.mockResolvedValue(null);
+    const response = await POST(request(valid));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ signInRequired: true });
+    expect(contactSendMyDataRequest).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 when the session has ended", async () => {
+    exchangeSessionForAccessToken.mockRejectedValue(
+      new AuthApiError(401, "expired")
+    );
+    const response = await POST(request(valid));
+    expect(response.status).toBe(401);
+    expect(contactSendMyDataRequest).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 when FastAPI refuses the token", async () => {
+    contactSendMyDataRequest.mockReturnValue({
+      unwrap: () => Promise.reject(responseError(401)),
+    });
+    expect((await POST(request(valid))).status).toBe(401);
   });
 
   it("passes rate limiting through as 429", async () => {
-    contactSendDataRequest.mockReturnValue({
+    contactSendMyDataRequest.mockReturnValue({
       unwrap: () => Promise.reject(responseError(429)),
     });
     expect((await POST(request(valid))).status).toBe(429);
   });
 
   it("reports unexpected failures and answers 502", async () => {
-    contactSendDataRequest.mockReturnValue({
+    contactSendMyDataRequest.mockReturnValue({
       unwrap: () => Promise.reject(responseError(500)),
     });
     expect((await POST(request(valid))).status).toBe(502);
     expect(reportError).toHaveBeenCalledOnce();
-  });
-
-  it("forwards the Turnstile token and maps a failed check to 400", async () => {
-    contactSendDataRequest.mockReturnValue({
-      unwrap: () => Promise.resolve({ ok: true }),
-    });
-    await POST(request({ ...valid, turnstileToken: "t1" }));
-    expect(contactSendDataRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
-        body: expect.objectContaining({ turnstile_token: "t1" }),
-      })
-    );
-    contactSendDataRequest.mockReturnValue({
-      unwrap: () => Promise.reject(responseError(400)),
-    });
-    const response = await POST(request(valid));
-    expect(response.status).toBe(400);
-    expect(reportError).not.toHaveBeenCalled();
   });
 });

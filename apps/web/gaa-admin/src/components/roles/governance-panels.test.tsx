@@ -263,4 +263,46 @@ describe("Governance panels", () => {
       })
     );
   });
+  it("groups the permission list by domain and shows every key once", async () => {
+    let saved: unknown;
+    const data = [
+      { key: "cap.alert.publish", description: "Publish" },
+      { key: "cap.alert.cancel", description: "Cancel" },
+      { key: "aviationmet.warnings.cancel", description: "Cancel warning" },
+      { key: "workflow.instance.view", description: "View" },
+    ];
+    server.use(
+      http.get(`${base}/api/v1/auth/permissions`, () =>
+        HttpResponse.json({ data, count: data.length })
+      ),
+      http.put(`${base}/api/v1/hr/setup/roles/role-1`, async ({ request }) => {
+        saved = await request.json();
+        return HttpResponse.json(role);
+      })
+    );
+    show(<PermissionSetsPanel />);
+    await screen.findByText("management · 1 permissions");
+    expect(screen.getByText("CAP warnings · 0 of 2")).toBeInTheDocument();
+    expect(
+      screen.getByText("Aviation meteorology · 0 of 1")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Workflow · 0 of 1")).toBeInTheDocument();
+    for (const { key } of data) {
+      expect(screen.getAllByText(key, { exact: false })).toHaveLength(1);
+    }
+    expect(screen.getAllByRole("checkbox")).toHaveLength(data.length);
+    // The held key is missing from the catalogue; saving must keep it.
+    fireEvent.click(screen.getByLabelText("cap.alert.publishPublish"));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Save management permissions",
+        hidden: true,
+      })
+    );
+    await waitFor(() =>
+      expect(saved).toEqual({
+        permission_keys: ["workflow.instance.action", "cap.alert.publish"],
+      })
+    );
+  });
 });

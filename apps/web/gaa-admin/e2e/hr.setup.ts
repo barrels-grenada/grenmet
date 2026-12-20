@@ -20,7 +20,10 @@ setup("the HR journey accounts are signed in through the API", async () => {
   }
   // Not the journey stack (a developer's own API): sign nobody in, so the journey
   // skips instead of approving and emailing there.
-  setup.skip(!(await isJourneyStack(API_URL)), "Not the browser-journeys API.");
+  setup.skip(
+    !(await isJourneyStack(API_URL)),
+    "Not the browser-journeys API (fails in CI, #4342)."
+  );
   for (const [index, account] of ACCOUNTS.entries()) {
     const sessionToken = await signInToStorage(index, account);
     if (index !== REQUESTER_INDEX) {

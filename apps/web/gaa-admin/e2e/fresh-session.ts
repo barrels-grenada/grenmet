@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
+import type { E2eAccount } from "../../../../tests/kit";
 import {
   declinedConsent,
-  type E2eAccount,
   processEnv,
   sessionStorageState,
   signInViaApi,

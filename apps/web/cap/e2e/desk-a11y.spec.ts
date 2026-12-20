@@ -30,7 +30,7 @@ test.describe("CAP desk accessibility", {
       browser,
     }, testInfo) => {
       const context = await deskContext(browser);
-      test.skip(!context, "Not the browser-journeys API.");
+      test.skip(!context, "Not the browser-journeys API (fails in CI, #4342).");
       if (!context) return;
       try {
         const page = await context.newPage();

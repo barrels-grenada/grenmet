@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  type BarcodeDetectorCtor,
-  COMMON_FORMATS,
-  createBarcodeReader,
-} from "./barcode-reader";
+import type { BarcodeDetectorCtor } from "./barcode-reader";
+import { COMMON_FORMATS, createBarcodeReader } from "./barcode-reader";
 
 function fakeDetector(
   supported: readonly string[] | Error,

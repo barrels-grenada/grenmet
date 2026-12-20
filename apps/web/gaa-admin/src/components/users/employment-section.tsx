@@ -1,12 +1,14 @@
 "use client";
 
+import type {
+  DepartmentPublic,
+  EmploymentRecordPublic,
+  EmploymentStatus,
+  EmploymentUpdate,
+  UserPublic,
+} from "@barrelsgd/api-client";
 import {
   authGetRoleAssignmentsQueryKey,
-  type DepartmentPublic,
-  type EmploymentRecordPublic,
-  type EmploymentStatus,
-  type EmploymentUpdate,
-  type UserPublic,
   useHrCreateHrEmployment,
   useHrUpdateHrEmployment,
 } from "@barrelsgd/api-client";
@@ -28,9 +30,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { grenadaToday } from "@/components/hr/expiry";
+import type { EmploymentChangeReview } from "@/lib/employment-end";
 import {
   DEPARTMENT_TRANSFER_WARNING,
-  type EmploymentChangeReview,
   END_DATE_EXPLANATION,
   employmentSaveFailure,
   lastDayError,
@@ -442,7 +444,8 @@ export function EmploymentSection({
       setPendingReview(liveReview);
       return;
     }
-    saveEmployment();
+    // saveEmployment() shows its own errors through attempt().
+    void saveEmployment();
   }
 
   if (isFetching && !empSeeded) {

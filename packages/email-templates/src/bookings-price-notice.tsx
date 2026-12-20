@@ -1,4 +1,5 @@
-import { LetterEmail, type LetterEmailProps } from "./letter";
+import type { LetterEmailProps } from "./letter";
+import { LetterEmail } from "./letter";
 
 /**
  * The notice to existing Bookings businesses about the new price (#2898,

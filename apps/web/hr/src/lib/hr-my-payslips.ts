@@ -1,9 +1,6 @@
 import "server-only";
-
-import {
-  hrListMyPayslipsStatus200Schema,
-  type PayslipsPublic,
-} from "@barrelsgd/api-client";
+import type { PayslipsPublic } from "@barrelsgd/api-client";
+import { hrListMyPayslipsStatus200Schema } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";

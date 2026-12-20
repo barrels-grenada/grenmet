@@ -5,6 +5,7 @@ import { SkyHero } from "@/components/home/sky-hero";
 import type { AlertsResult, PublicAlert } from "@/lib/cap-alerts";
 import { REFERENCE_WEATHER } from "@/lib/forecast-data";
 import { alertsForLocation, weatherForLocation } from "@/lib/location-data";
+import type { SiteLocation } from "@/lib/locations";
 import {
   alertCoversLocation,
   defaultLocation,
@@ -13,7 +14,6 @@ import {
   locationBySlug,
   locationHref,
   prefixedLocationParams,
-  type SiteLocation,
 } from "@/lib/locations";
 
 /** Only Grenada enabled: the registry as it was before Carriacou went live. */

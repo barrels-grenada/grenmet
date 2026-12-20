@@ -4,8 +4,8 @@ import {
   capAlertListPublicSchema,
   publishedProductsSchema,
 } from "@barrelsgd/api-client";
+import type { CapInsertTarget } from "@barrelsgd/gms/products";
 import {
-  type CapInsertTarget,
   isBulletin,
   isProductKind,
   productTitle,
@@ -177,7 +177,8 @@ export function CapForecastPicker({
     <Dialog
       onOpenChange={(next) => {
         setOpen(next);
-        if (next) refresh();
+        // refresh() shows its own failure in the dialog message.
+        if (next) void refresh();
       }}
       open={open}
     >
@@ -210,7 +211,8 @@ export function CapForecastPicker({
                 if (next === source) return;
                 setSource(next);
                 setOptions([]);
-                refresh(next);
+                // refresh() shows its own failure in the dialog message.
+                void refresh(next);
               }}
               value={source}
             >

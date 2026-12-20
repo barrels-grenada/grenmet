@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { EndReason, SessionStorageLike } from "@/lib/session";
 import {
   BUSINESS_STORAGE_KEY,
   browserLocalStorage,
   browserSessionStorage,
-  type EndReason,
   FRESH_SIGN_IN_KEY,
   parseLogin,
   SESSION_STORAGE_KEY,
-  type SessionStorageLike,
   ShopSession,
 } from "@/lib/session";
 import {

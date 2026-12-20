@@ -260,12 +260,30 @@ const HOUR = 3_600_000;
 
 function oldRepo() {
   const dir = mkdtempSync(join(tmpdir(), "factory-idle-"));
-  const git = (...a) => spawnSync("git", ["-C", dir, "-c", "user.email=t@example.test", "-c", "user.name=t", ...a]);
+  const git = (...a) =>
+    spawnSync("git", [
+      "-C",
+      dir,
+      "-c",
+      "user.email=t@example.test",
+      "-c",
+      "user.name=t",
+      ...a,
+    ]);
   git("init", "-q");
   writeFileSync(join(dir, "a.txt"), "a");
   git("add", "a.txt");
   git("commit", "-q", "-m", "x");
-  spawnSync("find", [dir, "-exec", "touch", "-h", "-d", "2020-01-01", "{}", "+"]);
+  spawnSync("find", [
+    dir,
+    "-exec",
+    "touch",
+    "-h",
+    "-d",
+    "2020-01-01",
+    "{}",
+    "+",
+  ]);
   return dir;
 }
 
@@ -289,7 +307,12 @@ test("a recent git index, untracked file, session lock or process in it makes it
     spawnSync("touch", ["-d", "2020-01-01", join(dir, ".git", "index")]);
     mkdirSync(join(dir, ".claude"));
     writeFileSync(join(dir, ".claude", "session.lock"), "");
-    spawnSync("touch", ["-d", "2020-01-01", join(dir, ".claude", "session.lock"), join(dir, ".claude")]);
+    spawnSync("touch", [
+      "-d",
+      "2020-01-01",
+      join(dir, ".claude", "session.lock"),
+      join(dir, ".claude"),
+    ]);
     assert.match(activityReason(dir, 2 * HOUR), SESSION_LOCK);
     rmSync(join(dir, ".claude"), { recursive: true });
     const sleeper = spawn("sleep", ["30"], { cwd: dir, stdio: "ignore" });
@@ -310,10 +333,28 @@ test("a worktree reported active is skipped by the scheduled sweep", () => {
     mkdirSync(join(home, "worktrees", "grenmet", "busy"));
     const lines = [];
     main(
-      ["--root", join(home, "worktrees", "grenmet"), "--repo-dir", join(home, "grenmet"), "--log", join(home, "l")],
-      { sh: fakeSh([]), out: (l) => lines.push(l), paths: ["/"], host: "h", activity: () => "process 1 is running inside", sweepBase: join(home, "worktrees", "grenmet") }
+      [
+        "--root",
+        join(home, "worktrees", "grenmet"),
+        "--repo-dir",
+        join(home, "grenmet"),
+        "--log",
+        join(home, "l"),
+      ],
+      {
+        sh: fakeSh([]),
+        out: (l) => lines.push(l),
+        paths: ["/"],
+        host: "h",
+        activity: () => "process 1 is running inside",
+        sweepBase: join(home, "worktrees", "grenmet"),
+      }
     );
-    assert.ok(lines.some((l) => l.includes("keep busy: active (process 1 is running inside)")));
+    assert.ok(
+      lines.some((l) =>
+        l.includes("keep busy: active (process 1 is running inside)")
+      )
+    );
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -323,15 +364,35 @@ test("a worktree reported active is skipped by the scheduled sweep", () => {
 test("pnpm store prune needs --prune-store and no other pnpm process", () => {
   const home = setup();
   try {
-    const base = ["--apply", "--root", join(home, "worktrees", "grenmet"), "--repo-dir", join(home, "grenmet"), "--log", join(home, "l")];
+    const base = [
+      "--apply",
+      "--root",
+      join(home, "worktrees", "grenmet"),
+      "--repo-dir",
+      join(home, "grenmet"),
+      "--log",
+      join(home, "l"),
+    ];
     const none = [];
     main(base, { sh: fakeSh(none), out: quiet, paths: ["/"], host: "h" });
     assert.equal(none.includes("pnpm store prune"), false);
     const busy = [];
-    main([...base, "--prune-store"], { sh: fakeSh(busy), out: quiet, paths: ["/"], host: "h", pnpmRunning: () => true });
+    main([...base, "--prune-store"], {
+      sh: fakeSh(busy),
+      out: quiet,
+      paths: ["/"],
+      host: "h",
+      pnpmRunning: () => true,
+    });
     assert.equal(busy.includes("pnpm store prune"), false);
     const free = [];
-    main([...base, "--prune-store"], { sh: fakeSh(free), out: quiet, paths: ["/"], host: "h", pnpmRunning: () => false });
+    main([...base, "--prune-store"], {
+      sh: fakeSh(free),
+      out: quiet,
+      paths: ["/"],
+      host: "h",
+      pnpmRunning: () => false,
+    });
     assert.ok(free.includes("pnpm store prune"));
   } finally {
     rmSync(home, { recursive: true, force: true });
@@ -342,7 +403,10 @@ test("pnpmRunning sees a pnpm process in a fake /proc and ignores others", () =>
   const proc = mkdtempSync(join(tmpdir(), "factory-proc-"));
   try {
     mkdirSync(join(proc, "100"));
-    writeFileSync(join(proc, "100", "cmdline"), "node\0/usr/bin/pnpm\0install\0");
+    writeFileSync(
+      join(proc, "100", "cmdline"),
+      "node\0/usr/bin/pnpm\0install\0"
+    );
     mkdirSync(join(proc, "200"));
     writeFileSync(join(proc, "200", "cmdline"), "node\0factory-health.mjs\0");
     assert.equal(pnpmRunning(proc, 999), true);
@@ -353,13 +417,21 @@ test("pnpmRunning sees a pnpm process in a fake /proc and ignores others", () =>
 });
 
 test("the scheduled unit never passes --prune-store", () => {
-  const unit = readFileSync(new URL("./systemd/grenmet-factory-health.service", import.meta.url), "utf8");
+  const unit = readFileSync(
+    new URL("./systemd/grenmet-factory-health.service", import.meta.url),
+    "utf8"
+  );
   assert.equal(unit.includes("--prune-store"), false);
 });
 
 // Fix 4: the public alert shows ~, not the home path.
 test("formatDisk hides the home path", () => {
-  const d = { path: homedir(), totalBytes: 100 * GB, freeBytes: 5 * GB, freePct: 5 };
+  const d = {
+    path: homedir(),
+    totalBytes: 100 * GB,
+    freeBytes: 5 * GB,
+    freePct: 5,
+  };
   assert.ok(formatDisk(d).startsWith("~:"));
   assert.equal(formatDisk(d).includes(homedir()), false);
 });

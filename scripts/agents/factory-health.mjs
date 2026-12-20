@@ -238,7 +238,13 @@ export function processesInside(dir, procRoot = "/proc", ownPid = process.pid) {
 export function activityReason(
   dir,
   idleMs,
-  { sh = defaultSh, now = Date.now(), stat = statSync, procRoot = "/proc", list = readdirSync } = {}
+  {
+    sh = defaultSh,
+    now = Date.now(),
+    stat = statSync,
+    procRoot = "/proc",
+    list = readdirSync,
+  } = {}
 ) {
   const gitDir = sh("git", ["-C", dir, "rev-parse", "--absolute-git-dir"]);
   if (gitDir.status !== 0 || !gitDir.stdout) return "git dir unreadable";
@@ -246,14 +252,26 @@ export function activityReason(
     ["index", "HEAD", join("logs", "HEAD")].map((f) => join(gitDir.stdout, f)),
     stat
   );
-  if (now - gitNewest < idleMs) return "git index, HEAD or reflog changed recently";
-  const files = sh("git", ["-C", dir, "ls-files", "-co", "--exclude-standard", "-z"], {
-    maxBuffer: 256 * 1024 * 1024,
-  });
+  if (now - gitNewest < idleMs)
+    return "git index, HEAD or reflog changed recently";
+  const files = sh(
+    "git",
+    ["-C", dir, "ls-files", "-co", "--exclude-standard", "-z"],
+    {
+      maxBuffer: 256 * 1024 * 1024,
+    }
+  );
   if (files.status !== 0) return "file list unreadable";
   const names = files.stdout.split("\0").filter(Boolean);
   if (names.length > ACTIVITY_FILE_CAP) return "too many files to check";
-  if (now - newestMtime(names.map((n) => join(dir, n)), stat) < idleMs)
+  if (
+    now -
+      newestMtime(
+        names.map((n) => join(dir, n)),
+        stat
+      ) <
+    idleMs
+  )
     return "a tracked or untracked file changed recently";
   for (const name of SESSION_LOCK_DIRS) {
     let entries = [];
@@ -266,7 +284,8 @@ export function activityReason(
       return `${name} session lock present`;
   }
   const pids = processesInside(dir, procRoot);
-  if (pids.length > 0) return `process ${pids.slice(0, 3).join(", ")} is running inside`;
+  if (pids.length > 0)
+    return `process ${pids.slice(0, 3).join(", ")} is running inside`;
   return null;
 }
 
@@ -276,7 +295,9 @@ export function pnpmRunning(procRoot = "/proc", ownPid = process.pid) {
     for (const pid of readdirSync(procRoot).filter((n) => DIGITS.test(n))) {
       if (Number(pid) === ownPid) continue;
       try {
-        const argv = readFileSync(join(procRoot, pid, "cmdline"), "utf8").split("\0");
+        const argv = readFileSync(join(procRoot, pid, "cmdline"), "utf8").split(
+          "\0"
+        );
         if (argv.some((a) => PNPM_ARG.test(a))) return true;
       } catch {
         // exited meanwhile
@@ -299,10 +320,14 @@ export function runSteps(args, deps) {
     const list = (dir) =>
       readdirSync(dir, { withFileTypes: true }).filter((e) => {
         if (!e.isDirectory()) return true;
-        const why = (deps.activity ?? activityReason)(join(dir, e.name), idleMs, {
-          sh,
-          now,
-        });
+        const why = (deps.activity ?? activityReason)(
+          join(dir, e.name),
+          idleMs,
+          {
+            sh,
+            now,
+          }
+        );
         if (why) lines.push(`keep ${e.name}: active (${why})`);
         return !why;
       });
@@ -325,7 +350,8 @@ export function runSteps(args, deps) {
         skipped:
           "not requested: pass --prune-store to run `pnpm store prune` (never scheduled)",
       };
-    if (!args.apply) return { skipped: "dry run: would run `pnpm store prune`" };
+    if (!args.apply)
+      return { skipped: "dry run: would run `pnpm store prune`" };
     if ((deps.pnpmRunning ?? pnpmRunning)())
       return { skipped: "another pnpm process is running" };
     const done = sh("pnpm", ["store", "prune"]);

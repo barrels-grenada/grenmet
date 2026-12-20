@@ -199,7 +199,8 @@ export function runSteps(args, deps) {
   });
 
   step(report, "pnpm store", () => {
-    if (!args.apply) return { skipped: "dry run: would run `pnpm store prune`" };
+    if (!args.apply)
+      return { skipped: "dry run: would run `pnpm store prune`" };
     const done = sh("pnpm", ["store", "prune"]);
     return { ok: done.status === 0, lines: [done.stdout.split("\n").at(-1)] };
   });
@@ -211,8 +212,10 @@ export function runSteps(args, deps) {
     const size = dirBytes(sh, dir.stdout);
     if (size === null) return { skipped: `cannot size ${dir.stdout}` };
     const label = `uv cache ${(size / GB).toFixed(1)} GB (cap ${args.uvCapGb} GB)`;
-    if (size <= args.uvCapGb * GB) return { lines: [`${label}: under the cap`] };
-    if (!args.apply) return { lines: [`${label}: would run \`uv cache prune\``] };
+    if (size <= args.uvCapGb * GB)
+      return { lines: [`${label}: under the cap`] };
+    if (!args.apply)
+      return { lines: [`${label}: would run \`uv cache prune\``] };
     const done = sh("uv", ["cache", "prune"]);
     return { ok: done.status === 0, lines: [`${label}: pruned`] };
   });
@@ -220,11 +223,16 @@ export function runSteps(args, deps) {
   step(report, "playwright output", () => {
     const stale = staleReports([args.repoDir, args.root], { sh, now });
     if (!args.apply)
-      return { lines: stale.map((p) => `would remove ${p}`), count: stale.length };
+      return {
+        lines: stale.map((p) => `would remove ${p}`),
+        count: stale.length,
+      };
     const lines = [];
     for (const path of stale) {
       const done = sh("rm", ["-r", "--", path]);
-      lines.push(`${done.status === 0 ? "removed" : "could not remove"} ${path}`);
+      lines.push(
+        `${done.status === 0 ? "removed" : "could not remove"} ${path}`
+      );
     }
     return { lines, count: stale.length };
   });
@@ -248,7 +256,10 @@ export function runSteps(args, deps) {
     ]);
     return {
       ok: images.status === 0 && builder.status === 0,
-      lines: [images.stdout.split("\n").at(-1), builder.stdout.split("\n").at(-1)],
+      lines: [
+        images.stdout.split("\n").at(-1),
+        builder.stdout.split("\n").at(-1),
+      ],
     };
   });
 
@@ -336,7 +347,9 @@ export function main(argv, deps = {}) {
     paths: deps.paths ?? diskPaths(),
   };
   const stamp = new Date(full.now).toISOString();
-  out(`factory-health ${stamp} ${args.apply ? "APPLY" : "dry run"} on ${full.host}`);
+  out(
+    `factory-health ${stamp} ${args.apply ? "APPLY" : "dry run"} on ${full.host}`
+  );
 
   const before = full.paths.map((p) => readDisk(full.sh, p)).filter(Boolean);
   for (const d of before) out(`before ${formatDisk(d)}`);
@@ -345,7 +358,9 @@ export function main(argv, deps = {}) {
   for (const d of after) {
     const was = before.find((b) => b.path === d.path);
     const freed = was ? d.freeBytes - was.freeBytes : 0;
-    out(`after  ${formatDisk(d)}${args.apply ? `, freed ${(freed / GB).toFixed(2)} GB` : ""}`);
+    out(
+      `after  ${formatDisk(d)}${args.apply ? `, freed ${(freed / GB).toFixed(2)} GB` : ""}`
+    );
   }
   // The Windows drive is report only: it is shown and alerted on, never cleaned.
   const low = after.filter((d) => isLow(d, args.minFreePct, args.minFreeGb));

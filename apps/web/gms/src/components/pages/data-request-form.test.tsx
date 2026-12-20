@@ -6,9 +6,28 @@ import { DataRequestForm } from "@/components/pages/data-request-form";
 
 const CONSENT_LABEL = /I agree to the conditions/u;
 
+const SIGNED_IN = {
+  signedIn: true,
+  name: "Ada Researcher",
+  email: "ada@example.test",
+};
+
+/** `/auth/me` answers `me`; every other call goes to `other`. */
+function stubFetch(me: unknown, other = vi.fn()) {
+  const fetchMock = vi.fn((url: string, init?: RequestInit) =>
+    url === "/auth/me" ? Promise.resolve(Response.json(me)) : other(url, init)
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return other;
+}
+
+async function renderSignedIn(other = vi.fn()) {
+  stubFetch(SIGNED_IN, other);
+  render(<DataRequestForm />);
+  await screen.findByLabelText("Name");
+}
+
 async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText("Name"), "Ada Researcher");
-  await user.type(screen.getByLabelText("Email"), "ada@example.test");
   await user.type(screen.getByLabelText("Organisation"), "University");
   await user.type(
     screen.getByLabelText("Purpose of the request"),
@@ -25,8 +44,37 @@ afterEach(() => {
 });
 
 describe("DataRequestForm", () => {
-  it("labels every control and hides the honeypot from assistive technology", () => {
+  it("asks a visitor to sign in and offers no form", async () => {
+    stubFetch({ signedIn: false });
     render(<DataRequestForm />);
+    const link = await screen.findByRole("link", {
+      name: "Sign in to request data",
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      "/auth/start?returnTo=/climate/data-request"
+    );
+    expect(screen.queryByLabelText("Purpose of the request")).toBeNull();
+  });
+
+  it("falls back to the sign-in step when the account check fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    render(<DataRequestForm />);
+    expect(
+      await screen.findByRole("link", { name: "Sign in to request data" })
+    ).toBeInTheDocument();
+  });
+
+  it("fills name and email from the account and locks them", async () => {
+    await renderSignedIn();
+    expect(screen.getByLabelText("Name")).toHaveValue("Ada Researcher");
+    expect(screen.getByLabelText("Name")).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Email")).toHaveValue("ada@example.test");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("readonly");
+  });
+
+  it("labels every control", async () => {
+    await renderSignedIn();
     for (const label of [
       "Name",
       "Email",
@@ -40,58 +88,49 @@ describe("DataRequestForm", () => {
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
-    const honeypot = document.getElementById("dr-website");
-    expect(honeypot?.closest("[aria-hidden='true']")).not.toBeNull();
-    expect(honeypot).toHaveAttribute("tabindex", "-1");
   });
 
   it("asks for consent before sending", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
+    const other = vi.fn();
+    await renderSignedIn(other);
     const user = userEvent.setup();
-    render(<DataRequestForm />);
     await fillValidForm(user);
     await user.click(screen.getByRole("button", { name: "Send request" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Please agree to the conditions of use."
     );
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(other).not.toHaveBeenCalled();
   });
 
-  it("posts a valid request and says it was received", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response("{}"));
-    vi.stubGlobal("fetch", fetchMock);
+  it("posts a valid request without name or email and says it was received", async () => {
+    const other = vi.fn().mockResolvedValue(new Response("{}"));
+    await renderSignedIn(other);
     const user = userEvent.setup();
-    render(<DataRequestForm />);
     await fillValidForm(user);
     await user.click(screen.getByLabelText(CONSENT_LABEL));
     await user.click(screen.getByRole("button", { name: "Send request" }));
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    await waitFor(() => expect(other).toHaveBeenCalledOnce());
+    const [url, init] = other.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/data-request");
-    const sent = JSON.parse(String(init.body)) as {
-      parameters: string[];
-      consent: boolean;
-    };
+    const sent = JSON.parse(String(init.body)) as Record<string, unknown>;
     expect(sent.parameters).toEqual(["rainfall"]);
     expect(sent.consent).toBe(true);
+    expect(sent).not.toHaveProperty("name");
+    expect(sent).not.toHaveProperty("email");
     expect(await screen.findByRole("status")).toHaveTextContent(
       "We have received your request"
     );
   });
 
   it("shows the server's message when sending fails", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ error: "Too many requests." }), {
-          status: 429,
-        })
-      )
-    );
+    const other = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ error: "Too many requests." }, { status: 429 })
+      );
+    await renderSignedIn(other);
     const user = userEvent.setup();
-    render(<DataRequestForm />);
     await fillValidForm(user);
     await user.click(screen.getByLabelText(CONSENT_LABEL));
     await user.click(screen.getByRole("button", { name: "Send request" }));
@@ -101,23 +140,10 @@ describe("DataRequestForm", () => {
   });
 });
 
-const BUTTON_TAG = /<button\b[^>]*>/gu;
-const NEEDS_JS = /This form needs JavaScript/u;
-
 describe("DataRequestForm before the page script runs", () => {
-  it("keeps submit off and says it needs JavaScript in the server markup", () => {
+  it("shows the sign-in link, not the form, in the server markup", () => {
     const html = renderToString(<DataRequestForm />);
-    const submit = (html.match(BUTTON_TAG) ?? []).find((tag) =>
-      tag.includes('type="submit"')
-    );
-    expect(submit).toBeDefined();
-    expect(submit).toContain('disabled=""');
-    expect(html).toMatch(NEEDS_JS);
-  });
-
-  it("enables submit once the page has hydrated", async () => {
-    render(<DataRequestForm />);
-    const button = screen.getByRole("button", { name: "Send request" });
-    await waitFor(() => expect(button).toBeEnabled());
+    expect(html).toContain('href="/auth/start?returnTo=/climate/data-request"');
+    expect(html).not.toContain('type="submit"');
   });
 });

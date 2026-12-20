@@ -46,7 +46,8 @@ export function AccountButton({
 
   useEffect(() => {
     let active = true;
-    fetch("/auth/me", { cache: "no-store" })
+    // The chain catches fetch failures and falls back to signed out.
+    void fetch("/auth/me", { cache: "no-store" })
       .then((response) =>
         response.ok ? (response.json() as Promise<AccountStatus>) : null
       )

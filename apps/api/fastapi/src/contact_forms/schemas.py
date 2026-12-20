@@ -1,5 +1,6 @@
 from datetime import date
 from enum import Enum
+from typing import Self
 
 from pydantic import EmailStr, Field, model_validator
 
@@ -55,9 +56,9 @@ class IntendedUse(str, Enum):
     OTHER = "other"
 
 
-class DataRequestCreate(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
-    email: EmailStr = Field(max_length=254)
+class DataRequestFields(BaseModel):
+    """The request itself; who is asking comes from the caller (account or body)."""
+
     organisation: str = Field(min_length=1, max_length=200)
     purpose: str = Field(min_length=10, max_length=2000)
     parameters: list[DataParameter] = Field(min_length=1, max_length=len(DataParameter))
@@ -69,14 +70,25 @@ class DataRequestCreate(BaseModel):
     # Must be true: the requester agrees to the conditions of use and to being
     # contacted about this request.
     consent: bool
-    # Honeypot. Hidden from people; a bot that fills it is silently dropped.
-    website: str | None = Field(default=None, max_length=200)
-    turnstile_token: str | None = Field(default=None, max_length=2048)
 
     @model_validator(mode="after")
-    def _check(self) -> DataRequestCreate:
+    def _check(self) -> Self:
         if not self.consent:
             raise ValueError("Consent is required")
         if self.period_end < self.period_start:
             raise ValueError("period_end must not be before period_start")
         return self
+
+
+class DataRequestMeCreate(DataRequestFields):
+    """Signed-in request: name and email come from the account, never the body."""
+
+
+class DataRequestCreate(DataRequestFields):
+    """Deprecated anonymous request (`POST /contact/data-requests`)."""
+
+    name: str = Field(min_length=2, max_length=120)
+    email: EmailStr = Field(max_length=254)
+    # Honeypot. Hidden from people; a bot that fills it is silently dropped.
+    website: str | None = Field(default=None, max_length=200)
+    turnstile_token: str | None = Field(default=None, max_length=2048)

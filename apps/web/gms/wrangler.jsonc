@@ -36,6 +36,7 @@
     "NEXT_PUBLIC_ENVIRONMENT": "production",
     "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "production",
     "AUTH_API_URL": "https://api.barrels.gd",
+    "AUTH_APP_URL": "https://auth.barrels.gd",
     "AUTH_API_V1_STR": "/api/v1",
     "CAP_API_URL": "https://api.barrels.gd",
     // Payload CMS stays on Docker (ADR-0073); a Worker reaches it publicly.
@@ -70,6 +71,7 @@
         "NEXT_PUBLIC_ENVIRONMENT": "staging",
         "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "staging",
         "AUTH_API_URL": "https://api.staging.barrels.gd",
+        "AUTH_APP_URL": "https://auth.staging.barrels.gd",
         "AUTH_API_V1_STR": "/api/v1",
         "CAP_API_URL": "https://api.staging.barrels.gd",
         "BARRELS_RUNTIME": "workers",

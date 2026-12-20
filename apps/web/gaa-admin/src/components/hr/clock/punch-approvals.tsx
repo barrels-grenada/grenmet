@@ -254,7 +254,8 @@ export function PunchApprovals() {
   }
 
   function approvePunch(punch: ClockPunchPendingPublic) {
-    decide(
+    // decide() reports and toasts its own errors.
+    void decide(
       punch,
       "approve",
       () => approve.mutateAsync({ path: { punch_id: punch.id }, body: {} }),

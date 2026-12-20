@@ -1,9 +1,15 @@
 import { StatTile } from "@barrelsgd/admin-kit/components/stat-tile";
-import type { GmsProTaf } from "@barrelsgd/api-client";
+import type {
+  GmsProLatestMetar,
+  GmsProTaf,
+  GmsProWarning,
+} from "@barrelsgd/api-client";
 import { CloudRain, Gauge, Plane, Thermometer, Wind } from "lucide-react";
+import { CurrentConditions } from "@/components/current-conditions";
 import { ModelGuidance } from "@/components/model-guidance";
 import { OfficialProduct } from "@/components/official-product";
 import { TAF_ISSUER } from "@/components/taf-list";
+import { WarningsPanel } from "@/components/warnings-panel";
 import { compass, formatLocal } from "@/lib/chart";
 import type { HourRow, OverviewSummary } from "@/lib/overview";
 
@@ -17,10 +23,16 @@ export interface OverviewRun {
 export interface OverviewProps {
   /** Why there is no model run to show, or null when there is one. */
   guidanceNote: string | null;
+  /** Latest accepted TGPY METAR; null when the call failed. */
+  metar: GmsProLatestMetar | null;
+  /** Epoch ms the page was loaded, for the age of the METAR. */
+  now: number;
   run: OverviewRun | null;
   summary: OverviewSummary | null;
   /** Latest issued TAF per aerodrome; null when the call failed. */
   tafs: readonly GmsProTaf[] | null;
+  /** GMS warnings in effect; null when the call failed. */
+  warnings: readonly GmsProWarning[] | null;
 }
 
 function windText(kt: number | null, deg: number | null): string {
@@ -171,20 +183,32 @@ function TafPanel({ tafs }: Readonly<{ tafs: readonly GmsProTaf[] | null }>) {
 }
 
 /**
- * The signed-in overview: model wind, gust, rain and temperature at TGPY, the
- * next hours as a wind meteogram, and the raw issued TAF. Flight category and
- * warnings have no data source in GMS Pro yet, so they are not shown.
+ * The signed-in overview. The centre is what TGPY is doing now: the latest
+ * METAR (flight category, wind, visibility, ceiling) and the warnings in
+ * effect. Below, the model wind meteogram in its guidance frame and the raw
+ * issued TAF.
  */
 export function Overview({
   guidanceNote,
+  metar,
+  now,
   run,
   summary,
   tafs,
+  warnings,
 }: Readonly<OverviewProps>) {
   const hasGuidance =
     run !== null && summary !== null && summary.hours.length > 0;
   return (
     <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+        <div className="lg:col-span-3">
+          <CurrentConditions metar={metar} now={now} />
+        </div>
+        <div className="lg:col-span-2">
+          <WarningsPanel warnings={warnings} />
+        </div>
+      </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3">
           {hasGuidance ? (

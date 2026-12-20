@@ -2,8 +2,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Request, status
 
-from src.dependencies import SessionDep
-from src.openapi_responses import BAD_REQUEST, NOT_FOUND
+from src.dependencies import DataRequestUser, SessionDep
+from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, NOT_FOUND
 from src.organisations import sites
 from src.organisations.exceptions import PublicSiteNotFoundError
 from src.rate_limit import limiter
@@ -15,6 +15,7 @@ from .schemas import (
     ContactMessageBody,
     ContactMessageCreate,
     DataRequestCreate,
+    DataRequestMeCreate,
 )
 
 router = APIRouter(prefix="/contact", tags=["contact"])
@@ -88,11 +89,13 @@ async def send_site_contact_message(
     "/data-requests",
     response_model=ContactMessageAccepted,
     status_code=status.HTTP_202_ACCEPTED,
+    deprecated=True,
     summary="Send a climate data request",
     description=(
-        "Public GMS climate data request form. Stores the request, emails it to "
-        "the configured inbox and sends the requester a confirmation. Verifies "
-        "the Turnstile token when enforcement is enabled."
+        "Deprecated: use `POST /contact/me/data-requests` (needs a Barrels "
+        "account). Anonymous GMS climate data request form. Stores the request, "
+        "emails it to the configured inbox and sends the requester a "
+        "confirmation. Verifies the Turnstile token when enforcement is enabled."
     ),
     responses={**BAD_REQUEST},
 )
@@ -102,4 +105,39 @@ async def send_data_request(
 ) -> ContactMessageAccepted:
     await require_turnstile(request, body.turnstile_token, session=session)
     await service.submit_data_request(session=session, payload=body)
+    return ContactMessageAccepted(ok=True)
+
+
+@router.post(
+    "/me/data-requests",
+    response_model=ContactMessageAccepted,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Send a climate data request as the signed-in user",
+    description=(
+        "GMS climate data request from a signed-in Barrels account. The name and "
+        "email are the account's, not the body's. Stores the request, emails it "
+        "to the configured inbox and sends the requester a confirmation."
+    ),
+    responses={**AUTHENTICATED},
+)
+@limiter.limit("5/minute")
+async def send_my_data_request(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: DataRequestUser,
+    body: DataRequestMeCreate,
+) -> ContactMessageAccepted:
+    del request  # slowapi reads it from the signature to key the limit
+    name = " ".join(
+        part
+        for part in (current_user.first_name, current_user.last_name)
+        if part and part.strip()
+    )
+    await service.store_data_request(
+        session=session,
+        payload=body,
+        name=name or current_user.username,
+        email=current_user.email,
+    )
     return ContactMessageAccepted(ok=True)

@@ -43,7 +43,15 @@ from . import (
     sends,
     stations,
 )
-from .dependencies import PublicRegisterSession, RegisterSession
+from .dependencies import (
+    MissingHoursReader,
+    MissingHoursRecoverer,
+    PublicRegisterSession,
+    QcLimitsReader,
+    QcLimitsSetter,
+    QmsReader,
+    RegisterSession,
+)
 from .gmspro_router import router as gmspro_router
 from .schemas import (
     QC_ELEMENT_PATTERN,
@@ -844,7 +852,7 @@ async def get_wmo_deliveries(
     },
 )
 async def get_qms_metrics(
-    user: BrowserUser,
+    _user: QmsReader,
     session: SessionDep,
     register: RegisterSession,
     response: Response,
@@ -862,7 +870,6 @@ async def get_qms_metrics(
     is global and there is one GMS register, so there is no ``OrgContext``, like
     every other eRegister route.
     """
-    require_permission(current_user=user, permission_key="eregister.qms.read")
     response.headers["Cache-Control"] = "private, no-store"
     now = datetime.now(UTC)
     last = end or now.date()
@@ -917,7 +924,7 @@ async def get_qms_metrics(
     },
 )
 async def get_missing_hours(
-    user: BrowserUser,
+    _user: MissingHoursReader,
     session: SessionDep,
     register: RegisterSession,
     response: Response,
@@ -935,7 +942,6 @@ async def get_missing_hours(
     Under ``/org`` for the audience (ADR-0025) but not organisation-scoped: the key
     is global and there is one GMS register, like every other eRegister route.
     """
-    require_permission(current_user=user, permission_key="eregister.missing_hours.read")
     response.headers["Cache-Control"] = "private, no-store"
     if start > end or (end - start).days + 1 > missing_hours.MAX_DAYS:
         raise AppException(
@@ -1017,14 +1023,11 @@ async def get_missing_hours(
 )
 async def recover_missing_hour(
     body: RecoverHourRequest,
-    user: BrowserUser,
+    user: MissingHoursRecoverer,
     session: SessionDep,
     register: RegisterSession,
     response: Response,
 ) -> RecoverHourResult:
-    require_permission(
-        current_user=user, permission_key="eregister.missing_hours.recover"
-    )
     response.headers["Cache-Control"] = "private, no-store"
     station = await registry.get(register, body.station_id)
     if station is None:
@@ -1071,14 +1074,13 @@ async def recover_missing_hour(
     },
 )
 async def list_qc_limits(
-    user: BrowserUser,
+    _user: QcLimitsReader,
     register: RegisterSession,
     response: Response,
     station_id: Annotated[
         str | None, Query(pattern=STATION_ID_PATTERN, description="Only this station")
     ] = None,
 ) -> QcLimitsList:
-    require_permission(current_user=user, permission_key="eregister.qc_limits.read")
     response.headers["Cache-Control"] = "private, no-store"
     return QcLimitsList(
         limits=await qc_limits.list_limits(register, station_id=station_id)
@@ -1108,12 +1110,11 @@ async def list_qc_limits(
 async def put_qc_limits(
     element: Annotated[str, Path(pattern=QC_ELEMENT_PATTERN, max_length=64)],
     body: QcLimitsUpdate,
-    user: BrowserUser,
+    user: QcLimitsSetter,
     register: RegisterSession,
     app_session: SessionDep,
     response: Response,
 ) -> QcLimitsRead:
-    require_permission(current_user=user, permission_key="eregister.qc_limits.set")
     response.headers["Cache-Control"] = "no-store"
     if body.station_id is not None and not await qc_limits.station_exists(
         register, body.station_id
@@ -1140,7 +1141,7 @@ async def put_qc_limits(
     },
 )
 async def list_qc_flags(
-    user: BrowserUser,
+    _user: QcLimitsReader,
     register: RegisterSession,
     response: Response,
     station_id: Annotated[
@@ -1151,7 +1152,6 @@ async def list_qc_flags(
     ] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> QcFlaggedList:
-    require_permission(current_user=user, permission_key="eregister.qc_limits.read")
     response.headers["Cache-Control"] = "private, no-store"
     return QcFlaggedList(
         observations=await qc_limits.flagged(

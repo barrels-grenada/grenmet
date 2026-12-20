@@ -40,7 +40,13 @@ export function SendingSwitchCard({ onSet, sendsOff, station }: Props) {
   async function confirm() {
     setSaving(true);
     setFailure(null);
-    const result = await onSet(turningOn);
+    let result: SendingResult;
+    try {
+      result = await onSet(turningOn);
+    } catch {
+      // A rejected call must not leave the switch stuck on saving.
+      result = "error";
+    }
     setSaving(false);
     setAsking(false);
     if (result !== "saved") setFailure(FAILURES[result]);
@@ -85,7 +91,7 @@ export function SendingSwitchCard({ onSet, sendsOff, station }: Props) {
               disabled={saving}
               onClick={(event) => {
                 event.preventDefault();
-                confirm();
+                void confirm();
               }}
             >
               {turningOn ? "Turn on sending" : "Turn off sending"}

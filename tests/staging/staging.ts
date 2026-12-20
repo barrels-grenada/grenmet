@@ -160,7 +160,13 @@ export const test = base.extend<
         });
       }
       // A test that already failed keeps its own error; the report is attached.
-      if (testInfo.status === testInfo.expectedStatus) {
+      // A skipped test (for example one that landed on the Cloudflare Access
+      // login) still fails on any issue from our own hosts; only third-party
+      // noise from the page it skipped on is let through.
+      const skippedOnThirdParty =
+        testInfo.status === "skipped" &&
+        !issues.some((issue) => issue.ownHost !== false);
+      if (testInfo.status === testInfo.expectedStatus && !skippedOnThirdParty) {
         throw new Error(
           `The page showed ${issues.length} error(s) (page-health.ts):\n${report}`
         );

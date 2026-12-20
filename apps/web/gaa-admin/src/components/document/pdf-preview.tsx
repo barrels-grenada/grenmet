@@ -144,7 +144,8 @@ export function PdfPreview({
 
   // A fixed document (signed copy) re-renders when its identity (inputKey) changes.
   useEffect(() => {
-    if (autoRender && ready) renderNow(inputKey);
+    // renderNow() reports and shows its own errors.
+    if (autoRender && ready) void renderNow(inputKey);
   }, [autoRender, ready, inputKey, renderNow]);
 
   useEffect(

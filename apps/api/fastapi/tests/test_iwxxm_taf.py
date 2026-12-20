@@ -75,6 +75,15 @@ def test_hour_24_is_the_end_of_the_day() -> None:
     assert taf.valid_to == datetime(2026, 12, 17, 0, tzinfo=UTC)
 
 
+def test_a_non_ascii_digit_issue_time_is_not_echoed_as_a_missing_z() -> None:
+    with pytest.raises(iwxxm_taf.TafParseError) as caught:
+        iwxxm_taf.parse(
+            "TAF TGPY \u0661\u0668\u0660\u0664\u0660\u0660 1806/1906 10013KT", ISSUED
+        )
+    assert "\u0661" not in str(caught.value)
+    assert "letter Z" not in str(caught.value)
+
+
 @pytest.mark.parametrize(
     ("text", "reason"),
     [
@@ -113,6 +122,22 @@ def test_hour_24_is_the_end_of_the_day() -> None:
         (
             "TAF TGPY 150500Z 1506/1612 09010KT 9999 FEW020 TX31/1518Z TX32/1519Z",
             "TX appears twice",
+        ),
+        (
+            "TAF TGPY COR 162200Z 1700/1724 11012KT 9999 FEW020",
+            "COR comes before the station",
+        ),
+        (
+            "TAF TGPY AMD 162200Z 1700/1724 11012KT 9999 FEW020",
+            "AMD comes before the station",
+        ),
+        (
+            "TAF TGPY CCA 162200Z 1700/1724 11012KT 9999 FEW020",
+            "CCA comes before the station",
+        ),
+        (
+            "TAF TGPY 180400 1806/1906 10013KT 9999 FEW020",
+            "needs the letter Z after 180400",
         ),
         ("TAF TGPY 150500Z 1506/1612 09010KT " + "A" * 5000, "longer than"),
     ],

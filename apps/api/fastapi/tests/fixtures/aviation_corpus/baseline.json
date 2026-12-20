@@ -33,12 +33,12 @@
   },
   "note": "Real messages our readers refuse or read differently from the reference decode, each reviewed. Every entry is a malformed message; see tests/test_aviation_real_corpus.py.",
   "taf_refused": {
-    "TAF TGPY 180400 1806/1906 10013KT 9999 FEW020": "the issue time (YYGGggZ) is missing",
-    "TAF TGPY 181000 1812/1912 11015KT 9999 FEW020": "the issue time (YYGGggZ) is missing",
-    "TAF TGPY 181600 1818/1918 12012KT 9999 FEW021": "the issue time (YYGGggZ) is missing",
-    "TAF TGPY COR 162200Z 1700/1724 11012KT 9999 FEW020": "the issue time (YYGGggZ) is missing",
+    "TAF TGPY 180400 1806/1906 10013KT 9999 FEW020": "the issue time needs the letter Z after 180400 (write 180400Z)",
+    "TAF TGPY 181000 1812/1912 11015KT 9999 FEW020": "the issue time needs the letter Z after 181000 (write 181000Z)",
+    "TAF TGPY 181600 1818/1918 12012KT 9999 FEW021": "the issue time needs the letter Z after 181600 (write 181600Z)",
+    "TAF TGPY COR 162200Z 1700/1724 11012KT 9999 FEW020": "COR comes before the station: write TAF COR TGPY",
     "TAF TLPL 151700Z 1518/1618 08021KT 9999 SCT025 TEMPO 2518/2524 SHRA BKN020": "TEMPO period lies outside the validity period",
-    "TAF TNCM 091600 0918/1018 09011KT 9999 SCT018": "the issue time (YYGGggZ) is missing",
+    "TAF TNCM 091600 0918/1018 09011KT 9999 SCT018": "the issue time needs the letter Z after 091600 (write 091600Z)",
     "TAF TTCP 150400Z 1506/1606 09010KT 9999 FEW015 PROB30 TEMPO 1502/1508 5000 SHRA SCT015 BECMG 1511/1513 09015G25KT SCT020 BECMG 1600/1602 09008KT FEW015": "PROB30 TEMPO period lies outside the validity period"
   }
 }

@@ -38,6 +38,7 @@ def station(monkeypatch: pytest.MonkeyPatch) -> None:
 
     async def nearest(station: str, at: datetime) -> AerodromeReport | None:
         assert station == "TGPY"
+        del at  # the report time is fixed above, not derived from the request clock
         return AerodromeReport(station=station, observed_at=observed_at, text=METAR)
 
     monkeypatch.setattr(aerodrome_reports, "nearest", nearest)

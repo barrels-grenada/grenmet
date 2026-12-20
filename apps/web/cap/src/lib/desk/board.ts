@@ -28,7 +28,7 @@ export const BOARD_STAGES: readonly BoardStage[] = [
   },
   {
     empty: "Nothing is waiting for approval.",
-    hint: "A second forecaster signs",
+    hint: "Approved by anyone with the approve key, the author included",
     reads: ["SUBMITTED"],
     title: "Awaiting approval",
   },

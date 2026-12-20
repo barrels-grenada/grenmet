@@ -59,6 +59,7 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   starter wording and impact-matrix rules in `lib/desk/profile-defaults.ts` and
   `lib/desk/profile-matrix.ts`. Starter text is a working draft with no approved
   thresholds; GMS supplies the wording.
+- **Desk CAP XML.** The alert page's "CAP XML for this alert" link is `/desk/alerts/<id>/xml` (route handler, token added server-side) over `GET /cap/alerts/{id}/xml` (`cap.alert.read`), so Exercise and Test alerts work; the public feeds stay Actual-only. A cancelled alert shows "Cancelled by" (`cancelled_by_identifier`) linking to its Cancel message.
 - **Delivery by channel.** The alert page (`/desk/alerts/[id]`) shows `components/desk/alert-delivery.tsx` from `GET /cap/alerts/{id}/delivery` (server read `getAlertDelivery`, no browser call, so `proxy-rules.ts` is unchanged). Read-only; if the read fails the panel says so and the page still loads. A failed job channel shows Retry with `cap.delivery.retry` (server action `app/desk/alerts/[id]/delivery-actions.ts`; the panel never says anything was delivered).
 - Pages and feed routes only validate, proxy to or render FastAPI's public
   endpoints (`/api/cap/latest-active`, `/past`, `/alerts/{id}`,

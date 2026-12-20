@@ -71,10 +71,7 @@ export default async function DeskAlertPage({
         <AlertBadges alert={alert} />
         {alert.xml_url ? (
           <p className="text-body-sm">
-            <a
-              className="text-info underline"
-              href={capXmlPath(alert.identifier)}
-            >
+            <a className="text-info underline" href={capXmlPath(alert.id)}>
               CAP XML for this alert
             </a>
           </p>

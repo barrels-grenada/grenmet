@@ -126,6 +126,7 @@ from src.cap.sign import (
 from src.cap.tasks import enqueue_publish_side_effects
 from src.cap.transitions import (
     CANCELLATION_STATE,
+    EVER_PUBLISHED_STATES,
     OPEN_STATES,
     REVIEWABLE_STATES,
     TRANSITIONS,
@@ -300,10 +301,58 @@ async def get_alert(
     *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.read")
-    return await _to_public(
-        session=session,
-        alert=await get_alert_or_404(session=session, alert_id=alert_id),
+    alert = await get_alert_or_404(session=session, alert_id=alert_id)
+    public = await _to_public(session=session, alert=alert)
+    # The desk shows where a cancelled or updated alert went, so a forecaster
+    # can follow the cycle forward. Any status and scope: the desk sees all.
+    successors = await session.execute(
+        select(CapAlert.identifier, CapAlert.msg_type)
+        .join(CapReference, CapReference.alert_id == CapAlert.id)
+        .where(
+            CapReference.identifier == alert.identifier,
+            CapAlert.msg_type.in_({CapMessageType.UPDATE, CapMessageType.CANCEL}),
+            CapAlert.lifecycle_state.in_(EVER_PUBLISHED_STATES),
+        )
+        .order_by(CapAlert.sent.desc())
     )
+    for identifier, msg_type in successors.all():
+        if msg_type == CapMessageType.CANCEL:
+            public.cancelled_by_identifier = (
+                public.cancelled_by_identifier or identifier
+            )
+        else:
+            public.replaced_by_identifier = public.replaced_by_identifier or identifier
+    return public
+
+
+async def get_alert_xml(
+    *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
+) -> str:
+    """The CAP XML of one alert for a signed-in desk user, whatever its status.
+
+    The public XML feed serves Actual, Public alerts only; the desk also needs
+    to read Exercise, Test and System messages. The latest published snapshot
+    is returned; an alert never published has none, so the XML is rendered from
+    the saved alert (a preview, unsigned). CAP has no per-organisation owner:
+    ``cap.alert.read`` is the whole gate, as on ``GET /cap/alerts/{id}``.
+    """
+    require_permission(current_user=current_user, permission_key="cap.alert.read")
+    alert = await get_alert_or_404(session=session, alert_id=alert_id)
+    snapshot = (
+        (
+            await session.execute(
+                select(CapSnapshot)
+                .where(CapSnapshot.alert_id == alert.id)
+                .order_by(CapSnapshot.generated_at.desc())
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if snapshot is not None:
+        return snapshot.xml
+    public = await _to_public(session=session, alert=alert)
+    return alert_to_cap_xml(await _with_flagged_event_terms(session, public))
 
 
 # The whole fetch of a CAP document (host lookup included), not each read: a server sending a byte at a

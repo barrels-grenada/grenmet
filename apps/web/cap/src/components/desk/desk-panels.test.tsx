@@ -22,4 +22,24 @@ describe("desk panels render addresses in their own element (#1365)", () => {
       `${alert.sender} · ${grenadaTime(alert.sent)}`
     );
   });
+
+  it("SavedAlert links a cancelled alert forward to its Cancel message", () => {
+    render(
+      <SavedAlert
+        alert={deskAlert({ cancelled_by_identifier: "urn:oid:1.2:cancel-1" })}
+      />
+    );
+    expect(
+      screen.getByRole("link", { name: "urn:oid:1.2:cancel-1" })
+    ).toHaveAttribute(
+      "href",
+      "/desk/alerts/by-identifier/urn%3Aoid%3A1.2%3Acancel-1"
+    );
+    expect(screen.getByText("Cancelled by")).toBeTruthy();
+  });
+
+  it("SavedAlert shows no Cancelled by row for a live alert", () => {
+    render(<SavedAlert alert={deskAlert()} />);
+    expect(screen.queryByText("Cancelled by")).toBeNull();
+  });
 });

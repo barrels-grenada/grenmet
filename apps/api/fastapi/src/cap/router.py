@@ -241,6 +241,35 @@ async def read_alert(
     )
 
 
+@router.get(
+    "/alerts/{alert_id}/xml",
+    response_class=Response,
+    summary="Get the CAP XML of an alert for the desk",
+    description=(
+        "The CAP 1.2 XML of one alert whatever its status (Actual, Exercise, "
+        "Test, System) and scope, for signed-in desk users. The public XML "
+        "feed serves Actual, Public alerts only. An alert never published "
+        "returns an unsigned preview. Requires `cap.alert.read`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        200: {"description": "CAP XML document", "content": {"application/xml": {}}},
+    },
+)
+async def read_alert_xml(
+    *, session: SessionDep, current_user: CurrentUser, alert_id: uuid.UUID
+) -> Response:
+    body = await service.get_alert_xml(
+        session=session, current_user=current_user, alert_id=alert_id
+    )
+    return Response(
+        content=body,
+        media_type="application/xml; charset=utf-8",
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
 @router.patch(
     "/alerts/{alert_id}",
     response_model=CapAlertPublic,

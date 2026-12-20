@@ -93,6 +93,15 @@ export function getAlert(accessToken: string, alertId: string) {
   );
 }
 
+/** The CAP XML of one alert, any status. The caller streams the body on. */
+export function getAlertXml(accessToken: string, alertId: string) {
+  return authApiFetchResponse(
+    getAuthConfig(),
+    `/cap/alerts/${encodeURIComponent(alertId)}/xml`,
+    { accessToken, cache: "no-store" }
+  );
+}
+
 /** Newest first; the desk reads it for schema-mismatch notices and the trail. */
 export function getAlertAudit(accessToken: string, alertId: string) {
   const query = new URLSearchParams({

@@ -24,7 +24,6 @@ weather never produce.
 """
 
 import json
-import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -295,23 +294,30 @@ def test_the_wmo_metres_per_second_example_is_refused_not_misread() -> None:
         iwxxm_taf.parse(WMO_A5_1, WMO_ISSUED)
 
 
+def test_a_planted_vertical_visibility_is_read_in_the_base_and_a_change_group() -> None:
+    """No recorded TAF carries VV, so a reader that dropped or invented it would pass
+    the corpus; this synthetic one pins it."""
+    taf = iwxxm_taf.parse(
+        "TAF TGPY 150500Z 1506/1612 09010KT 0200 FG VV002 TEMPO 1508/1510 0500 FG VV004 "
+        "BECMG 1510/1512 9999 FEW020",
+        datetime(2026, 12, 15, 5, tzinfo=UTC),
+    )
+    assert taf.base is not None
+    assert taf.base.vertical_visibility_ft == 200
+    tempo, becoming = taf.changes
+    assert tempo.vertical_visibility_ft == 400
+    assert becoming.vertical_visibility_ft is None
+    assert becoming.layers
+
+
 # --- METAR: differential against the reference decode ------------------------------
 
 
-CLOUD_LAYER = re.compile(r"^(FEW|SCT|BKN|OVC)(\d{3})(?:CB|TCU)?$")
-TREND_WORDS = frozenset({"TEMPO", "BECMG", "NOSIG", "RMK"})
-
-
-def _metar_layers(raw: str) -> list[list[Any]]:
-    """The cloud layers of the METAR body (before any trend or remark), as the reference
-    writes them: ``[cover, base in feet]``."""
-    layers: list[list[Any]] = []
-    for token in raw.upper().split():
-        if token in TREND_WORDS:
-            break
-        if layer := CLOUD_LAYER.match(token):
-            layers.append([layer.group(1), int(layer.group(2)) * 100])
-    return sorted(layers)
+def _reference_ceiling(clouds: list[list[Any]]) -> int | None:
+    """The lowest BKN or OVC base in the reference decode (the reader also counts VV;
+    no recorded METAR has one)."""
+    bases = [base for cover, base in clouds if cover in ("BKN", "OVC")]
+    return min(bases, default=None)
 
 
 def _metar_differences(message: dict[str, Any]) -> dict[str, Any]:
@@ -327,7 +333,7 @@ def _metar_differences(message: dict[str, Any]) -> dict[str, Any]:
         "temperature": (elements["temperature"], reference["temp"]),
         "dew point": (elements["dew_point"], reference["dewp"]),
         "qnh": (elements["qnh"], reference["altim"]),
-        "cloud": (_metar_layers(message["raw"]), sorted(reference["clouds"])),
+        "ceiling": (decoded.ceiling_ft, _reference_ceiling(reference["clouds"])),
     }
     return {
         name: {"ours": ours, "reference": theirs}

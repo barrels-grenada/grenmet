@@ -13,20 +13,11 @@ import { LOCAL_DOMAIN } from "./staging";
 
 /**
  * STAGING_TARGET=local runs these journeys against the locally built journeys
- * stack (e2e-api.sh and the app builds of e2e.yml): no basic auth, no
- * Cloudflare Access token, no authenticator, the seeded superuser, loopback
+ * stack (e2e-api.sh and the app builds of e2e.yml): no Cloudflare
+ * Access token, no authenticator, the seeded superuser, loopback
  * hosts, and the specs tagged @staging-only left out. Unset, nothing changes.
  */
 const localTarget = process.env.STAGING_TARGET === "local";
-
-/** The staging basic-auth gate, from STAGING_BASIC_AUTH ("user:password"). */
-function basicAuth(): { username: string; password: string } | undefined {
-  if (localTarget) return undefined;
-  const value = process.env.STAGING_BASIC_AUTH;
-  const index = value?.indexOf(":") ?? -1;
-  if (!value || index < 0) return undefined;
-  return { username: value.slice(0, index), password: value.slice(index + 1) };
-}
 
 /** The Cloudflare Access service token for the staging hosts; unset sends nothing. */
 function cloudflareAccess(): StagingOptions["cloudflareAccess"] {
@@ -193,7 +184,7 @@ function projects(): NonNullable<
 /**
  * Journeys against the deployed staging stack (owner decision, 11 Nov 2026):
  * run after each staging deploy by .github/workflows/staging-smoke.yml, or by
- * hand with `pnpm e2e:staging` (needs STAGING_BASIC_AUTH). Read-only: no
+ * hand with `pnpm e2e:staging` (needs CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET). Read-only: no
  * journey issues, sends or deletes anything.
  */
 const REQUIRE_FLAGS = {
@@ -243,7 +234,6 @@ export default defineConfig<StagingOptions>({
     requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
     requireAdminAccount: process.env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1",
     stagingDomain,
-    basicAuth: basicAuth(),
     cloudflareAccess: cloudflareAccess(),
     printixRehearsal: printixRehearsal(),
     // The privacy prompt (#2703) has its own tests. These journeys start with
@@ -271,7 +261,6 @@ export default defineConfig<StagingOptions>({
       ],
       origins: [],
     },
-    httpCredentials: basicAuth(),
     // The Access token rides on every staging request (access-headers.ts) and
     // Playwright traces record request headers, so the suite keeps no trace.
     // Screenshots hold pixels only, not headers, so they stay.

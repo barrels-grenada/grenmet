@@ -34,8 +34,9 @@ module "gmsdash" {
   worker_service     = "gmsdash-web-staging"
   worker_environment = null
 
-  # No Access application: the Worker's own staging password gate (#3638) is the
-  # gate, and the runbook says to delete any Access app that exists.
+  # No per-host Access application: the one Access application over
+  # *.staging.barrels.gd (managed outside this module) is the gate, and the
+  # Worker only adds noindex (apps/web/gmsdash/staging-worker.mjs).
   access = { enabled = false, allowed_emails = [] }
 }
 
@@ -50,7 +51,7 @@ module "gaa_admin" {
   worker_service     = "gaa-admin-web-staging"
   worker_environment = null
 
-  # The Worker has no password gate, so Access replaces Traefik's basic auth.
+  # Access fronts the Worker (a Worker has no Traefik).
   # Always enabled: an empty email list fails validation in the module instead
   # of planning to destroy the Access application.
   access = {

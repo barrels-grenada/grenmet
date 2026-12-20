@@ -176,6 +176,16 @@ function firewall(inbound, extra = []) {
   }
 }
 
+test("the firewall refuses --restore-open on staging without the explicit override", () => {
+  const refused = firewall(
+    [SSH, cloudflareOnly("80"), cloudflareOnly("443")],
+    ["--restore-open"]
+  );
+  assert.notEqual(refused.status, 0);
+  assert.ok(refused.stderr.includes("--i-understand-staging-is-ungated"));
+  assert.equal(refused.stdout.includes("add "), false);
+});
+
 const lines = (output, verb) =>
   output.split("\n").filter((line) => line.trim().startsWith(`${verb} `));
 
@@ -222,7 +232,7 @@ test("the firewall plan is a no-op once applied, and rollback reopens to everyon
 
   const rollback = firewall(
     [SSH, cloudflareOnly("80"), cloudflareOnly("443")],
-    ["--restore-open"]
+    ["--restore-open", "--i-understand-staging-is-ungated"]
   );
   assert.equal(rollback.status, 0, rollback.stderr);
   const added = lines(rollback.stdout, "add");

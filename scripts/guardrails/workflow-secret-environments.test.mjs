@@ -35,7 +35,6 @@ export const PINNED = new Map([
   ["CLOUDFLARE_DRIFT_TOKEN", "cloudflare-drift"],
   ["CLOUDFLARE_DRIFT_ZONE_ID", "cloudflare-drift"],
   ["IMAGE_FIX_APP_PRIVATE_KEY", "image-fix"],
-  ["STAGING_BASIC_AUTH", "staging-e2e"],
   ["STAGING_E2E_EMAIL", "staging-e2e"],
   ["STAGING_E2E_PASSWORD", "staging-e2e"],
   ["STAGING_E2E_TOTP_SECRET", "staging-e2e"],

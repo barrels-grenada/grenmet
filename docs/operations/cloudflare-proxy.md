@@ -107,7 +107,7 @@ so it has no `VISITOR_IP_PROXY_HOPS` to set. The weather droplet
      `/api/v1/flights/board` (#3570: `s-maxage=120, stale-while-revalidate=300`).
 
    It is bypassed when the request carries a session cookie (`_session`,
-   `payload-token`), an `Authorization` header (so staging, behind basic auth,
+   `payload-token`), an `Authorization` header (so a signed-in request
    never caches) or an `Origin` header (cross-origin browser calls get
    per-origin CORS headers that Cloudflare would otherwise share). The flight
    board is the one exception to the `Origin` bypass: MBIA's browser always
@@ -205,7 +205,7 @@ Set these in your shell for the checks:
 ```bash
 DOMAIN=staging.barrels.gd            # production: DOMAIN=barrels.gd
 ORIGIN_IP=<staging droplet public IPv4>   # never commit it
-AUTH=(-u "<one staging basic-auth user:password>")   # production: AUTH=()
+AUTH=(-H "CF-Access-Client-Id: <staging Access token id>" -H "CF-Access-Client-Secret: <its secret>")   # production: AUTH=()
 ```
 
 1. **Advanced certificate, Active before any orange cloud.** Cloudflare →
@@ -478,8 +478,8 @@ curl -sI -H 'Cookie: gms_session=probe' "https://api.$DOMAIN/api/cap/rss.xml" | 
 curl -sI "https://api.$DOMAIN/api/v1/cap/alerts" | grep -i cf-cache-status   # DYNAMIC or BYPASS (staff route)
 ```
 
-Static assets (production; on staging the basic-auth header makes Cloudflare
-bypass everything, so staging shows BYPASS here too):
+Static assets (check on production; staging sits behind Cloudflare Access, so a
+cache result there may not match production):
 
 ```bash
 asset=$(curl -s "https://events.$DOMAIN/" | grep -oE '/_next/static/[^"]+\.js' | head -n 1)
@@ -497,12 +497,24 @@ See the inventory below. During the soak, Cloudflare → Analytics → look for 
 
 ## Rollback
 
+**Staging must not be opened without a gate.** Staging has no password layer: the
+Cloudflare Access gate over `*.staging.barrels.gd` is its only protection, and it
+is reached only through Cloudflare. With the origin gate off, or the firewall
+restored open (`--restore-open`, which the script refuses on a staging
+firewall without `--i-understand-staging-is-ungated`), a request to the droplet can skip Access (for
+example another account's Worker sending `Host: hr.staging.barrels.gd`).
+`render-env.py` therefore refuses to render staging unless
+`CLOUDFLARE_PROXY_ENABLED` is `true`, so the switch-off step below does not apply
+to staging. To roll staging back, put a gate in front first (Access, or a
+temporary Traefik basic-auth middleware), never open it bare. The steps below are
+for production.
+
 The same one-sitting rule as the way in: the lockout window runs from the first
 change to the last, so do steps 1 to 3 back to back.
 
 1. **Firewall first** (otherwise a grey record cannot be reached):
    ```bash
-   python3 scripts/production/cloudflare-origin-firewall.py --firewall core-staging --restore-open --apply
+   python3 scripts/production/cloudflare-origin-firewall.py --firewall core-production --restore-open --apply
    ```
    Or in the dashboard: Networking → Firewalls → the firewall → Rules → set 80 and
    443 sources back to All IPv4 and All IPv6.
@@ -521,12 +533,12 @@ change to the last, so do steps 1 to 3 back to back.
 4. **Cache rules and the origin header rule** (optional, any time after step 2;
    they do nothing while grey, and removing the header rule while the switch is
    on and records are orange would make every request 403):
-   `python3 scripts/production/cloudflare-origin-header.py --environment staging --remove --apply`,
-   `python3 scripts/production/cloudflare-cache-rules.py --environment staging --remove --apply`.
+   `python3 scripts/production/cloudflare-origin-header.py --environment production --remove --apply`,
+   `python3 scripts/production/cloudflare-cache-rules.py --environment production --remove --apply`.
 5. **Always Use HTTPS** can stay on: it does nothing for grey records, and
    the TLS challenge is back once the switch is off.
 6. Keep the advanced certificate and its subscription unless the proxy is
-   abandoned for good; cancel only after every staging record is grey.
+   abandoned for good; cancel only after every production record is grey.
 
 ## Requests longer than Cloudflare's timeout (inventory)
 
@@ -625,9 +637,9 @@ order below.
   new Cloudflare range missing from the list means visitors through that range
   are refused by the firewall and pooled by Traefik until the list is updated
   and the firewall script re-run.
-- **Staging basic auth** makes every staging request carry an `Authorization`
-  header, so Cloudflare never caches anything on staging; cache hits can only be
-  shown on production.
+- **Staging sits behind Cloudflare Access**, so a staging request needs the
+  service-token headers and may not cache like production; show cache hits on
+  production.
 
 ## Redirect rules, /sw.js and the flight board as code (#2941)
 

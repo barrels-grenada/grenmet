@@ -19,7 +19,7 @@ const LIST_ITEM = /^ {6}- (.+?)\s*$/u;
 const SECTION = /^ {4}([a-z_]+):(.*)$/u;
 const VARIABLE = /\$\{([A-Z0-9_]+)(?:(:-|:\+|:\?)([^${}]*))?\}/gu;
 const SOCKET = "/var/run/docker.sock";
-const STAGING_ONLY = ["staging-auth", "staging-noindex"];
+const STAGING_ONLY = ["staging-noindex"];
 const DASHBOARD_USER = /\$\{USERNAME\}/u;
 const PROFILE = /^ {4}profiles: \["([a-z]+)"\]/mu;
 const ROUTER_LABEL = /^traefik\.http\.routers\.([^.]+)\.(.+)$/u;
@@ -140,12 +140,10 @@ const htpasswd = (user) => `${user}:$2y$05$${"a".repeat(53)}`;
 const ENVIRONMENTS = {
   staging: {
     ...envFile("staging"),
-    STAGING_BASIC_AUTH_USERS: htpasswd("reviewer"),
     ADMINER_BASIC_AUTH_USERS: htpasswd("dba"),
   },
   production: {
     ...envFile("production"),
-    STAGING_BASIC_AUTH_USERS: "",
     ADMINER_BASIC_AUTH_USERS: "",
   },
 };
@@ -498,8 +496,8 @@ test("staging protection never reaches production routers", () => {
   assert.equal(edge("production").routers.has("adminer"), false);
 });
 
-test("staging web hosts get basic auth and noindex; the staging API only noindex", () => {
-  const { labels, variables } = edge("staging");
+test("staging hosts get noindex and no password layer; only Adminer keeps its own credentials", () => {
+  const { labels } = edge("staging");
   for (const [name, router] of websecureRouters("staging")) {
     const chain = routerMiddlewares(router, labels);
     const auth = chain.filter(
@@ -513,19 +511,15 @@ test("staging web hosts get basic auth and noindex; the staging API only noindex
       ],
       "noindex, nofollow"
     );
-    if (name.startsWith("grenmet-api")) {
-      assert.deepEqual(auth, [], "API stays callable cross-origin");
-      continue;
-    }
     if (name.startsWith("adminer")) {
       assert.deepEqual(auth, ["adminer-auth-staging"], "own credentials");
       continue;
     }
-    assert.deepEqual(auth, ["staging-auth-staging"], `${name} is gated`);
+    assert.deepEqual(auth, [], `${name} has no basic auth (Cloudflare Access)`);
   }
   assert.equal(
-    labels["traefik.http.middlewares.staging-auth-staging.basicauth.users"],
-    variables.STAGING_BASIC_AUTH_USERS
+    Object.keys(labels).some((key) => key.includes("staging-auth")),
+    false
   );
 });
 
@@ -690,7 +684,7 @@ test("hosts with no app redirect home from the lowest-ranked routers and never o
         );
 
     // Both answer with a temporary redirect to the homepage from Traefik
-    // itself, behind staging's basic auth and noindex on staging.
+    // itself, behind staging's noindex on staging.
     for (const router of [planned, fallback]) {
       assert.equal(router.service, "noop@internal");
       assert.equal(router.entrypoints, "websecure");
@@ -703,9 +697,7 @@ test("hosts with no app redirect home from the lowest-ranked routers and never o
       assert.equal(labels[`${prefix}permanent`], "false");
       assert.deepEqual(
         chain.slice(0, -1),
-        environment === "staging"
-          ? ["staging-auth-staging", "staging-noindex-staging"]
-          : []
+        environment === "staging" ? ["staging-noindex-staging"] : []
       );
     }
   }

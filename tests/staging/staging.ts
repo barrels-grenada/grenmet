@@ -41,8 +41,6 @@ export interface StagingOptions {
    * Undefined skips the admin journeys. Separate from `account`. Never printed.
    */
   adminAccount: StagingAccount | undefined;
-  /** The staging basic-auth gate, for browser contexts a spec opens itself. */
-  basicAuth: { username: string; password: string } | undefined;
   /**
    * The Cloudflare Access service token (CF_ACCESS_CLIENT_ID and
    * CF_ACCESS_CLIENT_SECRET). Undefined sends nothing. Sent only to https hosts
@@ -118,7 +116,7 @@ function readTimings(page: Page): Promise<PageTimings> {
 }
 
 /**
- * Sends the Cloudflare Access token (and the basic-auth gate) on every request
+ * Sends the Cloudflare Access token on every request
  * a browser context makes to a host under the staging domain: the apex and
  * `*.<domain>`. The pattern is anchored so a look-alike host never matches, and
  * accessHeadersFor re-checks each URL. Set-Cookie values are stored on the
@@ -128,12 +126,11 @@ function readTimings(page: Page): Promise<PageTimings> {
 export async function routeStagingAccess(
   context: BrowserContext,
   options: {
-    basicAuth: { username: string; password: string } | undefined;
     credentials: CloudflareAccessCredentials | undefined;
     domain: string;
   }
 ): Promise<void> {
-  const { basicAuth, credentials, domain } = options;
+  const { credentials, domain } = options;
   if (!accessHeadersFor(`https://${domain}/`, domain, credentials)) return;
   const escaped = domain.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
   await context.route(
@@ -147,7 +144,7 @@ export async function routeStagingAccess(
           headers: request.headers(),
           body: request.postDataBuffer(),
         },
-        { domain, credentials, basicAuth, keepCookies: true }
+        { domain, credentials, keepCookies: true }
       );
       if (decision.kind === "fallback") {
         await route.fallback();
@@ -261,7 +258,6 @@ export const test = base.extend<
   requireAccount: [false, { option: true }],
   requireAdminAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
-  basicAuth: [undefined, { option: true }],
   cloudflareAccess: [undefined, { option: true }],
   // Adds the Access headers to requests for an Access-gated app's origin, and
   // in every journey (the suite records no trace, playwright.config.ts). The request
@@ -270,9 +266,8 @@ export const test = base.extend<
   // GMS Pro keeps its Set-Cookie values (the signed-in journey needs
   // its session); they are stored on the context, never printed.
   accessHeaders: [
-    async ({ context, basicAuth, cloudflareAccess, stagingDomain }, use) => {
+    async ({ context, cloudflareAccess, stagingDomain }, use) => {
       await routeStagingAccess(context, {
-        basicAuth,
         credentials: cloudflareAccess,
         domain: stagingDomain,
       });

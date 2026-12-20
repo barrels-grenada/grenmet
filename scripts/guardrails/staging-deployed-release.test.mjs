@@ -116,14 +116,13 @@ test("a malformed commit is refused", async () => {
   await assert.rejects(assertServes("main"), FORTY);
 });
 
-test("the options come from the Playwright config, credential included only as basic auth", () => {
+test("the options come from the Playwright config and carry no credential", () => {
   const config = {
     metadata: { stagingSha: SHA },
     projects: [
       {
         use: {
           stagingDomain: "staging.barrels.gd",
-          httpCredentials: { username: "user", password: "pass" },
         },
       },
     ],
@@ -131,7 +130,6 @@ test("the options come from the Playwright config, credential included only as b
   assert.deepEqual(optionsFrom(config), {
     sha: SHA,
     domain: "staging.barrels.gd",
-    basicAuth: "user:pass",
   });
   assert.equal(optionsFrom({ projects: [] }).sha, undefined);
 });

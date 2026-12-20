@@ -93,9 +93,9 @@ for (const site of SITES) {
       stagingDomain,
     }) => {
       // The Pages sites are production hosts. The configured `page` carries the
-      // staging basic-auth credentials and consent cookie (a test.use override
-      // of undefined falls back to the config value, so it cannot drop them),
-      // so these sites run in a fresh context created without either.
+      // staging consent cookie and the Access routing (a test.use override of
+      // undefined falls back to the config value, so it cannot drop them), so
+      // these sites run in a fresh context created without either.
       const fresh =
         site.host.kind === "pages" ? await browser.newContext() : undefined;
       try {

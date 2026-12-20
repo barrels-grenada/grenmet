@@ -114,6 +114,22 @@ def test_hour_24_is_the_end_of_the_day() -> None:
             "TAF TGPY 150500Z 1506/1612 09010KT 9999 FEW020 TX31/1518Z TX32/1519Z",
             "TX appears twice",
         ),
+        (
+            "TAF TGPY COR 162200Z 1700/1724 11012KT 9999 FEW020",
+            "COR comes before the station",
+        ),
+        (
+            "TAF TGPY AMD 162200Z 1700/1724 11012KT 9999 FEW020",
+            "AMD comes before the station",
+        ),
+        (
+            "TAF TGPY CCA 162200Z 1700/1724 11012KT 9999 FEW020",
+            "CCA comes before the station",
+        ),
+        (
+            "TAF TGPY 180400 1806/1906 10013KT 9999 FEW020",
+            "needs the letter Z after 180400",
+        ),
         ("TAF TGPY 150500Z 1506/1612 09010KT " + "A" * 5000, "longer than"),
     ],
 )

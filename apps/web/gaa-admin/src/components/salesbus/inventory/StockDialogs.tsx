@@ -89,7 +89,8 @@ export function AddItemDialog({
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
-            save(() => createItem(form));
+            // save() shows its own errors in the dialog.
+            void save(() => createItem(form));
           }}
         >
           <DialogHeader>
@@ -202,7 +203,8 @@ export function StockDialog({
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
-            save(() =>
+            // save() shows its own errors in the dialog.
+            void save(() =>
               recordStockMovement({
                 item_id: item.id,
                 kind: form.kind,
@@ -333,7 +335,8 @@ export function AddLocationDialog({ onClose }: { onClose: () => void }) {
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
-            save(() => createLocation(form));
+            // save() shows its own errors in the dialog.
+            void save(() => createLocation(form));
           }}
         >
           <DialogHeader>

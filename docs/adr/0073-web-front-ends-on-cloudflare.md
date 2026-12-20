@@ -237,10 +237,15 @@ guidance confirmed the split above; nothing moves back. Recorded here:
     Stays optional.
   - Rewriting the apps for vinext: Cloudflare recommends it for new apps; the
     OpenNext apps here stay on OpenNext.
-- **Staging protection.** One Cloudflare Access gate over `*.staging.barrels.gd`
-  (staff emails and the CI service token, one-month session) replaces the
-  shared basic-auth password; the API host stays open because browser apps
-  call it cross-origin; `X-Robots-Tag: noindex` stays on every staging host.
+- **Staging protection (decided, not yet in place).** One Cloudflare Access
+  gate over `*.staging.barrels.gd` (staff emails and the CI service token) will
+  replace the shared basic-auth password. The owner chose a one-month session
+  for staging, longer than the 24-hour default, for ease of access to throwaway
+  data. The API host stays open because browser apps call it cross-origin;
+  `X-Robots-Tag: noindex` stays on every staging host. Until the gate is live
+  and checked from outside, Traefik basic auth and the Worker and Pages
+  password gates stay; the PR that removes them also updates
+  `docs/operations/gmsdash-on-workers.md`.
 - **Progress on 20 Dec 2026.** Phase 1: Pages projects
   `barrels-docs-staging`, `barrels-signal-staging` and `barrels-mbia-staging`
   exist and build; the staging hostnames and production follow. Phases 2 to 4:
@@ -250,4 +255,4 @@ guidance confirmed the split above; nothing moves back. Recorded here:
 - **Next, in order:** production cutovers for phases 1 to 4, one host at a
   time; CMS media from the droplet's local volume to R2 (a single-disk copy
   today, so it comes before the other storage moves); uploads and backups from
-  Spaces to R2; then the 2 GB staging droplet.
+  Spaces to R2; then rebuilding staging on a 2 GB droplet (ADR-0083).

@@ -33,7 +33,8 @@ interface CallOptions {
 }
 
 /**
- * Server-side call to `/models/*` with the app-scoped token. The shared
+ * Server-side call to the GMS Pro routes (`/models/*`, `/aviationmet/gmspro/*`,
+ * `/eregister/gmspro/*`, `/cap/gmspro/*`) with the app-scoped token. The shared
  * `authApiFetch` cannot add the `X-Barrels-Organisation` header these routes
  * need, so this is the one place that does.
  */

@@ -17,11 +17,22 @@ heavy node scripts/agents/factory-health.mjs --apply --alert
 
 | Target | Check before removal |
 | --- | --- |
-| Whole task worktrees under `~/worktrees/grenmet` | `worktree-sweep.mjs`: HEAD merged into `origin/dev`, own commits, no changed, untracked or precious ignored files; also untouched for `--idle-hours` (default 2) |
-| pnpm store | `pnpm store prune` (unreferenced packages only) |
+| Whole task worktrees under `~/worktrees/grenmet` | `worktree-sweep.mjs`: HEAD merged into `origin/dev`, own commits, no changed, untracked or ignored files. Any ignored file under a `private` folder blocks removal, even inside `dist` or `coverage`. Then an idle check (below) |
+| pnpm store, only with `--prune-store` | `pnpm store prune`, skipped while any other pnpm process runs. The timer never passes this flag; run it by hand |
 | uv cache | `uv cache prune`, only when over `--uv-cap-gb` (default 10) |
 | Playwright `test-results` and `playwright-report` | older than 7 days and git-ignored |
 | Docker | `docker image prune -f` (dangling only) and `docker builder prune --filter until=168h` |
+
+### Idle check
+
+A worktree is skipped (and the log says why) if any of these is younger than
+`--idle-hours` (default 2) or true: the mtime of its git `index`, `HEAD` or
+`logs/HEAD`; the newest mtime of any tracked or untracked, not ignored, file; a
+`.claude` or `.codex` folder holding a file named like a lock; any live process
+(other than this one) whose working directory is inside it, read from
+`/proc/*/cwd`. Anything unreadable, or over 50,000 files, counts as active.
+Processes of other users cannot be read, which is why the merged and clean
+checks still apply first.
 
 It never touches source, untracked work, unique commits, Docker volumes, the
 whole of `~/.cache`, private data, or another agent's recent worktree. On WSL
@@ -34,7 +45,7 @@ Each run appends what it did, freed and skipped to
 `~/.local/state/grenmet-factory/cleanup.log` (`--log` to change it).
 
 With `--alert`, a disk under 20% free or 50 GB free (`--min-free-pct`,
-`--min-free-gb`) after cleanup posts one comment per host per day on the open
+`--min-free-gb`) after cleanup posts one comment per host per day (host from the OS hostname; the home path shows as `~`) on the open
 `factory-landed` issue, the same phone-alert path as shared CI failures
 (`alertSharedFailures` in `review-worker.mjs`). The alert is skipped, and said
 so, when no such issue is open.

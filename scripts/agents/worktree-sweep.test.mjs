@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { judge, parseArgs, run } from "./worktree-sweep.mjs";
+import { blockingFiles, judge, parseArgs, run } from "./worktree-sweep.mjs";
 
 const TIP = "tip";
 
@@ -89,4 +89,11 @@ test("--root outside the allowed base is refused", () => {
   const root = setup(["gone"]);
   const other = mkdtempSync(join(tmpdir(), "elsewhere-"));
   assert.equal(run(["--root", other, "--repo-dir", root], { base: root, git: fakeGit(STATE, []), out() {} }), 2);
+});
+
+test("ignored files under a private folder block removal, even inside generated folders", () => {
+  assert.deepEqual(blockingFiles("!! node_modules/\n!! .next/cache/x"), []);
+  for (const path of ["private/notes.txt", "dist/private/key.txt", "coverage/a/private/b", "apps/x/private/"]) {
+    assert.equal(blockingFiles(`!! ${path}`).length, 1, path);
+  }
 });

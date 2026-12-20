@@ -4,14 +4,14 @@
 //
 // Deletes only verified generated or ignored files:
 //   - merged, clean, idle task worktrees (worktree-sweep.mjs does the checks);
-//   - pnpm store entries nothing references (`pnpm store prune`);
+//   - with --prune-store only (never scheduled): `pnpm store prune`, when no other pnpm runs;
 //   - the uv cache, when it is over a size cap (`uv cache prune`);
 //   - Playwright test-results / playwright-report folders git ignores, older than a week;
 //   - dangling Docker images and old build cache.
 // Never touches source, untracked work, Docker volumes, ~/.cache as a whole,
 // private data, or anything on the Windows C: drive (report only).
 //
-// Usage: node scripts/agents/factory-health.mjs [--apply] [--alert]
+// Usage: node scripts/agents/factory-health.mjs [--apply] [--alert] [--prune-store]
 //          [--root <worktrees dir>] [--repo-dir <main checkout>]
 //          [--min-free-pct 20] [--min-free-gb 50] [--uv-cap-gb 10]
 //          [--log <file>] [--idle-hours 2]
@@ -23,11 +23,13 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
+  readlinkSync,
   realpathSync,
   statSync,
 } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { homedir, hostname } from "node:os";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { run as sweep } from "./worktree-sweep.mjs";
 
@@ -46,6 +48,7 @@ export function parseArgs(argv, home = homedir()) {
   const out = {
     apply: false,
     alert: false,
+    pruneStore: false,
     root: join(home, "worktrees", "grenmet"),
     repoDir: join(home, "grenmet"),
     minFreePct: 20,
@@ -67,6 +70,7 @@ export function parseArgs(argv, home = homedir()) {
     const arg = argv[i];
     if (arg === "--apply") out.apply = true;
     else if (arg === "--alert") out.alert = true;
+    else if (arg === "--prune-store") out.pruneStore = true;
     else if (valued[arg]) {
       const value = argv[++i];
       if (value === undefined) return { error: `${arg} needs a value` };
@@ -99,8 +103,10 @@ export function isLow(disk, minPct, minGb) {
   return disk.freePct < minPct || disk.freeBytes < minGb * GB;
 }
 
-export function formatDisk(d) {
-  return `${d.path}: ${(d.freeBytes / GB).toFixed(1)} GB free of ${(d.totalBytes / GB).toFixed(0)} GB (${d.freePct}%)`;
+/** Disk line for logs and the public alert: the home path is shown as `~`. */
+export function formatDisk(d, home = homedir()) {
+  const path = d.path === home ? "~" : d.path;
+  return `${path}: ${(d.freeBytes / GB).toFixed(1)} GB free of ${(d.totalBytes / GB).toFixed(0)} GB (${d.freePct}%)`;
 }
 
 export function defaultSh(cmd, args, options = {}) {
@@ -168,6 +174,107 @@ function step(report, name, fn) {
   }
 }
 
+const ACTIVITY_FILE_CAP = 50_000;
+const SESSION_LOCK_DIRS = [".claude", ".codex"];
+
+function newestMtime(paths, stat) {
+  let newest = 0;
+  for (const path of paths) {
+    try {
+      newest = Math.max(newest, stat(path).mtimeMs);
+    } catch {
+      // a file that vanished while scanning is not activity
+    }
+  }
+  return newest;
+}
+
+/** Live processes (other than this one) whose working directory is inside `dir`. */
+export function processesInside(dir, procRoot = "/proc", ownPid = process.pid) {
+  let real;
+  try {
+    real = realpathSync(dir);
+  } catch {
+    return ["unreadable"];
+  }
+  const found = [];
+  let pids;
+  try {
+    pids = readdirSync(procRoot).filter((n) => /^\d+$/u.test(n));
+  } catch {
+    return ["process list unreadable"];
+  }
+  for (const pid of pids) {
+    if (Number(pid) === ownPid) continue;
+    try {
+      const cwd = readlinkSync(join(procRoot, pid, "cwd"));
+      if (cwd === real || cwd.startsWith(real + sep)) found.push(pid);
+    } catch {
+      // other users' processes and exited ones: cannot be read, cannot be ours
+    }
+  }
+  return found;
+}
+
+/**
+ * Why a worktree must be skipped, or null when it is idle. Checks: git index,
+ * HEAD and logs/HEAD age; newest tracked or untracked (not ignored) file; any
+ * process with its working directory inside; a .claude/.codex session lock.
+ * Anything unreadable counts as active.
+ */
+export function activityReason(
+  dir,
+  idleMs,
+  { sh = defaultSh, now = Date.now(), stat = statSync, procRoot = "/proc", list = readdirSync } = {}
+) {
+  const gitDir = sh("git", ["-C", dir, "rev-parse", "--absolute-git-dir"]);
+  if (gitDir.status !== 0 || !gitDir.stdout) return "git dir unreadable";
+  const gitNewest = newestMtime(
+    ["index", "HEAD", join("logs", "HEAD")].map((f) => join(gitDir.stdout, f)),
+    stat
+  );
+  if (now - gitNewest < idleMs) return "git index, HEAD or reflog changed recently";
+  const files = sh("git", ["-C", dir, "ls-files", "-co", "--exclude-standard", "-z"], {
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (files.status !== 0) return "file list unreadable";
+  const names = files.stdout.split("\0").filter(Boolean);
+  if (names.length > ACTIVITY_FILE_CAP) return "too many files to check";
+  if (now - newestMtime(names.map((n) => join(dir, n)), stat) < idleMs)
+    return "a tracked or untracked file changed recently";
+  for (const name of SESSION_LOCK_DIRS) {
+    let entries = [];
+    try {
+      entries = list(join(dir, name));
+    } catch {
+      continue;
+    }
+    if (entries.some((e) => String(e.name ?? e).includes("lock")))
+      return `${name} session lock present`;
+  }
+  const pids = processesInside(dir, procRoot);
+  if (pids.length > 0) return `process ${pids.slice(0, 3).join(", ")} is running inside`;
+  return null;
+}
+
+/** True when another pnpm process is running (scans /proc cmdlines). */
+export function pnpmRunning(procRoot = "/proc", ownPid = process.pid) {
+  try {
+    for (const pid of readdirSync(procRoot).filter((n) => /^\d+$/u.test(n))) {
+      if (Number(pid) === ownPid) continue;
+      try {
+        const argv = readFileSync(join(procRoot, pid, "cmdline"), "utf8").split("\0");
+        if (argv.some((a) => /(^|\/)pnpm(\.c?js)?$/u.test(a))) return true;
+      } catch {
+        // exited meanwhile
+      }
+    }
+  } catch {
+    return true; // cannot tell: assume busy
+  }
+  return false;
+}
+
 /** Run every step; returns the report lines. Pure of side effects when dryRun and sh is read-only. */
 export function runSteps(args, deps) {
   const { sh, now, out } = deps;
@@ -179,11 +286,12 @@ export function runSteps(args, deps) {
     const list = (dir) =>
       readdirSync(dir, { withFileTypes: true }).filter((e) => {
         if (!e.isDirectory()) return true;
-        try {
-          return now - statSync(join(dir, e.name)).mtimeMs >= idleMs;
-        } catch {
-          return false;
-        }
+        const why = (deps.activity ?? activityReason)(join(dir, e.name), idleMs, {
+          sh,
+          now,
+        });
+        if (why) lines.push(`keep ${e.name}: active (${why})`);
+        return !why;
       });
     const code = sweep(
       [
@@ -193,14 +301,20 @@ export function runSteps(args, deps) {
         "--repo-dir",
         args.repoDir,
       ],
-      { out: (l) => lines.push(l), list }
+      { out: (l) => lines.push(l), list, base: deps.sweepBase }
     );
     return { lines, ok: code === 0 };
   });
 
   step(report, "pnpm store", () => {
-    if (!args.apply)
-      return { skipped: "dry run: would run `pnpm store prune`" };
+    if (!args.pruneStore)
+      return {
+        skipped:
+          "not requested: pass --prune-store to run `pnpm store prune` (never scheduled)",
+      };
+    if (!args.apply) return { skipped: "dry run: would run `pnpm store prune`" };
+    if ((deps.pnpmRunning ?? pnpmRunning)())
+      return { skipped: "another pnpm process is running" };
     const done = sh("pnpm", ["store", "prune"]);
     return { ok: done.status === 0, lines: [done.stdout.split("\n").at(-1)] };
   });
@@ -342,8 +456,11 @@ export function main(argv, deps = {}) {
   const full = {
     sh: deps.sh ?? defaultSh,
     now: deps.now ?? Date.now(),
+    activity: deps.activity,
+    sweepBase: deps.sweepBase,
+    pnpmRunning: deps.pnpmRunning,
     out,
-    host: deps.host ?? (process.env.HOSTNAME || "factory"),
+    host: deps.host ?? (hostname() || "factory"),
     paths: deps.paths ?? diskPaths(),
   };
   const stamp = new Date(full.now).toISOString();

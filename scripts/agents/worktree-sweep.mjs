@@ -55,7 +55,11 @@ export function blockingFiles(porcelain) {
     .filter(Boolean)
     .filter((line) => {
       const path = line.slice(STATUS_PATH).replace(/^"|"$/gu, "");
-      return !path.split("/").some((part) => GENERATED.has(part));
+      const parts = path.split("/");
+      // Anything under a `private` folder blocks removal, even inside dist or
+      // coverage: the repo's private data lives in /private/ and is never discarded.
+      if (parts.includes("private")) return true;
+      return !parts.some((part) => GENERATED.has(part));
     });
 }
 

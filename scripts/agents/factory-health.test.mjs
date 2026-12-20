@@ -1,23 +1,27 @@
 // Tests for scripts/agents/factory-health.mjs (#3980). Every external command is
 // a fake: nothing here deletes anything or talks to docker, pnpm or gh.
 import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
   utimesSync,
+  writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
+  activityReason,
   alertLow,
   formatDisk,
   isLow,
   main,
   parseArgs,
   parseDf,
+  pnpmRunning,
   staleReports,
 } from "./factory-health.mjs";
 
@@ -133,7 +137,7 @@ test("--apply prunes caches and never touches Docker volumes", () => {
       ],
       { sh: fakeSh(calls), out: quiet, paths: ["/"], host: "h" }
     );
-    assert.ok(calls.includes("pnpm store prune"));
+    assert.equal(calls.includes("pnpm store prune"), false);
     assert.ok(calls.includes("uv cache prune"));
     assert.ok(calls.includes("docker image prune -f"));
     assert.ok(calls.includes("docker builder prune -f --filter until=168h"));
@@ -245,4 +249,113 @@ test("staleReports keeps recent and non-ignored Playwright folders", () => {
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }
+});
+
+// Fix 1: idle checks use real activity, not the folder mtime.
+const HOUR = 3_600_000;
+
+function oldRepo() {
+  const dir = mkdtempSync(join(tmpdir(), "factory-idle-"));
+  const git = (...a) => spawnSync("git", ["-C", dir, "-c", "user.email=t@example.test", "-c", "user.name=t", ...a]);
+  git("init", "-q");
+  writeFileSync(join(dir, "a.txt"), "a");
+  git("add", "a.txt");
+  git("commit", "-q", "-m", "x");
+  spawnSync("find", [dir, "-exec", "touch", "-h", "-d", "2020-01-01", "{}", "+"]);
+  return dir;
+}
+
+test("an old, quiet worktree is idle", () => {
+  const dir = oldRepo();
+  try {
+    assert.equal(activityReason(dir, 2 * HOUR), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a recent git index, untracked file, session lock or process in it makes it active", async () => {
+  const dir = oldRepo();
+  try {
+    writeFileSync(join(dir, "new.txt"), "n"); // untracked and fresh
+    assert.match(activityReason(dir, 2 * HOUR), /file changed recently/u);
+    rmSync(join(dir, "new.txt"));
+    spawnSync("touch", [join(dir, ".git", "index")]);
+    assert.match(activityReason(dir, 2 * HOUR), /git index/u);
+    spawnSync("touch", ["-d", "2020-01-01", join(dir, ".git", "index")]);
+    mkdirSync(join(dir, ".claude"));
+    writeFileSync(join(dir, ".claude", "session.lock"), "");
+    spawnSync("touch", ["-d", "2020-01-01", join(dir, ".claude", "session.lock"), join(dir, ".claude")]);
+    assert.match(activityReason(dir, 2 * HOUR), /session lock/u);
+    rmSync(join(dir, ".claude"), { recursive: true });
+    const sleeper = spawn("sleep", ["30"], { cwd: dir, stdio: "ignore" });
+    await new Promise((r) => setTimeout(r, 200));
+    try {
+      assert.match(activityReason(dir, 2 * HOUR), /process \d+ is running inside/u);
+    } finally {
+      sleeper.kill();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a worktree reported active is skipped by the scheduled sweep", () => {
+  const home = setup();
+  try {
+    mkdirSync(join(home, "worktrees", "grenmet", "busy"));
+    const lines = [];
+    main(
+      ["--root", join(home, "worktrees", "grenmet"), "--repo-dir", join(home, "grenmet"), "--log", join(home, "l")],
+      { sh: fakeSh([]), out: (l) => lines.push(l), paths: ["/"], host: "h", activity: () => "process 1 is running inside", sweepBase: join(home, "worktrees", "grenmet") }
+    );
+    assert.ok(lines.some((l) => l.includes("keep busy: active (process 1 is running inside)")));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+// Fix 2: pnpm store prune only on request, and never beside another pnpm.
+test("pnpm store prune needs --prune-store and no other pnpm process", () => {
+  const home = setup();
+  try {
+    const base = ["--apply", "--root", join(home, "worktrees", "grenmet"), "--repo-dir", join(home, "grenmet"), "--log", join(home, "l")];
+    const none = [];
+    main(base, { sh: fakeSh(none), out: quiet, paths: ["/"], host: "h" });
+    assert.equal(none.includes("pnpm store prune"), false);
+    const busy = [];
+    main([...base, "--prune-store"], { sh: fakeSh(busy), out: quiet, paths: ["/"], host: "h", pnpmRunning: () => true });
+    assert.equal(busy.includes("pnpm store prune"), false);
+    const free = [];
+    main([...base, "--prune-store"], { sh: fakeSh(free), out: quiet, paths: ["/"], host: "h", pnpmRunning: () => false });
+    assert.ok(free.includes("pnpm store prune"));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("pnpmRunning sees a pnpm process in a fake /proc and ignores others", () => {
+  const proc = mkdtempSync(join(tmpdir(), "factory-proc-"));
+  try {
+    mkdirSync(join(proc, "100"));
+    writeFileSync(join(proc, "100", "cmdline"), "node\0/usr/bin/pnpm\0install\0");
+    mkdirSync(join(proc, "200"));
+    writeFileSync(join(proc, "200", "cmdline"), "node\0factory-health.mjs\0");
+    assert.equal(pnpmRunning(proc, 999), true);
+    assert.equal(pnpmRunning(proc, 100), false);
+  } finally {
+    rmSync(proc, { recursive: true, force: true });
+  }
+});
+
+test("the scheduled unit never passes --prune-store", () => {
+  const unit = readFileSync(new URL("./systemd/grenmet-factory-health.service", import.meta.url), "utf8");
+  assert.equal(unit.includes("--prune-store"), false);
+});
+
+// Fix 4: the public alert shows ~, not the home path.
+test("formatDisk hides the home path", () => {
+  const d = { path: homedir(), totalBytes: 100 * GB, freeBytes: 5 * GB, freePct: 5 };
+  assert.ok(formatDisk(d).startsWith("~:"));
+  assert.equal(formatDisk(d).includes(homedir()), false);
 });

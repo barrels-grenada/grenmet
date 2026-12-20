@@ -2,12 +2,40 @@
 
 **Status:** Active checklist  
 **Owner:** Barrels Grenada engineering (DNS and Cloudflare changes: the owner)  
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-20
 
 ADR-0073 phase 1 ([#2658](https://github.com/barrels-grenada/grenmet/issues/2658)): the docs,
 Signal and MBIA front ends leave Docker for Cloudflare Pages. All three are static exports
 (`output: "export"`, no sign-in: owner decision, 30 Nov 2026). The repository side is done;
 the Cloudflare dashboard and DNS steps below are the owner's.
+
+**State, 20 Dec 2026:** nothing else in the repository is needed to deploy these sites. Like
+`commit`, `elections` and the PWAs, Pages builds them from the Git integration (no GitHub
+workflow deploys a static site), so the "deploy wired" part is the build settings below, which
+the three apps already satisfy (checked with `CF_PAGES=1 CF_PAGES_BRANCH=staging`: each build
+passes and picks the staging API). The six Pages projects (three staging, three production) are
+**not created yet**; the lead creates the staging ones first. Production waits for the owner's
+production freeze to end (Mon 21 Dec 2026, 14:00 Grenada) and for the owner's DNS approval.
+
+## Staging projects (create first)
+
+Staging follows the rule of 18 Dec 2026 (#4360, `docs/ports.md`, "Hosted on Cloudflare Pages"):
+one project per site, production branch `staging`, branch previews off, behind Cloudflare Access.
+Build command, output directory, `NODE_VERSION=24` and watch paths are the same as in the table
+below. Pushing `staging` then deploys to the project; the build picks `https://api.staging.barrels.gd`
+because `CF_PAGES_BRANCH` is not `main`.
+
+| Project | Custom domain | `NEXT_PUBLIC_SITE_URL` | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` |
+| --- | --- | --- | --- |
+| `barrels-docs-staging` | `docs.staging.barrels.gd` | `https://docs.staging.barrels.gd` | `staging` |
+| `barrels-signal-staging` | `signal.staging.barrels.gd` | `https://signal.staging.barrels.gd` | `staging` |
+| `barrels-mbia-staging` | `mbia.staging.barrels.gd` | `https://mbia.staging.barrels.gd` | `staging` |
+
+Other variables as in the build-variable table. Add a Cloudflare Access application for each
+staging host. The API CORS list already names the three staging origins
+(`infra/docker/staging.env`). The staging DNS records move from the droplet to the Pages target
+only after the `<project>.pages.dev` build is checked; the staging containers keep running
+(`rollback` profile) until the retirement change below.
 
 ## Pages projects
 

@@ -597,8 +597,9 @@ are served behind sign-in at `gms.barrels.gd/docs` by `apps/web/gaa-admin`; `pub
 sends every old docs.barrels.gd path there with a 301 (`apps/web/docs/scripts/redirects.test.mjs`
 keeps the two in step). The redirects only help once the GMS portal's `/docs` is in production.
 The docs app is a static export (`output: "export"`), like Elections.
-Cloudflare Pages builds it; the DigitalOcean `web-docs` container keeps serving the same
-`out/` until its removal release.
+Cloudflare Pages builds it (projects `barrels-docs` and `barrels-docs-staging`, not created
+yet; steps in [`operations/pages-cutover.md`](operations/pages-cutover.md)); the DigitalOcean
+`web-docs` container keeps serving the same `out/` until its removal release.
 
 | Setting | Value |
 | --- | --- |
@@ -659,12 +660,13 @@ delete old ones in the dashboard or through the Pages deployments API if the lis
 ## Signal static export (Cloudflare Pages)
 
 `apps/web/signal` (signal.barrels.gd) is a static export (`output: "export"`), like Docs
-above. It is ready for Pages (ADR-0073 phase 1, #2658); the Pages project is not created
-yet and the `web-signal` container keeps serving the same `out/` until the cutover.
+above. It is ready for Pages (ADR-0073 phase 1, #2658); the Pages projects (`barrels-signal`,
+`barrels-signal-staging`) are not created yet (the lead creates the staging one first,
+[`operations/pages-cutover.md`](operations/pages-cutover.md)) and the `web-signal` container keeps serving the same `out/` until the cutover.
 
 | Setting | Value |
 | --- | --- |
-| Pages project | `barrels-signal` (production only; previews come from branch builds) |
+| Pages project | `barrels-signal` (production, branch `main`) and `barrels-signal-staging` (branch `staging`, behind Cloudflare Access) |
 | Root directory | repository root |
 | Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-signal...' && pnpm --filter '@barrelsgd/web-signal^...' run --if-present build && pnpm --filter @barrelsgd/web-signal build` |
 | Build output directory | `apps/web/signal/out` |
@@ -714,13 +716,14 @@ project, set the variables above, point DNS, then disable the `web-signal` servi
 ## MBIA static export (Cloudflare Pages)
 
 `apps/web/mbia` (mbia.barrels.gd) is a static export (`output: "export"`), like Signal above
-(ADR-0073 phase 1, #2658). The Pages project is not created yet and the `web-mbia`
+(ADR-0073 phase 1, #2658). The Pages projects (`barrels-mbia`, `barrels-mbia-staging`) are not
+created yet and the `web-mbia`
 container keeps serving the same `out/` until the cutover. Full cutover steps and rollback:
 [`operations/pages-cutover.md`](operations/pages-cutover.md).
 
 | Setting | Value |
 | --- | --- |
-| Pages project | `barrels-mbia` |
+| Pages project | `barrels-mbia` (production, branch `main`) and `barrels-mbia-staging` (branch `staging`, behind Cloudflare Access) |
 | Root directory | repository root |
 | Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-mbia...' && pnpm --filter '@barrelsgd/web-mbia^...' run --if-present build && pnpm --filter @barrelsgd/web-mbia build` |
 | Build output directory | `apps/web/mbia/out` |
@@ -1016,7 +1019,7 @@ the end of this section after a host change.
 | FastAPI | 8000 | https://api.barrels.gd | https://api.staging.barrels.gd | Barrels | DigitalOcean | Live: 404 at `/` (health is `/api/v1/utils/health-check/`); staging 404 at `/` |
 | Barrels Bookings (`apps/web/bookings`) | 3015 | https://bookings.barrels.gd | https://bookings.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
 | Barrels Events (`apps/web/events`) | 3009 | https://events.barrels.gd | https://events.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
-| Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | DigitalOcean; static export ready for Cloudflare Pages (`barrels-signal`, not created, [settings](#signal-static-export-cloudflare-pages)) | Live: 200; staging 401 |
+| Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | DigitalOcean; static export ready for Cloudflare Pages (`barrels-signal` and `barrels-signal-staging`, not created, [settings](#signal-static-export-cloudflare-pages)) | Live: 200; staging 401 |
 | Elections Grenada (`apps/web/elections`) | 3007 | https://elections.barrels.gd | https://elections.staging.barrels.gd | Barrels | Cloudflare Pages (staging `elections-site-staging`, branch `staging`, behind Cloudflare Access) | Live: 200 |
 | Commit, the engineering blog (`apps/web/commit`) | 3019 | https://commit.barrels.gd | https://commit.staging.barrels.gd | Barrels | Cloudflare Pages (staging `commit-site-staging`, branch `staging`, behind Cloudflare Access) | Live: 200 |
 | Printix ticket scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`) | Live: 200; staging 200 from Pages |

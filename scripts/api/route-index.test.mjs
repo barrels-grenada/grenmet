@@ -265,11 +265,3 @@ test("backticks and angle brackets in a summary are neutralised", () => {
   const [record] = collectOperations(spec);
   assert.equal(record.summary, "use \\`id\\` &lt;img src=x&gt; now");
 });
-
-test("the generated file is Biome-formatted, so biome check passes on it", async () => {
-  const { formatWithBiome, renderFromCommittedSpec } = await import(
-    "./generate-route-index.mjs"
-  );
-  const rendered = renderFromCommittedSpec();
-  assert.equal(formatWithBiome(rendered), rendered);
-});

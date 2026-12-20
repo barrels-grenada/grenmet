@@ -23800,7 +23800,7 @@
           "hr"
         ],
         "summary": "Rename an HR organisation",
-        "description": "Superuser-only display-name change. Stable IDs, ownership and access remain unchanged.",
+        "description": "Display-name change; needs `hr.organisations.update` (superusers hold it, and a holder needs a two-step session). Stable IDs, ownership and access remain unchanged.",
         "operationId": "hrRenameOrganisation",
         "security": [
           {
@@ -23850,7 +23850,7 @@
             "description": "Unprocessable Content"
           },
           "403": {
-            "description": "Superuser required",
+            "description": "`hr.organisations.update` required",
             "content": {
               "application/json": {
                 "schema": {
@@ -89968,7 +89968,7 @@
           "governance"
         ],
         "summary": "Read workflow configuration",
-        "description": "Read active department templates with stage assignees and approval restrictions.",
+        "description": "Read active department templates with stage assignees and approval restrictions, for the caller's own organisations (a superuser sees all). Needs `hr.workflows.read`.",
         "operationId": "hrGetWorkflowConfiguration",
         "responses": {
           "200": {
@@ -90039,7 +90039,7 @@
           "governance"
         ],
         "summary": "Configure future workflows",
-        "description": "Replace template stages and approval restrictions atomically. Existing instance snapshots are preserved. Turning self-approval on, or distinct approvers off, also needs hr.approval_policy.weaken and a fresh step-up (403 step_up_required); the safe direction needs neither. Changes to those flags are audited with the old and new values.",
+        "description": "Needs `hr.workflows.manage` and membership of the template's organisation (a superuser is not limited). Replace template stages and approval restrictions atomically. Existing instance snapshots are preserved. Turning self-approval on, or distinct approvers off, also needs hr.approval_policy.weaken and a fresh step-up (403 step_up_required); the safe direction needs neither. Changes to those flags are audited with the old and new values.",
         "operationId": "hrSaveWorkflowConfiguration",
         "security": [
           {

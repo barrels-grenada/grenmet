@@ -35,6 +35,9 @@ TWO_STEP_KEYS = {
     "webhooks.admin.read",  # elevated for #3424 (was superuser-only)
     "webhooks.admin.disable",
     "hr.organisations.create",  # elevated for #3424 (was superuser-only)
+    "hr.organisations.update",
+    "hr.workflows.read",
+    "hr.workflows.manage",
     "contacts.admin.read",  # elevated for #3424 (was superuser-only)
     "events.organisers.approve",  # elevated for #3424 (was superuser-only)
     "app_waitlists.app_open.send",
@@ -121,6 +124,9 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "webhooks.admin.read": "elevated",
         "webhooks.admin.disable": "elevated",
         "hr.organisations.create": "elevated",
+        "hr.organisations.update": "elevated",
+        "hr.workflows.read": "elevated",
+        "hr.workflows.manage": "elevated",
         "contacts.admin.read": "elevated",
         "events.organisers.approve": "elevated",
         "app_waitlists.app_open.send": "elevated",

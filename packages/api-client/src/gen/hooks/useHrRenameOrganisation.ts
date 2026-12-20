@@ -59,7 +59,7 @@ export function hrRenameOrganisationMutationOptions<TContext = unknown>(
 
 /**
  * `PATCH /api/v1/hr/organisations/{organisation_id}`
- * @description Superuser-only display-name change. Stable IDs, ownership and access remain unchanged.
+ * @description Display-name change; needs `hr.organisations.update` (superusers hold it, and a holder needs a two-step session). Stable IDs, ownership and access remain unchanged.
  * @summary Rename an HR organisation
  */
 export function useHrRenameOrganisation<TContext>(

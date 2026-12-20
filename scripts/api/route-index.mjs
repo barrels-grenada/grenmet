@@ -107,8 +107,8 @@ function cells(operation) {
   ];
 }
 
-// Pad every column to its widest cell, as Biome's Markdown formatter does, so
-// the rendered file is already formatted and `biome check` passes on it.
+// Pad every column to its widest cell so the table reads well as plain text.
+// The file is generated, so the padding costs no merge conflicts.
 function table(rows) {
   const width = (text) => [...text].length;
   const widths = HEADER.map((_, column) =>

@@ -1,0 +1,86 @@
+---
+title: Airport reports on the public site, optional second review, signed-alert checks and one shell for staff apps
+summary: Version 1.28.0 shows the current airport weather reports on the public site, makes second-person review an organisation setting, adds a per-station sending switch and seven climate indices, verifies signed warnings before they go out, and moves the staff apps onto one shared shell with new dashboards.
+date: 2026-12-20
+release: 1.28.0
+apps: [account, admin, api, bookings, events, gms]
+highlights:
+  - "The public aviation page shows the current airport report and forecast; a plain-language summary is merged but off by default."
+  - "Second-person review of aviation warnings and forecasts is an organisation setting, off by default."
+  - "A station can record approved observations without sending them, for parallel runs."
+  - "Signed warnings are verified before they go out; emergency alerts are never blocked."
+  - "The weather office portal, the warning desk, HR and the Bookings studio share one shell, each with a new home dashboard."
+  - "More actions have their own permission keys, and department-scoped roles no longer pass organisation-wide checks."
+---
+
+Version 1.28.0 carries the work merged after v1.27.0: about 630 commits in 109
+pull requests. It includes 16 database migrations; none is a destructive
+(contract) step. The sprint's focus was the weather office and airport work.
+
+<New>
+<Entry app="gms">Added the current routine airport weather report (METAR) and terminal aerodrome forecast (TAF) to the public aviation page. #4481</Entry>
+<Entry app="gms" status="coming-soon">Built a plain-language summary of the current TAF and METAR, shown beside the official reports and never for flight planning; it is off by default until a provider key and a feature flag are set. #4481</Entry>
+<Entry app="api">Added a read of an issued, amended or cancelled TAF as an IWXXM document, the international XML exchange format for aviation weather. #4394</Entry>
+<Entry app="gms">Added a per-station sending switch with its own permission key, so approved observations can be recorded without the WMO Information System (WIS2) file or the email being sent. #4319</Entry>
+<Entry app="gms">Added seven climate indices to the historical climate table, including heaviest five-day rain, total wet-day rain and days at or above 30 °C and 35 °C. #4381</Entry>
+<Entry app="gms">Withheld the six earlier climate indices for months and years with too few reported days, where a value used to be published. #4381</Entry>
+<Entry app="gms">Added a public page of nearby earthquakes, natural events and space weather, each labelled as not an official warning. #4382</Entry>
+<Entry app="api" status="coming-soon">Added a NASA natural events feed for the area around Grenada; it is off by default. #4208</Entry>
+<Entry app="api">Added reads of the latest airport METAR with its flight category and of the warnings in force, for the GMS Pro staff dashboard. #4470</Entry>
+<Entry app="api">Added one list of the forecasts, aerodrome warnings, wind shear warnings and public alerts awaiting a person's approval. #4476</Entry>
+<Entry app="api">Added an operations log entry whenever a real public alert is issued, updated or cancelled; tests and exercises never write one. #4323</Entry>
+<Entry app="api">Added the location and checklist progress to incident items in the operations picture. #4465</Entry>
+<Entry app="api">Added a read of the real publish status of each warning channel: public feed, email, push, webhooks and social. #4463</Entry>
+<Entry app="gms">Added an operations dashboard as the home of the weather office portal: next issues due, active warnings, approvals, the latest METAR and who is on duty. #4439</Entry>
+<Entry app="gms">Added a warning board as the home of the warning desk, with channel status and columns for drafts and alerts awaiting approval. #4438</Entry>
+<Entry>Added a "Today" dashboard as the home of the HR app. #4436</Entry>
+<Entry>Added importing opening leave balances from a CSV file in HR setup. #4468</Entry>
+<Entry app="bookings">Added a "Today" dashboard as the studio home: bookings waiting for an answer, today's agenda and this week's numbers. #4461</Entry>
+<Entry>Added a games site with Barrels Bingo as its first game; game state stays in the browser. #4338</Entry>
+<Entry app="api" status="coming-soon">Added pairing, heartbeat and revocation for on-site push agents; the feature is off by default. #4297</Entry>
+<Entry app="api">Added a route that lets an app list the other apps a person uses. #4417</Entry>
+</New>
+
+<Improved>
+<Entry app="gms">Made second-person review of aviation warnings and TAFs an organisation setting, off by default; whoever checked an item still may not also issue it. #4116</Entry>
+<Entry app="gms">Verified each signed warning before it goes out; a normal publish stops on a signing failure, while an emergency publish or a cancellation goes out unsigned with an audit entry. Signing stays off until a certificate and key are set. #4321</Entry>
+<Entry app="gms">Moved the weather office portal onto the shared admin shell. #4439</Entry>
+<Entry app="gms">Moved the warning desk onto the shared shell with grouped navigation. #4390</Entry>
+<Entry>Moved every organisation page of the HR app onto the shared admin shell. #4436</Entry>
+<Entry app="api">Added the organisation, department and leave details to HR inbox items. #4464</Entry>
+<Entry app="bookings">Put the shared header on the public booking pages. #4421</Entry>
+<Entry app="gms">Renamed the daily email to "GMS Weather Brief", and made the bulletin check flag a Watch or Warning purpose. #4386</Entry>
+<Entry app="gms">Moved GMS Pro to a new address; the old one redirects. #4274</Entry>
+<Entry app="admin">Gave reading warning settings and feeds their own permission keys, separate from changing them. #4271</Entry>
+<Entry app="admin">Gave hazard profile approval its own permission key. #4480</Entry>
+<Entry app="admin">Gave account onboarding and deactivation their own permission keys. #4479</Entry>
+<Entry app="admin">Gave the policy for who may author each weather product its own permission key. #4484</Entry>
+<Entry app="admin">Gave clock points and terminal punches their own permission keys. #4289</Entry>
+<Entry app="admin">Gave Rewards organisation writes their own permission keys. #4475</Entry>
+<Entry app="admin">Gave HR workflow setup, organisation rename and organisation change history their own permission keys; no default role holds them. #4485</Entry>
+<Entry app="gms">Checked the TAF and METAR readers against 579 real messages. #4488</Entry>
+<Entry app="admin">Gave eleven organisation read routes in Rewards, Contacts and Bookings their own permission keys; members kept their access. #4426</Entry>
+<Entry app="admin">Grouped permissions by domain in the role editor, with a held-of-total count per group. #4423</Entry>
+<Entry app="account">Required an app to ask once before it reads more than a person's id, name and email; no app asks for more yet. #4422</Entry>
+<Entry app="api">Told phone apps when an error report was accepted but not forwarded, so they retry. #4404</Entry>
+<Entry app="api">Added a staff sender name and reply-to address for letter emails. #4403</Entry>
+<Entry app="api">Moved Bookings self sign-up and the newsletter digest to feature flags. #4402</Entry>
+<Entry app="api">Split the weather products code into smaller modules with no change in behaviour. #4486</Entry>
+<Entry>Made the GitHub checks runnable locally with one command. #4347</Entry>
+</Improved>
+
+<Fixed>
+<Entry app="admin">Stopped a role granted for one department, or for a person's own records, from satisfying an organisation-wide permission check. #4393</Entry>
+<Entry app="admin">Required the timesheet approval key to approve a timesheet through the workflow route. #4395</Entry>
+<Entry app="gms">Showed "Raise to warning" only to people who hold the permission for it. #4252</Entry>
+<Entry app="account">Refused sign-out requests sent from another site, and made the signed-out page say plainly what was ended. #4380</Entry>
+<Entry app="account">Cleared the active and elevated-access flags when an account is deleted, checked the current terms on more sign-in paths, removed invisible characters from usernames and made email addresses unique whatever their letter case. #4387</Entry>
+<Entry app="api">Made the audit tables refuse updates and deletes in the database itself. #4409</Entry>
+<Entry app="events">Cleared a person's Events data when their account is deleted. #4419</Entry>
+<Entry app="events">Required an account to suggest an event. #4420</Entry>
+<Entry app="events">Refused redeeming a Scan link once the event's access window has closed. #4065</Entry>
+<Entry app="api">Dropped unclean values from the NASA natural events feed and pinned its address. #4379</Entry>
+<Entry app="api">Answered badly formed profile and observation-check input with a validation error, not a server error. #4412</Entry>
+<Entry app="api">Stopped staging from counting hand-offs it is not configured for as failed sends. #4431</Entry>
+<Entry app="api">Fixed five open review findings, including a time limit on the email provider's reply. #4391</Entry>
+</Fixed>

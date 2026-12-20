@@ -5,11 +5,11 @@ from fastapi import APIRouter, Query
 from pydantic import AwareDatetime
 
 from src.auth.policy import require_permission
-from src.dependencies import CurrentUser, SessionDep
+from src.dependencies import CurrentUser, SessionDep, TokenDep
 from src.models import ApiError
 from src.pagination import PaginatedResponse, PaginationDep
 
-from . import service
+from . import registry, service
 from .schemas import AuditEntryAdminPage, AuditEntryPublic
 
 router = APIRouter(prefix="/audit", tags=["audit"])
@@ -88,7 +88,12 @@ async def read_history(
     pagination: PaginationDep,
     entity_type: str,
     entity_id: str,
+    token: TokenDep,
 ) -> Any:
+    if registry.requires_mfa(entity_type) and not current_user.is_superuser:
+        from src.auth import privileged_mfa
+
+        await privileged_mfa.require_mfa_session(session, current_user, token=token)
     return await service.list_history(
         session=session,
         actor=current_user,

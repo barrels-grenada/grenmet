@@ -120,7 +120,7 @@ async def test_ordinary_staff_cannot_register_or_rename_an_organisation(db_async
             code="FORBIDDEN",
             name="Forbidden",
         )
-    with pytest.raises(AppException, match="Only a superuser"):
+    with pytest.raises(AppException, match="Insufficient permission"):
         await organisations.rename_organisation(db_async, actor, "gaa", "Forbidden")
 
 

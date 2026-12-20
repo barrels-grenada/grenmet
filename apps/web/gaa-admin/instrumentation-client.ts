@@ -20,20 +20,20 @@ onPublicEnv(() => {
   // Monitoring must never break the page: if the chunk fails to load, carry on.
   import("@sentry/nextjs")
     .then(({ init }) => {
-    init({
-      dsn: readPublicEnv("NEXT_PUBLIC_SENTRY_DSN"),
-      environment:
-        readPublicEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT") ?? "development",
-      release: readPublicEnv("NEXT_PUBLIC_RELEASE"),
-      tracesSampleRate: 0,
-      traceLifecycle: sentryTraceLifecycle,
-      dataCollection: sentryDataCollection,
-      ignoreSpans: sentryIgnoredSpans,
-      beforeSend: scrubSentryEvent,
-      beforeSendTransaction: scrubSentryTransaction,
-      debug: false,
-      ignoreErrors: ["ResizeObserver loop limit exceeded"],
-    });
+      init({
+        dsn: readPublicEnv("NEXT_PUBLIC_SENTRY_DSN"),
+        environment:
+          readPublicEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT") ?? "development",
+        release: readPublicEnv("NEXT_PUBLIC_RELEASE"),
+        tracesSampleRate: 0,
+        traceLifecycle: sentryTraceLifecycle,
+        dataCollection: sentryDataCollection,
+        ignoreSpans: sentryIgnoredSpans,
+        beforeSend: scrubSentryEvent,
+        beforeSendTransaction: scrubSentryTransaction,
+        debug: false,
+        ignoreErrors: ["ResizeObserver loop limit exceeded"],
+      });
     })
     .catch(() => undefined);
 });

@@ -248,8 +248,9 @@ the Status says so.
   `gmsdash`, `cap`, `weather`, `docs`, `cms`, `mbia`.
 - **Platform:** `api` (a single host); `status` and `developers` reserved.
 - **Ops:** `traefik`, `adminer`. **Target:** basic auth plus an IP allowlist
-  on staging; Cloudflare Access only on production. **Today: basic auth only**
-  (Traefik `basicauth` middlewares in `docker-compose.deploy.yml`).
+  on staging; Cloudflare Access only on production. **Today:** Adminer keeps its own
+  basic auth (Traefik `basicauth` middleware in `docker-compose.deploy.yml`); every staging
+  host sits behind the one Cloudflare Access gate over `*.staging.barrels.gd`.
 - **Single-level hostnames only** (no `docs.weather.*`). Staging uses the
   `.staging.` infix.
 - **Tenants are paths** on product hosts, keyed by the organisation slug

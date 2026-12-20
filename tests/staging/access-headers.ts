@@ -70,13 +70,6 @@ export type RouteDecision =
     };
 
 export interface RouteOptions {
-  /**
-   * The staging basic-auth gate (STAGING_BASIC_AUTH). Traefik checks it behind
-   * Access on every staging web host, Events included. The browser sends it only
-   * after a 401 challenge, and a routed request never sees that challenge, so the
-   * proxied request carries it itself when the browser did not.
-   */
-  readonly basicAuth?: { username: string; password: string } | undefined;
   readonly credentials: CloudflareAccessCredentials | undefined;
   readonly domain: string;
   /** Node's fetch in a run; a stub in the unit tests. */
@@ -138,13 +131,6 @@ export async function routeAccessRequest(
   const headers: Record<string, string> = {};
   for (const [name, value] of Object.entries(request.headers)) {
     if (!DROPPED_REQUEST_HEADERS.has(name.toLowerCase())) headers[name] = value;
-  }
-  const hasAuthorization = Object.keys(headers).some(
-    (name) => name.toLowerCase() === "authorization"
-  );
-  if (options.basicAuth && !hasAuthorization) {
-    const { username, password } = options.basicAuth;
-    headers.Authorization = `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;
   }
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const fetchImpl = options.fetchImpl ?? fetch;

@@ -38,10 +38,11 @@ def read_config(path):
 # Secrets the deployment cannot start without; the CI preflight reads this list.
 REQUIRED_SECRETS = ["POSTGRES_USER", "POSTGRES_PASSWORD", "FASTAPI_DB_PASSWORD", "SECRET_KEY", "FIRST_SUPERUSER", "FIRST_SUPERUSER_PASSWORD", "RESEND_API_KEY", "EMAIL", "USERNAME", "HASHED_PASSWORD", "PAYLOAD_SECRET", "GAA_ADMIN_SSO_CLIENT_SECRET", "CMS_SSO_CLIENT_SECRET", "TRUSTED_WEB_SECRET", "EMAIL_HASH_PEPPER"]
 REQUIRED_SECRETS += [f"{domain}_DB_PASSWORD" for domain in ["WXWATCH", "WXPRODUCTS", "EREGISTER", "TRANSPORT", "JANITORIAL", "CMS"]]
-# Traefik basic-auth user lists (htpasswd bcrypt lines, comma-separated) that only
-# staging uses: the whole-site gate on staging web hosts, and Adminer. Production
-# never receives them, so a staging credential cannot open anything there.
-STAGING_ONLY_SECRETS = ["STAGING_BASIC_AUTH_USERS", "ADMINER_BASIC_AUTH_USERS"]
+# Traefik basic-auth user list (htpasswd bcrypt lines, comma-separated) that only
+# staging uses: Adminer's own gate. Staging web access is a Cloudflare Access gate,
+# not a password. Production never receives it, so a staging credential cannot
+# open anything there.
+STAGING_ONLY_SECRETS = ["ADMINER_BASIC_AUTH_USERS"]
 HTPASSWD_BCRYPT = re.compile(r"[^\s:,$]+:\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}")
 
 

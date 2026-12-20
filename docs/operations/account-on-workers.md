@@ -38,7 +38,7 @@ app is signed-in only and holds personal data (profile, security, deletion).
    pnpm exec wrangler secret put ACCOUNT_SSO_CLIENT_SECRET   # production
    pnpm exec wrangler secret put TRUSTED_WEB_SECRET          # production
    ```
-4. Run the workflow for staging, create a Cloudflare Access application for `account.staging.barrels.gd` (replaces Traefik's staging gate), then attach the Custom Domain to `account-web-staging`. Check `/api/health`, sign-in through auth and back, the profile, security page with "Confirm it's you", a passkey add (the origin comes from `ACCOUNT_APP_URL`), a profile photo upload (6 MB limit in the proxy), and the deletion flow on a throwaway account.
+4. Run the workflow for staging, check `account.staging.barrels.gd` is covered by the staging Cloudflare Access gate, then attach the Custom Domain to `account-web-staging`. Check `/api/health`, sign-in through auth and back, the profile, security page with "Confirm it's you", a passkey add (the origin comes from `ACCOUNT_APP_URL`), a profile photo upload (6 MB limit in the proxy), and the deletion flow on a throwaway account.
 5. Production: first get the production bundle onto `account-web`. `wrangler secret put` in step 3 can create an empty placeholder Worker, and staging passing does not deploy production. Run the workflow for production (a published `v*` release from `main`, approved by the `production` reviewer, or a manual run from the tag) and wait for it to succeed. Only then attach the Custom Domain `account.barrels.gd` to `account-web`, at a quiet hour. Attaching it earlier would replace the working Docker app with the placeholder. Keep Docker `web-account` for one release.
 
 ## Rollback

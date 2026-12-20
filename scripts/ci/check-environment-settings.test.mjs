@@ -30,13 +30,14 @@ const PENDING_LINE = /pending {4}variable X \(absent\): why/u;
 const STAGING_PENDING = /staging:\n {2}pending/u;
 const SURPRISE = /UNEXPECTED secret SURPRISE/u;
 const INVALID = /Invalid manifest/u;
+const TOKEN_NAME = /ENVIRONMENT_SETTINGS_TOKEN/u;
 
 const MANIFEST = {
   environments: ["staging", "production"],
   shared: { secrets: ["SECRET_KEY"], variables: ["CORE_PRIVATE_IP"] },
   only: {
     staging: {
-      secrets: { STAGING_BASIC_AUTH_USERS: "gate" },
+      secrets: { STAGING_FIXTURE_GATE: "gate" },
       variables: {},
     },
     production: { secrets: {}, variables: {} },
@@ -97,7 +98,7 @@ describe("validateManifest", () => {
 describe("compareEnvironment", () => {
   it("passes when names match, tolerating pending drift either way", () => {
     const result = compareEnvironment(MANIFEST, "staging", {
-      secrets: ["SECRET_KEY", "STAGING_BASIC_AUTH_USERS", "DO_SPACES_BUCKET"],
+      secrets: ["SECRET_KEY", "STAGING_FIXTURE_GATE", "DO_SPACES_BUCKET"],
       variables: ["CORE_PRIVATE_IP"],
     });
     assert.deepEqual(result.missing, []);
@@ -125,19 +126,19 @@ describe("compareEnvironment", () => {
     });
     assert.deepEqual(result.missing, [
       { kind: "secrets", name: "SECRET_KEY" },
-      { kind: "secrets", name: "STAGING_BASIC_AUTH_USERS" },
+      { kind: "secrets", name: "STAGING_FIXTURE_GATE" },
       { kind: "variables", name: "CORE_PRIVATE_IP" },
     ]);
   });
 
   it("reports names the manifest does not list, including another environment's only-names", () => {
     const result = compareEnvironment(MANIFEST, "production", {
-      secrets: ["SECRET_KEY", "STAGING_BASIC_AUTH_USERS", "NEW_TOKEN"],
+      secrets: ["SECRET_KEY", "STAGING_FIXTURE_GATE", "NEW_TOKEN"],
       variables: ["CORE_PRIVATE_IP"],
     });
     assert.deepEqual(result.unexpected, [
       { kind: "secrets", name: "NEW_TOKEN" },
-      { kind: "secrets", name: "STAGING_BASIC_AUTH_USERS" },
+      { kind: "secrets", name: "STAGING_FIXTURE_GATE" },
     ]);
   });
 });
@@ -163,7 +164,7 @@ describe("formatReport", () => {
 describe("run", () => {
   const actual = {
     staging: {
-      secrets: ["SECRET_KEY", "STAGING_BASIC_AUTH_USERS"],
+      secrets: ["SECRET_KEY", "STAGING_FIXTURE_GATE"],
       variables: ["CORE_PRIVATE_IP"],
     },
     production: { secrets: ["SECRET_KEY"], variables: ["CORE_PRIVATE_IP"] },
@@ -312,7 +313,7 @@ describe("process exit codes", () => {
       env: { ...env, GH_TOKEN: "" },
     });
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /ENVIRONMENT_SETTINGS_TOKEN/u);
+    assert.match(result.stderr, TOKEN_NAME);
     assert.equal(result.stdout, "");
   });
 

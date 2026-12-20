@@ -23,7 +23,6 @@ import {
 } from "../ops/promote-staging.mjs";
 import {
   accessHeaders,
-  authHeaders,
   failed,
   renderSummary,
   runCheck,
@@ -292,32 +291,20 @@ test("smoke refuses non-staging hosts and never leaks credentials", async () => 
   );
   assert.equal(result.ok, false);
   assert.equal(called, false);
-  assert.deepEqual(authHeaders(""), {});
-  let seen;
-  await runCheck(check({}), {
-    headers: authHeaders("user:pass"),
-    fetchImpl: (_url, init) => {
-      seen = init.headers.authorization;
-      return Promise.resolve(response(200));
-    },
-  });
-  assert.equal(seen, `Basic ${Buffer.from("user:pass").toString("base64")}`);
+  assert.deepEqual(accessHeaders("", ""), {});
   const summary = renderSummary(
     [{ id: "a", name: "A", ok: false, optional: false, detail: "status 500" }],
     { sha: "abcdef0123" }
   );
   assert.match(summary, SMOKE_FAILED);
-  assert.ok(!summary.includes("user:pass"));
+  assert.ok(!summary.includes("secret-01"));
   assert.equal(failed([{ ok: false, optional: true }]).length, 0);
 });
 
-test("smoke sends the Access token with basic auth to staging hosts only", async () => {
+test("smoke sends the Access token, and no password, to staging hosts only", async () => {
   assert.deepEqual(accessHeaders("", "s"), {});
   assert.deepEqual(accessHeaders("id-01", undefined), {});
-  const headers = {
-    ...authHeaders("user:pass"),
-    ...accessHeaders("id-01", "secret-01"),
-  };
+  const headers = accessHeaders("id-01", "secret-01");
   let seen;
   const fetchImpl = (_url, init) => {
     seen = init.headers;
@@ -326,10 +313,7 @@ test("smoke sends the Access token with basic auth to staging hosts only", async
   await runCheck(check({}), { headers, fetchImpl });
   assert.equal(seen["cf-access-client-id"], "id-01");
   assert.equal(seen["cf-access-client-secret"], "secret-01");
-  assert.equal(
-    seen.authorization,
-    `Basic ${Buffer.from("user:pass").toString("base64")}`
-  );
+  assert.equal(seen.authorization, undefined);
   seen = undefined;
   for (const url of [
     "https://api.barrels.gd/",

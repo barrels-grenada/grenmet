@@ -33,7 +33,6 @@ export const ALLOWED = new Map([
 export const PINNED = new Map([
   ["ENVIRONMENT_SETTINGS_TOKEN", "settings-admin"],
   ["IMAGE_FIX_APP_PRIVATE_KEY", "image-fix"],
-  ["STAGING_BASIC_AUTH", "staging-e2e"],
   ["STAGING_E2E_EMAIL", "staging-e2e"],
   ["STAGING_E2E_PASSWORD", "staging-e2e"],
   ["STAGING_E2E_TOTP_SECRET", "staging-e2e"],

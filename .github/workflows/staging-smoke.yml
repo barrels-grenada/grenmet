@@ -46,24 +46,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The default branch's smoke script, never the commit under test, so a
-          # change on staging cannot read STAGING_BASIC_AUTH.
+          # change on staging cannot read the Access token.
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: Require the staging secrets
         # Fail closed: an empty secret (an environment not set up, #3436) must
         # never read as a pass that lets `verify` tag the tree.
         env:
-          STAGING_BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
-          if [ -z "$STAGING_BASIC_AUTH" ]; then
-            echo "::error::STAGING_BASIC_AUTH is empty; check the staging-e2e environment."
-            exit 1
-          fi
+          for name in CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is empty; check the staging-e2e environment."
+              exit 1
+            fi
+          done
       - name: Run smoke checks
         id: smoke
         env:
-          STAGING_BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
-          # Cloudflare Access service token; sent to staging hosts only.
+          # Cloudflare Access service token, the only staging credential; sent to
+          # staging hosts only.
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           STAGING_SHA: ${{ github.event.workflow_run.head_sha }}
@@ -138,12 +141,13 @@ jobs:
         # Fail closed (#3436): empty secrets would skip the signed-in journeys
         # and still go green, and `verify` would tag the tree.
         env:
-          STAGING_BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           STAGING_E2E_EMAIL: ${{ secrets.STAGING_E2E_EMAIL }}
           STAGING_E2E_PASSWORD: ${{ secrets.STAGING_E2E_PASSWORD }}
           STAGING_E2E_TOTP_SECRET: ${{ secrets.STAGING_E2E_TOTP_SECRET }}
         run: |
-          for name in STAGING_BASIC_AUTH STAGING_E2E_EMAIL STAGING_E2E_PASSWORD STAGING_E2E_TOTP_SECRET; do
+          for name in CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET STAGING_E2E_EMAIL STAGING_E2E_PASSWORD STAGING_E2E_TOTP_SECRET; do
             if [ -z "${!name}" ]; then
               echo "::error::$name is empty; check the staging-e2e environment."
               exit 1
@@ -153,14 +157,13 @@ jobs:
         env:
           # The signed-in journey throws instead of skipping without the account.
           STAGING_REQUIRE_ACCOUNT: "1"
-          STAGING_BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
           STAGING_E2E_EMAIL: ${{ secrets.STAGING_E2E_EMAIL }}
           STAGING_E2E_PASSWORD: ${{ secrets.STAGING_E2E_PASSWORD }}
           # Base32 authenticator secret of the test account, which keeps two-step
           # verification on so the code step is tested too (#2899).
           STAGING_E2E_TOTP_SECRET: ${{ secrets.STAGING_E2E_TOTP_SECRET }}
-          # Events sits behind Cloudflare Access on staging. The journeys send
-          # this service token to https hosts under staging.barrels.gd only (tests/staging/staging.ts).
+          # Every staging web host sits behind one Cloudflare Access gate, the
+          # only staging credential. The journeys send this service token to https hosts under staging.barrels.gd only (tests/staging/staging.ts).
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           # gmspro.staging sits behind its own Access application (#3638); its

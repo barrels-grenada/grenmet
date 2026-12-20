@@ -1515,7 +1515,7 @@ services:
       - "traefik.http.middlewares.unused-redirect${ROUTER_SUFFIX}.redirectregex.regex=^.*"
       - "traefik.http.middlewares.unused-redirect${ROUTER_SUFFIX}.redirectregex.replacement=https://barrels.gd/"
       - "traefik.http.middlewares.unused-redirect${ROUTER_SUFFIX}.redirectregex.permanent=false"
-      # Staging keeps its basic auth and noindex in front, like every web host.
+      # Staging keeps its noindex in front, like every web host.
       - "traefik.http.middlewares.edge-unused${ROUTER_SUFFIX}.chain.middlewares=${STAGING_WEB_MIDDLEWARES:-}${STAGING_WEB_MIDDLEWARES:+,}unused-redirect${ROUTER_SUFFIX}"
       # Request body limit for the routers that accept uploads (API, CMS, Adminer;
       # 413 above it). Largest API upload: an HR document (25 MiB,
@@ -1537,11 +1537,9 @@ services:
       - "traefik.http.middlewares.edge-api-intake${ROUTER_SUFFIX}.chain.middlewares=body-intake${ROUTER_SUFFIX}${STAGING_API_MIDDLEWARES:+,}${STAGING_API_MIDDLEWARES:-}"
       - "traefik.http.middlewares.edge-cms${ROUTER_SUFFIX}.chain.middlewares=body-upload${ROUTER_SUFFIX}${STAGING_WEB_MIDDLEWARES:+,}${STAGING_WEB_MIDDLEWARES:-}"
       # Staging protection (referenced only through STAGING_*_MIDDLEWARES; unused
-      # and unbuilt in production). Web hosts: basic auth + noindex. The API gets
-      # noindex only: browser apps call it cross-origin.
-      - "traefik.http.middlewares.staging-auth${ROUTER_SUFFIX}.basicauth.users=${STAGING_BASIC_AUTH_USERS:-}"
-      - "traefik.http.middlewares.staging-auth${ROUTER_SUFFIX}.basicauth.realm=GrenMet staging"
-      - "traefik.http.middlewares.staging-auth${ROUTER_SUFFIX}.basicauth.removeheader=true"
+      # and unbuilt in production). Access is one Cloudflare Access gate in front of
+      # every staging host (the API host is open by an Access bypass: browser apps
+      # call it cross-origin), so Traefik only marks responses noindex.
       - "traefik.http.middlewares.staging-noindex${ROUTER_SUFFIX}.headers.customResponseHeaders.X-Robots-Tag=noindex, nofollow"
     networks:
       - grenmet

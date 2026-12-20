@@ -14,7 +14,6 @@ import {
   validPage,
   warmUp,
   withAccessToken,
-  withEdgeCredentials,
 } from "./smoke.mjs";
 
 const NOT_READY_503 =
@@ -238,30 +237,6 @@ test("CMS handoff rejects wrong origin, app, path, missing state and non-redirec
       cmsFailure
     );
   }
-});
-
-test("staging edge credentials reach web hosts of the domain only", async () => {
-  const domain = "staging.barrels.gd";
-  const seen = new Map();
-  const fetcher = (url, init = {}) => {
-    seen.set(url, new Headers(init.headers).get("authorization"));
-    return Promise.resolve(new Response("ok"));
-  };
-  const wrapped = withEdgeCredentials(fetcher, domain, "probe:secret");
-  await wrapped(`https://weather.${domain}/`, {
-    redirect: "follow",
-    headers: { accept: "text/html" },
-  });
-  await wrapped(`https://api.${domain}/api/v1/utils/ready/`);
-  await wrapped("https://auth.example.org/");
-  assert.equal(
-    seen.get(`https://weather.${domain}/`),
-    `Basic ${Buffer.from("probe:secret").toString("base64")}`
-  );
-  assert.equal(seen.get(`https://api.${domain}/api/v1/utils/ready/`), null);
-  assert.equal(seen.get("https://auth.example.org/"), null);
-  assert.equal(withEdgeCredentials(fetcher, domain, ""), fetcher);
-  assert.equal(withEdgeCredentials(fetcher, domain, undefined), fetcher);
 });
 
 test("Access token headers go to every staging host and never leak", async () => {

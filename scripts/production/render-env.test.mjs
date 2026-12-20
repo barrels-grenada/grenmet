@@ -75,7 +75,6 @@ function fixture(directory) {
     "PAYLOAD_SECRET",
   ])
     env[key] = `test-only-configuration-value-32-characters-${key}`;
-  env.STAGING_BASIC_AUTH_USERS = HTPASSWD_ENTRY("reviewer");
   env.ADMINER_BASIC_AUTH_USERS = HTPASSWD_ENTRY("dba");
   // Production refuses to render without the bot check (#2665); staging ignores it.
   Object.assign(env, BOT_CHECK_ON);
@@ -1225,22 +1224,21 @@ function renderFor(environment, change = {}) {
   }
 }
 
-test("staging requires its own basic-auth user lists and escapes them for Compose", () => {
+test("staging requires Adminer's basic-auth user list and escapes it for Compose", () => {
   const rendered = renderFor("staging");
   assert.equal(rendered.result.status, 0, rendered.result.stderr);
   // `$` is doubled so Compose passes the bcrypt hash through literally.
   assert.equal(
-    GENERATED_LINE(rendered.output, "STAGING_BASIC_AUTH_USERS"),
-    `STAGING_BASIC_AUTH_USERS="${HTPASSWD_ENTRY("reviewer").replaceAll("$", "$$$$")}"`
+    GENERATED_LINE(rendered.output, "ADMINER_BASIC_AUTH_USERS"),
+    `ADMINER_BASIC_AUTH_USERS="${HTPASSWD_ENTRY("dba").replaceAll("$", "$$$$")}"`
   );
-  assert.ok(GENERATED_LINE(rendered.output, "ADMINER_BASIC_AUTH_USERS"));
-  for (const name of ["STAGING_BASIC_AUTH_USERS", "ADMINER_BASIC_AUTH_USERS"]) {
-    const missing = renderFor("staging", { [name]: "" });
-    assert.notEqual(missing.result.status, 0);
-    assert.ok(missing.result.stderr.includes(name));
-  }
+  // Staging web access is a Cloudflare Access gate: no staging password list.
+  assert.equal(rendered.output.includes("STAGING_BASIC_AUTH_USERS"), false);
+  const missing = renderFor("staging", { ADMINER_BASIC_AUTH_USERS: "" });
+  assert.notEqual(missing.result.status, 0);
+  assert.ok(missing.result.stderr.includes("ADMINER_BASIC_AUTH_USERS"));
   const several = renderFor("staging", {
-    STAGING_BASIC_AUTH_USERS: `${HTPASSWD_ENTRY("a")},${HTPASSWD_ENTRY("b")}`,
+    ADMINER_BASIC_AUTH_USERS: `${HTPASSWD_ENTRY("a")},${HTPASSWD_ENTRY("b")}`,
   });
   assert.equal(several.result.status, 0, several.result.stderr);
 });
@@ -1254,24 +1252,23 @@ test("basic-auth user lists must be bcrypt htpasswd lines and are never echoed",
     `DO-NOT-ECHO:$$2y$$05$$${"a".repeat(53)}`,
   ]) {
     const { result } = renderFor("staging", {
-      STAGING_BASIC_AUTH_USERS: value,
+      ADMINER_BASIC_AUTH_USERS: value,
     });
     assert.notEqual(result.status, 0);
     assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
   }
 });
 
-test("production never receives the staging basic-auth user lists", () => {
+test("production never receives the staging basic-auth user list", () => {
   const rendered = renderFor("production", {
-    STAGING_BASIC_AUTH_USERS: HTPASSWD_ENTRY("reviewer"),
+    ADMINER_BASIC_AUTH_USERS: HTPASSWD_ENTRY("dba"),
   });
   assert.equal(rendered.result.status, 0, rendered.result.stderr);
-  for (const name of ["STAGING_BASIC_AUTH_USERS", "ADMINER_BASIC_AUTH_USERS"])
-    assert.equal(GENERATED_LINE(rendered.output, name), `${name}=""`);
-  const unset = renderFor("production", {
-    STAGING_BASIC_AUTH_USERS: "",
-    ADMINER_BASIC_AUTH_USERS: "",
-  });
+  assert.equal(
+    GENERATED_LINE(rendered.output, "ADMINER_BASIC_AUTH_USERS"),
+    'ADMINER_BASIC_AUTH_USERS=""'
+  );
+  const unset = renderFor("production", { ADMINER_BASIC_AUTH_USERS: "" });
   assert.equal(unset.result.status, 0, unset.result.stderr);
 });
 

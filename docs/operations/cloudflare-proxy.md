@@ -107,7 +107,7 @@ so it has no `VISITOR_IP_PROXY_HOPS` to set. The weather droplet
      `/api/v1/flights/board` (#3570: `s-maxage=120, stale-while-revalidate=300`).
 
    It is bypassed when the request carries a session cookie (`_session`,
-   `payload-token`), an `Authorization` header (so staging, behind basic auth,
+   `payload-token`), an `Authorization` header (so a signed-in request
    never caches) or an `Origin` header (cross-origin browser calls get
    per-origin CORS headers that Cloudflare would otherwise share). The flight
    board is the one exception to the `Origin` bypass: MBIA's browser always
@@ -204,7 +204,7 @@ Set these in your shell for the checks:
 ```bash
 DOMAIN=staging.barrels.gd            # production: DOMAIN=barrels.gd
 ORIGIN_IP=<staging droplet public IPv4>   # never commit it
-AUTH=(-u "<one staging basic-auth user:password>")   # production: AUTH=()
+AUTH=(-H "CF-Access-Client-Id: <staging Access token id>" -H "CF-Access-Client-Secret: <its secret>")   # production: AUTH=()
 ```
 
 1. **Advanced certificate, Active before any orange cloud.** Cloudflare →
@@ -477,8 +477,8 @@ curl -sI -H 'Cookie: gms_session=probe' "https://api.$DOMAIN/api/cap/rss.xml" | 
 curl -sI "https://api.$DOMAIN/api/v1/cap/alerts" | grep -i cf-cache-status   # DYNAMIC or BYPASS (staff route)
 ```
 
-Static assets (production; on staging the basic-auth header makes Cloudflare
-bypass everything, so staging shows BYPASS here too):
+Static assets (check on production; staging sits behind Cloudflare Access, so a
+cache result there may not match production):
 
 ```bash
 asset=$(curl -s "https://events.$DOMAIN/" | grep -oE '/_next/static/[^"]+\.js' | head -n 1)
@@ -624,9 +624,9 @@ order below.
   new Cloudflare range missing from the list means visitors through that range
   are refused by the firewall and pooled by Traefik until the list is updated
   and the firewall script re-run.
-- **Staging basic auth** makes every staging request carry an `Authorization`
-  header, so Cloudflare never caches anything on staging; cache hits can only be
-  shown on production.
+- **Staging sits behind Cloudflare Access**, so a staging request needs the
+  service-token headers and may not cache like production; show cache hits on
+  production.
 
 ## Redirect rules, /sw.js and the flight board as code (#2941)
 

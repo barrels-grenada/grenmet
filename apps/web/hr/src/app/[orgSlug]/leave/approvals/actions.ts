@@ -1,8 +1,11 @@
 "use server";
 
+import type { Route } from "next";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import type { LeaveDecision } from "@/lib/hr-leave-approvals";
 import { decideLeave, loadLeaveApprovals } from "@/lib/hr-leave-approvals";
+import { canDecline } from "@/lib/leave-approval-shared";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { requireSession } from "@/lib/session";
 import type { SetupFormState } from "@/lib/setup-form-state";
@@ -49,14 +52,17 @@ export async function decideLeaveAction(
     return error(NOT_FOUND);
   }
   const action: LeaveDecision = decision;
+  if (action === "REJECT" && !canDecline(item)) {
+    return error("This step cannot be declined.");
+  }
   const outcome = await decideLeave(session.accessToken, item, action);
   if (!outcome.ok) {
     return error(outcome.reason === "refused" ? outcome.message : UNAVAILABLE);
   }
   revalidatePath(`/${orgSlug}/leave/approvals`);
   revalidatePath(`/${orgSlug}`);
-  return {
-    status: "done",
-    message: action === "APPROVE" ? "Approved." : "Declined.",
-  };
+  // The row is gone after this, so the confirmation rides on the address.
+  redirect(
+    `/${orgSlug}/leave/approvals?done=${action === "APPROVE" ? "approved" : "declined"}` as Route
+  );
 }

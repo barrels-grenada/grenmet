@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { loadLeaveApprovals } from "@/lib/hr-leave-approvals";
@@ -32,13 +32,17 @@ const REQUESTER = /Vacation for Test Person/u;
 const NOTHING = /No leave is waiting/u;
 const NOT_INCLUDED = /does not include approving leave/u;
 const NO_ORG = /No access to this organisation/u;
+const RECORDED = /Mark recorded/u;
 const APPROVE = /Approve/u;
 const DECLINE = /Decline/u;
 const OPERATIONS = /Operations/u;
 const COULD_NOT = /could not load the leave waiting/u;
 
-function params(orgSlug: string) {
-  return { params: Promise.resolve({ orgSlug }) };
+function params(orgSlug: string, done?: string) {
+  return {
+    params: Promise.resolve({ orgSlug }),
+    searchParams: Promise.resolve({ done }),
+  };
 }
 
 function keys(...held: string[]) {
@@ -70,6 +74,24 @@ beforeEach(() => {
 });
 
 describe("leave approvals (/<orgSlug>/leave/approvals)", () => {
+  it("shows a fixed confirmation after a decision, and ignores other text", async () => {
+    render(await LeaveApprovalsPage(params("gaa", "approved")));
+    expect(screen.getByRole("status").textContent).toBe("Leave approved.");
+    cleanup();
+    render(await LeaveApprovalsPage(params("gaa", "<b>hello</b>")));
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("offers only the recording action on a recording step", async () => {
+    vi.mocked(loadLeaveApprovals).mockResolvedValue({
+      ok: true,
+      items: [{ ...ITEM, purpose: "RECORDING", is_required: false } as never],
+    });
+    render(await LeaveApprovalsPage(params("gaa")));
+    expect(screen.getByRole("button", { name: RECORDED })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: DECLINE })).toBeNull();
+  });
+
   it("lists each request with Approve and Decline", async () => {
     render(await LeaveApprovalsPage(params("gaa")));
     expect(screen.getByText(REQUESTER)).toBeTruthy();

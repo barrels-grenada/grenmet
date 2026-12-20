@@ -9,9 +9,6 @@ import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
-/** The key the approve and decline calls need; the page and the link check it too. */
-export const LEAVE_APPROVAL_KEY = "workflow.instance.action";
-
 export type LeaveApprovalsLoad =
   | { ok: true; items: WorkflowInboxItem[] }
   /** The API refused the read (no `workflow.instance.view`). Expected, not reported. */

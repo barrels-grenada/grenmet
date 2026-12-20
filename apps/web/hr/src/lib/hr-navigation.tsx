@@ -16,6 +16,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import { LEAVE_APPROVAL_KEY } from "@/lib/leave-approval-shared";
 
 /**
  * Permission keys that open a link, checked against what the API already
@@ -24,7 +25,6 @@ import {
  * an item that several keys open lists them as `a|b`.
  */
 const ANY = "|";
-const LEAVE_APPROVAL_KEY = "workflow.instance.action";
 const PAYROLL_KEYS = [
   "hr.payroll.prepare",
   "hr.payroll.approve",

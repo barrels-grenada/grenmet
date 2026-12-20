@@ -4,10 +4,13 @@ import { LeaveDecisionForm } from "@/components/leave-decision-form";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { loadMyPermissionKeys } from "@/lib/hr-access";
+import { loadLeaveApprovals } from "@/lib/hr-leave-approvals";
 import {
+  approveLabel,
+  canDecline,
+  doneNotice,
   LEAVE_APPROVAL_KEY,
-  loadLeaveApprovals,
-} from "@/lib/hr-leave-approvals";
+} from "@/lib/leave-approval-shared";
 import { codeLabel, formatRecordDate } from "@/lib/my-record-format";
 
 export const metadata: Metadata = { title: "Leave approvals" };
@@ -16,6 +19,7 @@ export const dynamic = "force-dynamic";
 
 interface LeaveApprovalsProps {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<{ done?: string | string[] }>;
 }
 
 function daysWords(days: string | null | undefined): string | null {
@@ -54,6 +58,7 @@ function when(item: WorkflowInboxItem): string {
  */
 export default async function LeaveApprovalsPage({
   params,
+  searchParams,
 }: LeaveApprovalsProps) {
   const { orgSlug } = await params;
   const gate = await openMyScreen(orgSlug, "leave/approvals");
@@ -61,6 +66,7 @@ export default async function LeaveApprovalsPage({
     return gate.page;
   }
   const { accessToken, organisation, organisations } = gate;
+  const notice = doneNotice((await searchParams).done);
   const header = (
     <MyScreenHeader
       count={organisations.length}
@@ -120,7 +126,7 @@ export default async function LeaveApprovalsPage({
         {load.items.map((item) => (
           <li
             className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start sm:justify-between"
-            key={item.step_id ?? item.instance_id}
+            key={`${item.instance_id}:${item.step_id ?? ""}`}
           >
             <div className="space-y-0.5 text-sm">
               <p className="font-medium">{describe(item)}</p>
@@ -134,6 +140,8 @@ export default async function LeaveApprovalsPage({
               ) : null}
             </div>
             <LeaveDecisionForm
+              approveLabel={approveLabel(item)}
+              canDecline={canDecline(item)}
               instanceId={item.instance_id}
               label={describe(item)}
               orgSlug={organisation.slug}
@@ -147,6 +155,7 @@ export default async function LeaveApprovalsPage({
   return (
     <OrganisationPage>
       {header}
+      {notice ? <p role="status">{notice}</p> : null}
       {body}
     </OrganisationPage>
   );

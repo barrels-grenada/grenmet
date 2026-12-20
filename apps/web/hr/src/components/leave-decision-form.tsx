@@ -13,10 +13,14 @@ import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
  * is read again on the server.
  */
 export function LeaveDecisionForm({
+  approveLabel,
+  canDecline,
   instanceId,
   label,
   orgSlug,
 }: {
+  approveLabel: string;
+  canDecline: boolean;
   instanceId: string;
   label: string;
   orgSlug: string;
@@ -30,24 +34,26 @@ export function LeaveDecisionForm({
       <input name="instance_id" type="hidden" value={instanceId} />
       <div className="flex flex-wrap gap-2">
         <Button
-          aria-label={`Approve ${label}`}
+          aria-label={`${approveLabel} ${label}`}
           disabled={pending}
           name="decision"
           type="submit"
           value="APPROVE"
         >
-          Approve
+          {approveLabel}
         </Button>
-        <Button
-          aria-label={`Decline ${label}`}
-          disabled={pending}
-          name="decision"
-          type="submit"
-          value="REJECT"
-          variant="outline"
-        >
-          Decline
-        </Button>
+        {canDecline ? (
+          <Button
+            aria-label={`Decline ${label}`}
+            disabled={pending}
+            name="decision"
+            type="submit"
+            value="REJECT"
+            variant="outline"
+          >
+            Decline
+          </Button>
+        ) : null}
       </div>
       <SetupMessage state={state} />
     </form>

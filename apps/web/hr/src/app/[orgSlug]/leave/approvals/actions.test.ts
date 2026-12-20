@@ -3,6 +3,11 @@ import { decideLeave, loadLeaveApprovals } from "@/lib/hr-leave-approvals";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { decideLeaveAction } from "./actions";
 
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn((to: string) => {
+    throw new Error(`redirect:${to}`);
+  }),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
@@ -48,12 +53,13 @@ beforeEach(() => {
 
 describe("decideLeaveAction", () => {
   it("approves with the step read from the inbox, not the form", async () => {
-    const result = await decideLeaveAction(
-      "gaa",
-      IDLE,
-      form({ decision: "APPROVE", instance_id: INSTANCE, step_id: "forged" })
-    );
-    expect(result).toEqual({ status: "done", message: "Approved." });
+    await expect(
+      decideLeaveAction(
+        "gaa",
+        IDLE,
+        form({ decision: "APPROVE", instance_id: INSTANCE, step_id: "forged" })
+      )
+    ).rejects.toThrow("redirect:/gaa/leave/approvals?done=approved");
     expect(loadLeaveApprovals).toHaveBeenCalledWith("tok-1", "org-1");
     expect(decideLeave).toHaveBeenCalledWith(
       "tok-1",
@@ -63,12 +69,13 @@ describe("decideLeaveAction", () => {
   });
 
   it("declines as a rejection", async () => {
-    const result = await decideLeaveAction(
-      "gaa",
-      IDLE,
-      form({ decision: "REJECT", instance_id: INSTANCE })
-    );
-    expect(result).toEqual({ status: "done", message: "Declined." });
+    await expect(
+      decideLeaveAction(
+        "gaa",
+        IDLE,
+        form({ decision: "REJECT", instance_id: INSTANCE })
+      )
+    ).rejects.toThrow("redirect:/gaa/leave/approvals?done=declined");
     expect(decideLeave).toHaveBeenCalledWith(
       "tok-1",
       expect.anything(),
@@ -84,6 +91,22 @@ describe("decideLeaveAction", () => {
     );
     expect(result.status).toBe("error");
     expect(result.message).toMatch(NO_LONGER);
+    expect(decideLeave).not.toHaveBeenCalled();
+  });
+
+  it("refuses to decline a recording step", async () => {
+    vi.mocked(loadLeaveApprovals).mockResolvedValue({
+      ok: true,
+      items: [
+        { instance_id: INSTANCE, step_id: STEP, purpose: "RECORDING" } as never,
+      ],
+    });
+    const result = await decideLeaveAction(
+      "gaa",
+      IDLE,
+      form({ decision: "REJECT", instance_id: INSTANCE })
+    );
+    expect(result.status).toBe("error");
     expect(decideLeave).not.toHaveBeenCalled();
   });
 

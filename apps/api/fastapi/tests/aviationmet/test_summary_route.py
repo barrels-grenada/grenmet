@@ -78,7 +78,7 @@ class Spy:
                 headline="Fine weather",
                 now="Light winds and good visibility.",
                 next_hours=[],
-                hazards=[],
+                hazards=["Thunderstorms and cumulonimbus in the forecast"],
             ),
             "ok",
         )
@@ -156,7 +156,9 @@ async def test_on_returns_the_summary_beside_the_official_reports(
 
     assert first["summary_status"] == "ready"
     assert first["summary"]["headline"] == "Fine weather"
-    assert first["summary"]["hazards"] == []
+    assert first["summary"]["hazards"] == [
+        "Thunderstorms and cumulonimbus in the forecast"
+    ]
     assert set(first["summary"]) == {
         "headline",
         "now",

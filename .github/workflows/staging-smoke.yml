@@ -3,10 +3,10 @@ name: Staging Smoke
 # The title carries the staging commit tested: this is a workflow_run run, so its
 # own head_sha and branch are main's. Production reads the title to find the
 # newest run for a tree (promote-images.mjs assertNewestSmokeGreen, #3129).
-# A manual run (workflow_dispatch, #4343) carries the `sha` input in the title;
-# pass it so release-readiness can find the run. Production's gate still reads
-# workflow_run runs only, so a manual run cannot hide or replace a red one.
-run-name: Staging Smoke ${{ github.event.workflow_run.head_sha || inputs.sha || 'staging head' }}
+# A manual run (workflow_dispatch, #4343) is titled "Staging Smoke manual <sha>",
+# which no automatic title matches, and release-readiness accepts workflow_run
+# runs only, so a typed sha can never pass as the automatic gate.
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Staging Smoke manual {0}', inputs.sha || 'staging head') || format('Staging Smoke {0}', github.event.workflow_run.head_sha) }}
 
 # Runs after the Staging Pipeline finishes on staging. Success: scripted smoke
 # test, result in the job summary and as a comment on the promotion PR (or the
@@ -38,7 +38,7 @@ on:
         type: string
 
 concurrency:
-  group: staging-smoke
+  group: ${{ github.event_name == 'workflow_dispatch' && 'staging-smoke-manual' || 'staging-smoke' }}
   cancel-in-progress: false
 
 permissions:
@@ -82,6 +82,10 @@ jobs:
             sha="$INPUT_SHA"
             if [ -z "$sha" ]; then
               sha=$(gh api "repos/$GH_REPO/commits/staging" --jq .sha)
+            fi
+            if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "::error::The commit under test must be 40 lowercase hex characters."
+              exit 1
             fi
             latest=$(gh run list --repo "$GH_REPO" --workflow pipeline-staging.yml --branch staging --limit 1 --json headSha,conclusion --jq '.[0] | "\(.headSha) \(.conclusion)"')
             if [ "$latest" != "$sha success" ]; then

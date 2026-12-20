@@ -19,6 +19,7 @@ gets nothing.
 | Environment | Branches allowed | Secrets | Used by |
 | --- | --- | --- | --- |
 | `settings-admin` | `main` | `ENVIRONMENT_SETTINGS_TOKEN` | `environment-settings-drift.yml` › `check` |
+| `cloudflare-drift` | `main` | `CLOUDFLARE_DRIFT_TOKEN` (read-only, zone rulesets), `CLOUDFLARE_DRIFT_ZONE_ID` (not set yet; the check skips with a notice until both exist) | `cloudflare-drift.yml` › `check` |
 | `image-fix` | `main` | `IMAGE_FIX_APP_PRIVATE_KEY` | `image-scan-daily.yml` › `publish` |
 | `staging-e2e` | `main` | `STAGING_BASIC_AUTH`, `STAGING_E2E_EMAIL`, `STAGING_E2E_PASSWORD`, `STAGING_E2E_TOTP_SECRET` | `staging-smoke.yml` › `smoke`, `journeys` |
 | `smokeshow` | `main` | `SMOKESHOW_AUTH_KEY` (not set today; set it if you use the coverage status) | `smokeshow.yml` › `smokeshow` |

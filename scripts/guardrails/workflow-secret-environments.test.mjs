@@ -32,6 +32,8 @@ export const ALLOWED = new Map([
 // auto-created environment with no branch policy.
 export const PINNED = new Map([
   ["ENVIRONMENT_SETTINGS_TOKEN", "settings-admin"],
+  ["CLOUDFLARE_DRIFT_TOKEN", "cloudflare-drift"],
+  ["CLOUDFLARE_DRIFT_ZONE_ID", "cloudflare-drift"],
   ["IMAGE_FIX_APP_PRIVATE_KEY", "image-fix"],
   ["STAGING_BASIC_AUTH", "staging-e2e"],
   ["STAGING_E2E_EMAIL", "staging-e2e"],
@@ -148,6 +150,7 @@ test("the moved secrets stay behind their environments", () => {
     "staging-smoke.yml": ["smoke", "journeys"],
     "image-scan-daily.yml": ["publish"],
     "environment-settings-drift.yml": ["check"],
+    "cloudflare-drift.yml": ["check"],
     "live-contract.yml": ["sweep", "production"],
     "smokeshow.yml": ["smokeshow"],
     "mirror-base-images.yml": ["mirror"],

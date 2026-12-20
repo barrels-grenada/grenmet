@@ -1,0 +1,57 @@
+name: Cloudflare drift
+
+# Read-only. The Cloudflare rules in the barrels.gd zone are written by owner-run
+# scripts (scripts/production/cloudflare-redirect-rules.py, cloudflare-origin-header.py,
+# cloudflare-cache-rules.py) from scripts/production/cloudflare-hosts.json. This
+# compares, daily, the hosts each live rule names with the hosts those scripts
+# would put there, and fails the run (red, like environment-settings-drift.yml)
+# naming the hosts missing or extra per rule (#4265). It only sends GET requests.
+#
+# Needs two secrets in the `cloudflare-drift` environment (branch-locked to main,
+# docs/operations/secrets-to-environments.md): CLOUDFLARE_DRIFT_TOKEN, a Cloudflare
+# API token limited to this zone with read access to its rulesets (Zone Rulesets
+# Read; no edit permission), and CLOUDFLARE_DRIFT_ZONE_ID. Without them the job
+# skips with a visible notice and a summary line: unlike the settings check it does
+# not fail, so the schedule stays green until the owner adds them.
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare-drift
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Live Cloudflare rules match the repository
+    # Branch-locked environment holds these secrets (#3436, docs/operations/secrets-to-environments.md).
+    environment: cloudflare-drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/production
+            infra/docker/production.env
+            infra/docker/staging.env
+      - name: Compare live rules with the scripts' rules
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DRIFT_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_DRIFT_ZONE_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ZONE_ID" ]; then
+            echo "::notice::Cloudflare drift check skipped: add CLOUDFLARE_DRIFT_TOKEN and CLOUDFLARE_DRIFT_ZONE_ID to the cloudflare-drift environment."
+            echo "Cloudflare drift check skipped: the cloudflare-drift environment has no CLOUDFLARE_DRIFT_TOKEN or CLOUDFLARE_DRIFT_ZONE_ID." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          code=0
+          python3 scripts/production/cloudflare-drift-check.py > "$RUNNER_TEMP/drift.txt" || code=$?
+          { echo '```text'; cat "$RUNNER_TEMP/drift.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/drift.txt"
+          exit "$code"

@@ -9,15 +9,15 @@ import test from "node:test";
 
 const CHECK = "scripts/production/cloudflare-drift-check.py";
 const PRINT_ARGS = {
-  "http_request_dynamic_redirect": [
+  http_request_dynamic_redirect: [
     "scripts/production/cloudflare-redirect-rules.py",
     "--print",
   ],
-  "http_request_late_transform": [
+  http_request_late_transform: [
     "scripts/production/cloudflare-origin-header.py",
     "--print",
   ],
-  "http_request_cache_settings": [
+  http_request_cache_settings: [
     "scripts/production/cloudflare-cache-rules.py",
     "--print",
   ],
@@ -57,10 +57,16 @@ function check(live) {
   }
 }
 
+const RE_DRIFT = /DRIFT/u;
+const RE_CACHE_DRIFT =
+  /DRIFT +cache \(staging\) grenmet-staging-default-no-cache: missing live: gmspro\.staging\.barrels\.gd; extra live: old\.staging\.barrels\.gd/u;
+const RE_ORIGIN_DRIFT =
+  /origin header \(production\) grenmet-production-origin-secret: rule absent from the live zone; missing live: .*api\.barrels\.gd/u;
+
 test("a zone built from the scripts has no drift", () => {
   const result = check(zone());
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.doesNotMatch(result.stdout, /DRIFT/u);
+  assert.doesNotMatch(result.stdout, RE_DRIFT);
 });
 
 test("a host missing from a live rule and an extra one are named per rule", () => {
@@ -69,14 +75,11 @@ test("a host missing from a live rule and an extra one are named per rule", () =
     (rule) => rule.ref === "grenmet-staging-default-no-cache"
   );
   cache.expression = cache.expression
-    .replace('"gmspro.staging.barrels.gd" ', "")
-    .replace("}", ' "old.staging.barrels.gd"}');
+    .replaceAll('"gmspro.staging.barrels.gd" ', "")
+    .replaceAll("}", ' "old.staging.barrels.gd"}');
   const result = check(live);
   assert.equal(result.status, 1);
-  assert.match(
-    result.stdout,
-    /DRIFT +cache \(staging\) grenmet-staging-default-no-cache: missing live: gmspro\.staging\.barrels\.gd; extra live: old\.staging\.barrels\.gd/u
-  );
+  assert.match(result.stdout, RE_CACHE_DRIFT);
   assert.equal(result.stdout.match(/DRIFT/gu).length, 1);
 });
 
@@ -85,10 +88,7 @@ test("a rule absent from the live zone is reported in full", () => {
   live.http_request_late_transform = [];
   const result = check(live);
   assert.equal(result.status, 1);
-  assert.match(
-    result.stdout,
-    /origin header \(production\) grenmet-production-origin-secret: rule absent from the live zone; missing live: .*api\.barrels\.gd/u
-  );
+  assert.match(result.stdout, RE_ORIGIN_DRIFT);
 });
 
 test("an adopted dashboard redirect rule is matched by description", () => {

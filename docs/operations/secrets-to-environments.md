@@ -28,6 +28,11 @@ gets nothing.
 | `production-contract` | `main` | `PRODUCTION_CONTRACT_MEMBER_EMAIL`, `PRODUCTION_CONTRACT_MEMBER_PASSWORD` (a member-only account, no staff role) | `live-contract.yml` › `production` |
 | `turbo-cache` | `dev`, `staging`, `main` | `TURBO_CACHE_WRITE_TOKEN` (the write token of the Turborepo cache Worker, #2615; the read token is the repository variable `TURBO_CACHE_READ_TOKEN`) | `ci-web.yml` › `type-check`, `tests`, `gaa-admin-tests`, declared on a push only |
 
+`CLOUDFLARE_DRIFT_TOKEN` can read the zone's rulesets, and those include the secret
+`X-Barrels-Origin` header value in the origin-header transform rule, so reading the
+rulesets is reading that secret. Keep the token read-only, scoped to the one zone, and
+only in the branch-locked `cloudflare-drift` environment, never at repository level.
+
 All of these environments admit `main` only, except `base-mirror` (`main`, `staging`
 and `dev`, because the mirror also runs on push to those) and `turbo-cache` (the same three,
 because CI writes the cache on a push to any of them). Each workflow is a schedule, a `workflow_dispatch`, or

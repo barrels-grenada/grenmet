@@ -77,18 +77,106 @@ export function parseAccessToken(raw) {
   return clientId && clientSecret ? { clientId, clientSecret } : undefined;
 }
 
+const DROPPED_REQUEST_HEADERS = new Set([
+  "host",
+  "connection",
+  "content-length",
+  "accept-encoding",
+  "transfer-encoding",
+  "keep-alive",
+  "upgrade",
+]);
+const DROPPED_RESPONSE_HEADERS = new Set([
+  "set-cookie",
+  "content-encoding",
+  "content-length",
+  "transfer-encoding",
+  "connection",
+  "keep-alive",
+]);
+const ROUTE_TIMEOUT_MS = 30_000;
+
 /**
- * Adds the Access headers to each request the browser makes to a staging host
- * (the route runs again for every redirect hop, so the token never follows a
- * redirect to another host).
+ * Decides one routed request. Not a staging host (or no token): "fallback", the
+ * browser sends it untouched. Staging: Node's fetch sends it with the Access
+ * headers and redirect "manual", and the response goes back to the browser as it
+ * is, so a 3xx to another host is followed by the browser and routed again with
+ * no token. Failures become "abort" with the error dropped, so no message or log
+ * can carry the token. Playwright's route.continue({headers}) is not used: its
+ * headers would follow redirects off the staging domain.
  */
+export async function routeAccessRequest(request, token, fetchImpl = fetch) {
+  const extra = accessHeadersFor(request.url, token);
+  if (!extra) return { kind: "fallback" };
+  const headers = {};
+  for (const [name, value] of Object.entries(request.headers)) {
+    if (!DROPPED_REQUEST_HEADERS.has(name.toLowerCase())) headers[name] = value;
+  }
+  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  try {
+    const upstream = await fetchImpl(request.url, {
+      body: hasBody ? (request.body ?? undefined) : undefined,
+      headers: { ...headers, ...extra },
+      method: request.method,
+      redirect: "manual",
+      signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS),
+    });
+    const body = new Uint8Array(await upstream.arrayBuffer());
+    const responseHeaders = {};
+    upstream.headers.forEach((value, name) => {
+      if (!DROPPED_RESPONSE_HEADERS.has(name)) responseHeaders[name] = value;
+    });
+    return {
+      body,
+      headers: responseHeaders,
+      kind: "fulfill",
+      setCookies: upstream.headers.getSetCookie(),
+      status: upstream.status,
+    };
+  } catch {
+    // Discarded on purpose: the message or cause may echo the token.
+    return { kind: "abort" };
+  }
+}
+
+/** Routes every browser request of the context through routeAccessRequest. */
 async function addAccessHeaders(context, token) {
-  await context.route("**/*", (route) => {
+  await context.route("**/*", async (route) => {
     const request = route.request();
-    const extra = accessHeadersFor(request.url(), token);
-    return extra
-      ? route.continue({ headers: { ...request.headers(), ...extra } })
-      : route.continue();
+    const decision = await routeAccessRequest(
+      {
+        body: request.postDataBuffer(),
+        headers: request.headers(),
+        method: request.method(),
+        url: request.url(),
+      },
+      token
+    );
+    if (decision.kind === "fallback") return route.continue();
+    if (decision.kind === "abort") return route.abort();
+    if (decision.setCookies.length > 0) {
+      const { url } = request;
+      await context.addCookies(
+        decision.setCookies.flatMap((line) => {
+          const [pair] = line.split(";");
+          const eq = pair.indexOf("=");
+          return eq > 0
+            ? [
+                {
+                  name: pair.slice(0, eq).trim(),
+                  url,
+                  value: pair.slice(eq + 1).trim(),
+                },
+              ]
+            : [];
+        })
+      );
+    }
+    return route.fulfill({
+      body: Buffer.from(decision.body),
+      headers: decision.headers,
+      status: decision.status,
+    });
   });
 }
 

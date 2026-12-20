@@ -9,6 +9,7 @@ import {
   onStagingHost,
   parseAccessToken,
   redact,
+  routeAccessRequest,
 } from "./capture.mjs";
 import {
   buildComment,
@@ -302,4 +303,51 @@ test("buildComment says traces are off when no run kept one", () => {
   });
   assert.ok(body.includes("Traces are off"));
   assert.ok(!body.includes("trace.playwright.dev"));
+});
+
+test("a staging redirect off-staging: the next hop gets no token", async () => {
+  const seen = [];
+  const fetchImpl = (url, init) => {
+    seen.push({ init, url });
+    return Promise.resolve(Response.redirect("https://barrels.gd/next", 302));
+  };
+  const first = await routeAccessRequest(
+    {
+      body: null,
+      headers: { accept: "text/html" },
+      method: "GET",
+      url: "https://a.staging.barrels.gd/",
+    },
+    TOKEN,
+    fetchImpl
+  );
+  assert.equal(first.kind, "fulfill");
+  assert.equal(first.status, 302);
+  assert.equal(first.headers.location, "https://barrels.gd/next");
+  assert.equal(seen[0].init.redirect, "manual");
+  assert.equal(
+    seen[0].init.headers["CF-Access-Client-Id"],
+    "access-test-id-01"
+  );
+  const next = await routeAccessRequest(
+    { body: null, headers: {}, method: "GET", url: first.headers.location },
+    TOKEN,
+    fetchImpl
+  );
+  assert.equal(next.kind, "fallback");
+  assert.equal(seen.length, 1);
+});
+
+test("a failed staging fetch aborts without the token in any error", async () => {
+  const decision = await routeAccessRequest(
+    {
+      body: null,
+      headers: {},
+      method: "GET",
+      url: "https://a.staging.barrels.gd/",
+    },
+    TOKEN,
+    () => Promise.reject(new Error("access-test-secret-01"))
+  );
+  assert.deepEqual(decision, { kind: "abort" });
 });

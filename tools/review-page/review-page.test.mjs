@@ -3,7 +3,13 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { cleanUrl, credentialsFor, isStagingHost, redact } from "./capture.mjs";
+import {
+  accessHeadersFor,
+  cleanUrl,
+  onStagingHost,
+  parseAccessToken,
+  redact,
+} from "./capture.mjs";
 import {
   buildComment,
   findStickyComment,
@@ -168,17 +174,54 @@ test("buildComment has the marker, the link and described screens", () => {
   assert.ok(picks.length >= 1 && picks.length <= 6);
 });
 
-test("cleanUrl strips basic-auth userinfo; credentialsFor only on staging", () => {
+test("cleanUrl strips basic-auth userinfo", () => {
   assert.equal(
     cleanUrl("https://u:p@a.staging.barrels.gd/x?y=1"),
     "https://a.staging.barrels.gd/x?y=1"
   );
+});
+
+const TOKEN = {
+  clientId: "access-test-id-01",
+  clientSecret: "access-test-secret-01",
+};
+
+test("accessHeadersFor sends the token only to https staging hosts", () => {
+  assert.deepEqual(accessHeadersFor("https://a.staging.barrels.gd/x", TOKEN), {
+    "CF-Access-Client-Id": "access-test-id-01",
+    "CF-Access-Client-Secret": "access-test-secret-01",
+  });
+  assert.ok(accessHeadersFor("https://staging.barrels.gd/", TOKEN));
+  for (const url of [
+    "http://a.staging.barrels.gd/",
+    "https://a.staging.barrels.gd:8443/",
+    "https://u:p@a.staging.barrels.gd/",
+    "https://staging.barrels.gd.evil.example/",
+    "https://evilstaging.barrels.gd/",
+    "https://barrels.gd/",
+    "http://localhost:3000/",
+    "not a url",
+  ]) {
+    assert.equal(accessHeadersFor(url, TOKEN), undefined, url);
+  }
   assert.equal(
-    credentialsFor("https://a.staging.barrels.gd", "u:p:q\n")?.password,
-    "p:q"
+    accessHeadersFor("https://a.staging.barrels.gd/", undefined),
+    undefined
   );
-  assert.equal(credentialsFor("http://localhost:3000", "u:p"), undefined);
-  assert.equal(credentialsFor("https://a.staging.barrels.gd", ""), undefined);
+});
+
+test("onStagingHost matches the smoke-test rules", () => {
+  assert.equal(onStagingHost("https://auth.staging.barrels.gd/"), true);
+  assert.equal(onStagingHost("https://evil.example/"), false);
+});
+
+test("parseAccessToken reads id and secret from two lines", () => {
+  assert.deepEqual(parseAccessToken("id-1\nsecret-1\n"), {
+    clientId: "id-1",
+    clientSecret: "secret-1",
+  });
+  assert.equal(parseAccessToken("only-one"), undefined);
+  assert.equal(parseAccessToken(undefined), undefined);
 });
 
 test("parseArgs needs a PR and a target", () => {
@@ -219,12 +262,6 @@ test("findStickyComment ignores other authors and quoted markers", () => {
   ];
   assert.equal(findStickyComment(comments, "me").id, 3);
   assert.equal(findStickyComment(comments, "nobody"), undefined);
-});
-
-test("isStagingHost only accepts staging hosts", () => {
-  assert.equal(isStagingHost("auth.staging.barrels.gd"), true);
-  assert.equal(isStagingHost("evil.example"), false);
-  assert.equal(isStagingHost("staging.barrels.gd.evil.example"), false);
 });
 
 test("traceViewerUrl encodes the zip url for trace.playwright.dev", () => {

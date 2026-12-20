@@ -14,7 +14,7 @@ const STEP_TIMEOUT_MS = 60_000;
 const MAX_URL = 180;
 const IGNORED = /\/favicon\.ico(?:\?|$)|\.map(?:\?|$)/u;
 
-/** Drops any user:password@ part (staging redirects echo basic auth) and clips. */
+/** Drops any user:password@ part and clips. */
 export function cleanUrl(url) {
   let text = url;
   try {
@@ -33,46 +33,62 @@ const USERINFO = /\/\/[^/\s:@]+:[^/\s@]+@/gu;
 /** Removes any //user:pass@ from free text (console and network messages). */
 export const redact = (text) => String(text).replace(USERINFO, "//");
 
-/** Basic-auth credentials only for the staging hosts. */
-export function credentialsFor(baseUrl, raw) {
-  if (!raw) return;
-  if (!new URL(baseUrl).hostname.endsWith(".staging.barrels.gd")) return;
-  const text = raw.trim();
-  const at = text.indexOf(":");
-  if (at < 1) return;
-  return { password: text.slice(at + 1), username: text.slice(0, at) };
-}
-
-const STAGING_SUFFIX = ".staging.barrels.gd";
-
-/** True when a basic-auth challenge comes from one of our staging hosts. */
-export const isStagingHost = (host) =>
-  host.endsWith(STAGING_SUFFIX) && !host.includes("@");
+const STAGING_DOMAIN = "staging.barrels.gd";
 
 /**
- * Answers basic-auth challenges, and only those from `*.staging.barrels.gd`
- * (the app host and the sign-in host sit behind the same auth, and redirects
- * between them cannot be intercepted with route()). Credentials never go to
- * any other host.
+ * True only for https URLs on exactly staging.barrels.gd or a subdomain: no
+ * port, no userinfo, no http, no look-alike host. Mirrors `onStagingHost` in
+ * scripts/production/smoke.mjs.
  */
-async function answerStagingChallenges(context, page, credentials) {
-  const client = await context.newCDPSession(page);
-  client.on("Fetch.requestPaused", (event) =>
-    client.send("Fetch.continueRequest", { requestId: event.requestId })
+export function onStagingHost(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  return (
+    parsed.protocol === "https:" &&
+    parsed.port === "" &&
+    parsed.username === "" &&
+    parsed.password === "" &&
+    (parsed.hostname === STAGING_DOMAIN ||
+      parsed.hostname.endsWith(`.${STAGING_DOMAIN}`))
   );
-  client.on("Fetch.authRequired", (event) => {
-    const host = new URL(event.request.url).hostname;
-    const response = isStagingHost(host)
-      ? { response: "ProvideCredentials", ...credentials }
-      : { response: "CancelAuth" };
-    client.send("Fetch.continueWithAuth", {
-      authChallengeResponse: response,
-      requestId: event.requestId,
-    });
-  });
-  await client.send("Fetch.enable", {
-    handleAuthRequests: true,
-    patterns: [{ urlPattern: `*${STAGING_SUFFIX}*` }],
+}
+
+/**
+ * Cloudflare Access service-token headers for `url`, or undefined when the
+ * request must not carry them (no token, or not a staging host).
+ */
+export function accessHeadersFor(url, token) {
+  if (!(token?.clientId && token.clientSecret && onStagingHost(url))) return;
+  return {
+    "CF-Access-Client-Id": token.clientId,
+    "CF-Access-Client-Secret": token.clientSecret,
+  };
+}
+
+/** Parses the token file: client id on line 1, client secret on line 2. */
+export function parseAccessToken(raw) {
+  const [clientId, clientSecret] = String(raw ?? "")
+    .split("\n")
+    .map((line) => line.trim());
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+
+/**
+ * Adds the Access headers to each request the browser makes to a staging host
+ * (the route runs again for every redirect hop, so the token never follows a
+ * redirect to another host).
+ */
+async function addAccessHeaders(context, token) {
+  await context.route("**/*", (route) => {
+    const request = route.request();
+    const extra = accessHeadersFor(request.url(), token);
+    return extra
+      ? route.continue({ headers: { ...request.headers(), ...extra } })
+      : route.continue();
   });
 }
 
@@ -109,18 +125,18 @@ async function runStep(page, step, baseUrl, current) {
 
 async function runFlow(
   browser,
-  { app, flow, baseUrl, viewport, outDir, credentials }
+  { app, flow, baseUrl, viewport, outDir, token }
 ) {
   const context = await browser.newContext({
     colorScheme: "light",
     viewport: { height: viewport.height, width: viewport.width },
   });
-  // Traces are unsanitised and get served, so they are off with credentials.
-  const tracing = !credentials;
+  // Traces are unsanitised and get served, so they are off with a token.
+  const tracing = !token;
   if (tracing)
     await context.tracing.start({ screenshots: true, snapshots: true });
+  if (token) await addAccessHeaders(context, token);
   const page = await context.newPage();
-  if (credentials) await answerStagingChallenges(context, page, credentials);
   let current = { consoleErrors: [], hops: [], networkErrors: [] };
   page.on("console", (message) => {
     if (message.type() === "error")
@@ -225,13 +241,14 @@ export async function captureApp({
   parsed,
   baseUrl,
   outDir,
-  basicAuth,
+  accessToken,
   onProgress,
 }) {
   const require = createRequire(import.meta.url);
   const { chromium } = require("@playwright/test");
   mkdirSync(join(outDir, parsed.app), { recursive: true });
-  const credentials = credentialsFor(baseUrl, basicAuth);
+  // The token goes only with the staging host's own requests; local targets get none.
+  const token = onStagingHost(baseUrl) ? accessToken : undefined;
   const browser = await launchChromium(chromium);
   try {
     const flows = [];
@@ -243,7 +260,7 @@ export async function captureApp({
           await runFlow(browser, {
             app: parsed.app,
             baseUrl,
-            credentials,
+            token,
             flow,
             outDir,
             viewport,

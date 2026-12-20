@@ -37,6 +37,8 @@ const WEEK_MS = 7 * 24 * HOUR_MS;
 const ALERT_MARK = "Low disk space:";
 const NUMBER = /^\d+(\.\d+)?$/u;
 const ISSUE_NUMBER = /^\d+$/u;
+const PERCENT_OR_GB_OR_HOURS = /pct|gb|hours/iu;
+const WHITESPACE = /\s+/u;
 const PLAYWRIGHT_DIRS = new Set(["test-results", "playwright-report"]);
 const SKIP_WALK = new Set(["node_modules", ".git", ".next", ".turbo"]);
 
@@ -68,7 +70,7 @@ export function parseArgs(argv, home = homedir()) {
     else if (valued[arg]) {
       const value = argv[++i];
       if (value === undefined) return { error: `${arg} needs a value` };
-      if (/pct|gb|hours/iu.test(valued[arg])) {
+      if (PERCENT_OR_GB_OR_HOURS.test(valued[arg])) {
         if (!NUMBER.test(value)) return { error: `${arg} needs a number` };
         out[valued[arg]] = Number(value);
       } else out[valued[arg]] = value;
@@ -80,7 +82,7 @@ export function parseArgs(argv, home = homedir()) {
 /** Parse `df -P -B1 <path>` output into { path, totalBytes, freeBytes, freePct }. */
 export function parseDf(text, path) {
   const line = text.trim().split("\n").at(-1) ?? "";
-  const cols = line.trim().split(/\s+/u);
+  const cols = line.trim().split(WHITESPACE);
   const total = Number(cols[1]);
   const free = Number(cols[3]);
   if (!(total > 0) || Number.isNaN(free)) return null;
@@ -125,7 +127,7 @@ export function diskPaths(exists = existsSync, home = homedir()) {
 
 function dirBytes(sh, path) {
   const done = sh("du", ["-sb", path]);
-  const n = Number(done.stdout.split(/\s+/u)[0]);
+  const n = Number(done.stdout.split(WHITESPACE)[0]);
   return done.status === 0 && Number.isFinite(n) ? n : null;
 }
 

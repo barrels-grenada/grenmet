@@ -8,6 +8,9 @@ import test from "node:test";
 import { alertLow, formatDisk, isLow, main, parseArgs, parseDf, staleReports } from "./factory-health.mjs";
 
 const GB = 1024 ** 3;
+const NEVER = /volume|system prune|-a\b/u;
+const quiet = () => undefined;
+const FORMATTED = /5\.0 GB free of 100 GB \(5%\)/u;
 const DF = "Filesystem 1-blocks Used Available Capacity Mounted on\n/dev/sda1 500000000000 400000000000 100000000000 80% /";
 
 test("parseDf reads total, free and percent", () => {
@@ -63,7 +66,7 @@ test("a dry run deletes and prunes nothing, and logs", () => {
     const log = join(home, "log", "cleanup.log");
     const code = main(
       ["--root", join(home, "worktrees", "grenmet"), "--repo-dir", join(home, "grenmet"), "--log", log],
-      { sh: fakeSh(calls), out: () => {}, paths: ["/"], host: "testhost" }
+      { sh: fakeSh(calls), out: quiet, paths: ["/"], host: "testhost" }
     );
     assert.equal(code, 0);
     assert.deepEqual(calls.filter((c) => DELETING.test(c)), []);
@@ -80,13 +83,13 @@ test("--apply prunes caches and never touches Docker volumes", () => {
     const calls = [];
     main(
       ["--apply", "--root", join(home, "worktrees", "grenmet"), "--repo-dir", join(home, "grenmet"), "--log", join(home, "l")],
-      { sh: fakeSh(calls), out: () => {}, paths: ["/"], host: "h" }
+      { sh: fakeSh(calls), out: quiet, paths: ["/"], host: "h" }
     );
     assert.ok(calls.includes("pnpm store prune"));
     assert.ok(calls.includes("uv cache prune"));
     assert.ok(calls.includes("docker image prune -f"));
     assert.ok(calls.includes("docker builder prune -f --filter until=168h"));
-    assert.equal(calls.some((c) => /volume|system prune|-a\b/u.test(c)), false);
+    assert.equal(calls.some((c) => NEVER.test(c)), false);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -98,14 +101,14 @@ test("a low disk alerts once per day on the factory-landed issue, only with --ap
     const base = ["--root", join(home, "worktrees", "grenmet"), "--repo-dir", join(home, "grenmet"), "--log", join(home, "l")];
     const low = { dfFree: 10_000_000_000 };
     const dry = [];
-    main([...base, "--alert"], { sh: fakeSh(dry, low), out: () => {}, paths: ["/"], host: "h" });
+    main([...base, "--alert"], { sh: fakeSh(dry, low), out: quiet, paths: ["/"], host: "h" });
     assert.equal(dry.some((c) => c.startsWith("gh issue comment")), false);
     const live = [];
-    main([...base, "--apply", "--alert"], { sh: fakeSh(live, low), out: () => {}, paths: ["/"], host: "h" });
+    main([...base, "--apply", "--alert"], { sh: fakeSh(live, low), out: quiet, paths: ["/"], host: "h" });
     assert.ok(live.some((c) => c.startsWith("gh issue comment 77")));
     assert.ok(live.some((c) => c.startsWith("BODY Low disk space: h ")));
     const quiet = [];
-    main([...base, "--apply", "--alert"], { sh: fakeSh(quiet), out: () => {}, paths: ["/"], host: "h" });
+    main([...base, "--apply", "--alert"], { sh: fakeSh(quiet), out: quiet, paths: ["/"], host: "h" });
     assert.equal(quiet.some((c) => c.startsWith("gh issue comment")), false);
   } finally {
     rmSync(home, { recursive: true, force: true });
@@ -121,9 +124,9 @@ test("alertLow does not repeat a comment already posted today", () => {
     return { status: 0, stdout: "", stderr: "" };
   };
   const disk = { path: "/", totalBytes: 100 * GB, freeBytes: 5 * GB, freePct: 5 };
-  assert.equal(alertLow([disk], { sh, out: () => {} }, "h", "2026-12-20"), true);
+  assert.equal(alertLow([disk], { sh, out: quiet }, "h", "2026-12-20"), true);
   assert.equal(calls.some((c) => c.includes("issue comment")), false);
-  assert.match(formatDisk(disk), /5\.0 GB free of 100 GB \(5%\)/u);
+  assert.match(formatDisk(disk), FORMATTED);
 });
 
 test("staleReports keeps recent and non-ignored Playwright folders", () => {

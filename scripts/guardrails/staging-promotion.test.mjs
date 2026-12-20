@@ -559,7 +559,7 @@ test("issues use labels, not fuzzy search", () => {
   assert.equal(smoke.includes("--search"), false);
   assert.equal(
     jobKeys(smoke, "smoke").if,
-    "github.event.workflow_run.conclusion == 'success'"
+    "github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'"
   );
   assert.equal(
     jobKeys(smoke, "deploy-failed").if,

@@ -73,46 +73,59 @@ async function handle(request, response) {
   }
   const b = stagingUrl("b", "");
   const prod = url(PROD, "");
-  // A Map, not an object: a request path can never reach a prototype method.
-  const routes = new Map(
-    Object.entries({
-      "/ok": () =>
-        response
-          .writeHead(200, { "content-type": "text/html" })
-          .end(
-            '<!doctype html><form id="f" method="post" action="/signin"><input name="u" value="x"></form>ok'
-          ),
-      "/nav": () =>
-        redirect(response, 302, `${b}/landing`, {
-          "set-cookie": "nav=1; Path=/",
-        }),
-      "/signin": () => redirect(response, 303, `${b}/landing`),
-      "/to-prod": () => redirect(response, 302, `${prod}/out`),
-      "/landing": () =>
-        response.writeHead(200, { "content-type": "text/html" }).end("landed"),
-      "/api/redirect": () =>
-        redirect(response, 302, `${b}/api/final`, {
-          "set-cookie": "fetchc=1; Path=/",
-        }),
-      "/api/see-other": () => redirect(response, 303, `${b}/api/final`),
-      "/api/temporary": () => redirect(response, 307, `${b}/api/final`),
-      "/api/to-prod": () => redirect(response, 302, `${prod}/api/out`),
-      "/api/loop": () => redirect(response, 302, stagingUrl("a", "/api/loop")),
-      "/api/final": () =>
-        response.writeHead(200).end(`${request.method}:${body}`),
-      "/out": () =>
-        response.writeHead(200, { "content-type": "text/html" }).end("prod"),
-      "/api/out": () =>
-        response
-          .writeHead(200, { "access-control-allow-origin": "*" })
-          .end(`${request.method}:${body}`),
-    })
-  );
-  const route = routes.get(path);
-  if (route) {
-    route();
-  } else {
-    response.writeHead(404).end();
+  // A switch, not a lookup table: a request path never chooses a function.
+  switch (path) {
+    case "/ok":
+      response
+        .writeHead(200, { "content-type": "text/html" })
+        .end(
+          '<!doctype html><form id="f" method="post" action="/signin"><input name="u" value="x"></form>ok'
+        );
+      return;
+    case "/nav":
+      redirect(response, 302, `${b}/landing`, {
+        "set-cookie": "nav=1; Path=/",
+      });
+      return;
+    case "/signin":
+      redirect(response, 303, `${b}/landing`);
+      return;
+    case "/to-prod":
+      redirect(response, 302, `${prod}/out`);
+      return;
+    case "/landing":
+      response.writeHead(200, { "content-type": "text/html" }).end("landed");
+      return;
+    case "/api/redirect":
+      redirect(response, 302, `${b}/api/final`, {
+        "set-cookie": "fetchc=1; Path=/",
+      });
+      return;
+    case "/api/see-other":
+      redirect(response, 303, `${b}/api/final`);
+      return;
+    case "/api/temporary":
+      redirect(response, 307, `${b}/api/final`);
+      return;
+    case "/api/to-prod":
+      redirect(response, 302, `${prod}/api/out`);
+      return;
+    case "/api/loop":
+      redirect(response, 302, stagingUrl("a", "/api/loop"));
+      return;
+    case "/api/final":
+      response.writeHead(200).end(`${request.method}:${body}`);
+      return;
+    case "/out":
+      response.writeHead(200, { "content-type": "text/html" }).end("prod");
+      return;
+    case "/api/out":
+      response
+        .writeHead(200, { "access-control-allow-origin": "*" })
+        .end(`${request.method}:${body}`);
+      return;
+    default:
+      response.writeHead(404).end();
   }
 }
 

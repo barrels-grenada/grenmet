@@ -13,8 +13,45 @@ const TRACE_OFF = /^\s*trace: "off",$/mu;
 const TRACE_ON =
   /trace: "(?:on|on-first-retry|retain-on-failure|on-all-retries)"/u;
 const CONFIG_CREDENTIALS = /cloudflareAccess: cloudflareAccess\(\)/u;
+// Anything that can put request headers on the browser, anywhere in the suite.
 const BROWSER_HEADER_INJECTION =
-  /route\.continue|route\.fulfill|setExtraHTTPHeaders|extraHTTPHeaders|CF-Access-Client|accessHeadersFor\(request/u;
+  /setExtraHTTPHeaders|extraHTTPHeaders|route\.continue|route\.fulfill|\.continue\(|\.fulfill\(|\.fallback\(\s*\{/u;
+// The token header names, whole or split ("CF-Access" + "-Client", cf.access.client).
+const TOKEN_HEADER_NAME =
+  /cf[\s"'`+.${}-]{0,8}access[\s"'`+.${}-]{0,8}client/iu;
+// The credentials option and env names: only the files that own them may read them.
+const CREDENTIAL_NAMES = /\bcloudflareAccess\b|CF_ACCESS_CLIENT/u;
+// Exact paths relative to tests/staging, so a same-named file elsewhere is not an owner.
+const CREDENTIAL_OWNERS = new Set([
+  // Opens its own context for the after-timeout cancel and seeds it (seedStagingAccess).
+  "./cap-warning-cycle.signed-in.spec.ts",
+  "./playwright.config.ts",
+  "./printix-rehearsal.spec.ts",
+  "./staging.ts",
+]);
+const TOKEN_HEADER_OWNER = "./access-headers.ts";
+const SOURCE_FILE = /\.(?:ts|tsx|mts|js|mjs)$/u;
+const TEST_FILE = /\.test\.mjs$/u;
+
+/** Every source file under tests/staging and tests/kit, as [relative path, text]. */
+function suiteSources() {
+  const files = [];
+  for (const dir of ["./", "../kit/"]) {
+    const root = new URL(dir, import.meta.url);
+    for (const name of readdirSync(root, {
+      recursive: true,
+      encoding: "utf8",
+    })) {
+      if (SOURCE_FILE.test(name) && !TEST_FILE.test(name)) {
+        files.push([
+          `${dir}${name}`,
+          readFileSync(new URL(name, root), "utf8"),
+        ]);
+      }
+    }
+  }
+  return files;
+}
 const DOMAIN = "staging.example.test";
 const CREDENTIALS = {
   clientId: "access-test-client-id-01",
@@ -157,16 +194,49 @@ test("hosts off the staging domain, and missing credentials, make no request at 
   assert.equal(calls, 0);
 });
 
-test("the browser never carries the token: no header injection, route proxy or fulfill exists", () => {
+test("the browser never carries the token: no header injection anywhere in the suite", () => {
   // A browser request header survives every redirect, and hr, ops and the bare
   // staging domain redirect to production (#4573 review).
-  for (const name of [
-    "staging.ts",
-    "playwright.config.ts",
-    "printix-rehearsal.spec.ts",
-  ]) {
-    const source = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+  const sources = suiteSources();
+  assert.ok(sources.length > 20, "the scan found the suite");
+  for (const [name, source] of sources) {
     assert.doesNotMatch(source, BROWSER_HEADER_INJECTION, name);
+  }
+});
+
+test("the token header names appear only in access-headers.ts, even split or aliased", () => {
+  for (const [name, source] of suiteSources()) {
+    if (name === TOKEN_HEADER_OWNER) continue;
+    assert.doesNotMatch(source, TOKEN_HEADER_NAME, name);
+  }
+});
+
+test("only the files that own the credentials read the token option or its env names", () => {
+  const readers = suiteSources()
+    .filter(([, source]) => CREDENTIAL_NAMES.test(source))
+    .map(([name]) => name)
+    .sort();
+  for (const name of readers) {
+    assert.ok(CREDENTIAL_OWNERS.has(name), `${name} reads the Access token`);
+  }
+  assert.ok(readers.includes("./staging.ts"));
+});
+
+test("the scan patterns catch the injection attempts they are for", () => {
+  for (const code of [
+    "await context.setExtraHTTPHeaders({ a: b })",
+    "use: { extraHTTPHeaders: h }",
+    "await route.continue({ headers })",
+    "route.fulfill({ status: 200 })",
+  ]) {
+    assert.match(code, BROWSER_HEADER_INJECTION, code);
+  }
+  for (const code of [
+    'const h = "CF-Access-" + "Client-Id"',
+    "const name = ['cf', 'access', 'client'].join('.') // cf.access.client",
+    "headers['CF' + '-Access-Client-Id']",
+  ]) {
+    assert.match(code, TOKEN_HEADER_NAME, code);
   }
 });
 

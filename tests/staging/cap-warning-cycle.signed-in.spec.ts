@@ -7,7 +7,7 @@ import {
   expect,
   host,
   IS_LOCAL_TARGET,
-  routeStagingAccess,
+  seedStagingAccess,
   signInWithPassword,
   test,
   watchPageErrors,
@@ -76,7 +76,7 @@ interface Outcome {
   status: number;
 }
 
-/** A same-origin call through the desk's own proxy, made by the page so the Access headers and the session apply. */
+/** A same-origin call through the desk's own proxy, made by the page so the Access cookie and the session apply. */
 function deskCall(
   page: Page,
   method: "GET" | "POST",
@@ -119,7 +119,7 @@ test.describe("CAP desk, warning cycle", {
     // A fresh context: the test's page is already closed after a timeout.
     const context = await browser.newContext({ storageState: session });
     try {
-      await routeStagingAccess(context, {
+      await seedStagingAccess(context, {
         credentials: cloudflareAccess,
         domain: stagingDomain,
       });

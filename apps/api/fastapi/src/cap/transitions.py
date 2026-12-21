@@ -11,19 +11,13 @@ Two writes are not transitions: a new alert starts as DRAFT (the column
 default), and a cancellation message is created already PUBLISHED
 (``CANCELLATION_STATE``), because it goes out at once.
 
-Hazard profiles (``CapHazardProfile.state``) have their own, smaller table at the
-end of this module:
-
-    approve  DRAFT -> APPROVED       a second authorised reviewer approves the version
-
-A profile version is created DRAFT and is never edited or returned to draft; a
-change is a new version. ``profiles.approve`` writes through ``approve_profile``.
+The hazard profile table (``CapHazardProfile.state``) lives in
+``src/hazard_library/transitions.py`` (#3002).
 """
 
 from typing import Literal, NamedTuple
 
-from .exceptions import CapStateError
-from .models import CapHazardProfile, CapLifecycleState, CapProfileState
+from .models import CapLifecycleState
 
 CapAction = Literal[
     "submit",
@@ -107,54 +101,3 @@ def allowed_actions(state: CapLifecycleState) -> list[str]:
     rule and the approval policy are still enforced by the service.
     """
     return [action for action in OFFERED_ACTIONS if can_transition(state, action)]
-
-
-# --- Hazard profiles ---------------------------------------------------------
-
-CapProfileAction = Literal["approve"]
-
-
-class ProfileTransition(NamedTuple):
-    allowed_from: frozenset[CapProfileState]
-    target: CapProfileState
-
-
-PROFILE_TRANSITIONS: dict[CapProfileAction, ProfileTransition] = {
-    "approve": ProfileTransition(
-        frozenset({CapProfileState.DRAFT}), CapProfileState.APPROVED
-    ),
-}
-
-# Profile versions an alert draft may be started from, and that the impact
-# matrix suggestion reads.
-PROFILE_USABLE_STATES: frozenset[CapProfileState] = frozenset(
-    {CapProfileState.APPROVED}
-)
-
-#: What a reviewer is told when the version is not a draft.
-PROFILE_NOT_DRAFT = "Only draft profiles can be approved."
-
-
-def profile_is_usable(state: str) -> bool:
-    """Compares stored values, so a plain string from the database is safe to pass."""
-    return state in {member.value for member in PROFILE_USABLE_STATES}
-
-
-def can_move_profile(state: str, action: CapProfileAction) -> bool:
-    """False for a move the table refuses and for a stored value it does not know."""
-    try:
-        return CapProfileState(state) in PROFILE_TRANSITIONS[action].allowed_from
-    except ValueError:
-        return False
-
-
-def require_profile_move(state: str, action: CapProfileAction) -> None:
-    """Raise the 409 the caller raised before the table existed."""
-    if not can_move_profile(state, action):
-        raise CapStateError(PROFILE_NOT_DRAFT)
-
-
-def approve_profile(profile: CapHazardProfile) -> None:
-    """Set ``profile.state`` to APPROVED after checking the table."""
-    require_profile_move(profile.state, "approve")
-    profile.state = PROFILE_TRANSITIONS["approve"].target.value

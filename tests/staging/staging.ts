@@ -2,12 +2,11 @@ import type { BrowserContext, Locator, Page, Response } from "@playwright/test";
 import { test as base, expect } from "@playwright/test";
 import { processEnv } from "../kit/env";
 import { claimTotp } from "../kit/totp";
-import type { CloudflareAccessCredentials } from "./access-headers";
-import {
-  accessHeadersFor,
-  offDomainRedirect,
-  withAccessHeaders,
+import type {
+  BrowserCookie,
+  CloudflareAccessCredentials,
 } from "./access-headers";
+import { accessHeadersFor, acquireAccessCookie } from "./access-headers";
 import type { NetworkProfileName } from "./network-profile";
 import {
   conditionsFor,
@@ -117,52 +116,95 @@ function readTimings(page: Page): Promise<PageTimings> {
 }
 
 /**
- * Sends the Cloudflare Access token on every request a browser context makes to
- * an https host under the staging domain: the apex and `*.<domain>`. The pattern
- * is anchored so a look-alike host never matches, and withAccessHeaders
- * re-checks each URL. The request is continued by the browser with the token
- * added, so the browser follows redirects itself and the token stays on the
- * redirect hops (a fulfilled 3xx is followed without being routed again).
- * Returns a check that lists any host outside the staging domain the token
- * followed a redirect to; the caller fails the test on a non-empty list.
- * A context a spec opens itself calls this too. No-op without credentials.
+ * The staging hosts a journey may open. Each is asked once per worker for its
+ * Access cookie (access-headers.ts). A host that does not exist or does not
+ * answer is skipped; `auth` must answer, as every sign-in goes through it.
  */
-export async function routeStagingAccess(
+const ACCESS_HOSTS = [
+  "auth",
+  "account",
+  "admin",
+  "bookings",
+  "cap",
+  "cms",
+  "docs",
+  "events",
+  "games",
+  "gms",
+  "gmspro",
+  "hr",
+  "mbia",
+  "ops",
+  "salesbus",
+  "scan",
+  "shopkeeper",
+  "signal",
+  "weather",
+];
+
+const accessCookieCache = new Map<string, Promise<BrowserCookie | null>>();
+const COOKIE_REFRESH_MARGIN_S = 300;
+
+function cachedAccessCookie(
+  host: string,
+  domain: string,
+  credentials: CloudflareAccessCredentials
+): Promise<BrowserCookie | null> {
+  const key = `${host}|${credentials.clientId}`;
+  const known = accessCookieCache.get(key);
+  if (known) {
+    return known.then((cookie) => {
+      const stale =
+        cookie?.expires !== undefined &&
+        cookie.expires < Date.now() / 1000 + COOKIE_REFRESH_MARGIN_S;
+      if (cookie && !stale) return cookie;
+      accessCookieCache.delete(key);
+      return cachedAccessCookie(host, domain, credentials);
+    });
+  }
+  const fresh = acquireAccessCookie(host, domain, credentials);
+  accessCookieCache.set(key, fresh);
+  return fresh;
+}
+
+/**
+ * Lets a browser context through Cloudflare Access without the token ever
+ * entering the browser: Node fetches each staging host with the token and the
+ * host-only CF_Authorization cookies Access returns are added to the context.
+ * Never sends a header from the browser, so no redirect can carry a secret to
+ * production or a third party. Throws a fixed message when the auth host
+ * returns no cookie (strict service token authentication may be on, an owner
+ * Cloudflare setting). A context a spec opens itself calls this too. No-op
+ * without credentials.
+ */
+export async function seedStagingAccess(
   context: BrowserContext,
   options: {
     credentials: CloudflareAccessCredentials | undefined;
     domain: string;
   }
-): Promise<{ leakedHosts: () => string[] }> {
+): Promise<void> {
   const { credentials, domain } = options;
-  const leaked = new Set<string>();
-  const none = { leakedHosts: () => [...leaked] };
-  if (!accessHeadersFor(`https://${domain}/`, domain, credentials)) return none;
-  const escaped = domain.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-  await context.route(
-    new RegExp(`^https://([a-z0-9-]+\\.)*${escaped}/`, "iu"),
-    async (route) => {
-      const request = route.request();
-      const headers = withAccessHeaders(
-        request.url(),
-        request.headers(),
-        domain,
-        credentials
-      );
-      if (headers) {
-        await route.continue({ headers });
-      } else {
-        await route.fallback();
-      }
-    }
+  if (
+    !(
+      credentials && accessHeadersFor(`https://${domain}/`, domain, credentials)
+    )
+  ) {
+    return;
+  }
+  const cookies = await Promise.all(
+    ACCESS_HOSTS.map((label) =>
+      cachedAccessCookie(`${label}.${domain}`, domain, credentials)
+    )
   );
-  context.on("request", (request) => {
-    const from = request.redirectedFrom();
-    if (from && offDomainRedirect(from.url(), request.url(), domain)) {
-      leaked.add(new URL(request.url()).host);
-    }
-  });
-  return none;
+  if (!cookies[0]) {
+    throw new Error(
+      "Cloudflare Access returned no CF_Authorization cookie for the auth host: check the service token and whether strict service token authentication is on."
+    );
+  }
+  await context.addCookies(
+    cookies.filter((cookie): cookie is BrowserCookie => cookie !== null)
+  );
 }
 
 export const test = base.extend<
@@ -263,26 +305,15 @@ export const test = base.extend<
   requireAdminAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
   cloudflareAccess: [undefined, { option: true }],
-  // Adds the Access headers to every request to a staging host, in every journey
-  // (the suite records no trace, playwright.config.ts); see routeStagingAccess.
-  // Fails the test if the token followed a redirect off the staging domain.
+  // Seeds the host-only Access cookies into the context (seedStagingAccess); the
+  // token itself never reaches the browser.
   accessHeaders: [
-    async ({ context, cloudflareAccess, stagingDomain }, use, testInfo) => {
-      const { leakedHosts } = await routeStagingAccess(context, {
+    async ({ context, cloudflareAccess, stagingDomain }, use) => {
+      await seedStagingAccess(context, {
         credentials: cloudflareAccess,
         domain: stagingDomain,
       });
       await use(undefined);
-      const hosts = leakedHosts();
-      if (hosts.length > 0) {
-        testInfo.annotations.push({
-          type: "access-token-redirect",
-          description: hosts.join(", "),
-        });
-        throw new Error(
-          "The Access token followed a redirect outside the staging domain."
-        );
-      }
     },
     { auto: true },
   ],

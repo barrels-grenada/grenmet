@@ -3,8 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   accessHeadersFor,
-  offDomainRedirect,
-  withAccessHeaders,
+  acquireAccessCookie,
+  parseHostCookie,
 } from "./access-headers.ts";
 
 const GMSDASH_ACCESS = /ACCESS_USE|gmsdashAccess/u;
@@ -13,8 +13,8 @@ const TRACE_OFF = /^\s*trace: "off",$/mu;
 const TRACE_ON =
   /trace: "(?:on|on-first-retry|retain-on-failure|on-all-retries)"/u;
 const CONFIG_CREDENTIALS = /cloudflareAccess: cloudflareAccess\(\)/u;
-const ROUTE_CONTINUE = /route\.continue\(\{ headers \}\)/u;
-const PROXY_FULFILL = /route\.fulfill|routeAccessRequest/u;
+const BROWSER_HEADER_INJECTION =
+  /route\.continue|route\.fulfill|setExtraHTTPHeaders|extraHTTPHeaders|CF-Access-Client|accessHeadersFor\(request/u;
 const DOMAIN = "staging.example.test";
 const CREDENTIALS = {
   clientId: "access-test-client-id-01",
@@ -80,69 +80,94 @@ test("nothing is sent when either credential is unset or empty", () => {
   );
 });
 
-test("the browser's own request keeps its headers and gains the token (#4566)", () => {
-  const headers = withAccessHeaders(
-    EVENTS_URL,
-    { accept: "text/html", "user-agent": "journey-browser" },
-    DOMAIN,
-    CREDENTIALS
-  );
-  assert.deepEqual(headers, {
-    accept: "text/html",
-    "user-agent": "journey-browser",
-    ...EXPECTED,
+const HOST = `auth.${DOMAIN}`;
+const COOKIE_HEADER = `CF_Authorization=jwt-test-value-01; Path=/; Domain=.${DOMAIN}; Secure; HttpOnly; SameSite=Lax; Max-Age=3600`;
+
+function answer(setCookies, status = 302) {
+  const headers = new Headers();
+  for (const value of setCookies) headers.append("set-cookie", value);
+  return new Response(null, { status, headers });
+}
+
+test("the Access cookie is host-only, never the Domain attribute, whatever the header says", () => {
+  const cookie = parseHostCookie(COOKIE_HEADER, HOST, Date.UTC(2026, 11, 21));
+  assert.deepEqual(cookie, {
+    name: "CF_Authorization",
+    value: "jwt-test-value-01",
+    domain: HOST,
+    path: "/",
+    httpOnly: true,
+    secure: true,
+    sameSite: "Lax",
+    expires: Date.UTC(2026, 11, 21) / 1000 + 3600,
   });
+  assert.equal(parseHostCookie("=novalue", HOST), null);
+  assert.equal(parseHostCookie("junk", HOST), null);
 });
 
-test("a token header the request already has is replaced, whatever its case", () => {
-  const headers = withAccessHeaders(
-    EVENTS_URL,
-    { "cf-access-client-id": "stale-id", "CF-ACCESS-CLIENT-SECRET": "stale" },
+test("the cookie is acquired by Node with the token and no redirect followed", async () => {
+  const calls = [];
+  const cookie = await acquireAccessCookie(
+    HOST,
     DOMAIN,
-    CREDENTIALS
+    CREDENTIALS,
+    (url, init) => {
+      calls.push({ url, init });
+      return Promise.resolve(answer(["other=1", COOKIE_HEADER]));
+    }
   );
-  assert.deepEqual(headers, EXPECTED);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, `https://${HOST}/`);
+  assert.equal(calls[0].init.redirect, "manual");
+  assert.deepEqual(calls[0].init.headers, EXPECTED);
+  assert.equal(cookie.name, "CF_Authorization");
+  assert.equal(cookie.domain, HOST);
+  assert.equal(cookie.secure, true);
 });
 
-test("an off-domain request, or no credentials, gets no headers to continue with", () => {
-  for (const url of [
-    "https://staging.barrels.gd.evil.example.test/",
-    `http://events.${DOMAIN}/`,
-    "https://cdn.example.test/app.js",
-  ]) {
-    assert.equal(withAccessHeaders(url, {}, DOMAIN, CREDENTIALS), null, url);
+test("no cookie back (strict mode, or a host that does not answer) gives null and keeps no secret", async () => {
+  const secret = CREDENTIALS.clientSecret;
+  assert.equal(
+    await acquireAccessCookie(HOST, DOMAIN, CREDENTIALS, () =>
+      Promise.resolve(answer(["session=1; Path=/"]))
+    ),
+    null
+  );
+  assert.equal(
+    await acquireAccessCookie(HOST, DOMAIN, CREDENTIALS, () =>
+      Promise.reject(new Error(`sent CF-Access-Client-Secret: ${secret}`))
+    ),
+    null
+  );
+});
+
+test("hosts off the staging domain, and missing credentials, make no request at all", async () => {
+  let calls = 0;
+  const stub = () => {
+    calls += 1;
+    return Promise.resolve(answer([COOKIE_HEADER]));
+  };
+  for (const host of ["barrels.gd", `auth.${DOMAIN}.evil.example.test`]) {
+    assert.equal(
+      await acquireAccessCookie(host, DOMAIN, CREDENTIALS, stub),
+      null
+    );
   }
-  assert.equal(withAccessHeaders(EVENTS_URL, {}, DOMAIN, undefined), null);
+  assert.equal(await acquireAccessCookie(HOST, DOMAIN, undefined, stub), null);
+  assert.equal(calls, 0);
 });
 
-test("the hops of an app to sign-in redirect all stay on the staging domain", () => {
-  const app = `https://admin.${DOMAIN}/signin?returnTo=%2F`;
-  const auth = `https://auth.${DOMAIN}/continue?app=barrels-admin`;
-  assert.equal(offDomainRedirect(app, auth, DOMAIN), false);
-});
-
-test("a redirect that leaves the staging domain is flagged, an off-domain start is not", () => {
-  const away = "https://accounts.example.test/login";
-  assert.equal(
-    offDomainRedirect(`https://auth.${DOMAIN}/`, away, DOMAIN),
-    true
-  );
-  assert.equal(
-    offDomainRedirect(away, `https://auth.${DOMAIN}/`, DOMAIN),
-    false
-  );
-  assert.equal(
-    offDomainRedirect(away, "https://other.example.test/", DOMAIN),
-    false
-  );
-});
-
-test("staging requests are continued by the browser, never fulfilled from a proxy", () => {
-  // A fulfilled 3xx is followed by the browser without being routed again, so
-  // the redirect hop lost the token and Access answered with its login page.
-  const source = readFileSync(new URL("./staging.ts", import.meta.url), "utf8");
-  assert.match(source, ROUTE_CONTINUE);
-  assert.doesNotMatch(source, PROXY_FULFILL);
+test("the browser never carries the token: no header injection, route proxy or fulfill exists", () => {
+  // A browser request header survives every redirect, and hr, ops and the bare
+  // staging domain redirect to production (#4573 review).
+  for (const name of [
+    "staging.ts",
+    "playwright.config.ts",
+    "printix-rehearsal.spec.ts",
+  ]) {
+    const source = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, BROWSER_HEADER_INJECTION, name);
+  }
 });
 
 test("no spec opts in to the token: the config sends it to every journey and records no trace", () => {

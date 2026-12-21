@@ -432,6 +432,12 @@ test("staging and production pass integrations to the intended services", () => 
         model.services["web-gmsadmin"].environment.HR_APP_URL,
         `https://hr.${baseDomain}`
       );
+      // The worker sends notification emails and drops a link to an app it
+      // does not know, so it needs the HR origin too.
+      assert.equal(
+        model.services.worker.environment.HR_APP_URL,
+        `https://hr.${baseDomain}`
+      );
       assert.equal(
         api.BARRELS_ADMIN_SSO_CLIENT_SECRET,
         model.services["web-admin"].environment.BARRELS_ADMIN_SSO_CLIENT_SECRET

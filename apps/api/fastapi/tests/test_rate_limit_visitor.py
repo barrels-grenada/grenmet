@@ -146,6 +146,7 @@ async def _saturate(
     return last_ok, (await client.get(url, headers=headers)).status_code
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_public_flag_route_still_limited_at_600_per_minute(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -159,6 +160,7 @@ async def test_public_flag_route_still_limited_at_600_per_minute(
     assert other == 200
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_public_booking_route_still_limited_at_60_per_minute(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -240,6 +242,7 @@ async def test_turnstile_survives_non_ascii_secret_header(
     assert seen == ["10.0.0.9"]
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_non_ascii_secret_header_gets_a_normal_response(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

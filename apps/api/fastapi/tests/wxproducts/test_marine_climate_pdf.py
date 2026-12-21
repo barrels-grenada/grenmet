@@ -177,6 +177,7 @@ def test_unknown_kind_raises_a_typed_error_not_a_key_error():
         forecast_pdf.render_document("nonsense", {}, status="", revision="r1")
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_preview_pdf_endpoint_for_marine_forecast_and_climate(
     async_client, actor, monkeypatch
 ):
@@ -351,6 +352,7 @@ def test_a_cap_text_containing_example_does_not_block_publishing():
     assert "Replace example draft wording before publishing" not in errors
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_revision_pdf_route_returns_422_for_a_kind_without_a_layout(
     async_client, weather_sessions, actor, monkeypatch
 ):

@@ -175,6 +175,7 @@ async def test_public_route_and_withdrawal(
         app.dependency_overrides.pop(get_session, None)
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_unconfigured_and_invalid_kind(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -264,6 +265,7 @@ async def test_one_product_route_hides_drafts_and_withdrawals(
         app.dependency_overrides.pop(get_session, None)
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_one_product_unconfigured_is_unavailable(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -1,8 +1,8 @@
 # Ops on Cloudflare Workers: runbook
 
-**Status:** Built and checked in Workers preview; additive and off. No Worker is deployed and no domain is attached. No Docker service exists for ops yet.  
+**Status:** Staging Worker `ops-web-staging` is deployed and `ops.staging.barrels.gd` is attached (behind Access). No production Worker exists yet; production go-live is planned for Wed 23 Dec 2026 (section below). No Docker service exists for ops.  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-17  
+**Last updated:** 2026-12-21  
 **Issue:** #4265 slice O1 (ADR-0073 phase 3, #2653)
 
 `apps/web/ops` (the operations picture desk, `ops.barrels.gd/<org>`) builds for
@@ -81,6 +81,102 @@ put them in a file, a chat or a shell history line.
 6. Production: `pnpm --dir apps/web/ops exec wrangler deploy` (no `--env`), then
    attach `ops.barrels.gd` to `ops-web` the same way. Keep the Docker service
    (none yet) out of this until a later slice decides.
+
+## Production go-live (planned Wed 23 Dec 2026, #4265)
+
+Why `ops.barrels.gd` redirects to the homepage today (checked 21 Dec 2026): the zone's
+"Unbuilt and unknown hosts to the Barrels homepage" rule (302 to `https://barrels.gd/`)
+does not exempt the host, and no production Worker `ops-web` exists (the staging
+Worker `ops-web-staging` and its staging host do). On `dev` the allowlist in
+`scripts/production/cloudflare-hosts.json` lists `hr` and `ops`, but **`main` and `v1.28.0`
+do not**: commit 2b117c1fd (the allowlist entries and `deploy-hr-workers.yml` /
+`deploy-ops-workers.yml`) is in neither. The compose lines (`HR_APP_URL`, `OPS_APP_URL`,
+`AUTH_ALLOWED_RETURN_HOSTS` with hr and ops) are in `v1.28.0`. So the rule must be applied
+**from a release tag that contains the allowlist**: applying from `main` before the release is
+a no-op and the drift check passes falsely; applying from `dev` makes the daily
+`cloudflare-drift.yml` (it runs on `main`) fail until the release lands.
+
+This list is the source of truth for hr and ops (`hr-on-workers.md` and
+`ops-on-workers.md` carry the same order). Nothing here is run by an agent.
+
+0. **Pre-flight, no changes (hr and ops staging on 22 Dec, rest any time before).**
+   - Signed-in pass on `hr.staging.barrels.gd` and `ops.staging.barrels.gd` while
+     `pnpm exec wrangler tail --env staging` runs in both `apps/web/hr` and `apps/web/ops` (one terminal each). Purpose: prove the
+     Worker-to-API origin gate (Traefik's `X-Barrels-Origin` check,
+     `cloudflare-proxy.md` origin gate row). The API must not answer 403. If it does, the
+     apps need the header sent from the Worker (a Worker secret and a header in
+     `src/lib/api.ts`, as `events-on-workers.md` describes) before production; that is a code
+     change and a new release, so it moves the date.
+   - Production API hand-off is not 503: with `HR_SSO_CLIENT_SECRET` and
+     `OPS_SSO_CLIENT_SECRET` set in the API's production environment the hand-off works
+     (empty means 503, `docs/api/contracts.md` "HR"). The GitHub secret names exist in
+     `production`; confirm the API container has them (`render-env.py` writes them).
+   - Release contents (run by the author on 21 Dec): `git show v1.28.0:` has
+     `scripts/production/cloudflare-hosts.json` **without** `hr` and `ops`, has **no**
+     `.github/workflows/deploy-hr-workers.yml` or `deploy-ops-workers.yml`, and **has**
+     `HR_APP_URL`, `OPS_APP_URL` and both hosts in `AUTH_ALLOWED_RETURN_HOSTS` in
+     `infra/docker/docker-compose.deploy.yml`. A new release is therefore required.
+   - Permissions for the test users on production: `hr.staff.read` for HR; the `opspicture`
+     entitlement plus `opspicture.read` for the GAA test accounts
+     (`docs/operations/ops-runbook.md`).
+   - Redirect-rule plan: export the live zone rules to a file and run
+     `python3 scripts/production/cloudflare-redirect-rules.py --live-file zone.json` from the
+     release tag's checkout; the diff must add only `hr.barrels.gd` and `ops.barrels.gd`.
+1. **R2 buckets, before the release.** `pnpm --dir apps/web/hr exec wrangler r2 bucket create hr-web-opennext-cache`
+   and `pnpm --dir apps/web/ops exec wrangler r2 bucket create ops-web-opennext-cache`
+   ([R2](https://dash.cloudflare.com/?to=/:account/r2/overview)). Confirm the production
+   `CLOUDFLARE_API_TOKEN` has Workers and R2 edit scope. Check: `wrangler r2 bucket list`.
+2. **Sentry.** Set `SENTRY_DSN_HR` in the `production` GitHub environment so HR reports
+   errors. Ops has no Sentry (`apps/web/ops/AGENTS.md`): the owner decides whether to accept
+   that for day one or defer ops by a day.
+3. **Release.** Cut `v1.28.1` (or the next tag), approve the `production` environment for the
+   Docker deploy and for `deploy-hr-workers.yml` and `deploy-ops-workers.yml`, and wait for
+   all to finish ([Actions](https://github.com/barrels-grenada/grenmet/actions)). Check: both
+   Worker runs green; `hr-web` and `ops-web` appear in
+   [Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages).
+4. **Worker secrets** (production, no `--env`): `HR_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET` in `apps/web/hr`;
+   `OPS_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET` in `apps/web/ops`. Each equals the API's
+   value. The two SSO secrets are unique per app; `TRUSTED_WEB_SECRET` is one value shared by
+   the API and the Docker web services (`infra/docker/docker-compose.deploy.yml`), so never
+   give ops its own. If the owner does not hold a value, rotate it everywhere that uses it
+   together: the GitHub `production` environment, an API and Docker redeploy, and every
+   Worker that holds it (account, admin, bookings, events, gaa-admin, gms, gmsdash, hr, ops); a holder
+   left on the old value stops forwarding visitor addresses and its sign-ins share one bucket. Observability stays off: `"enabled": false` in both `wrangler.jsonc`, and the
+   dashboard shows no request logs.
+5. **Attach the custom domains** `hr.barrels.gd` to `hr-web` and `ops.barrels.gd` to `ops-web`
+   (Worker, Settings, Domains and Routes). Visitors see no change yet: the edge still 302s.
+6. **Apply the redirect rule from the release tag** (the go-live moment): check out the tag,
+   `python3 scripts/production/cloudflare-redirect-rules.py` (plan), then `--apply`; then
+   `python3 scripts/production/cloudflare-drift-check.py` exits 0.
+7. **Verify** (`wrangler tail` open on both Workers):
+   - `curl -s https://hr.barrels.gd/api/health` gives `{"service":"web-hr","status":"ok"}`,
+     `curl -s https://ops.barrels.gd/api/health` gives `{"service":"web-ops","status":"ok"}`;
+     `curl -sI https://<host>/` answers 307 to `/signin`.
+   - Full sign-in through `https://auth.barrels.gd`; an organisation page loads (HR staff page,
+     ops Now view); an ops non-member gets 404.
+   - Security headers and the CSP Report-Only header are present (`curl -sI`).
+   - `wrangler tail` shows no 403 from the API.
+   - A Sentry test event from HR arrives (no personal data).
+   - The GMS portal's HR link lands on `https://hr.barrels.gd`.
+8. **After:** Better Stack monitors on both `/api/health` URLs (free-plan slots are an owner
+   decision); update the stale docs; ADR-0073 progress note (hr and ops are the first
+   production Workers, ahead of phases 2 to 4; the dashboard attach is interim until the
+   ADR-0083 production tofu root exists).
+
+Rollback, per step: 1 to 2 leave no public effect. 3: `wrangler rollback` (no `--env`).
+4: delete the secret (sign-in goes to 503). 5: remove the custom domain. 6 (edge): roll back
+**both** the domain **and** the allowlist entries (re-run the script from a tag without them,
+or remove the two names in the rule; until the rule matches `main` again the daily drift
+check on `main` stays red); removing only the domain leaves the host reaching
+Traefik with a 403 or 404 instead of the homepage 302.
+
+Go-live blocker (N1): on dev HR sends no `TRUSTED_WEB_SECRET`, so on Workers every HR sign-in
+redeem (`/auth/apps/hr/handoff/redeem`, 60 a minute, keyed by `handoff_redeem_address` in
+`rate_limit.py`, which honours `X-Visitor-IP` only from a secret holder) shares Cloudflare's
+connecting address: anyone spamming the callback could lock every member of staff out of HR
+sign-in. The fix makes HR forward the visitor address as ops does
+(`fix/hr-forward-visitor-address`); it must be in the release, and HR then also needs
+`TRUSTED_WEB_SECRET` as a production Worker secret in step 4.
 
 ## Rollback
 

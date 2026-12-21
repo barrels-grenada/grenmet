@@ -119,15 +119,38 @@ test("nothing is sent when either credential is unset or empty", () => {
 });
 
 /** A fake Playwright route that records what the handler does with it. */
-function fakeRoute(url, requestHeaders = {}, fetchResult = "fetched") {
+function fakeResponse(status = 200, headers = {}, setCookies = []) {
+  return {
+    status: () => status,
+    headers: () => headers,
+    headersArray: () => [
+      ...Object.entries(headers).map(([name, value]) => ({ name, value })),
+      ...setCookies.map((value) => ({ name: "Set-Cookie", value })),
+    ],
+  };
+}
+
+const OK = fakeResponse();
+
+function fakeRoute(
+  url,
+  requestHeaders = {},
+  fetchResult = OK,
+  { method = "GET", navigation = false } = {}
+) {
   const calls = { fetch: [], fulfill: [], continue: [], abort: [] };
   return {
     calls,
-    request: () => ({ url: () => url, headers: () => requestHeaders }),
+    request: () => ({
+      url: () => url,
+      method: () => method,
+      isNavigationRequest: () => navigation,
+      headers: () => requestHeaders,
+    }),
     fetch: (options) => {
       calls.fetch.push(options);
       return typeof fetchResult === "function"
-        ? fetchResult()
+        ? fetchResult(options)
         : Promise.resolve(fetchResult);
     },
     fulfill: (options) => {
@@ -161,7 +184,7 @@ test("a staging host is fetched by Node with the token, no redirect followed, an
     cookie: "keep=1",
     ...EXPECTED,
   });
-  assert.deepEqual(route.calls.fulfill, [{ response: "fetched" }]);
+  assert.deepEqual(route.calls.fulfill, [{ response: OK }]);
   assert.equal(route.calls.continue.length, 0);
 });
 
@@ -204,17 +227,127 @@ test("without credentials every request, staging included, continues untouched",
   }
 });
 
-test("a redirect from staging to production is followed by the browser, and the next hop gets no token", async () => {
-  // Hop 1: Node fetches the staging host and the 3xx is handed to the browser.
-  const hop1 = fakeRoute(`https://hr.${DOMAIN}/`, {}, { status: 302 });
+const HOP_B = `https://b.${DOMAIN}/landing`;
+
+test("a staging redirect to production is handed to the browser as is, which follows it with no token", async () => {
+  const redirect = fakeResponse(302, { location: "https://hr.barrels.gd/" });
+  const hop1 = fakeRoute(`https://hr.${DOMAIN}/`, {}, redirect, {
+    navigation: true,
+  });
   await handler(hop1);
+  assert.equal(hop1.calls.fetch.length, 1);
   assert.equal(hop1.calls.fetch[0].maxRedirects, 0);
-  assert.deepEqual(hop1.calls.fulfill, [{ response: { status: 302 } }]);
-  // Hop 2: the browser requests the Location, which is production.
+  assert.deepEqual(hop1.calls.fulfill, [{ response: redirect }]);
+  // The browser's next request is a new route, decided by host: untouched.
   const hop2 = fakeRoute("https://hr.barrels.gd/", {});
   await handler(hop2);
   assert.equal(hop2.calls.fetch.length, 0);
   assert.deepEqual(hop2.calls.continue, [[]]);
+});
+
+test("a navigation redirected to another staging host gets a page that keeps Set-Cookie and moves on", async () => {
+  const redirect = fakeResponse(302, { location: HOP_B }, ["a=1", "b=2"]);
+  const route = fakeRoute(`https://auth.${DOMAIN}/`, {}, redirect, {
+    navigation: true,
+  });
+  await handler(route);
+  assert.equal(route.calls.fetch.length, 1);
+  const [page] = route.calls.fulfill;
+  assert.equal(page.status, 200);
+  assert.equal(page.headers["set-cookie"], "a=1\nb=2");
+  assert.ok(page.body.includes(`location.replace(${JSON.stringify(HOP_B)})`));
+  assert.equal(page.response, undefined);
+});
+
+test("the redirect page cannot be broken out of by a hostile Location", async () => {
+  const hostile = `https://b.${DOMAIN}/</script><script>alert(1)</script>`;
+  const route = fakeRoute(
+    `https://auth.${DOMAIN}/`,
+    {},
+    fakeResponse(302, { location: hostile }),
+    { navigation: true }
+  );
+  await handler(route);
+  const { body } = route.calls.fulfill[0];
+  assert.equal(body.split("</script>").length, 2);
+});
+
+test("a non-navigation redirect between staging hosts is followed in Node, the token on every hop", async () => {
+  const answers = [
+    fakeResponse(303, { location: HOP_B }),
+    fakeResponse(307, { location: `https://c.${DOMAIN}/x` }),
+    OK,
+  ];
+  const route = fakeRoute(
+    `https://auth.${DOMAIN}/start`,
+    { "content-type": "text/plain", accept: "*/*" },
+    () => Promise.resolve(answers.shift()),
+    { method: "POST" }
+  );
+  await handler(route);
+  const urls = route.calls.fetch.map((o) => o.url);
+  assert.deepEqual(urls, [
+    `https://auth.${DOMAIN}/start`,
+    HOP_B,
+    `https://c.${DOMAIN}/x`,
+  ]);
+  assert.deepEqual(
+    route.calls.fetch.map((o) => o.method),
+    ["POST", "GET", "GET"]
+  );
+  for (const options of route.calls.fetch) {
+    assert.equal(options.maxRedirects, 0);
+    assert.equal(options.headers["CF-Access-Client-Id"], CREDENTIALS.clientId);
+  }
+  // 303 dropped the body and its headers; later hops stay without a body.
+  assert.equal(route.calls.fetch[0].postData, undefined);
+  assert.equal(route.calls.fetch[1].postData, "");
+  assert.equal(route.calls.fetch[2].postData, "");
+  assert.equal(route.calls.fetch[1].headers["content-type"], undefined);
+  assert.deepEqual(route.calls.fulfill, [{ response: OK }]);
+});
+
+test("a 307 keeps the method, a 301 or 302 turns a POST into a GET", async () => {
+  for (const [status, method] of [
+    [307, "POST"],
+    [308, "POST"],
+    [301, "GET"],
+    [302, "GET"],
+  ]) {
+    const answers = [fakeResponse(status, { location: HOP_B }), OK];
+    const route = fakeRoute(
+      `https://auth.${DOMAIN}/`,
+      {},
+      () => Promise.resolve(answers.shift()),
+      { method: "POST" }
+    );
+    await handler(route);
+    assert.equal(route.calls.fetch[1].method, method, String(status));
+  }
+});
+
+test("a non-navigation chain that leaves staging stops there: the 3xx goes to the browser, no token on the foreign hop", async () => {
+  const toProd = fakeResponse(302, { location: "https://barrels.gd/x" });
+  const answers = [fakeResponse(302, { location: HOP_B }), toProd];
+  const route = fakeRoute(`https://auth.${DOMAIN}/`, {}, () =>
+    Promise.resolve(answers.shift())
+  );
+  await handler(route);
+  assert.deepEqual(
+    route.calls.fetch.map((o) => o.url),
+    [`https://auth.${DOMAIN}/`, HOP_B]
+  );
+  assert.deepEqual(route.calls.fulfill, [{ response: toProd }]);
+});
+
+test("a redirect loop aborts after a bounded number of hops", async () => {
+  const route = fakeRoute(`https://auth.${DOMAIN}/`, {}, () =>
+    Promise.resolve(fakeResponse(302, { location: HOP_B }))
+  );
+  await handler(route);
+  assert.ok(route.calls.fetch.length <= 11);
+  assert.deepEqual(route.calls.abort, [["failed"]]);
+  assert.equal(route.calls.fulfill.length, 0);
 });
 
 test("a failed fetch aborts the request and leaks nothing, not even the cause", async () => {

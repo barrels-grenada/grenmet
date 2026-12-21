@@ -126,43 +126,47 @@ shorter form; the old steps 1 to 10 and 17 are now the cycle above.
 
 ## Known gaps found while writing
 
-Each is something the desk or API does today that makes the goal cycle harder
-to run or verify. None is fixed in this PR.
+Items 1, 5 and 6 are fixed and kept here as a record; 2, 3, 4 and 7 still
+describe how things are. Checked against `dev` on 21 December 2026.
 
-1. **An Exercise or Test alert cannot be verified on the public XML or feeds.**
-   `latest_snapshot_for_identifier` (`apps/api/fastapi/src/cap/public_queries.py`
-   line 172) and every public feed filter on `status == Actual`, so the desk's
-   own **CAP XML for this alert** link (`apps/web/cap/src/app/desk/alerts/[id]/page.tsx`,
-   shown whenever `xml_url` is set, `mapping.py` line 131) leads to "Not found"
-   for Exercise, Test and non-Public alerts. The forecaster has no way to read
-   the XML of a safe test alert; seeing the published CAP needs an Actual alert,
-   which sends to real channels. A staff-only snapshot read, or hiding the
-   link when it would 404, would close this.
+1. **Fixed (#4531): the desk reads the XML of any alert.** The public feeds and
+   `latest_snapshot_for_identifier` (`apps/api/fastapi/src/cap/public_queries.py`)
+   still show only Actual, Public alerts, on purpose. The desk link **CAP XML for
+   this alert** (`apps/web/cap/src/app/desk/alerts/[id]/page.tsx`) now goes to
+   `/desk/alerts/<id>/xml` (`apps/web/cap/src/lib/desk/cap/cap-xml-link.ts`),
+   which calls the staff-only `GET /cap/alerts/{id}/xml` (`router.py`, needs
+   `cap.alert.read`). It answers for Exercise, Test and non-Public alerts too.
+   The public XML link for an Exercise alert still gives "Not found", which is
+   correct.
 2. **A new warning defaults to Actual and Public on production.** On staging it
-   now starts as Exercise (`defaultAlertStatus` in `apps/web/cap/src/lib/desk/alert-form.ts`,
+   starts as Exercise (#4536; `defaultAlertStatus` in `apps/web/cap/src/lib/desk/alert-form.ts`,
    driven by the deployment's `NEXT_PUBLIC_SENTRY_ENVIRONMENT`); Actual stays
-   selectable there. Scope is still Public.
+   selectable there. Scope is still Public everywhere.
 3. **Self-approval follows the policy now.** The board no longer says a second
    forecaster signs, and `service.approve_alert` reads `ApprovalPolicy.allow_self_approval`
    for the `cap` key (default on for GMS): an author approving their own warning
    is allowed while it is on and refused with `CAP_SELF_APPROVAL_NOT_ALLOWED` when
    it is off. See steps 7, 7a to 7c.
-4. **No single default role runs the whole cycle with emergency publish**, and
-   the approve key lives only in `cap-approver`, `cap-admin` and `gms-lead`
-   (`auth/permissions.py` lines 404 to 485). Which role a GMS forecaster gets on
-   staging is a person's console roles, set in the admin console (People → the
-   person → Console roles → Grant `cap-author`, `cap-approver`, `cap-publisher`);
-   confirm the tester's account holds the keys in the table above before Monday.
-5. **The original alert's page does not link to its Cancel message.** `SavedAlert`
-   (`apps/web/cap/src/components/desk/desk-panels.tsx`) shows "Replaces" on the
-   Cancel message only; the cancelled original lists nothing forward, so step 11
-   finds the Cancel through the board or the RSS feed. Whether the Cancel
-   message appears under **In effect** on the board (it is stored as a published
-   message, `service.cancel_alert`) is not confirmed here: step 11 is the check.
-6. **Stale text points at a desk that no longer exists.** The sign-in-off page
+4. **No single default role runs the whole cycle with emergency publish.** In
+   `apps/api/fastapi/src/auth/permissions.py` the approve key is in `cap-approver`,
+   `cap-admin` and `gms-lead` only; `cap-duty-supervisor` holds
+   `cap.alert.publish_emergency` but not approve, and `cap-admin` holds approve
+   but not emergency publish. Which role a GMS forecaster gets on staging is a
+   person's console roles, set in the admin console (People → the person →
+   Console roles → Grant `cap-author`, `cap-approver`, `cap-publisher`); confirm
+   the tester's account holds the keys in the table above before running the sheet.
+5. **Fixed (#4531): the cancelled original links to its Cancel message.**
+   `SavedAlert` (`apps/web/cap/src/components/desk/desk-panels.tsx`) shows
+   "Cancelled by" with a link to the Cancel message whenever
+   `cancelled_by_identifier` is set, and "Replaces" on the Cancel message. Still
+   not confirmed here: whether the Cancel message appears under **In effect** on
+   the board (it is stored as a published message, `service.cancel_alert`); step
+   11 is the check.
+6. **Fixed: no text points at the old desk.** The sign-in-off page
    (`apps/web/cap/src/app/desk/signin/page.tsx`) and `DeskUnavailable`
-   (`desk-panels.tsx`) say "Use the CAP desk in GMS Admin", and
-   `apps/web/cap/AGENTS.md` should be checked for the same after #2277.
+   (`desk-panels.tsx`) now speak of the warning desk and the warning service. The
+   remaining "GMS Admin" mentions (`apps/web/cap/AGENTS.md`, the matrix page
+   comment) are accurate: hazard profiles and the matrix are still edited there.
 7. **Staging access is two sign-ins** (Cloudflare Access, then auth.barrels.gd
    single sign-on). Whether staging's public routes (`/feeds/...`) are also
    behind Access for anonymous readers was not checked; step 9 reads them while

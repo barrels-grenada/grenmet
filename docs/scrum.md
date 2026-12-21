@@ -173,6 +173,8 @@ Only Ready stories enter a sprint. `ready-for-agent`, `needs-shaping`,
 | Sunday | Sprint review (Ch 21) | 30 minutes | **Audience: the owner only.** A phone review pack shows each done story on the frozen Sunday staging snapshot (`review-YYYY-MM-DD`, see Release); the owner accepts or rejects each; the backlog is re-ordered; R1 burn-up updated |
 | Sunday, after the review | Retrospective (Ch 22) | 30 minutes | Set the stage, gather data (velocity, CI failures, incidents), insights, **at most 2 actions filed as stories in the next sprint**, close |
 
+Daily scrum metrics: `node scripts/metrics/flow-report.mjs` (last 7 days; `--since YYYY-MM-DD --until YYYY-MM-DD`, `--json`) prints merge times, dev-to-production wait, issue age, estimated flow efficiency and skipped release days; the lead reports it with the tokens per merged PR (`docs/agents/run-records.md`).
+
 At the end of R1 the whole operating model is inspected and adapted (Ch 23).
 
 ## Flow inside the sprint

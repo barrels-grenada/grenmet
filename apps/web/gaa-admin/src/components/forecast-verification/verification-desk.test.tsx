@@ -132,7 +132,15 @@ describe("VerificationDesk", () => {
     status = 403;
     renderDesk();
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "could not be loaded"
+      "cannot view forecast verification"
+    );
+  });
+
+  it("does not blame permissions for other failures", async () => {
+    status = 500;
+    renderDesk();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Try again later"
     );
   });
 

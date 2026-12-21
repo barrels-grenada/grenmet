@@ -173,10 +173,12 @@ function Report({
   );
   if (result.isPending) return <p role="status">Loading…</p>;
   if (result.isError) {
+    const status = (result.error as { status?: number } | null)?.status;
     return (
       <p role="alert">
-        The scores could not be loaded. You may lack the forecast verification
-        permission, or the service is unavailable.
+        {status === 403
+          ? "Your account cannot view forecast verification."
+          : "The scores could not be loaded. Try again later."}
       </p>
     );
   }
@@ -193,7 +195,10 @@ export function VerificationDesk() {
   const mine = useOrganisationsListMine({ query: { retry: false } });
   if (mine.isPending) return <p role="status">Loading…</p>;
   const memberships = (mine.data ?? []).filter((m) => m.status === "active");
-  const organisationId = memberships[0]?.organisation.id ?? null;
+  // Prefer the GMS organisation; otherwise the first active one.
+  const organisationId =
+    (memberships.find((m) => m.organisation.slug === "gms") ?? memberships[0])
+      ?.organisation.id ?? null;
   if (mine.isError || organisationId === null) {
     return (
       <p role="alert">

@@ -508,9 +508,8 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY}
       EMAIL_HASH_PEPPER: ${EMAIL_HASH_PEPPER:-}
       # Optional integrations (2026-10-18); empty values fall back to defaults.
-      MBIA_CONTACT_RECIPIENT: ${MBIA_CONTACT_RECIPIENT:-}
-      BARRELS_CONTACT_RECIPIENT: ${BARRELS_CONTACT_RECIPIENT:-}
-      GMS_DATA_REQUEST_RECIPIENT: ${GMS_DATA_REQUEST_RECIPIENT:-}
+      # Contact-form inboxes (MBIA, Barrels, GMS data requests) stay on the API: only
+      # src/contact_forms/service.py reads them and the worker never imports it (#2373).
       EREGISTER_OBS_RECIPIENTS: ${EREGISTER_OBS_RECIPIENTS:-}
       EREGISTER_SEND_REQUIRE_ACCEPTED: ${EREGISTER_SEND_REQUIRE_ACCEPTED:-}
       WIS2BOX_S3_ENDPOINT_URL: ${WIS2BOX_S3_ENDPOINT_URL:-}

@@ -188,7 +188,26 @@ export function parseArgs(argv, now = new Date()) {
 
 const run = (cmd, args) =>
   execFileSync(cmd, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-const gh = (args) => JSON.parse(run("gh", args));
+const MAX_TRIES = 6;
+const RETRY_PAUSE_MS = 20_000;
+
+/** gh as JSON; waits and retries when GitHub answers with a rate limit. */
+function gh(args) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return JSON.parse(run("gh", args));
+    } catch (error) {
+      const limited = String(error.stderr).toLowerCase().includes("rate limit");
+      if (!limited || attempt >= MAX_TRIES) throw error;
+      Atomics.wait(
+        new Int32Array(new SharedArrayBuffer(4)),
+        0,
+        0,
+        RETRY_PAUSE_MS * attempt
+      );
+    }
+  }
+}
 
 function utcDays(since, until) {
   const days = [];
@@ -397,4 +416,13 @@ function main() {
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (error) {
+    console.error(
+      `flow-report failed: ${error.stderr?.toString().trim() || error.message}`
+    );
+    process.exitCode = 1;
+  }
+}

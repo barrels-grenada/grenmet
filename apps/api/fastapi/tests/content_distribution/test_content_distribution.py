@@ -87,6 +87,7 @@ async def _set_publish_at(db: AsyncSession, slug: str, when: str) -> None:
 # --- Intake route --------------------------------------------------------------
 
 
+@pytest.mark.no_db_reset
 async def test_unset_secret_answers_503(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -97,6 +98,7 @@ async def test_unset_secret_answers_503(
     assert resp.status_code == 503
 
 
+@pytest.mark.no_db_reset
 async def test_short_secret_is_treated_as_unset(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -108,6 +110,7 @@ async def test_short_secret_is_treated_as_unset(
 
 
 @pytest.mark.usefixtures("cms_secret")
+@pytest.mark.no_db_reset
 async def test_wrong_or_missing_secret_answers_401(
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -465,6 +468,7 @@ async def test_cms_body_with_a_dated_slug_and_no_publish_time_is_accepted(
         "stories/with space",
     ],
 )
+@pytest.mark.no_db_reset
 async def test_slugs_with_empty_dotted_or_odd_segments_are_refused(
     async_client: httpx.AsyncClient,
     cms_secret: dict[str, str],
@@ -573,6 +577,7 @@ async def test_addresses_a_parser_and_a_browser_read_differently_are_refused_at_
     assert await _rows(db_async, slug) == []
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_an_explicit_https_port_is_accepted_at_intake(
     async_client: httpx.AsyncClient,
     cms_secret: dict[str, str],

@@ -228,6 +228,7 @@ async def test_expired_confirm_token_says_expired_and_confirms_nothing(
     assert row.status == SubscriptionStatus.PENDING.value
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_forged_confirm_token_still_says_invalid(
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -286,6 +287,7 @@ async def test_unsubscribe_then_resubscribe_restarts_double_opt_in(
     assert len(await _outbox(db_async, address)) == 2
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_unknown_list_and_bad_email_are_rejected(
     async_client: httpx.AsyncClient,
 ) -> None:

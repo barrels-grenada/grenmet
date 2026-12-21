@@ -100,6 +100,15 @@ Payouts left that list (#3424, #3621): `payments.payouts.create` is a global, el
 that needs a fresh step-up even for a holder who is not a superuser, and the platform
 payment reads need `payments.admin.read`. A superuser still holds both.
 
+Role definitions left it too (#3424): creating, renaming and deleting one takes
+`auth.roles.create`, `auth.roles.update` or `auth.roles.delete` with a fresh step-up, and
+reading them takes `auth.role_definitions.read`. Role holders, role assignments and the
+access review list have read keys of their own (`auth.role_holders.read`,
+`auth.role_assignments.read`, `auth.access_reviews.read`). All are global, elevated keys in
+no seeded role, and a superuser holds every one. Changing a role's permission keys and the
+grant and revoke routes of the admin console (`/auth/admin/role-assignments`,
+`/auth/admin/people/{user_id}/roles/{role_id}`) stay superuser-only.
+
 Notes: `user.support.manage` covers resending invitations and issuing sign-in setup
 links within the existing privilege ceiling. It never covers impersonation. No
 impersonation route exists and none may be added. `billing.invoice.read` is used instead

@@ -92,6 +92,39 @@ function withoutTokenHeaders(
   );
 }
 
+const CREDENTIAL_HEADERS = new Set([
+  "authorization",
+  "cookie",
+  "proxy-authorization",
+]);
+
+/** The headers without any that carry the previous host's credentials. */
+function withoutCredentialHeaders(
+  headers: Record<string, string>
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers).filter(
+      ([name]) => !CREDENTIAL_HEADERS.has(name.toLowerCase())
+    )
+  );
+}
+
+/**
+ * The headers for the next hop: no body headers once the body is dropped and,
+ * as fetch does across origins, no credential header of the previous host.
+ */
+function headersForHop(
+  headers: Record<string, string>,
+  from: string,
+  to: string,
+  bodyDropped: boolean
+): Record<string, string> {
+  const kept = bodyDropped ? withoutBodyHeaders(headers) : headers;
+  return new URL(to).host === new URL(from).host
+    ? kept
+    : withoutCredentialHeaders(kept);
+}
+
 const MAX_HOPS = 10;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 // Headers that describe a body or the old host; dropped when a hop changes them.
@@ -220,8 +253,8 @@ export function accessRouteHandler(
       if (after !== method) {
         method = after;
         bodyDropped = true;
-        headers = withoutBodyHeaders(headers);
       }
+      headers = headersForHop(headers, url, next, after !== request.method());
       url = next;
     }
     throw new Error("too many redirects");

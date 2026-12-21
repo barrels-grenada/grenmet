@@ -8,8 +8,9 @@ from typing import cast
 import pytest
 
 from tests.isolation import (
+    HARMLESS_DRIVER_STATEMENTS,
     SQL_EXEMPT_FILES,
-    is_catalog_sql,
+    is_ignored_sql,
     load_allowlist,
     offends,
     sql_without_reset,
@@ -64,68 +65,44 @@ def test_the_sql_exemptions_are_closed() -> None:
 @pytest.mark.parametrize(
     "statement",
     [
+        "BEGIN",
+        " begin ",
+        "COMMIT",
+        "ROLLBACK",
+        "SAVEPOINT sa_savepoint_1",
+        "RELEASE SAVEPOINT sa_savepoint_1",
+        "ROLLBACK TO SAVEPOINT sa_savepoint_1",
+    ],
+)
+def test_transaction_control_is_ignored(statement: str) -> None:
+    assert is_ignored_sql(statement)
+
+
+@pytest.mark.no_db_reset
+@pytest.mark.parametrize(
+    "statement",
+    [
         "SELECT 1",
-        "REINDEX INDEX CONCURRENTLY bookings.ix_booking_org_reference",
-        "SELECT E'\\t\\n'",
-        "SELECT conname FROM pg_constraint WHERE conname = ANY(%(n)s)",
-        "UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'a.b'::regclass",
-        "SELECT c.relname FROM pg_class c JOIN pg_depend d ON d.objid = c.oid",
-        "SELECT * FROM information_schema.tables",
-        "BEGIN (implicit)",
-        "SET LOCAL statement_timeout = 5000",
-    ],
-)
-def test_catalog_and_constant_sql_is_not_app_data(statement: str) -> None:
-    assert is_catalog_sql(statement)
-
-
-@pytest.mark.no_db_reset
-@pytest.mark.parametrize(
-    "statement",
-    [
-        "SELECT pg_advisory_lock($1)",
+        "SELECT conname FROM pg_constraint",
         "SELECT 'bookings.ix_booking_org_reference'::regclass::oid",
-        "SELECT pg_try_advisory_xact_lock(42), now(), version()",
-        "SELECT current_setting('server_version_num')::int",
-        "SELECT c.relname FROM pg_catalog.pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace",
-    ],
-)
-def test_more_catalog_and_harmless_sql_is_exempt(statement: str) -> None:
-    assert is_catalog_sql(statement)
-
-
-@pytest.mark.no_db_reset
-@pytest.mark.parametrize(
-    "statement",
-    [
-        'SELECT u.id FROM "user" u WHERE EXISTS (SELECT 1 FROM pg_class c WHERE c.relname = u.email)',
-        'SELECT c.relname FROM pg_class c JOIN "user" u ON u.email = c.relname',
-        'SELECT 1 FROM pg_class, "user"',
         "SELECT nextval('x')",
-        "SELECT nextval('x'), 1",
-        'SELECT 1 FROM information_schema.tables t, "user" u',
-        "SELECT my_function($1)",
-        "SELECT pg_advisory_lock(nextval('x'))",
-        "SELECT count(*) FROM bookings.booking",
-        "TRUNCATE TABLE bookings.booking",
+        "SELECT version()",
+        "REINDEX INDEX CONCURRENTLY bookings.ix_booking_org_reference",
+        "SET LOCAL statement_timeout = 5000",
+        "COMMIT; DELETE FROM bookings.booking",
+        "BEGIN; SELECT 1",
+        "COMMIT;",
+        "ROLLBACK TO",
+        'SELECT "user".id FROM "user" WHERE "user".id = $1',
     ],
 )
-def test_mixed_or_unknown_sql_is_not_exempt(statement: str) -> None:
-    assert not is_catalog_sql(statement)
+def test_every_other_statement_counts(statement: str) -> None:
+    assert not is_ignored_sql(statement)
 
 
 @pytest.mark.no_db_reset
-@pytest.mark.parametrize(
-    "statement",
-    [
-        'SELECT "user".id FROM "user" WHERE "user".id = $1',
-        "SELECT count(*) FROM platform.outbox WHERE status = $1",
-        "INSERT INTO cap.hazard_profile (id) VALUES ($1)",
-        "UPDATE zz_rehearsal_b SET n = n + 1",
-    ],
-)
-def test_row_sql_is_app_data(statement: str) -> None:
-    assert not is_catalog_sql(statement)
+def test_the_driver_statement_set_names_a_reason_for_each_entry() -> None:
+    assert all(HARMLESS_DRIVER_STATEMENTS.values())
 
 
 @pytest.mark.no_db_reset

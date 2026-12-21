@@ -47,7 +47,7 @@ configure_database(os.environ)
 from src.feature_flags import service as feature_flag_service
 from tests.endpoint_ledger import register_if_requested as register_endpoint_ledger
 from tests.isolation import (
-    is_catalog_sql,
+    is_ignored_sql,
     load_allowlist,
     offends,
     sql_without_reset,
@@ -796,7 +796,7 @@ def _record_app_sql(*args: object) -> None:
     if (
         _APP_SQL_IN_CALL is not None
         and not _APP_SQL_IN_CALL
-        and not is_catalog_sql(statement)
+        and not is_ignored_sql(statement)
     ):
         _APP_SQL_IN_CALL.append(" ".join(statement.split()))
 

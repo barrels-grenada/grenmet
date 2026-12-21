@@ -8,6 +8,7 @@ rebuilds ``ix_booking_org_reference`` when an interrupted build left it invalid.
 from types import ModuleType
 
 import httpx
+import pytest
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
@@ -171,10 +172,21 @@ def _scalar(query: str) -> object:
         return value
 
 
+@pytest.fixture
+async def reset_database(db_async: AsyncSession) -> None:
+    """Reset and seed the database (#2602), then release its connection.
+
+    ``REINDEX ... CONCURRENTLY`` waits for every open transaction, including the
+    one ``db_async`` leaves open, so the session is closed first.
+    """
+    await db_async.close()
+
+
 def test_repair_migration_sits_on_the_current_head() -> None:
     assert _migration_module(REPAIR).down_revision == "eventsorglinks20261130"
 
 
+@pytest.mark.usefixtures("reset_database")
 def test_repair_leaves_a_valid_index_alone() -> None:
     oid_before = _scalar(INDEX_OID)
     _run_upgrade(_migration_module(REPAIR))
@@ -182,6 +194,7 @@ def test_repair_leaves_a_valid_index_alone() -> None:
     assert _scalar(INDEX_VALID) is True
 
 
+@pytest.mark.usefixtures("reset_database")
 def test_repair_rebuilds_an_index_an_interrupted_build_left_invalid() -> None:
     with engine.connect() as raw:
         raw.execute(

@@ -21,8 +21,11 @@ app database without ``db_async`` in its fixture closure, including a
 ``no_db_reset`` test, because that marker promises no shared reads. It ignores:
 
 * SQL run by fixtures (seed and reset fixtures run before the test call);
-* catalog and constant SQL (``is_catalog_sql``): ``pg_*`` objects,
-  ``information_schema``, ``regclass`` casts, ``REINDEX`` and ``SELECT <constant>``;
+* transaction control (``BEGIN``, ``COMMIT``, ``ROLLBACK``, ``SAVEPOINT``,
+  ``RELEASE SAVEPOINT``, ``ROLLBACK TO SAVEPOINT``) and the statements named in
+  ``HARMLESS_DRIVER_STATEMENTS`` (exact text, one reason each; ``is_ignored_sql``).
+  Every other statement counts, including ``SELECT 1``, catalog queries, ``REINDEX``
+  and ``nextval``: a test that needs the database takes ``db_async``;
 * the files in ``SQL_EXEMPT_FILES``, each with a reason. That set is closed
   (``test_the_sql_exemptions_are_closed`` fails if one is added).
 """
@@ -65,62 +68,30 @@ SQL_EXEMPT_FILES: dict[str, str] = {
     ),
 }
 
-_SESSION_CONTROL = frozenset(
-    {"begin", "commit", "rollback", "set", "reset", "show", "savepoint", "release"}
-)
-# Every relation a statement reads or writes: the name after FROM, JOIN, UPDATE or INTO.
-_RELATION = re.compile(
-    r"\b(?:from|join|update|into)\s+(?:only\s+)?([^\s,()]+)", re.IGNORECASE
-)
-# A FROM list with a comma ("FROM a, b") hides later relations from the pattern above.
-_RELATION_LIST = re.compile(
-    r"\b(?:from|join)\s+[^\s,()]+(?:\s+(?:as\s+)?\w+)?\s*,", re.IGNORECASE
-)
-_CATALOG_PREFIXES = ("pg_", "pg_catalog.", "information_schema.")
-
-_LITERAL = (
-    r"(?:\d+(?:\.\d+)?|[eE]?'(?:[^']|'')*'|true|false|null"
-    r"|\$\d+|%\(\w+\)s|%s|:\w+|\?)"
-)
-_CAST = r"(?:\s*::\s*\w+(?:\[\])?(?:\s+with(?:out)?\s+time\s+zone)?)*"
-_ARGUMENTS = rf"(?:\s*{_LITERAL}{_CAST}(?:\s*,\s*{_LITERAL}{_CAST})*)?\s*"
-# Functions that read no application rows. Anything else (nextval, a function that
-# reads a table) counts as app-database SQL.
-_HARMLESS_FUNCTION = (
-    r"(?:version|current_setting|current_database|now|pg_backend_pid"
-    r"|pg_(?:try_)?advisory_\w+)"
-)
-_SELECT_ITEM = (
-    rf"(?:{_LITERAL}{_CAST}|{_HARMLESS_FUNCTION}\({_ARGUMENTS}\){_CAST})"
-    r"(?:\s+(?:as\s+)?\w+)?"
-)
-_CONSTANT_SELECT = re.compile(
-    rf"\s*select\s+{_SELECT_ITEM}(?:\s*,\s*{_SELECT_ITEM})*\s*;?\s*", re.IGNORECASE
+_TRANSACTION_CONTROL = re.compile(
+    r"(?:BEGIN|COMMIT|ROLLBACK|SAVEPOINT \w+|RELEASE SAVEPOINT \w+"
+    r"|ROLLBACK TO SAVEPOINT \w+)"
 )
 
+# Per-connection setup the drivers send themselves, matched whole. Each entry reads
+# no table. Empty until a driver is seen sending one during a test call.
+HARMLESS_DRIVER_STATEMENTS: dict[str, str] = {}
 
-def _is_catalog_relation(name: str) -> bool:
-    return name.replace('"', "").lower().startswith(_CATALOG_PREFIXES)
 
+def is_ignored_sql(statement: str) -> bool:
+    """True only for transaction control or a named driver statement; else it counts.
 
-def is_catalog_sql(statement: str) -> bool:
-    """True for SQL that reads no application rows (when in doubt, False).
-
-    Session control; ``REINDEX``; a statement whose every relation (after FROM,
-    JOIN, UPDATE or INTO, at any depth) is ``pg_*``, ``pg_catalog.*`` or
-    ``information_schema.*``; or a ``SELECT`` of only literals, bound parameters and
-    a few harmless functions (``version()``, ``now()``, advisory locks, ...).
+    The whole statement is matched (stripped, upper-cased for transaction control),
+    so ``COMMIT; DELETE ...`` counts. There is no pattern for "catalog" or "constant"
+    SQL: ``SELECT 1``, ``pg_class`` queries and ``nextval`` all count.
     """
-    words = statement.split(None, 1)
-    head = words[0].lower() if words else ""
-    if head in _SESSION_CONTROL or head == "reindex":
-        return True
-    if _RELATION_LIST.search(statement):
+    text = statement.strip()
+    if ";" in text:
         return False
-    relations = _RELATION.findall(statement)
-    if relations:
-        return all(_is_catalog_relation(name) for name in relations)
-    return bool(_CONSTANT_SELECT.fullmatch(statement))
+    return (
+        _TRANSACTION_CONTROL.fullmatch(text.upper()) is not None
+        or text in HARMLESS_DRIVER_STATEMENTS
+    )
 
 
 def sql_without_reset(

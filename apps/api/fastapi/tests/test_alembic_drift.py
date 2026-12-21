@@ -24,7 +24,7 @@ from src.orm import Base
 API_ROOT = Path(__file__).parents[1]
 
 
-@pytest.mark.usefixtures("test_database")
+@pytest.mark.usefixtures("db_async")
 def test_migrations_match_the_models() -> None:
     import_all_models()
     with engine.connect() as connection:

@@ -13,7 +13,7 @@ highlights:
   - "One access gate protects every staging address; the shared staging password is gone."
 ---
 
-Version 1.28.1 carries the work merged after v1.28.0: about 151 commits in 55
+Version 1.28.1 carries the work merged after v1.28.0: about 277 commits in 95
 merges. It includes two database migrations; both are additive and neither
 removes data. The focus was the warning desk acceptance cycle on staging.
 
@@ -25,6 +25,10 @@ removes data. The focus was the warning desk acceptance cycle on staging.
 <Entry app="gms">Added a "Mark reviewed" action for a person other than the author, which records who reviewed a self-approved warning and when. #4536</Entry>
 <Entry app="api">Added a daily encrypted off-server backup for the weather site media; it starts once it is switched on per server. #4525</Entry>
 <Entry app="api">Added a read-only flow-efficiency report for the daily scrum. #4543</Entry>
+<Entry app="gms">Added a "Who was told" log to the warning desk for published, expired and cancelled warnings. #4593</Entry>
+<Entry app="gms">Added review notes to expired and cancelled warnings on the desk. #4594</Entry>
+<Entry app="api" status="coming-soon">Added HR notification links to the matching pages of the HR app; they stay off until switched on at go-live. #4503 #4598</Entry>
+<Entry app="api">Added a PostgreSQL 18 image for point-in-time recovery and a local recovery drill; nothing is published or switched on. #4587</Entry>
 </New>
 
 <Improved>
@@ -42,6 +46,16 @@ removes data. The focus was the warning desk acceptance cycle on staging.
 <Entry app="api">Made the API tests independent of run order and shrank the lists of tests that skipped the database reset. #4545 #4549 #4550 #4551 #4552 #4555 #4556 #4557</Entry>
 <Entry app="api">Made the shared heavy-job wrapper refuse endless waits and added a daily disk cleanup with a low-space alert. #4535 #4538</Entry>
 <Entry app="api">Overrode the semver package to clear two Dependabot alerts. #4530</Entry>
+<Entry app="admin">Gave reading access reviews, role definitions, holders, assignments and the permission catalogue their own permissions, held by no default role, and audited the reads of reviews and assignments; console administrators can now use the organisation picker. #4584</Entry>
+<Entry app="api">Gave the test email its own permission, held by no default role, and limited it to five a minute for each account. #4599</Entry>
+<Entry app="api">Documented the refused-account response on three portal access reads. #4586</Entry>
+<Entry app="api">Added a test that stops a new permission key from covering more than one kind of action. #4500</Entry>
+<Entry app="gms">Brought the warning desk acceptance sheet into line with the code. #4575 #4585</Entry>
+<Entry app="api">Added automated journeys that run a whole Exercise warning cycle, locally as a least-privilege forecaster and signed in on staging. #4572 #4574 #4576 #4577</Entry>
+<Entry app="api">Recorded who may commit in ADR-0090 (Proposed) and added tests against new commits inside services and undeclared database use. #4592 #4558</Entry>
+<Entry app="api">Recorded the HR and Operations go-live steps. #4580</Entry>
+<Entry app="api">Added a second daily release window at 13:30 Grenada. #4541</Entry>
+<Entry app="api">Refused strong-copyleft licences in dependency review and updated the Ruff pre-commit hook. #4571 #4559</Entry>
 </Improved>
 
 <Fixed>
@@ -49,4 +63,12 @@ removes data. The focus was the warning desk acceptance cycle on staging.
 <Entry app="gms">Made the warning board say that the author may approve when the policy allows it, and showed on a cancelled alert which alert cancelled it. #4531</Entry>
 <Entry app="gms">Removed outdated "use the CAP desk in GMS Admin" wording from the desk pages. #4531</Entry>
 <Entry app="api">Made the staging signed-in checks skip with a visible reason and keep results out of uploaded artifacts. #4537 #4546</Entry>
+<Entry app="gms">Stored an accepted observation's values all together or not at all. #4589</Entry>
+<Entry app="gms">Held a WIS2 file whose observation a correction had replaced instead of sending it. #4590</Entry>
+<Entry app="api">Refused the role names "superuser" and "none", which the audit log uses as labels. #4597</Entry>
+<Entry app="api">Passed the visitor's address on the HR sign-in hand-off, so the rate limit counts each visitor separately once the Worker secret is set. #4583</Entry>
+<Entry app="api">Gave the background worker the HR app address so HR links are kept in notification emails. #4598</Entry>
+<Entry app="api">Made the monthly restore drill use the newer of the core backup and the nightly dumps. #4596</Entry>
+<Entry app="api">Corrected the owner step for the production backup alert. #4581</Entry>
+<Entry app="api">Fixed the staging journeys so the access token follows redirects and the health report ignores its own blocked analytics. #4573 #4579 #4588 #4591</Entry>
 </Fixed>

@@ -1,6 +1,7 @@
 import http.client
 import json
 import socket
+import subprocess
 import tempfile
 import threading
 import time
@@ -262,6 +263,32 @@ class RunTests(unittest.TestCase):
             self.assertEqual(self.run_once(), 0)
 
 
+class UndeliverableAlertTests(unittest.TestCase):
+    def test_run_saves_state_and_exits_2_when_gh_is_missing(self):
+        for error in (FileNotFoundError("gh"), subprocess.TimeoutExpired("gh", 60)):
+            with tempfile.TemporaryDirectory() as tmp:
+                state = Path(tmp) / "state.json"
+
+                def run(args, error=error, **kwargs):
+                    raise error
+
+                def alert(text):
+                    return wh.send_alert(text, run=run)
+
+                def fetch(url, headers):
+                    raise ConnectionRefusedError()
+
+                def docker(name):
+                    return (0, "healthy")
+
+                wh.run_all({}, state, "h", fetch, docker, alert)
+                code = wh.run_all({}, state, "h", fetch, docker, alert)
+                self.assertEqual(code, 2)
+                data = json.loads(state.read_text())
+                self.assertEqual(data["surface-local"]["failures"], 2)
+                self.assertFalse(data["surface-local"]["alerted"])
+
+
 class TargetTests(unittest.TestCase):
     def test_public_names_off_by_default(self):
         self.assertEqual(len(wh.build_targets({})), 3)
@@ -306,6 +333,17 @@ class AlertTests(unittest.TestCase):
         self.assertTrue(wh.send_alert("hello", run=run))
         self.assertEqual(calls[1][0][:4], ["gh", "issue", "comment", "123"])
         self.assertEqual(calls[1][1]["input"], "hello")
+
+    def test_missing_gh_or_timeout_is_a_failed_send(self):
+        for error in (
+            FileNotFoundError("gh"),
+            subprocess.TimeoutExpired("gh", 60),
+        ):
+
+            def run(args, error=error, **kwargs):
+                raise error
+
+            self.assertFalse(wh.send_alert("hello", run=run))
 
     def test_no_open_issue_means_no_alert(self):
         run, calls = self.fake("")

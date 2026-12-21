@@ -221,7 +221,7 @@ def step(entry, reason):
     return entry, None
 
 
-def send_alert(text, run=subprocess.run):
+def post_alert(text, run):
     """Comment on the open factory-landed issue. True when it was posted."""
     listed = run(
         [
@@ -259,6 +259,15 @@ def send_alert(text, run=subprocess.run):
         check=False,
     )
     return done.returncode == 0
+
+
+def send_alert(text, run=subprocess.run):
+    """Post the alert; a missing gh or a timeout is a failed send, not a crash."""
+    try:
+        return post_alert(text, run)
+    except (OSError, subprocess.SubprocessError) as error:  # fmt: skip
+        print(f"alert not sent: {type(error).__name__}")
+        return False
 
 
 def alert_text(changes, host):

@@ -135,14 +135,14 @@ Restore drill, into new throwaway projects and volumes, never over the running s
 
 Why a new script and not an existing mechanism: the API uptime worker (`apps/api/fastapi/src/monitoring/uptime.py`) records the QMS availability of the GMS website and CAP feed from the API host, so it cannot reach marcus100's loopback ports or Docker, and it stores history rather than alerting. `scripts/monitoring/probe.py` probes the service catalogue from the droplets and reports to Better Stack through `deploy.yml`; it also cannot see loopback or Docker, and wiring it in means editing `.github`. The new script reuses the monitoring folder (its tests already run in CI), the Access token names and the factory alert channel.
 
-Install (owner, on marcus100; nothing here is run by the repository). The script must be in the trusted deployed checkout at `/opt/grenmet`, the same one the backup and collector units run from (`infra/weather/README.md`); do not point that checkout at a developer branch for this.
+Install (owner, on marcus100; nothing here is run by the repository). The script must be in the trusted deployed checkout at `/opt/grenmet`, the same one the backup and collector units run from (`infra/weather/README.md`); do not point that checkout at a developer branch for this. `/etc/grenmet` already exists from the weather stack setup (`infra/weather/README.md`); these steps neither create it nor change its mode, and the env-file command leaves an existing file untouched.
 
 ```bash
-sudo install -m 0600 -o root -g root /dev/null /etc/grenmet/weather-health.env
+sudo test -e /etc/grenmet/weather-health.env || sudo install -m 0600 -o root -g root /dev/null /etc/grenmet/weather-health.env
 sudoedit /etc/grenmet/weather-health.env   # GH_TOKEN=<fine-grained, Issues: write on barrels-grenada/grenmet>
                                            # optional: WEATHER_HEALTH_PUBLIC=staging
                                            #           PROBE_ACCESS_CLIENT_ID=... PROBE_ACCESS_CLIENT_SECRET=...
-sudo install -m 0644 infra/weather/systemd/grenmet-weather-health.service infra/weather/systemd/grenmet-weather-health.timer /etc/systemd/system/
+sudo install -m 0644 /opt/grenmet/infra/weather/systemd/grenmet-weather-health.service /opt/grenmet/infra/weather/systemd/grenmet-weather-health.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start grenmet-weather-health.service   # one manual run first
 journalctl -u grenmet-weather-health.service -n 20 --no-pager

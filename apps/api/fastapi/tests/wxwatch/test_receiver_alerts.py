@@ -1,5 +1,6 @@
 """A stalled GeoNetCast receiver notifies the configured roles (#4105)."""
 
+import pytest
 from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -72,11 +73,13 @@ async def test_requires_the_worker_token(
     assert await _inbox(db_async, user) == []
 
 
+@pytest.mark.no_db_reset
 async def test_not_configured_fails_closed(async_client, monkeypatch) -> None:
     monkeypatch.setattr(wxwatch_settings, "INGEST_TOKEN", None)
     assert (await async_client.post(URL, json=BODY, headers=HEADERS)).status_code == 503
 
 
+@pytest.mark.no_db_reset
 async def test_rejects_unknown_source_and_empty_detail(
     async_client, monkeypatch
 ) -> None:
@@ -121,6 +124,7 @@ async def test_receiver_token_is_scoped_to_receiver_alerts(
     assert runs.status_code == 401
 
 
+@pytest.mark.no_db_reset
 async def test_receiver_token_too_short_fails_closed(async_client, monkeypatch) -> None:
     monkeypatch.setattr(wxwatch_settings, "INGEST_TOKEN", SecretStr(INGEST))
     monkeypatch.setattr(wxwatch_settings, "RECEIVER_TOKEN", SecretStr("short"))
@@ -128,6 +132,7 @@ async def test_receiver_token_too_short_fails_closed(async_client, monkeypatch) 
     assert response.status_code == 503
 
 
+@pytest.mark.no_db_reset
 async def test_falls_back_to_ingest_token_until_receiver_token_is_set(
     async_client, monkeypatch
 ) -> None:
@@ -138,6 +143,7 @@ async def test_falls_back_to_ingest_token_until_receiver_token_is_set(
     assert (await async_client.post(URL, json=BODY, headers=HEADERS)).status_code == 401
 
 
+@pytest.mark.no_db_reset
 async def test_fallback_logs_one_warning_without_the_token(
     async_client, monkeypatch, caplog
 ) -> None:

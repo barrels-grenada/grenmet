@@ -153,8 +153,8 @@ def completed_at(marker):
 def read_manifest(marker, environment, now, max_age_hours=DEFAULT_MAX_AGE_HOURS):
     """Validate the latest-success marker and return [(database, object key)].
 
-    Everything else is checked before the age, so ``NoCompleteSet`` always means a
-    valid marker that is only too old."""
+    Its contents are checked before its age, so a damaged marker is never reported as
+    merely too old (``NoCompleteSet``)."""
     entries = manifest_entries(marker, environment)
     age = now - completed_at(marker)
     if age.total_seconds() < 0:
@@ -232,22 +232,25 @@ def discover_daily(
 def newest_core(marker, now, required, max_age_hours):
     """(taken, entries) of production's latest core backup.
 
-    backup-core.py publishes this marker only once every database is saved, so a fresh
-    one with a gap is refused as a bug or tampering, not skipped."""
+    backup-core.py publishes this marker only once every database is saved, so one with
+    a gap is refused as a bug or tampering, not skipped. An old one may lack a database
+    that was made required after it was written: it is not used, so it only gives way."""
+    if marker.get("absent_before_provisioning"):
+        raise ValueError("Backup marker says a database was absent")
     entries = read_manifest(marker, "production", now, max_age_hours)
-    missing = sorted(set(required) - {name for name, _ in entries})
-    if missing or marker.get("absent_before_provisioning"):
+    if set(required) - {name for name, _ in entries}:
         raise ValueError("Backup marker does not cover every required database")
     return completed_at(marker), entries
 
 
 def newest_daily(keys, now, required, max_age_hours):
     """(taken, entries) of the newest nightly dumps; taken is the earliest required one."""
-    entries = discover_daily(keys, now, required, max_age_hours)
-    times = {name: parse_daily_key(key)[1] for name, key in entries}
-    if max(times.values()) > now:
+    # Before looking for gaps, so that a gap cannot hide it.
+    if any(parsed[1] > now for parsed in map(parse_daily_key, keys) if parsed):
         raise ValueError("A nightly dump is dated in the future")
-    return min(times[name] for name in required), entries
+    entries = discover_daily(keys, now, required, max_age_hours)
+    taken = min(parse_daily_key(key)[1] for name, key in entries if name in required)
+    return taken, entries
 
 
 def latest_set(*finders):
@@ -555,22 +558,9 @@ class Source:
     def exists(self, key):
         if self.source_dir:
             return (self.source_dir / key).is_file()
-        result = subprocess.run(
-            [
-                "aws",
-                "s3api",
-                "head-object",
-                "--bucket",
-                os.environ["DO_SPACES_BUCKET"],
-                "--key",
-                key,
-                "--endpoint-url",
-                os.environ["DO_SPACES_ENDPOINT"],
-            ],
-            capture_output=True,
-            check=False,
-        )
-        return result.returncode == 0
+        # List instead of head-object: an access or network error must stop the drill,
+        # not look like a missing marker.
+        return key in self.list_keys(key)
 
     def list_daily(self, now, days=3):
         """Object keys under production/YYYY/MM/DD/ for today and the days before."""

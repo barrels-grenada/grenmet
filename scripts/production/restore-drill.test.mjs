@@ -489,6 +489,29 @@ const NEWEST = {
     hours: 1,
     says: ["from the core backup"],
   },
+  "nightly dumps are as old as their earliest required one": {
+    populate: (root) => {
+      writeCore(root, 3 * HOUR);
+      writeDay(root, 4 * HOUR, ["app_prod"]);
+      writeDay(root, 2 * HOUR, ["eregister", "wxwatch"]);
+    },
+    source: "core",
+    hours: 3,
+    says: ["from the core backup"],
+  },
+  "an old core marker from before a database was required gives way": {
+    populate: (root) => {
+      const change = (marker) => ({
+        ...marker,
+        databases: marker.databases.slice(1),
+      });
+      writeCore(root, 19, { change });
+      writeDay(root, 3 * HOUR);
+    },
+    source: "daily",
+    hours: 3,
+    says: ["from the nightly dumps"],
+  },
   "a fresh core set is used when the nightly dumps are too old": {
     populate: (root) => {
       writeCore(root, 1 * HOUR);
@@ -603,6 +626,10 @@ const BAD_MARKERS = {
     ...marker,
     databases: DATABASES,
   }),
+  "says a database was absent": (marker) => ({
+    ...marker,
+    absent_before_provisioning: ["gms_cms"],
+  }),
   "is a list": () => "[]",
   "is not JSON": () => "{",
 };
@@ -637,10 +664,6 @@ const NOT_PUBLISHED = {
     ...marker,
     databases: marker.databases.slice(1),
   }),
-  "says a database was absent": (marker) => ({
-    ...marker,
-    absent_before_provisioning: ["gms_cms"],
-  }),
 };
 
 for (const [label, change] of Object.entries(NOT_PUBLISHED)) {
@@ -672,6 +695,48 @@ test("newest on production fails on a nightly dump dated in the future", () => {
   if (run.code === 0 || !run.stdout.includes("dated in the future")) {
     fail(run.stdout + run.stderr);
   }
+});
+
+test("newest on production fails on a future-dated dump even when another is missing", () => {
+  const run = drillRun({
+    populate: (root) => {
+      writeCore(root, 1 * HOUR);
+      const day = new Date().toISOString().slice(0, 10).replaceAll("-", "/");
+      const folder = join(root, "production", day);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, "app_prod_20990101_000000.dump"), "x");
+    },
+  });
+  if (run.code === 0 || !run.stdout.includes("dated in the future")) {
+    fail(run.stdout + run.stderr);
+  }
+});
+
+test("a bucket error while looking for the core marker is never read as no marker", () => {
+  python(`
+import os, subprocess
+os.environ |= {"DO_SPACES_BUCKET": "b", "DO_SPACES_ENDPOINT": "https://example.invalid", "AWS_ACCESS_KEY_ID": "x"}
+source = drill.Source("production")
+key = "production/core/latest-success.json"
+def answer(code, stdout):
+    def fake(args, check=False, **kwargs):
+        if code and check:
+            raise subprocess.CalledProcessError(code, args)
+        return subprocess.CompletedProcess(args, code, stdout, "")
+    drill.subprocess.run = fake
+answer(0, '["production/core/latest-success.json"]')
+assert source.exists(key)
+for listing in ("null", "", '["production/core/latest-success.json.bak"]'):
+    answer(0, listing)
+    assert not source.exists(key), listing
+answer(254, "")
+try:
+    source.exists(key)
+except subprocess.CalledProcessError:
+    pass
+else:
+    raise AssertionError("an access error looked like a missing marker")
+`);
 });
 
 test("newest on staging still reads only its core marker", () => {

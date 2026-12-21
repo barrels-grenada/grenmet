@@ -145,13 +145,16 @@ How `newest` treats the core marker, `production/core/latest-success.json`
 ([#3403](https://github.com/barrels-grenada/grenmet/issues/3403)):
 
 - **Valid but over 24 hours old:** not used. The drill takes the nightly dumps and the
-  summary says why the core set was not used. It fails if they are too old as well.
-- **Damaged, for another environment, dated in the future, or fresh with a required
-  database missing:** the drill fails, even when the nightly dumps are fine and even when
-  the damaged marker is old. `backup-core.py` never publishes such a marker, so it means
-  a bug or tampering. A nightly dump dated in the future fails the drill for the same
-  reason.
+  summary says why the core set was not used. It fails if they are too old as well. An old
+  marker may lack a database that became required after it was written.
+- **Damaged, for another environment, dated in the future, or listing a database as
+  absent:** the drill fails, even when the marker is old and the nightly dumps are fine.
+  So does a fresh marker without every required database. `backup-core.py` never publishes
+  such a marker, so it means a bug or tampering. A nightly dump dated in the future fails
+  the drill for the same reason.
 - **No marker:** the nightly dumps are used. On staging, no marker or an old one fails.
+- **The bucket cannot be read:** the drill fails. An access error never counts as "no
+  marker".
 
 What counts as a complete set for `oldest`:
 

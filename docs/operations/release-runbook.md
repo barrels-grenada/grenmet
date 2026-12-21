@@ -26,10 +26,17 @@ check means no request.
 
 ## Daily release approval and the Sunday snapshot
 
-Owner decision, 15 December 2026 (Essential Scrum Ch 18 release planning, Ch 21
-review). Production has one approval a day:
+Owner decisions, 15 December 2026 (Essential Scrum Ch 18 release planning, Ch 21
+review) and 21 December 2026 (second window). Production has one approval per
+window, two windows a day (about 07:30 and 13:30 Grenada):
 
-1. **Morning summary, about 07:30 Grenada time, every day.** The release
+1. **Summaries, about 07:30 (morning) and about 13:30 (afternoon) Grenada time,
+   every day.** The afternoon run is skipped, and says why in its run log, when
+   nothing new reached staging since the morning summary (unless that summary was
+   NOT READY and readiness passes now), when a merged PR into `main` already
+   carries the staging sha, or when staging is not ahead of production
+   (decided by `scripts/ops/release-candidate-window.mjs`; manual runs choose the
+   window with the `window` input). The release
    candidate is the staging head at that moment. The summary gives the version
    (next patch, runbook section 4), the number of changes since the last tag,
    the staging journeys result (the `Staging Smoke` run for that exact commit)
@@ -45,6 +52,10 @@ review). Production has one approval a day:
    - it is a reply to a summary comment whose author is `github-actions[bot]`;
    - it names or quotes that summary's version and staging sha.
 
+   A yes counts only for the summary it replies to: a morning yes never
+   authorises the afternoon sha, and an afternoon yes never authorises the
+   morning one. Production still takes what is on staging, never newer.
+
    Agents must read the reply's `author.login` and the summary's author (for
    example `gh api repos/barrels-grenada/grenmet/issues/comments/<id> --jq .user.login`)
    before acting. Any other reply is ignored, whatever it says. One valid yes
@@ -57,14 +68,14 @@ review). Production has one approval a day:
    feature switch). Hotfixes and feature-switch turn-ons follow the same rule:
    a yes from `Marcus100` quoting the item, verified by `author.login`. A
    "no" or no reply means nothing ships.
-3. **A skipped day is dropped.** The next morning's summary replaces it; there
+3. **A skipped window is dropped.** The next summary replaces it; there
    is no queue and no carry-over approval. A summary whose readiness FAILS is
    still posted, marked NOT READY with the failing checks, and cannot be
    approved (rule "skip, never force" in `docs/scrum.md`).
 4. A hotfix or an extra release the owner calls follows the same readiness gate
-   and does not wait for the morning.
+   and does not wait for a window.
 
-**Sunday review snapshot (Ch 21).** On Sunday morning (the same 07:30 run) the
+**Sunday review snapshot (Ch 21).** On Sunday morning (the 07:30 morning run only) the
 current staging commit is recorded and frozen as the review tree, named
 `review-YYYY-MM-DD` (the Sunday's date). It is a reference written in the
 review pack and in a comment on the sprint tracking issue, not a pushed git
@@ -304,6 +315,11 @@ job and nothing writes the new tag. To let that release through:
 ## 3. Promote staging → main
 
 - `gh pr create --base main --head staging --title "chore: promote staging to main"`
+- The head is the moving `staging` branch, so an hourly cut can move an open
+  promotion PR past the sha the owner approved. The agent puts the exact merge
+  command in the PR body, and the owner merges with
+  `gh pr merge <n> --merge --match-head-commit <approved sha>`, which refuses if
+  staging has moved. A newer sha gets its own summary and its own yes.
 - The owner merges it. Agents do not merge it or arm auto-merge (`AGENTS.md`,
   Git). Merging to `main` does NOT deploy prod — prod is release-gated.
 

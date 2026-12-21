@@ -438,3 +438,32 @@ test("json and html in build output pass only for a folder a package declares", 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("only ignored entries may pass as generated: untracked, modified or staged ones block", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-code-"));
+  try {
+    mkdirSync(join(dir, "dist"));
+    writeFileSync(join(dir, "dist", "app.js"), "x");
+    assert.deepEqual(blockingFiles("!! node_modules/\n!! dist/", dir), []);
+    for (const line of [
+      "?? node_modules/",
+      "?? node_modules/pkg/index.js",
+      "?? .venv/",
+      "?? .next/",
+      "?? .turbo/x",
+      "?? .pnpm-store/v3/x",
+      "?? ms-playwright/chromium",
+      " M node_modules/pkg/index.js",
+      "M  dist/app.js",
+      "A  build/out.js",
+      "AM coverage/lcov.info",
+      "R  dist/a.js -> dist/b.js",
+      " D dist/app.js",
+      "?? dist/",
+      "?? build/x.js",
+    ])
+      assert.equal(blockingFiles(line, dir).length, 1, line);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

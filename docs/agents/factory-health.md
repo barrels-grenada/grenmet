@@ -66,14 +66,17 @@ With `--apply` a worktree that passed every check is not deleted. It is moved
 `~/.local/share/grenmet-factory/quarantine/<UTC date>/<name>` (`--quarantine-root`
 to change it). Only then are the regenerable folders inside the moved copy
 deleted (`node_modules`, `.venv`, `.next`, `.turbo`, `.pnpm-store`,
-`ms-playwright`, at any depth), and `git worktree prune` makes git forget the
-path. The branch ref is never touched. If the quarantine is on another
+`ms-playwright`, at any depth). Git's own admin folder for that one worktree
+(`.git/worktrees/<name>`) is copied into the entry and then removed, so git
+forgets the path; other worktrees that are only temporarily missing keep their
+folders (there is no repository-wide `git worktree prune`). The branch ref is never touched. If the quarantine is on another
 filesystem the worktree stays where it is and the log says why.
 
 Beside each entry the run writes `<name>.manifest.json` (original path, branch,
-HEAD sha, time, host and the checks that passed) and `<name>.admin/` (a copy of
-the worktree's git admin folder, which `git worktree prune` removes). One line per
-action is appended to `quarantine/quarantine.log`.
+HEAD sha, time, host and the checks that passed). The admin copy lives inside
+the entry as `.quarantine-admin/`, so no entry name can collide with it, and
+names ending in `.manifest.json` or `.restored` are renamed. One line per action
+is appended to `quarantine/quarantine.log`.
 
 **Retention.** The daily run purges entries from day folders older than 14 days
 (`--quarantine-days`, minimum 7; the age counts from the end of the UTC day) and
@@ -88,8 +91,17 @@ node scripts/agents/factory-health.mjs --restore <name>            # newest entr
 node scripts/agents/factory-health.mjs --restore 2026-12-21/<name> # a specific day
 ```
 
-It refuses if the original path exists, copies the git admin folder back, moves
-the entry to its original path and runs `git worktree repair`.
+It refuses, changing nothing and keeping the admin copy, if the original path
+exists or if `.git/worktrees/<name>` exists again (a newer worktree reused the
+name; restore under another name by hand or remove that worktree first). Otherwise
+it copies the git admin folder back, moves the entry to its original path and runs
+`git worktree repair`. The manifest paths are normalised and must sit directly
+inside the repository's `worktrees` folder.
+
+Only ignored (`!!`) entries under generated folders pass the sweep: any untracked,
+modified, staged or renamed entry, even inside `node_modules` or `dist`, keeps the
+worktree. A date-shaped folder in the quarantine that is not a real date (such as
+`2026-13-45`) is never purged.
 
 `pnpm agents:worktree-sweep --apply` (the sweep on its own) applies the same idle
 gate and the same quarantine; `run()` refuses `--apply` when no gate is given.
@@ -110,7 +122,7 @@ worktree, because both keep session state under `~/.claude` and `~/.codex`, so
 do not rely on it; the process check is the real signal); any live process
 (other than this one) whose working directory is inside it, read from
 `/proc/*/cwd` (scanned once per run, and read again for that one worktree, with
-the mtime and lock checks, right before each `git worktree remove`, so a session
+the mtime and lock checks, right before each quarantine move, so a session
 that starts during a long run stops the removal). Anything unreadable counts as active: a git file that cannot be stat-ed (missing or unreadable) is activity, and so is a file list over 50,000 files.
 Processes of other users cannot be read, which is why the merged and clean
 checks still apply first.

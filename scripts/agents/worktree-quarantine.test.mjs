@@ -228,7 +228,7 @@ test("a failed move leaves the worktree and removes the half-written record", ()
     assert.equal(done.ok, false);
     assert.ok(existsSync(join(f.wt, "b.txt")));
     assert.equal(existsSync(join(f.root, DAY, "task.manifest.json")), false);
-    assert.equal(existsSync(join(f.root, DAY, "task.admin")), false);
+    assert.equal(existsSync(join(f.wt, ".quarantine-admin")), false);
   } finally {
     rmSync(f.base, { recursive: true, force: true });
   }
@@ -298,7 +298,6 @@ test("--quarantine-days below 7 is refused and stats count entries and bytes", (
     mkdirSync(join(root, DAY, "a"), { recursive: true });
     writeFileSync(join(root, DAY, "a", "f"), "12345");
     writeFileSync(join(root, DAY, "a.manifest.json"), "{}");
-    mkdirSync(join(root, DAY, "a.admin"));
     const stats = quarantineStats(root, defaultSh);
     assert.equal(stats.entries, 1);
     assert.ok(stats.bytes >= 5);
@@ -375,5 +374,147 @@ test("factory-health --restore brings a worktree back from the command line", ()
     assert.equal(again, 1);
   } finally {
     rmSync(f.base, { recursive: true, force: true });
+  }
+});
+
+const REUSED = /newer worktree reused the name/u;
+const NOT_PLAIN = /not a plain folder name|worktrees folder/u;
+
+function quarantineTask(f, name = "task", dir = f.wt) {
+  return quarantineWorktree({
+    dir,
+    name,
+    repoDir: f.repo,
+    root: f.root,
+    git: defaultGit,
+    now: NOW,
+  });
+}
+
+const restoreTask = (f, name = "task") =>
+  restoreWorktree({
+    name,
+    root: f.root,
+    repoDir: f.repo,
+    git: defaultGit,
+    now: NOW,
+  });
+
+test("restore refuses when a newer worktree reused the git admin folder, and keeps everything", () => {
+  const f = fixture();
+  try {
+    const done = quarantineTask(f);
+    const reused = join(f.base, "elsewhere", "task");
+    mkdirSync(join(f.base, "elsewhere"));
+    git(f.repo, "worktree", "add", "-q", "-b", "feat/newer", reused);
+    const adminOfNew = readFileSync(
+      join(f.repo, ".git", "worktrees", "task", "gitdir"),
+      "utf8"
+    );
+    const refused = restoreTask(f);
+    assert.equal(refused.ok, false);
+    assert.match(refused.why, REUSED);
+    assert.ok(existsSync(join(done.dest, ".quarantine-admin", "HEAD")));
+    assert.ok(existsSync(join(done.dest, "b.txt")), "entry untouched");
+    assert.equal(existsSync(f.wt), false);
+    assert.equal(
+      readFileSync(join(f.repo, ".git", "worktrees", "task", "gitdir"), "utf8"),
+      adminOfNew,
+      "the newer worktree keeps its own admin folder"
+    );
+    assert.ok(worktreeList(f.repo).includes(reused));
+    assert.ok(
+      existsSync(join(f.root, DAY, "task.manifest.json")),
+      "manifest stays so a later restore can work"
+    );
+  } finally {
+    rmSync(f.base, { recursive: true, force: true });
+  }
+});
+
+test("quarantine removes only its own git admin folder, not other missing worktrees", () => {
+  const f = fixture();
+  try {
+    const other = join(f.base, "worktrees", "other");
+    git(f.repo, "worktree", "add", "-q", "-b", "feat/other", other);
+    spawnSync("mv", [other, join(f.base, "moved-away-other")]);
+    const done = quarantineTask(f);
+    assert.equal(done.ok, true);
+    assert.equal(existsSync(join(f.repo, ".git", "worktrees", "task")), false);
+    assert.ok(
+      existsSync(join(f.repo, ".git", "worktrees", "other")),
+      "a temporarily missing worktree keeps its git folder"
+    );
+  } finally {
+    rmSync(f.base, { recursive: true, force: true });
+  }
+});
+
+test("entry names cannot collide with manifests or the admin copy", () => {
+  const f = fixture();
+  try {
+    const first = quarantineTask(f);
+    const odd = join(f.base, "worktrees", "task.manifest.json");
+    git(f.repo, "worktree", "add", "-q", "-b", "feat/odd", odd);
+    const second = quarantineTask(f, "task.manifest.json", odd);
+    assert.equal(first.ok && second.ok, true);
+    assert.notEqual(second.manifest.entry, "task.manifest.json");
+    assert.ok(existsSync(join(first.dest, ".quarantine-admin", "HEAD")));
+    assert.ok(existsSync(join(second.dest, ".quarantine-admin", "HEAD")));
+    assert.equal(
+      JSON.parse(readFileSync(join(f.root, DAY, "task.manifest.json"), "utf8"))
+        .originalPath,
+      f.wt,
+      "the first manifest was not overwritten"
+    );
+    assert.equal(restoreTask(f).ok, true);
+    assert.equal(
+      existsSync(join(f.wt, ".quarantine-admin")),
+      false,
+      "the restored worktree carries no admin copy"
+    );
+    assert.ok(existsSync(join(second.dest, "a.txt")), "other entry intact");
+  } finally {
+    rmSync(f.base, { recursive: true, force: true });
+  }
+});
+
+test("a manifest cannot point restore outside the worktrees folder or the entry", () => {
+  const f = fixture();
+  try {
+    quarantineTask(f);
+    const path = join(f.root, DAY, "task.manifest.json");
+    const original = JSON.parse(readFileSync(path, "utf8"));
+    const common = join(f.repo, ".git");
+    for (const gitDir of [
+      join(common, "worktrees", "..", "hooks"),
+      join(common, "worktreesX", "task"),
+      join(common, "worktrees"),
+      join(common, "worktrees", "a", "b"),
+    ]) {
+      writeFileSync(path, JSON.stringify({ ...original, gitDir }));
+      const refused = restoreTask(f);
+      assert.equal(refused.ok, false, gitDir);
+      assert.match(refused.why, NOT_PLAIN);
+    }
+    writeFileSync(path, JSON.stringify({ ...original, entry: "../../etc" }));
+    assert.equal(restoreTask(f).ok, false);
+    assert.ok(existsSync(join(f.root, DAY, "task", "b.txt")));
+  } finally {
+    rmSync(f.base, { recursive: true, force: true });
+  }
+});
+
+test("purge skips date-shaped folders that are not real dates", () => {
+  const root = mkdtempSync(join(tmpdir(), "quarantine-dates-"));
+  try {
+    for (const day of ["2026-13-45", "2026-02-31", "2000-01-01"])
+      mkdirSync(join(root, day, "x"), { recursive: true });
+    const done = purgeQuarantine({ root, days: 14, now: NOW, apply: true });
+    assert.deepEqual(done.purged, ["2000-01-01"]);
+    assert.ok(existsSync(join(root, "2026-13-45", "x")));
+    assert.ok(existsSync(join(root, "2026-02-31", "x")));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

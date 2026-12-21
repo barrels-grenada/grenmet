@@ -174,6 +174,9 @@ function lineBlocks(line, dir, scan) {
   // coverage: the repo's private data lives in /private/ and is never discarded.
   if (parts.includes("private")) return [line];
   if (!parts.some((part) => GENERATED.has(part))) return [line];
+  // Only an ignored entry (`!!`) may be passed as generated. Untracked, modified,
+  // staged, renamed or deleted entries are work, even under node_modules or dist.
+  if (!line.startsWith("!!")) return [line];
   if (parts.some((part) => HEAVY.has(part))) return [];
   const at = parts.findIndex((part) => SMALL_GENERATED.has(part));
   const structuredOk = knownOutput(dir, parts.slice(0, at + 1).join("/"));

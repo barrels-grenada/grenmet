@@ -2,8 +2,9 @@
 //
 // A merged, clean, idle worktree is not deleted. It is moved (a rename on the
 // same filesystem) into <root>/<UTC date>/<name>, its regenerable heavy folders
-// are removed, git forgets it with `git worktree prune`, and a manifest plus a
-// copy of its git admin folder are kept beside it so `--restore` can put it
+// are removed, and git forgets it (only that worktree's own admin folder is
+// removed, after a copy is kept inside the entry). A manifest sits beside it so
+// `--restore` can put it
 // back. Entries older than the retention window are purged by the daily run.
 // The branch ref is never touched.
 
@@ -20,7 +21,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /** Regenerable folders removed from a quarantined copy (and never walked). */
 export const HEAVY = new Set([
@@ -37,6 +38,11 @@ export const MIN_RETENTION_DAYS = 7;
 export const DEFAULT_RETENTION_DAYS = 14;
 const DAY_DIR = /^\d{4}-\d{2}-\d{2}$/u;
 const MANIFEST_SUFFIX = ".manifest.json";
+const RESTORED_SUFFIX = ".restored";
+// The copy of the worktree's git admin folder lives inside its own entry folder,
+// so no other entry name can ever collide with it.
+const ADMIN_DIR = ".quarantine-admin";
+const RESERVED_SUFFIX = /\.(manifest\.json|restored)$/u;
 const WHITESPACE = /\s+/u;
 const SAFE_NAME = /^[\w.-]+$/u;
 
@@ -81,10 +87,48 @@ export function stripHeavy(dir, { list = readdirSync, rm = rmSync } = {}) {
   return removed;
 }
 
+// A free entry name: the folder, its manifest and the spent-manifest name are all
+// unused, and the name does not end in a suffix this module reserves.
 function uniqueEntry(dayDir, name) {
-  let entry = name;
-  for (let n = 1; existsSync(join(dayDir, entry)); n++) entry = `${name}-${n}`;
+  const taken = (entry) =>
+    [
+      entry,
+      entry + MANIFEST_SUFFIX,
+      entry + MANIFEST_SUFFIX + RESTORED_SUFFIX,
+    ].some((n) => existsSync(join(dayDir, n)));
+  const base = RESERVED_SUFFIX.test(name) ? `${name}-wt` : name;
+  let entry = base;
+  for (let n = 1; taken(entry); n++) entry = `${base}-${n}`;
   return entry;
+}
+
+function failed(root, name, why, now) {
+  logAction(root, "failed", `${name}: ${why}`, now);
+  return { ok: false, why };
+}
+
+/** This worktree's own admin folder, only if git reports it under <common>/worktrees/. */
+function ownAdminDir(git, repoDir, gitDir) {
+  const common = git(repoDir, [
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-common-dir",
+  ]);
+  if (common.status !== 0) return null;
+  const own = resolve(gitDir);
+  return insideWorktreesFolder(common.stdout, own) ? own : null;
+}
+
+/** True when `path` is strictly inside <common>/worktrees/ (normalised, with a separator boundary). */
+function insideWorktreesFolder(common, path) {
+  const base = resolve(common, "worktrees");
+  const rel = relative(base, resolve(path));
+  return (
+    rel !== "" &&
+    !rel.startsWith("..") &&
+    !isAbsolute(rel) &&
+    !rel.includes(sep)
+  );
 }
 
 /**
@@ -121,7 +165,6 @@ export function quarantineWorktree({
   }
   const entry = uniqueEntry(dayDir, name);
   const dest = join(dayDir, entry);
-  const adminCopy = join(dayDir, `${entry}.admin`);
   const manifestPath = join(dayDir, `${entry}${MANIFEST_SUFFIX}`);
   const manifest = {
     name,
@@ -136,21 +179,46 @@ export function quarantineWorktree({
     host,
     checks,
   };
+  const own = ownAdminDir(git, repoDir, gitDir.stdout);
+  if (!own)
+    return failed(
+      root,
+      name,
+      "git admin folder is not under this repository's worktrees folder; kept in place",
+      now
+    );
+  const adminCopy = join(dest, ADMIN_DIR);
   try {
-    cpSync(gitDir.stdout, adminCopy, { recursive: true });
     writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, {
       mode: 0o600,
     });
     rename(dir, dest);
   } catch (error) {
-    rmSync(adminCopy, { recursive: true, force: true });
     rmSync(manifestPath, { force: true });
-    const why = `could not move into quarantine: ${error.message}`;
-    logAction(root, "failed", `${name}: ${why}`, now);
-    return { ok: false, why };
+    return failed(
+      root,
+      name,
+      `could not move into quarantine: ${error.message}`,
+      now
+    );
   }
+  // Keep git's admin folder for this worktree (small: HEAD, index, logs) inside
+  // the entry, then remove only that folder so other worktrees that are missing
+  // for a while keep theirs. Both steps use paths git itself reported.
+  try {
+    cpSync(own, adminCopy, { recursive: true });
+  } catch (error) {
+    rename(dest, dir);
+    rmSync(manifestPath, { force: true });
+    return failed(
+      root,
+      name,
+      `could not copy the git admin folder: ${error.message}`,
+      now
+    );
+  }
+  rmSync(own, { recursive: true, force: true });
   const removed = stripHeavy(dest);
-  git(repoDir, ["worktree", "prune"]);
   logAction(
     root,
     "quarantined",
@@ -166,6 +234,14 @@ function readManifest(path) {
   } catch {
     return null;
   }
+}
+
+/** Start of a UTC day folder in ms, or null when it is not a real calendar date. */
+function dayStart(day) {
+  const ms = Date.parse(`${day}T00:00:00Z`);
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === day
+    ? ms
+    : null;
 }
 
 /** Day folders in the quarantine root, newest first. */
@@ -195,9 +271,11 @@ export function findEntry(root, name) {
 }
 
 /**
- * Put a quarantined worktree back: refuses if the original path exists, copies
- * the git admin folder back, moves the entry, then runs `git worktree repair`.
- * Heavy folders were removed, so run `pnpm install` afterwards.
+ * Put a quarantined worktree back. Refuses (changing nothing, keeping the admin
+ * copy) if the original path exists or if git's admin folder for that name
+ * exists again (a newer worktree may have reused it). Otherwise copies the admin
+ * folder back, moves the entry, then runs `git worktree repair`. Heavy folders
+ * were removed, so run `pnpm install` afterwards.
  */
 export function restoreWorktree({
   name,
@@ -210,9 +288,12 @@ export function restoreWorktree({
   const found = findEntry(root, name);
   if (!found) return { ok: false, why: `no quarantined entry named ${name}` };
   const { manifest, day, path } = found;
+  if (!SAFE_NAME.test(manifest.entry ?? ""))
+    return { ok: false, why: "manifest entry name is not a plain folder name" };
   const src = join(root, day, manifest.entry);
-  const adminCopy = join(root, day, `${manifest.entry}.admin`);
-  if (!existsSync(src)) return { ok: false, why: `${src} is missing` };
+  const adminCopy = join(src, ADMIN_DIR);
+  if (!(existsSync(src) && existsSync(adminCopy)))
+    return { ok: false, why: `${src} or its admin copy is missing` };
   if (existsSync(manifest.originalPath))
     return {
       ok: false,
@@ -223,23 +304,43 @@ export function restoreWorktree({
     "--path-format=absolute",
     "--git-common-dir",
   ]);
-  const allowed = join(common.stdout, "worktrees") + sep;
-  if (common.status !== 0 || !manifest.gitDir.startsWith(allowed))
+  if (
+    common.status !== 0 ||
+    !insideWorktreesFolder(common.stdout, manifest.gitDir)
+  )
     return {
       ok: false,
       why: "manifest git dir is not inside this repository's worktrees folder",
     };
+  const gitDir = resolve(manifest.gitDir);
+  if (existsSync(gitDir))
+    return {
+      ok: false,
+      why:
+        gitDir +
+        " already exists (a newer worktree reused the name); not overwriting, admin copy kept",
+    };
   try {
-    if (!existsSync(manifest.gitDir))
-      cpSync(adminCopy, manifest.gitDir, { recursive: true });
+    cpSync(adminCopy, gitDir, { recursive: true });
+  } catch (error) {
+    rmSync(gitDir, { recursive: true, force: true }); // the copy this call just made
+    return { ok: false, why: `could not restore: ${error.message}` };
+  }
+  try {
     mkdirSync(dirname(manifest.originalPath), { recursive: true });
     rename(src, manifest.originalPath);
   } catch (error) {
+    // undo only what this call created: the admin folder it just copied back
+    rmSync(gitDir, { recursive: true, force: true });
     return { ok: false, why: `could not restore: ${error.message}` };
   }
+  // The copy now sitting in the restored worktree is the one quarantine put there.
+  rmSync(join(manifest.originalPath, ADMIN_DIR), {
+    recursive: true,
+    force: true,
+  });
   const repaired = git(repoDir, ["worktree", "repair", manifest.originalPath]);
-  rmSync(adminCopy, { recursive: true, force: true });
-  rename(path, `${path}.restored`);
+  rename(path, path + RESTORED_SUFFIX);
   logAction(
     root,
     "restored",
@@ -267,7 +368,9 @@ export function purgeQuarantine({
   const keepDays = Math.max(MIN_RETENTION_DAYS, days);
   const purged = [];
   for (const day of dayDirs(root)) {
-    const endOfDay = Date.parse(`${day}T00:00:00Z`) + DAY_MS;
+    const start = dayStart(day);
+    if (start === null) continue; // date-shaped but not a real date: never delete
+    const endOfDay = start + DAY_MS;
     if (now.getTime() - endOfDay <= keepDays * DAY_MS) continue;
     const folder = join(root, day);
     purged.push(day);
@@ -285,12 +388,7 @@ export function quarantineStats(root, sh) {
   let entries = 0;
   for (const day of dayDirs(root))
     entries += readdirSync(join(root, day)).filter(
-      (n) =>
-        !(
-          n.endsWith(MANIFEST_SUFFIX) ||
-          n.endsWith(".admin") ||
-          n.endsWith(".restored")
-        )
+      (n) => !(n.endsWith(MANIFEST_SUFFIX) || n.endsWith(RESTORED_SUFFIX))
     ).length;
   const done = sh("du", ["-sb", root]);
   const bytes = Number(done.stdout.split(WHITESPACE)[0]);

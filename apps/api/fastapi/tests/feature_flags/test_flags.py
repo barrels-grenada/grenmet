@@ -541,6 +541,7 @@ async def test_public_evaluate_is_anonymous_exposed_only_and_cacheable(
     assert only_internal.json() == {"flags": {}}
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_public_evaluate_validates_keys(
     async_client: httpx.AsyncClient,
 ) -> None:

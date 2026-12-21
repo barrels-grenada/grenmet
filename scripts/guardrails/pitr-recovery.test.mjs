@@ -39,7 +39,7 @@ const STUBS = {
 printf '%s|%s\\n' "$*" "\${WALG_S3_PREFIX:-}" >>"$STUB_LOG"
 case "$*" in
   "wal-push "*) exit "\${STUB_PUSH_EXIT:-0}" ;;
-  "st ls wal_005/") printf '%s' "\${STUB_LISTING:-}"; exit "\${STUB_LS_EXIT:-0}" ;;
+  "st stat "*) [ "$3" = "\${STUB_OBJECT:-}" ] || exit 1; printf '%s' "$STUB_STAT"; exit 0 ;;
   "backup-list --json") printf '%s' "\${STUB_BACKUPS:-}"; exit "\${STUB_BACKUPS_EXIT:-0}" ;;
 esac
 exit 64
@@ -142,21 +142,19 @@ function archive(t, overrides = {}, segment = SEGMENT) {
   return { ...result, calls: box.calls() };
 }
 
-/** What `wal-g st ls` (v3.0.10) prints, each object uploaded `seconds` after the segment was written. */
-const listingAt = (seconds, ...names) => {
+const STORED = `wal_005/${SEGMENT}.zst`;
+
+/** The one object in the store, uploaded `seconds` after the segment was written, as `wal-g st stat` (v3.0.10) prints it. */
+const stored = (seconds = 5, name = STORED, printed = name) => {
   const [day, time] = new Date(WRITTEN_MS + seconds * 1000)
     .toISOString()
     .replace("Z", "")
     .split("T");
-  return [
-    "type size     last modified                          name",
-    ...names.map(
-      (name) => `obj  16777247 ${day} ${time}29498 +0000 UTC ${name}  `
-    ),
-    "",
-  ].join("\n");
+  return {
+    STUB_OBJECT: name,
+    STUB_STAT: `type size     last modified                          name\nobj  16777247 ${day} ${time}29498 +0000 UTC ${printed}  \n`,
+  };
 };
-const listing = (...names) => listingAt(5, ...names);
 
 const pushed = (calls) => calls.filter((call) => call.startsWith("wal-push "));
 
@@ -168,79 +166,76 @@ test("archive: a successful push exits 0 and sends that segment to this cluster'
   ]);
 });
 
-for (const name of [`${SEGMENT}.zst`, `wal_005/${SEGMENT}.zst`]) {
-  test(`archive: a failed push counts as archived when exactly ${name} is listed`, (t) => {
-    const result = archive(t, {
-      STUB_PUSH_EXIT: "1",
-      STUB_LISTING: listing("000000010000000000000006.zst", name),
-    });
-    assert.equal(result.status, 0, result.stderr);
-  });
-}
-
-const NEW_GENERATION = /PITR_WALG_GENERATION/u;
-const NOT_THE_SEGMENT = {
-  "nothing is listed": "",
-  "only the header is listed": listing(),
-  "another segment is listed": listing("000000010000000000000008.zst"),
-  "only the .partial object is listed": listing(`${SEGMENT}.partial.zst`),
-  "only a .backup object is listed": listing(`${SEGMENT}.00000028.backup.zst`),
-  "only a .tmp object is listed": listing(`${SEGMENT}.zst.tmp`),
-  "a longer name merely contains it": listing(`x${SEGMENT}.zst`),
-  "it is listed under another folder": listing(`old/${SEGMENT}.zst`),
-  "it is listed without compression suffix": listing(SEGMENT),
-};
-
-for (const [label, objects] of Object.entries(NOT_THE_SEGMENT)) {
-  test(`archive: a failed push stays failed when ${label}`, (t) => {
-    const result = archive(t, { STUB_PUSH_EXIT: "1", STUB_LISTING: objects });
-    assert.notEqual(result.status, 0, result.stderr);
-  });
-}
-
 const SAME_SEGMENT = {
-  "a long outage hid the first upload": 5,
+  "its upload succeeded but the answer was lost": 5,
   "the store's clock is slightly behind": -30,
 };
 
 for (const [label, seconds] of Object.entries(SAME_SEGMENT)) {
   test(`archive: a refused push counts as archived when ${label}`, (t) => {
-    const result = archive(t, {
-      STUB_PUSH_EXIT: "1",
-      STUB_LISTING: listingAt(seconds, `${SEGMENT}.zst`),
-    });
+    const result = archive(t, { STUB_PUSH_EXIT: "1", ...stored(seconds) });
     assert.equal(result.status, 0, result.stderr);
   });
 }
 
-test("archive: an object older than the segment is another history, not this segment", (t) => {
-  // A server put back from a snapshot writes the same segment names again. Calling the
-  // old object "archived" would let PostgreSQL delete WAL that is stored nowhere.
-  const result = archive(t, {
-    STUB_PUSH_EXIT: "1",
-    STUB_LISTING: listingAt(-3600, `${SEGMENT}.zst`),
-  });
-  assert.notEqual(result.status, 0, result.stderr);
-  assert.match(result.stderr, NEW_GENERATION);
-});
+const NEW_GENERATION = /PITR_WALG_GENERATION/u;
 
-test("archive: a failed push stays failed when the object's time cannot be read", (t) => {
-  const result = archive(t, {
-    STUB_PUSH_EXIT: "1",
-    STUB_LISTING: `obj 16777247 no time at all ${SEGMENT}.zst\n`,
+for (const seconds of [-120, -3600]) {
+  test(`archive: an object ${-seconds} s older than the segment is another history, not this segment`, (t) => {
+    // A server put back from a snapshot writes the same segment names again. Calling the
+    // old object "archived" would let PostgreSQL delete WAL that is stored nowhere.
+    const result = archive(t, { STUB_PUSH_EXIT: "1", ...stored(seconds) });
+    assert.notEqual(result.status, 0, result.stderr);
+    assert.match(result.stderr, NEW_GENERATION);
   });
-  assert.notEqual(result.status, 0, result.stderr);
-});
+}
 
-test("archive: a failed push stays failed when the listing itself fails", (t) => {
-  const result = archive(t, { STUB_PUSH_EXIT: "1", STUB_LS_EXIT: "1" });
-  assert.notEqual(result.status, 0, result.stderr);
-});
+const NOT_THE_SEGMENT = {
+  "nothing is stored": undefined,
+  "another segment is stored": "wal_005/000000010000000000000008.zst",
+  "only the .partial object is stored": `wal_005/${SEGMENT}.partial.zst`,
+  "only a .backup object is stored": `wal_005/${SEGMENT}.00000028.backup.zst`,
+  "only a .tmp object is stored": `wal_005/${SEGMENT}.zst.tmp`,
+  "a longer name merely contains it": `wal_005/x${SEGMENT}.zst`,
+  "it is stored in another folder": `${SEGMENT}.zst`,
+  "it is stored without the compression suffix": `wal_005/${SEGMENT}`,
+};
+
+for (const [label, name] of Object.entries(NOT_THE_SEGMENT)) {
+  test(`archive: a failed push stays failed when ${label}`, (t) => {
+    const result = archive(t, {
+      STUB_PUSH_EXIT: "1",
+      ...(name && stored(5, name)),
+    });
+    assert.notEqual(result.status, 0, result.stderr);
+  });
+}
+
+const UNREADABLE = {
+  "another object's name only ends in this one": stored(
+    5,
+    STORED,
+    `0 2099-01-01 00:00:00 +0000 UTC ${STORED}`
+  ),
+  "the answer names another object": stored(5, STORED, "wal_005/other.zst"),
+  "the time cannot be read": {
+    STUB_OBJECT: STORED,
+    STUB_STAT: `obj 16777247 no time at all ${STORED}\n`,
+  },
+  "the answer is empty": { STUB_OBJECT: STORED, STUB_STAT: "" },
+};
+
+for (const [label, answer] of Object.entries(UNREADABLE)) {
+  test(`archive: a failed push stays failed when ${label}`, (t) => {
+    const result = archive(t, { STUB_PUSH_EXIT: "1", ...answer });
+    assert.notEqual(result.status, 0, result.stderr);
+  });
+}
 
 test("archive: a .partial segment is not covered by the complete segment's object", (t) => {
   const result = archive(
     t,
-    { STUB_PUSH_EXIT: "1", STUB_LISTING: listing(`${SEGMENT}.zst`) },
+    { STUB_PUSH_EXIT: "1", ...stored() },
     `${SEGMENT}.partial`
   );
   assert.notEqual(result.status, 0, result.stderr);
@@ -257,11 +252,8 @@ const BROKEN_ENVIRONMENT = {
 
 for (const [label, overrides] of Object.entries(BROKEN_ENVIRONMENT)) {
   test(`archive: fails without pushing when ${label}`, (t) => {
-    // The listing would satisfy the fallback: the script must not get that far.
-    const result = archive(t, {
-      ...overrides,
-      STUB_LISTING: listing(`${SEGMENT}.zst`),
-    });
+    // The stored object would satisfy the fallback: the script must not get that far.
+    const result = archive(t, { ...overrides, ...stored() });
     assert.notEqual(result.status, 0, result.stderr);
     assert.deepEqual(pushed(result.calls), []);
   });

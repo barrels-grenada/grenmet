@@ -25,8 +25,11 @@ from src.orm import Base
 
 
 @pytest.fixture
-async def profile_session(test_database: None) -> AsyncIterator[AsyncSession]:
+async def profile_session(
+    test_database: None, db_async: AsyncSession
+) -> AsyncIterator[AsyncSession]:
     assert test_database is None
+    assert db_async is not None  # clears and seeds the shared database first (#2602)
     async with async_engine.connect() as connection:
         transaction = await connection.begin()
         await connection.run_sync(

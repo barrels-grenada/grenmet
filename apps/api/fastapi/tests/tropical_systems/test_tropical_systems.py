@@ -544,7 +544,6 @@ async def public_list(client) -> list[dict]:
     return (await client.get(f"{BASE}/public/tropical-systems")).json()["systems"]
 
 
-@pytest.mark.no_db_reset
 async def test_public_identity_comes_from_the_published_issue(
     async_client: httpx.AsyncClient, weather_sessions, actor
 ):
@@ -585,7 +584,6 @@ async def test_public_identity_comes_from_the_published_issue(
     assert await public_list(async_client) == []
 
 
-@pytest.mark.no_db_reset
 async def test_public_list_follows_the_most_recent_current_outlook(
     async_client: httpx.AsyncClient, weather_sessions, actor
 ):
@@ -902,7 +900,6 @@ def test_oversize_speed_is_refused_live_but_rebuilds_as_null():
     assert row["movement_speed_kt"] is None
 
 
-@pytest.mark.no_db_reset
 async def test_public_nhc_id_is_the_published_one_until_the_next_publish(
     async_client: httpx.AsyncClient, weather_sessions, actor
 ):
@@ -1022,7 +1019,6 @@ async def test_latest_current_outlook_is_one_bounded_query(weather_sessions, act
         assert await service.latest_current_outlook(session, now=later) is None
 
 
-@pytest.mark.no_db_reset
 async def test_an_impossible_stored_date_does_not_break_the_public_list(
     async_client: httpx.AsyncClient, weather_sessions, actor
 ):

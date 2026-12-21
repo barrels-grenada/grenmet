@@ -129,6 +129,7 @@ def test_backlog_job_is_registered_and_scheduled() -> None:
     assert main.check_outbox_backlog in scheduled
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_backlog_job_checks_the_platform_outbox(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

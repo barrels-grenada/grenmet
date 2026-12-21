@@ -46,7 +46,12 @@ configure_database(os.environ)
 
 from src.feature_flags import service as feature_flag_service
 from tests.endpoint_ledger import register_if_requested as register_endpoint_ledger
-from tests.isolation import load_allowlist, offends
+from tests.isolation import (
+    is_ignored_sql,
+    load_allowlist,
+    offends,
+    sql_without_reset,
+)
 from tests.network_guard import block_network, build_allowed_hosts
 from tests.quarantine import load_quarantine, quarantine_key
 from tests.sharding import load_durations, parse_shard, shard_of
@@ -777,6 +782,70 @@ def _require_db_reset(request: pytest.FixtureRequest) -> None:
             f"{node} no longer needs its line in tests/db_reset_allowlist.txt: delete it",
             pytrace=False,
         )
+
+
+_APP_SQL_IN_CALL: list[str] | None = None
+
+
+def _record_app_sql(*args: object) -> None:
+    """Remember the first statement of the running test that reads or writes app rows.
+
+    SQLAlchemy calls ``before_cursor_execute`` with (conn, cursor, statement, ...).
+    """
+    statement = str(args[2])
+    if (
+        _APP_SQL_IN_CALL is not None
+        and not _APP_SQL_IN_CALL
+        and not is_ignored_sql(statement)
+    ):
+        _APP_SQL_IN_CALL.append(" ".join(statement.split()))
+
+
+def _install_sql_probe() -> None:
+    from sqlalchemy import event
+
+    from src.database import async_engine, engine
+
+    for target in (async_engine.sync_engine, engine):
+        event.listen(target, "before_cursor_execute", _record_app_sql)
+
+
+_install_sql_probe()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
+    """Fail a test that ran app-database SQL without ``db_async`` (#2602).
+
+    Covers what the ``async_client`` check cannot see: a test with its own client
+    or one that calls a service directly. Only the test call is watched, not the
+    fixtures that seed or reset. Rules: ``tests/isolation.py``.
+    """
+    global _APP_SQL_IN_CALL
+    seen: list[str] = []
+    _APP_SQL_IN_CALL = seen
+    try:
+        result = yield
+    finally:
+        _APP_SQL_IN_CALL = None
+    if seen:
+        node = quarantine_key(item.nodeid)
+        statement = sql_without_reset(
+            getattr(item, "fixturenames", ()),
+            node,
+            seen[0],
+        )
+        if statement is not None:
+            marked = item.get_closest_marker("no_db_reset") is not None
+            pytest.fail(
+                f"{node} ran SQL on the app database without db_async"
+                f"{' (it is marked no_db_reset, which promises no shared reads)' if marked else ''}"
+                f": {statement[:200]}. Add db_async (and create the rows it needs)"
+                " or, if it reads nothing shared, make it touch no app-database"
+                " table; see tests/isolation.py",
+                pytrace=False,
+            )
+    return result
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

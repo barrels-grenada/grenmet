@@ -7,7 +7,14 @@ from typing import cast
 
 import pytest
 
-from tests.isolation import load_allowlist, offends
+from tests.isolation import (
+    HARMLESS_DRIVER_STATEMENTS,
+    SQL_EXEMPT_FILES,
+    is_ignored_sql,
+    load_allowlist,
+    offends,
+    sql_without_reset,
+)
 from tests.shuffle import (
     resolve_seed,
     reversal_ignored_note,
@@ -44,6 +51,66 @@ def test_the_allowlist_is_closed() -> None:
         "the db-reset allowlist is closed (#2602): give the test db_async or, "
         "if it reads no shared app-database rows, @pytest.mark.no_db_reset"
     )
+
+
+@pytest.mark.no_db_reset
+def test_the_sql_exemptions_are_closed() -> None:
+    assert frozenset(SQL_EXEMPT_FILES) == frozenset(
+        {"tests/test_api_fuzz.py", "tests/test_migration_rehearsal_deadlock.py"}
+    ), "the app-database SQL exemptions are closed (#2602): give the test db_async"
+    assert all(SQL_EXEMPT_FILES.values())
+
+
+@pytest.mark.no_db_reset
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "BEGIN",
+        " begin ",
+        "COMMIT",
+        "ROLLBACK",
+        "SAVEPOINT sa_savepoint_1",
+        "RELEASE SAVEPOINT sa_savepoint_1",
+        "ROLLBACK TO SAVEPOINT sa_savepoint_1",
+    ],
+)
+def test_transaction_control_is_ignored(statement: str) -> None:
+    assert is_ignored_sql(statement)
+
+
+@pytest.mark.no_db_reset
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "SELECT 1",
+        "SELECT conname FROM pg_constraint",
+        "SELECT 'bookings.ix_booking_org_reference'::regclass::oid",
+        "SELECT nextval('x')",
+        "SELECT version()",
+        "REINDEX INDEX CONCURRENTLY bookings.ix_booking_org_reference",
+        "SET LOCAL statement_timeout = 5000",
+        "COMMIT; DELETE FROM bookings.booking",
+        "BEGIN; SELECT 1",
+        "COMMIT;",
+        "ROLLBACK TO",
+        'SELECT "user".id FROM "user" WHERE "user".id = $1',
+    ],
+)
+def test_every_other_statement_counts(statement: str) -> None:
+    assert not is_ignored_sql(statement)
+
+
+@pytest.mark.no_db_reset
+def test_the_driver_statement_set_names_a_reason_for_each_entry() -> None:
+    assert all(HARMLESS_DRIVER_STATEMENTS.values())
+
+
+@pytest.mark.no_db_reset
+def test_sql_without_a_reset_is_reported_unless_db_async_is_present() -> None:
+    sql = 'SELECT "user".id FROM "user"'
+    assert sql_without_reset({"async_client"}, "tests/a.py::t", sql) == sql
+    assert sql_without_reset({"no_db_reset"}, "tests/a.py::t", sql) == sql
+    assert sql_without_reset({"db_async"}, "tests/a.py::t", sql) is None
 
 
 @pytest.mark.no_db_reset

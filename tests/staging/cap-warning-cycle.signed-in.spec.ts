@@ -76,7 +76,7 @@ interface Outcome {
   status: number;
 }
 
-/** A same-origin call through the desk's own proxy, made by the page so the Access headers and the session apply. */
+/** A same-origin call through the desk's own proxy, made by the page so the Access cookie and the session apply. */
 function deskCall(
   page: Page,
   method: "GET" | "POST",

@@ -21,14 +21,15 @@ const TOKEN_HEADER_NAME =
   /cf[\s"'`+.${}-]{0,8}access[\s"'`+.${}-]{0,8}client/iu;
 // The credentials option and env names: only the files that own them may read them.
 const CREDENTIAL_NAMES = /\bcloudflareAccess\b|CF_ACCESS_CLIENT/u;
+// Exact paths relative to tests/staging, so a same-named file elsewhere is not an owner.
 const CREDENTIAL_OWNERS = new Set([
-  "access-headers.ts",
   // Opens its own context for the after-timeout cancel and seeds it (seedStagingAccess).
-  "cap-warning-cycle.signed-in.spec.ts",
-  "playwright.config.ts",
-  "printix-rehearsal.spec.ts",
-  "staging.ts",
+  "./cap-warning-cycle.signed-in.spec.ts",
+  "./playwright.config.ts",
+  "./printix-rehearsal.spec.ts",
+  "./staging.ts",
 ]);
+const TOKEN_HEADER_OWNER = "./access-headers.ts";
 const SOURCE_FILE = /\.(?:ts|tsx|mts|js|mjs)$/u;
 const TEST_FILE = /\.test\.mjs$/u;
 
@@ -205,7 +206,7 @@ test("the browser never carries the token: no header injection anywhere in the s
 
 test("the token header names appear only in access-headers.ts, even split or aliased", () => {
   for (const [name, source] of suiteSources()) {
-    if (name.endsWith("access-headers.ts")) continue;
+    if (name === TOKEN_HEADER_OWNER) continue;
     assert.doesNotMatch(source, TOKEN_HEADER_NAME, name);
   }
 });
@@ -213,12 +214,12 @@ test("the token header names appear only in access-headers.ts, even split or ali
 test("only the files that own the credentials read the token option or its env names", () => {
   const readers = suiteSources()
     .filter(([, source]) => CREDENTIAL_NAMES.test(source))
-    .map(([name]) => name.split("/").at(-1))
+    .map(([name]) => name)
     .sort();
   for (const name of readers) {
     assert.ok(CREDENTIAL_OWNERS.has(name), `${name} reads the Access token`);
   }
-  assert.ok(readers.includes("staging.ts"));
+  assert.ok(readers.includes("./staging.ts"));
 });
 
 test("the scan patterns catch the injection attempts they are for", () => {

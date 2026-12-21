@@ -59,6 +59,7 @@ export type CapAlertPublic = {
   info?: CapInfoPublic[];
   xml_url?: string | null;
   replaced_by_identifier?: string | null;
+  cancelled_by_identifier?: string | null;
   cancellation_reason?: string | null;
   /**
    * @default false

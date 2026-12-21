@@ -2,6 +2,7 @@ import type {
   CapAlertPublic,
   CapAuditEventPublic,
 } from "@barrelsgd/api-client";
+import Link from "next/link";
 import { readSourceBulletinLink } from "@/lib/desk/cap/cap-bulletin-link";
 
 const GRENADA = new Intl.DateTimeFormat("en-GB", {
@@ -36,7 +37,7 @@ export function DeskUnavailable({ what }: { what: string }) {
       <h1 className="text-2xl font-semibold">{what} could not be loaded</h1>
       <p className="text-muted-foreground">
         The warning service did not answer. Reload the page. If a warning must
-        go out now, use the CAP desk in GMS Admin.
+        go out now, tell the duty supervisor.
       </p>
     </section>
   );
@@ -137,6 +138,19 @@ export function SavedAlert({ alert }: { alert: CapAlertPublic }) {
             <dt className="text-muted-foreground font-medium">Replaces</dt>
             <dd className="font-mono break-all">
               {(alert.references ?? []).map((ref) => ref.identifier).join(", ")}
+            </dd>
+          </div>
+        ) : null}
+        {alert.cancelled_by_identifier ? (
+          <div>
+            <dt className="text-muted-foreground font-medium">Cancelled by</dt>
+            <dd className="font-mono break-all">
+              <Link
+                className="text-info underline"
+                href={`/desk/alerts/by-identifier/${encodeURIComponent(alert.cancelled_by_identifier)}`}
+              >
+                {alert.cancelled_by_identifier}
+              </Link>
             </dd>
           </div>
         ) : null}

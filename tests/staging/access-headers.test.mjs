@@ -140,40 +140,22 @@ test("the Events origin is fetched with Node, with the headers, never following 
   assert.equal(new TextDecoder().decode(decision.body), "<h1>Events</h1>");
 });
 
-test("the staging basic-auth gate behind Access is answered too (#3718 follow-up)", async () => {
-  // Traefik checks basic auth on every staging web host; the browser answers only
-  // a challenge, which a routed request never sees, so the proxy adds it.
-  const basicAuth = { username: "journey-user", password: "journey-pass" };
-  const expected = `Basic ${Buffer.from("journey-user:journey-pass").toString("base64")}`;
+test("no password is added: Access is the only staging gate", async () => {
   const stub = fetchStub(ok);
   await routeEventsRequest(routed(EVENTS_URL), {
     domain: DOMAIN,
     credentials: CREDENTIALS,
-    basicAuth,
     fetchImpl: stub.fetchImpl,
   });
-  assert.equal(stub.calls[0].init.headers.Authorization, expected);
+  assert.equal(stub.calls[0].init.headers.Authorization, undefined);
+  assert.equal(stub.calls[0].init.headers.authorization, undefined);
 
   const own = fetchStub(ok);
   await routeEventsRequest(
-    routed(EVENTS_URL, { authorization: "Basic browser-own" }),
-    {
-      domain: DOMAIN,
-      credentials: CREDENTIALS,
-      basicAuth,
-      fetchImpl: own.fetchImpl,
-    }
+    routed(EVENTS_URL, { authorization: "Bearer browser-own" }),
+    { domain: DOMAIN, credentials: CREDENTIALS, fetchImpl: own.fetchImpl }
   );
-  assert.equal(own.calls[0].init.headers.authorization, "Basic browser-own");
-  assert.equal(own.calls[0].init.headers.Authorization, undefined);
-
-  const none = fetchStub(ok);
-  await routeEventsRequest(routed(EVENTS_URL), {
-    domain: DOMAIN,
-    credentials: CREDENTIALS,
-    fetchImpl: none.fetchImpl,
-  });
-  assert.equal(none.calls[0].init.headers.Authorization, undefined);
+  assert.equal(own.calls[0].init.headers.authorization, "Bearer browser-own");
 });
 
 test("other origins and missing credentials fall back, and nothing is fetched", async () => {

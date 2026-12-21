@@ -19,7 +19,7 @@ import {
  *
  *   PRINTIX_REHEARSAL=1
  *   PRINTIX_TOTP_FILE=<path to the file holding the base32 authenticator secret>
- *   STAGING_BASIC_AUTH=<user:password>
+ *   CF_ACCESS_CLIENT_ID=<Access service token id> CF_ACCESS_CLIENT_SECRET=<its secret>
  *   STAGING_E2E_EMAIL=<organiser email> STAGING_E2E_PASSWORD=<password>
  *
  * The organiser's session token lives in sessionStorage, so the organiser keeps
@@ -108,14 +108,10 @@ const TRAILING_SLASHES = /\/+$/u;
 async function phoneContext(
   browser: Browser,
   device: (typeof devices)[string],
-  httpCredentials: { username: string; password: string } | undefined,
   access: Parameters<typeof routeStagingAccess>[1]
 ): Promise<BrowserContext> {
   const { defaultBrowserType: _ignored, ...options } = device;
-  const context = await browser.newContext({
-    ...options,
-    httpCredentials,
-  });
+  const context = await browser.newContext(options);
   await routeStagingAccess(context, access);
   await context.addInitScript(FAKE_CAMERA);
   context.setDefaultTimeout(30_000);
@@ -186,7 +182,6 @@ test("Printix printed-ticket flow on staging", {
   browser,
   account,
   stagingDomain,
-  basicAuth,
   cloudflareAccess,
   printixRehearsal,
 }) => {
@@ -343,20 +338,13 @@ test("Printix printed-ticket flow on staging", {
   ).launch();
   try {
     const access = {
-      basicAuth,
       credentials: cloudflareAccess,
       domain: stagingDomain,
     };
-    const gateA = await phoneContext(
-      browser,
-      devices["Pixel 7"],
-      basicAuth,
-      access
-    );
+    const gateA = await phoneContext(browser, devices["Pixel 7"], access);
     const gateB = await phoneContext(
       iphone,
       devices[secondGateBrowser === "chromium" ? "iPhone 13" : "iPhone 15"],
-      basicAuth,
       access
     );
     contexts.push(gateA, gateB);

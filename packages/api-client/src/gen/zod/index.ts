@@ -4031,6 +4031,17 @@ export {
   capGetAlertsStatus422Schema,
 } from "./capGetAlertsSchema.js";
 export {
+  capGetAlertXmlErrorSchema,
+  capGetAlertXmlPathAlertIdSchema,
+  capGetAlertXmlPathSchema,
+  capGetAlertXmlResponseSchema,
+  capGetAlertXmlStatus200Schema,
+  capGetAlertXmlStatus401Schema,
+  capGetAlertXmlStatus403Schema,
+  capGetAlertXmlStatus404Schema,
+  capGetAlertXmlStatus422Schema,
+} from "./capGetAlertXmlSchema.js";
+export {
   capGetAuditErrorSchema,
   capGetAuditQueryAlertIdSchema,
   capGetAuditQueryPageSchema,

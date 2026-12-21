@@ -42,8 +42,8 @@ export default async function DeskSignIn({ searchParams }: SignInPageProps) {
       <section className="mx-auto max-w-xl space-y-3 py-10">
         <h1 className="text-2xl font-semibold">Desk sign-in is switched off</h1>
         <p className="text-muted-foreground" role="alert">
-          This server has no single sign-on secret for the warning desk. Use the
-          CAP desk in GMS Admin until it is set.
+          This server has no single sign-on secret for the warning desk. Ask the
+          platform team to set it; until then no one can sign in to the desk.
         </p>
       </section>
     );

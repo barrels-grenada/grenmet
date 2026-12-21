@@ -88,10 +88,7 @@ describe("/desk/alerts/[id] CAP XML link", () => {
     render(await page());
     expect(
       screen.getByRole("link", { name: "CAP XML for this alert" })
-    ).toHaveAttribute(
-      "href",
-      "/feeds/alerts/urn%3Aoid%3A2.49.0.0.308.0%3Atest-1.xml"
-    );
+    ).toHaveAttribute("href", `/desk/alerts/${ID}/xml`);
   });
 
   it("shows no XML link for an alert that has no XML yet", async () => {

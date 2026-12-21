@@ -36,13 +36,12 @@
     "BARRELS_RUNTIME": "workers",
     "VISITOR_IP_PROXY_HOPS": "1"
   },
-  // Secrets (never in this file): GMSDASH_SSO_CLIENT_SECRET, TRUSTED_WEB_SECRET;
-  // staging also STAGING_BASIC_AUTH ("user:password").
+  // Secrets (never in this file): GMSDASH_SSO_CLIENT_SECRET, TRUSTED_WEB_SECRET.
   "env": {
     "staging": {
       "name": "gmsdash-web-staging",
-      // Staging only: the password gate ("GrenMet staging", Worker secret
-      // STAGING_BASIC_AUTH) runs first on every path, static files included.
+      // Staging only: marks every path noindex, static files included; access
+      // is the Cloudflare Access gate over *.staging.barrels.gd.
       // Production keeps the plain OpenNext entry above (#3638).
       "main": "staging-worker.mjs",
       "workers_dev": false,

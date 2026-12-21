@@ -54,6 +54,16 @@ variable everywhere cannot make the check pass. Residual risk: if
 skipped without an issue, and the only sign is "not applicable" in the staging
 job summary.
 
+Which backup kind to list in production (#3403): `core` reads
+`production/core/latest-success.json`, which only `core.sh backup` writes, by
+hand, because scheduled production maintenance is not enabled. The marker
+therefore goes stale after 24 hours and the check fails while the nightly
+backups are healthy. `dumps` checks what actually runs on a schedule: every
+database the Database Backup workflow dumps (`app_prod`, `wxwatch`,
+`wxproducts`, `janitorial`, `transport`, `eregister`, `gms_cms`) must have a
+dump under `production/YYYY/MM/DD/` no older than 24 hours. Use `dumps` until
+production maintenance writes the `core` marker on a schedule.
+
 Nothing is collected or published until
 `MONITORING_DAILY_ENABLED=true` is set (step 8). Because the jobs run on the
 droplets, they work while the owner's PC is off.
@@ -255,7 +265,7 @@ unless the table says otherwise. Use `gh variable set <name> --env <environment>
 | `MONITORING_SPACES_KEY_ID`       | secret             | Key ID from step 3                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `MONITORING_SPACES_SECRET_KEY`   | secret             | Secret from step 3                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `MONITORING_SPACES_REGION`       | variable, optional | Spaces region; default `us-east-1`, which Spaces accepts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `MONITORING_BACKUP_KINDS`        | variable           | **Production: required.** Comma-separated kinds that are genuinely backed up in that environment: any of `core`, `weather`, `objects`, `sutron` (start with `core`). Listing a kind that is not backed up fails the check. **Staging: leave unset** (and skip the four `MONITORING_SPACES_*` secrets there): backups are then "not applicable" on staging and #648 follows production alone. If staging ever gets backups, set the kinds and the Spaces secrets there and it is checked like production. Unset or empty in production is never a skip: #648 stays open |
+| `MONITORING_BACKUP_KINDS`        | variable           | **Production: required.** Comma-separated kinds that are genuinely backed up in that environment: any of `core`, `weather`, `objects`, `sutron`, `cms-media` (start with `core`). Listing a kind that is not backed up fails the check. **Staging: leave unset** (and skip the four `MONITORING_SPACES_*` secrets there): backups are then "not applicable" on staging and #648 follows production alone. If staging ever gets backups, set the kinds and the Spaces secrets there and it is checked like production. Unset or empty in production is never a skip: #648 stays open |
 | `MONITORING_SECRET_EXPIRY_DATES` | variable           | Comma-separated expiry dates of every credential in that environment that expires, each an ISO timestamp with a timezone, for example `2027-01-31T00:00:00Z,2027-03-15T00:00:00Z`. Dates only, never names. Any date within 21 days counts as a failure                                                                                                                                                                                                                                                                                                                |
 | `MONITORING_DB_ROLE`             | variable, optional | Role from step 2; default `grenmet_monitor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `MONITORING_DAILY_ENABLED`       | variable           | `true`, set last (step 8)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -423,7 +433,7 @@ and recovery emails arrive.
 ## Unknowns to settle with the owner
 
 - Whether email to one inbox is acceptable out of hours, or a phone-reaching channel is needed.
-- Which backup kinds are genuinely in production use (`weather`, `objects`, `sutron`).
+- Which backup kinds are genuinely in production use (`weather`, `objects`, `sutron`, `cms-media`).
 - The Sentry plan limits for cron monitors and retained events.
 - Whether the Sentry organisation uses the default or a regional API address.
 

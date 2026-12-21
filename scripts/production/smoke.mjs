@@ -161,22 +161,6 @@ export async function checkDeployment(domain, fetcher = fetch) {
   await once(() => checkCmsSignIn(domain, fetcher));
 }
 
-// Staging web hosts sit behind Traefik basic auth. With `user:password` set, it is
-// sent to web hosts of this domain only: never to the API (which has no gate) or
-// any other origin.
-export function withEdgeCredentials(fetcher, domain, credentials) {
-  if (!credentials) return fetcher;
-  const authorization = `Basic ${Buffer.from(credentials).toString("base64")}`;
-  return (url, init = {}) => {
-    const { hostname } = new URL(url);
-    if (!hostname.endsWith(`.${domain}`) || hostname === `api.${domain}`)
-      return fetcher(url, init);
-    const headers = new Headers(init.headers);
-    headers.set("authorization", authorization);
-    return fetcher(url, { ...init, headers });
-  };
-}
-
 // Every staging host sits behind one Cloudflare Access gate. With a service token
 // set, its two headers go on requests to https hosts that are exactly <domain> or
 // end in .<domain> (no port; never production, a look-alike host or any other
@@ -247,7 +231,7 @@ if (import.meta.main) {
   await checkDeployment(
     domain,
     withAccessToken(
-      withEdgeCredentials(fetch, domain, process.env.STAGING_PROBE_CREDENTIALS),
+      fetch,
       domain,
       process.env.CF_ACCESS_CLIENT_ID,
       process.env.CF_ACCESS_CLIENT_SECRET

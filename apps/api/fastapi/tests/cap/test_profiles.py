@@ -4,6 +4,7 @@ import uuid
 from collections.abc import AsyncIterator
 
 import pytest
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import Permission, Role, User
@@ -35,6 +36,9 @@ async def profile_session(test_database: None) -> AsyncIterator[AsyncSession]:
             expire_on_commit=False,
             join_transaction_mode="create_savepoint",
         ) as session:
+            # Rows an earlier test committed to this table would otherwise be read
+            # as this test's own (#2602); the delete is rolled back below.
+            await session.execute(delete(CapHazardProfile))
             yield session
         await transaction.rollback()
 

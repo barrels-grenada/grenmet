@@ -168,7 +168,7 @@ profile. After one clean release the service is removed in a follow-up PR.
 - Create the Cloudflare API token (Workers and Pages edit scope) and store it
   as a GitHub Actions secret.
 - Add DNS records and Workers Custom Domains for each moved host.
-- Carry Cloudflare Access rules (admin, staging basic-auth equivalents) over to
+- Carry Cloudflare Access rules (admin, and the staging gate, now one Access application over `*.staging.barrels.gd`) over to
   the new hosts.
 - Approve adding `@opennextjs/cloudflare` and `wrangler` to the
   `pnpm-workspace.yaml` catalog.

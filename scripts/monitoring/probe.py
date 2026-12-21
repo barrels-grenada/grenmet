@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 """Bounded availability checks. No response bodies enter reports.
 
-Checks are unauthenticated, except that staging web hosts sit behind Traefik
-basic auth: there the edge credential (STAGING_PROBE_CREDENTIALS, user:password)
-is sent. The staging API, every production host and every host that the
-staging Traefik does not serve (a Cloudflare Pages app, for example) never
-receive it. The one signed-in check is the live API contract subset
+Checks are unauthenticated, and staging has no password gate: access is the
+Cloudflare Access service token below. The one signed-in check is the live API contract subset
 (contract.py, #2927): it runs only when CONTRACT_MEMBER_EMAIL and
 CONTRACT_MEMBER_PASSWORD are configured, and sends them only to the API origin.
 
@@ -17,7 +14,6 @@ never a production host. Without a token, a redirect to our Access team's login 
 """
 
 import argparse
-import base64
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
@@ -84,18 +80,6 @@ def request_headers(service, environment):
     )
     if behind_access and token:
         headers["CF-Access-Client-Id"], headers["CF-Access-Client-Secret"] = token
-    credentials = os.environ.get("STAGING_PROBE_CREDENTIALS", "")
-    # Only the staging Traefik asks for the edge credential. A staging host on
-    # another platform (a Cloudflare Pages app) is public and is never sent it.
-    behind_traefik = service.get("platform") == "digitalocean"
-    if (
-        environment == "staging"
-        and service["id"] != "api"
-        and behind_traefik
-        and credentials
-    ):
-        token = base64.b64encode(credentials.encode()).decode("ascii")
-        headers["Authorization"] = f"Basic {token}"
     return headers
 
 

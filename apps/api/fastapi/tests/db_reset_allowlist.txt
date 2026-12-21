@@ -2,8 +2,6 @@
 # @pytest.mark.no_db_reset (#2602). Shrink only: fix a test (add db_async, or the
 # marker when it reads no shared rows) and delete its line here. One node id per
 # line, parametrisation suffix dropped. Rules: tests/isolation.py.
-tests/app_waitlists/test_app_waitlist.py::test_rejects_a_malformed_address
-tests/app_waitlists/test_app_waitlist.py::test_reply_is_the_same_for_new_and_repeat_addresses
 tests/auth/routers/test_login.py::test_get_access_token_incorrect_password
 tests/auth/routers/test_login.py::test_reset_password_invalid_token
 tests/auth/test_breached_password_routes.py::test_reset_with_a_made_up_token_makes_no_outbound_call
@@ -28,8 +26,6 @@ tests/bookings/test_signup_status.py::test_it_follows_the_switch_without_a_sign_
 tests/bookings/test_signup_status.py::test_the_path_is_not_read_as_a_business_slug
 tests/bookings/test_waitlist.py::test_the_leave_route_has_no_session_and_no_customer_data
 tests/bookings/test_waitlist.py::test_the_studio_routes_need_a_session
-tests/cap/test_public_warnings.py::test_endpoint_and_failure
-tests/cap/test_public_warnings.py::test_public_warnings_response_is_cached_briefly
 tests/contact_forms/test_contact.py::test_invalid_payloads_are_rejected
 tests/content_distribution/test_content_distribution.py::test_an_explicit_https_port_is_accepted_at_intake
 tests/content_distribution/test_content_distribution.py::test_short_secret_is_treated_as_unset
@@ -53,17 +49,11 @@ tests/nhc/test_nhc_marine_guidance.py::test_guidance_older_than_twelve_hours_is_
 tests/nhc/test_nhc_marine_guidance.py::test_guidance_requires_sign_in
 tests/nhc/test_nhc_marine_guidance.py::test_marine_guidance_reads_amz058_and_the_latest_outlook
 tests/nhc/test_nhc_marine_guidance.py::test_missing_import_and_missing_zone_are_reported_not_guessed
-tests/opspicture/test_picture.py::test_it_is_refused_without_a_session
-tests/payments/test_payments.py::test_webhook_refuses_a_misconfigured_secret
-tests/payments/test_wipay_safety.py::test_an_oversized_webhook_body_is_refused
 tests/push/test_push.py::test_subscribe_is_unavailable_when_disabled
 tests/push/test_push.py::test_subscribe_refuses_parser_tricks
 tests/push/test_push.py::test_subscribe_rejects_unknown_push_services
 tests/push/test_push.py::test_vapid_key_disabled_when_unset
 tests/push/test_push.py::test_vapid_key_returned_when_configured
-tests/rewards/test_rewards.py::test_rewards_routes_need_sign_in
-tests/rewards/test_summary.py::test_summary_needs_sign_in
-tests/stores/test_stores.py::test_list_endpoints_require_authentication
 tests/subscriptions/test_admin_lists.py::test_reads_need_sign_in
 tests/subscriptions/test_newsletter.py::test_test_send_requires_sign_in
 tests/subscriptions/test_subscriptions.py::test_forged_confirm_token_still_says_invalid
@@ -72,7 +62,6 @@ tests/test_rate_limit_visitor.py::test_non_ascii_secret_header_gets_a_normal_res
 tests/test_rate_limit_visitor.py::test_public_booking_route_still_limited_at_60_per_minute
 tests/test_rate_limit_visitor.py::test_public_flag_route_still_limited_at_600_per_minute
 tests/test_routes_require_auth.py::test_every_non_public_route_refuses_a_logged_out_request
-tests/utils/test_weather_images.py::test_weather_images_require_identity
 tests/wxproducts/test_authoring.py::test_archive_spans_dates_kinds_and_pages_without_widening_access
 tests/climate_bulletins/test_climate_bulletin.py::test_preview_pdf_reports_pages_and_warns_when_the_sheet_overflows
 tests/wxproducts/test_forecast_pdf.py::test_preview_pdf_endpoint
@@ -86,8 +75,6 @@ tests/wxproducts/test_public_issued.py::test_pdf_unconfigured_is_unavailable
 tests/wxproducts/test_public_issued.py::test_public_pdf_renders_the_published_revision_not_a_newer_draft
 tests/wxproducts/test_public_products.py::test_one_product_unconfigured_is_unavailable
 tests/wxproducts/test_public_products.py::test_unconfigured_and_invalid_kind
-tests/forecasts/test_sector_outlook.py::test_notice_type_is_serialised_on_the_public_endpoint
-tests/forecasts/test_sector_outlook.py::test_public_endpoint_is_open_and_validates_days
 tests/tropical_systems/test_tropical_systems.py::test_an_impossible_stored_date_does_not_break_the_public_list
 tests/tropical_systems/test_tropical_systems.py::test_public_identity_comes_from_the_published_issue
 tests/tropical_systems/test_tropical_systems.py::test_public_list_follows_the_most_recent_current_outlook

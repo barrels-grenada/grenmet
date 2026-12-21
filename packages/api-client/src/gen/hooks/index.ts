@@ -1631,6 +1631,12 @@ export {
   capGetAlertsGeojsonQueryOptions,
   useCapGetAlertsGeojson,
 } from "./useCapGetAlertsGeojson.js";
+export type { CapGetAlertXmlQueryKey } from "./useCapGetAlertXml.js";
+export {
+  capGetAlertXmlQueryKey,
+  capGetAlertXmlQueryOptions,
+  useCapGetAlertXml,
+} from "./useCapGetAlertXml.js";
 export type { CapGetAuditQueryKey } from "./useCapGetAudit.js";
 export {
   capGetAuditQueryKey,

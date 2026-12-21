@@ -15,7 +15,6 @@
   "auth/admin_service.py::grant_assignment": 1,
   "auth/admin_service.py::grant_role_link": 1,
   "auth/admin_service.py::list_people": 1,
-  "auth/admin_service.py::list_role_holders": 1,
   "auth/admin_service.py::revoke_assignment": 1,
   "auth/admin_service.py::revoke_role_link": 1,
   "auth/admin_service.py::update_role": 1,

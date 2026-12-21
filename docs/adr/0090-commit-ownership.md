@@ -19,6 +19,7 @@ The caller cannot undo it, and often nobody is told.
 
 Measured on `dev` on 21 Dec 2026, the way the test below counts: 785 commits; 253 are in
 47 entry-point files (routers, jobs, worker) and 532 in 491 functions of 158 other files.
+One of the 532 already gives its reason, so the list below starts at 531.
 
 Two cases put a wrong or missing reading at risk, both in eRegister:
 
@@ -27,7 +28,7 @@ Two cases put a wrong or missing reading at risk, both in eRegister:
 - Correcting an observation commits the register and then holds the old WIS2 file in the
   other database. A crash between the two left the replaced reading queued.
 
-Whether either has happened in production is not known. Each is fixed in its own PR.
+Whether either has happened in production is not known. Both are fixed (#4589, #4590).
 
 FastAPI runs the exit code of a `yield` dependency after the response is sent (default
 scope, since 0.118). A commit there can fail after the client was told it worked.

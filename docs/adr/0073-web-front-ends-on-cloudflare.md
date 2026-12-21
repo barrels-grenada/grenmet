@@ -251,7 +251,9 @@ guidance confirmed the split above; nothing moves back. Recorded here:
   exist and build; the staging hostnames and production follow. Phases 2 to 4:
   staging Workers exist for events, gms, gmsdash, account, bookings and
   gaa-admin, but production still serves them from Docker. hr and ops are
-  Worker-only. Phase 5 (auth) not started.
+  Worker-only: they are the first production Workers, ahead of phases 2 to 4
+  (go-live planned 23 Dec, #4265); the dashboard attach is interim until the
+  ADR-0083 production tofu root exists. Phase 5 (auth) not started.
 - **Next, in order:** production cutovers for phases 1 to 4, one host at a
   time; CMS media from the droplet's local volume to R2 (a single-disk copy
   today, so it comes before the other storage moves); uploads and backups from

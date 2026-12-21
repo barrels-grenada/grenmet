@@ -2429,7 +2429,7 @@ readiness still requires a staff credential and complete active employment.
 
 Authenticated `GET /api/v1/auth/access/me` returns effective role names, permission keys and the independent superuser flag. `GET /api/v1/hr/organisation` returns the source organisation catalogue without employee identities.
 
-Superuser-only endpoints: `GET`/`POST /api/v1/hr/setup/organisation` preview/apply an additive import; `GET /api/v1/hr/setup/workflows` and `PUT /api/v1/hr/setup/workflows/{template_id}` read/save future workflow configurations (they moved to the elevated global keys `hr.workflows.read` and `hr.workflows.manage`, #3424: a non-superuser holder needs an MFA session and sees or saves only the templates of organisations where they hold the key organisation-wide (ALL scope; employment, training or a scoped role does not count), 403 otherwise, and a named approver must have live employment or an active role assignment there (400); weakening approval rules still needs `hr.approval_policy.weaken` and a step-up); `GET /api/v1/auth/access-reviews` lists scoped and legacy grants plus review history and needs `auth.access_reviews.read` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session; each read is audited as `people_read`, #3424 slice 3); `POST /api/v1/auth/access-reviews/{assignment_id}` records RETAIN or REVOKE with a reason and needs `auth.access_reviews.decide` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3). Self-review is forbidden. Workflow inbox items expose purpose, label, blocking status and step ID; action requests may identify the exact step so nonblocking recording remains addressable after final approval.
+Governance endpoints, superuser-only unless a key is named: `GET`/`POST /api/v1/hr/setup/organisation` preview/apply an additive import; `GET /api/v1/hr/setup/workflows` and `PUT /api/v1/hr/setup/workflows/{template_id}` read/save future workflow configurations (they moved to the elevated global keys `hr.workflows.read` and `hr.workflows.manage`, #3424: a non-superuser holder needs an MFA session and sees or saves only the templates of organisations where they hold the key organisation-wide (ALL scope; employment, training or a scoped role does not count), 403 otherwise, and a named approver must have live employment or an active role assignment there (400); weakening approval rules still needs `hr.approval_policy.weaken` and a step-up); `GET /api/v1/auth/access-reviews` lists scoped and legacy grants plus review history and needs `auth.access_reviews.read` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session; each read is audited as `people_read`, #3424 slice 3); `POST /api/v1/auth/access-reviews/{assignment_id}` records RETAIN or REVOKE with a reason and needs `auth.access_reviews.decide` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3). Self-review is forbidden. Workflow inbox items expose purpose, label, blocking status and step ID; action requests may identify the exact step so nonblocking recording remains addressable after final approval.
 
 See the [GAA governance launch procedure](../operations/gaa-governance-launch.md) for scope semantics, source uncertainties and preservation guarantees.
 
@@ -4102,11 +4102,11 @@ is no longer checked by any route, bundles still hold it).
 - `GET /auth/admin/people/{user_id}`: same admission as the people list
   (superuser while `admin-console-roles` is off, `user.read.all` while on). Adds
   `role_links` and live `assignments` to the list fields; unknown id is 404.
-- `GET /auth/admin/organisations?search=`: superuser only; `id` and `name` of
+- `GET /auth/admin/organisations?search=`: `id` and `name` of
   organisations that have an HR employer row (the only ones an assignment can
   name), for the grant picker.
-- The holder and person reads write a `people_read` audit row (ids and counts,
-  never search text). The organisation picker reads no personal data and is not
+- The holder, role assignment and person reads, and `GET /auth/access-reviews`, write a
+  `people_read` audit row (ids and counts, never search text). The organisation picker reads no personal data and is not
   audited.
 
 ## Passkeys (`/auth/passkeys`, ADR-0082, #3092)

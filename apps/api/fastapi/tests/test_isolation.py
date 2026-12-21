@@ -83,6 +83,41 @@ def test_catalog_and_constant_sql_is_not_app_data(statement: str) -> None:
 @pytest.mark.parametrize(
     "statement",
     [
+        "SELECT pg_advisory_lock($1)",
+        "SELECT 'bookings.ix_booking_org_reference'::regclass::oid",
+        "SELECT pg_try_advisory_xact_lock(42), now(), version()",
+        "SELECT current_setting('server_version_num')::int",
+        "SELECT c.relname FROM pg_catalog.pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace",
+    ],
+)
+def test_more_catalog_and_harmless_sql_is_exempt(statement: str) -> None:
+    assert is_catalog_sql(statement)
+
+
+@pytest.mark.no_db_reset
+@pytest.mark.parametrize(
+    "statement",
+    [
+        'SELECT u.id FROM "user" u WHERE EXISTS (SELECT 1 FROM pg_class c WHERE c.relname = u.email)',
+        'SELECT c.relname FROM pg_class c JOIN "user" u ON u.email = c.relname',
+        'SELECT 1 FROM pg_class, "user"',
+        "SELECT nextval('x')",
+        "SELECT nextval('x'), 1",
+        'SELECT 1 FROM information_schema.tables t, "user" u',
+        "SELECT my_function($1)",
+        "SELECT pg_advisory_lock(nextval('x'))",
+        "SELECT count(*) FROM bookings.booking",
+        "TRUNCATE TABLE bookings.booking",
+    ],
+)
+def test_mixed_or_unknown_sql_is_not_exempt(statement: str) -> None:
+    assert not is_catalog_sql(statement)
+
+
+@pytest.mark.no_db_reset
+@pytest.mark.parametrize(
+    "statement",
+    [
         'SELECT "user".id FROM "user" WHERE "user".id = $1',
         "SELECT count(*) FROM platform.outbox WHERE status = $1",
         "INSERT INTO cap.hazard_profile (id) VALUES ($1)",

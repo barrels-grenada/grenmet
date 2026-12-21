@@ -65,29 +65,62 @@ SQL_EXEMPT_FILES: dict[str, str] = {
     ),
 }
 
-_CATALOG = re.compile(
-    r"\bpg_\w+|\binformation_schema\b|::\s*regclass|\bto_regclass\b",
-    re.IGNORECASE,
+_SESSION_CONTROL = frozenset(
+    {"begin", "commit", "rollback", "set", "reset", "show", "savepoint", "release"}
 )
-_CONSTANT_SELECT = re.compile(r"^\s*select\b(?!.*\bfrom\b)", re.IGNORECASE | re.DOTALL)
+# Every relation a statement reads or writes: the name after FROM, JOIN, UPDATE or INTO.
+_RELATION = re.compile(
+    r"\b(?:from|join|update|into)\s+(?:only\s+)?([^\s,()]+)", re.IGNORECASE
+)
+# A FROM list with a comma ("FROM a, b") hides later relations from the pattern above.
+_RELATION_LIST = re.compile(
+    r"\b(?:from|join)\s+[^\s,()]+(?:\s+(?:as\s+)?\w+)?\s*,", re.IGNORECASE
+)
+_CATALOG_PREFIXES = ("pg_", "pg_catalog.", "information_schema.")
+
+_LITERAL = (
+    r"(?:\d+(?:\.\d+)?|[eE]?'(?:[^']|'')*'|true|false|null"
+    r"|\$\d+|%\(\w+\)s|%s|:\w+|\?)"
+)
+_CAST = r"(?:\s*::\s*\w+(?:\[\])?(?:\s+with(?:out)?\s+time\s+zone)?)*"
+_ARGUMENTS = rf"(?:\s*{_LITERAL}{_CAST}(?:\s*,\s*{_LITERAL}{_CAST})*)?\s*"
+# Functions that read no application rows. Anything else (nextval, a function that
+# reads a table) counts as app-database SQL.
+_HARMLESS_FUNCTION = (
+    r"(?:version|current_setting|current_database|now|pg_backend_pid"
+    r"|pg_(?:try_)?advisory_\w+)"
+)
+_SELECT_ITEM = (
+    rf"(?:{_LITERAL}{_CAST}|{_HARMLESS_FUNCTION}\({_ARGUMENTS}\){_CAST})"
+    r"(?:\s+(?:as\s+)?\w+)?"
+)
+_CONSTANT_SELECT = re.compile(
+    rf"\s*select\s+{_SELECT_ITEM}(?:\s*,\s*{_SELECT_ITEM})*\s*;?\s*", re.IGNORECASE
+)
+
+
+def _is_catalog_relation(name: str) -> bool:
+    return name.replace('"', "").lower().startswith(_CATALOG_PREFIXES)
 
 
 def is_catalog_sql(statement: str) -> bool:
-    """True for SQL that reads no application rows: catalog, constants, session control."""
-    head = statement.lstrip().split(None, 1)[0].lower() if statement.strip() else ""
-    if head in {
-        "begin",
-        "commit",
-        "rollback",
-        "set",
-        "reset",
-        "show",
-        "savepoint",
-        "release",
-        "reindex",
-    }:
+    """True for SQL that reads no application rows (when in doubt, False).
+
+    Session control; ``REINDEX``; a statement whose every relation (after FROM,
+    JOIN, UPDATE or INTO, at any depth) is ``pg_*``, ``pg_catalog.*`` or
+    ``information_schema.*``; or a ``SELECT`` of only literals, bound parameters and
+    a few harmless functions (``version()``, ``now()``, advisory locks, ...).
+    """
+    words = statement.split(None, 1)
+    head = words[0].lower() if words else ""
+    if head in _SESSION_CONTROL or head == "reindex":
         return True
-    return bool(_CATALOG.search(statement) or _CONSTANT_SELECT.match(statement))
+    if _RELATION_LIST.search(statement):
+        return False
+    relations = _RELATION.findall(statement)
+    if relations:
+        return all(_is_catalog_relation(name) for name in relations)
+    return bool(_CONSTANT_SELECT.fullmatch(statement))
 
 
 def sql_without_reset(

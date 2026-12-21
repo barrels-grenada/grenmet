@@ -9,9 +9,10 @@
 # Never enable this overlay on an older copy of a volume (a restored or swapped
 # one) without a NEW PITR_WALG_GENERATION: it would write into the old archive.
 #
-# Needs PITR_POSTGRES_IMAGE: the reviewed PostgreSQL 18 image plus the WAL-G
-# binary (a new image; proposed in the PR, not built here). Compose refuses to
-# start without it, so the overlay cannot half-apply.
+# Needs PITR_POSTGRES_IMAGE: infra/postgres/pitr/Dockerfile (PostgreSQL 18 plus WAL-G),
+# published by the owner and pinned by digest. Compose refuses to start without it,
+# so the overlay cannot half-apply. A deploy (core.sh) does not load this file and
+# would put the plain image back (docs/operations/pitr.md, "Before enabling").
 #
 # Secrets (the R2 key pair of the host token) come from the runtime secrets file
 # the deploy writes, like every other secret; this file names the variables only.

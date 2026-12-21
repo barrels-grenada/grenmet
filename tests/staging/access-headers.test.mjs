@@ -3,8 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   accessHeadersFor,
-  parseSetCookie,
-  routeAccessRequest as routeEventsRequest,
+  acquireAccessCookie,
+  parseHostCookie,
 } from "./access-headers.ts";
 
 const GMSDASH_ACCESS = /ACCESS_USE|gmsdashAccess/u;
@@ -13,6 +13,8 @@ const TRACE_OFF = /^\s*trace: "off",$/mu;
 const TRACE_ON =
   /trace: "(?:on|on-first-retry|retain-on-failure|on-all-retries)"/u;
 const CONFIG_CREDENTIALS = /cloudflareAccess: cloudflareAccess\(\)/u;
+const BROWSER_HEADER_INJECTION =
+  /route\.continue|route\.fulfill|setExtraHTTPHeaders|extraHTTPHeaders|CF-Access-Client|accessHeadersFor\(request/u;
 const DOMAIN = "staging.example.test";
 const CREDENTIALS = {
   clientId: "access-test-client-id-01",
@@ -23,33 +25,6 @@ const EXPECTED = {
   "CF-Access-Client-Secret": CREDENTIALS.clientSecret,
 };
 const EVENTS_URL = `https://events.${DOMAIN}/tickets?x=1`;
-
-/** A fetch stub that records each call and answers with `reply(url, init)`. */
-function fetchStub(reply) {
-  const calls = [];
-  const fetchImpl = (url, init) => {
-    calls.push({ url, init });
-    return Promise.resolve(reply(url, init));
-  };
-  return { calls, fetchImpl };
-}
-
-const ok = () =>
-  new Response("<h1>Events</h1>", {
-    status: 200,
-    headers: {
-      "content-type": "text/html",
-      "set-cookie": "session=abc; Path=/",
-      "content-encoding": "gzip",
-    },
-  });
-
-const routed = (url, extra = {}) => ({
-  url,
-  method: "GET",
-  headers: { accept: "text/html", host: `events.${DOMAIN}`, ...extra },
-  body: null,
-});
 
 test("the Events origin gets both headers", () => {
   assert.deepEqual(accessHeadersFor(EVENTS_URL, DOMAIN, CREDENTIALS), EXPECTED);
@@ -105,211 +80,94 @@ test("nothing is sent when either credential is unset or empty", () => {
   );
 });
 
-test("the Events origin is fetched with Node, with the headers, never following a redirect", async () => {
-  const stub = fetchStub(ok);
-  const decision = await routeEventsRequest(routed(EVENTS_URL), {
-    domain: DOMAIN,
-    credentials: CREDENTIALS,
-    fetchImpl: stub.fetchImpl,
+const HOST = `auth.${DOMAIN}`;
+const COOKIE_HEADER = `CF_Authorization=jwt-test-value-01; Path=/; Domain=.${DOMAIN}; Secure; HttpOnly; SameSite=Lax; Max-Age=3600`;
+
+function answer(setCookies, status = 302) {
+  const headers = new Headers();
+  for (const value of setCookies) headers.append("set-cookie", value);
+  return new Response(null, { status, headers });
+}
+
+test("the Access cookie is host-only, never the Domain attribute, whatever the header says", () => {
+  const cookie = parseHostCookie(COOKIE_HEADER, HOST, Date.UTC(2026, 11, 21));
+  assert.deepEqual(cookie, {
+    name: "CF_Authorization",
+    value: "jwt-test-value-01",
+    domain: HOST,
+    path: "/",
+    httpOnly: true,
+    secure: true,
+    sameSite: "Lax",
+    expires: Date.UTC(2026, 11, 21) / 1000 + 3600,
   });
-  assert.equal(stub.calls.length, 1);
-  const { url, init } = stub.calls[0];
-  assert.equal(url, EVENTS_URL);
-  assert.equal(init.redirect, "manual");
-  assert.ok(init.signal, "a timeout signal is set");
-  assert.equal(init.headers["CF-Access-Client-Id"], CREDENTIALS.clientId);
-  assert.equal(
-    init.headers["CF-Access-Client-Secret"],
-    CREDENTIALS.clientSecret
-  );
-  assert.equal(init.headers.accept, "text/html");
-  assert.equal(
-    init.headers.host,
-    undefined,
-    "the client's host header is dropped"
-  );
-  assert.equal(decision.kind, "fulfill");
-  assert.equal(decision.status, 200);
-  assert.equal(decision.headers["content-type"], "text/html");
-  assert.equal(
-    decision.headers["set-cookie"],
-    undefined,
-    "set-cookie is not copied"
-  );
-  assert.equal(decision.headers["content-encoding"], undefined);
-  assert.equal(new TextDecoder().decode(decision.body), "<h1>Events</h1>");
+  assert.equal(parseHostCookie("=novalue", HOST), null);
+  assert.equal(parseHostCookie("junk", HOST), null);
 });
 
-test("no password is added: Access is the only staging gate", async () => {
-  const stub = fetchStub(ok);
-  await routeEventsRequest(routed(EVENTS_URL), {
-    domain: DOMAIN,
-    credentials: CREDENTIALS,
-    fetchImpl: stub.fetchImpl,
-  });
-  assert.equal(stub.calls[0].init.headers.Authorization, undefined);
-  assert.equal(stub.calls[0].init.headers.authorization, undefined);
-
-  const own = fetchStub(ok);
-  await routeEventsRequest(
-    routed(EVENTS_URL, { authorization: "Bearer browser-own" }),
-    { domain: DOMAIN, credentials: CREDENTIALS, fetchImpl: own.fetchImpl }
-  );
-  assert.equal(own.calls[0].init.headers.authorization, "Bearer browser-own");
-});
-
-test("other origins and missing credentials fall back, and nothing is fetched", async () => {
-  const urls = [
-    "https://api.barrels.gd/api/v1/health",
-    `https://events.${DOMAIN}.evil.example.test/`,
-  ];
-  for (const url of urls) {
-    const stub = fetchStub(ok);
-    const decision = await routeEventsRequest(routed(url), {
-      domain: DOMAIN,
-      credentials: CREDENTIALS,
-      fetchImpl: stub.fetchImpl,
-    });
-    assert.deepEqual(decision, { kind: "fallback" }, url);
-    assert.equal(stub.calls.length, 0, url);
-  }
-  const stub = fetchStub(ok);
-  const unset = await routeEventsRequest(routed(EVENTS_URL), {
-    domain: DOMAIN,
-    credentials: undefined,
-    fetchImpl: stub.fetchImpl,
-  });
-  assert.deepEqual(unset, { kind: "fallback" });
-  assert.equal(stub.calls.length, 0);
-});
-
-test("the API and apex hosts of the staging domain are fetched with the token", async () => {
-  for (const url of [
-    `https://api.${DOMAIN}/api/v1/health`,
-    `https://${DOMAIN}/`,
-  ]) {
-    const stub = fetchStub(ok);
-    const decision = await routeEventsRequest(routed(url), {
-      domain: DOMAIN,
-      credentials: CREDENTIALS,
-      fetchImpl: stub.fetchImpl,
-    });
-    assert.equal(decision.kind, "fulfill", url);
-    assert.equal(stub.calls.length, 1, url);
-    assert.equal(
-      stub.calls[0].init.headers["CF-Access-Client-Id"],
-      CREDENTIALS.clientId
-    );
-  }
-});
-
-test("an Access redirect goes back to the browser as it is, once", async () => {
-  const login = "https://access.example.test/cdn-cgi/access/login";
-  const stub = fetchStub(
-    () => new Response(null, { status: 302, headers: { location: login } })
-  );
-  const decision = await routeEventsRequest(routed(EVENTS_URL), {
-    domain: DOMAIN,
-    credentials: CREDENTIALS,
-    fetchImpl: stub.fetchImpl,
-  });
-  assert.equal(stub.calls.length, 1, "the redirect is not followed");
-  assert.equal(decision.kind, "fulfill");
-  assert.equal(decision.status, 302);
-  assert.equal(decision.headers.location, login);
-});
-
-test("a failed fetch aborts, and the token never reaches the result", async () => {
-  const secret = CREDENTIALS.clientSecret;
-  const leaky = new Error(
-    `connect failed, sent CF-Access-Client-Secret: ${secret}`
-  );
-  leaky.cause = new Error(`cause echoes ${secret}`);
-  for (const thrown of [leaky, `string echoes ${secret}`]) {
-    const decision = await routeEventsRequest(routed(EVENTS_URL), {
-      domain: DOMAIN,
-      credentials: CREDENTIALS,
-      fetchImpl: () => Promise.reject(thrown),
-    });
-    assert.deepEqual(decision, { kind: "abort" });
-    assert.equal(JSON.stringify(decision).includes(secret), false);
-    assert.equal(
-      JSON.stringify(decision).includes(CREDENTIALS.clientId),
-      false
-    );
-  }
-});
-
-test("a timeout or unreadable body aborts too", async () => {
-  const decision = await routeEventsRequest(routed(EVENTS_URL), {
-    domain: DOMAIN,
-    credentials: CREDENTIALS,
-    fetchImpl: async () => ({
-      status: 200,
-      headers: new Headers(),
-      arrayBuffer: () => Promise.reject(new Error("socket closed")),
-    }),
-  });
-  assert.deepEqual(decision, { kind: "abort" });
-});
-
-test("set-cookie values are returned only when the route keeps cookies", async () => {
-  const reply = () => {
-    const headers = new Headers();
-    headers.append("set-cookie", "a=1; Path=/; HttpOnly");
-    headers.append("set-cookie", "b=2; Secure");
-    return new Response("x", { status: 200, headers });
-  };
-  const url = `https://gmspro.${DOMAIN}/auth/callback`;
-  const kept = await routeEventsRequest(routed(url), {
-    domain: DOMAIN,
-    credentials: CREDENTIALS,
-    keepCookies: true,
-    fetchImpl: () => Promise.resolve(reply()),
-  });
-  assert.deepEqual(kept.setCookies, ["a=1; Path=/; HttpOnly", "b=2; Secure"]);
-  assert.equal(kept.headers["set-cookie"], undefined);
-  const dropped = await routeEventsRequest(routed(url), {
-    domain: DOMAIN,
-    credentials: CREDENTIALS,
-    fetchImpl: () => Promise.resolve(reply()),
-  });
-  assert.deepEqual(dropped.setCookies, []);
-});
-
-test("parseSetCookie reads a session cookie, and a host-only one stays host-only", () => {
-  const url = `https://gmspro.${DOMAIN}/auth/callback?code=x`;
-  assert.deepEqual(
-    parseSetCookie("sid=abc=1; Path=/; HttpOnly; Secure; SameSite=Lax", url),
-    {
-      name: "sid",
-      value: "abc=1",
-      domain: `gmspro.${DOMAIN}`,
-      path: "/",
-      httpOnly: true,
-      secure: true,
-      sameSite: "Lax",
+test("the cookie is acquired by Node with the token and no redirect followed", async () => {
+  const calls = [];
+  const cookie = await acquireAccessCookie(
+    HOST,
+    DOMAIN,
+    CREDENTIALS,
+    (url, init) => {
+      calls.push({ url, init });
+      return Promise.resolve(answer(["other=1", COOKIE_HEADER]));
     }
   );
-  assert.equal(parseSetCookie("=novalue", url), null);
-  assert.equal(parseSetCookie("junk", url), null);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, `https://${HOST}/`);
+  assert.equal(calls[0].init.redirect, "manual");
+  assert.deepEqual(calls[0].init.headers, EXPECTED);
+  assert.equal(cookie.name, "CF_Authorization");
+  assert.equal(cookie.domain, HOST);
+  assert.equal(cookie.secure, true);
 });
 
-test("parseSetCookie reads Domain, Max-Age and Expires", () => {
-  const url = `https://gmspro.${DOMAIN}/`;
-  const domain = parseSetCookie(`s=1; Domain=.${DOMAIN}; Path=/x`, url);
-  assert.equal(domain.domain, `.${DOMAIN}`);
-  assert.equal(domain.path, "/x");
-  const now = Date.UTC(2026, 11, 13);
+test("no cookie back (strict mode, or a host that does not answer) gives null and keeps no secret", async () => {
+  const secret = CREDENTIALS.clientSecret;
   assert.equal(
-    parseSetCookie("s=1; Max-Age=60", url, now).expires,
-    now / 1000 + 60
+    await acquireAccessCookie(HOST, DOMAIN, CREDENTIALS, () =>
+      Promise.resolve(answer(["session=1; Path=/"]))
+    ),
+    null
   );
   assert.equal(
-    parseSetCookie("s=1; Expires=Mon, 14 Dec 2026 00:00:00 GMT", url, now)
-      .expires,
-    Date.UTC(2026, 11, 14) / 1000
+    await acquireAccessCookie(HOST, DOMAIN, CREDENTIALS, () =>
+      Promise.reject(new Error(`sent CF-Access-Client-Secret: ${secret}`))
+    ),
+    null
   );
+});
+
+test("hosts off the staging domain, and missing credentials, make no request at all", async () => {
+  let calls = 0;
+  const stub = () => {
+    calls += 1;
+    return Promise.resolve(answer([COOKIE_HEADER]));
+  };
+  for (const host of ["barrels.gd", `auth.${DOMAIN}.evil.example.test`]) {
+    assert.equal(
+      await acquireAccessCookie(host, DOMAIN, CREDENTIALS, stub),
+      null
+    );
+  }
+  assert.equal(await acquireAccessCookie(HOST, DOMAIN, undefined, stub), null);
+  assert.equal(calls, 0);
+});
+
+test("the browser never carries the token: no header injection, route proxy or fulfill exists", () => {
+  // A browser request header survives every redirect, and hr, ops and the bare
+  // staging domain redirect to production (#4573 review).
+  for (const name of [
+    "staging.ts",
+    "playwright.config.ts",
+    "printix-rehearsal.spec.ts",
+  ]) {
+    const source = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, BROWSER_HEADER_INJECTION, name);
+  }
 });
 
 test("no spec opts in to the token: the config sends it to every journey and records no trace", () => {

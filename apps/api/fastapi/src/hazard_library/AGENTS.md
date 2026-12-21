@@ -1,0 +1,22 @@
+# hazard_library
+
+Platform module (ADR-0077), split out of `cap` (#3002). Owner: GMS operational service (warnings); Barrels maintains the code. GMS policy (`levels.py`) and the matrix lookup (`matrix.py`): read the "GMS policy" rule and the read-before-you-change table in `src/cap/AGENTS.md` first.
+
+Owns: the CAP code lists, the hazard profile table `cap.hazard_profile` and its schemas, the GMS colour rules, the approved-library lookup, and the append-only hazard profile versions with their review. Routes `/api/v1/cap/hazard-profiles` (list), `/{key}/versions` (save) and `/{profile_id}/approve`, tag `cap`; paths and tags are the CAP contract, so a rename changes `openapi.json`.
+
+| File | Holds |
+| --- | --- |
+| `cap_codes.py`, `levels.py`, `schemas.py`, `models.py`, `matrix.py` | code lists, colour rules, profile and matrix schemas, the table, the approved-library lookup |
+| `profiles.py` | list, save a version (optimistic `base_version`), approve (second reviewer, complete definition), `approval_errors`, `read_for_draft` |
+| `router.py` | the three profile routes |
+| `transitions.py` | `PROFILE_TRANSITIONS` (DRAFT to APPROVED), `profile_is_usable`; no DB access |
+| `exceptions.py` | `ProfileStateError` (409), `ProfileValidationFailedError` (422) |
+| `register.py` | manifest: mounts the router just before `cap.cap` (keeps `openapi.json` path order) |
+
+Rules:
+- Permission keys stay `cap.alert.read`, `cap.library.manage`, `cap.library.approve` (declared in `cap/register.py`); a new key needs the owner first.
+- Never import `cap` or any product. `cap/profile_draft.py` (starting an alert draft, `POST .../{profile_id}/draft`) calls `profiles.read_for_draft` and raises its own CAP errors; this module never reads CAP alerts.
+- Approving a profile never issues an alert. A version is never edited; a change is a new version.
+- The router carries `tags=["cap", "cap"]` because the routes were tagged twice before the move and `openapi.json` keeps both.
+- Left out of `DOMAINS` and `MOUNT_ORDER`, the profile routes are not mounted and `cap` still starts and passes `tests/cap`.
+- Tests: `tests/hazard_library/` (shims, lifecycle table, persistence, HTTP contract); the draft tests are `tests/cap/test_profile_draft.py`.

@@ -143,7 +143,8 @@ this ADR:
   until this change, nothing else writes the table, and moving the writers in the
   same change would have moved routes and permission keys too. Slice 2 of #3002
   ends it: `profiles.py`, `profile_router.py` and `PROFILE_TRANSITIONS` move into
-  `hazard_library`, and `cap` keeps only `create_draft`.
+  `hazard_library`, and `cap` keeps only `create_draft`. Done (21 Dec): `hazard_library`
+  now has a `register.py` that mounts the profile routes before `cap.cap`.
 - **Only `cap` imports the library today.** The rule above is "product unless
   several unrelated products need it". The library is platform now because a
   product package would make the `cap` shims product-to-product imports, which

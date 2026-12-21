@@ -62,9 +62,29 @@ backups are healthy. `dumps` checks what actually runs on a schedule: every
 database the Database Backup workflow dumps (`app_prod`, `wxwatch`,
 `wxproducts`, `janitorial`, `transport`, `eregister`, `gms_cms`) must have a
 dump under `production/YYYY/MM/DD/` no older than 24 hours. Use `dumps` until
-production maintenance writes the `core` marker on a schedule.
+production maintenance writes the `core` marker on a schedule. The steps are
+[below](#change-production-from-core-to-dumps-3403).
 
-#### Change production from `core` to `dumps` (#3403)
+Nothing is collected or published until
+`MONITORING_DAILY_ENABLED=true` is set (step 8). Because the jobs run on the
+droplets, they work while the owner's PC is off.
+
+The run fails (a red workflow, which GitHub emails about) when monitoring cannot
+report:
+
+- **A collector failed:** its half is published as a coverage gap, and then the job fails.
+- **No collector reported at all** (runner offline, or the job never started): the job fails without touching the issues.
+
+A run where every environment is disabled passes and changes nothing.
+
+**Optional advisory path: the WSL auditor.** The daily systemd service on the
+owner's WSL host (`scripts/agents/systemd/grenmet-audit-daily.service`, see
+[advisory audit](../agents/advisory-audit.md)) can still collect the same
+sources from private files in `~/.config/grenmet-factory`. Once the runner path is
+on, switch the WSL auditor to runner mode (step 7), or the two paths overwrite
+each other's results every morning.
+
+### Change production from `core` to `dumps` (#3403)
 
 Checked 21 Dec 2026: `production-monitoring` still has `MONITORING_BACKUP_KINDS=core`.
 The last production run that wrote that marker was 13 Dec 2026, so "production backups
@@ -92,25 +112,6 @@ because the daily run uses the collector on `main`:
    0 failures. `backup marker unavailable` instead means the read-only Spaces key
    cannot list the bucket: `core` only fetched one object, `dumps` lists three day
    folders. The next scheduled run then closes the issue by itself.
-
-Nothing is collected or published until
-`MONITORING_DAILY_ENABLED=true` is set (step 8). Because the jobs run on the
-droplets, they work while the owner's PC is off.
-
-The run fails (a red workflow, which GitHub emails about) when monitoring cannot
-report:
-
-- **A collector failed:** its half is published as a coverage gap, and then the job fails.
-- **No collector reported at all** (runner offline, or the job never started): the job fails without touching the issues.
-
-A run where every environment is disabled passes and changes nothing.
-
-**Optional advisory path: the WSL auditor.** The daily systemd service on the
-owner's WSL host (`scripts/agents/systemd/grenmet-audit-daily.service`, see
-[advisory audit](../agents/advisory-audit.md)) can still collect the same
-sources from private files in `~/.config/grenmet-factory`. Once the runner path is
-on, switch the WSL auditor to runner mode (step 7), or the two paths overwrite
-each other's results every morning.
 
 ## How an alert reaches the owner
 

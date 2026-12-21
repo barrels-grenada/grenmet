@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -134,6 +135,7 @@ test("restore puts the worktree back: git knows it again and the files match", (
       name: "task",
       root: f.root,
       repoDir: f.repo,
+      worktreeRoots: [join(f.base, "worktrees")],
       git: defaultGit,
       now: NOW,
     });
@@ -169,6 +171,7 @@ test("restore refuses when the original path exists, and for unknown names", () 
       name: "task",
       root: f.root,
       repoDir: f.repo,
+      worktreeRoots: [join(f.base, "worktrees")],
       git: defaultGit,
     });
     assert.equal(refused.ok, false);
@@ -178,6 +181,7 @@ test("restore refuses when the original path exists, and for unknown names", () 
       name: "../etc",
       root: f.root,
       repoDir: f.repo,
+      worktreeRoots: [join(f.base, "worktrees")],
       git: defaultGit,
     });
     assert.equal(unknown.ok, false);
@@ -348,6 +352,8 @@ test("factory-health --restore brings a worktree back from the command line", ()
         "task",
         "--repo-dir",
         f.repo,
+        "--root",
+        join(f.base, "worktrees"),
         "--quarantine-root",
         f.root,
         "--log",
@@ -364,6 +370,8 @@ test("factory-health --restore brings a worktree back from the command line", ()
         "task",
         "--repo-dir",
         f.repo,
+        "--root",
+        join(f.base, "worktrees"),
         "--quarantine-root",
         f.root,
         "--log",
@@ -396,6 +404,7 @@ const restoreTask = (f, name = "task") =>
     name,
     root: f.root,
     repoDir: f.repo,
+    worktreeRoots: [join(f.base, "worktrees")],
     git: defaultGit,
     now: NOW,
   });
@@ -516,5 +525,160 @@ test("purge skips date-shaped folders that are not real dates", () => {
     assert.ok(existsSync(join(root, "2026-02-31", "x")));
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+const LOCKED = /locked worktree/u;
+const COPIED = /belongs to another path/u;
+const ADMIN_EXISTS = /\.quarantine-admin already exists/u;
+const MOVE_BACK = /could not move it back/u;
+const NOT_UNDER_ROOT = /not an absolute, normalised path under a configured/u;
+
+test("a locked worktree is kept, and unlocking lets it through", () => {
+  const f = fixture();
+  try {
+    git(f.repo, "worktree", "lock", "--reason", "in use", f.wt);
+    const done = quarantineTask(f);
+    assert.equal(done.ok, false);
+    assert.equal(done.keep, true);
+    assert.match(done.why, LOCKED);
+    assert.ok(existsSync(join(f.wt, "b.txt")), "nothing moved");
+    assert.ok(existsSync(join(f.repo, ".git", "worktrees", "task")));
+    git(f.repo, "worktree", "unlock", f.wt);
+    assert.equal(quarantineTask(f).ok, true);
+  } finally {
+    rmSync(f.base, { recursive: true, force: true });
+  }
+});
+
+test("a cp -r copy of a worktree shares the admin folder and must not delete it", () => {
+  const f = fixture();
+  try {
+    const copy = join(f.base, "worktrees", "task-copy");
+    spawnSync("cp", ["-r", f.wt, copy]);
+    const done = quarantineTask(f, "task-copy", copy);
+    assert.equal(done.ok, false);
+    assert.equal(done.keep, true);
+    assert.match(done.why, COPIED);
+    assert.ok(existsSync(join(copy, "b.txt")), "the copy stays");
+    assert.ok(
+      existsSync(join(f.repo, ".git", "worktrees", "task", "HEAD")),
+      "the original's admin folder is intact"
+    );
+    assert.ok(worktreeList(f.repo).includes(f.wt));
+  } finally {
+    rmSync(f.base, { recursive: true, force: true });
+  }
+});
+
+test("a worktree that already holds .quarantine-admin is kept", () => {
+  const f = fixture();
+  try {
+    mkdirSync(join(f.wt, ".quarantine-admin"));
+    const done = quarantineTask(f);
+    assert.equal(done.ok, false);
+    assert.match(done.why, ADMIN_EXISTS);
+    rmSync(join(f.wt, ".quarantine-admin"), { recursive: true });
+    writeFileSync(join(f.wt, ".quarantine-admin"), "tracked");
+    git(f.wt, "add", ".quarantine-admin");
+    git(f.wt, "commit", "-q", "-m", "oops");
+    rmSync(join(f.wt, ".quarantine-admin"));
+    const tracked = quarantineTask(f);
+    assert.equal(tracked.ok, false, "tracked path counts even if deleted");
+    assert.match(tracked.why, ADMIN_EXISTS);
+  } finally {
+    rmSync(f.base, { recursive: true, force: true });
+  }
+});
+
+test("a failed admin copy removes the partial copy and moves the worktree back", () => {
+  const f = fixture();
+  try {
+    const done = quarantineWorktree({
+      dir: f.wt,
+      name: "task",
+      repoDir: f.repo,
+      root: f.root,
+      git: defaultGit,
+      now: NOW,
+      copy: (_from, to) => {
+        mkdirSync(to);
+        writeFileSync(join(to, "half"), "x");
+        throw new Error("ENOSPC");
+      },
+    });
+    assert.equal(done.ok, false);
+    assert.ok(existsSync(join(f.wt, "b.txt")), "moved back");
+    assert.equal(existsSync(join(f.wt, ".quarantine-admin")), false);
+    assert.equal(existsSync(join(f.root, DAY, "task.manifest.json")), false);
+    assert.ok(existsSync(join(f.repo, ".git", "worktrees", "task", "HEAD")));
+  } finally {
+    rmSync(f.base, { recursive: true, force: true });
+  }
+});
+
+test("if the move back also fails the error says where the worktree is", () => {
+  const f = fixture();
+  try {
+    let calls = 0;
+    const done = quarantineWorktree({
+      dir: f.wt,
+      name: "task",
+      repoDir: f.repo,
+      root: f.root,
+      git: defaultGit,
+      now: NOW,
+      rename: (from, to) => {
+        calls += 1;
+        if (calls > 1) throw new Error("EBUSY");
+        renameSync(from, to);
+      },
+      copy: () => {
+        throw new Error("ENOSPC");
+      },
+    });
+    assert.equal(done.ok, false);
+    assert.match(done.why, MOVE_BACK);
+    assert.ok(done.why.includes(join(f.root, DAY, "task")));
+  } finally {
+    rmSync(f.base, { recursive: true, force: true });
+  }
+});
+
+test("restore rejects . and .. entry names and original paths outside the worktree roots", () => {
+  const f = fixture();
+  try {
+    quarantineTask(f);
+    assert.equal(findEntry(f.root, ".."), null);
+    assert.equal(findEntry(f.root, `${DAY}/..`), null);
+    const path = join(f.root, DAY, "task.manifest.json");
+    const original = JSON.parse(readFileSync(path, "utf8"));
+    for (const entry of [".", ".."]) {
+      writeFileSync(path, JSON.stringify({ ...original, entry }));
+      assert.equal(restoreTask(f).ok, false, entry);
+    }
+    for (const originalPath of [
+      "relative/task",
+      join(f.base, "worktrees", "..", "escape", "task"),
+      join(f.base, "elsewhere", "task"),
+      join(f.base, "worktrees"),
+      `${join(f.base, "worktrees")}/`,
+    ]) {
+      writeFileSync(path, JSON.stringify({ ...original, originalPath }));
+      const refused = restoreTask(f);
+      assert.equal(refused.ok, false, originalPath);
+      assert.match(refused.why, NOT_UNDER_ROOT);
+    }
+    const noRoots = restoreWorktree({
+      name: "task",
+      root: f.root,
+      repoDir: f.repo,
+      git: defaultGit,
+    });
+    writeFileSync(path, JSON.stringify(original));
+    assert.equal(noRoots.ok, false, "no configured root means no restore");
+    assert.equal(restoreTask(f).ok, true, "the genuine manifest still works");
+  } finally {
+    rmSync(f.base, { recursive: true, force: true });
   }
 });

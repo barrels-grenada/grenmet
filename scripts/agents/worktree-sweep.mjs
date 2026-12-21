@@ -349,7 +349,7 @@ function sweepEntry(
     return 0;
   }
   out(`keep ${entry.name}: ${moved.why}`);
-  return 1;
+  return moved.keep ? 0 : 1;
 }
 
 export function run(

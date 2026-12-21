@@ -95,8 +95,15 @@ It refuses, changing nothing and keeping the admin copy, if the original path
 exists or if `.git/worktrees/<name>` exists again (a newer worktree reused the
 name; restore under another name by hand or remove that worktree first). Otherwise
 it copies the git admin folder back, moves the entry to its original path and runs
-`git worktree repair`. The manifest paths are normalised and must sit directly
-inside the repository's `worktrees` folder.
+`git worktree repair`. Two manifest paths are checked first: the git admin folder
+must be a normalised path directly inside the repository's `.git/worktrees/`, and
+the original path must be absolute, normalised and inside the configured worktree
+root (`--root`); entry names `.` and `..` are rejected.
+
+Before quarantining, the sweep keeps (and reports) a worktree that is locked
+(`git worktree lock`), whose admin folder does not point back at this exact path
+(for example a `cp -r` copy, which shares the original's admin folder), or that
+already holds a `.quarantine-admin` file or folder.
 
 Only ignored (`!!`) entries under generated folders pass the sweep: any untracked,
 modified, staged or renamed entry, even inside `node_modules` or `dist`, keeps the

@@ -15,6 +15,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -45,6 +46,8 @@ const ADMIN_DIR = ".quarantine-admin";
 const RESERVED_SUFFIX = /\.(manifest\.json|restored)$/u;
 const WHITESPACE = /\s+/u;
 const SAFE_NAME = /^[\w.-]+$/u;
+const safeName = (n) =>
+  typeof n === "string" && SAFE_NAME.test(n) && n !== "." && n !== "..";
 
 export function defaultQuarantineRoot(home = homedir()) {
   return join(home, ".local", "share", "grenmet-factory", "quarantine");
@@ -102,9 +105,35 @@ function uniqueEntry(dayDir, name) {
   return entry;
 }
 
-function failed(root, name, why, now) {
-  logAction(root, "failed", `${name}: ${why}`, now);
-  return { ok: false, why };
+function failed(root, name, why, now, keep = false) {
+  logAction(root, keep ? "kept" : "failed", `${name}: ${why}`, now);
+  return keep ? { ok: false, keep: true, why } : { ok: false, why };
+}
+
+/**
+ * Why this worktree must stay where it is, or null: it is locked
+ * (`git worktree lock`), its admin folder does not belong to this exact path
+ * (a plain `cp -r` copy shares the original's admin folder), or it already holds
+ * a `.quarantine-admin` entry this module would overwrite.
+ */
+function keepReason(dir, own, git) {
+  if (existsSync(join(own, "locked")))
+    return "locked worktree (git worktree lock); kept in place";
+  try {
+    const recorded = readFileSync(join(own, "gitdir"), "utf8").trim();
+    if (realpathSync(recorded) !== realpathSync(join(dir, ".git")))
+      return "git admin folder belongs to another path (a copied worktree?); kept in place";
+  } catch {
+    return "cannot verify that the git admin folder belongs to this path; kept in place";
+  }
+  const tracked = git(dir, ["ls-files", "--", ADMIN_DIR]);
+  if (
+    existsSync(join(dir, ADMIN_DIR)) ||
+    tracked.status !== 0 ||
+    tracked.stdout
+  )
+    return `${ADMIN_DIR} already exists in the worktree; kept in place`;
+  return null;
 }
 
 /** This worktree's own admin folder, only if git reports it under <common>/worktrees/. */
@@ -117,6 +146,16 @@ function ownAdminDir(git, repoDir, gitDir) {
   if (common.status !== 0) return null;
   const own = resolve(gitDir);
   return insideWorktreesFolder(common.stdout, own) ? own : null;
+}
+
+/** True for an absolute, already normalised path strictly inside one of `roots`. */
+function underAnyRoot(path, roots) {
+  if (typeof path !== "string" || !isAbsolute(path) || resolve(path) !== path)
+    return false;
+  return roots.some((root) => {
+    const rel = relative(resolve(root), path);
+    return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
+  });
 }
 
 /** True when `path` is strictly inside <common>/worktrees/ (normalised, with a separator boundary). */
@@ -145,6 +184,7 @@ export function quarantineWorktree({
   checks = [],
   now = new Date(),
   rename = renameSync,
+  copy = cpSync,
   sameDevice = (a, b) => statSync(a).dev === statSync(b).dev,
 }) {
   const head = git(dir, ["rev-parse", "HEAD"]);
@@ -187,6 +227,8 @@ export function quarantineWorktree({
       "git admin folder is not under this repository's worktrees folder; kept in place",
       now
     );
+  const kept = keepReason(dir, own, git);
+  if (kept) return failed(root, name, kept, now, true);
   const adminCopy = join(dest, ADMIN_DIR);
   try {
     writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, {
@@ -206,16 +248,22 @@ export function quarantineWorktree({
   // the entry, then remove only that folder so other worktrees that are missing
   // for a while keep theirs. Both steps use paths git itself reported.
   try {
-    cpSync(own, adminCopy, { recursive: true });
+    copy(own, adminCopy, { recursive: true });
   } catch (error) {
-    rename(dest, dir);
+    rmSync(adminCopy, { recursive: true, force: true }); // the partial copy made here
     rmSync(manifestPath, { force: true });
-    return failed(
-      root,
-      name,
-      `could not copy the git admin folder: ${error.message}`,
-      now
-    );
+    const why = `could not copy the git admin folder: ${error.message}`;
+    try {
+      rename(dest, dir);
+    } catch (moveError) {
+      return failed(
+        root,
+        name,
+        `${why}; and could not move it back, the worktree is now at ${dest}: ${moveError.message}`,
+        now
+      );
+    }
+    return failed(root, name, why, now);
   }
   rmSync(own, { recursive: true, force: true });
   const removed = stripHeavy(dest);
@@ -260,7 +308,7 @@ function dayDirs(root) {
 export function findEntry(root, name) {
   const [first, second] = name.split("/");
   const wanted = second ?? first;
-  if (!SAFE_NAME.test(wanted) || (second && !DAY_DIR.test(first))) return null;
+  if (!safeName(wanted) || (second && !DAY_DIR.test(first))) return null;
   for (const day of second ? [first] : dayDirs(root)) {
     const path = join(root, day, `${wanted}${MANIFEST_SUFFIX}`);
     if (!existsSync(path)) continue;
@@ -282,18 +330,24 @@ export function restoreWorktree({
   root,
   repoDir,
   git,
+  worktreeRoots = [],
   now = new Date(),
   rename = renameSync,
 }) {
   const found = findEntry(root, name);
   if (!found) return { ok: false, why: `no quarantined entry named ${name}` };
   const { manifest, day, path } = found;
-  if (!SAFE_NAME.test(manifest.entry ?? ""))
+  if (!safeName(manifest.entry))
     return { ok: false, why: "manifest entry name is not a plain folder name" };
   const src = join(root, day, manifest.entry);
   const adminCopy = join(src, ADMIN_DIR);
   if (!(existsSync(src) && existsSync(adminCopy)))
     return { ok: false, why: `${src} or its admin copy is missing` };
+  if (!underAnyRoot(manifest.originalPath, worktreeRoots))
+    return {
+      ok: false,
+      why: "manifest original path is not an absolute, normalised path under a configured worktree root",
+    };
   if (existsSync(manifest.originalPath))
     return {
       ok: false,

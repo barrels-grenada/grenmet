@@ -408,6 +408,7 @@ function restoreMain(args, deps, out) {
     name: args.restore,
     root: args.quarantineRoot,
     repoDir: args.repoDir,
+    worktreeRoots: [args.root],
     git: deps.sweepGit ?? defaultGit,
     now: new Date(deps.now),
   });

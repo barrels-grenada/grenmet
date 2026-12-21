@@ -467,3 +467,17 @@ test("only ignored entries may pass as generated: untracked, modified or staged 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a worktree the quarantine keeps by policy (locked, copied) is not a failure", () => {
+  const root = setup(["locked"]);
+  const lines = [];
+  const code = run(["--apply", "--root", root, "--repo-dir", root], {
+    base: baseOf(root),
+    git: fakeGit({ locked: { head: "a", merged: true } }, []),
+    out: (l) => lines.push(l),
+    gate: () => null,
+    quarantine: () => ({ ok: false, keep: true, why: "locked worktree" }),
+  });
+  assert.equal(code, 0);
+  assert.ok(lines.includes("keep locked: locked worktree"));
+});

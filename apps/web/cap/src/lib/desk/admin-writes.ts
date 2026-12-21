@@ -3,6 +3,7 @@ import type {
   CapDisseminationCreate,
   CapFeedImportCreate,
   CapFeedImportUpdate,
+  CapPostEventReviewCreate,
   CapPredefinedAreaCreate,
   CapSettingsUpdate,
   CapWebhookCreate,
@@ -13,6 +14,7 @@ import {
   capDeliveryChannelPublicSchema,
   capDisseminationEntryPublicSchema,
   capFeedImportPublicSchema,
+  capPostEventReviewPublicSchema,
   capPredefinedAreaPublicSchema,
   capSettingsPublicSchema,
   capWebhookCreatedSchema,
@@ -151,6 +153,20 @@ export function recordCapDissemination(
     getAuthConfig(),
     `/cap/alerts/${encodeURIComponent(alertId)}/dissemination`,
     capDisseminationEntryPublicSchema,
+    { accessToken, body, cache: "no-store", method: "POST" }
+  );
+}
+
+/** Adds one review note to a closed (expired or cancelled) warning. The note cannot be changed or removed. */
+export function recordCapPostEventReview(
+  accessToken: string,
+  alertId: string,
+  body: CapPostEventReviewCreate
+) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/cap/alerts/${encodeURIComponent(alertId)}/post-event-reviews`,
+    capPostEventReviewPublicSchema,
     { accessToken, body, cache: "no-store", method: "POST" }
   );
 }

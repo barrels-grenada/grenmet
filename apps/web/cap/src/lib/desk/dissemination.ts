@@ -32,6 +32,14 @@ export function hasDisseminationLog(state: CapLifecycleState): boolean {
   return state === "PUBLISHED" || state === "EXPIRED" || state === "CANCELLED";
 }
 
+/**
+ * Mirrors CLOSED_STATES in the API (`src/cap/dissemination.py`), which decides.
+ * Only a closed warning takes a post-event review note.
+ */
+export function isClosedAlert(state: CapLifecycleState): boolean {
+  return state === "EXPIRED" || state === "CANCELLED";
+}
+
 /** Grenada is UTC−04:00 all year, with no daylight saving. */
 const GRENADA_OFFSET_MS = 4 * 60 * 60 * 1000;
 

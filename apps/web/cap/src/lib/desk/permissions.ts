@@ -31,6 +31,8 @@ export interface DeskPermissions {
   /** `cap.library.approve`: approve a hazard profile version. */
   libraryApprove: boolean;
   libraryManage: boolean;
+  /** `cap.postevent.record`: add a review note to a closed warning (expired or cancelled). */
+  postEventRecord: boolean;
   publish: boolean;
   read: boolean;
   /** `cap.alert.review`: record a review of an alert. */
@@ -67,6 +69,7 @@ export function deskPermissions(access: Access): DeskPermissions {
     integrationsRead: has("cap.integrations.read"),
     libraryApprove: has("cap.library.approve"),
     libraryManage: has("cap.library.manage"),
+    postEventRecord: has("cap.postevent.record"),
     publish: has("cap.alert.publish"),
     read: has("cap.alert.read"),
     review: has("cap.alert.review"),

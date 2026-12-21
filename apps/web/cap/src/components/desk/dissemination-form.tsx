@@ -10,9 +10,12 @@ import {
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { Loader2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useId, useRef } from "react";
 import { recordDissemination } from "@/app/desk/alerts/[id]/dissemination-actions";
-import { DeskErrorNotice } from "@/components/desk/error-notice";
+import {
+  PermanentSaveStatus,
+  usePermanentSave,
+} from "@/components/desk/permanent-save";
 import {
   DISSEMINATION_CHANNEL_LABELS,
   grenadaInputNow,
@@ -47,56 +50,36 @@ export function DisseminationForm({ alertId }: { alertId: string }) {
   const channelRef = useRef<HTMLSelectElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
-  const focusNext = useRef<HTMLElement | null>(null);
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<DeskError | null>(null);
-  const [recorded, setRecorded] = useState(false);
-
-  // The fieldset is disabled while saving, which drops keyboard focus to the
-  // page body. Put it back once the controls are enabled again: a focus call
-  // made any earlier would land on a disabled control.
-  useEffect(() => {
-    if (pending) return;
-    focusNext.current?.focus();
-    focusNext.current = null;
-  }, [pending]);
+  const { error, pending, refuse, save, saved } = usePermanentSave({
+    maybeSaved: MAYBE_SAVED,
+  });
 
   function submit(form: HTMLFormElement) {
     const data = new FormData(form);
     const when = grenadaInputToIso(String(data.get("disseminated_at") ?? ""));
-    setError(null);
-    setRecorded(false);
     if (!when) {
-      setError(TIME_ERROR);
+      refuse(TIME_ERROR);
       return;
     }
     const recipient = String(data.get("recipient") ?? "").trim();
     const note = String(data.get("note") ?? "").trim();
-    startTransition(async () => {
-      const result = await recordDissemination(alertId, {
-        channel: String(data.get("channel") ?? ""),
-        disseminated_at: when,
-        note: note || null,
-        recipient: recipient || null,
-      }).catch(() => {
-        // The connection dropped: the desk's error page would lose what was
-        // typed. Failures on the server are already reported there.
-        return { error: MAYBE_SAVED, ok: false } as const;
-      });
-      if (result.ok) {
-        form.reset();
-        focusNext.current = channelRef.current;
-        setRecorded(true);
-        router.refresh();
-      } else {
-        focusNext.current = submitRef.current;
-        // No refresh here: with the service or the connection down it would
-        // replace this page, and what was typed, with an error page.
-        setError(
-          result.error.kind === "unavailable" ? MAYBE_SAVED : result.error
-        );
+    save(
+      () =>
+        recordDissemination(alertId, {
+          channel: String(data.get("channel") ?? ""),
+          disseminated_at: when,
+          note: note || null,
+          recipient: recipient || null,
+        }),
+      {
+        focusAfterFailure: submitRef,
+        focusAfterSave: channelRef,
+        onSaved: () => {
+          form.reset();
+          router.refresh();
+        },
       }
-    });
+    );
   }
 
   const titleId = `${idPrefix}-title`;
@@ -199,20 +182,14 @@ export function DisseminationForm({ alertId }: { alertId: string }) {
         A saved entry cannot be changed or removed. Leave out personal phone
         numbers.
       </p>
-      <DeskErrorNotice error={error} />
-      {error === MAYBE_SAVED ? (
-        <a
-          className="text-body-sm text-info inline-flex min-h-11 items-center underline"
-          href={`/desk/alerts/${alertId}`}
-          rel="noreferrer"
-          target="_blank"
-        >
-          Check the list in a new tab
-        </a>
-      ) : null}
-      <p className="text-body-sm" role="status">
-        {recorded ? "Recorded." : null}
-      </p>
+      <PermanentSaveStatus
+        alertId={alertId}
+        checkText="Check the list in a new tab"
+        error={error}
+        maybeSaved={MAYBE_SAVED}
+        saved={saved}
+        savedText="Recorded."
+      />
     </form>
   );
 }

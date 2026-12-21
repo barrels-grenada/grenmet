@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { grenadaInputNow, grenadaInputToIso } from "./dissemination";
+import {
+  grenadaInputNow,
+  grenadaInputToIso,
+  isClosedAlert,
+} from "./dissemination";
 
 describe("grenadaInputToIso", () => {
   it("reads a typed Grenada time as UTC-4 and returns the UTC instant", () => {
@@ -52,5 +56,23 @@ describe("grenadaInputNow", () => {
     expect(grenadaInputToIso(grenadaInputNow(now))).toBe(
       "2026-12-21T18:30:00.000Z"
     );
+  });
+});
+
+describe("isClosedAlert", () => {
+  it("is true for an expired and for a cancelled warning, the two states that take a post-event review", () => {
+    expect(isClosedAlert("EXPIRED")).toBe(true);
+    expect(isClosedAlert("CANCELLED")).toBe(true);
+  });
+
+  it("is false for a draft, a submitted, an approved and a published warning, which are not closed", () => {
+    for (const state of [
+      "DRAFT",
+      "SUBMITTED",
+      "APPROVED",
+      "PUBLISHED",
+    ] as const) {
+      expect(isClosedAlert(state)).toBe(false);
+    }
   });
 });

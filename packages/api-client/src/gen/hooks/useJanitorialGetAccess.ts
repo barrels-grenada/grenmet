@@ -35,7 +35,7 @@ export function janitorialGetAccessQueryOptions(
   const queryKey = janitorialGetAccessQueryKey();
   return queryOptions<
     JanitorialAccess,
-    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     JanitorialAccess,
     typeof queryKey
   >({
@@ -64,7 +64,7 @@ export function useJanitorialGetAccess<
     query?: Partial<
       QueryObserverOptions<
         JanitorialAccess,
-        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
@@ -97,7 +97,7 @@ export function useJanitorialGetAccess<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<ApiError | ValidationErrorResponse>
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
   return withQueryKey(queryResult, queryKey as TQueryKey);

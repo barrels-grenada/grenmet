@@ -36,7 +36,7 @@ export function transportGetCurrentTimetableQueryOptions(
   return queryOptions<
     TimetableVersionDetail,
     ResponseErrorConfig<
-      ApiError | ApiError | ValidationErrorResponse | ApiError
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TimetableVersionDetail,
     typeof queryKey
@@ -67,7 +67,7 @@ export function useTransportGetCurrentTimetable<
       QueryObserverOptions<
         TimetableVersionDetail,
         ResponseErrorConfig<
-          ApiError | ApiError | ValidationErrorResponse | ApiError
+          ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -103,7 +103,7 @@ export function useTransportGetCurrentTimetable<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      ApiError | ApiError | ValidationErrorResponse | ApiError
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 

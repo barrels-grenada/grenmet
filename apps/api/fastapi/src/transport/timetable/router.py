@@ -48,7 +48,7 @@ UNAVAILABLE: Responses = {
     status_code=status.HTTP_200_OK,
     summary="Get my transport permissions",
     description="Returns which transport portal actions the signed-in user may take, so clients can show or hide controls. The API still enforces every permission.",
-    responses={status.HTTP_401_UNAUTHORIZED: {"model": ApiError}},
+    responses={**AUTHENTICATED},
 )
 async def get_access(*, user: BrowserUser) -> Any:
     return service.access(user)
@@ -139,7 +139,7 @@ async def update_stop(
     status_code=status.HTTP_200_OK,
     summary="Get the timetable in force",
     description="Returns the published timetable in force today (Grenada time) with its trips and stop times. Any signed-in user may read it.",
-    responses={**NOT_FOUND, **UNAVAILABLE},
+    responses={**AUTHENTICATED, **NOT_FOUND, **UNAVAILABLE},
 )
 async def get_current_timetable(
     *, _user: BrowserUser, session: TransportSession

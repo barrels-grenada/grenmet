@@ -35,10 +35,10 @@ Not in this slice: the release-scope entry, a Compose service and a Traefik rout
   Advanced page links there: `https://gms.barrels.gd`, staging
   `https://gms.staging.barrels.gd`, as `docker-compose.deploy.yml` sets them),
   `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `BARRELS_RUNTIME`.
-- One Worker secret: `HR_SSO_CLIENT_SECRET` (the same value as the API's). Unset keeps
-  sign-in off (the callback answers 503). HR sends no mail, so there is no
-  `RESEND_API_KEY`, and `TRUSTED_WEB_SECRET` is not needed: HR does not pass a visitor
-  address to `@barrelsgd/auth`.
+- Two Worker secrets: `HR_SSO_CLIENT_SECRET` (the same value as the API's; unset keeps
+  sign-in off, the callback answers 503) and `TRUSTED_WEB_SECRET` (the same value as the
+  API's; HR forwards the visitor address with it since #4583, see the N1 note under
+  Production go-live). HR sends no mail, so there is no `RESEND_API_KEY`.
 - Build: `pnpm --filter @barrelsgd/web-hr build:cf` needs no placeholder secret, unlike
   gaa-admin (`RESEND_API_KEY`); every server variable in `src/env.ts` has a default.
 - Observability is off in both environments, as in ops (#4272). Workers logs record

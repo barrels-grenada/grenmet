@@ -546,6 +546,10 @@ services:
       EMAIL_RENDER_URL: ${EMAIL_RENDER_URL:-}
       EMAIL_RENDER_SECRET: ${EMAIL_RENDER_SECRET:-}
       NOTIFICATIONS_WEB_BASE_URL: https://gms.${BASE_DOMAIN}
+      # Notification emails keep a link only to the portal or a registered app
+      # (notifications/dispatch.py link_url); without this, an HR app link (flag
+      # hr-app-notification-links) is dropped from the email (#4265).
+      HR_APP_URL: https://hr.${BASE_DOMAIN}
       NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS: ${NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS?Render notification policy before deployment}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-false}

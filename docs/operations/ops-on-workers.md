@@ -170,13 +170,10 @@ or remove the two names in the rule; until the rule matches `main` again the dai
 check on `main` stays red); removing only the domain leaves the host reaching
 Traefik with a 403 or 404 instead of the homepage 302.
 
-Go-live blocker (N1): on dev HR sends no `TRUSTED_WEB_SECRET`, so on Workers every HR sign-in
-redeem (`/auth/apps/hr/handoff/redeem`, 60 a minute, keyed by `handoff_redeem_address` in
-`rate_limit.py`, which honours `X-Visitor-IP` only from a secret holder) shares Cloudflare's
-connecting address: anyone spamming the callback could lock every member of staff out of HR
-sign-in. The fix makes HR forward the visitor address as ops does
-(`fix/hr-forward-visitor-address`); it must be in the release, and HR then also needs
-`TRUSTED_WEB_SECRET` as a production Worker secret in step 4.
+Go-live blocker (N1), fixed in code by #4583 (merged into dev; ships with the next tag,
+planned v1.28.1): HR now forwards the visitor address as ops does, but only when
+`TRUSTED_WEB_SECRET` is set, so it must be a production Worker secret on `hr-web` in step 4
+(details in `docs/operations/hr-on-workers.md`).
 
 ## Rollback
 

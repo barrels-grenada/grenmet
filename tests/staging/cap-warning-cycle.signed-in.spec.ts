@@ -125,12 +125,17 @@ test.describe("CAP desk, warning cycle", {
       });
       const page = await context.newPage();
       await page.goto(host(stagingDomain, "cap", "/desk"));
-      const state = await deskCall(page, "GET", "/cap/alerts/");
+      const state = await deskCall(page, "GET", `/cap/alerts/${alertId}`);
       // A draft that never reached publication needs no cancel and is harmless.
       if (!state.published) return;
-      const outcome = await deskCall(page, "POST", "/cap/alerts//cancel", {
-        note: "End-to-end staging cleanup",
-      });
+      const outcome = await deskCall(
+        page,
+        "POST",
+        `/cap/alerts/${alertId}/cancel`,
+        {
+          note: "End-to-end staging cleanup",
+        }
+      );
       expect(
         outcome.ok,
         "a published exercise warning could not be cancelled"

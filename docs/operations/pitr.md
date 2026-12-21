@@ -18,7 +18,7 @@ age-encrypted dumps stay: they are the logical, per-database fallback.
 4. **Merge the deploy change** that keeps recovery on across deploys and passes the values ([before enabling](#before-enabling)). It is not written yet, and staging deploys would undo recovery without it.
 5. **Enter the values** from steps 1 to 3 on the [`staging` environment](https://github.com/barrels-grenada/grenmet/settings/environments), then with engineering [switch it on in staging](#enable-staging-first), which takes the first base backup, and run the [staging drill](#restore-to-a-timestamp-staging-test-procedure).
 6. **Move production to PostgreSQL 18** ([upgrade plan](postgres-18-upgrade.md)). Production runs 17 (checked 21 Dec 2026) and this image is 18 only.
-7. **Approve production** once every [precondition](#preconditions-for-enabling-production) is true: the staging drill has passed with its time recorded, and the alert and the disk check are live.
+7. **Approve production** once [preconditions](#preconditions-for-enabling-production) 1, 2, 3, 5 and 6 are true; 4 and 7 follow right after it is switched on. In short: the staging drill has passed with its time recorded, and the alert and the disk check are live.
 
 ## Decisions
 
@@ -161,14 +161,15 @@ under the core lock with an alert when it fails.
 
 ## Preconditions for enabling production
 
-Do not switch production on until 1, 2, 3 and 5 are true (staging may run without 2 and 3 while drilling). Points 4 and 6 need a running production archive, so do them straight after its first base backup. Until both pass, production recovery is not proven: keep relying on the nightly dumps.
+Do not switch production on until 1, 2, 3, 5 and 6 are true (staging may run without 2 and 3 while drilling). Points 4 and 7 need the production archive running: do 7 straight after the connection check ([Enable, step 3](#enable-staging-first)) and 4 after the first base backup. Until both pass, production recovery is not proven: keep relying on the nightly dumps.
 
 1. A full staging drill has passed and its RTO is recorded, and production runs PostgreSQL 18.
 2. Alerting is wired on `pitr-health.sh` (every 5 minutes, failure alerts the owner's channel). Alert wiring in a workflow is a `.github` change: owner-merge follow-up, not in this PR. A host timer that posts to the existing alert channel is the alternative.
 3. The disk check is live: a failing archive keeps every WAL segment on disk, a full disk makes PostgreSQL PANIC and stops the whole site. With `archive_timeout=300` and steady writes that is at least 4.6 GB a day. `pitr-health.sh` alerts at 2 GB in `pg_wal` or under 20% free; confirm those limits suit the production volume before enabling.
 4. The owner has opened a production backup with the production private key: after the first production base backup, `wal-g backup-fetch` and one `wal-g wal-fetch`, off the server. Then delete the container, the volume and the secrets file. Repeat it with the [monthly decrypt test](restore-drill.md).
 5. The production recovery procedure is written and rehearsed. The [outline below](#restore-to-a-timestamp-staging-test-procedure) does not say how the restored volume reaches the core host without the private key, which volume name to use, or when to raise the generation.
-6. The production bucket lock is proven, because a mistyped prefix protects nothing and shows no error. Read the rule back in the bucket's Settings, or with `npx wrangler r2 bucket lock list grenmet-pitr-production`. Then run the lock test ([pass criterion 5](#restore-to-a-timestamp-staging-test-procedure)) on production's container.
+6. The production bucket's lock rule has been read back, because a mistyped prefix protects nothing and shows no error: in the bucket's Settings, or with `npx wrangler r2 bucket lock list grenmet-pitr-production`. Its prefix and 28 days match [the owner steps](#owner-steps).
+7. The lock test ([pass criterion 5](#restore-to-a-timestamp-staging-test-procedure)) has passed on production's container. If it fails, correct the rule and run it again before relying on the archive; a rule also protects objects that are already there.
 
 ## Enable (staging first)
 
@@ -235,7 +236,7 @@ docker login ghcr.io                             # only while the image is priva
 export PITR_POSTGRES_IMAGE='ghcr.io/barrels-grenada/postgres-walg@<digest>'
 export WALG_S3_PREFIX='s3://<bucket>/<env>/pitr/<generation>/<source sysid>'
 T='2026-12-20 14:30:00+00'                       # target time, UTC
-docker run --rm -e WALG_S3_PREFIX --env-file ~/pitr-restore-secrets "$PITR_POSTGRES_IMAGE" wal-g backup-list
+docker run --rm -e WALG_S3_PREFIX --env-file <(grep -v "^WALG_PGP_KEY" ~/pitr-restore-secrets) "$PITR_POSTGRES_IMAGE" wal-g backup-list   # needs no key
 BASE=base_...                                    # the newest one BEFORE T, not LATEST
 docker volume create pitr-test
 docker run --rm -e WALG_S3_PREFIX -v pitr-test:/var/lib/postgresql --env-file ~/pitr-restore-secrets \
@@ -266,7 +267,7 @@ Pass criteria, all on staging:
 2. Restore with target `T1 + 1 minute`. The first row exists and the second does not.
 3. Alembic revision matches the code head (as in [the restore drill](restore-drill.md)).
 4. Record wall-clock time from `backup-fetch` start to ready: that is the RTO on that machine. Put it, the machine, the date and the run ID in this page's status line.
-5. The bucket lock works. This writes a small test object, tries to overwrite and delete it, and lists it. Both attempts must be refused, and the listing must still show it with its **first** time. It then stays for 28 days, which is harmless:
+5. The bucket lock works. This writes a small test object, tries to overwrite and delete it, and lists it. Both attempts must be refused (R2 answers `ObjectLockedByBucketPolicy`), and the listing must still show it with its **first** time. It then stays for 28 days, which is harmless:
 
    ```bash
    docker exec -e WALG_S3_MAX_RETRIES=0 grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g st put /etc/hostname lock-test && wal-g st ls | grep lock-test; sleep 5; wal-g st put -f /etc/hostname lock-test; wal-g st rm lock-test.zst; wal-g st ls | grep lock-test'
@@ -285,7 +286,7 @@ runs readiness checks and reopens only after the smoke checks.
 
 1. `psql -c "select last_archived_wal, last_failed_wal, last_failed_time, failed_count from pg_stat_archiver"` names the segment that fails. Read the db log for the `wal-g` error.
 2. Credentials or network (expired or revoked host token, R2 outage): fix the cause. PostgreSQL retries by itself and the backlog uploads in order; check `pg_wal` shrinks.
-3. Lock refusal (an `overwrite`/`object locked` error). The script treats the stored `<segment>.zst` as done only when it was uploaded after the local segment was written. So a refusal that persists means one of these:
+3. Lock refusal (`ObjectLockedByBucketPolicy` on R2). The script treats the stored `<segment>.zst` as done only when it was uploaded after the local segment was written. So a refusal that persists means one of these:
    - **The log says the stored copy is older than the segment.** This database is a restored or rolled-back copy writing into its old archive.
    - The stored object has another name, or WAL-G's answer has another format.
 

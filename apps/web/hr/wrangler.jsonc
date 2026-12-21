@@ -35,10 +35,14 @@
     // Advanced settings link to the GMS Admin screens still hosted there (#2273).
     "GAA_ADMIN_APP_URL": "https://gms.barrels.gd",
     // Read by packages/auth (cloudflare-worker.ts) and checked by its guard test.
-    "BARRELS_RUNTIME": "workers"
+    // Cloudflare is the only proxy in front of a Worker and appends the visitor.
+    "BARRELS_RUNTIME": "workers",
+    "VISITOR_IP_PROXY_HOPS": "1"
   },
   // Secrets (never in this file): HR_SSO_CLIENT_SECRET (the same value as the
-  // API's; unset keeps sign-in off). Set with `wrangler secret put`.
+  // API's; unset keeps sign-in off) and TRUSTED_WEB_SECRET (same value as the API;
+  // lets the Worker pass the visitor address on the sign-in hand-off). Set with
+  // `wrangler secret put`.
   "env": {
     "staging": {
       "name": "hr-web-staging",
@@ -61,7 +65,8 @@
         "AUTH_API_V1_STR": "/api/v1",
         "AUTH_APP_URL": "https://auth.staging.barrels.gd",
         "GAA_ADMIN_APP_URL": "https://gms.staging.barrels.gd",
-        "BARRELS_RUNTIME": "workers"
+        "BARRELS_RUNTIME": "workers",
+        "VISITOR_IP_PROXY_HOPS": "1"
       }
     }
   }

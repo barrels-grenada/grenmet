@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
@@ -36,12 +37,21 @@ export const utilsTestEmailStatus403Schema = apiErrorSchema;
  */
 export const utilsTestEmailStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Utilstestemail
+ */
+export const utilsTestEmailStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const utilsTestEmailResponseSchema = utilsTestEmailStatus201Schema;
 
 export const utilsTestEmailErrorSchema = z.union([
   utilsTestEmailStatus401Schema,
   utilsTestEmailStatus403Schema,
   utilsTestEmailStatus422Schema,
+  utilsTestEmailStatus429Schema,
 ]);
 
 export const utilsTestEmailQuerySchema = z.object({

@@ -2128,6 +2128,14 @@
       "audit_reads": false,
       "description": "Send a notice to a department or role of an organisation"
     },
+    "operations.test_email.send": {
+      "binding": "global",
+      "entitlement": "operations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Send the platform's fixed test email to any address, five a minute (needs two-step sign-in)"
+    },
     "opslog.entries.edit": {
       "binding": "organisation",
       "entitlement": "opslog",

@@ -54,23 +54,28 @@ async function withdraw(
   expect(response.status(), "withdrawing the journey's warning").toBe(200);
 }
 
-/** Validate, tick the review box, then press the step's button. */
-async function reviewedStep(page: Page, button: string, message: string) {
+/**
+ * Wait for the alert's current state, validate, tick the review box, press the
+ * step's button. The state wait matters: the page refreshes after each step,
+ * and a validation answered before the refresh is for the old state, so the
+ * review box stays disabled.
+ */
+async function reviewedStep(page: Page, state: string, button: string) {
+  await expect(page.getByText(state)).toBeVisible();
   await page.getByRole("button", { name: "Validate", exact: true }).click();
   await expect(page.getByText("Validation passed.")).toBeVisible();
   await page
     .getByLabel("I have reviewed this saved alert and its validation results.")
     .check();
   await page.getByRole("button", { name: button, exact: true }).click();
-  return message;
 }
 
 async function publishFromDraft(page: Page) {
-  await reviewedStep(page, "Request review", "Review requested.");
+  await reviewedStep(page, "Draft. Validate it", "Request review");
   await expect(page.getByText("Review requested.")).toBeVisible();
-  await reviewedStep(page, "Approve", "Approved.");
+  await reviewedStep(page, "Awaiting approval.", "Approve");
   await expect(page.getByText("Approved.", { exact: true })).toBeVisible();
-  await reviewedStep(page, "Publish", "Published.");
+  await reviewedStep(page, "Approved. Publishing issues", "Publish");
   await page.getByRole("button", { name: "Publish now" }).click();
   await expect(page.getByText("Published.", { exact: true })).toBeVisible();
 }

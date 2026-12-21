@@ -7,7 +7,7 @@ import {
   expect,
   host,
   IS_LOCAL_TARGET,
-  seedStagingAccess,
+  installStagingAccess,
   signInWithPassword,
   test,
   watchPageErrors,
@@ -119,7 +119,7 @@ test.describe("CAP desk, warning cycle", {
     // A fresh context: the test's page is already closed after a timeout.
     const context = await browser.newContext({ storageState: session });
     try {
-      await seedStagingAccess(context, {
+      await installStagingAccess(context, {
         credentials: cloudflareAccess,
         domain: stagingDomain,
       });

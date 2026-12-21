@@ -44,7 +44,8 @@ async def test_unapproved_profile_cannot_start_an_alert(
 async def test_approved_profile_starts_only_a_draft_with_version_provenance(
     profile_session: AsyncSession,
 ) -> None:
-    from src.cap.models import CapJobEvent, CapLifecycleState, CapSeverity
+    from src.cap.models import CapJobEvent, CapLifecycleState
+    from src.hazard_library.cap_codes import CapSeverity
     from tests.factories import make_user
 
     author = await make_user(profile_session, superuser=True)

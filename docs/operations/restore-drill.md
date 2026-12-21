@@ -2,7 +2,7 @@
 
 **Status:** Passed against the production backup. Run 41789991594 (2026-11-04) succeeded: the restore step took about 1.5 minutes and the whole run 1 minute 57 seconds. Run 42679143332 (2026-11-09) passed end to end and closed [#926](https://github.com/barrels-grenada/grenmet/issues/926). Runs monthly (see Schedule below); the application check (`api_check`) has not been run.  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-21  
 
 Proves that the latest off-host backups rebuild every core database and match the
 code, and once a month that the oldest backup set still kept restores too, so the whole
@@ -13,14 +13,14 @@ workflow is `.github/workflows/restore-drill.yml`; the logic is
 ## What it checks
 
 1. Downloads one backup set from Spaces with a read-only credential: the newest
-   (default) or the oldest still kept (`--pick oldest`, see below). It reads the
-   scheduled backup's `production/YYYY/MM/DD/<database>_<timestamp>.dump.age` objects (plain
-   `.dump` ones from before encryption are still read), or
-   the `backup-core.py` sets under `<environment>/core/` if
-   `<environment>/core/latest-success.json` exists. For the newest set, every
-   required database (`app_prod`, `wxwatch`, `wxproducts`, `janitorial`, `transport`,
-   `eregister`) needs a dump under 24 hours old; extra ones such as the CMS
-   are restored too.
+   (default) or the oldest still kept (`--pick oldest`, see below). Production has two
+   sources and the drill looks at both: the scheduled backup's
+   `production/YYYY/MM/DD/<database>_<timestamp>.dump.age` objects (plain `.dump` ones
+   from before encryption are still read), and the `backup-core.py` sets under
+   `production/core/`, which only a hand-run core backup writes. Staging has core sets
+   only. The newest set must be 24 hours old or newer and hold every required database
+   (`app_prod`, `wxwatch`, `wxproducts`, `janitorial`, `transport`, `eregister`); extra
+   ones such as the CMS are restored too.
 2. Restores each into a throwaway PostgreSQL container whose data lives in tmpfs, so
    nothing is written to disk. The drill mounts a tmpfs at every path the image declares
    as a volume (`/var/lib/postgresql/data` for 17, `/var/lib/postgresql` for 18) and
@@ -135,13 +135,25 @@ that does not ask for anything else behaves as before.
 
 | | `newest` (default) | `oldest` |
 | --- | --- | --- |
-| Which set | The latest dump of each database | The oldest complete set still in the bucket |
+| Which set | Production: the newer of the latest core set and the latest nightly dump of each database. Staging: the latest core set | The oldest complete set still in the bucket |
 | Age limit | Under 24 hours (`--max-age-hours`) | None: it is old on purpose |
 | Migration check | Revision must equal the release's head | Revision must be recorded; an older one is expected |
 | API check | Allowed | Refused, because the release's API needs its own schema |
 | Scheduled | 1st of the month | 15th of the month |
 
-What counts as a complete set:
+How `newest` treats the core marker, `production/core/latest-success.json`
+([#3403](https://github.com/barrels-grenada/grenmet/issues/3403)):
+
+- **Valid but over 24 hours old:** not used. The drill takes the nightly dumps and the
+  summary says why the core set was not used. It fails if they are too old as well.
+- **Damaged, for another environment, dated in the future, or fresh with a required
+  database missing:** the drill fails, even when the nightly dumps are fine and even when
+  the damaged marker is old. `backup-core.py` never publishes such a marker, so it means
+  a bug or tampering. A nightly dump dated in the future fails the drill for the same
+  reason.
+- **No marker:** the nightly dumps are used. On staging, no marker or an old one fails.
+
+What counts as a complete set for `oldest`:
 
 - Daily layout (`production/YYYY/MM/DD/`): a day folder that holds a dump of every
   required database. Earlier days missing one are skipped. Within the day the earliest
@@ -153,8 +165,10 @@ What counts as a complete set:
   fails the drill: that is tampering or a bug, not an incomplete set.
 - Equal timestamps resolve by object key or batch name, so a rerun picks the same set.
 
-The summary and the result file record the pick, when the set was taken, its age in
-days and how many incomplete sets were skipped. If the age is far below the retention
+The summary and the result file record the pick, its `source` (`core`, or `daily` for the
+nightly dumps) and when the set was taken. For `newest` they say why a source had no
+usable set; for `oldest` they add the age in days and how many incomplete sets were
+skipped. If the age is far below the retention
 in the [retention table](../infrastructure.md#retention-table), the lifecycle rule is
 deleting copies too early. The oldest set is close to its expiry, so if Spaces removes
 it during the download the run fails; dispatch it again.
@@ -253,7 +267,9 @@ fewer rows than today's.
 ## Schedule
 
 The drill runs on the 1st of each month at 05:30 UTC against the newest production
-backup set and the latest release, with no API check. On the 15th at 05:30 UTC it
+backup set and the latest release, with no API check. GitHub can start it many hours late:
+the runs of 1 and 15 December 2026 started 18 h 38 min and 19 h 57 min after their time.
+A scheduled run uses the drill script on `main`, so a fix counts once it is merged there. On the 15th at 05:30 UTC it
 restores the oldest kept production set instead. Two dates rather than two restores in
 one run keep each run as short as before and never queue two drills together. A failed scheduled run opens (or adds
 a comment to) the issue "friction: monthly restore drill failed". Dispatch it by hand

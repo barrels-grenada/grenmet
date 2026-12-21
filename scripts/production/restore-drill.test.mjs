@@ -330,6 +330,34 @@ function writeDay(
   }
 }
 
+// One backup-core.py set in the fake bucket, with the latest-success marker the drill
+// reads. `change` returns an altered marker (or a string, written as it is).
+function writeCore(
+  root,
+  daysAgo,
+  { environment = "production", change = (marker) => marker } = {}
+) {
+  const core = join(root, environment, "core");
+  const when = new Date(Date.now() - daysAgo * DAY_MS);
+  const name = `${when.toISOString().replace(/[-:]/gu, "").slice(0, 15)}Z-aaaaaaaa`;
+  mkdirSync(join(core, name), { recursive: true });
+  for (const database of DATABASES) {
+    writeFileSync(join(core, name, `${database}.dump`), "x");
+  }
+  const marker = change({
+    environment,
+    completed_at: when.toISOString(),
+    databases: DATABASES.map((database) => ({
+      database,
+      key: `${environment}/core/${name}/${database}.dump`,
+    })),
+    absent_before_provisioning: [],
+  });
+  const text = typeof marker === "string" ? marker : JSON.stringify(marker);
+  writeFileSync(join(core, name, "success.json"), text);
+  writeFileSync(join(core, "latest-success.json"), text);
+}
+
 // Runs restore-drill.py against a fake bucket and fake docker; returns what it left.
 function drillRun({
   flags = [],
@@ -427,6 +455,260 @@ test("the default pick is still the newest backup", () => {
   }
 });
 
+// The hand-run core backup and the nightly dumps are both kept: newest means the newer
+// of the two, never the core set just because its marker exists (#3403).
+const HOUR = 1 / 24;
+const NEWEST = {
+  "a core marker that is only too old gives way to fresh nightly dumps": {
+    populate: (root) => {
+      writeCore(root, 19);
+      writeDay(root, 3 * HOUR);
+    },
+    source: "daily",
+    hours: 3,
+    says: [
+      "from the nightly dumps",
+      "Not used: core backup older than 24 hours",
+    ],
+  },
+  "nightly dumps newer than a fresh core set win": {
+    populate: (root) => {
+      writeCore(root, 5 * HOUR);
+      writeDay(root, 2 * HOUR);
+    },
+    source: "daily",
+    hours: 2,
+    says: ["from the nightly dumps"],
+  },
+  "a core set newer than fresh nightly dumps wins": {
+    populate: (root) => {
+      writeCore(root, 1 * HOUR);
+      writeDay(root, 4 * HOUR);
+    },
+    source: "core",
+    hours: 1,
+    says: ["from the core backup"],
+  },
+  "a fresh core set is used when the nightly dumps are too old": {
+    populate: (root) => {
+      writeCore(root, 1 * HOUR);
+      writeDay(root, 30 * HOUR);
+    },
+    source: "core",
+    hours: 1,
+    says: ["from the core backup", "Not used: nightly dumps"],
+  },
+  "a fresh core set is used when a nightly dump is missing": {
+    populate: (root) => {
+      writeCore(root, 1 * HOUR);
+      writeDay(root, 0, ["app_prod"]);
+    },
+    source: "core",
+    hours: 1,
+    says: ["from the core backup", "Not used: nightly dumps"],
+  },
+  "without a core marker the nightly dumps are used": {
+    populate: (root) => writeDay(root, 3 * HOUR),
+    source: "daily",
+    hours: 3,
+    says: ["from the nightly dumps"],
+  },
+};
+
+for (const [label, { populate, source, hours, says }] of Object.entries(
+  NEWEST
+)) {
+  test(`newest on production: ${label}`, () => {
+    const run = drillRun({ populate });
+    if (run.code !== 0) {
+      fail(run.stdout + run.stderr);
+    }
+    const { backup, databases } = run.result;
+    const age = (Date.now() - Date.parse(backup.taken_at)) / (HOUR * DAY_MS);
+    if (backup.source !== source || Math.abs(age - hours) > 0.1) {
+      fail(JSON.stringify(backup));
+    }
+    if (Object.keys(databases).sort().join() !== DATABASES.join()) {
+      fail(`restored ${Object.keys(databases)}`);
+    }
+    for (const text of says) {
+      if (!run.stdout.includes(text)) {
+        fail(`missing "${text}" in ${run.stdout}`);
+      }
+    }
+  });
+}
+
+const NOTHING_FRESH = {
+  "both sources are too old": (root) => {
+    writeCore(root, 19);
+    writeDay(root, 30 * HOUR);
+  },
+  "the core set is too old and a nightly dump is missing": (root) => {
+    writeCore(root, 19);
+    writeDay(root, 0, ["app_prod"]);
+  },
+  "the core set is too old and there are no nightly dumps": (root) =>
+    writeCore(root, 19),
+  "there is no core marker and the nightly dumps are too old": (root) =>
+    writeDay(root, 30 * HOUR),
+};
+
+for (const [label, populate] of Object.entries(NOTHING_FRESH)) {
+  test(`newest on production fails when ${label}`, () => {
+    const run = drillRun({ populate });
+    if (run.code === 0 || run.result.passed || run.result.backup.source) {
+      fail(run.stdout + run.stderr);
+    }
+    if (!run.stdout.includes("nightly dumps")) {
+      fail(`the failure must name the source: ${run.stdout}`);
+    }
+    if (run.argv.some((a) => a[0] === "run")) {
+      fail("nothing may be restored");
+    }
+  });
+}
+
+const withKey = (key) => (marker) => ({
+  ...marker,
+  databases: [{ ...marker.databases[0], key }, ...marker.databases.slice(1)],
+});
+const BAD_MARKERS = {
+  "names another environment": (marker) => ({
+    ...marker,
+    environment: "staging",
+  }),
+  "names no environment": ({ environment: _, ...marker }) => marker,
+  "lists no database": (marker) => ({ ...marker, databases: [] }),
+  "lists a database twice": (marker) => ({
+    ...marker,
+    databases: [...marker.databases, marker.databases[0]],
+  }),
+  "points at another environment's dump": withKey(
+    "staging/core/b1/app_prod.dump"
+  ),
+  "points outside the core folder": withKey(
+    "production/core/../../etc/app_prod.dump"
+  ),
+  "has no completion time": ({ completed_at: _, ...marker }) => marker,
+  "has a completion time that is not text": (marker) => ({
+    ...marker,
+    completed_at: 1,
+  }),
+  "has a completion time without a timezone": (marker) => ({
+    ...marker,
+    completed_at: marker.completed_at.slice(0, 19),
+  }),
+  "lists databases in another shape": (marker) => ({
+    ...marker,
+    databases: DATABASES,
+  }),
+  "is a list": () => "[]",
+  "is not JSON": () => "{",
+};
+
+for (const [label, change] of Object.entries(BAD_MARKERS)) {
+  // An old marker gets no free pass: only a valid one may give way to the dumps.
+  for (const daysAgo of [1 * HOUR, 19]) {
+    const age = daysAgo > 1 ? "old" : "fresh";
+    test(`newest on production fails when a ${age} core marker ${label}`, () => {
+      const run = drillRun({
+        populate: (root) => {
+          writeCore(root, daysAgo, { change });
+          writeDay(root, 2 * HOUR);
+        },
+      });
+      if (run.code === 0 || !run.stdout.includes("drill stopped")) {
+        fail(run.stdout + run.stderr);
+      }
+      if (run.result.backup.source || run.argv.some((a) => a[0] === "run")) {
+        fail("a bad marker must stop the drill before anything is restored");
+      }
+    });
+  }
+}
+
+const NOT_PUBLISHED = {
+  "is dated in the future": (marker) => ({
+    ...marker,
+    completed_at: new Date(Date.now() + DAY_MS).toISOString(),
+  }),
+  "leaves out a required database": (marker) => ({
+    ...marker,
+    databases: marker.databases.slice(1),
+  }),
+  "says a database was absent": (marker) => ({
+    ...marker,
+    absent_before_provisioning: ["gms_cms"],
+  }),
+};
+
+for (const [label, change] of Object.entries(NOT_PUBLISHED)) {
+  // backup-core.py never publishes such a marker, so it is not an ordinary gap.
+  test(`newest on production fails when a fresh core marker ${label}`, () => {
+    const run = drillRun({
+      populate: (root) => {
+        writeCore(root, 1 * HOUR, { change });
+        writeDay(root, 2 * HOUR);
+      },
+    });
+    if (run.code === 0 || !run.stdout.includes("drill stopped")) {
+      fail(run.stdout + run.stderr);
+    }
+  });
+}
+
+test("newest on production fails on a nightly dump dated in the future", () => {
+  const run = drillRun({
+    populate: (root) => {
+      writeCore(root, 1 * HOUR);
+      writeDay(root, 2 * HOUR);
+      const day = new Date().toISOString().slice(0, 10).replaceAll("-", "/");
+      const folder = join(root, "production", day);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, "app_prod_20990101_000000.dump"), "x");
+    },
+  });
+  if (run.code === 0 || !run.stdout.includes("dated in the future")) {
+    fail(run.stdout + run.stderr);
+  }
+});
+
+test("newest on staging still reads only its core marker", () => {
+  const staging = (daysAgo, change) =>
+    drillRun({
+      environment: "staging",
+      populate: (root) => {
+        writeCore(root, daysAgo, { environment: "staging", change });
+        // Production's dumps in the same bucket are never a staging backup.
+        writeDay(root, 0);
+      },
+    });
+  const fresh = staging(1 * HOUR);
+  if (
+    fresh.code !== 0 ||
+    fresh.result.backup.source !== "core" ||
+    !fresh.result.backup.taken_at
+  ) {
+    fail(fresh.stdout + fresh.stderr);
+  }
+  const partial = staging(1 * HOUR, (marker) => ({
+    ...marker,
+    databases: marker.databases.slice(0, 1),
+  }));
+  if (partial.code !== 0) {
+    fail(partial.stdout + partial.stderr);
+  }
+  const old = staging(2);
+  if (old.code === 0 || !old.stdout.includes("older than 24 hours")) {
+    fail(old.stdout + old.stderr);
+  }
+  const none = drillRun({ environment: "staging" });
+  if (none.code === 0 || !none.stdout.includes("No backup marker found")) {
+    fail(none.stdout + none.stderr);
+  }
+});
+
 test("--pick oldest restores the oldest complete day and skips an incomplete one", () => {
   const populate = (root) => {
     writeDay(root, 31, ["app_prod"]);
@@ -502,26 +784,6 @@ test("--pick oldest reads the backup-core sets of a marker layout", () => {
 });
 
 test("--pick oldest also considers the daily dumps once a core marker exists (#2128)", () => {
-  const writeCore = (root, daysAgo) => {
-    const core = join(root, "production", "core");
-    const when = new Date(Date.now() - daysAgo * DAY_MS);
-    const name = `${when.toISOString().replace(/[-:]/gu, "").slice(0, 15)}Z-aaaaaaaa`;
-    mkdirSync(join(core, name), { recursive: true });
-    for (const database of DATABASES) {
-      writeFileSync(join(core, name, `${database}.dump`), "x");
-    }
-    const marker = JSON.stringify({
-      environment: "production",
-      completed_at: when.toISOString(),
-      databases: DATABASES.map((database) => ({
-        database,
-        key: `production/core/${name}/${database}.dump`,
-      })),
-      absent_before_provisioning: [],
-    });
-    writeFileSync(join(core, name, "success.json"), marker);
-    writeFileSync(join(core, "latest-success.json"), marker);
-  };
   const heads = { ...HEADS, alembic_version: "h2" };
   // Daily dumps older than the first core set: they are the oldest copy kept.
   const older = drillRun({
@@ -532,7 +794,11 @@ test("--pick oldest also considers the daily dumps once a core marker exists (#2
       writeCore(root, 2);
     },
   });
-  if (older.code !== 0 || older.result.backup.age_days !== 29) {
+  if (
+    older.code !== 0 ||
+    older.result.backup.age_days !== 29 ||
+    older.result.backup.source !== "daily"
+  ) {
     fail(older.stdout + older.stderr + JSON.stringify(older.result?.backup));
   }
   // A core set older than every daily dump wins instead.
@@ -544,7 +810,11 @@ test("--pick oldest also considers the daily dumps once a core marker exists (#2
       writeDay(root, 3);
     },
   });
-  if (newer.code !== 0 || newer.result.backup.age_days !== 20) {
+  if (
+    newer.code !== 0 ||
+    newer.result.backup.age_days !== 20 ||
+    newer.result.backup.source !== "core"
+  ) {
     fail(newer.stdout + newer.stderr + JSON.stringify(newer.result?.backup));
   }
 });

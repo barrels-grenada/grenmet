@@ -483,6 +483,20 @@ describe("a self-approved warning awaiting review", () => {
     expect(screen.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
   });
 
+  it("hides Mark reviewed from someone who edited it, not only from its creator", () => {
+    show(
+      deskAlert({
+        author_user_ids: ["author-id", "editor-id"],
+        lifecycle_state: "PUBLISHED",
+        review_pending: true,
+        self_approved: true,
+      }),
+      ALL,
+      "editor-id"
+    );
+    expect(screen.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
+  });
+
   it("says it was reviewed once a colleague has", () => {
     show(
       deskAlert({

@@ -108,6 +108,10 @@ export const capAlertPublicSchema = z.object({
    */
   expired_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   /**
+   * Author User Ids
+   */
+  author_user_ids: z.array(z.uuid()).optional(),
+  /**
    * Self Approved
    */
   self_approved: z.boolean().optional().default(false),

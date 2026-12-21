@@ -310,6 +310,11 @@ async def get_alert(
     require_permission(current_user=current_user, permission_key="cap.alert.read")
     alert = await get_alert_or_404(session=session, alert_id=alert_id)
     public = await _to_public(session=session, alert=alert)
+    # Everyone counted as an author, so the desk hides the buttons the server
+    # would refuse (the server still enforces it).
+    public.author_user_ids = sorted(
+        await _content_authors(session=session, alert=alert), key=str
+    )
     # The desk shows where a cancelled or updated alert went, so a forecaster
     # can follow the cycle forward. Any status and scope: the desk sees all.
     successors = await session.execute(
@@ -969,7 +974,8 @@ async def _content_authors(*, session: AsyncSession, alert: CapAlert) -> set[uui
         .scalars()
         .all()
     )
-    return {alert.created_by_user_id, *editors}
+    # A null actor (a system or deleted user) is dropped: it must never match anyone.
+    return {alert.created_by_user_id, *(editor for editor in editors if editor)}
 
 
 async def _has_approval(*, session: AsyncSession, alert: CapAlert) -> bool:

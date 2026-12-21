@@ -123199,6 +123199,14 @@
             ],
             "title": "Expired At"
           },
+          "author_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Author User Ids"
+          },
           "self_approved": {
             "type": "boolean",
             "title": "Self Approved",

@@ -102,3 +102,10 @@ Routes: authenticated `/api/v1/cap/*` and `/api/v1/hazard-profiles/*`; **public,
 - **Feeds:** feed create, update and delete, `flag_insecure_feed`, `ingest_feed`, `ingest_all_active_feeds`.
 
 Authoring and publishing both use the child-row helpers, so move those first.
+
+### Desk: default status and self-approval review
+
+- A new warning starts as Exercise when the deployment's `NEXT_PUBLIC_SENTRY_ENVIRONMENT` is `staging` and as Actual everywhere else (`defaultAlertStatus` in `apps/web/cap/src/lib/desk/alert-form.ts`, read by `app/desk/new/page.tsx`; never a host check). Actual stays selectable.
+- A warning the author approved themselves carries `review_pending`: `AlertBadges` shows "Self-approved — review pending", the alert page offers **Mark reviewed** (`capRecordAlertReview`, outcome `reviewed`) to someone who is not an author and holds `cap.alert.review`, and the board has a "Review pending" chip (`REVIEW_PENDING` in `lib/desk/board-filter.ts`) whose count is the server's (`GET /cap/alerts?review_pending=true`).
+- Authors: the creator and everyone who saved an edit (`service._content_authors`, from the `update` audit events). They may approve only while the policy allows, and may not review. The approvals inbox (`approval_source.py`) leaves out warnings the caller created or edited, and the desk detail read returns `author_user_ids` so the buttons match.
+- **Known limit:** Duplicate and Raise to warning copy content that someone else wrote into a new draft created by the copier, so the copier counts as the author and the original writer does not. Not handled; GMS accepts it for now.

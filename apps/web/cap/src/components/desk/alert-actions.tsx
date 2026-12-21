@@ -470,6 +470,14 @@ function canIssueUpdate(
   );
 }
 
+/** The creator and everyone who saved an edit: the server treats them all as authors. */
+function isAuthorOf(alert: CapAlertPublic, userId: string): boolean {
+  return (
+    alert.created_by_user_id === userId ||
+    (alert.author_user_ids ?? []).includes(userId)
+  );
+}
+
 /** Which stage of the lifecycle the API offers a step in, for this alert and person. */
 function stageFlags(alert: CapAlertPublic, permissions: DeskPermissions) {
   return {
@@ -526,7 +534,7 @@ export function AlertActions({
   const ready = valid && checked;
   const imported = Boolean(alert.import_source);
   const importOk = !imported || importConfirmed;
-  const isAuthor = alert.created_by_user_id === userId;
+  const isAuthor = isAuthorOf(alert, userId);
   const reason = note.trim();
 
   async function validate() {

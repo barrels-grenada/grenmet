@@ -5,12 +5,16 @@ allows it. Publishing is not delayed; the warning is recorded as self-approved w
 its review pending, and someone other than the author marks it reviewed.
 """
 
+from types import SimpleNamespace
+from typing import cast
+
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.baseline.models import ApprovalPolicy
+from src.cap import approval_source
 from src.cap.exceptions import CapStateError, SelfApprovalRefusedError
 from src.cap.models import CapAlert, CapAuditEvent, CapLifecycleState
 from src.cap.schemas import (
@@ -23,6 +27,7 @@ from src.cap.schemas import (
 from src.cap.service import (
     approve_alert,
     create_alert,
+    get_alert,
     list_alerts,
     publish_alert,
     record_review,
@@ -30,6 +35,7 @@ from src.cap.service import (
     update_alert,
 )
 from src.exceptions import AppException
+from src.organisations.dependencies import OrgContext
 from tests.cap import test_cap_state_machine as machine
 from tests.factories import assign_role, make_role_with_permission, make_user
 
@@ -430,3 +436,28 @@ async def test_a_refused_approval_changes_nothing_on_the_alert(
     assert row is not None
     await db_async.refresh(row)
     assert row.self_approved is False
+
+
+async def test_the_approvals_inbox_and_detail_read_treat_an_editor_as_an_author(
+    db_async: AsyncSession,
+) -> None:
+    await _policy(db_async, allow=True)
+    author = await make_user(db_async, superuser=True)
+    editor = await _staff(
+        db_async,
+        "cap.alert.edit",
+        "cap.alert.submit",
+        "cap.alert.approve",
+        "cap.alert.read",
+    )
+    other = await _staff(db_async, "cap.alert.approve", "cap.alert.read")
+    alert = await _edited_by(db_async, author, editor)
+
+    for user, expected in ((editor, []), (author, []), (other, [str(alert.id)])):
+        inbox = await approval_source.pending(
+            db_async, cast(OrgContext, SimpleNamespace(user=user)), 20
+        )
+        assert [item.id for item in inbox] == expected
+
+    detail = await get_alert(session=db_async, current_user=editor, alert_id=alert.id)
+    assert set(detail.author_user_ids) == {author.id, editor.id}

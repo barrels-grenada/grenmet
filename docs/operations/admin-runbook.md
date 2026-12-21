@@ -32,7 +32,7 @@ the Barrels sign-in on auth.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| "Barrels staff only" after sign-in | The account is not admitted. With the `admin-console-roles` flag off only superusers are; with it on, any holder of `app.barrels-admin.access` is | Flag off: superuser access only, through the owner's process ([superuser invitations](superuser-invitations.md)). Flag on: a console-only account needs a console role such as `console-staff` (ADR-0070: a superuser grants roles), not superuser status; use superuser invitations only when superuser access is intended |
+| "Barrels staff only" after sign-in | The account is not admitted. With the `admin-console-roles` flag off only superusers are; with it on, any holder of `app.barrels-admin.access` is | Flag off: superuser access only, through the owner's process ([superuser invitations](superuser-invitations.md)). Flag on: a console-only account needs a console role such as `console-staff` (`console-auditor` is the read-only one, for the automated staging checks) (ADR-0070: a superuser grants roles), not superuser status; use superuser invitations only when superuser access is intended |
 | `/auth/callback` answers 503 | `BARRELS_ADMIN_SSO_CLIENT_SECRET` empty or different from the API's (empty also leaves the app out of single sign-on) | The owner sets the same value on both, with the owner's go ([env](../env.md)) |
 | Page returns with `?notice=step-up-required` | A write needs fresh step-up | Complete the step-up prompt and repeat |
 | Approve or reject answers `mfa` | The superuser has no second step | Enrol one on the account page. Enrolment ends the person's other sessions, including the admin one: reopen admin and sign in with the second step, then repeat the action |

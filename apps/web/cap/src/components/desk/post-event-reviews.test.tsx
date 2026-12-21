@@ -44,6 +44,14 @@ describe("PostEventReviews", () => {
     expect(section).not.toHaveTextContent("No review note yet.");
   });
 
+  it("keeps the note form when the read failed, so a lesson can still be written", () => {
+    render(<PostEventReviews alertId={ALERT_ID} canRecord reviews={null} />);
+    expect(screen.getByRole("button", NOTE_FORM)).toBeInTheDocument();
+    expect(screen.getByRole("region", NOTES)).toHaveTextContent(
+      "could not be loaded"
+    );
+  });
+
   it("states each note's Grenada time, recorder and text, never the raw user id, and lists them without the permission", () => {
     render(
       <PostEventReviews

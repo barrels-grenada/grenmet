@@ -96,7 +96,8 @@ export function PostEventReviewForm({ alertId }: { alertId: string }) {
         </div>
       </fieldset>
       <p className="text-body-sm text-muted-foreground">
-        A saved note cannot be changed or removed.
+        A saved note cannot be changed or removed. Leave out personal names and
+        phone numbers.
       </p>
       <PermanentSaveStatus
         alertId={alertId}

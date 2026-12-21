@@ -161,7 +161,7 @@ under the core lock with an alert when it fails.
 
 ## Preconditions for enabling production
 
-Production stays off until all of these are true (staging may run without 2 and 3 while drilling):
+Do not switch production on until 1, 2, 3 and 5 are true (staging may run without 2 and 3 while drilling). Points 4 and 6 need a running production archive, so do them straight after its first base backup. Until both pass, production recovery is not proven: keep relying on the nightly dumps.
 
 1. A full staging drill has passed and its RTO is recorded, and production runs PostgreSQL 18.
 2. Alerting is wired on `pitr-health.sh` (every 5 minutes, failure alerts the owner's channel). Alert wiring in a workflow is a `.github` change: owner-merge follow-up, not in this PR. A host timer that posts to the existing alert channel is the alternative.
@@ -173,7 +173,8 @@ Production stays off until all of these are true (staging may run without 2 and 
 ## Enable (staging first)
 
 The commands name staging's container, `grenmet-staging-db-1`. In production it is
-`grenmet-db-1`.
+`grenmet-db-1`, and the lock in step 5 is `/var/lock/grenmet-core-production.lock`; the
+staging lock protects nothing there and shows no error.
 
 1. Merge the deploy change ([before enabling](#before-enabling)). Do not start the overlay by hand: a deploy deletes its secrets file when it ends, and the next one undoes the change.
 2. Add the `PITR_*` values to the environment and deploy. PostgreSQL restarts once (about a minute; `archive_mode` needs a restart). Do it in a quiet window; production with the owner present, after a fresh dump.
@@ -193,7 +194,11 @@ docker exec -e WALG_S3_MAX_RETRIES=0 grenmet-staging-db-1 sh -c '. /opt/grenmet/
 docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g backup-push "$PGDATA"'
 docker exec grenmet-staging-db-1 psql -c "select pg_switch_wal()"
 docker exec grenmet-staging-db-1 sh /opt/grenmet/pitr/pitr-health.sh
+docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g st stat "wal_005/$(wal-g st ls wal_005/ | awk "END{print \$7}")"'
 ```
+
+   The last command asks R2 for one stored segment, as the archive script does after a
+   refused push. Its 7th column must be that segment's name; a version id after it is fine.
 
 5. Schedule weekly (host cron or systemd timer, Sunday 03:00 UTC), under the lock deploys use so that none restarts the db halfway:
    `flock -w 1800 /var/lock/grenmet-core-staging.lock docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g backup-push "$PGDATA" && wal-g delete retain FULL 5 --confirm'`.
@@ -226,7 +231,7 @@ Use a machine with Docker that is **not** a core host, because the private key m
 Set `WALG_S3_PREFIX` in the restore container to `<base>/<generation>/<source sysid>`, the prefix the source cluster archived to (not `pitr-env.sh`, which would read the empty new volume). Find the identifier: `pg_controldata <old PGDATA> | grep identifier` on the old volume, or, when the cluster is lost, list the base prefix with the read-only token (`WALG_S3_PREFIX=<base> wal-g st ls <generation>/`; each directory is a sysid). Run the restore container's `postgres` with `archive_mode` off.
 
 ```bash
-docker login ghcr.io                             # only while the image is private
+docker login ghcr.io                             # only while the image is private; token scope read:packages
 export PITR_POSTGRES_IMAGE='ghcr.io/barrels-grenada/postgres-walg@<digest>'
 export WALG_S3_PREFIX='s3://<bucket>/<env>/pitr/<generation>/<source sysid>'
 T='2026-12-20 14:30:00+00'                       # target time, UTC
@@ -244,7 +249,8 @@ recovery_target_time = '"'"'$0'"'"'
 recovery_target_action = promote
 EOF' "$T" "$BASE"
 # Must print exactly one line, the restore_command above. Anything else: stop, do not start it.
-docker run --rm -v pitr-test:/var/lib/postgresql "$PITR_POSTGRES_IMAGE" sh -c 'cd /var/lib/postgresql/18/docker && grep -hiE "^[[:space:]]*(include|[a-z_.]*(command|librar))" postgresql.conf postgresql.auto.conf'
+# One line does not prove the backup is safe: code stored in the database can also run commands.
+docker run --rm -v pitr-test:/var/lib/postgresql "$PITR_POSTGRES_IMAGE" sh -c 'cd /var/lib/postgresql/18/docker && grep -hiE "^[[:space:]]*(include|data_directory|jit_provider|[a-z_.]*(command|librar))" postgresql.conf postgresql.auto.conf'
 docker run -d --name pitr-test -e WALG_S3_PREFIX -v pitr-test:/var/lib/postgresql --env-file ~/pitr-restore-secrets "$PITR_POSTGRES_IMAGE"
 docker logs -f pitr-test    # wait for "recovery stopping before/at ... " then "database system is ready"
 ```
@@ -267,7 +273,7 @@ Pass criteria, all on staging:
    ```
 
    Then run the weekly command once: a backup and `wal-g delete` must both end without an error while the lock is on.
-6. Clean up: `docker rm -f pitr-test && docker volume rm pitr-test`, delete `~/pitr-restore-secrets`, and drop the marker table on staging.
+6. Clean up: `docker rm -f pitr-test && docker volume rm pitr-test`, delete `~/pitr-restore-secrets`, drop the marker table on staging, and if you logged in to pull the image, `docker logout ghcr.io` and delete that token.
 
 Repeat from the oldest kept base backup, with a target just after it, once a month, matching the oldest-copy drill.
 

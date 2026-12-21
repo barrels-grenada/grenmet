@@ -26,10 +26,11 @@ if wal-g wal-push "$file"; then
   exit 0
 fi
 # Ask for this one object, never a listing: other objects' names must not be able to
-# answer for it. The line reads "obj <size> <date> <time> <offset> UTC <name>".
+# answer for it. The line reads "obj <size> <date> <time> <offset> UTC <name>", then a
+# version id when the store returns one.
 object="wal_005/$name.zst"
 uploaded=$(TZ=UTC wal-g st stat "$object" 2>/dev/null |
-  awk -v n="$object" '$1 == "obj" && NF == 7 && $NF == n {print $3, $4, $5}')
+  awk -v n="$object" '$1 == "obj" && $7 == n {print $3, $4, $5}')
 [ -n "$uploaded" ] || exit 1
 uploaded=$(date -d "$uploaded" +%s 2>/dev/null) || exit 1
 written=$(stat -c %Y "$file") || exit 1

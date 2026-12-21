@@ -221,7 +221,7 @@ fetched=$(date +%s.%N)
 # The runbook's check before starting a restored database: a backup can carry settings that
 # run commands. Only our own restore_command may be there.
 commands=$(docker run --rm --name "$id-fetch" -v "$id-restore:/var/lib/postgresql" "$image" sh -c '
-  cd /var/lib/postgresql/18/docker && grep -hiE "^[[:space:]]*(include|[a-z_.]*(command|librar))" postgresql.conf postgresql.auto.conf' || true)
+  cd /var/lib/postgresql/18/docker && grep -hiE "^[[:space:]]*(include|data_directory|jit_provider|[a-z_.]*(command|librar))" postgresql.conf postgresql.auto.conf' || true)
 [[ "$commands" == "restore_command = 'wal-g wal-fetch %f %p'" ]] || die "unexpected commands in the restored settings: $commands"
 docker run -d --name "$id-restore" --network "$id" -v "$id-restore:/var/lib/postgresql" --env-file "$work/restore.env" "$image" >/dev/null
 rsql() { docker exec "$id-restore" psql -v ON_ERROR_STOP=1 -U drill -d drill -qAtc "$1"; }

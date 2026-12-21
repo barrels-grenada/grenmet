@@ -145,14 +145,14 @@ function archive(t, overrides = {}, segment = SEGMENT) {
 const STORED = `wal_005/${SEGMENT}.zst`;
 
 /** The one object in the store, uploaded `seconds` after the segment was written, as `wal-g st stat` (v3.0.10) prints it. */
-const stored = (seconds = 5, name = STORED, printed = name) => {
+const stored = (seconds = 5, name = STORED, printed = name, version = "") => {
   const [day, time] = new Date(WRITTEN_MS + seconds * 1000)
     .toISOString()
     .replace("Z", "")
     .split("T");
   return {
     STUB_OBJECT: name,
-    STUB_STAT: `type size     last modified                          name\nobj  16777247 ${day} ${time}29498 +0000 UTC ${printed}  \n`,
+    STUB_STAT: `type size     last modified                          name\nobj  16777247 ${day} ${time}29498 +0000 UTC ${printed} ${version} \n`,
   };
 };
 
@@ -177,6 +177,21 @@ for (const [label, seconds] of Object.entries(SAME_SEGMENT)) {
     assert.equal(result.status, 0, result.stderr);
   });
 }
+
+test("archive: a store that also returns a version id is read the same way", (t) => {
+  // WAL-G prints the id after the name. Refusing it would fail every retry until the disk fills.
+  const version = "7e6d8c0f2b1a4d3e9c5f";
+  for (const [seconds, status] of [
+    [5, 0],
+    [-3600, 1],
+  ]) {
+    const result = archive(t, {
+      STUB_PUSH_EXIT: "1",
+      ...stored(seconds, STORED, STORED, version),
+    });
+    assert.equal(result.status, status, result.stderr);
+  }
+});
 
 const NEW_GENERATION = /PITR_WALG_GENERATION/u;
 

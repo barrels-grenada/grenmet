@@ -33,10 +33,15 @@ jobs:
       - name: Sutron backup freshness
         if: vars.SUTRON_BACKUP_ENABLED == 'true'
         run: python3 scripts/production/check-backup-age.py "$DEPLOY_ENV" sutron
+      - name: CMS media backup freshness
+        if: vars.CMS_MEDIA_BACKUP_ENABLED == 'true'
+        run: python3 scripts/production/check-backup-age.py "$DEPLOY_ENV" cms-media
       - name: Report unconfigured recovery integrations
         env:
           WEATHER: ${{ vars.WEATHER_BACKUP_ENABLED }}
           SUTRON: ${{ vars.SUTRON_BACKUP_ENABLED }}
+          CMS_MEDIA: ${{ vars.CMS_MEDIA_BACKUP_ENABLED }}
         run: |
           [[ "$WEATHER" == true ]] || echo "Weather backup UNCONFIGURED; infrastructure release acceptance pending." >> "$GITHUB_STEP_SUMMARY"
           [[ "$SUTRON" == true ]] || echo "Sutron backup UNCONFIGURED; edge recovery acceptance pending." >> "$GITHUB_STEP_SUMMARY"
+          [[ "$CMS_MEDIA" == true ]] || echo "CMS media backup UNCONFIGURED; CMS uploads have no verified off-host copy." >> "$GITHUB_STEP_SUMMARY"

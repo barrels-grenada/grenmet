@@ -303,6 +303,7 @@ export { capGetAlertDelivery } from "./capGetAlertDelivery.js";
 export { capGetAlertDissemination } from "./capGetAlertDissemination.js";
 export { capGetAlerts } from "./capGetAlerts.js";
 export { capGetAlertsGeojson } from "./capGetAlertsGeojson.js";
+export { capGetAlertXml } from "./capGetAlertXml.js";
 export { capGetAudit } from "./capGetAudit.js";
 export { capGetCapSettings } from "./capGetCapSettings.js";
 export { capGetCapXml } from "./capGetCapXml.js";

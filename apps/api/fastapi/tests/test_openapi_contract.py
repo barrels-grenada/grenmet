@@ -278,6 +278,8 @@ def _missing_response_models(application: FastAPI) -> list[str]:
         "get_scalar_docs",
         "read_rss",
         "read_cap_xml",
+        # Staff download of one alert's CAP XML from the warning desk.
+        "read_alert_xml",
         "preview_product_pdf",
         "product_revision_pdf",
         # The public sheet of an issued product (its permanent page links it).

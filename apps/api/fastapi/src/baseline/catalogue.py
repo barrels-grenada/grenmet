@@ -127,7 +127,11 @@ async def apply(
     for key in before.missing_policy_keys:
         session.add(
             ApprovalPolicy(
-                key=key, allow_self_approval=False, require_distinct_approvers=True
+                # CAP: the author may approve and a colleague reviews after
+                # publication (ADR-0023 amendment, 2026-12-20). HR keeps two people.
+                key=key,
+                allow_self_approval=key == "cap",
+                require_distinct_approvers=True,
             )
         )
     workflows = setup_hooks.department_workflows()

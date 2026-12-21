@@ -121,9 +121,9 @@ SURFACE and a local wis2box run on the home server behind a Cloudflare Tunnel (o
 
 Staging names `surface.staging.barrels.gd` and `wis2box.staging.barrels.gd` are the running staging copies.
 
-### Staging browser gate on the Pages hosts
+### Staging access and noindex on the Pages hosts
 
-`janitor`, `salesbus`, `shopkeeper` and `scan` (`.staging.barrels.gd`) are Cloudflare Pages, not Traefik. Their staging builds carry a `_worker.js` that asks for basic auth (realm "GrenMet staging") using the Pages variable `STAGING_BASIC_AUTH`, and send `X-Robots-Tag: noindex, nofollow`. Production builds have neither. Unset variable: 503. Setup and secret name: `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
+`janitor`, `salesbus`, `shopkeeper` and `scan` (`.staging.barrels.gd`) are Cloudflare Pages, not Traefik. Access is the one Cloudflare Access gate over `*.staging.barrels.gd`; their staging builds only add `X-Robots-Tag: noindex, nofollow` to `out/_headers` and ship no `_worker.js`. Production builds have neither. Details: `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 
 ## Incident Triage
 
@@ -176,6 +176,7 @@ Every host that runs a backup needs the `age` binary, because each backup stops 
 | Staging core runner | `backup-core.py` before a staging deploy and the staging monitoring backups |
 | Both weather droplets (staging and production) | `weather-backup.py`, run by `scripts/production/weather.py` before every weather deploy |
 | Hosts that run object backups (`core.sh backup`, or the `grenmet-files-backup@objects` timer) | `backup-files.py` (objects) |
+| The app droplet of each environment (`grenmet-files-backup@cms-media` timer, config `/etc/grenmet/cms-media.json`) | `backup-files.py` (kind `cms-media`: the `cms-media` Docker volume, i.e. Payload CMS uploads; needs Docker and `age`). Before the CMS media backup change this volume had no backup at all |
 | The Sutron edge host | `backup-files.py` (Sutron SQLite and handoff files, `grenmet-files-backup@sutron` timer): needs `age` too, or its backup stops |
 
 On each host, once, as a sudo user (Ubuntu package, no unpinned download), then check it:
@@ -202,7 +203,7 @@ Checked against the code on 2026-11-29 (`backup-database.yml`, `backup-core.py`,
 | Daily dump files on the runner | 30 days (`BACKUP_RETENTION_DAYS`) in `/var/backups/grenmet` | None | Same |
 | Core backup sets (`backup-core.py`) | `production/core/<batch>/` with a `success.json` per set. The script refuses to run unless an enabled 30-day expiration rule covers the prefix, so 30 days. Runs only when started by hand (`core.sh backup`, or a manual monitoring-maintenance dispatch) | `staging/core/<batch>/`, 30 days, enforced the same way. Daily at 02:17 UTC by monitoring-maintenance, only once `MONITORING_MAINTENANCE_ENABLED=true` in `staging-backup` | Replaced by base backups |
 | Core set files on the host | 30 days under `/var/backups/grenmet/production/` | 30 days under `/var/backups/grenmet/staging/` | Same |
-| Object, Sutron and weather snapshots (`backup-files.py`, `weather-backup.py`) | `production/objects/`, `production/sutron/` and `production/weather/`; each script refuses to run without a 30-day expiration rule, so 30 days. Objects with `core.sh backup` (by hand); Sutron with its `grenmet-files-backup@sutron` timer; weather before each weather deploy. Archives are age-encrypted before upload (#3486), see [restore drill](operations/restore-drill.md#file-sutron-and-weather-archives-3486). The weather Elasticsearch snapshot and MinIO copies are archived and encrypted too (#3678). Old plaintext archives from before 2026-12-11 stay in the bucket until the 30-day rule expires them | Same prefixes under `staging/`, 30 days | Weekly, keep 5 weeks (media tier) |
+| Object, Sutron, CMS media and weather snapshots (`backup-files.py`, `weather-backup.py`) | `production/objects/`, `production/sutron/`, `production/cms-media/` and `production/weather/`; CMS media with its `grenmet-files-backup@cms-media` timer (daily 02:30 UTC); each script refuses to run without a 30-day expiration rule, so 30 days. Objects with `core.sh backup` (by hand); Sutron with its `grenmet-files-backup@sutron` timer; weather before each weather deploy. Archives are age-encrypted before upload (#3486), see [restore drill](operations/restore-drill.md#file-sutron-and-weather-archives-3486). The weather Elasticsearch snapshot and MinIO copies are archived and encrypted too (#3678). Old plaintext archives from before 2026-12-11 stay in the bucket until the 30-day rule expires them | Same prefixes under `staging/`, 30 days | Weekly, keep 5 weeks (media tier) |
 | Weekly full base backup (WAL-G) | Designed, not enabled ([PITR runbook](operations/pitr.md), R2) | Same | Keep 5 weeks |
 | Continuous write-ahead logs | Designed, not enabled ([PITR runbook](operations/pitr.md)) | Same | Keep from the oldest kept base backup to now |
 | Restore drill, newest copy | 1st of the month (`restore-drill.yml`, [restore drill](operations/restore-drill.md)) | Weekly on Sunday at 04:17 UTC by monitoring-maintenance, once enabled; or dispatch `restore-drill.yml` with `environment: staging` | Same |

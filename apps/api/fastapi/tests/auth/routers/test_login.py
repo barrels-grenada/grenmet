@@ -207,6 +207,7 @@ async def test_logout_all_revokes_every_session(
     assert second_exchange.status_code == 401
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_get_access_token_incorrect_password(
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -267,6 +268,7 @@ async def test_recovery_preview_takes_email_in_body(
     assert r.status_code == 404
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_reset_password_invalid_token(
     async_client: httpx.AsyncClient,
 ) -> None:

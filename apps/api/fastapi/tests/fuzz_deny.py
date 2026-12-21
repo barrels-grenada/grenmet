@@ -36,6 +36,9 @@ EXTRA_DENIED = (
     r"|onboarding/[^/]+/resend-verification|superuser-invitations)",
     r"^/api/v1/auth/users$",
     r"^/api/v1/bookings/public/[^/]+/(waitlist/)?email-code",
+    # Owned by hazard_library since #3002; the fuzz skipped these while the routes
+    # belonged to cap (an outbound domain), and still skips them.
+    r"^/api/v1/cap/(hazard-profiles|ibf)(/|$)",
     r"^/api/v1/events/org/orders/[^/]+/refunds",
     r"^/api/v1/eregister/observations/[^/]+/email",
     r"^/api/v1/hr/documents",
@@ -63,7 +66,8 @@ def _collect(
             continue
         # A router included into another router: FastAPI keeps its routes behind
         # a wrapper that carries the include prefix (this holds the cap
-        # hazard-profiles and ibf routers).
+        # draft and ibf routers; the hazard-profiles routes are mounted by
+        # hazard_library).
         inner = getattr(route, "original_router", None)
         context = getattr(route, "include_context", None)
         if inner is not None and context is not None:

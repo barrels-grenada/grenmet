@@ -218,6 +218,7 @@ async def test_an_hr_session_steps_up_with_its_own_code_and_a_stamp_stays_in_its
     assert getattr(caught.value, "status_code", None) == 403
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_the_endpoint_needs_a_sign_in(async_client) -> None:
     response = await async_client.post(STEP_UP, json={"code": "123456"})
     assert response.status_code == 401

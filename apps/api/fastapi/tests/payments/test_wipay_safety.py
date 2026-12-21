@@ -182,6 +182,7 @@ async def test_a_new_environment_clears_the_approval_and_a_new_secret_resets_bot
 
 
 @pytest.mark.usefixtures("wipay_env")
+@pytest.mark.no_db_reset
 async def test_an_oversized_webhook_body_is_refused(
     async_client: httpx.AsyncClient,
 ) -> None:

@@ -469,6 +469,7 @@ async def test_another_person_cannot_read_it(
 
 
 @pytest.mark.asyncio
+@pytest.mark.no_db_reset
 async def test_summary_needs_sign_in(async_client: httpx.AsyncClient) -> None:
     resp = await async_client.get(f"{API}/me/summary")
     assert resp.status_code == 401

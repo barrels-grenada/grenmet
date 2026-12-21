@@ -1,4 +1,5 @@
 import { openFirstBusiness, requireTestAccount, signInToPwa } from "./pwa-app";
+import { expectNoPageErrors } from "./signed-in-safe";
 import { expect, test, watchPageErrors } from "./staging";
 
 /**
@@ -28,10 +29,16 @@ test.describe("Salesbus Today", {
     await signInToPwa(page, account, stagingDomain, "salesbus");
     const sections = page.getByRole("navigation", { name: "Sections" });
     await openFirstBusiness(page, sections, NO_BUSINESS);
-    await expect(
-      sections.getByRole("button", { name: TODAY_TAB })
-    ).toHaveAttribute("aria-current", "page");
+    const todayTab = sections.getByRole("button", { name: TODAY_TAB });
+    await expect
+      .poll(
+        async () => (await todayTab.getAttribute("aria-current")) === "page",
+        {
+          message: "the Today tab is not the current one",
+        }
+      )
+      .toBe(true);
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
-    expect(errors).toEqual([]);
+    expectNoPageErrors(errors);
   });
 });

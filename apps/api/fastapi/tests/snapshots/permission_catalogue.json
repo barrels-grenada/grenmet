@@ -3328,6 +3328,14 @@
         "organisations.sites.manage"
       ]
     },
+    "console-auditor": {
+      "description": "Barrels admin console: read-only people and audit log, for automated staging checks",
+      "keys": [
+        "app.barrels-admin.access",
+        "audit.entries.read",
+        "user.read.all"
+      ]
+    },
     "console-developer": {
       "description": "Barrels admin console: platform health, logs, API key reads and feature flags",
       "keys": [

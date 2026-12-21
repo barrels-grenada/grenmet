@@ -11,15 +11,17 @@
 //            --baseline-dir <dir> (default <root>/baseline)  --no-baseline
 //            --sha <sha> (default: the PR head)  --no-comment  --repo owner/name
 //
-// Staging basic auth is read from ~/.config/grenmet-factory/staging-basic-auth
-// inside the capture and is never printed.
+// Staging needs a Cloudflare Access service token: CF_ACCESS_CLIENT_ID and
+// CF_ACCESS_CLIENT_SECRET, or ~/.config/grenmet-factory/staging-access-token
+// (client id on line 1, secret on line 2). Sent only to staging hosts, never printed.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { env } from "node:process";
 import { fileURLToPath } from "node:url";
 import { applyBaselines, promoteBaselines } from "./baseline.mjs";
-import { captureApp } from "./capture.mjs";
+import { captureApp, parseAccessToken } from "./capture.mjs";
 import { buildComment, upsertComment } from "./comment.mjs";
 import { writeFilmstrip } from "./filmstrip.mjs";
 import { parseFlowFile } from "./flows.mjs";
@@ -140,6 +142,16 @@ function prHeadSha(repo, pr) {
   return result.stdout.trim();
 }
 
+/** The Access service token from the environment, else the local config file. */
+function loadAccessToken() {
+  const { CF_ACCESS_CLIENT_ID: id, CF_ACCESS_CLIENT_SECRET: secret } = env;
+  if (id && secret) return { clientId: id, clientSecret: secret };
+  const file = join(homedir(), ".config/grenmet-factory/staging-access-token");
+  return existsSync(file)
+    ? parseAccessToken(readFileSync(file, "utf8"))
+    : undefined;
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const sha = options.sha ?? prHeadSha(options.repo, options.pr);
@@ -148,11 +160,7 @@ async function main() {
   const outDir = join(root, `pr-${options.pr}`, sha);
   mkdirSync(outDir, { recursive: true });
 
-  const authFile = join(
-    homedir(),
-    ".config/grenmet-factory/staging-basic-auth"
-  );
-  const basicAuth = existsSync(authFile) ? readFileSync(authFile, "utf8") : "";
+  const accessToken = loadAccessToken();
 
   const flows = [];
   const baseUrls = {};
@@ -167,7 +175,7 @@ async function main() {
     flows.push(
       ...(await captureApp({
         baseUrl,
-        basicAuth,
+        accessToken,
         onProgress: (text) => say(`capturing ${text}`),
         outDir,
         parsed,

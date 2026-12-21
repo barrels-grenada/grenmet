@@ -17,11 +17,11 @@ from src.cap.models import (
     CapLifecycleState,
     CapMessageType,
     CapScope,
-    CapSeverity,
     CapStatus,
     CapUrgency,
 )
 from src.cap.schemas import CapAlertPublic, CapInfoPublic
+from src.hazard_library.cap_codes import CapSeverity
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 
@@ -171,6 +171,7 @@ def test_unknown_status_is_not_actual():
         alert(status="invalid")
 
 
+@pytest.mark.no_db_reset
 async def test_endpoint_and_failure(async_client: httpx.AsyncClient, monkeypatch):
     async def selection(**_kwargs):
         return service.select_public_warnings([alert(status="Exercise")], NOW)
@@ -313,6 +314,7 @@ async def test_warning_query_loads_only_alerts_in_effect(
     assert not_yet not in shown
 
 
+@pytest.mark.no_db_reset
 async def test_public_warnings_response_is_cached_briefly(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

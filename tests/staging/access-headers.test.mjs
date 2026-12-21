@@ -3,12 +3,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   accessHeadersFor,
-  EVENTS_ACCESS_USE,
   parseSetCookie,
   routeAccessRequest as routeEventsRequest,
 } from "./access-headers.ts";
 
 const GMSDASH_ACCESS = /ACCESS_USE|gmsdashAccess/u;
+const EVENTS_OPT_IN = /eventsAccess/u;
+const TRACE_OFF = /^\s*trace: "off",$/mu;
+const TRACE_ON =
+  /trace: "(?:on|on-first-retry|retain-on-failure|on-all-retries)"/u;
+const CONFIG_CREDENTIALS = /cloudflareAccess: cloudflareAccess\(\)/u;
 const DOMAIN = "staging.example.test";
 const CREDENTIALS = {
   clientId: "access-test-client-id-01",
@@ -51,12 +55,29 @@ test("the Events origin gets both headers", () => {
   assert.deepEqual(accessHeadersFor(EVENTS_URL, DOMAIN, CREDENTIALS), EXPECTED);
 });
 
-test("other hosts, including the API and look-alike hosts, get none", () => {
+test("every https host under the staging domain gets both headers", () => {
   for (const url of [
     `https://api.${DOMAIN}/api/v1/health`,
     `https://auth.${DOMAIN}/`,
+    `https://gmspro.${DOMAIN}/meteogram`,
+    `https://a.b.${DOMAIN}/`,
+    `https://${DOMAIN}/`,
+  ]) {
+    assert.deepEqual(accessHeadersFor(url, DOMAIN, CREDENTIALS), EXPECTED, url);
+  }
+});
+
+test("production, look-alike, http and other-port hosts get none", () => {
+  for (const url of [
+    "https://barrels.gd/",
+    "https://api.barrels.gd/api/v1/health",
+    "https://events.barrels.gd/",
     `https://events.${DOMAIN}.evil.example.test/`,
-    `https://evil-events.${DOMAIN}/`,
+    `https://evil-${DOMAIN}/`,
+    `https://evil${DOMAIN}/`,
+    `https://${DOMAIN}.example/`,
+    `https://${DOMAIN}@evil.example.test/`,
+    `https://user:pw@events.${DOMAIN}/`,
     `http://events.${DOMAIN}/`,
     `https://events.${DOMAIN}:8443/`,
     "not a url",
@@ -82,13 +103,6 @@ test("nothing is sent when either credential is unset or empty", () => {
     }),
     null
   );
-});
-
-test("the Events journey records no trace, screenshot or video", () => {
-  assert.equal(EVENTS_ACCESS_USE.eventsAccess, true);
-  assert.equal(EVENTS_ACCESS_USE.trace, "off");
-  assert.equal(EVENTS_ACCESS_USE.screenshot, "off");
-  assert.equal(EVENTS_ACCESS_USE.video, "off");
 });
 
 test("the Events origin is fetched with Node, with the headers, never following a redirect", async () => {
@@ -126,45 +140,27 @@ test("the Events origin is fetched with Node, with the headers, never following 
   assert.equal(new TextDecoder().decode(decision.body), "<h1>Events</h1>");
 });
 
-test("the staging basic-auth gate behind Access is answered too (#3718 follow-up)", async () => {
-  // Traefik checks basic auth on every staging web host; the browser answers only
-  // a challenge, which a routed request never sees, so the proxy adds it.
-  const basicAuth = { username: "journey-user", password: "journey-pass" };
-  const expected = `Basic ${Buffer.from("journey-user:journey-pass").toString("base64")}`;
+test("no password is added: Access is the only staging gate", async () => {
   const stub = fetchStub(ok);
   await routeEventsRequest(routed(EVENTS_URL), {
     domain: DOMAIN,
     credentials: CREDENTIALS,
-    basicAuth,
     fetchImpl: stub.fetchImpl,
   });
-  assert.equal(stub.calls[0].init.headers.Authorization, expected);
+  assert.equal(stub.calls[0].init.headers.Authorization, undefined);
+  assert.equal(stub.calls[0].init.headers.authorization, undefined);
 
   const own = fetchStub(ok);
   await routeEventsRequest(
-    routed(EVENTS_URL, { authorization: "Basic browser-own" }),
-    {
-      domain: DOMAIN,
-      credentials: CREDENTIALS,
-      basicAuth,
-      fetchImpl: own.fetchImpl,
-    }
+    routed(EVENTS_URL, { authorization: "Bearer browser-own" }),
+    { domain: DOMAIN, credentials: CREDENTIALS, fetchImpl: own.fetchImpl }
   );
-  assert.equal(own.calls[0].init.headers.authorization, "Basic browser-own");
-  assert.equal(own.calls[0].init.headers.Authorization, undefined);
-
-  const none = fetchStub(ok);
-  await routeEventsRequest(routed(EVENTS_URL), {
-    domain: DOMAIN,
-    credentials: CREDENTIALS,
-    fetchImpl: none.fetchImpl,
-  });
-  assert.equal(none.calls[0].init.headers.Authorization, undefined);
+  assert.equal(own.calls[0].init.headers.authorization, "Bearer browser-own");
 });
 
 test("other origins and missing credentials fall back, and nothing is fetched", async () => {
   const urls = [
-    `https://api.${DOMAIN}/api/v1/health`,
+    "https://api.barrels.gd/api/v1/health",
     `https://events.${DOMAIN}.evil.example.test/`,
   ];
   for (const url of urls) {
@@ -185,6 +181,26 @@ test("other origins and missing credentials fall back, and nothing is fetched", 
   });
   assert.deepEqual(unset, { kind: "fallback" });
   assert.equal(stub.calls.length, 0);
+});
+
+test("the API and apex hosts of the staging domain are fetched with the token", async () => {
+  for (const url of [
+    `https://api.${DOMAIN}/api/v1/health`,
+    `https://${DOMAIN}/`,
+  ]) {
+    const stub = fetchStub(ok);
+    const decision = await routeEventsRequest(routed(url), {
+      domain: DOMAIN,
+      credentials: CREDENTIALS,
+      fetchImpl: stub.fetchImpl,
+    });
+    assert.equal(decision.kind, "fulfill", url);
+    assert.equal(stub.calls.length, 1, url);
+    assert.equal(
+      stub.calls[0].init.headers["CF-Access-Client-Id"],
+      CREDENTIALS.clientId
+    );
+  }
 });
 
 test("an Access redirect goes back to the browser as it is, once", async () => {
@@ -237,31 +253,6 @@ test("a timeout or unreadable body aborts too", async () => {
   assert.deepEqual(decision, { kind: "abort" });
 });
 
-test("the gmspro origin gets the headers only when the journey names that app", () => {
-  const url = `https://gmspro.${DOMAIN}/meteogram`;
-  assert.deepEqual(
-    accessHeadersFor(url, DOMAIN, CREDENTIALS, "gmspro"),
-    EXPECTED
-  );
-  assert.equal(accessHeadersFor(url, DOMAIN, CREDENTIALS), null);
-  assert.equal(
-    accessHeadersFor(EVENTS_URL, DOMAIN, CREDENTIALS, "gmspro"),
-    null
-  );
-  for (const other of [
-    `https://auth.${DOMAIN}/signin`,
-    `https://api.${DOMAIN}/api/v1/health`,
-    `https://gmspro.${DOMAIN}.evil.example.test/`,
-    `http://gmspro.${DOMAIN}/`,
-  ]) {
-    assert.equal(
-      accessHeadersFor(other, DOMAIN, CREDENTIALS, "gmspro"),
-      null,
-      other
-    );
-  }
-});
-
 test("set-cookie values are returned only when the route keeps cookies", async () => {
   const reply = () => {
     const headers = new Headers();
@@ -271,7 +262,6 @@ test("set-cookie values are returned only when the route keeps cookies", async (
   };
   const url = `https://gmspro.${DOMAIN}/auth/callback`;
   const kept = await routeEventsRequest(routed(url), {
-    app: "gmspro",
     domain: DOMAIN,
     credentials: CREDENTIALS,
     keepCookies: true,
@@ -280,7 +270,6 @@ test("set-cookie values are returned only when the route keeps cookies", async (
   assert.deepEqual(kept.setCookies, ["a=1; Path=/; HttpOnly", "b=2; Secure"]);
   assert.equal(kept.headers["set-cookie"], undefined);
   const dropped = await routeEventsRequest(routed(url), {
-    app: "gmspro",
     domain: DOMAIN,
     credentials: CREDENTIALS,
     fetchImpl: () => Promise.resolve(reply()),
@@ -323,34 +312,20 @@ test("parseSetCookie reads Domain, Max-Age and Expires", () => {
   );
 });
 
-test("each Access spec opts in to its own app only, at file level before its describes", () => {
+test("no spec opts in to the token: the config sends it to every journey and records no trace", () => {
   const specs = readdirSync(new URL("./", import.meta.url)).filter((name) =>
     name.endsWith(".spec.ts")
   );
-  const read = (name) =>
-    readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
-  const optingIn = (constant) =>
-    specs.filter((name) => read(name).includes(constant));
-  assert.deepEqual(optingIn("EVENTS_ACCESS_USE"), [
-    "events-signed-out.spec.ts",
-    "products.spec.ts",
-  ]);
-  // GMS Pro staging site uses the staging password, not Access (#3638).
-  const gmsdashSpecs = specs.filter((name) => name.startsWith("gmsdash-"));
-  assert.ok(gmsdashSpecs.length >= 4);
-  for (const name of gmsdashSpecs) {
-    assert.doesNotMatch(read(name), GMSDASH_ACCESS, name);
+  for (const name of specs) {
+    const source = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, GMSDASH_ACCESS, name);
+    assert.doesNotMatch(source, EVENTS_OPT_IN, name);
   }
-  for (const [name, constant] of [
-    ["events-signed-out.spec.ts", "EVENTS_ACCESS_USE"],
-    ["products.spec.ts", "EVENTS_ACCESS_USE"],
-  ]) {
-    const source = read(name);
-    const use = source.indexOf(`test.use(${constant})`);
-    assert.ok(use >= 0, `${name} sets the options`);
-    assert.ok(
-      use < source.indexOf("test.describe("),
-      `${name}: set at file level, before the describes`
-    );
-  }
+  const config = readFileSync(
+    new URL("./playwright.config.ts", import.meta.url),
+    "utf8"
+  );
+  assert.match(config, TRACE_OFF);
+  assert.doesNotMatch(config, TRACE_ON);
+  assert.match(config, CONFIG_CREDENTIALS);
 });

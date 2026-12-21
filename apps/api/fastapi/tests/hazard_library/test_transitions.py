@@ -1,4 +1,4 @@
-"""Table-driven checks for the hazard profile lifecycle (src/cap/transitions.py).
+"""Table-driven checks for the hazard profile lifecycle (src/hazard_library/transitions.py).
 No database is needed."""
 
 from types import SimpleNamespace
@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
-from src.cap import transitions as ct
-from src.cap.exceptions import CapStateError
-from src.cap.models import CapProfileState
+from src.hazard_library import transitions as ct
+from src.hazard_library.exceptions import ProfileStateError
+from src.hazard_library.models import CapProfileState
 
 
 def test_declared_moves_are_exactly_the_expected_rows() -> None:
@@ -40,7 +40,7 @@ def test_a_draft_is_approved() -> None:
 def test_anything_but_a_draft_is_refused(state: str) -> None:
     profile: Any = SimpleNamespace(state=state)
     assert ct.can_move_profile(state, "approve") is False
-    with pytest.raises(CapStateError) as raised:
+    with pytest.raises(ProfileStateError) as raised:
         ct.approve_profile(profile)
     assert raised.value.status_code == 409
     assert raised.value.message == "Only draft profiles can be approved."

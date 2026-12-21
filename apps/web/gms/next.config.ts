@@ -56,7 +56,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { hostname: "images.unsplash.com" },
       // Production CMS media; matches src/lib/cms-images.ts. The staging CMS
-      // sits behind basic auth, so the server-side optimiser would get a 401
+      // sits behind Cloudflare Access, so the server-side optimiser would not get through
       // there; staging pictures load directly.
       {
         protocol: "https",

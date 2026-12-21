@@ -157,8 +157,9 @@ and repeat step 2.
       limited to the default branch, not as a repository secret. The token's user
       must be allowed to merge into `staging` under the ruleset. Do not give it
       admin rights or bypass.
-- [ ] Optional: secret `STAGING_BASIC_AUTH` as `user:password`, if staging sits
-      behind a basic-auth gate. The smoke test sends it only as a header.
+- [ ] Secrets `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` (the Cloudflare
+      Access service token for `*.staging.barrels.gd`) in the `staging-e2e`
+      environment. The smoke test sends them only as headers.
 - [ ] Variables: leave `PROMOTE_STAGING_HOLD` unset. Merge the PR that adds
       this automation, then set `PROMOTE_STAGING_ENABLED` to `true`.
 - [ ] Run once by hand with dry run to read the body, then once for real.
@@ -197,7 +198,7 @@ from `refs/heads/staging` onto the `staging` self-hosted runner, and production
 deploys only from `refs/tags/v*` on the `production` runner and environment.
 The automation here never reads those secrets: `PROMOTE_STAGING_TOKEN` lives in
 the `staging-promotion` environment and appears only in `promote-staging.yml`,
-and `STAGING_BASIC_AUTH` is used only by the smoke workflow, which runs the
+and the Access service token is used only by the smoke workflow, which runs the
 default branch's script. A guardrail test pins these. Issue #970 tracks the remaining owner settings
 (environment branch rules and missing environment secrets).
 

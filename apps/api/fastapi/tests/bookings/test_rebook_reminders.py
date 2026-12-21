@@ -427,6 +427,7 @@ async def test_the_manage_page_can_stop_the_reminder_before_it_is_sent(
     assert await _run(db_async, studio, _due(booking)) == 0
 
 
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.parametrize("token", ["v1.0000.1.bad-tag-value", "not-a-real-token-123"])
 async def test_an_unknown_stop_token_is_the_usual_404(
     async_client: httpx.AsyncClient, token: str

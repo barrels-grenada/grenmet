@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from typing import cast
 from uuid import uuid4
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import advisory_sources
@@ -140,6 +141,7 @@ async def test_a_source_that_cannot_be_read_marks_the_result_incomplete(monkeypa
     assert nothing.items == []
 
 
+@pytest.mark.no_db_reset
 async def test_public_endpoint_is_open_and_validates_days(async_client, monkeypatch):
     async def fake(_cap, _weather, *, now, days):
         return advisories.SectorOutlook(
@@ -207,6 +209,7 @@ async def test_notice_type_is_null_when_missing_or_not_a_form_value(monkeypatch)
     assert [item.notice_type for item in outlook.items] == [None, None, None]
 
 
+@pytest.mark.no_db_reset
 async def test_notice_type_is_serialised_on_the_public_endpoint(
     async_client, monkeypatch
 ):

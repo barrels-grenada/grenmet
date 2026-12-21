@@ -34,6 +34,7 @@ from src.cap.models import (
 )
 from src.cap.schemas import CapStatisticsBucket, CapStatisticsPublic
 from src.exceptions import AppValidationError
+from src.hazard_library import levels as library_levels
 from src.utils.csv_cells import safe_cell
 from src.utils.timezones import GRENADA, local_to_utc, local_today
 
@@ -46,11 +47,11 @@ EARLIEST_DAY = date(2000, 1, 1)
 DEFAULT_MONTHS = 12
 UNASSIGNED_COLOUR = "unassigned"
 #: How strongly each colour counts when one warning has several: red wins.
-COLOUR_RANK: dict[levels.GmsColour, int] = {
-    levels.GmsColour.GREEN: 1,
-    levels.GmsColour.YELLOW: 2,
-    levels.GmsColour.ORANGE: 3,
-    levels.GmsColour.RED: 4,
+COLOUR_RANK: dict[library_levels.GmsColour, int] = {
+    library_levels.GmsColour.GREEN: 1,
+    library_levels.GmsColour.YELLOW: 2,
+    library_levels.GmsColour.ORANGE: 3,
+    library_levels.GmsColour.RED: 4,
 }
 UNASSIGNED_RANK = 0
 NO_PARISH = "no-parish"
@@ -150,7 +151,7 @@ def _is_outlook() -> sa.ColumnElement[bool]:
     )
     return sa.func.coalesce(
         products.op("->>")(sa.literal(-1, sa.Integer))
-        == levels.GmsProduct.OUTLOOK.value,
+        == library_levels.GmsProduct.OUTLOOK.value,
         False,
     )
 
@@ -158,8 +159,8 @@ def _is_outlook() -> sa.ColumnElement[bool]:
 def _block_colour_rank() -> sa.ScalarSelect[int]:
     """The highest colour rank among one info block's ``awareness_level`` values.
 
-    Each value is matched with ``levels.awareness_pattern``, the SQL form of
-    ``levels.parse_awareness``, so the spelling rules agree. Outlook blocks are
+    Each value is matched with ``library_levels.awareness_pattern``, the SQL form of
+    ``library_levels.parse_awareness``, so the spelling rules agree. Outlook blocks are
     left out, as ``levels.read_level`` leaves their colour out. 0 when none parses.
     """
     parameter = (
@@ -171,10 +172,10 @@ def _block_colour_rank() -> sa.ScalarSelect[int]:
     rank = sa.case(
         *[
             (
-                value["value"].astext.op("~")(levels.awareness_pattern(colour)),
+                value["value"].astext.op("~")(library_levels.awareness_pattern(colour)),
                 COLOUR_RANK[colour],
             )
-            for colour in levels.GmsColour
+            for colour in library_levels.GmsColour
         ],
         else_=UNASSIGNED_RANK,
     )
@@ -265,7 +266,7 @@ async def read_statistics(
             label=item.value.title(),
             count=rank_counts.get(COLOUR_RANK[item], 0),
         )
-        for item in levels.GmsColour
+        for item in library_levels.GmsColour
     ]
     by_colour.append(
         CapStatisticsBucket(

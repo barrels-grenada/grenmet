@@ -41,6 +41,44 @@ if [ -z "${HEAVY_ALLOW_PGREP_WAIT:-}" ] &&
   exit 2
 fi
 
+# Waits that can never end (#2614): `tail --pid=1` waits on init, and
+# `tail --pid=$(pgrep -o -x pytest || echo 1)` falls back to it when nothing runs.
+# A job held the single slot about 20 minutes this way (4 Dec 2026).
+is_descendant() { # 0 when pid $1 is a descendant of pid $2, by walking /proc parents
+  local p=$1 hops=0 stat
+  while [[ "$p" =~ ^[0-9]+$ ]] && [ "$p" -gt 1 ] && [ "$hops" -lt 64 ]; do
+    [ "$p" = "$2" ] && return 0
+    stat=$(cat "/proc/$p/stat" 2>/dev/null) || return 1
+    stat=${stat##*) } # drop "pid (comm) ", leaving "state ppid ..."
+    stat=${stat#* }
+    p=${stat%% *}
+    hops=$((hops + 1))
+  done
+  return 1
+}
+refuse_wait() {
+  echo "heavy: refused: $1" >&2
+  echo "heavy: run the command in the foreground, wait on a PID you started (wait \$pid), or watch an output file." >&2
+  exit 2
+}
+if [ -z "${HEAVY_ALLOW_PID_WAIT:-}" ]; then
+  all="$*"
+  [[ "$all" =~ --pid(=|[[:space:]]+)1([^0-9]|$) ]] &&
+    refuse_wait "'--pid=1' waits on init and never ends."
+  [[ "$all" == *"|| echo 1)"* ]] &&
+    refuse_wait "'|| echo 1)' falls back to PID 1 when the lookup finds nothing, so the wait never ends."
+  [[ "$all" =~ --pid(=|[[:space:]]+)\$\([^\)]*pgrep ]] &&
+    refuse_wait "a --pid taken from 'pgrep' waits on another job by name; hold the PID yourself."
+  read -ra toks <<<"$all"
+  for tok in "${toks[@]}"; do
+    if [[ "$tok" =~ ^--pid=([0-9]+)$ ]]; then
+      pidv=${BASH_REMATCH[1]}
+      [ -d "/proc/$pidv" ] && ! is_descendant "$pidv" "$PPID" &&
+        refuse_wait "--pid=$pidv is not a child of the caller; it may never exit."
+    fi
+  done
+fi
+
 # The lock dir is shared and holds files other users could plant: refuse a symlink
 # or a directory we do not own, and never fall back to running without a slot.
 mkdir -p "$dir/queue" 2>/dev/null

@@ -1,3 +1,4 @@
+import { expectUrl } from "./signed-in-safe";
 import { appUrl, expect, host, signInWithPassword, test } from "./staging";
 
 /**
@@ -32,9 +33,9 @@ test.describe("Bookings, signed in through the front door", {
     if (!account) return;
 
     await page.goto(host(stagingDomain, "bookings", "/studio"));
-    await expect(page).toHaveURL(AUTH_HOST);
+    await expectUrl(page, AUTH_HOST);
     await signInWithPassword(page, account);
-    await expect(page).toHaveURL(BOOKINGS_STUDIO, { timeout: 30_000 });
+    await expectUrl(page, BOOKINGS_STUDIO, { timeout: 30_000 });
     await expect(page.getByRole("main")).toBeVisible();
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
     const cookies = await page

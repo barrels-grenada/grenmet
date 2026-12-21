@@ -19,7 +19,7 @@ mechanics, Sentry on workerd, known risks); this page lists what differs.
 - Observability: `wrangler.jsonc` has `observability` on, as gmsdash does. Account and bookings turn it off because tokens travel in their URLs and Workers observability logs request URLs. This app follows gmsdash (on) only if the pre-cutover check below finds no personal data in logs; otherwise set `"observability": { "enabled": false }` for both environments, as account does.
 - Security headers: HSTS, nosniff, X-Frame-Options and Referrer-Policy come from `next.config.ts` (pages) and `public/_headers` (static files, which the platform serves before the Worker runs); a test keeps both equal to `baselineSecurityHeaders()`. The Report-Only CSP is sent by the app. Check with the commands in the Events runbook (item 2 and 3 of its cutover checklist) before cutover.
 - The MapLibre worker (`public/maplibre-gl-worker.mjs`) is copied by `build-for-workers.mjs` before `next build`, as `pnpm build` does.
-- The staging gate (Traefik basic-auth today) does not apply: create a Cloudflare Access application for `gms.staging.barrels.gd` before attaching the domain.
+- Staging access is the Cloudflare Access gate over `*.staging.barrels.gd` (Tofu also manages an application for `gms.staging.barrels.gd`): check it covers the host before attaching the domain.
 - Workflow: `.github/workflows/deploy-gaa-admin-workers.yml` (a copy of the gmsdash one: staging when the `staging` branch moves, production on a published `v*` release behind the `production` reviewer; manual run from `staging` or a tag). Without the Cloudflare token the deploy step fails and changes nothing. The Sentry DSN is the optional variable `SENTRY_DSN_GAA_ADMIN` in each GitHub environment.
 
 ## Owner steps

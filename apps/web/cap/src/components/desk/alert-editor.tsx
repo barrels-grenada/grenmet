@@ -7,6 +7,7 @@ import type {
   CapCategory,
   CapEventIconsPublic,
   CapSettingsPublic,
+  CapStatus,
   GmsColour,
   PublicPublishedProduct,
 } from "@barrelsgd/api-client";
@@ -71,6 +72,8 @@ import { eventTermFor } from "@/lib/event-term";
 
 export type AlertEditorProps = {
   catalogs: CapCatalogsPublic;
+  /** Status a new warning starts with (create mode); Actual when omitted. */
+  defaultStatus?: CapStatus;
   /** OASIS event terms and icons (#1308); null while the flag is off. */
   eventTerms?: CapEventIconsPublic | null;
   settings?: CapSettingsPublic | null;
@@ -294,8 +297,11 @@ export function AlertEditor(props: AlertEditorProps) {
     form: AlertFormState;
   }>(() => {
     if (editing) return formFromAlert(editing, catalogue);
-    return { carryOver: null, form: emptyForm(props.settings) };
-  }, [editing, catalogue, props.settings]);
+    return {
+      carryOver: null,
+      form: emptyForm(props.settings, props.defaultStatus),
+    };
+  }, [editing, catalogue, props.settings, props.defaultStatus]);
   const [form, setForm] = useState<AlertFormState>(initial.form);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<DeskError | null>(null);

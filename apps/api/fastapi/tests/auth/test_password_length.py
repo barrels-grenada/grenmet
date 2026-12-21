@@ -54,6 +54,7 @@ def test_every_new_password_schema_applies_the_rule() -> None:
         )
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_over_long_new_password_is_422(async_client) -> None:
     response = await async_client.post(
         "/api/v1/auth/password/reset",

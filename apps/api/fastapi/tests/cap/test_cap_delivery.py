@@ -136,7 +136,7 @@ async def test_never_exposes_provider_text_or_recipients(
     )
     dumped = view.model_dump_json()
     assert "example.test" not in dumped
-    assert "550" not in dumped
+    assert "rejected" not in dumped
     channels = _by_key(view)
     assert channels["email"].last_error_class == "Unknown"
     assert channels["push"].last_error_class == "Unknown"

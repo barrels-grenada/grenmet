@@ -2,7 +2,7 @@
 
 **Owner:** GMS operational service (warnings). Barrels maintains the code; GMS owns warning policy and thresholds. Ported from WMO's cap-composer.
 
-Routes: authenticated `/api/v1/cap/*` and `/api/v1/hazard-profiles/*`; **public, unauthenticated** `/api/cap/*` (`public_router`, no `/v1`).
+Routes: authenticated `/api/v1/cap/*` and `/api/v1/cap/hazard-profiles/*` (all but `/draft` are served by `src/hazard_library`, as are `/cap/ibf/*`); **public, unauthenticated** `/api/cap/*` (`public_router`, no `/v1`).
 
 This file holds the rules in short form. How each part works (layout, mechanics, keys, tests) is in
 [`docs/api/cap-reference.md`](../../../../../docs/api/cap-reference.md): read the section for the
@@ -10,7 +10,7 @@ area you change before editing it, and update it in the same PR.
 
 ## Invariants
 
-- **Lifecycle (ADR-0023):** `DRAFT` → `SUBMITTED` → `APPROVED` → `PUBLISHED` → `EXPIRED`/`CANCELLED`, only through the `transitions.py` table. Publish needs `APPROVED` and an `approve` audit event; the author may approve their own. Editing a Submitted/Approved alert resets it to `DRAFT`. `emergency_publish_alert` is the only bypass (reason required, audited): **never add another.**
+- **Lifecycle (ADR-0023):** `DRAFT` → `SUBMITTED` → `APPROVED` → `PUBLISHED` → `EXPIRED`/`CANCELLED`, only through the `transitions.py` table. Publish needs `APPROVED` and an `approve` audit event; the author may approve their own only while the `cap` approval policy sets `allow_self_approval` (default true for GMS, else 403 `CAP_SELF_APPROVAL_NOT_ALLOWED`); a self-approved warning publishes at once and stays `review_pending` until someone other than the author with `cap.alert.review` marks it reviewed (ADR-0023 amendment, 2026-12-20). Editing a Submitted/Approved alert resets it to `DRAFT`. `emergency_publish_alert` is the only bypass (reason required, audited): **never add another.**
 - **A false warning must always be cancellable:** every default publish holder also holds `cap.alert.cancel` and `cap.alert.expire` (a test fails otherwise). Emergency publish and cancellation are never blocked by a schema mismatch or a signing failure; they go out, are audited and alert the duty supervisor. Test, Exercise and cancellations are exempt from the `expires` and area rules (not from the coordinate check).
 - **Permission keys:** each action checks its own key; approve/publish/cancel/expire/emergency holders are privileged for MFA. A key split copies every holder of the old key so nobody gains or loses access.
 - **Public feeds** expose only published, in-scope `status == Actual` alerts, filtered in SQL (`/api/cap/warnings` keeps labelled Test/Exercise by contract). Public views leave out staff fields. Invalidate the `cache.py` keys after any publish or withdraw.
@@ -36,7 +36,7 @@ Imports point one way: `common` and `mapping` ← `public_queries` and `admin_li
 | `xml.py`, `xsd.py`, `validation.py`, `sign.py` | Schema check; XML signing; Pre-publish rules |
 | Imports, feeds, `safe_fetch.py`, settings | Imports; Public views, fetches and feed URLs |
 | Webhooks, `src/cap/publish/`, email and push channels | Webhooks; Publish pipeline and webhook wire format; Delivery view and retry |
-| `escalation.py`, `ibf_suggest.py`, hazard profiles, `risk_matrix.py` | Raise to warning (escalation); Impact-based matrix and hazard profiles |
+| `escalation.py`, `profile_draft.py`, `risk_matrix.py`; profile definitions and the impact-based matrix (`ibf_suggest.py`, `ibf_router.py`) are in `src/hazard_library` (import it directly: `cap` keeps no shims; `cap.library.*` keys are declared there) | Raise to warning (escalation); Impact-based matrix and hazard profiles |
 | `event_terms.py`, `event_icons.py` | OASIS event terms and icons |
 | `dissemination.py`, `delivery.py`, `events.py` | Dissemination log and post-event review; Delivery view and retry; Integration events |
 | `catalogue.py` | GMS policy |

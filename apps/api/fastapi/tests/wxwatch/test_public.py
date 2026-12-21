@@ -55,6 +55,7 @@ async def public_database(weather_engine):
         await engine.dispose()
 
 
+@pytest.mark.no_db_reset
 async def test_latest_is_anonymous_goes_only_newest_per_product(
     async_client, public_database
 ):
@@ -77,6 +78,7 @@ async def test_latest_is_anonymous_goes_only_newest_per_product(
     assert "rx.png" not in response.text
 
 
+@pytest.mark.no_db_reset
 async def test_latest_filters_by_product_and_returns_empty_honestly(
     async_client, public_database
 ):
@@ -90,6 +92,7 @@ async def test_latest_filters_by_product_and_returns_empty_honestly(
     assert bad.status_code == 422
 
 
+@pytest.mark.no_db_reset
 async def test_image_serves_local_file_or_signed_redirect(
     async_client, public_database, tmp_path, monkeypatch
 ):
@@ -117,6 +120,7 @@ async def test_image_serves_local_file_or_signed_redirect(
     assert redirect.headers["location"] == "https://signed.example/wxwatch/new.png?e=60"
 
 
+@pytest.mark.no_db_reset
 async def test_image_refuses_non_goes_and_unknown_ids(async_client, public_database):
     assert public_database is None
     with_other = await async_client.get("/api/v1/wxwatch/public/images/4")
@@ -129,6 +133,7 @@ async def test_image_refuses_non_goes_and_unknown_ids(async_client, public_datab
     ).status_code == 422
 
 
+@pytest.mark.no_db_reset
 async def test_database_outage_is_unavailable_not_empty(async_client, monkeypatch):
     from src.wxwatch import database
 

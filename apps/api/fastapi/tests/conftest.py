@@ -46,11 +46,23 @@ configure_database(os.environ)
 
 from src.feature_flags import service as feature_flag_service
 from tests.endpoint_ledger import register_if_requested as register_endpoint_ledger
-from tests.isolation import load_allowlist, offends
+from tests.isolation import (
+    is_ignored_sql,
+    load_allowlist,
+    offends,
+    sql_without_reset,
+)
 from tests.network_guard import block_network, build_allowed_hosts
 from tests.quarantine import load_quarantine, quarantine_key
 from tests.sharding import load_durations, parse_shard, shard_of
-from tests.shuffle import env_seed, resolve_seed, shuffle_items
+from tests.shuffle import (
+    env_seed,
+    resolve_seed,
+    reversal_ignored_note,
+    reverse_items,
+    reverse_requested,
+    shuffle_items,
+)
 
 
 def _bootstrap_test_database() -> None:
@@ -675,11 +687,23 @@ class _Shuffler:
         return (
             f"shuffled test order: seed={self.seed} "
             f"(replay: TEST_SHUFFLE_SEED={self.seed})"
+            f"{reversal_ignored_note(self.seed)}"
         )
 
     @pytest.hookimpl(trylast=True)
     def pytest_collection_modifyitems(self, items: list[pytest.Item]) -> None:
         shuffle_items(items, self.seed)
+
+
+class _Reverser:
+    """Runs the selected tests in reverse order (#2602), a fixed, replayable order."""
+
+    def pytest_report_header(self) -> str:
+        return "reversed test order (TEST_REVERSE_ORDER)"
+
+    @pytest.hookimpl(trylast=True)
+    def pytest_collection_modifyitems(self, items: list[pytest.Item]) -> None:
+        reverse_items(items)
 
 
 class _ShardSelector:
@@ -725,6 +749,8 @@ def pytest_configure(config: pytest.Config) -> None:
         config.option.shuffle_seed = str(seed)
         os.environ["TEST_SHUFFLE_SEED"] = str(seed)
         config.pluginmanager.register(_Shuffler(seed), "shuffler")
+    elif reverse_requested():
+        config.pluginmanager.register(_Reverser(), "reverser")
 
 
 _DB_RESET_ALLOWLIST = load_allowlist()
@@ -736,7 +762,7 @@ def _require_db_reset(request: pytest.FixtureRequest) -> None:
 
     Without ``db_async`` the test sees rows an earlier test left behind. Add
     ``db_async``, or ``@pytest.mark.no_db_reset`` when it reads no shared rows.
-    Known offenders sit in ``tests/db_reset_allowlist.txt``, which only shrinks.
+    ``tests/db_reset_allowlist.txt`` is empty and closed.
     Rules: ``tests/isolation.py``.
     """
     node = quarantine_key(request.node.nodeid)
@@ -756,6 +782,70 @@ def _require_db_reset(request: pytest.FixtureRequest) -> None:
             f"{node} no longer needs its line in tests/db_reset_allowlist.txt: delete it",
             pytrace=False,
         )
+
+
+_APP_SQL_IN_CALL: list[str] | None = None
+
+
+def _record_app_sql(*args: object) -> None:
+    """Remember the first statement of the running test that reads or writes app rows.
+
+    SQLAlchemy calls ``before_cursor_execute`` with (conn, cursor, statement, ...).
+    """
+    statement = str(args[2])
+    if (
+        _APP_SQL_IN_CALL is not None
+        and not _APP_SQL_IN_CALL
+        and not is_ignored_sql(statement)
+    ):
+        _APP_SQL_IN_CALL.append(" ".join(statement.split()))
+
+
+def _install_sql_probe() -> None:
+    from sqlalchemy import event
+
+    from src.database import async_engine, engine
+
+    for target in (async_engine.sync_engine, engine):
+        event.listen(target, "before_cursor_execute", _record_app_sql)
+
+
+_install_sql_probe()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
+    """Fail a test that ran app-database SQL without ``db_async`` (#2602).
+
+    Covers what the ``async_client`` check cannot see: a test with its own client
+    or one that calls a service directly. Only the test call is watched, not the
+    fixtures that seed or reset. Rules: ``tests/isolation.py``.
+    """
+    global _APP_SQL_IN_CALL
+    seen: list[str] = []
+    _APP_SQL_IN_CALL = seen
+    try:
+        result = yield
+    finally:
+        _APP_SQL_IN_CALL = None
+    if seen:
+        node = quarantine_key(item.nodeid)
+        statement = sql_without_reset(
+            getattr(item, "fixturenames", ()),
+            node,
+            seen[0],
+        )
+        if statement is not None:
+            marked = item.get_closest_marker("no_db_reset") is not None
+            pytest.fail(
+                f"{node} ran SQL on the app database without db_async"
+                f"{' (it is marked no_db_reset, which promises no shared reads)' if marked else ''}"
+                f": {statement[:200]}. Add db_async (and create the rows it needs)"
+                " or, if it reads nothing shared, make it touch no app-database"
+                " table; see tests/isolation.py",
+                pytrace=False,
+            )
+    return result
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

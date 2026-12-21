@@ -635,12 +635,13 @@ live per-target incident/maintenance validation and 24-hour staging observation.
 Production monitoring (Better Stack) is on. On staging two things are wrong:
 
 1. **The scheduled probes report every gated web app as down.** Staging web hosts
-   sit behind the staging gate (basic auth). The probe sends the gate credential
-   only when `STAGING_PROBE_CREDENTIALS` is in the probe configuration on the
-   server (`/etc/grenmet/monitoring.conf`). The GitHub secret exists, but it was
-   never written to the server, so each probe is refused at the gate. This is a
+   sit behind the staging gate, now one Cloudflare Access gate (there is no staging
+   password). The probe sends the Access service token
+   (`PROBE_ACCESS_CLIENT_ID` and `PROBE_ACCESS_CLIENT_SECRET`) only when it is in the
+   probe configuration on the server (`/etc/grenmet/monitoring.conf`); without it a
+   probe is refused at the gate and recorded as access-gated. This is a
    monitoring fault, not an outage: the deploy smoke checks, which carry the
-   credential, pass.
+   token, pass.
 2. **Setting `MONITORING_DEPLOY_ENABLED=true` does not fix it by itself.** The
    deploy step "Install declared monitoring after application acceptance" runs
    `sudo … scripts/monitoring/install.sh`, and fails with "sudo: a password is

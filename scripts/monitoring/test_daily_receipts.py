@@ -86,6 +86,42 @@ class FakeRunner:
         raise AssertionError(f"unexpected command {args[0]}")
 
 
+DUMP_DATABASES = (
+    "app_prod",
+    "wxwatch",
+    "wxproducts",
+    "janitorial",
+    "transport",
+    "eregister",
+    "gms_cms",
+)
+
+
+class DumpRunner(FakeRunner):
+    """Answers `aws s3api list-objects-v2` with the nightly dump keys (#3403)."""
+
+    def __init__(self, age=timedelta(hours=3), skip=(), **kwargs):
+        super().__init__(**kwargs)
+        self.age = age
+        self.skip = set(skip)
+
+    def __call__(self, args, **kwargs):
+        if args[:3] != ["aws", "s3api", "list-objects-v2"]:
+            return super().__call__(args, **kwargs)
+        self.calls.append({"args": args, "input": None, "env": kwargs.get("env") or {}})
+        if "aws" in self.fail:
+            return subprocess.CompletedProcess(args, 1, "", "private stderr")
+        taken = NOW - self.age
+        prefix = args[args.index("--prefix") + 1]
+        keys = [
+            f"production/{taken:%Y/%m/%d}/{name}_{taken:%Y%m%d_%H%M%S}.dump.age"
+            for name in DUMP_DATABASES
+            if name not in self.skip
+        ]
+        keys = [key for key in keys if key.startswith(prefix)]
+        return subprocess.CompletedProcess(args, 0, json.dumps(keys or None), "")
+
+
 def fake_sentry(pages):
     calls = []
 
@@ -199,6 +235,32 @@ class DailyReceiptTests(unittest.TestCase):
         receipt, _, _ = self.collect(runner=runner)
         self.assertEqual(
             receipt["sources"]["backups"], {"complete": True, "failures": 1}
+        )
+
+    def dumps(self, runner):
+        env = {**ENV, "MONITORING_BACKUP_KINDS": "dumps"}
+        receipt = daily_receipts.collect(
+            "production", env, runner, fake_sentry([[], []]), NOW
+        )
+        return receipt["sources"]["backups"]
+
+    def test_fresh_nightly_dumps_of_every_database_pass(self):
+        self.assertEqual(self.dumps(DumpRunner()), {"complete": True, "failures": 0})
+
+    def test_stale_or_missing_nightly_dump_is_a_failure(self):
+        self.assertEqual(
+            self.dumps(DumpRunner(age=timedelta(hours=30))),
+            {"complete": True, "failures": 1},
+        )
+        self.assertEqual(
+            self.dumps(DumpRunner(skip=("gms_cms",))),
+            {"complete": True, "failures": 1},
+        )
+
+    def test_unreadable_dump_listing_is_a_gap_not_a_pass(self):
+        self.assertEqual(
+            self.dumps(DumpRunner(fail=("aws",))),
+            {"complete": False, "reason": "backup marker unavailable"},
         )
 
     def test_missing_sources_are_incomplete_with_fixed_reasons(self):

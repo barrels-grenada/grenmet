@@ -8,7 +8,7 @@ describe("isOptimizableImage", () => {
     ).toBe(true);
   });
 
-  it("loads staging CMS media directly: basic auth blocks the server-side optimiser", () => {
+  it("loads staging CMS media directly: Access blocks the server-side optimiser", () => {
     expect(
       isOptimizableImage(
         "https://cms.staging.barrels.gd/api/media/file/coral-sm.jpg"

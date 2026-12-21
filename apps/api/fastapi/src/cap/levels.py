@@ -19,14 +19,12 @@ carries ``awareness_level``. Every other product must, and the CAP
 
 from collections.abc import Iterable, Sequence
 
-from src.cap.models import CapCertainty, CapSeverity, CapUrgency
+from src.cap.models import CapCertainty, CapUrgency
 from src.cap.schemas import CapNameValue
+from src.hazard_library.cap_codes import CapSeverity
 from src.hazard_library.levels import (
-    AWARENESS_SPACE,
     GmsColour,
     GmsProduct,
-    awareness_code,
-    awareness_pattern,
     awareness_value,
     parse_awareness,
     severity_for,
@@ -40,29 +38,6 @@ OVERRIDE_REASON = "GMS:override-reason"
 # Kept on the alert for staff and audit; never written into the published XML,
 # the public JSON feeds or a duplicated alert.
 INTERNAL_PARAMETERS = frozenset({OVERRIDE_REASON})
-
-# The colour and product rules live in ``src.hazard_library.levels`` (#3002);
-# these are the same objects, re-exported so ``cap.levels.<name>`` keeps working.
-__all__ = [
-    "AWARENESS_PARAMETER",
-    "AWARENESS_SPACE",
-    "INTERNAL_PARAMETERS",
-    "OVERRIDE_REASON",
-    "PRODUCT_PARAMETER",
-    "GmsColour",
-    "GmsProduct",
-    "awareness_code",
-    "awareness_pattern",
-    "awareness_value",
-    "level_parameters",
-    "outlook_defaults",
-    "parse_awareness",
-    "read_level",
-    "severity_for",
-    "validate_level",
-    "validate_sectors",
-    "with_level_parameters",
-]
 
 
 def level_parameters(

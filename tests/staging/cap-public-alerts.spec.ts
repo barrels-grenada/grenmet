@@ -1,3 +1,4 @@
+import { expectNoPageErrors } from "./signed-in-safe";
 import { expect, host, test, watchPageErrors } from "./staging";
 
 /**
@@ -18,8 +19,11 @@ test.describe("CAP public alert hub", {
     const errors = watchPageErrors(page);
     const response = await page.goto(host(stagingDomain, "cap", "/"));
     expect(response?.status()).toBe(200);
-    await expect(page).toHaveTitle(HUB_TITLE);
+    expect(
+      HUB_TITLE.test(await page.title()),
+      "the hub has not got its title"
+    ).toBe(true);
     await expect(page.getByRole("main")).toBeVisible();
-    expect(errors).toEqual([]);
+    expectNoPageErrors(errors);
   });
 });

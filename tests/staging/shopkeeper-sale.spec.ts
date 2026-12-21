@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { openFirstBusiness, requireTestAccount, signInToPwa } from "./pwa-app";
+import { expectNoPageErrors } from "./signed-in-safe";
 import { expect, test, watchPageErrors } from "./staging";
 
 /**
@@ -53,7 +54,7 @@ async function voidLiveJourneySales(page: Page): Promise<void> {
     const label =
       (await live.first().getByText(RECEIPT_LABEL).first().textContent()) ?? "";
     const number = LIVE_JOURNEY_SALE_NUMBER.exec(label)?.[1];
-    expect(number).toBeTruthy();
+    expect(number !== undefined, "the receipt has no number").toBe(true);
     await live.first().click();
     await page.getByRole("button", { name: VOID_SALE }).click();
     await page.getByRole("button", { name: CONFIRM_VOID }).click();
@@ -105,14 +106,14 @@ test.describe("Shop Keeper till", {
       const number = RECEIPT_HEADING.exec(
         (await receipt.textContent()) ?? ""
       )?.[1];
-      expect(number).toBeTruthy();
+      expect(number !== undefined, "the receipt has no number").toBe(true);
 
       await voidLiveJourneySales(page);
       await expect(
         page.getByText(`Receipt ${number} (voided)`, { exact: true })
       ).toBeVisible();
       await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
-      expect(errors).toEqual([]);
+      expectNoPageErrors(errors);
     } finally {
       // Best effort and silent: the original failure must stay the one reported.
       await voidLiveJourneySales(page).catch(() => undefined);

@@ -3,7 +3,15 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { cleanUrl, credentialsFor, isStagingHost, redact } from "./capture.mjs";
+import {
+  accessHeadersFor,
+  cleanUrl,
+  onStagingHost,
+  parseAccessToken,
+  parseSetCookie,
+  redact,
+  routeAccessRequest,
+} from "./capture.mjs";
 import {
   buildComment,
   findStickyComment,
@@ -168,17 +176,54 @@ test("buildComment has the marker, the link and described screens", () => {
   assert.ok(picks.length >= 1 && picks.length <= 6);
 });
 
-test("cleanUrl strips basic-auth userinfo; credentialsFor only on staging", () => {
+test("cleanUrl strips basic-auth userinfo", () => {
   assert.equal(
     cleanUrl("https://u:p@a.staging.barrels.gd/x?y=1"),
     "https://a.staging.barrels.gd/x?y=1"
   );
+});
+
+const TOKEN = {
+  clientId: "access-test-id-01",
+  clientSecret: "access-test-secret-01",
+};
+
+test("accessHeadersFor sends the token only to https staging hosts", () => {
+  assert.deepEqual(accessHeadersFor("https://a.staging.barrels.gd/x", TOKEN), {
+    "CF-Access-Client-Id": "access-test-id-01",
+    "CF-Access-Client-Secret": "access-test-secret-01",
+  });
+  assert.ok(accessHeadersFor("https://staging.barrels.gd/", TOKEN));
+  for (const url of [
+    "http://a.staging.barrels.gd/",
+    "https://a.staging.barrels.gd:8443/",
+    "https://u:p@a.staging.barrels.gd/",
+    "https://staging.barrels.gd.evil.example/",
+    "https://evilstaging.barrels.gd/",
+    "https://barrels.gd/",
+    "http://localhost:3000/",
+    "not a url",
+  ]) {
+    assert.equal(accessHeadersFor(url, TOKEN), undefined, url);
+  }
   assert.equal(
-    credentialsFor("https://a.staging.barrels.gd", "u:p:q\n")?.password,
-    "p:q"
+    accessHeadersFor("https://a.staging.barrels.gd/", undefined),
+    undefined
   );
-  assert.equal(credentialsFor("http://localhost:3000", "u:p"), undefined);
-  assert.equal(credentialsFor("https://a.staging.barrels.gd", ""), undefined);
+});
+
+test("onStagingHost matches the smoke-test rules", () => {
+  assert.equal(onStagingHost("https://auth.staging.barrels.gd/"), true);
+  assert.equal(onStagingHost("https://evil.example/"), false);
+});
+
+test("parseAccessToken reads id and secret from two lines", () => {
+  assert.deepEqual(parseAccessToken("id-1\nsecret-1\n"), {
+    clientId: "id-1",
+    clientSecret: "secret-1",
+  });
+  assert.equal(parseAccessToken("only-one"), undefined);
+  assert.equal(parseAccessToken(undefined), undefined);
 });
 
 test("parseArgs needs a PR and a target", () => {
@@ -221,12 +266,6 @@ test("findStickyComment ignores other authors and quoted markers", () => {
   assert.equal(findStickyComment(comments, "nobody"), undefined);
 });
 
-test("isStagingHost only accepts staging hosts", () => {
-  assert.equal(isStagingHost("auth.staging.barrels.gd"), true);
-  assert.equal(isStagingHost("evil.example"), false);
-  assert.equal(isStagingHost("staging.barrels.gd.evil.example"), false);
-});
-
 test("traceViewerUrl encodes the zip url for trace.playwright.dev", () => {
   assert.equal(
     traceViewerUrl("http://h/review/pr-1/abc/bookings/a b-trace.zip"),
@@ -265,4 +304,95 @@ test("buildComment says traces are off when no run kept one", () => {
   });
   assert.ok(body.includes("Traces are off"));
   assert.ok(!body.includes("trace.playwright.dev"));
+});
+
+test("a staging redirect off-staging: the next hop gets no token", async () => {
+  const seen = [];
+  const fetchImpl = (url, init) => {
+    seen.push({ init, url });
+    return Promise.resolve(Response.redirect("https://barrels.gd/next", 302));
+  };
+  const first = await routeAccessRequest(
+    {
+      body: null,
+      headers: { accept: "text/html" },
+      method: "GET",
+      url: "https://a.staging.barrels.gd/",
+    },
+    TOKEN,
+    fetchImpl
+  );
+  assert.equal(first.kind, "fulfill");
+  assert.equal(first.status, 302);
+  assert.equal(first.headers.location, "https://barrels.gd/next");
+  assert.equal(seen[0].init.redirect, "manual");
+  assert.equal(
+    seen[0].init.headers["CF-Access-Client-Id"],
+    "access-test-id-01"
+  );
+  const next = await routeAccessRequest(
+    { body: null, headers: {}, method: "GET", url: first.headers.location },
+    TOKEN,
+    fetchImpl
+  );
+  assert.equal(next.kind, "fallback");
+  assert.equal(seen.length, 1);
+});
+
+test("a failed staging fetch aborts without the token in any error", async () => {
+  const decision = await routeAccessRequest(
+    {
+      body: null,
+      headers: {},
+      method: "GET",
+      url: "https://a.staging.barrels.gd/",
+    },
+    TOKEN,
+    () => Promise.reject(new Error("access-test-secret-01"))
+  );
+  assert.deepEqual(decision, { kind: "abort" });
+});
+
+test("Set-Cookie keeps every flag; a forwarded request keeps the Cookie header", async () => {
+  const seen = [];
+  const headers = new Headers();
+  headers.append(
+    "set-cookie",
+    "sid=abc; Path=/app; HttpOnly; SameSite=Lax; Secure; Max-Age=60"
+  );
+  const fetchImpl = (_url, init) => {
+    seen.push(init);
+    return Promise.resolve(new Response("ok", { headers, status: 200 }));
+  };
+  const decision = await routeAccessRequest(
+    {
+      body: null,
+      headers: { cookie: "prior=1" },
+      method: "GET",
+      url: "https://a.staging.barrels.gd/",
+    },
+    TOKEN,
+    fetchImpl
+  );
+  assert.equal(seen[0].headers.cookie, "prior=1");
+  assert.equal(decision.setCookies.length, 1);
+  const cookie = parseSetCookie(
+    decision.setCookies[0],
+    "https://a.staging.barrels.gd/",
+    0
+  );
+  assert.deepEqual(cookie, {
+    domain: "a.staging.barrels.gd",
+    expires: 60,
+    httpOnly: true,
+    name: "sid",
+    path: "/app",
+    sameSite: "Lax",
+    secure: true,
+    value: "abc",
+  });
+  assert.equal(
+    parseSetCookie("x=1; Domain=evil.example", "https://a.staging.barrels.gd/"),
+    null
+  );
 });

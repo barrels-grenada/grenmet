@@ -20,9 +20,9 @@ const ABORTED =
 const NO_RELEASE = /no reported release/u;
 const CHANGED = /Staging changed during the run/u;
 const FORTY = /40 character/u;
-const CHECKOUT_REF = /ref: \$\{\{ github\.event\.workflow_run\.head_sha \}\}/u;
+const CHECKOUT_REF = /ref: \$\{\{ needs\.resolve\.outputs\.sha \}\}/u;
 const PASSES_SHA =
-  /STAGING_SHA: \$\{\{ github\.event\.workflow_run\.head_sha \}\}/u;
+  /STAGING_SHA: \$\{\{ needs\.resolve\.outputs\.sha \}\}/u;
 const PACKAGES_WRITE = /packages: write/u;
 const READ_ONLY = /permissions:\n {6}contents: read\n {4}steps:/u;
 const ANY_WRITE = /: write/u;
@@ -116,14 +116,13 @@ test("a malformed commit is refused", async () => {
   await assert.rejects(assertServes("main"), FORTY);
 });
 
-test("the options come from the Playwright config, credential included only as basic auth", () => {
+test("the options come from the Playwright config and carry no credential", () => {
   const config = {
     metadata: { stagingSha: SHA },
     projects: [
       {
         use: {
           stagingDomain: "staging.barrels.gd",
-          httpCredentials: { username: "user", password: "pass" },
         },
       },
     ],
@@ -131,7 +130,6 @@ test("the options come from the Playwright config, credential included only as b
   assert.deepEqual(optionsFrom(config), {
     sha: SHA,
     domain: "staging.barrels.gd",
-    basicAuth: "user:pass",
   });
   assert.equal(optionsFrom({ projects: [] }).sha, undefined);
 });

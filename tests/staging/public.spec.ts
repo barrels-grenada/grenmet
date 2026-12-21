@@ -61,10 +61,13 @@ test.describe("public weather site", () => {
   // @staging-only: the issued-products list reads the weather database, which the journeys stack does not create (the API answers 503).
   test("the issued products feed is RSS", {
     tag: "@staging-only",
-  }, async ({ request, stagingDomain }) => {
-    const response = await request.get(
+  }, async ({ page, stagingDomain }) => {
+    // Through the page, not the request fixture, so the staging Access route
+    // adds the service token (a Playwright API request would not carry it).
+    const response = await page.goto(
       host(stagingDomain, "weather", "/weather/issued/feed.xml")
     );
+    if (!response) throw new Error("no response for the issued products feed");
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toContain("application/rss+xml");
     expect(await response.text()).toContain('<rss version="2.0"');

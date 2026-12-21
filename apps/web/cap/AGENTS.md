@@ -42,6 +42,7 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   (settings, areas, feeds, import, audit) are under `/desk`; GMS Admin's
   desk keeps working during the parallel run
   (`docs/operations/cap-desk-acceptance.md`).
+- **Default status and self-approval review:** Exercise default on staging, "review pending" flow: `docs/api/cap-reference.md` → Desk: default status and self-approval review.
 - **Event terms (#1308).** While the API flag `cap-oasis-event-terms` is on, alert cards and the alert page show the OCHA icon of the event's OASIS term with the credit (`lib/event-icons.ts`, `EventIconsCredit`), and the editor shows the term (`components/desk/event-term-note.tsx`). Off or unreadable means no icon and no credit; a failed read never blocks a page.
 - **Webhooks (`/desk/integrations`).** Staff add, rename, retarget, disable and enable CAP webhooks (`cap.webhooks.manage`; the page itself needs `cap.integrations.read`) through server actions in `app/desk/integrations/actions.ts`. The create result shows the signing secret once in `components/desk/webhook-manager.tsx`; no read path returns it.
 - **Hazard profiles (`/desk/profiles`).** Parity with GMS Admin's editor for
@@ -59,6 +60,7 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   starter wording and impact-matrix rules in `lib/desk/profile-defaults.ts` and
   `lib/desk/profile-matrix.ts`. Starter text is a working draft with no approved
   thresholds; GMS supplies the wording.
+- **Desk CAP XML.** The alert page's "CAP XML for this alert" link is `/desk/alerts/<id>/xml` (route handler, token added server-side) over `GET /cap/alerts/{id}/xml` (`cap.alert.read`), so Exercise and Test alerts work; the public feeds stay Actual-only. A cancelled alert shows "Cancelled by" (`cancelled_by_identifier`) linking to its Cancel message.
 - **Delivery by channel.** The alert page (`/desk/alerts/[id]`) shows `components/desk/alert-delivery.tsx` from `GET /cap/alerts/{id}/delivery` (server read `getAlertDelivery`, no browser call, so `proxy-rules.ts` is unchanged). Read-only; if the read fails the panel says so and the page still loads. A failed job channel shows Retry with `cap.delivery.retry` (server action `app/desk/alerts/[id]/delivery-actions.ts`; the panel never says anything was delivered).
 - Pages and feed routes only validate, proxy to or render FastAPI's public
   endpoints (`/api/cap/latest-active`, `/past`, `/alerts/{id}`,

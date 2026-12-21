@@ -253,6 +253,16 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "billing.invoice.read",
         ),
     ),
+    # Read-only, for the automated staging checks (#4343): a CI account whose password
+    # sits in a GitHub secret must hold no write, manage, decide, revoke or support key.
+    "console-auditor": (
+        "Barrels admin console: read-only people and audit log, for automated staging checks",
+        (
+            "app.barrels-admin.access",
+            "user.read.all",
+            "audit.entries.read",
+        ),
+    ),
     "console-admin": (
         "Barrels admin console: organisations, API keys, audit log and billing",
         (

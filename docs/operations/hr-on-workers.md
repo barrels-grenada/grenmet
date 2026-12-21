@@ -162,8 +162,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 9. **HR notification links, once step 7 passes.** HR notifications keep their portal links
    until the feature flag `hr-app-notification-links` is on for the organisation
    (`apps/api/fastapi/src/feature_flags/keys.py`, `docs/api/hr-reference.md`). No migration
-   creates it: the owner adds the row on the admin console's Flags page (audience everyone,
-   environments `production`, with a success metric). Then trigger one HR notification and
+   creates it: the owner adds the row on the admin console's Flags page (Enabled on, audience
+   everyone, environments `production`, with a success metric; it is checked per organisation). Then trigger one HR notification and
    check its link opens the page on `https://hr.barrels.gd`. Rollback: switch the flag off
    (links go back to the portal).
 
@@ -174,7 +174,8 @@ or remove the two names in the rule; until the rule matches `main` again the dai
 check on `main` stays red); removing only the domain leaves the host reaching
 Traefik with a 403 or 404 instead of the homepage 302.
 
-Go-live blocker (N1), fixed in code by #4583 (in v1.28.1): without `TRUSTED_WEB_SECRET`,
+Go-live blocker (N1), fixed in code by #4583 (merged into dev; ships with the next tag,
+planned v1.28.1): without `TRUSTED_WEB_SECRET`,
 every HR sign-in redeem on Workers (`/auth/apps/hr/handoff/redeem`, 60 a minute, keyed by
 `handoff_redeem_address` in `rate_limit.py`, which honours `X-Visitor-IP` only from a secret
 holder) shares Cloudflare's connecting address, so anyone spamming the callback could lock

@@ -137,7 +137,7 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
    the API and the Docker web services (`infra/docker/docker-compose.deploy.yml`), so never
    give ops its own. If the owner does not hold a value, rotate it everywhere that uses it
    together: the GitHub `production` environment, an API and Docker redeploy, and every
-   Worker that holds it (account, admin, bookings, events, gaa-admin, gms, hr, ops); a holder
+   Worker that holds it (account, admin, bookings, events, gaa-admin, gms, gmsdash, hr, ops); a holder
    left on the old value stops forwarding visitor addresses and its sign-ins share one bucket. Observability stays off: `"enabled": false` in both `wrangler.jsonc`, and the
    dashboard shows no request logs.
 5. **Attach the custom domains** `hr.barrels.gd` to `hr-web` and `ops.barrels.gd` to `ops-web`

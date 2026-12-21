@@ -3,7 +3,10 @@ name: Staging Smoke
 # The title carries the staging commit tested: this is a workflow_run run, so its
 # own head_sha and branch are main's. Production reads the title to find the
 # newest run for a tree (promote-images.mjs assertNewestSmokeGreen, #3129).
-run-name: Staging Smoke ${{ github.event.workflow_run.head_sha }}
+# A manual run (workflow_dispatch, #4343) is titled "Staging Smoke manual <sha>",
+# which no automatic title matches, and release-readiness accepts workflow_run
+# runs only, so a typed sha can never pass as the automatic gate.
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Staging Smoke manual {0}', inputs.sha || 'staging head') || format('Staging Smoke {0}', github.event.workflow_run.head_sha) }}
 
 # Runs after the Staging Pipeline finishes on staging. Success: scripted smoke
 # test, result in the job summary and as a comment on the promotion PR (or the
@@ -24,9 +27,18 @@ on:
     workflows: ["Staging Pipeline"]
     types: [completed]
     branches: [staging]
+  # Re-run the gate on demand (#4343) against the commit staging serves:
+  # `gh workflow run staging-smoke.yml [-f sha=<40 hex>]`. The `resolve` job
+  # refuses any commit that is not the newest successful Staging Pipeline deploy.
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Staging commit to test (40 hex characters); default is the staging branch head"
+        required: false
+        type: string
 
 concurrency:
-  group: staging-smoke
+  group: ${{ github.event_name == 'workflow_dispatch' && 'staging-smoke-manual' || 'staging-smoke' }}
   cancel-in-progress: false
 
 permissions:
@@ -35,35 +47,95 @@ permissions:
   issues: write
 
 jobs:
+  # One place that decides which commit the gate tests and whether to run, for
+  # both triggers. Inputs reach the shell only through env. For a manual run the
+  # commit must be the one the newest Staging Pipeline run on staging deployed
+  # and finished green, so an undeployed sha can never be smoked or verified
+  # (`verify` re-checks with assertNoNewerDeploy and the staging-sha tags).
+  resolve:
+    name: Resolve the commit under test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.pick.outputs.sha }}
+    steps:
+      - name: Pick and validate the staging commit
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          INPUT_SHA: ${{ inputs.sha }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$REF_NAME" != "$DEFAULT_BRANCH" ]; then
+              echo "::error::Run this workflow from $DEFAULT_BRANCH, not $REF_NAME."
+              exit 1
+            fi
+            sha="$INPUT_SHA"
+            if [ -z "$sha" ]; then
+              sha=$(gh api "repos/$GH_REPO/commits/staging" --jq .sha)
+            fi
+            if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "::error::The commit under test must be 40 lowercase hex characters."
+              exit 1
+            fi
+            latest=$(gh run list --repo "$GH_REPO" --workflow pipeline-staging.yml --branch staging --limit 1 --json headSha,conclusion --jq '.[0] | "\(.headSha) \(.conclusion)"')
+            if [ "$latest" != "$sha success" ]; then
+              echo "::error::Staging does not serve a successful deploy of $sha (newest Staging Pipeline run: $latest)."
+              exit 1
+            fi
+          else
+            sha="$RUN_SHA"
+          fi
+          if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::The commit under test must be 40 lowercase hex characters."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
   smoke:
     name: Smoke test staging
+    needs: [resolve]
     # Branch-locked environment holds these secrets (#3436, docs/operations/secrets-to-environments.md).
     environment: staging-e2e
-    if: github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The default branch's smoke script, never the commit under test, so a
-          # change on staging cannot read STAGING_BASIC_AUTH.
+          # change on staging cannot read the Access token.
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: Require the staging secrets
         # Fail closed: an empty secret (an environment not set up, #3436) must
         # never read as a pass that lets `verify` tag the tree.
         env:
-          STAGING_BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
-          if [ -z "$STAGING_BASIC_AUTH" ]; then
-            echo "::error::STAGING_BASIC_AUTH is empty; check the staging-e2e environment."
-            exit 1
-          fi
+          for name in CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is empty; check the staging-e2e environment."
+              exit 1
+            fi
+          done
       - name: Run smoke checks
         id: smoke
         env:
-          STAGING_BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
-          STAGING_SHA: ${{ github.event.workflow_run.head_sha }}
+          # Cloudflare Access service token, the only staging credential; sent to
+          # staging hosts only.
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          STAGING_SHA: ${{ needs.resolve.outputs.sha }}
         run: |
           set +e
           node scripts/ops/staging-smoke.mjs --out "$RUNNER_TEMP/smoke.md" --wait-minutes 10
@@ -73,7 +145,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
+          SHA: ${{ needs.resolve.outputs.sha }}
         run: |
           gh label create staging-smoke --color fbca04 --description "Staging smoke results" 2>/dev/null || true
           pr=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq '[.[] | select(.base.ref=="staging")][0].number // empty')
@@ -95,12 +167,13 @@ jobs:
 
   journeys:
     name: Staging journeys
+    needs: [resolve]
     # Branch-locked environment holds these secrets (#3436, docs/operations/secrets-to-environments.md).
     environment: staging-e2e
     # Browser journeys and WCAG 2.1 A/AA checks on the deployed stack (testing
     # plan, 11 Nov 2026). Read-only; signed-in journeys skip until the staging
     # test account secrets exist (#933). Reports only, like the smoke job.
-    if: github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     # This job runs the staging commit's own test code with the staging secrets,
@@ -118,7 +191,7 @@ jobs:
           # already passed dev review and CI; this job has read-only contents and
           # no packages permission; the secrets reach only a staging site. The
           # trigger is limited to the Staging Pipeline on the staging branch.
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ needs.resolve.outputs.sha }}
           persist-credentials: false
       # Pinned actions only (staging-promotion guardrail), and only the root
       # package's tools: Playwright and axe, no app dependencies.
@@ -135,29 +208,48 @@ jobs:
         # Fail closed (#3436): empty secrets would skip the signed-in journeys
         # and still go green, and `verify` would tag the tree.
         env:
-          STAGING_BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           STAGING_E2E_EMAIL: ${{ secrets.STAGING_E2E_EMAIL }}
           STAGING_E2E_PASSWORD: ${{ secrets.STAGING_E2E_PASSWORD }}
           STAGING_E2E_TOTP_SECRET: ${{ secrets.STAGING_E2E_TOTP_SECRET }}
+          STAGING_ADMIN_EMAIL: ${{ secrets.STAGING_ADMIN_EMAIL }}
+          STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
         run: |
-          for name in STAGING_BASIC_AUTH STAGING_E2E_EMAIL STAGING_E2E_PASSWORD STAGING_E2E_TOTP_SECRET; do
+          for name in CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET STAGING_E2E_EMAIL STAGING_E2E_PASSWORD STAGING_E2E_TOTP_SECRET; do
             if [ -z "${!name}" ]; then
               echo "::error::$name is empty; check the staging-e2e environment."
               exit 1
             fi
           done
+          # The admin account is optional until the owner adds it (#3535): both
+          # unset skips the admin journeys with a reason; both set requires them
+          # (STAGING_REQUIRE_ADMIN_ACCOUNT below); one of the two is a setup error.
+          if [ -n "$STAGING_ADMIN_EMAIL" ] && [ -z "$STAGING_ADMIN_PASSWORD" ]; then
+            echo "::error::STAGING_ADMIN_PASSWORD is empty while STAGING_ADMIN_EMAIL is set."
+            exit 1
+          fi
+          if [ -z "$STAGING_ADMIN_EMAIL" ] && [ -n "$STAGING_ADMIN_PASSWORD" ]; then
+            echo "::error::STAGING_ADMIN_EMAIL is empty while STAGING_ADMIN_PASSWORD is set."
+            exit 1
+          fi
       - name: Run the journeys
         env:
           # The signed-in journey throws instead of skipping without the account.
           STAGING_REQUIRE_ACCOUNT: "1"
-          STAGING_BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
           STAGING_E2E_EMAIL: ${{ secrets.STAGING_E2E_EMAIL }}
           STAGING_E2E_PASSWORD: ${{ secrets.STAGING_E2E_PASSWORD }}
           # Base32 authenticator secret of the test account, which keeps two-step
           # verification on so the code step is tested too (#2899).
           STAGING_E2E_TOTP_SECRET: ${{ secrets.STAGING_E2E_TOTP_SECRET }}
-          # Events sits behind Cloudflare Access on staging. The journeys send
-          # this service token to events.staging.* only (tests/staging/staging.ts).
+          # The admin console journeys (#3535): they skip, with a reason shown in the
+          # job summary, while the secrets are unset, and throw once the email is set.
+          STAGING_REQUIRE_ADMIN_ACCOUNT: ${{ secrets.STAGING_ADMIN_EMAIL != '' && '1' || '' }}
+          STAGING_ADMIN_EMAIL: ${{ secrets.STAGING_ADMIN_EMAIL }}
+          STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
+          STAGING_ADMIN_TOTP_SECRET: ${{ secrets.STAGING_ADMIN_TOTP_SECRET }}
+          # Every staging web host sits behind one Cloudflare Access gate, the
+          # only staging credential. The journeys send this service token to https hosts under staging.barrels.gd only (tests/staging/staging.ts).
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           # gmspro.staging sits behind its own Access application (#3638); its
@@ -167,15 +259,20 @@ jobs:
           # The commit under test: the run aborts untested if the API ready
           # response reports another release, and fails as "staging changed" if
           # it changes mid-run (tests/staging/global-setup.mjs, global-teardown.mjs).
-          STAGING_SHA: ${{ github.event.workflow_run.head_sha }}
+          STAGING_SHA: ${{ needs.resolve.outputs.sha }}
+          # Playwright writes error-context.md, a text snapshot of the page, for a
+          # failed test even with traces off (lib/index.js _takePageSnapshot,
+          # playwright 1.66). Off, so a failed admin journey leaves no page content
+          # in the uploaded report (#3535). The signed-in results dir is not uploaded.
+          PLAYWRIGHT_NO_COPY_PROMPT: "1"
+          PLAYWRIGHT_HTML_NO_COPY_PROMPT: "1"
         run: pnpm e2e:staging
-      - name: Keep the report and traces of a failed run
+      - name: Keep the traces of a failed run (unsigned journeys only)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: staging-journeys-report
           path: |
-            playwright-report/
             test-results/
           retention-days: 7
 
@@ -186,7 +283,8 @@ jobs:
   # reports in the job summary and the red step. No secrets, default-branch code.
   production-sites:
     name: Production sites (non-gating)
-    if: github.event.workflow_run.conclusion == 'success'
+    needs: [resolve]
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true
@@ -217,8 +315,8 @@ jobs:
   # staging secret, and only when both jobs above passed on this commit.
   verify:
     name: Record staging-verified images
-    needs: [smoke, journeys]
-    if: github.event.workflow_run.conclusion == 'success'
+    needs: [resolve, smoke, journeys]
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -241,7 +339,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          STAGING_SHA: ${{ github.event.workflow_run.head_sha }}
+          STAGING_SHA: ${{ needs.resolve.outputs.sha }}
         run: |
           set -euo pipefail
           TREE=$(gh api "repos/$GH_REPO/git/commits/$STAGING_SHA" --jq .tree.sha)

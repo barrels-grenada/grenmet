@@ -26,7 +26,6 @@ _INDEX = "cap_audit_event_alert_id_action_idx"
 
 def upgrade() -> None:
     with op.get_context().autocommit_block():
-        # migration-safety: no destructive ops (rebuilds only an invalid index)
         repair_invalid_index(op.get_bind(), _TABLE, _INDEX, schema=_SCHEMA)
         op.create_index(
             _INDEX,
@@ -39,4 +38,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index(_INDEX, table_name=_TABLE, schema=_SCHEMA, if_exists=True)
+    # Concurrently, so a rollback does not lock cap.audit_event.
+    with op.get_context().autocommit_block():
+        op.drop_index(
+            _INDEX,
+            table_name=_TABLE,
+            schema=_SCHEMA,
+            postgresql_concurrently=True,
+            if_exists=True,
+        )

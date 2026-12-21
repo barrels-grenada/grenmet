@@ -121,6 +121,8 @@ SURFACE and a local wis2box run on the home server behind a Cloudflare Tunnel (o
 
 Staging names `surface.staging.barrels.gd` and `wis2box.staging.barrels.gd` are the running staging copies.
 
+A timer on marcus100 runs the local checks (and, with a service token, the staging names) every five minutes and alerts on the `factory-landed` issue after two failures in a row, and on recovery: `scripts/monitoring/weather_health.py`, install steps in [weather-marcus100](operations/weather-marcus100.md#scheduled-health-check-4083). Not installed until the owner runs them.
+
 ### Staging access and noindex on the Pages hosts
 
 `janitor`, `salesbus`, `shopkeeper` and `scan` (`.staging.barrels.gd`) are Cloudflare Pages, not Traefik. Access is the one Cloudflare Access gate over `*.staging.barrels.gd`; their staging builds only add `X-Robots-Tag: noindex, nofollow` to `out/_headers` and ship no `_worker.js`. Production builds have neither. Details: `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".

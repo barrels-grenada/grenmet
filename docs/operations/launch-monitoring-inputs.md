@@ -54,6 +54,16 @@ variable everywhere cannot make the check pass. Residual risk: if
 skipped without an issue, and the only sign is "not applicable" in the staging
 job summary.
 
+Which backup kind to list in production (#3403): `core` reads
+`production/core/latest-success.json`, which only `core.sh backup` writes, by
+hand, because scheduled production maintenance is not enabled. The marker
+therefore goes stale after 24 hours and the check fails while the nightly
+backups are healthy. `dumps` checks what actually runs on a schedule: every
+database the Database Backup workflow dumps (`app_prod`, `wxwatch`,
+`wxproducts`, `janitorial`, `transport`, `eregister`, `gms_cms`) must have a
+dump under `production/YYYY/MM/DD/` no older than 24 hours. Use `dumps` until
+production maintenance writes the `core` marker on a schedule.
+
 Nothing is collected or published until
 `MONITORING_DAILY_ENABLED=true` is set (step 8). Because the jobs run on the
 droplets, they work while the owner's PC is off.

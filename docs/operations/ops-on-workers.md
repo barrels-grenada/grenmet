@@ -134,12 +134,14 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
    all to finish ([Actions](https://github.com/barrels-grenada/grenmet/actions)). Check: both
    Worker runs green; `hr-web` and `ops-web` appear in
    [Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages).
-4. **Worker secrets** (production, no `--env`): `HR_SSO_CLIENT_SECRET` in `apps/web/hr`;
+4. **Worker secrets** (production, no `--env`): `HR_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET` in `apps/web/hr`;
    `OPS_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET` in `apps/web/ops`. Each equals the API's
    value. The two SSO secrets are unique per app; `TRUSTED_WEB_SECRET` is one value shared by
    the API and the Docker web services (`infra/docker/docker-compose.deploy.yml`), so never
    give ops its own. If the owner does not hold a value, rotate it everywhere that uses it
-   together (GitHub `production` environment, API redeploy, the Worker). Observability stays off: `"enabled": false` in both `wrangler.jsonc`, and the
+   together: the GitHub `production` environment, an API and Docker redeploy, and every
+   Worker that holds it (account, admin, bookings, events, gaa-admin, gms, hr, ops); a holder
+   left on the old value stops forwarding visitor addresses and its sign-ins share one bucket. Observability stays off: `"enabled": false` in both `wrangler.jsonc`, and the
    dashboard shows no request logs.
 5. **Attach the custom domains** `hr.barrels.gd` to `hr-web` and `ops.barrels.gd` to `ops-web`
    (Worker, Settings, Domains and Routes). Visitors see no change yet: the edge still 302s.
@@ -168,10 +170,13 @@ or remove the two names in the rule; until the rule matches `main` again the dai
 check on `main` stays red); removing only the domain leaves the host reaching
 Traefik with a 403 or 404 instead of the homepage 302.
 
-Open owner decision (N1): HR sends no `TRUSTED_WEB_SECRET`, so the API sees every HR call
-from Cloudflare's address. Sign-in is not affected (`rate_limit.py` ignores `X-Visitor-IP` on
-`/auth` routes); only HR's other API calls share one rate-limit bucket. Accept for day one, or
-add the visitor-address hand-off (code change, new release).
+Go-live blocker (N1): on dev HR sends no `TRUSTED_WEB_SECRET`, so on Workers every HR sign-in
+redeem (`/auth/apps/hr/handoff/redeem`, 60 a minute, keyed by `handoff_redeem_address` in
+`rate_limit.py`, which honours `X-Visitor-IP` only from a secret holder) shares Cloudflare's
+connecting address: anyone spamming the callback could lock every member of staff out of HR
+sign-in. The fix makes HR forward the visitor address as ops does
+(`fix/hr-forward-visitor-address`); it must be in the release, and HR then also needs
+`TRUSTED_WEB_SECRET` as a production Worker secret in step 4.
 
 ## Rollback
 

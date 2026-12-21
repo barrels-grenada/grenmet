@@ -17,7 +17,8 @@ heavy node scripts/agents/factory-health.mjs --apply --alert
 
 | Target | Check before removal |
 | --- | --- |
-| Whole task worktrees under `~/worktrees/grenmet` | `worktree-sweep.mjs`: HEAD merged into `origin/dev`, own commits, no changed, untracked or ignored files. Any ignored file under a `private` folder blocks removal, even inside `dist` or `coverage`. Then an idle check (below) |
+| Whole task worktrees under `~/worktrees/grenmet` | **Moved to quarantine, not deleted** (next section). `worktree-sweep.mjs`: HEAD merged into `origin/dev`, own commits, no changed, untracked or ignored files. Any ignored file under a `private` folder blocks removal, even inside `dist` or `coverage`. Then an idle check (below) |
+| Quarantined worktrees older than the retention window | Purged by the daily run: 14 days by default (`--quarantine-days`, never below 7) |
 | pnpm store, only with `--prune-store` | `pnpm store prune`, skipped while any other pnpm process runs. The timer never passes this flag; run it by hand |
 | uv cache | `uv cache prune`, only when over `--uv-cap-gb` (default 10) |
 | Playwright `test-results` and `playwright-report` | older than 7 days and git-ignored |
@@ -40,13 +41,63 @@ package's own file, not ours, so it does not block removal. The small generated
 folders `dist`, `coverage` and `build` are also one entry, so they are walked
 (not following symlinks, skipping heavy folders, capped at 20,000 entries): a
 `private` folder or a secret-like name blocks removal: `.env*`, `*credential*`,
-`*secret*`, `*service-account*.json`, `.pem`, `.key`, `.p8`, `.p12`, `.pfx`,
-`.jks`, `.keystore`, `id_*` SSH keys, `.npmrc`, `.netrc`. A folder past the cap
-blocks too ("too many files"). The same names block anywhere outside a heavy
-folder. A loose ignored file that git lists directly under `dist`, `coverage` or
-`build` (because the folder also holds tracked files) blocks unless it looks
-like build output (`.js .mjs .cjs .map .css .html .json .svg .png .jpg .woff
-.ico .d.ts .tsbuildinfo .info`), so a stray `.log` keeps the worktree.
+`*secret*`, `*token*`, `*adminsdk*`, `*private-key*`, `*service-account*.json`,
+`.pem`, `.key`, `.p8`, `.p12`, `.pfx`, `.jks`, `.keystore`, `id_*` SSH keys,
+`.npmrc`, `.netrc`. A folder past the cap blocks too ("too many files"). The same
+names block anywhere outside a heavy folder.
+
+The same rules apply to a loose ignored file that git lists directly under
+`dist`, `coverage` or `build` and to every file found by walking a wholly
+ignored folder: it passes only if it looks like build output (`.js .mjs .cjs
+.map .css .svg .png .jpg .woff .ico .d.ts .tsbuildinfo .info`). A `.log`, `.csv`
+or anything else keeps the worktree. `.json` and `.html` are not build output by
+name (a `token.json` or an exported `report.html` looks the same), so they pass
+only inside a folder a workspace package declares as its output: its
+`package.json` `main`, `module`, `types` or `typings`, or a `tsconfig*.json`
+`outDir`, names that folder (the folder name alone is not enough, and a `build`
+folder at any depth is treated the same way), or, for `coverage`, the folder
+holds a coverage report (`lcov.info`, `coverage-final.json` or `lcov-report`).
+A block always means "keep the worktree".
+
+## Quarantine, retention and restore
+
+With `--apply` a worktree that passed every check is not deleted. It is moved
+(a rename on the same filesystem) to
+`~/.local/share/grenmet-factory/quarantine/<UTC date>/<name>` (`--quarantine-root`
+to change it). Only then are the regenerable folders inside the moved copy
+deleted (`node_modules`, `.venv`, `.next`, `.turbo`, `.pnpm-store`,
+`ms-playwright`, at any depth), and `git worktree prune` makes git forget the
+path. The branch ref is never touched. If the quarantine is on another
+filesystem the worktree stays where it is and the log says why.
+
+Beside each entry the run writes `<name>.manifest.json` (original path, branch,
+HEAD sha, time, host and the checks that passed) and `<name>.admin/` (a copy of
+the worktree's git admin folder, which `git worktree prune` removes). One line per
+action is appended to `quarantine/quarantine.log`.
+
+**Retention.** The daily run purges entries from day folders older than 14 days
+(`--quarantine-days`, minimum 7; the age counts from the end of the UTC day) and
+logs it. **Disk pressure.** Quarantined entries are used space, not free space:
+every run reports their count and size, and the low-disk phone alert repeats the
+size so the owner knows what a purge would free.
+
+**Restore** (dependencies are not restored; run `pnpm install` afterwards):
+
+```bash
+node scripts/agents/factory-health.mjs --restore <name>            # newest entry with that name
+node scripts/agents/factory-health.mjs --restore 2026-12-21/<name> # a specific day
+```
+
+It refuses if the original path exists, copies the git admin folder back, moves
+the entry to its original path and runs `git worktree repair`.
+
+`pnpm agents:worktree-sweep --apply` (the sweep on its own) applies the same idle
+gate and the same quarantine; `run()` refuses `--apply` when no gate is given.
+
+**Empty it by hand** (only when sure; this is permanent): `rm -rf
+~/.local/share/grenmet-factory/quarantine/<date>` removes one day, and removing
+the whole `quarantine` folder empties it. A purge of one day never needs the
+manifest, so deleting files by hand does not break the next run.
 
 ### Idle check
 
@@ -60,7 +111,7 @@ do not rely on it; the process check is the real signal); any live process
 (other than this one) whose working directory is inside it, read from
 `/proc/*/cwd` (scanned once per run, and read again for that one worktree, with
 the mtime and lock checks, right before each `git worktree remove`, so a session
-that starts during a long run stops the removal). Anything unreadable, or over 50,000 files, counts as active.
+that starts during a long run stops the removal). Anything unreadable counts as active: a git file that cannot be stat-ed (missing or unreadable) is activity, and so is a file list over 50,000 files.
 Processes of other users cannot be read, which is why the merged and clean
 checks still apply first.
 

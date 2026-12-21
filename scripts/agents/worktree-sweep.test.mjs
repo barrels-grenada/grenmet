@@ -6,6 +6,7 @@ import test from "node:test";
 import {
   blockingFiles,
   judge,
+  knownOutput,
   parseArgs,
   run,
   scanGenerated,
@@ -112,25 +113,54 @@ test("dry run removes nothing and says why each is kept", () => {
   assert.ok(!calls.some((c) => c.includes("remove")));
 });
 
-test("--apply removes only merged clean worktrees and never forces", () => {
+const NO_GATE = () => null;
+
+test("--apply quarantines only merged clean worktrees and never deletes or forces", () => {
   const root = setup(Object.keys(STATE));
   const calls = [];
   const lines = [];
+  const moved = [];
+  const quarantine = ({ name }) => {
+    moved.push(name);
+    return name === "stuck"
+      ? { ok: false, why: "quarantine is on a different filesystem" }
+      : { ok: true, dest: `/q/${name}` };
+  };
   assert.equal(
     run(["--apply", "--root", root, "--repo-dir", root], {
       base: baseOf(root),
       git: fakeGit(STATE, calls),
       out: (l) => lines.push(l),
+      gate: NO_GATE,
+      quarantine,
     }),
     1
   );
-  const removes = calls.filter((c) => c.includes("remove"));
-  assert.equal(removes.length, 3);
-  for (const r of removes)
-    assert.ok(!r.some((a) => a.includes("force") || a === "-f"));
-  assert.ok(lines.includes("removed gone"));
-  assert.ok(lines.includes("removed generated"));
-  assert.ok(lines.some((l) => l.startsWith("keep stuck: git refused")));
+  assert.deepEqual(moved.sort(), ["generated", "gone", "stuck"]);
+  assert.equal(
+    calls.filter((c) => c.includes("remove")).length,
+    0,
+    "git worktree remove is never called"
+  );
+  assert.ok(lines.some((l) => l.startsWith("quarantined gone: /q/gone")));
+  assert.ok(
+    lines.some((l) => l.startsWith("keep stuck: quarantine is on a different"))
+  );
+});
+
+test("--apply without the idle gate is refused", () => {
+  const root = setup(["gone"]);
+  const calls = [];
+  assert.equal(
+    run(["--apply", "--root", root, "--repo-dir", root], {
+      base: baseOf(root),
+      git: fakeGit(STATE, calls),
+      out: () => undefined,
+      quarantine: () => assert.fail("must not quarantine"),
+    }),
+    2
+  );
+  assert.equal(calls.length, 0);
 });
 
 test("judge and parseArgs", () => {
@@ -238,7 +268,7 @@ test("a private or secret-like file inside dist still blocks, heavy folders are 
   mkdirSync(join(dir, "coverage", "lcov"), { recursive: true });
   mkdirSync(join(dir, "build", "node_modules", "pkg"), { recursive: true });
   writeFileSync(join(dir, "dist", "assets", "app.js"), "x");
-  writeFileSync(join(dir, "coverage", "lcov", "index.html"), "x");
+  writeFileSync(join(dir, "coverage", "lcov", "base.css"), "x");
   writeFileSync(join(dir, "build", "node_modules", "pkg", ".env"), "x");
   // clean small folders and a package's own .env inside node_modules pass
   assert.deepEqual(
@@ -296,7 +326,7 @@ test("a folder past the walk cap keeps the worktree", () => {
   const dir = mkdtempSync(join(tmpdir(), "sweep-cap-"));
   mkdirSync(join(dir, "dist"));
   for (let i = 0; i < 20_001; i++)
-    writeFileSync(join(dir, "dist", `f${i}`), "");
+    writeFileSync(join(dir, "dist", `f${i}.js`), "");
   const hits = scanGenerated(dir, "dist");
   assert.equal(hits.length, 1);
   assert.match(hits[0], TOO_MANY);
@@ -325,8 +355,86 @@ test("the idle check is repeated right before each removal", () => {
       options?.fresh && dir.endsWith("late")
         ? "process 9 is running inside"
         : null,
+    quarantine: ({ name }) => ({ ok: true, dest: `/q/${name}` }),
   });
-  assert.ok(lines.includes("removed quiet"));
+  assert.ok(lines.some((l) => l.startsWith("quarantined quiet")));
   assert.ok(lines.includes("keep late: active (process 9 is running inside)"));
-  assert.equal(calls.filter((c) => c.includes("remove")).length, 1);
+  assert.equal(lines.filter((l) => l.startsWith("quarantined")).length, 1);
+});
+
+const BUILD_LOG = /build\/debug\.log/u;
+
+test("a wholly ignored dist folder is walked: a csv or log inside keeps the worktree", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-whole-"));
+  try {
+    mkdirSync(join(dir, "dist", "assets"), { recursive: true });
+    mkdirSync(join(dir, "build"));
+    writeFileSync(join(dir, "dist", "assets", "app.js"), "x");
+    assert.deepEqual(blockingFiles("!! dist/", dir), []);
+    writeFileSync(join(dir, "dist", "export.csv"), "x");
+    assert.equal(blockingFiles("!! dist/", dir).length, 1);
+    writeFileSync(join(dir, "build", "debug.log"), "x");
+    assert.match(blockingFiles("!! build/", dir)[0], BUILD_LOG);
+    const state = {
+      [dir.split("/").pop()]: { head: "z", merged: true, status: "!! dist/" },
+    };
+    const verdict = judge(fakeGit(state, []), "/m", dir);
+    assert.equal(verdict.remove, false);
+    assert.ok(verdict.why.includes("dist/export.csv"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("json and html in build output pass only for a folder a package declares", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-known-"));
+  try {
+    // no package: the folder name alone proves nothing
+    mkdirSync(join(dir, "build"));
+    writeFileSync(join(dir, "build", "report.html"), "x");
+    assert.equal(blockingFiles("!! build/report.html", dir).length, 1);
+    assert.equal(blockingFiles("!! build/", dir).length, 1);
+    // never by name: token and service-account files block even when declared
+    mkdirSync(join(dir, "pkg", "dist"), { recursive: true });
+    writeFileSync(
+      join(dir, "pkg", "package.json"),
+      JSON.stringify({ main: "./dist/index.js" })
+    );
+    writeFileSync(join(dir, "pkg", "dist", "manifest.json"), "{}");
+    writeFileSync(join(dir, "pkg", "dist", "index.html"), "x");
+    assert.deepEqual(blockingFiles("!! pkg/dist/", dir), []);
+    assert.deepEqual(blockingFiles("!! pkg/dist/manifest.json", dir), []);
+    for (const name of [
+      "token.json",
+      "my-adminsdk-abc.json",
+      "service-account.json",
+    ]) {
+      writeFileSync(join(dir, "pkg", "dist", name), "{}");
+      assert.equal(blockingFiles(`!! pkg/dist/${name}`, dir).length, 1, name);
+    }
+    // a patients export is not declared build output of another folder
+    mkdirSync(join(dir, "pkg", "build"));
+    writeFileSync(join(dir, "pkg", "build", "patients-export.json"), "{}");
+    assert.equal(
+      blockingFiles("!! pkg/build/patients-export.json", dir).length,
+      1
+    );
+    // tsconfig outDir declares a second package's output
+    mkdirSync(join(dir, "lib", "out"), { recursive: true });
+    writeFileSync(join(dir, "lib", "package.json"), "{}");
+    writeFileSync(
+      join(dir, "lib", "tsconfig.build.json"),
+      '{ "compilerOptions": { "outDir": "./out" } }'
+    );
+    assert.equal(knownOutput(dir, "lib/out"), true);
+    assert.equal(knownOutput(dir, "lib/build"), false);
+    // a coverage folder is known by its report files, not its name
+    mkdirSync(join(dir, "coverage"));
+    writeFileSync(join(dir, "coverage", "summary.json"), "{}");
+    assert.equal(blockingFiles("!! coverage/summary.json", dir).length, 1);
+    writeFileSync(join(dir, "coverage", "coverage-final.json"), "{}");
+    assert.equal(blockingFiles("!! coverage/summary.json", dir).length, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

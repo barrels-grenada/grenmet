@@ -1,32 +1,31 @@
 #!/usr/bin/env node
-// Remove task worktrees whose HEAD is merged into origin/dev and which have no
-// tracked changes. Dry run unless --apply. Never forces a removal; prints what
+// Quarantine task worktrees whose HEAD is merged into origin/dev, which have no
+// tracked changes and are idle (worktree-quarantine.mjs: moved aside, restorable
+// for the retention window). Dry run unless --apply. Never forces; prints what
 // it kept and why.
 //
 // Usage: node scripts/agents/worktree-sweep.mjs [--apply] [--root <dir>]
-//          [--repo-dir <main checkout>]
+//          [--repo-dir <main checkout>] [--quarantine-root <dir>] [--idle-hours 2]
 // Defaults: root ~/worktrees/grenmet, repo-dir ~/grenmet.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, realpathSync } from "node:fs";
-import { homedir } from "node:os";
-import { join, sep } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { homedir, hostname } from "node:os";
+import { basename, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { makeGate } from "./worktree-activity.mjs";
+import {
+  defaultQuarantineRoot,
+  HEAVY,
+  quarantineWorktree,
+} from "./worktree-quarantine.mjs";
 
 const SKIP = new Set(["claude-managed"]);
-// Heavy dependency and cache folders: reported by git as one directory entry and
-// never descended into. Their content is installed or rebuilt from lockfiles and
-// registries, so it is not ours: that is also why a `.env` or key-like file inside
-// one (a package's own fixture) does not block removal. Only a `private` folder
-// name still blocks, and only if git shows it, which it does not inside these.
-const HEAVY = new Set([
-  "node_modules",
-  ".next",
-  ".turbo",
-  ".venv",
-  ".pnpm-store",
-  "ms-playwright",
-]);
+// Heavy dependency and cache folders (HEAVY, in worktree-quarantine.mjs): git
+// reports them as one directory entry and they are never descended into. Their
+// content is installed or rebuilt from lockfiles and registries, so it is not
+// ours: that is also why a `.env` or key-like file inside one (a package's own
+// fixture) does not block. They are deleted from the quarantined copy.
 // Small generated folders: removable, but git collapses them to one entry, so they
 // are walked (bounded) for a private or secret-like file before they count as clean.
 const SMALL_GENERATED = new Set(["dist", "coverage", "build"]);
@@ -35,12 +34,18 @@ const WALK_CAP = 20_000;
 const PROGRESS_EVERY = 25;
 const STATUS_PATH = 3;
 const SECRET_NAME =
-  /^\.env|credential|secret|service[-_]?account.*\.json$|\.(pem|key|p8|p12|pfx|jks|keystore)$|^id_[a-z0-9_]+(\.pub)?$|^\.(netrc|npmrc)$/iu;
-// A loose ignored file directly reported under dist, coverage or build (git shows
-// the file, not the folder, when the folder also holds tracked files) passes only
-// when it looks like build output. Anything else, such as a stray `.log`, blocks.
-const GENERATED_FILE =
-  /\.(js|mjs|cjs|map|css|html|json|svg|png|jpe?g|woff2?|ico|tsbuildinfo|info)$|\.d\.ts$/iu;
+  /^\.env|credential|secret|token|adminsdk|private[-_]?key|service[-_]?account.*\.json$|\.(pem|key|p8|p12|pfx|jks|keystore)$|^id_[a-z0-9_]+(\.pub)?$|^\.(netrc|npmrc)$/iu;
+// A file inside dist, coverage or build (loose and listed by git, or found by
+// walking an ignored folder) passes only when it looks like build output.
+// Anything else, such as a stray `.log` or `.csv`, blocks. `.json` and `.html`
+// are not build output by name (a `token.json` or an exported `report.html`
+// looks the same): they pass only inside a folder that a workspace package
+// declares as its output (see knownOutput).
+const BUILD_OUTPUT =
+  /\.(js|mjs|cjs|map|css|svg|png|jpe?g|woff2?|ico|tsbuildinfo|info)$|\.d\.ts$/iu;
+const STRUCTURED_OUTPUT = /\.(json|html)$/iu;
+const OUT_DIR = /"outDir"\s*:\s*"([^"]+)"/u;
+const PACKAGE_ENTRY_FIELDS = ["main", "module", "types", "typings"];
 const TRAILING_SLASH = /\/$/u;
 const QUOTES = /^"|"$/gu;
 
@@ -54,29 +59,81 @@ export function parseArgs(argv) {
     apply: false,
     repoDir: join(homedir(), "grenmet"),
     root: join(homedir(), "worktrees", "grenmet"),
+    quarantineRoot: defaultQuarantineRoot(),
+    idleHours: 2,
   };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--apply") out.apply = true;
+    else if (argv[i] === "--quarantine-root") out.quarantineRoot = argv[++i];
+    else if (argv[i] === "--idle-hours") out.idleHours = Number(argv[++i]);
     else if (argv[i] === "--root") out.root = argv[++i];
     else if (argv[i] === "--repo-dir") out.repoDir = argv[++i];
     else return { error: `unknown argument ${argv[i]}` };
   }
-  if (!(out.root && out.repoDir))
+  if (!(out.root && out.repoDir && out.quarantineRoot))
     return {
-      error: "usage: worktree-sweep.mjs [--apply] [--root d] [--repo-dir d]",
+      error:
+        "usage: worktree-sweep.mjs [--apply] [--root d] [--repo-dir d] [--quarantine-root d] [--idle-hours n]",
     };
+  if (!(out.idleHours >= 0)) return { error: "--idle-hours needs a number" };
   return out;
 }
 
+/** True when a package declares `folderRel` (dist/build) as its build output. */
+export function knownOutput(
+  dir,
+  folderRel,
+  read = readFileSync,
+  list = readdirSync
+) {
+  if (!dir) return false;
+  const folder = basename(folderRel);
+  const pkgRel = folderRel.includes("/")
+    ? folderRel.slice(0, folderRel.lastIndexOf("/"))
+    : "";
+  const pkgDir = join(dir, pkgRel);
+  if (folder === "coverage") {
+    // Content, not just the name: the folder holds a coverage tool's report.
+    return ["lcov.info", "coverage-final.json", "lcov-report"].some((f) =>
+      existsSync(join(dir, folderRel, f))
+    );
+  }
+  const declared = [];
+  try {
+    const pkg = JSON.parse(read(join(pkgDir, "package.json"), "utf8"));
+    for (const field of PACKAGE_ENTRY_FIELDS)
+      if (typeof pkg[field] === "string") declared.push(pkg[field]);
+  } catch {
+    return false; // not a workspace package: nothing declares this folder
+  }
+  try {
+    for (const name of list(pkgDir).filter((n) => n.startsWith("tsconfig"))) {
+      const found = OUT_DIR.exec(read(join(pkgDir, name), "utf8"));
+      if (found) declared.push(found[1]);
+    }
+  } catch {
+    // no readable tsconfig: package.json fields alone decide
+  }
+  return declared.some((path) => normalize(path).split(sep)[0] === folder);
+}
+
+/** Why one file or folder name inside a generated folder blocks, or null. */
+function nameBlocks(name, structuredOk) {
+  if (name === "private" || SECRET_NAME.test(name)) return true;
+  if (BUILD_OUTPUT.test(name)) return false;
+  return !(structuredOk && STRUCTURED_OUTPUT.test(name));
+}
+
 /**
- * Walk one small generated folder (not following symlinks, skipping heavy
- * folders) and return the relative paths that must block removal: a `private`
- * name, a secret-like name, or a folder too large to inspect.
+ * Walk one generated folder (not following symlinks, skipping heavy folders)
+ * and return the relative paths that must block removal: a `private` or
+ * secret-like name, a file that is not build output, or a folder too large to
+ * inspect. Folders are descended; only files are judged by extension.
  */
 export function scanGenerated(
   root,
   rel,
-  { list = readdirSync, cap = WALK_CAP } = {}
+  { list = readdirSync, cap = WALK_CAP, structuredOk = false } = {}
 ) {
   const found = [];
   const stack = [rel];
@@ -90,41 +147,54 @@ export function scanGenerated(
       found.push(`${current} (unreadable)`);
       continue;
     }
+    seen += entries.length;
+    if (seen > cap) return [...found, `${current} (too many files)`];
     for (const entry of entries) {
       const path = `${current}/${entry.name}`;
-      seen += 1;
-      if (seen > cap) return [...found, `${current} (too many files)`];
-      if (entry.name === "private" || SECRET_NAME.test(entry.name))
-        found.push(path);
-      else if (entry.isDirectory() && !HEAVY.has(entry.name)) stack.push(path);
+      const verdict = entryVerdict(entry, structuredOk);
+      if (verdict === "block") found.push(path);
+      else if (verdict === "descend") stack.push(path);
     }
   }
   return found;
 }
 
+/** "block", "descend" (a folder to walk) or "pass" for one walked entry. */
+function entryVerdict(entry, structuredOk) {
+  if (entry.name === "private" || SECRET_NAME.test(entry.name)) return "block";
+  if (entry.isDirectory()) return HEAVY.has(entry.name) ? "pass" : "descend";
+  return nameBlocks(entry.name, structuredOk) ? "block" : "pass";
+}
+
+/** The status lines of one `git status` entry that block removal (maybe none). */
+function lineBlocks(line, dir, scan) {
+  const path = line.slice(STATUS_PATH).replace(QUOTES, "");
+  const parts = path.split("/").filter(Boolean);
+  // Anything under a `private` folder blocks removal, even inside dist or
+  // coverage: the repo's private data lives in /private/ and is never discarded.
+  if (parts.includes("private")) return [line];
+  if (!parts.some((part) => GENERATED.has(part))) return [line];
+  if (parts.some((part) => HEAVY.has(part))) return [];
+  const at = parts.findIndex((part) => SMALL_GENERATED.has(part));
+  const structuredOk = knownOutput(dir, parts.slice(0, at + 1).join("/"));
+  if (!TRAILING_SLASH.test(path))
+    return nameBlocks(parts.at(-1) ?? "", structuredOk) ? [line] : [];
+  if (!dir) return [];
+  return scan(dir, parts.join("/"), { structuredOk }).map(
+    (hit) => `${line.slice(0, STATUS_PATH)}${hit}`
+  );
+}
+
 /**
  * Status lines that are not only known generated directories. Pass `dir` (the
- * worktree) so small generated folders git collapsed into one entry are walked.
+ * worktree) so generated folders git collapsed into one entry are walked, and
+ * so a package's declared output folder is recognised.
  */
 export function blockingFiles(porcelain, dir = null, scan = scanGenerated) {
-  const blocking = [];
-  for (const line of porcelain.split("\n").filter(Boolean)) {
-    const path = line.slice(STATUS_PATH).replace(QUOTES, "");
-    const parts = path.split("/").filter(Boolean);
-    // Anything under a `private` folder blocks removal, even inside dist or
-    // coverage: the repo's private data lives in /private/ and is never discarded.
-    if (parts.includes("private")) blocking.push(line);
-    else if (!parts.some((part) => GENERATED.has(part))) blocking.push(line);
-    else if (parts.some((part) => HEAVY.has(part))) continue;
-    else if (SECRET_NAME.test(parts.at(-1) ?? "")) blocking.push(line);
-    else if (!(TRAILING_SLASH.test(path) || GENERATED_FILE.test(path)))
-      blocking.push(line);
-    else if (dir && TRAILING_SLASH.test(path)) {
-      for (const hit of scan(dir, parts.join("/")))
-        blocking.push(`${line.slice(0, STATUS_PATH)}${hit}`);
-    }
-  }
-  return blocking;
+  return porcelain
+    .split("\n")
+    .filter(Boolean)
+    .flatMap((line) => lineBlocks(line, dir, scan));
 }
 
 const SHOWN = 5;
@@ -195,7 +265,16 @@ export function judge(git, repoDir, dir, { gate, ctx = {} } = {}) {
       why: `has changed, untracked or ignored files: ${shown}${more}`,
     };
   }
-  return { remove: true };
+  return {
+    remove: true,
+    checks: [
+      "same repository",
+      "own commits",
+      "HEAD merged into origin/dev",
+      gate ? "idle" : "idle gate not set",
+      "git status: only known generated folders, none holding a private or secret-like file",
+    ],
+  };
 }
 
 // Checks the roots before sweeping. Returns { code } to stop with, or { realMain }.
@@ -222,7 +301,10 @@ function checkRoots(args, base, out) {
 }
 
 // Sweeps one worktree folder; returns 1 when git refused to remove it, else 0.
-function sweepEntry(entry, { args, git, out, realMain, gate, ctx }) {
+function sweepEntry(
+  entry,
+  { args, git, out, realMain, gate, ctx, quarantine }
+) {
   const dir = join(args.root, entry.name);
   if (realpathSync(dir) === realMain) {
     out(`keep ${entry.name}: main checkout`);
@@ -250,14 +332,20 @@ function sweepEntry(entry, { args, git, out, realMain, gate, ctx }) {
     out(`keep ${entry.name}: active (${busy})`);
     return 0;
   }
-  const done = git(args.repoDir, ["worktree", "remove", dir]);
-  if (done.status === 0) {
-    out(`removed ${entry.name}`);
+  const moved = quarantine({
+    dir,
+    name: entry.name,
+    repoDir: args.repoDir,
+    root: args.quarantineRoot,
+    git,
+    host: hostname() || "factory",
+    checks: verdict.checks,
+  });
+  if (moved.ok) {
+    out(`quarantined ${entry.name}: ${moved.dest} (restore with --restore)`);
     return 0;
   }
-  out(
-    `keep ${entry.name}: git refused removal (untracked or locked files); not forced`
-  );
+  out(`keep ${entry.name}: ${moved.why}`);
   return 1;
 }
 
@@ -269,11 +357,18 @@ export function run(
     out = (l) => console.log(l),
     list = (d) => readdirSync(d, { withFileTypes: true }),
     gate,
+    quarantine = quarantineWorktree,
   } = {}
 ) {
   const args = parseArgs(argv);
   const roots = checkRoots(args, base, out);
   if (roots.code !== undefined) return roots.code;
+  if (args.apply && !gate) {
+    console.error(
+      "refusing --apply without the idle gate: run it through factory-health.mjs, or the sweep CLI, which sets it"
+    );
+    return 2;
+  }
   git(args.repoDir, ["fetch", "-q", "origin", "dev"]);
   const ctx = {
     mainCommon: git(args.repoDir, [
@@ -296,6 +391,7 @@ export function run(
         realMain: roots.realMain,
         gate,
         ctx,
+        quarantine,
       });
     done += 1;
     if (done % PROGRESS_EVERY === 0)
@@ -309,4 +405,10 @@ if (
   process.argv[1] &&
   realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 )
-  process.exit(run(process.argv.slice(2)));
+  process.exit(
+    run(process.argv.slice(2), {
+      gate: makeGate({
+        idleHours: parseArgs(process.argv.slice(2)).idleHours ?? 2,
+      }),
+    })
+  );

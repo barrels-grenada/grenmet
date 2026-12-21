@@ -1,37 +1,33 @@
 #!/usr/bin/env node
-// Factory disk health (#3980): report free space on the factory machines, free
-// space safely, and alert when a disk runs low. Dry run unless --apply.
-//
-// Deletes only verified generated or ignored files:
-//   - merged, clean, idle task worktrees (worktree-sweep.mjs does the checks);
-//   - with --prune-store only (never scheduled): `pnpm store prune`, when no other pnpm runs;
-//   - the uv cache, when it is over a size cap (`uv cache prune`);
-//   - Playwright test-results / playwright-report folders git ignores, older than a week;
-//   - dangling Docker images and old build cache.
-// Never touches source, untracked work, Docker volumes, ~/.cache as a whole,
-// private data, or anything on the Windows C: drive (report only).
-//
-// Usage: node scripts/agents/factory-health.mjs [--apply] [--alert] [--prune-store]
-//          [--root <worktrees dir>] [--repo-dir <main checkout>]
-//          [--min-free-pct 20] [--min-free-gb 50] [--uv-cap-gb 10]
-//          [--log <file>] [--idle-hours 2]
-// Run it through heavy (see docs/agents/factory-health.md).
-
-import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
-  readlinkSync,
   realpathSync,
   statSync,
 } from "node:fs";
 import { homedir, hostname } from "node:os";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { run as sweep } from "./worktree-sweep.mjs";
+import { activityReason, defaultSh, makeGate } from "./worktree-activity.mjs";
+import {
+  DEFAULT_RETENTION_DAYS,
+  defaultQuarantineRoot,
+  MIN_RETENTION_DAYS,
+  purgeQuarantine,
+  quarantineStats,
+  restoreWorktree,
+} from "./worktree-quarantine.mjs";
+import { defaultGit, run as sweep } from "./worktree-sweep.mjs";
+
+export {
+  activityReason,
+  defaultSh,
+  processCwds,
+  processesInside,
+} from "./worktree-activity.mjs";
 
 const GB = 1024 ** 3;
 const HOUR_MS = 3_600_000;
@@ -39,7 +35,7 @@ const WEEK_MS = 7 * 24 * HOUR_MS;
 const ALERT_MARK = "Low disk space:";
 const NUMBER = /^\d+(\.\d+)?$/u;
 const ISSUE_NUMBER = /^\d+$/u;
-const PERCENT_OR_GB_OR_HOURS = /pct|gb|hours/iu;
+const PERCENT_OR_GB_OR_HOURS = /pct|gb|hours|days/iu;
 const WHITESPACE = /\s+/u;
 const DIGITS = /^\d+$/u;
 const PNPM_ARG = /(^|\/)pnpm(\.c?js)?$/u;
@@ -68,6 +64,9 @@ export function parseArgs(argv, home = homedir()) {
     minFreeGb: 50,
     uvCapGb: 10,
     idleHours: 2,
+    quarantineRoot: defaultQuarantineRoot(home),
+    quarantineDays: DEFAULT_RETENTION_DAYS,
+    restore: null,
     log: join(home, ".local", "state", "grenmet-factory", "cleanup.log"),
   };
   const valued = {
@@ -78,6 +77,9 @@ export function parseArgs(argv, home = homedir()) {
     "--min-free-gb": "minFreeGb",
     "--uv-cap-gb": "uvCapGb",
     "--idle-hours": "idleHours",
+    "--quarantine-root": "quarantineRoot",
+    "--quarantine-days": "quarantineDays",
+    "--restore": "restore",
   };
   const flags = {
     "--apply": "apply",
@@ -93,6 +95,10 @@ export function parseArgs(argv, home = homedir()) {
       if (bad) return { error: bad };
     } else return { error: `unknown argument ${arg}` };
   }
+  if (out.quarantineDays < MIN_RETENTION_DAYS)
+    return {
+      error: `--quarantine-days must be at least ${MIN_RETENTION_DAYS}`,
+    };
   return out;
 }
 
@@ -120,15 +126,6 @@ export function isLow(disk, minPct, minGb) {
 export function formatDisk(d, home = homedir()) {
   const path = d.path === home ? "~" : d.path;
   return `${path}: ${(d.freeBytes / GB).toFixed(1)} GB free of ${(d.totalBytes / GB).toFixed(0)} GB (${d.freePct}%)`;
-}
-
-export function defaultSh(cmd, args, options = {}) {
-  const done = spawnSync(cmd, args, { encoding: "utf8", ...options });
-  return {
-    status: done.status ?? 1,
-    stdout: (done.stdout ?? "").trim(),
-    stderr: (done.stderr ?? "").trim(),
-  };
 }
 
 function readDisk(sh, path) {
@@ -187,131 +184,6 @@ function step(report, name, fn) {
   }
 }
 
-const ACTIVITY_FILE_CAP = 50_000;
-const SESSION_LOCK_DIRS = [".claude", ".codex"];
-
-function newestMtime(paths, stat) {
-  let newest = 0;
-  for (const path of paths) {
-    try {
-      newest = Math.max(newest, stat(path).mtimeMs);
-    } catch {
-      // a file that vanished while scanning is not activity
-    }
-  }
-  return newest;
-}
-
-/**
- * Working directories of every readable live process (other than this one), as
- * { pid, cwd }, or null when /proc cannot be listed. Read once per run and
- * shared by every worktree check, so 340 worktrees cost one /proc scan.
- */
-export function processCwds(procRoot = "/proc", ownPid = process.pid) {
-  let pids;
-  try {
-    pids = readdirSync(procRoot).filter((n) => DIGITS.test(n));
-  } catch {
-    return null;
-  }
-  const found = [];
-  for (const pid of pids) {
-    if (Number(pid) === ownPid) continue;
-    try {
-      found.push({ pid, cwd: readlinkSync(join(procRoot, pid, "cwd")) });
-    } catch {
-      // other users' processes and exited ones: cannot be read, cannot be ours
-    }
-  }
-  return found;
-}
-
-/** Live processes (other than this one) whose working directory is inside `dir`. */
-export function processesInside(
-  dir,
-  procRoot = "/proc",
-  ownPid = process.pid,
-  cwds = processCwds(procRoot, ownPid)
-) {
-  let real;
-  try {
-    real = realpathSync(dir);
-  } catch {
-    return ["unreadable"];
-  }
-  if (cwds === null) return ["process list unreadable"];
-  return cwds
-    .filter(({ cwd }) => cwd === real || cwd.startsWith(real + sep))
-    .map(({ pid }) => pid);
-}
-
-/**
- * Why a worktree must be skipped, or null when it is idle. Checks: git index,
- * HEAD and logs/HEAD age; newest modified tracked or untracked (not ignored)
- * file (`ls-files -m -o`: only files that differ from the index are stat-ed, and
- * ignored folders are never entered); any
- * process with its working directory inside; a .claude/.codex session lock.
- * Anything unreadable counts as active.
- */
-export function activityReason(
-  dir,
-  idleMs,
-  {
-    sh = defaultSh,
-    now = Date.now(),
-    stat = statSync,
-    procRoot = "/proc",
-    list = readdirSync,
-    cwds,
-    files: checkFiles = true,
-  } = {}
-) {
-  const gitDir = sh("git", ["-C", dir, "rev-parse", "--absolute-git-dir"]);
-  if (gitDir.status !== 0 || !gitDir.stdout) return "git dir unreadable";
-  const gitNewest = newestMtime(
-    ["index", "HEAD", join("logs", "HEAD")].map((f) => join(gitDir.stdout, f)),
-    stat
-  );
-  if (now - gitNewest < idleMs)
-    return "git index, HEAD or reflog changed recently";
-  for (const name of SESSION_LOCK_DIRS) {
-    let entries = [];
-    try {
-      entries = list(join(dir, name));
-    } catch {
-      continue;
-    }
-    if (entries.some((e) => String(e.name ?? e).includes("lock")))
-      return `${name} session lock present`;
-  }
-  const pids = processesInside(dir, procRoot, process.pid, cwds);
-  if (pids.length > 0)
-    return `process ${pids.slice(0, 3).join(", ")} is running inside`;
-  // Last and optional: the sweep passes `files: false` because its `git status`
-  // runs next and keeps any worktree with a modified or untracked file anyway.
-  if (!checkFiles) return null;
-  const files = sh(
-    "git",
-    ["-C", dir, "ls-files", "-m", "-o", "--exclude-standard", "-z"],
-    {
-      maxBuffer: 256 * 1024 * 1024,
-    }
-  );
-  if (files.status !== 0) return "file list unreadable";
-  const names = files.stdout.split("\0").filter(Boolean);
-  if (names.length > ACTIVITY_FILE_CAP) return "too many files to check";
-  if (
-    now -
-      newestMtime(
-        names.map((n) => join(dir, n)),
-        stat
-      ) <
-    idleMs
-  )
-    return "a tracked or untracked file changed recently";
-  return null;
-}
-
 /** True when another pnpm process is running (scans /proc cmdlines). */
 export function pnpmRunning(procRoot = "/proc", ownPid = process.pid) {
   try {
@@ -337,23 +209,33 @@ export function runSteps(args, deps) {
   const { sh, now, out } = deps;
   const report = [];
 
+  step(report, "quarantine purge", () => {
+    const { purged, keepDays } = purgeQuarantine({
+      root: args.quarantineRoot,
+      days: args.quarantineDays,
+      now: new Date(now),
+      apply: args.apply,
+    });
+    return {
+      lines: purged.map(
+        (day) =>
+          `${args.apply ? "purged" : "would purge"} quarantine ${day} (older than ${keepDays} days)`
+      ),
+      count: purged.length,
+    };
+  });
+
   step(report, "worktrees", () => {
     const lines = [];
-    const idleMs = args.idleHours * HOUR_MS;
     // The idle check runs inside the sweep after the cheap merged/own-commit
     // checks and before `git status`, so only real candidates pay for it. The
-    // /proc scan is read once, on first use.
-    let cwds;
-    const gate = (dir, { fresh = false } = {}) => {
-      if (fresh) cwds = processCwds();
-      cwds ??= processCwds();
-      return (deps.activity ?? activityReason)(dir, idleMs, {
-        sh,
-        now: fresh ? Date.now() : now,
-        cwds,
-        files: false,
-      });
-    };
+    // /proc scan is read once, and again right before each quarantine.
+    const gate = makeGate({
+      idleHours: args.idleHours,
+      sh,
+      now,
+      activity: deps.activity ?? activityReason,
+    });
     const code = sweep(
       [
         ...(args.apply ? ["--apply"] : []),
@@ -361,6 +243,8 @@ export function runSteps(args, deps) {
         args.root,
         "--repo-dir",
         args.repoDir,
+        "--quarantine-root",
+        args.quarantineRoot,
       ],
       {
         // Progress goes out at once so a human sees a long run moving; the
@@ -454,7 +338,7 @@ export function runSteps(args, deps) {
 }
 
 /** Phone alert: a comment on the open factory-landed issue, once per host per day. */
-export function alertLow(lowDisks, deps, host, date) {
+export function alertLow(lowDisks, deps, host, date, held = "") {
   const { sh, out } = deps;
   const mark = `${ALERT_MARK} ${host} ${date}`;
   const listed = sh("gh", [
@@ -492,7 +376,7 @@ export function alertLow(lowDisks, deps, host, date) {
     out(`already alerted today (${mark})`);
     return true;
   }
-  const body = `${mark}\n\n${lowDisks.map((d) => `- ${formatDisk(d)}`).join("\n")}\n\nCleanup ran first and the disk is still under the threshold. See docs/agents/factory-health.md.`;
+  const body = `${mark}\n\n${lowDisks.map((d) => `- ${formatDisk(d)}`).join("\n")}\n\nCleanup ran first and the disk is still under the threshold.${held ? `\n\n${held}` : ""}\n\nSee docs/agents/factory-health.md.`;
   const done = sh(
     "gh",
     [
@@ -508,6 +392,54 @@ export function alertLow(lowDisks, deps, host, date) {
   );
   out(done.status === 0 ? `alert sent on #${listed.stdout}` : "alert failed");
   return done.status === 0;
+}
+
+/** One report line for the quarantine: entries, size, retention. */
+export function describeQuarantine(stats, args, withPath = true) {
+  const size =
+    stats.bytes === null
+      ? "size unknown"
+      : `${(stats.bytes / GB).toFixed(2)} GB`;
+  return `quarantine${withPath ? ` ${args.quarantineRoot}` : ""}: ${stats.entries} worktrees, ${size}, kept ${args.quarantineDays} days (counted as used, not free, until purged)`;
+}
+
+function restoreMain(args, deps, out) {
+  const done = restoreWorktree({
+    name: args.restore,
+    root: args.quarantineRoot,
+    repoDir: args.repoDir,
+    git: deps.sweepGit ?? defaultGit,
+    now: new Date(deps.now),
+  });
+  if (!done.ok) {
+    out(`restore failed: ${done.why}`);
+    return 1;
+  }
+  out(
+    `restored ${args.restore} to ${done.path}; run pnpm install there (dependency folders were removed)`
+  );
+  return 0;
+}
+
+// Quarantined worktrees still occupy disk until they are purged: report them,
+// and the low-disk alert repeats their size.
+function reportLow(args, deps, after, stamp) {
+  const { out } = deps;
+  const quarantine = quarantineStats(args.quarantineRoot, deps.sh);
+  out(describeQuarantine(quarantine, args));
+  // The Windows drive is report only: it is shown and alerted on, never cleaned.
+  const low = after.filter((d) => isLow(d, args.minFreePct, args.minFreeGb));
+  for (const d of low) out(`LOW ${formatDisk(d)}`);
+  if (low.length > 0 && args.alert && args.apply)
+    alertLow(
+      low,
+      deps,
+      deps.host,
+      stamp.slice(0, 10),
+      describeQuarantine(quarantine, args, false)
+    );
+  else if (low.length > 0 && args.alert)
+    out("dry run: the alert would be sent with --apply");
 }
 
 export function main(argv, deps = {}) {
@@ -534,6 +466,7 @@ export function main(argv, deps = {}) {
     paths: deps.paths ?? diskPaths(),
   };
   const stamp = new Date(full.now).toISOString();
+  if (args.restore) return restoreMain(args, full, out);
   out(
     `factory-health ${stamp} ${args.apply ? "APPLY" : "dry run"} on ${full.host}`
   );
@@ -549,13 +482,7 @@ export function main(argv, deps = {}) {
       `after  ${formatDisk(d)}${args.apply ? `, freed ${(freed / GB).toFixed(2)} GB` : ""}`
     );
   }
-  // The Windows drive is report only: it is shown and alerted on, never cleaned.
-  const low = after.filter((d) => isLow(d, args.minFreePct, args.minFreeGb));
-  for (const d of low) out(`LOW ${formatDisk(d)}`);
-  if (low.length > 0 && args.alert && args.apply)
-    alertLow(low, full, full.host, stamp.slice(0, 10));
-  else if (low.length > 0 && args.alert)
-    out("dry run: the alert would be sent with --apply");
+  reportLow(args, full, after, stamp);
 
   try {
     mkdirSync(dirname(args.log), { recursive: true });

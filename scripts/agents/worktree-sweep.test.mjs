@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -261,4 +261,72 @@ test("an ignored .env or key file outside a heavy folder blocks, inside one does
   assert.deepEqual(blockingFiles("!! node_modules/pkg/.env"), []);
   assert.equal(blockingFiles("!! .env.production").length, 1);
   assert.equal(blockingFiles("!! tmp/").length, 1);
+});
+
+const TOO_MANY = /\(too many files\)/u;
+
+test("a loose ignored file under build must look like build output", () => {
+  assert.equal(blockingFiles("!! build/debug.log").length, 1);
+  assert.equal(blockingFiles("!! dist/notes.txt").length, 1);
+  assert.deepEqual(
+    blockingFiles("!! build/app.js\n!! dist/types.d.ts\n!! coverage/lcov.info"),
+    []
+  );
+});
+
+test("key stores, SSH keys and service-account files block", () => {
+  for (const name of [
+    "release.jks",
+    "app.keystore",
+    "AuthKey_X.p8",
+    "cert.p12",
+    "cert.pfx",
+    "id_ed25519",
+    "id_rsa_work",
+    "id_ed25519.pub",
+    "my-service-account.json",
+    "service_account-prod.json",
+    "gcp-credentials.json",
+  ])
+    assert.equal(blockingFiles(`!! dist/${name}`).length, 1, name);
+  assert.deepEqual(blockingFiles("!! dist/app.js"), []);
+});
+
+test("a folder past the walk cap keeps the worktree", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-cap-"));
+  mkdirSync(join(dir, "dist"));
+  for (let i = 0; i < 20_001; i++)
+    writeFileSync(join(dir, "dist", `f${i}`), "");
+  const hits = scanGenerated(dir, "dist");
+  assert.equal(hits.length, 1);
+  assert.match(hits[0], TOO_MANY);
+  const state = {
+    [dir.split("/").pop()]: { head: "z", merged: true, status: "!! dist/" },
+  };
+  const verdict = judge(fakeGit(state, []), "/m", dir);
+  assert.equal(verdict.remove, false);
+  assert.match(verdict.why, TOO_MANY);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("the idle check is repeated right before each removal", () => {
+  const state = {
+    quiet: { head: "a", merged: true },
+    late: { head: "b", merged: true },
+  };
+  const root = setup(Object.keys(state));
+  const calls = [];
+  const lines = [];
+  run(["--apply", "--root", root, "--repo-dir", root], {
+    base: baseOf(root),
+    git: fakeGit(state, calls),
+    out: (l) => lines.push(l),
+    gate: (dir, options) =>
+      options?.fresh && dir.endsWith("late")
+        ? "process 9 is running inside"
+        : null,
+  });
+  assert.ok(lines.includes("removed quiet"));
+  assert.ok(lines.includes("keep late: active (process 9 is running inside)"));
+  assert.equal(calls.filter((c) => c.includes("remove")).length, 1);
 });

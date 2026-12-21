@@ -39,17 +39,28 @@ listed. Those folders are not entered, and a `.env` or key file inside one is a
 package's own file, not ours, so it does not block removal. The small generated
 folders `dist`, `coverage` and `build` are also one entry, so they are walked
 (not following symlinks, skipping heavy folders, capped at 20,000 entries): a
-`private` folder, a `.env*`, `credentials`, `secret`, `.pem`, `.key` or similar
-file inside blocks removal, and so does any ignored such file elsewhere.
+`private` folder or a secret-like name blocks removal: `.env*`, `*credential*`,
+`*secret*`, `*service-account*.json`, `.pem`, `.key`, `.p8`, `.p12`, `.pfx`,
+`.jks`, `.keystore`, `id_*` SSH keys, `.npmrc`, `.netrc`. A folder past the cap
+blocks too ("too many files"). The same names block anywhere outside a heavy
+folder. A loose ignored file that git lists directly under `dist`, `coverage` or
+`build` (because the folder also holds tracked files) blocks unless it looks
+like build output (`.js .mjs .cjs .map .css .html .json .svg .png .jpg .woff
+.ico .d.ts .tsbuildinfo .info`), so a stray `.log` keeps the worktree.
 
 ### Idle check
 
 A worktree is skipped (and the log says why) if any of these is younger than
 `--idle-hours` (default 2) or true: the mtime of its git `index`, `HEAD` or
 `logs/HEAD`; the newest mtime of any modified tracked or untracked, not ignored, file (`git ls-files -m -o`, so unchanged files are not stat-ed; the scheduled sweep skips this scan because the `git status` that follows keeps any worktree with a modified or untracked file anyway); a
-`.claude` or `.codex` folder holding a file named like a lock; any live process
+`.claude` or `.codex` folder holding a file named like a lock (a precaution:
+on 21 Dec no Claude Code or Codex session had created such a file in any
+worktree, because both keep session state under `~/.claude` and `~/.codex`, so
+do not rely on it; the process check is the real signal); any live process
 (other than this one) whose working directory is inside it, read from
-`/proc/*/cwd` (scanned once per run). Anything unreadable, or over 50,000 files, counts as active.
+`/proc/*/cwd` (scanned once per run, and read again for that one worktree, with
+the mtime and lock checks, right before each `git worktree remove`, so a session
+that starts during a long run stops the removal). Anything unreadable, or over 50,000 files, counts as active.
 Processes of other users cannot be read, which is why the merged and clean
 checks still apply first.
 

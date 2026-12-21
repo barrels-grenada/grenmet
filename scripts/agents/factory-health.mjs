@@ -344,11 +344,12 @@ export function runSteps(args, deps) {
     // checks and before `git status`, so only real candidates pay for it. The
     // /proc scan is read once, on first use.
     let cwds;
-    const gate = (dir) => {
+    const gate = (dir, { fresh = false } = {}) => {
+      if (fresh) cwds = processCwds();
       cwds ??= processCwds();
       return (deps.activity ?? activityReason)(dir, idleMs, {
         sh,
-        now,
+        now: fresh ? Date.now() : now,
         cwds,
         files: false,
       });

@@ -35,7 +35,12 @@ const WALK_CAP = 20_000;
 const PROGRESS_EVERY = 25;
 const STATUS_PATH = 3;
 const SECRET_NAME =
-  /^\.env|credential|secret|\.(pem|key|p12|pfx)$|^id_(rsa|dsa|ecdsa|ed25519)|^\.(netrc|npmrc)$/iu;
+  /^\.env|credential|secret|service[-_]?account.*\.json$|\.(pem|key|p8|p12|pfx|jks|keystore)$|^id_[a-z0-9_]+(\.pub)?$|^\.(netrc|npmrc)$/iu;
+// A loose ignored file directly reported under dist, coverage or build (git shows
+// the file, not the folder, when the folder also holds tracked files) passes only
+// when it looks like build output. Anything else, such as a stray `.log`, blocks.
+const GENERATED_FILE =
+  /\.(js|mjs|cjs|map|css|html|json|svg|png|jpe?g|woff2?|ico|tsbuildinfo|info)$|\.d\.ts$/iu;
 const TRAILING_SLASH = /\/$/u;
 const QUOTES = /^"|"$/gu;
 
@@ -68,7 +73,11 @@ export function parseArgs(argv) {
  * folders) and return the relative paths that must block removal: a `private`
  * name, a secret-like name, or a folder too large to inspect.
  */
-export function scanGenerated(root, rel, { list = readdirSync } = {}) {
+export function scanGenerated(
+  root,
+  rel,
+  { list = readdirSync, cap = WALK_CAP } = {}
+) {
   const found = [];
   const stack = [rel];
   let seen = 0;
@@ -84,7 +93,7 @@ export function scanGenerated(root, rel, { list = readdirSync } = {}) {
     for (const entry of entries) {
       const path = `${current}/${entry.name}`;
       seen += 1;
-      if (seen > WALK_CAP) return [...found, `${current} (too many files)`];
+      if (seen > cap) return [...found, `${current} (too many files)`];
       if (entry.name === "private" || SECRET_NAME.test(entry.name))
         found.push(path);
       else if (entry.isDirectory() && !HEAVY.has(entry.name)) stack.push(path);
@@ -108,6 +117,8 @@ export function blockingFiles(porcelain, dir = null, scan = scanGenerated) {
     else if (!parts.some((part) => GENERATED.has(part))) blocking.push(line);
     else if (parts.some((part) => HEAVY.has(part))) continue;
     else if (SECRET_NAME.test(parts.at(-1) ?? "")) blocking.push(line);
+    else if (!(TRAILING_SLASH.test(path) || GENERATED_FILE.test(path)))
+      blocking.push(line);
     else if (dir && TRAILING_SLASH.test(path)) {
       for (const hit of scan(dir, parts.join("/")))
         blocking.push(`${line.slice(0, STATUS_PATH)}${hit}`);
@@ -230,6 +241,13 @@ function sweepEntry(entry, { args, git, out, realMain, gate, ctx }) {
     out(
       `would remove ${entry.name}: merged into origin/dev, no tracked changes`
     );
+    return 0;
+  }
+  // The run-level /proc read can be a minute old: look again at this one worktree
+  // right before removing it, and leave it if a session started meanwhile.
+  const busy = gate?.(dir, { fresh: true });
+  if (busy) {
+    out(`keep ${entry.name}: active (${busy})`);
     return 0;
   }
   const done = git(args.repoDir, ["worktree", "remove", dir]);

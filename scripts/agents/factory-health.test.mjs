@@ -16,6 +16,7 @@ import test from "node:test";
 import {
   activityReason,
   alertLow,
+  defaultSh,
   formatDisk,
   isLow,
   main,
@@ -36,6 +37,7 @@ const GIT_INDEX = /git index/u;
 const SESSION_LOCK = /session lock/u;
 const PROC_INSIDE = /process \d+ is running inside/u;
 const quiet = () => undefined;
+const LATE_PROCESS = /keep late: active \(process \d+ is running inside\)/u;
 const FORMATTED = /5\.0 GB free of 100 GB \(5%\)/u;
 const DF =
   "Filesystem 1-blocks Used Available Capacity Mounted on\n/dev/sda1 500000000000 400000000000 100000000000 80% /";
@@ -258,8 +260,8 @@ test("staleReports keeps recent and non-ignored Playwright folders", () => {
 // Fix 1: idle checks use real activity, not the folder mtime.
 const HOUR = 3_600_000;
 
-function oldRepo() {
-  const dir = mkdtempSync(join(tmpdir(), "factory-idle-"));
+function oldRepo(at) {
+  const dir = at ?? mkdtempSync(join(tmpdir(), "factory-idle-"));
   const git = (...a) =>
     spawnSync("git", [
       "-C",
@@ -459,5 +461,62 @@ test("the sweep skips the file scan because git status follows", () => {
     assert.equal(activityReason(dir, 2 * HOUR, { files: false }), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a process that starts after the run-level /proc read stops the removal", () => {
+  const home = setup();
+  try {
+    const root = join(home, "worktrees", "grenmet");
+    const wt = join(root, "late");
+    mkdirSync(wt);
+    oldRepo(wt);
+    const calls = [];
+    const lines = [];
+    // Real git for the idle check, fakes for everything else.
+    const fake = fakeSh([]);
+    const sh = (cmd, args, options) =>
+      cmd === "git" ? defaultSh(cmd, args, options) : fake(cmd, args, options);
+    const sweepGit = (_cwd, args) => {
+      const cmd = args.join(" ");
+      calls.push(cmd);
+      if (cmd === "rev-parse HEAD") return { status: 0, stdout: "h" };
+      if (cmd === "rev-parse origin/dev") return { status: 0, stdout: "tip" };
+      if (cmd.includes("--git-common-dir"))
+        return { status: 0, stdout: "/main/.git" };
+      if (cmd.startsWith("reflog")) return { status: 0, stdout: "h\nbase" };
+      if (cmd.startsWith("status")) {
+        // A session starts here: after the gate and /proc read, before removal.
+        spawnSync("sh", ["-c", "sleep 20 &"], { cwd: wt, stdio: "ignore" });
+        return { status: 0, stdout: "" };
+      }
+      return { status: 0, stdout: "" };
+    };
+    main(
+      [
+        "--apply",
+        "--root",
+        root,
+        "--repo-dir",
+        join(home, "grenmet"),
+        "--log",
+        join(home, "l"),
+      ],
+      {
+        sh,
+        out: (l) => lines.push(l),
+        paths: ["/"],
+        host: "h",
+        sweepBase: root,
+        sweepGit,
+      }
+    );
+    assert.equal(
+      calls.some((c) => c.startsWith("worktree remove")),
+      false
+    );
+    assert.ok(lines.some((l) => LATE_PROCESS.test(l)));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
   }
 });

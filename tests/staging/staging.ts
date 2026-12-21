@@ -212,8 +212,11 @@ export const test = base.extend<
         testInfo.status === "skipped" &&
         !issues.some((issue) => issue.ownHost !== false);
       if (testInfo.status === testInfo.expectedStatus && !skippedOnThirdParty) {
-        // guard-allow-redacted: the report is built by formatReport, which
-        // scrubs text and URLs (page-health.ts).
+        // The report comes from formatReport: scrubText removes tokens, emails,
+        // query strings and hashes, but NOT free page text. Safety for a signed-in
+        // journey relies on safe-list-reporter.ts printing only line 1 of the error
+        // (here the count, never the report) in the signed-in project.
+        // guard-allow-redacted
         throw new Error(
           `The page showed ${issues.length} error(s) (page-health.ts):\n${report}`
         );

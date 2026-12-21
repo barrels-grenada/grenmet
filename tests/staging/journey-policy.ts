@@ -107,11 +107,13 @@ export function unsafeAssertions(source: string): string[] {
 
 /** A quoted string, or a template literal with no `${}`: text fixed at write time. */
 const LITERAL = /^(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`$\\]*`)$/u;
-const THROW_ERROR = /\bthrow new Error\(/gu;
+const ERROR_CALL = /(?:\bnew\s+\w*Error|(?<![.\w])Error)\(/gu;
+const PROMISE_REJECT = /\bPromise\.reject\(/gu;
 const CHECKED_CALL =
   /(?<![.\w])(?<!function )(?:expect|expectNone)(?:\s*\.poll)?\(/gu;
 const MESSAGE_PROPERTY = /\bmessage:\s*/u;
-const REDACTED_MARK = "guard-allow-redacted";
+/** The only allowed form: this comment alone on the line directly above the call. */
+const REDACTED_MARK = /^\s*\/\/ guard-allow-redacted\s*$/u;
 
 /** Top-level pieces of the text from `from` on, split at commas, until the bracket that closes it. */
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one small scanner over quotes and brackets
@@ -147,7 +149,15 @@ function splitTopLevel(source: string, from: number): string[] {
 }
 
 function marked(source: string, index: number): boolean {
-  return source.slice(Math.max(0, index - 200), index).includes(REDACTED_MARK);
+  const lineStart = source.lastIndexOf("\n", index - 1) + 1;
+  if (lineStart === 0) {
+    return false;
+  }
+  const above = source.slice(
+    source.lastIndexOf("\n", lineStart - 2) + 1,
+    lineStart - 1
+  );
+  return REDACTED_MARK.test(above);
 }
 
 /** The message a matcher prints: the second argument, or `message` in an options object. */
@@ -191,13 +201,26 @@ function unsafeExpectMessages(source: string): string[] {
 
 function unsafeThrowMessages(source: string): string[] {
   const found: string[] = [];
-  for (const match of source.matchAll(THROW_ERROR)) {
+  for (const match of source.matchAll(ERROR_CALL)) {
     const text = splitTopLevel(source, match.index + match[0].length)[0];
     if (
       text !== undefined &&
       !(LITERAL.test(text) || marked(source, match.index))
     ) {
-      found.push("throw new Error(non-literal)");
+      found.push("error(non-literal)");
+    }
+  }
+  for (const match of source.matchAll(PROMISE_REJECT)) {
+    const text = splitTopLevel(source, match.index + match[0].length)[0];
+    if (
+      text !== undefined &&
+      !(
+        LITERAL.test(text) ||
+        text.startsWith("new ") ||
+        marked(source, match.index)
+      )
+    ) {
+      found.push("Promise.reject(non-literal)");
     }
   }
   return found;

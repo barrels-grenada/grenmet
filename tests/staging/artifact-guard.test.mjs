@@ -78,7 +78,10 @@ test("the journeys run with Playwright's page snapshot off", () => {
 const dir = new URL(".", import.meta.url);
 
 const SKIPPED_DIRS = new Set(["node_modules", "playwright-report"]);
-const LOCAL_IMPORT = /(?:from|import\()\s*"(\.[^"]+)"/gu;
+const LOCAL_IMPORT = /(?:from|import\()\s*["'](\.[^"']+)["']/gu;
+const SOURCE_FILE = /\.(?:ts|mts|js|mjs)$/u;
+const SPEC_FILE = /\.spec\.(?:ts|mts|js|mjs)$/u;
+const MARKER_LINE = /^\s*\/\/ guard-allow-redacted\s*$/mu;
 
 // Every .ts file under tests/staging, subfolders included.
 function walk(folder = dir) {
@@ -90,12 +93,12 @@ function walk(folder = dir) {
         ? []
         : walk(path);
     }
-    return entry.name.endsWith(".ts") ? [path] : [];
+    return SOURCE_FILE.test(entry.name) ? [path] : [];
   });
 }
 
 function resolveImport(from, specifier) {
-  for (const suffix of ["", ".ts", "/index.ts"]) {
+  for (const suffix of ["", ".ts", ".mts", ".js", ".mjs", "/index.ts"]) {
     const url = new URL(specifier + suffix, from);
     if (
       url.href.startsWith(dir.href) &&
@@ -112,7 +115,7 @@ function resolveImport(from, specifier) {
 function signedInFiles() {
   const queue = walk().filter(
     (url) =>
-      url.pathname.endsWith(".spec.ts") &&
+      SPEC_FILE.test(url.pathname) &&
       usesSignedInFixture(readFileSync(url, "utf8"))
   );
   const seen = new Map(queue.map((url) => [url.href, url]));
@@ -179,7 +182,7 @@ test("fixed string messages pass, and a redacted message needs its mark", () => 
     'throw new Error("a fixed text")',
     'await expect.poll(fn, { message: "fixed", timeout: 5 }).toBe(true)',
     // biome-ignore lint/suspicious/noTemplateCurlyInString: source text under test
-    "// guard-allow-redacted: scrubbed\nthrow new Error(`shows ${report}`)",
+    "// guard-allow-redacted\nthrow new Error(`shows ${report}`)",
   ];
   for (const source of good) {
     assert.deepEqual(unsafeAssertions(source), [], source);
@@ -279,4 +282,46 @@ test("other projects print the stack and snippet as list does", () => {
   assert.match(out, RECEIVED_LINE);
   assert.match(out, STACK_LINE);
   assert.match(out, SNIPPET_LINE);
+});
+
+test("only staging.ts and signed-in-safe.ts may carry the redacted-message marker", () => {
+  const sites = walk()
+    .filter((url) => MARKER_LINE.test(readFileSync(url, "utf8")))
+    .map((url) => url.pathname.slice(dir.pathname.length))
+    .sort();
+  assert.deepEqual(sites, ["signed-in-safe.ts", "staging.ts"]);
+});
+
+test("the marker works only as a comment on the line directly above", () => {
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: source text under test
+  const call = "throw new Error(`shows ${report}`)";
+  assert.deepEqual(unsafeAssertions(`// guard-allow-redacted\n${call}`), []);
+  const bad = [
+    `// guard-allow-redacted\n\n${call}`,
+    `const s = "// guard-allow-redacted";\n${call}`,
+    `// guard-allow-redacted: reason\n${call}`,
+    `${call} // guard-allow-redacted`,
+  ];
+  for (const source of bad) {
+    assert.notDeepEqual(unsafeAssertions(source), [], source);
+  }
+});
+
+test("any error class, a bare Error() and Promise.reject are checked", () => {
+  const bad = [
+    "throw new TypeError(message)",
+    "throw Error(message)",
+    "throw new RangeError('a' + b)",
+    "return Promise.reject(message)",
+  ];
+  for (const source of bad) {
+    assert.notDeepEqual(unsafeAssertions(source), [], source);
+  }
+  for (const source of [
+    'throw new TypeError("fixed")',
+    "throw Error('fixed')",
+    "return Promise.reject(new Error('fixed'))",
+  ]) {
+    assert.deepEqual(unsafeAssertions(source), [], source);
+  }
 });

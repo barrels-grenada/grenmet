@@ -32,6 +32,6 @@ export function expectNoPageErrors(errors: readonly string[]): void {
 
 /** Fails when the list is not empty; only the message is printed, never the items. */
 export function expectNone(items: readonly unknown[], message: string): void {
-  // guard-allow-redacted: expectNone callers pass a literal (checked by the guard).
+  // guard-allow-redacted
   expect(items.length, message).toBe(0);
 }

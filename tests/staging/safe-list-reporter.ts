@@ -90,7 +90,7 @@ function projectOf(test: TestCase): string {
 
 export default class SafeListReporter implements Reporter {
   private withholdsAny = false;
-  private readonly last = new Map<string, Attempt>();
+  private readonly failures: Attempt[] = [];
 
   // biome-ignore lint/style/useThisInClassMethods: the Reporter interface
   printsToStdio(): boolean {
@@ -111,7 +111,9 @@ export default class SafeListReporter implements Reporter {
       status: result.status,
       title: test.titlePath().slice(1).join(" > "),
     };
-    this.last.set(test.id, attempt);
+    if (attempt.status !== "passed" && attempt.status !== "skipped") {
+      this.failures.push(attempt);
+    }
     process.stdout.write(`${formatHead(attempt)}\n`);
   }
 
@@ -138,11 +140,9 @@ export default class SafeListReporter implements Reporter {
   }
 
   onEnd(result: FullResult): void {
-    const failed = [...this.last.values()].filter(
-      (attempt) => attempt.status !== "passed" && attempt.status !== "skipped"
-    );
+    const failed = this.failures;
     if (failed.length > 0) {
-      process.stdout.write(`\n${failed.length} failed:\n`);
+      process.stdout.write(`\n${failed.length} failed attempt(s):\n`);
       for (const attempt of failed) {
         process.stdout.write(`\n${formatResult(attempt)}\n`);
       }

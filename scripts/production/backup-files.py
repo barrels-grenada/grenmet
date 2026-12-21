@@ -6,6 +6,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -49,9 +50,22 @@ def sqlite_copy(source, destination):
         return [row[0] for row in copy.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
 
 
+def archive_volume(config, destination):
+    """Tar a Docker volume read-only through a pinned helper image (no network, no write)."""
+    volume, helper = config["volume"], config["archive_image"]
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", volume):
+        raise ValueError("Invalid volume name")
+    if not re.fullmatch(r"[^\s]+@sha256:[0-9a-f]{64}", helper):
+        raise ValueError("Archive helper image must be immutable and provide tar")
+    run(["docker", "volume", "inspect", volume], stdout=subprocess.DEVNULL)
+    args = ["docker", "run", "--rm", "--network=none", "--mount", f"type=volume,source={volume},target=/source,readonly", "--entrypoint", "tar", helper, "-czf", "-", "-C", "/source", "."]
+    with destination.open("wb") as output:
+        run(args, stdout=output)
+
+
 def backup(config):
     environment, kind = config["environment"], config["kind"]
-    if environment not in {"staging", "production"} or kind not in {"objects", "sutron"}:
+    if environment not in {"staging", "production"} or kind not in {"objects", "sutron", "cms-media"}:
         raise ValueError("Invalid backup environment/kind")
     if os.environ.get("DEPLOY_ENV") and environment != os.environ["DEPLOY_ENV"]:
         raise ValueError("Backup environment does not match the release target")
@@ -91,7 +105,13 @@ def backup(config):
 
     with tempfile.TemporaryDirectory(prefix="grenmet-file-backup-") as directory:
         root = Path(directory)
-        if kind == "sutron":
+        if kind == "cms-media":
+            # Payload CMS uploads live only in this volume (CMS media backup); no other copy exists.
+            manifest["volume"] = config["volume"]
+            archive = root / "media.tar.gz"
+            archive_volume(config, archive)
+            manifest["artifacts"].append(upload_encrypted(archive, prefix + archive.name))
+        elif kind == "sutron":
             snapshot = root / "archive.sqlite"
             manifest["tables"] = sqlite_copy(config["sqlite"], snapshot)
             manifest["artifacts"].append(upload_encrypted(snapshot, prefix + snapshot.name))

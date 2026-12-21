@@ -104,6 +104,26 @@ An environment with no MinIO objects ships an empty `minio.tar.gz.age`, so the f
 Weather batches from before this change hold plaintext `elasticsearch/` and `minio/`
 trees and fail the freshness check until the next backup runs; they expire after 30 days.
 
+### CMS media (Payload uploads)
+
+The `cms-media` Docker volume (`/app/media` in `web-cms`) is archived by `backup-files.py`
+with kind `cms-media`: one `media.tar.gz.age` per batch under `<environment>/cms-media/<batch>/`,
+plus `success.json` and `<environment>/cms-media/latest-success.json`. It runs daily at 02:30 UTC
+from the `grenmet-files-backup@cms-media` timer on the app droplet, with `/etc/grenmet/cms-media.json`:
+`{"environment": "production", "kind": "cms-media", "volume": "<compose project>_cms-media", "archive_image": "<tar image>@sha256:<digest>"}`
+(check the volume name with `docker volume ls`). Before the CMS media backup change these uploads had no backup. Restore:
+
+```bash
+python3 scripts/production/restore-files.py success.json ./restored-media   # verifies size and SHA-256
+age -d -i ~/path/to/age-key.txt -o media.tar.gz restored-media/media.tar.gz.age
+mkdir media-check && tar -xzf media.tar.gz -C media-check   # inspect first
+# Into the live volume only with web-cms stopped, then start it again:
+docker run --rm -v <project>_cms-media:/target -v "$PWD/media-check:/src:ro" <tar image> sh -c 'cp -a /src/. /target/'
+```
+
+The drill (`restore-drill.py`) restores databases only; it does not cover this archive, so
+do the download and `tar -t` check above after setting the timer up and after any change.
+
 Rotating the key: add the new recipient line to `infra/backups/age-recipients.txt`
 (age encrypts to every line), keep the old key until the last backup made only for it has
 expired (30 days), then remove the old line.

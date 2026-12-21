@@ -1,3 +1,4 @@
+import { appendFileSync } from "node:fs";
 import type {
   FullResult,
   Reporter,
@@ -53,6 +54,39 @@ export function secretSkips(
     }
   }
   return found;
+}
+
+export interface RunCounts {
+  passed: number;
+  skipped: number;
+  total: number;
+}
+
+/**
+ * True when tests ran but none passed because every one skipped: a green run
+ * that verified nothing. Shown in the job summary so it cannot pass unseen.
+ */
+export function allSkipped(counts: RunCounts): boolean {
+  return counts.total > 0 && counts.skipped === counts.total;
+}
+
+/** The job-summary markdown (GITHUB_STEP_SUMMARY): counts, all-skipped warning and the skip report. */
+export function formatSummary(counts: RunCounts, report: string): string {
+  const lines = [
+    "### Staging journeys: skips",
+    "",
+    `Passed ${counts.passed}, skipped ${counts.skipped}, total ${counts.total}.`,
+  ];
+  if (allSkipped(counts)) {
+    lines.push(
+      "",
+      "**WARNING: every journey skipped. This run verified nothing.**"
+    );
+  }
+  if (report) {
+    lines.push("", "```", report, "```");
+  }
+  return `${lines.join("\n")}\n`;
 }
 
 export interface GateFlags {
@@ -112,9 +146,15 @@ export function skipReason(test: TestCase): string {
 
 export default class SkipReport implements Reporter {
   private readonly flags: GateFlags;
+  private readonly summaryFile: string | undefined;
   private readonly skips: { reason: string; title: string }[] = [];
+  private passed = 0;
+  private skipped = 0;
+  private total = 0;
 
-  constructor(flags: Partial<GateFlags> = {}) {
+  constructor(options: Partial<GateFlags> & { summaryFile?: string } = {}) {
+    const flags = options;
+    this.summaryFile = options.summaryFile || undefined;
     this.flags = {
       requireAccount: flags.requireAccount ?? false,
       requireAdminAccount: flags.requireAdminAccount ?? false,
@@ -122,7 +162,12 @@ export default class SkipReport implements Reporter {
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
+    this.total += 1;
+    if (result.status === "passed") {
+      this.passed += 1;
+    }
     if (result.status === "skipped") {
+      this.skipped += 1;
       this.skips.push({
         reason: skipReason(test),
         title: test.titlePath().slice(1).join(" > "),
@@ -136,6 +181,20 @@ export default class SkipReport implements Reporter {
     const text = formatSkipReport(skips, flags);
     if (text) {
       process.stdout.write(`\n${text}\n\n`);
+    }
+    const counts = {
+      passed: this.passed,
+      skipped: this.skipped,
+      total: this.total,
+    };
+    if (allSkipped(counts)) {
+      process.stdout.write(
+        "::warning::Every staging journey skipped; this run verified nothing.\n"
+      );
+    }
+    const { summaryFile } = this;
+    if (summaryFile && (text || allSkipped(counts))) {
+      appendFileSync(summaryFile, formatSummary(counts, text));
     }
     return Promise.resolve(
       gateViolations(skips, flags).length > 0 ? { status: "failed" } : undefined

@@ -175,6 +175,11 @@ function projects(): NonNullable<
           // Every spec that signs in: no traces, screenshots or video (they
           // would capture passwords, codes and page content on failure).
           name: "signed-in",
+          // Results of signed-in journeys go where no upload step reads
+          // (artifact-guard.test.mjs, #3535). This does NOT keep them out of
+          // the HTML report, which copies attachments into its own folder; the
+          // report is never uploaded either.
+          outputDir: SIGNED_IN_OUTPUT_DIR,
           use: { ...devices["Desktop Chrome"], ...SIGNED_IN_ARTIFACTS },
           testMatch: signedInSpecs,
         },
@@ -187,9 +192,13 @@ function projects(): NonNullable<
  * hand with `pnpm e2e:staging` (needs CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET). Read-only: no
  * journey issues, sends or deletes anything.
  */
+const SIGNED_IN_OUTPUT_DIR = "test-results-signed-in";
+
 const REQUIRE_FLAGS = {
   requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
   requireAdminAccount: process.env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1",
+  // The GitHub job summary; the skip report writes there (#3535).
+  summaryFile: process.env.GITHUB_STEP_SUMMARY,
 };
 
 export default defineConfig<StagingOptions>({

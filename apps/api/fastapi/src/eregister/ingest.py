@@ -9,6 +9,9 @@ name the publish gate uses for eRegister. Element names and units are fixed here
 Best effort, like the send hand-off: a failure is logged and never undoes the
 acceptance. A correction that is accepted has the same observation time, so it
 replaces the stored value (and recomputes its flags).
+
+One commit: an observation's values are upserted, and the elements it lacks are
+removed, in one transaction, so they are saved together or not at all.
 """
 
 import logging
@@ -79,8 +82,6 @@ async def _drop_other_elements(
     station_id: str,
     observed_at: datetime,
     keep: list[str],
-    *,
-    commit: bool = True,
 ) -> None:
     """Remove stored values for the hour whose element is not in ``keep``."""
     await register.execute(
@@ -96,14 +97,13 @@ async def _drop_other_elements(
             "keep": keep,
         },
     )
-    if commit:
-        await register.commit()
 
 
-async def _store_accepted(
-    register: AsyncSession, observation_id: UUID, *, commit: bool
-) -> int:
-    """Upsert the accepted SYNOP's values and drop the other elements; may raise."""
+async def _store_accepted(register: AsyncSession, observation_id: UUID) -> int:
+    """Upsert the accepted SYNOP's values and drop the other elements; may raise.
+
+    Never commits: every write stays in the caller's transaction.
+    """
     row: Any = (
         (
             await register.execute(
@@ -132,14 +132,10 @@ async def _store_accepted(
             source=SOURCE_MANUAL,
             value=value,
             unit=unit,
-            commit=commit,
+            commit=False,
         )
     await _drop_other_elements(
-        register,
-        row["station_id"],
-        observed_at,
-        [e for e, _, _ in values],
-        commit=commit,
+        register, row["station_id"], observed_at, [e for e, _, _ in values]
     )
     return len(values)
 
@@ -148,11 +144,14 @@ async def record_accepted(register: AsyncSession, observation_id: UUID) -> int:
     """Store the observation's values with their flags; returns how many rows.
 
     Elements the observation no longer reports (a correction that left one out)
-    are removed. Never raises: a failure rolls back the register session and
-    returns 0.
+    are removed. All of it is committed once, so a failure (the commit included)
+    leaves the stored values as they were. Never raises: a failure rolls back the
+    register session and returns 0.
     """
     try:
-        return await _store_accepted(register, observation_id, commit=True)
+        stored = await _store_accepted(register, observation_id)
+        await register.commit()
+        return stored
     except Exception:
         logger.exception("Storing accepted observation %s failed", observation_id)
         await _rollback(register)
@@ -201,11 +200,11 @@ async def restore_after_reject(register: AsyncSession, rejected_id: UUID) -> int
             if state != "accepted":
                 # A restored draft was never stored: the correction's values go.
                 await _drop_other_elements(
-                    register, row["station_id"], row["observed_at"], [], commit=False
+                    register, row["station_id"], row["observed_at"], []
                 )
                 return 0
             # Upsert the original's values, then drop only the elements it lacks.
-            return await _store_accepted(register, original_id, commit=False)
+            return await _store_accepted(register, original_id)
     except Exception:
         logger.exception("Restoring values after rejecting %s failed", rejected_id)
         return 0

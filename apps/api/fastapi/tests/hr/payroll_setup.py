@@ -1,7 +1,7 @@
 """Synthetic fixtures for payroll-input tests: no personal data, fixed dates."""
 
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -31,7 +31,6 @@ from src.hr.workflow.models import (
     WorkflowType,
 )
 from src.hr.workflow.schemas import WorkflowActionRequest
-from src.utils.datetime import utc_now
 from tests.factories import (
     assign_role,
     make_department,
@@ -67,9 +66,11 @@ async def headers_for(
         user=user,
         app_name=None,
         enforce_approval=False,
-        mfa_verified_at=utc_now() if mfa else None,
+        # The columns are timestamptz: write aware UTC, since a naive value is read in
+        # the database session's zone and lands in the future on a non-UTC host.
+        mfa_verified_at=datetime.now(UTC) if mfa else None,
         step_up_verified_at=(
-            utc_now() - step_up_age
+            datetime.now(UTC) - step_up_age
             if mfa and (mfa if step_up is None else step_up)
             else None
         ),

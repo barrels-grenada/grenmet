@@ -74,8 +74,11 @@ const CHIP = "h-11 min-h-11 px-3";
  * show how many alerts each stage holds, so an empty chip is visibly empty.
  */
 export function AlertBoardFilter({
+  reviewPendingTotal = null,
   sections,
 }: {
+  /** The server's count of warnings awaiting review; null counts the loaded ones. */
+  reviewPendingTotal?: number | null;
   sections: readonly BoardSection[];
 }) {
   const [filter, setFilter] = useState<BoardFilter>(ALL_STATES);
@@ -126,7 +129,7 @@ export function AlertBoardFilter({
           type="button"
           variant={filter === REVIEW_PENDING ? "default" : "outline"}
         >
-          Review pending ({reviewPendingCount(sections)})
+          Review pending ({reviewPendingTotal ?? reviewPendingCount(sections)})
         </Button>
       </fieldset>
       <div className="space-y-2">

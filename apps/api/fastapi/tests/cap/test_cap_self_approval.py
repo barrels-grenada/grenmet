@@ -305,3 +305,126 @@ async def test_editing_after_self_approval_clears_the_record(
     assert alert.lifecycle_state == CapLifecycleState.DRAFT
     assert alert.self_approved is False
     assert alert.reviewed_at is None
+
+
+async def _edited_by(session: AsyncSession, author: User, editor: User) -> CapAlert:
+    """A warning the author drafted, the editor reworded, and the editor submitted."""
+    alert = await create_alert(
+        session=session,
+        current_user=author,
+        payload=CapAlertCreate.model_validate(machine._VALID_PAYLOAD_DICT),
+    )
+    await update_alert(
+        session=session,
+        current_user=editor,
+        alert_id=alert.id,
+        payload=CapAlertUpdate(note="Reworded by the editor"),
+    )
+    await submit_alert(
+        session=session,
+        current_user=editor,
+        alert_id=alert.id,
+        payload=CapAlertAction(),
+    )
+    row = await session.get(CapAlert, alert.id)
+    assert row is not None
+    return row
+
+
+async def test_an_editor_approving_their_own_edit_is_a_self_approval(
+    db_async: AsyncSession,
+) -> None:
+    await _policy(db_async, allow=True)
+    author = await make_user(db_async, superuser=True)
+    editor = await _staff(
+        db_async, "cap.alert.edit", "cap.alert.submit", "cap.alert.approve"
+    )
+    alert = await _edited_by(db_async, author, editor)
+
+    approved = await approve_alert(
+        session=db_async,
+        current_user=editor,
+        alert_id=alert.id,
+        payload=CapAlertAction(),
+    )
+
+    assert approved.self_approved is True
+    assert approved.review_pending is True
+
+
+async def test_an_editor_is_refused_when_the_policy_is_off(
+    db_async: AsyncSession,
+) -> None:
+    await _policy(db_async, allow=False)
+    author = await make_user(db_async, superuser=True)
+    editor = await _staff(
+        db_async, "cap.alert.edit", "cap.alert.submit", "cap.alert.approve"
+    )
+    alert = await _edited_by(db_async, author, editor)
+
+    with pytest.raises(SelfApprovalRefusedError):
+        await approve_alert(
+            session=db_async,
+            current_user=editor,
+            alert_id=alert.id,
+            payload=CapAlertAction(),
+        )
+    await db_async.refresh(alert)
+    assert alert.lifecycle_state == CapLifecycleState.SUBMITTED
+    assert alert.self_approved is False
+
+
+async def test_an_editor_cannot_review_the_warning_they_edited(
+    db_async: AsyncSession,
+) -> None:
+    await _policy(db_async, allow=True)
+    author = await make_user(db_async, superuser=True)
+    editor = await _staff(
+        db_async,
+        "cap.alert.edit",
+        "cap.alert.submit",
+        "cap.alert.approve",
+        "cap.alert.review",
+    )
+    alert = await _edited_by(db_async, author, editor)
+    await approve_alert(
+        session=db_async,
+        current_user=author,
+        alert_id=alert.id,
+        payload=CapAlertAction(),
+    )
+
+    with pytest.raises(AppException) as refused:
+        await record_review(
+            session=db_async,
+            current_user=editor,
+            alert_id=alert.id,
+            payload=CapReviewRecord(outcome="reviewed"),
+        )
+
+    assert refused.value.status_code == 403
+    await db_async.refresh(alert)
+    assert alert.reviewed_at is None
+
+
+async def test_a_refused_approval_changes_nothing_on_the_alert(
+    db_async: AsyncSession,
+) -> None:
+    """The self-approval record is written only after the state check passes."""
+    await _policy(db_async, allow=True)
+    author = await make_user(db_async, superuser=True)
+    alert = await create_alert(
+        session=db_async,
+        current_user=author,
+        payload=CapAlertCreate.model_validate(machine._VALID_PAYLOAD_DICT),
+    )
+
+    with pytest.raises(CapStateError):
+        await approve_alert(
+            session=db_async,
+            current_user=author,
+            alert_id=alert.id,
+            payload=CapAlertAction(),
+        )
+    await db_async.refresh(alert)
+    assert alert.self_approved is False

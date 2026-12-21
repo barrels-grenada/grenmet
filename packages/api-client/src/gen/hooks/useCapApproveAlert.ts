@@ -40,7 +40,7 @@ export function capApproveAlertMutationOptions<TContext = unknown>(
   return mutationOptions<
     CapAlertPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | unknown | ApiError | ValidationErrorResponse
     >,
     CapApproveAlertOptions,
     TContext
@@ -59,7 +59,7 @@ export function capApproveAlertMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/cap/alerts/{alert_id}/approve`
- * @description Approves a submitted CAP alert and advances it toward publication. The author may approve their own alert; a colleague review is optional.
+ * @description Approves a submitted CAP alert and advances it toward publication. The author, or anyone who edited the content, may approve it only while the CAP approval policy allows self-approval: the alert is then marked self-approved with its review pending, and publishing is not delayed. With the policy off that approval is refused (403, code `CAP_SELF_APPROVAL_NOT_ALLOWED`). A colleague who did not edit it is never affected.
  * @summary Approve a CAP alert
  */
 export function useCapApproveAlert<TContext>(
@@ -67,7 +67,7 @@ export function useCapApproveAlert<TContext>(
     mutation?: UseMutationOptions<
       CapAlertPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        ApiError | unknown | ApiError | ValidationErrorResponse
       >,
       CapApproveAlertOptions,
       TContext
@@ -96,7 +96,7 @@ export function useCapApproveAlert<TContext>(
   ) as UseMutationOptions<
     CapAlertPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | unknown | ApiError | ValidationErrorResponse
     >,
     CapApproveAlertOptions,
     TContext
@@ -105,7 +105,7 @@ export function useCapApproveAlert<TContext>(
   return useMutation<
     CapAlertPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | unknown | ApiError | ValidationErrorResponse
     >,
     CapApproveAlertOptions,
     TContext
@@ -119,7 +119,7 @@ export function useCapApproveAlert<TContext>(
   ) as UseMutationResult<
     CapAlertPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | unknown | ApiError | ValidationErrorResponse
     >,
     CapApproveAlertOptions,
     TContext

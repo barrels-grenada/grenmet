@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { describeDeskError } from "./errors";
 
+const SELF_APPROVAL_TITLE =
+  /does not let you approve a warning you wrote or edited/u;
+const NO_PERMISSION = /do not have permission/u;
 const PATTERN_1 = /Not published/u;
 const PATTERN_2 = /may or may not have gone through/u;
 
@@ -13,6 +16,23 @@ function failure(status: number, detail: unknown) {
 }
 
 describe("describeDeskError", () => {
+  it("explains a refused self-approval from its code, not the status alone", () => {
+    const refused = Object.assign(new Error("failed"), {
+      data: {
+        code: "CAP_SELF_APPROVAL_NOT_ALLOWED",
+        detail: "The CAP approval policy",
+      },
+      name: "ResponseError",
+      status: 403,
+    });
+    const result = describeDeskError(refused);
+    expect(result.kind).toBe("not-allowed");
+    expect(result.title).toMatch(SELF_APPROVAL_TITLE);
+    expect(describeDeskError(failure(403, "Forbidden")).title).toMatch(
+      NO_PERMISSION
+    );
+  });
+
   it("lists every CAP 1.2 schema problem from a refused publish", () => {
     const result = describeDeskError(
       failure(

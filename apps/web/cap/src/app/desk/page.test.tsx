@@ -5,6 +5,7 @@ import { staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ requireDeskGate: vi.fn() }));
 const api = vi.hoisted(() => ({
+  countReviewPending: vi.fn(),
   getIntegrations: vi.fn(),
   listAlerts: vi.fn(),
 }));
@@ -29,6 +30,7 @@ beforeEach(() => {
   api.listAlerts.mockImplementation(async (_token: string, state: string) => ({
     data: state === "PUBLISHED" ? [LIVE] : [],
   }));
+  api.countReviewPending.mockResolvedValue(3);
   api.getIntegrations.mockResolvedValue({
     job_events: [],
     webhooks: [{ name: "Radio", status: "ACTIVE" }],
@@ -52,6 +54,22 @@ describe("/desk (board)", () => {
     expect(
       screen.getByRole("heading", { name: "No access to CAP warnings" })
     ).toBeInTheDocument();
+  });
+
+  it("takes the Review pending count from the server, not the loaded cards", async () => {
+    render(await DeskBoard());
+    expect(
+      screen.getByRole("button", { name: "Review pending (3)" })
+    ).toBeInTheDocument();
+  });
+
+  it("falls back to the loaded cards when the count cannot be read", async () => {
+    api.countReviewPending.mockRejectedValue(new Error("down"));
+    render(await DeskBoard());
+    expect(
+      screen.getByRole("button", { name: "Review pending (0)" })
+    ).toBeInTheDocument();
+    expect(report.reportError).toHaveBeenCalled();
   });
 
   it("shows unavailable and reports an unexpected failure", async () => {

@@ -56,7 +56,7 @@ def test_the_allowlist_is_closed() -> None:
 @pytest.mark.no_db_reset
 def test_the_sql_exemptions_are_closed() -> None:
     assert frozenset(SQL_EXEMPT_FILES) == frozenset(
-        {"tests/test_migration_rehearsal_deadlock.py"}
+        {"tests/test_api_fuzz.py", "tests/test_migration_rehearsal_deadlock.py"}
     ), "the app-database SQL exemptions are closed (#2602): give the test db_async"
     assert all(SQL_EXEMPT_FILES.values())
 

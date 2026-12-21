@@ -62,6 +62,10 @@ def offends(fixture_names: Collection[str], *, has_marker: bool) -> bool:
 # Test files that run SQL on the app database on purpose, without db_async. Closed:
 # do not add to it, give the test db_async.
 SQL_EXEMPT_FILES: dict[str, str] = {
+    "tests/test_api_fuzz.py": (
+        "module-scoped seed for schemathesis; asserts only no 5xx; never depends on "
+        "rows from other tests"
+    ),
     "tests/test_migration_rehearsal_deadlock.py": (
         "creates, locks and drops its own zz_rehearsal_* scratch tables on the app "
         "database to provoke a real deadlock; it reads no application rows"

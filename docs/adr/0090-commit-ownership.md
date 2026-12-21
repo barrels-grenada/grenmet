@@ -60,21 +60,29 @@ scope, since 0.118). A commit there can fail after the client was told it worked
    - a rate-limit or wrong-code counter;
    - one item of a loop that handles items separately.
 
-   Making one of the first three flush-only is a security fault: the refusal would roll it
-   back. A commit also saves everything flushed before it on that session, so such a step
-   runs before any other write, or on its own session (`docs/security.md`, "Session
-   lookup commits inside a read"). Ending the transaction before an outside call goes
-   through `db_io.end_transaction` (#2596). Never commit inside
-   `idempotency.run_idempotent`: the key would be saved without its response.
+   On a path that ends in an error, making one of the first three flush-only is a security
+   fault: the refusal would roll it back. When the request succeeds, they commit with the
+   change they belong to: `rotate_session` revokes the old session in the same commit as
+   its successor, so the chain cannot fork (#2193).
+
+   A commit also saves everything flushed before it on that session, so such a step runs
+   before any other write (`docs/security.md`, "Session lookup commits inside a read"), or
+   on its own session. A second session must not need a row the first one has locked: it
+   would wait on it. Ending the transaction before an outside call goes through
+   `db_io.end_transaction` (#2596). Never commit inside `idempotency.run_idempotent`: the
+   key would be saved without its response.
 5. **Two databases are two units of work.** eRegister and the application database
    cannot share a transaction. Order the two commits so a crash between them leaves the
    safe half: an audit row before the register commit (#4263); a follow-up such as a
    queue row after it, safe to repeat. Read the register again before anything that
    cannot be undone, such as delivering a WIS2 file.
 6. **Side effects go through the outbox** in the same transaction as the change
-   (ADR-0026), except an email that carries a live sign-in code: its row would store the
-   code (`docs/security.md`). A handler never commits the session the runner gives it; one
-   that writes to another database commits that one and is safe to repeat.
+   (ADR-0026), except an email that carries a live way into an account, such as a sign-in
+   code (`docs/security.md`) or a password-reset link. Its row would keep that secret where
+   anyone who can read the database or a backup could use it, so it is sent straight from
+   memory after the commit. A booking's own code and manage link open one booking, not an
+   account, and are queued today. A handler never commits the session the runner gives it;
+   one that writes to another database commits that one and is safe to repeat.
 7. **Existing services change when they are touched**, not in one sweep. Partial saves
    that can lose data or send a wrong value come first (listed on #2597).
 

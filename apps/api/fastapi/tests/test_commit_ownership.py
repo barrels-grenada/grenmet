@@ -85,10 +85,12 @@ def _commits(
 def _gives_reason(lines: list[str], first: int, last: int) -> bool:
     """A reason on the commit's own lines, or in the comment block directly above.
 
-    A comment at the end of the previous statement belongs to that statement.
+    A comment at the end of the previous statement, or inside a deeper block, belongs
+    to that code and not to the commit.
     """
     start = first - 1
-    while start > 0 and lines[start - 1].lstrip().startswith("#"):
+    indent = len(lines[start]) - len(lines[start].lstrip())
+    while start > 0 and lines[start - 1].startswith(" " * indent + "#"):
         start -= 1
     return any(REASON.search(text) for text in lines[start:last])
 
@@ -168,6 +170,7 @@ def test_services_do_not_gain_commits() -> None:
         ("    # commit: a long\n    # reason\n    await s.commit()\n", 0),
         ("    # commit: audit row\n    await s.commit(\n    )\n", 0),
         ("    # commit: audit row\n\n    await s.commit()\n", 1),
+        ("    if s:\n        pass\n        # commit: x\n    await s.commit()\n", 1),
     ],
 )
 def test_what_counts_as_a_commit(body: str, expected: int) -> None:

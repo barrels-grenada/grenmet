@@ -45,3 +45,13 @@ def shuffle_items[T: _Item](items: MutableSequence[T], seed: int) -> None:
     for group in groups:
         rng.shuffle(group)
     items[:] = [item for group in groups for item in group]
+
+
+def reverse_requested() -> bool:
+    """True when TEST_REVERSE_ORDER asks for the reversed run (off by default)."""
+    return os.environ.get("TEST_REVERSE_ORDER", "").lower() in {"1", "true", "yes"}
+
+
+def reverse_items[T](items: MutableSequence[T]) -> None:
+    """Run the whole selection backwards, in place: a cheap second order signal."""
+    items[:] = list(reversed(items))

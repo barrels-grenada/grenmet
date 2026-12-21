@@ -86,7 +86,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         );
         expect(
           redirectedToAccess,
-          `${app} redirected to Cloudflare Access but is not expected to be gated`
+          "an app redirected to Cloudflare Access but is not expected to be gated"
         ).toBe(false);
         await page.waitForLoadState("networkidle");
         // None of these six apps boots a theme or sets a .dark class (the
@@ -165,7 +165,7 @@ test.describe("signed-in account pages", () => {
       await signInWithPassword(page, account);
       await expectUrl(page, ACCOUNT_HOST, { timeout: 30_000 });
 
-      for (const [name, path] of ACCOUNT_PAGES) {
+      for (const [, path] of ACCOUNT_PAGES) {
         await page.goto(host(stagingDomain, "account", path));
         await page.waitForLoadState("networkidle");
         const results = await new AxeBuilder({ page })
@@ -175,7 +175,7 @@ test.describe("signed-in account pages", () => {
           (violation) =>
             `${violation.id} (${violation.impact}), ${violation.nodes.length} element(s)`
         );
-        expectNone(summary, `${name}: axe found WCAG violations`);
+        expectNone(summary, "axe found WCAG violations on an account page");
       }
     });
   }

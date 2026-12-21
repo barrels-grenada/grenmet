@@ -24,7 +24,10 @@ export async function openAdminConsole(
   await signInWithPassword(page, account);
   await expectUrl(page, ADMIN_HOST_URL, { timeout: 30_000 });
   const response = await page.goto(host(stagingDomain, "admin", path));
-  expect(response?.status(), path).toBeLessThan(400);
+  expect(
+    response?.status(),
+    "the admin page answered with an error"
+  ).toBeLessThan(400);
 }
 
 /**

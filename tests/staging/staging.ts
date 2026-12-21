@@ -212,6 +212,8 @@ export const test = base.extend<
         testInfo.status === "skipped" &&
         !issues.some((issue) => issue.ownHost !== false);
       if (testInfo.status === testInfo.expectedStatus && !skippedOnThirdParty) {
+        // guard-allow-redacted: the report is built by formatReport, which
+        // scrubs text and URLs (page-health.ts).
         throw new Error(
           `The page showed ${issues.length} error(s) (page-health.ts):\n${report}`
         );
@@ -245,7 +247,7 @@ export const test = base.extend<
       expect(
         timings.firstPaintMs !== undefined &&
           timings.firstPaintMs < SLOW_PAINT_DEADLINE_MS,
-        `nothing painted within ${SLOW_PAINT_DEADLINE_MS} ms on the slow profile`
+        "nothing painted within the deadline on the slow profile"
       ).toBe(true);
       expect(
         scrollsSideways(timings),
@@ -315,9 +317,7 @@ const LOCAL_PORTS: Record<string, number> = {
 function localOrigin(app: string): string {
   const port = LOCAL_PORTS[app];
   if (port === undefined) {
-    throw new Error(
-      `No local port is mapped for the "${app}" app (docs/ports.md).`
-    );
+    throw new Error("No local port is mapped for this app (docs/ports.md).");
   }
   return `http://${LOCAL_DOMAIN}:${port}`;
 }
@@ -357,7 +357,7 @@ export function onApp(page: Page, app: string): boolean {
 const REGEX_SPECIALS = /[.*+?^${}()|[\]\\/]/gu;
 
 /**
- * A pattern for `expect(page).toHaveURL(...)` that matches a URL on the given
+ * A pattern for `expectUrl(page, ...)` that matches a URL on the given
  * app. On staging it is `^https://<app>\.` (the same patterns the specs used);
  * locally the app's origin.
  *

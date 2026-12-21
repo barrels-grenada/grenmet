@@ -101,5 +101,104 @@ export function unsafeAssertions(source: string): string[] {
   if (EXPECT_SOFT.test(source)) {
     found.push("expect.soft");
   }
+  found.push(...unsafeMessages(source));
+  return found;
+}
+
+/** A quoted string, or a template literal with no `${}`: text fixed at write time. */
+const LITERAL = /^(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`$\\]*`)$/u;
+const THROW_ERROR = /\bthrow new Error\(/gu;
+const CHECKED_CALL =
+  /(?<![.\w])(?<!function )(?:expect|expectNone)(?:\s*\.poll)?\(/gu;
+const MESSAGE_PROPERTY = /\bmessage:\s*/u;
+const REDACTED_MARK = "guard-allow-redacted";
+
+/** Top-level pieces of the text from `from` on, split at commas, until the bracket that closes it. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one small scanner over quotes and brackets
+function splitTopLevel(source: string, from: number): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = from;
+  let quote = "";
+  for (let i = from; i < source.length; i += 1) {
+    const char = source[i] ?? "";
+    if (quote) {
+      if (char === "\\") {
+        i += 1;
+      } else if (char === quote) {
+        quote = "";
+      }
+    } else if (char === '"' || char === "'" || char === "`") {
+      quote = char;
+    } else if ("([{".includes(char)) {
+      depth += 1;
+    } else if (")]}".includes(char)) {
+      if (depth === 0) {
+        parts.push(source.slice(start, i).trim());
+        return parts;
+      }
+      depth -= 1;
+    } else if (char === "," && depth === 0) {
+      parts.push(source.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  return parts;
+}
+
+function marked(source: string, index: number): boolean {
+  return source.slice(Math.max(0, index - 200), index).includes(REDACTED_MARK);
+}
+
+/** The message a matcher prints: the second argument, or `message` in an options object. */
+function messageOf(argument: string): string | undefined {
+  if (!argument.startsWith("{")) {
+    return argument;
+  }
+  const at = MESSAGE_PROPERTY.exec(argument);
+  if (!at) {
+    return undefined;
+  }
+  return splitTopLevel(argument, 1 + at.index + at[0].length - 1)[0];
+}
+
+/**
+ * Messages a failure prints must be text fixed at write time: the second
+ * argument of `expect(value, message)`, a `message:` option and the text of
+ * `throw new Error(...)` are string literals, never a variable, a
+ * concatenation or a template with `${}` (a value in them is page content in
+ * the log). A message that is redacted by design carries a
+ * `guard-allow-redacted` comment within 200 characters before it.
+ */
+export function unsafeMessages(source: string): string[] {
+  return [...unsafeExpectMessages(source), ...unsafeThrowMessages(source)];
+}
+
+function unsafeExpectMessages(source: string): string[] {
+  const found: string[] = [];
+  for (const match of source.matchAll(CHECKED_CALL)) {
+    const message = splitTopLevel(source, match.index + match[0].length)[1];
+    const text = message === undefined ? undefined : messageOf(message);
+    if (
+      text !== undefined &&
+      !(LITERAL.test(text) || marked(source, match.index))
+    ) {
+      found.push("expect(non-literal message)");
+    }
+  }
+  return found;
+}
+
+function unsafeThrowMessages(source: string): string[] {
+  const found: string[] = [];
+  for (const match of source.matchAll(THROW_ERROR)) {
+    const text = splitTopLevel(source, match.index + match[0].length)[0];
+    if (
+      text !== undefined &&
+      !(LITERAL.test(text) || marked(source, match.index))
+    ) {
+      found.push("throw new Error(non-literal)");
+    }
+  }
   return found;
 }

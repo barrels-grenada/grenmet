@@ -46,7 +46,10 @@ test("a staff member signs in and reaches the products desk and the register", a
 
   for (const path of ["/wxproducts", "/wxproducts/hourly"]) {
     const response = await page.goto(host(stagingDomain, "gms", path));
-    expect(response?.status(), path).toBeLessThan(400);
+    expect(
+      response?.status(),
+      "a desk page answered with an error"
+    ).toBeLessThan(400);
     await expect(page.getByRole("main")).toBeVisible();
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
   }

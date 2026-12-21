@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { unsafeAssertions, usesSignedInFixture } from "./journey-policy.ts";
 import { formatError, formatResult } from "./safe-list-reporter.ts";
@@ -18,6 +18,9 @@ const workflow = readFileSync(
   "utf8"
 );
 
+const RECEIVED_LINE = /Received: b/u;
+const STACK_LINE = /at spec\.ts:12:5/u;
+const SNIPPET_LINE = /> 12 \| await expect/u;
 const LIST_REPORTER = /\["list"\]/u;
 const SAFE_REPORTER = /\["\.\/safe-list-reporter\.ts"\]/u;
 const FIXED_LINE = /the page is not at the address/u;
@@ -74,52 +77,118 @@ test("the journeys run with Playwright's page snapshot off", () => {
 // spec wrote, a count or a boolean (SAFE_MATCHERS), and expect.soft is out.
 const dir = new URL(".", import.meta.url);
 
-function signedInSpecs() {
-  return readdirSync(dir)
-    .filter((name) => name.endsWith(".spec.ts"))
-    .filter((name) =>
-      usesSignedInFixture(readFileSync(new URL(name, dir), "utf8"))
-    );
+const SKIPPED_DIRS = new Set(["node_modules", "playwright-report"]);
+const LOCAL_IMPORT = /(?:from|import\()\s*"(\.[^"]+)"/gu;
+
+// Every .ts file under tests/staging, subfolders included.
+function walk(folder = dir) {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const path = new URL(entry.name + (entry.isDirectory() ? "/" : ""), folder);
+    if (entry.isDirectory()) {
+      return SKIPPED_DIRS.has(entry.name) ||
+        entry.name.startsWith("test-results")
+        ? []
+        : walk(path);
+    }
+    return entry.name.endsWith(".ts") ? [path] : [];
+  });
 }
 
-// The sign-in helpers every signed-in spec calls live in shared modules.
-function functionSource(source, name) {
-  const start = source.search(
-    new RegExp(`(?:export )?(?:async )?function ${name}\\(`, "u")
+function resolveImport(from, specifier) {
+  for (const suffix of ["", ".ts", "/index.ts"]) {
+    const url = new URL(specifier + suffix, from);
+    if (
+      url.href.startsWith(dir.href) &&
+      url.pathname.endsWith(".ts") &&
+      existsSync(url)
+    ) {
+      return url;
+    }
+  }
+}
+
+// The files the signed-in project can load: each signed-in spec and, from it,
+// every module it imports, at any depth and in any subfolder.
+function signedInFiles() {
+  const queue = walk().filter(
+    (url) =>
+      url.pathname.endsWith(".spec.ts") &&
+      usesSignedInFixture(readFileSync(url, "utf8"))
   );
-  assert.notEqual(start, -1, `${name} exists`);
-  return source.slice(start, source.indexOf("\n}\n", start));
+  const seen = new Map(queue.map((url) => [url.href, url]));
+  for (const url of queue) {
+    for (const match of readFileSync(url, "utf8").matchAll(LOCAL_IMPORT)) {
+      const next = resolveImport(url, match[1]);
+      if (next && !seen.has(next.href)) {
+        seen.set(next.href, next);
+        queue.push(next);
+      }
+    }
+  }
+  return [...seen.values()];
 }
 
-test("signed-in specs assert only with matchers that cannot print page content", () => {
-  const specs = signedInSpecs();
-  assert.ok(specs.length > 0, "there are signed-in specs");
+test("the signed-in file set reaches subfolders and shared helpers", () => {
+  const names = signedInFiles().map((url) => url.pathname);
+  assert.ok(names.some((name) => name.endsWith("/pwa-app.ts")));
+  assert.ok(names.some((name) => name.endsWith("/staging.ts")));
+  assert.ok(names.some((name) => name.endsWith("/signed-in-safe.ts")));
+  assert.ok(names.some((name) => name.endsWith("/page-health.ts")));
+  assert.ok(walk().length >= names.length);
+});
+
+test("signed-in specs and every module they load assert and fail only with safe matchers and fixed messages", () => {
+  const files = signedInFiles();
+  assert.ok(files.length > 0, "there are signed-in specs");
   const offenders = Object.fromEntries(
-    specs
-      .map((name) => [
-        name,
-        unsafeAssertions(readFileSync(new URL(name, dir), "utf8")),
+    files
+      .map((url) => [
+        url.pathname.slice(dir.pathname.length),
+        unsafeAssertions(readFileSync(url, "utf8")),
       ])
       .filter(([, found]) => found.length > 0)
   );
   assert.deepEqual(offenders, {});
 });
 
-test("the shared sign-in helpers assert only with safe matchers", () => {
-  const staging = readFileSync(new URL("staging.ts", dir), "utf8");
-  const helpers = [
-    "openPasswordSignIn",
-    "expectFieldHolds",
-    "signInWithPassword",
-    "answerAgreeScreen",
-    "enterAuthenticatorCode",
-    "signInThroughApp",
-  ].map((name) => functionSource(staging, name));
-  helpers.push(
-    readFileSync(new URL("admin.ts", dir), "utf8"),
-    readFileSync(new URL("signed-in-safe.ts", dir), "utf8")
+test("a message that is not a fixed string literal is flagged", () => {
+  const bad = [
+    "expect(total, label).toBe(1)",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text under test
+    "expect(total, `${label}: count`).toBe(1)",
+    'expect(total, "count: " + label).toBe(1)',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text under test
+    "throw new Error(`could not read ${row}`)",
+    "throw new Error(message)",
+    "throw new Error('a' + b)",
+    "await expect.poll(fn, { message: text }).toBe(true)",
+    "expectNone(list, label)",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text under test
+    "await expect.poll(fn, { message: `${x} is wrong` }).toBe(true)",
+  ];
+  for (const source of bad) {
+    assert.notDeepEqual(unsafeAssertions(source), [], source);
+  }
+});
+
+test("fixed string messages pass, and a redacted message needs its mark", () => {
+  const good = [
+    'expect(total, "the count is wrong").toBe(1)',
+    "expect(total, `the count is wrong`).toBe(1)",
+    'expect(fn(a, b), "text, with a comma").toBe(1)',
+    'throw new Error("a fixed text")',
+    'await expect.poll(fn, { message: "fixed", timeout: 5 }).toBe(true)',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text under test
+    "// guard-allow-redacted: scrubbed\nthrow new Error(`shows ${report}`)",
+  ];
+  for (const source of good) {
+    assert.deepEqual(unsafeAssertions(source), [], source);
+  }
+  assert.notDeepEqual(
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text under test
+    unsafeAssertions("throw new Error(`shows ${report}`)"),
+    []
   );
-  assert.deepEqual(helpers.flatMap(unsafeAssertions), []);
 });
 
 test("the allowlist matcher flags what prints page content", () => {
@@ -145,7 +214,7 @@ test("the allowlist matcher passes counts, visibility and booleans", () => {
   const good = [
     'await expect(page.getByRole("main")).toBeVisible()',
     "await expect(page.getByText(ERROR)).toHaveCount(0)",
-    "expect(response?.status(), path).toBeLessThan(400)",
+    "expect(response?.status(), 'an error status').toBeLessThan(400)",
     "expect(cookies.some((c) => c.ok)).toBe(\n  true\n)",
     'expect(errors.length, "msg").toBe(0)',
     "await expect.poll(() => onAuth(page)).toBe(true)",
@@ -191,4 +260,23 @@ test("the withheld line is capped and strips colour codes", () => {
   const line = formatError({ message: long }, true).split("\n")[0];
   assert.equal(line.length, 160);
   assert.ok(!line.includes("\u001b"));
+});
+
+test("other projects print the stack and snippet as list does", () => {
+  const out = formatResult({
+    errors: [
+      {
+        message: "Expected: a\nReceived: b",
+        snippet: "> 12 | await expect(x).toBe(1)",
+        stack: "Error: Expected: a\nReceived: b\n    at spec.ts:12:5",
+      },
+    ],
+    project: "desktop",
+    retry: 0,
+    status: "failed",
+    title: "Public > home",
+  });
+  assert.match(out, RECEIVED_LINE);
+  assert.match(out, STACK_LINE);
+  assert.match(out, SNIPPET_LINE);
 });

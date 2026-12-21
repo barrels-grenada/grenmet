@@ -27,12 +27,12 @@ function setFieldValue(element: HTMLInputElement, value: string): void {
 export async function fillSecret(
   target: Locator,
   value: string,
-  name: string
+  _name: string
 ): Promise<void> {
   try {
     await target.waitFor({ state: "visible" });
     await target.evaluate(setFieldValue, value);
   } catch {
-    throw new Error(`could not fill ${name}; the value is not shown`);
+    throw new Error("could not fill a field; the value is not shown");
   }
 }

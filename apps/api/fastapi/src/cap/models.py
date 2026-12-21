@@ -192,6 +192,16 @@ class CapAlert(Base):
     approved_at: Mapped[datetime | None] = column(default=None)
     published_at: Mapped[datetime | None] = column(default=None)
     expired_at: Mapped[datetime | None] = column(default=None)
+    # The author approved their own warning (policy ``allow_self_approval``).
+    # Publishing is not delayed; the warning waits for someone else to mark it
+    # reviewed. Set and cleared only by ``service.approve_alert`` and by an edit
+    # that sends the alert back to DRAFT. Booleans and timestamps, not a status
+    # column: the lifecycle stays in ``lifecycle_state``.
+    self_approved: Mapped[bool] = column(default=False)
+    reviewed_by_user_id: Mapped[uuid.UUID | None] = column(
+        default=None, foreign_key="user.id"
+    )
+    reviewed_at: Mapped[datetime | None] = column(default=None)
     created_at: Mapped[datetime] = column(default_factory=utc_now)
     updated_at: Mapped[datetime] = column(default_factory=utc_now)
 

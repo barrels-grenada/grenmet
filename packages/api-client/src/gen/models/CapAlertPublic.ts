@@ -46,6 +46,17 @@ export type CapAlertPublic = {
   approved_at?: string | null;
   published_at?: string | null;
   expired_at?: string | null;
+  author_user_ids?: string[];
+  /**
+   * @default false
+   */
+  self_approved?: boolean;
+  /**
+   * @default false
+   */
+  review_pending?: boolean;
+  reviewed_by_user_id?: string | null;
+  reviewed_at?: string | null;
   /**
    * Format: `date-time`
    */

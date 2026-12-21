@@ -23,6 +23,20 @@ class CapStateError(AppException):
         super().__init__(message, 409)
 
 
+class SelfApprovalRefusedError(AppException):
+    """The CAP approval policy does not let an author approve their own warning (403)."""
+
+    CODE = "CAP_SELF_APPROVAL_NOT_ALLOWED"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The CAP approval policy does not allow you to approve your own "
+            "warning. Ask a colleague who holds cap.alert.approve to approve it.",
+            403,
+        )
+        self.extra["code"] = self.CODE
+
+
 class CapValidationFailedError(AppException):
     def __init__(self, errors: list[str]) -> None:
         super().__init__(f"Validation failed: {'; '.join(errors)}", 422)

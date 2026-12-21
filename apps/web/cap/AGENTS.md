@@ -42,6 +42,7 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   (settings, areas, feeds, import, audit) are under `/desk`; GMS Admin's
   desk keeps working during the parallel run
   (`docs/operations/cap-desk-acceptance.md`).
+- **Default status and self-approval review:** Exercise default on staging, "review pending" flow: `docs/api/cap-reference.md` → Desk: default status and self-approval review.
 - **Event terms (#1308).** While the API flag `cap-oasis-event-terms` is on, alert cards and the alert page show the OCHA icon of the event's OASIS term with the credit (`lib/event-icons.ts`, `EventIconsCredit`), and the editor shows the term (`components/desk/event-term-note.tsx`). Off or unreadable means no icon and no credit; a failed read never blocks a page.
 - **Webhooks (`/desk/integrations`).** Staff add, rename, retarget, disable and enable CAP webhooks (`cap.webhooks.manage`; the page itself needs `cap.integrations.read`) through server actions in `app/desk/integrations/actions.ts`. The create result shows the signing secret once in `components/desk/webhook-manager.tsx`; no read path returns it.
 - **Hazard profiles (`/desk/profiles`).** Parity with GMS Admin's editor for

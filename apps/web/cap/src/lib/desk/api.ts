@@ -85,6 +85,21 @@ export function listAlerts(
   return read(accessToken, `/cap/alerts?${query}`, capAlertListPublicSchema);
 }
 
+/** How many self-approved warnings still wait for a colleague's review (server count). */
+export async function countReviewPending(accessToken: string) {
+  const query = new URLSearchParams({
+    page: "1",
+    review_pending: "true",
+    size: "1",
+  });
+  const list = await read(
+    accessToken,
+    `/cap/alerts?${query}`,
+    capAlertListPublicSchema
+  );
+  return list.count;
+}
+
 export function getAlert(accessToken: string, alertId: string) {
   return read(
     accessToken,

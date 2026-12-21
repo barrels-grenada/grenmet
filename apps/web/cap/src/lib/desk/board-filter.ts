@@ -11,7 +11,21 @@ export interface BoardSection {
 
 /** The chip for "show every stage". */
 export const ALL_STATES = "ALL" as const;
-export type BoardFilter = CapLifecycleState | typeof ALL_STATES;
+/** The chip for self-approved warnings no colleague has reviewed yet. */
+export const REVIEW_PENDING = "REVIEW_PENDING" as const;
+export type BoardFilter =
+  | CapLifecycleState
+  | typeof ALL_STATES
+  | typeof REVIEW_PENDING;
+
+/** How many loaded warnings, in any stage, still wait for a colleague's review. */
+export function reviewPendingCount(sections: readonly BoardSection[]): number {
+  return sections.reduce(
+    (total, section) =>
+      total + section.alerts.filter((alert) => alert.review_pending).length,
+    0
+  );
+}
 
 /** Matches the headline or the identifier, ignoring case and surrounding spaces. */
 export function matchesSearch(alert: CapAlertPublic, query: string): boolean {
@@ -35,9 +49,18 @@ export function visibleSections(
   query: string
 ): BoardSection[] {
   return sections
-    .filter((section) => filter === ALL_STATES || section.state === filter)
+    .filter(
+      (section) =>
+        filter === ALL_STATES ||
+        filter === REVIEW_PENDING ||
+        section.state === filter
+    )
     .map((section) => ({
       ...section,
-      alerts: section.alerts.filter((alert) => matchesSearch(alert, query)),
+      alerts: section.alerts.filter(
+        (alert) =>
+          matchesSearch(alert, query) &&
+          (filter !== REVIEW_PENDING || alert.review_pending)
+      ),
     }));
 }

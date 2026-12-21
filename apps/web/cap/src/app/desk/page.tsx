@@ -5,7 +5,11 @@ import Link from "next/link";
 import { AlertBoardFilter } from "@/components/desk/alert-board-filter";
 import { ChannelHealth } from "@/components/desk/channel-health";
 import { DeskRefused, DeskUnavailable } from "@/components/desk/desk-panels";
-import { getIntegrations, listAlerts } from "@/lib/desk/api";
+import {
+  countReviewPending,
+  getIntegrations,
+  listAlerts,
+} from "@/lib/desk/api";
 import { BOARD_STAGES, boardSections, channelChips } from "@/lib/desk/board";
 import { requireDeskGate } from "@/lib/desk/gate";
 import { reportError } from "@/lib/report-error";
@@ -19,6 +23,16 @@ async function readChannels(accessToken: string) {
     return channelChips(await getIntegrations(accessToken));
   } catch (error) {
     reportError(error, "cap-desk-board-channels");
+    return null;
+  }
+}
+
+/** The server's review-pending total, or null when it cannot be read (the board then counts what it loaded). */
+async function readReviewPending(accessToken: string) {
+  try {
+    return await countReviewPending(accessToken);
+  } catch (error) {
+    reportError(error, "cap-desk-board-review-pending");
     return null;
   }
 }
@@ -42,6 +56,7 @@ export default async function DeskBoard() {
     reportError(error, "cap-desk-board");
     return <DeskUnavailable what="The warning board" />;
   }
+  const reviewPending = await readReviewPending(gate.accessToken);
   const chips = gate.permissions.integrationsRead
     ? await readChannels(gate.accessToken)
     : undefined;
@@ -62,7 +77,10 @@ export default async function DeskBoard() {
         title="Warning board"
       />
       {chips === undefined ? null : <ChannelHealth chips={chips} />}
-      <AlertBoardFilter sections={boardSections(lists)} />
+      <AlertBoardFilter
+        reviewPendingTotal={reviewPending}
+        sections={boardSections(lists)}
+      />
     </div>
   );
 }

@@ -117,6 +117,10 @@ def _to_public_from_loaded(
         approved_at=alert.approved_at,
         published_at=alert.published_at,
         expired_at=alert.expired_at,
+        self_approved=alert.self_approved,
+        review_pending=alert.self_approved and alert.reviewed_at is None,
+        reviewed_by_user_id=alert.reviewed_by_user_id,
+        reviewed_at=alert.reviewed_at,
         created_at=alert.created_at,
         updated_at=alert.updated_at,
         references=[

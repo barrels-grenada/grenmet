@@ -32,6 +32,17 @@ function readStatus(error: unknown): number | null {
   return null;
 }
 
+function readCode(error: unknown): string | null {
+  if (!(error && typeof error === "object" && "data" in error)) return null;
+  const { data } = error as { data: unknown };
+  if (!(data && typeof data === "object")) return null;
+  const { code } = data as { code?: unknown };
+  return typeof code === "string" ? code : null;
+}
+
+/** The API's code for an author approving their own warning while the policy forbids it. */
+export const SELF_APPROVAL_REFUSED = "CAP_SELF_APPROVAL_NOT_ALLOWED";
+
 function readDetail(error: unknown): unknown {
   if (!(error && typeof error === "object" && "data" in error)) return;
   const { data } = error as { data: unknown };
@@ -118,6 +129,15 @@ export function describeDeskError(error: unknown): DeskError {
       kind: "session",
       status,
       title: "Your desk session has ended. Sign in again, then retry.",
+    };
+  }
+  if (status === 403 && readCode(error) === SELF_APPROVAL_REFUSED) {
+    return {
+      items: [],
+      kind: "not-allowed",
+      status,
+      title:
+        "The approval policy does not let you approve a warning you wrote or edited. Ask a colleague who can approve warnings to approve it.",
     };
   }
   if (status === 403) {

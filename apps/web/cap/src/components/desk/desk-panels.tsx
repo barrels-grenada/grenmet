@@ -56,6 +56,11 @@ export function AlertBadges({ alert }: { alert: CapAlertPublic }) {
           {alert.status}: not a live warning
         </span>
       )}
+      {alert.review_pending ? (
+        <span className="bg-warning-soft text-warning-soft-foreground rounded-full px-2 py-0.5 font-semibold">
+          Self-approved — review pending
+        </span>
+      ) : null}
       {alert.import_source ? (
         <span className="bg-warning-soft text-warning-soft-foreground rounded-full px-2 py-0.5 font-semibold">
           Imported ({alert.import_source})

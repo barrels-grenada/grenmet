@@ -102,11 +102,21 @@ async def read_alerts(
     current_user: CurrentUser,
     pagination: PaginationDep,
     lifecycle_state: Annotated[CapLifecycleState | None, Query()] = None,
+    review_pending: Annotated[
+        bool | None,
+        Query(
+            description=(
+                "True lists only self-approved warnings no colleague has "
+                "marked reviewed yet."
+            )
+        ),
+    ] = None,
 ) -> CapAlertListPublic:
     alerts, total = await service.list_alerts(
         session=session,
         current_user=current_user,
         lifecycle_state=lifecycle_state,
+        review_pending=review_pending,
         skip=pagination.skip,
         limit=pagination.limit,
     )
@@ -389,7 +399,9 @@ async def submit_alert(
     description=(
         "Records an optional review by someone other than the author: "
         "`reviewed` or `changes_requested`, with a note. Never changes the "
-        "alert's state. Requires `cap.alert.review`. Audited."
+        "alert's state. On a self-approved warning, `reviewed` also records who "
+        "reviewed it and when, and ends its review pending. Requires "
+        "`cap.alert.review`. Audited."
     ),
     responses={
         **AUTHENTICATED,
@@ -552,9 +564,25 @@ async def record_alert_post_event_review(
     summary="Approve a CAP alert",
     description=(
         "Approves a submitted CAP alert and advances it toward publication. "
-        "The author may approve their own alert; a colleague review is optional."
+        "The author, or anyone who edited the content, may approve it only while "
+        "the CAP approval policy allows self-approval: the alert is then marked "
+        "self-approved with its review pending, and publishing is not delayed. "
+        "With the policy off that approval is refused (403, code "
+        "`CAP_SELF_APPROVAL_NOT_ALLOWED`). A colleague who did not edit it is "
+        "never affected."
     ),
-    responses={**AUTHENTICATED, **NOT_FOUND},
+    responses={
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        403: {
+            "model": ApiError,
+            "description": (
+                "Missing `cap.alert.approve`, or the approval policy does not "
+                "allow approving your own warning "
+                "(code `CAP_SELF_APPROVAL_NOT_ALLOWED`)."
+            ),
+        },
+    },
 )
 async def approve_alert(
     *,

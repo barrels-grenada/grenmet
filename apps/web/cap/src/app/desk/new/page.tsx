@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { AlertEditor } from "@/components/desk/alert-editor";
 import { DeskRefused, DeskUnavailable } from "@/components/desk/desk-panels";
 import { GmsCatalogueProvider } from "@/components/desk/gms-catalogue";
+import { defaultAlertStatus } from "@/lib/desk/alert-form";
 import { getCatalogs, getGmsCatalogue, getSettings } from "@/lib/desk/api";
 import { requireDeskGate } from "@/lib/desk/gate";
+import { env } from "@/lib/env";
 import { fetchEventIcons } from "@/lib/event-icons";
 import { reportError } from "@/lib/report-error";
 
@@ -41,6 +43,7 @@ export default async function NewWarningPage() {
     <GmsCatalogueProvider catalogue={catalogue}>
       <AlertEditor
         catalogs={catalogs}
+        defaultStatus={defaultAlertStatus(env.NEXT_PUBLIC_SENTRY_ENVIRONMENT)}
         eventTerms={eventTerms}
         mode="create"
         settings={settings}

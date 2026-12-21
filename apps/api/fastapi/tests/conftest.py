@@ -50,7 +50,13 @@ from tests.isolation import load_allowlist, offends
 from tests.network_guard import block_network, build_allowed_hosts
 from tests.quarantine import load_quarantine, quarantine_key
 from tests.sharding import load_durations, parse_shard, shard_of
-from tests.shuffle import env_seed, resolve_seed, shuffle_items
+from tests.shuffle import (
+    env_seed,
+    resolve_seed,
+    reverse_items,
+    reverse_requested,
+    shuffle_items,
+)
 
 
 def _bootstrap_test_database() -> None:
@@ -682,6 +688,17 @@ class _Shuffler:
         shuffle_items(items, self.seed)
 
 
+class _Reverser:
+    """Runs the selected tests in reverse order (#2602), a fixed, replayable order."""
+
+    def pytest_report_header(self) -> str:
+        return "reversed test order (TEST_REVERSE_ORDER)"
+
+    @pytest.hookimpl(trylast=True)
+    def pytest_collection_modifyitems(self, items: list[pytest.Item]) -> None:
+        reverse_items(items)
+
+
 class _ShardSelector:
     """Deselects tests outside this shard, after ``-m`` and other filters ran."""
 
@@ -725,6 +742,8 @@ def pytest_configure(config: pytest.Config) -> None:
         config.option.shuffle_seed = str(seed)
         os.environ["TEST_SHUFFLE_SEED"] = str(seed)
         config.pluginmanager.register(_Shuffler(seed), "shuffler")
+    elif reverse_requested():
+        config.pluginmanager.register(_Reverser(), "reverser")
 
 
 _DB_RESET_ALLOWLIST = load_allowlist()

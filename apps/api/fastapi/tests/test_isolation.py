@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from tests.isolation import ALLOWLIST_FILE, load_allowlist, offends
-from tests.shuffle import resolve_seed, shuffle_items
+from tests.shuffle import resolve_seed, reverse_items, reverse_requested, shuffle_items
 
 
 class _Item:
@@ -81,3 +81,15 @@ def test_same_seed_gives_the_same_order_and_keeps_files_together() -> None:
     files = [i.nodeid.split("::")[0] for i in one]
     changes = sum(1 for a, b in pairwise(files) if a != b)
     assert changes == 4  # five files, each in one run
+
+
+def test_reverse_order_is_off_by_default_and_reverses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("TEST_REVERSE_ORDER", raising=False)
+    assert not reverse_requested()
+    monkeypatch.setenv("TEST_REVERSE_ORDER", "1")
+    assert reverse_requested()
+    items = [1, 2, 3]
+    reverse_items(items)
+    assert items == [3, 2, 1]

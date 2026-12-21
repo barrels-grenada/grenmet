@@ -500,7 +500,12 @@ class CapJobEvent(Base):
 
 class CapAuditEvent(Base):
     __tablename__ = "audit_event"
-    __table_args__ = {"schema": "cap"}
+    __table_args__ = (
+        # One alert's events by action: _content_authors ("update") and
+        # _has_approval ("approve") run on every approval and staff alert read.
+        sa.Index("cap_audit_event_alert_id_action_idx", "alert_id", "action"),
+        {"schema": "cap"},
+    )
 
     id: Mapped[uuid.UUID] = column(default_factory=uuid.uuid4, primary_key=True)
     alert_id: Mapped[uuid.UUID | None] = column(

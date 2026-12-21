@@ -251,9 +251,20 @@ test.describe("CAP desk, warning cycle", {
 
       // Request review, approve (self-approval, so a review stays pending),
       // then publish.
-      await reviewedStep(page, "Request review", "Review requested.");
-      await reviewedStep(page, "Approve", "Approved.");
-      await reviewedStep(page, "Publish", "Published.", "Publish now");
+      await reviewedStep(
+        page,
+        "Draft. Validate it",
+        "Request review",
+        "Review requested."
+      );
+      await reviewedStep(page, "Awaiting approval.", "Approve", "Approved.");
+      await reviewedStep(
+        page,
+        "Approved. Publishing issues",
+        "Publish",
+        "Published.",
+        "Publish now"
+      );
 
       // Exercise is withheld from the public alerts (Actual only).
       await page.goto(host(stagingDomain, "cap", "/"));
@@ -279,13 +290,21 @@ test.describe("CAP desk, warning cycle", {
   });
 });
 
-/** Validate, tick the review box, press the step's button, then wait for its message. */
+/**
+ * Wait for the alert's current state, validate, tick the review box, press the
+ * step's button, then wait for its message. The state wait matters: the page
+ * refreshes after each step, and a validation answered before the refresh is
+ * for the old state, so the box stays disabled (the race #4577 fixed in
+ * apps/web/cap/e2e/cap-publish.signed-in.spec.ts).
+ */
 async function reviewedStep(
   page: Page,
+  state: string,
   button: string,
   message: string,
   confirm?: string
 ): Promise<void> {
+  await expect(page.getByText(state)).toBeVisible();
   await page.getByRole("button", { name: "Validate", exact: true }).click();
   await expect(page.getByText("Validation passed.")).toBeVisible();
   await page

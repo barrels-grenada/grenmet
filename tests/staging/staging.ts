@@ -1,4 +1,4 @@
-import type { BrowserContext, Locator, Page, Response } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { test as base, expect } from "@playwright/test";
 import { processEnv } from "../kit/env";
 import { claimTotp } from "../kit/totp";
@@ -363,14 +363,21 @@ export function watchPageErrors(page: Page): string[] {
   return errors;
 }
 
-/** The URLs a navigation was redirected through, newest first (the final address is not included). */
-export function redirectChain(response: Response | null): string[] {
+/**
+ * Every address the page's main frame requests as a navigation, oldest first,
+ * each redirect hop included. On staging the Access route handler answers a
+ * redirect with a page that navigates on (access-headers.ts), so the hops are
+ * separate navigations rather than one redirect chain on the final response;
+ * the browser also emits a request for every hop it follows itself, so this
+ * sees both. Call it before the first `goto`.
+ */
+export function watchNavigations(page: Page): string[] {
   const urls: string[] = [];
-  let hop = response?.request().redirectedFrom() ?? null;
-  while (hop) {
-    urls.push(hop.url());
-    hop = hop.redirectedFrom();
-  }
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      urls.push(request.url());
+    }
+  });
   return urls;
 }
 

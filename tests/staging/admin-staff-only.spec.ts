@@ -3,8 +3,8 @@ import {
   expect,
   host,
   isOnApp,
-  redirectChain,
   test,
+  watchNavigations,
   watchPageErrors,
 } from "./staging";
 
@@ -28,15 +28,15 @@ test.describe("Admin console, signed out", {
     stagingDomain,
   }) => {
     const errors = watchPageErrors(page);
-    const response = await page.goto(host(stagingDomain, "admin", "/"));
-    const chain = redirectChain(response);
+    const navigations = watchNavigations(page);
+    await page.goto(host(stagingDomain, "admin", "/"));
+    await expect(page).toHaveURL(AUTH_HOST_URL);
     expect(
-      chain.some((url) => {
+      navigations.some((url) => {
         const parsed = new URL(url);
         return isOnApp(parsed, "admin") && parsed.pathname === "/signin";
       })
     ).toBe(true);
-    await expect(page).toHaveURL(AUTH_HOST_URL);
     await expect(
       page.getByRole("heading", { level: 1, name: OVERVIEW })
     ).toHaveCount(0);

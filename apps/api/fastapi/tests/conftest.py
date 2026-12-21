@@ -757,7 +757,7 @@ def _require_db_reset(request: pytest.FixtureRequest) -> None:
 
     Without ``db_async`` the test sees rows an earlier test left behind. Add
     ``db_async``, or ``@pytest.mark.no_db_reset`` when it reads no shared rows.
-    Known offenders sit in ``tests/db_reset_allowlist.txt``, which only shrinks.
+    ``tests/db_reset_allowlist.txt`` is empty and closed.
     Rules: ``tests/isolation.py``.
     """
     node = quarantine_key(request.node.nodeid)

@@ -280,6 +280,7 @@ async def test_a_password_account_cannot_ask_for_an_emailed_code(
     assert sent == []
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_the_routes_need_a_signed_in_session(async_client):
     assert (await async_client.post(CONFIRM, json={})).status_code == 401
     assert (await async_client.post(CODE)).status_code == 401

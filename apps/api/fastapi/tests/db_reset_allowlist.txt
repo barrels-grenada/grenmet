@@ -1,17 +1,4 @@
-# Tests that request async_client without db_async and without
-# @pytest.mark.no_db_reset (#2602). Shrink only: fix a test (add db_async, or the
-# marker when it reads no shared rows) and delete its line here. One node id per
-# line, parametrisation suffix dropped. Rules: tests/isolation.py.
-tests/auth/routers/test_login.py::test_get_access_token_incorrect_password
-tests/auth/routers/test_login.py::test_reset_password_invalid_token
-tests/auth/test_breached_password_routes.py::test_reset_with_a_made_up_token_makes_no_outbound_call
-tests/auth/test_breached_password_routes.py::test_setup_confirm_with_a_made_up_token_makes_no_outbound_call
-tests/auth/test_confirm_identity.py::test_the_routes_need_a_signed_in_session
-tests/auth/test_password_length.py::test_over_long_new_password_is_422
-tests/auth/test_public_client_email_code_switch.py::test_off_a_web_app_with_a_server_keeps_its_routes
-tests/auth/test_public_client_email_code_switch.py::test_off_the_account_email_code_sign_in_is_untouched
-tests/auth/test_public_client_email_code_switch.py::test_the_routes_answer_by_default
-tests/auth/test_reset_signs_in.py::test_a_made_up_link_is_refused
-tests/auth/test_step_up.py::test_the_endpoint_needs_a_sign_in
-tests/auth/test_terms_acceptance.py::test_the_current_versions_are_public
-tests/auth/test_terms_acceptance.py::test_the_terms_routes_need_a_signed_in_account
+# Closed (#2602): no test may be listed here. A test that requests async_client
+# without db_async is fixed by adding db_async (or @pytest.mark.no_db_reset when
+# it reads no shared app-database rows), never by a line in this file.
+# Rules: tests/isolation.py.

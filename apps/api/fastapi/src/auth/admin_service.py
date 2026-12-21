@@ -146,6 +146,7 @@ async def audit_people_read(
         acting_as=acting_role(actor, key),
         changes=changes,
     )
+    # commit: a read changes nothing else, so this saves only its audit entry
     await session.commit()
 
 

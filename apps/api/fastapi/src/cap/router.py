@@ -21,7 +21,6 @@ from src.cap import (
 )
 from src.cap.geo import alerts_to_feature_collection
 from src.cap.gmspro_router import router as gmspro_router
-from src.cap.ibf_router import router as ibf_router
 from src.cap.models import CapLifecycleState, CapMessageType, CapStatus
 from src.cap.profile_draft_router import router as profile_draft_router
 from src.cap.schemas import (
@@ -72,6 +71,7 @@ from src.cap.schemas import (
 )
 from src.config import settings
 from src.dependencies import CurrentUser, SessionDep
+from src.hazard_library.ibf_router import router as ibf_router
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep

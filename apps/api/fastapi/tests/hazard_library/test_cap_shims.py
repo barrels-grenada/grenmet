@@ -41,11 +41,6 @@ SHIMS = [
             "severity_for",
         ),
     ),
-    (
-        "src.cap.ibf_suggest",
-        "src.hazard_library.matrix",
-        ("colour_for_kind", "grid_of", "latest_approved", "library_key"),
-    ),
 ]
 
 # What origin/dev built for this table before the move (PostgreSQL dialect),

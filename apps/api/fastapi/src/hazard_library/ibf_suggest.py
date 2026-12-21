@@ -10,14 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.auth.policy import has_permission
 from src.baseline import product_access
-from src.cap.levels import GmsColour, awareness_value, severity_for
 from src.exceptions import AuthorizationError, NotFoundError
-from src.hazard_library.matrix import (
-    colour_for_kind,
-    grid_of,
-    latest_approved,
-    library_key,
-)
+from src.hazard_library.levels import GmsColour, awareness_value, severity_for
+from src.hazard_library.matrix import colour_for_kind, grid_of, latest_approved
 from src.hazard_library.schemas import (
     CapProfileDefinition,
     CapProfileSubtype,
@@ -29,17 +24,7 @@ from src.hazard_library.schemas import (
 )
 from src.utils import risk_matrix as ibf
 
-# Moved to ``src.hazard_library.matrix`` (#3002); the same objects, re-exported
-# so ``ibf_suggest.<name>`` keeps working.
-__all__ = [
-    "colour_for_kind",
-    "grid_of",
-    "latest_approved",
-    "library_key",
-    "matrix",
-    "require_access",
-    "suggest",
-]
+__all__ = ["matrix", "require_access", "suggest"]
 
 
 async def require_access(session: AsyncSession, user: User, kind: str) -> None:

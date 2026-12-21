@@ -113,7 +113,7 @@ publish an alert for GMS.
 No single system-enforced rule for when a bulletin's IBF assessment escalates
 to a CAP Alert. The WMO matrix in `src/utils/risk_matrix.py` suggests a colour, and a
 hazard may adopt its own grid through an approved `ibf-<kind>` hazard profile
-(`src/cap/ibf_suggest.py`); the suggestion guides but never blocks the
+(`src/hazard_library/ibf_suggest.py`); the suggestion guides but never blocks the
 forecaster, who records a reason when choosing a different colour.
 
 **Dissemination**:

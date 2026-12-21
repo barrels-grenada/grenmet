@@ -5,6 +5,7 @@ The profile definitions and their lifecycle are tested in ``tests/hazard_library
 
 import uuid
 
+import httpx
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -106,3 +107,62 @@ async def test_stored_draft_that_no_longer_fits_the_schema_still_answers_409(
             row.id,
             CapProfileDraftRequest(subtype="Heat", level="Outlook"),
         )
+
+
+async def test_the_mounted_draft_route_starts_a_draft_with_profile_provenance(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    from tests.factories import make_user
+
+    author = await make_user(db_async, superuser=True)
+    reviewer = await make_user(db_async, superuser=True)
+    saved = await profiles.save_version(
+        db_async,
+        author,
+        f"test-{uuid.uuid4().hex}",
+        CapProfileSave(definition=definition(True)),
+    )
+    approved = await profiles.approve(db_async, reviewer, saved.id)
+    response = await async_client.post(
+        f"/api/v1/cap/hazard-profiles/{approved.id}/draft",
+        headers=superuser_token_headers_async,
+        json={"subtype": "Flash Flood", "level": "Warning", "colour": "orange"},
+    )
+    assert response.status_code == 201, response.text
+    alert = response.json()
+    assert alert["lifecycle_state"] == "DRAFT"
+    values = {p["value_name"]: p["value"] for p in alert["info"][0]["parameters"]}
+    assert values["GMS:hazard-profile"] == f"{approved.key}:v{approved.version}"
+    # An unknown profile id answers 404 through the same route.
+    missing = await async_client.post(
+        f"/api/v1/cap/hazard-profiles/{uuid.uuid4()}/draft",
+        headers=superuser_token_headers_async,
+        json={"subtype": "Flash Flood", "level": "Warning", "colour": "orange"},
+    )
+    assert missing.status_code == 404, missing.text
+
+
+async def test_the_mounted_draft_route_refuses_a_user_without_cap_alert_create(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    normal_user_token_headers_async: dict[str, str],
+) -> None:
+    from tests.factories import make_user
+
+    author = await make_user(db_async, superuser=True)
+    reviewer = await make_user(db_async, superuser=True)
+    saved = await profiles.save_version(
+        db_async,
+        author,
+        f"test-{uuid.uuid4().hex}",
+        CapProfileSave(definition=definition(True)),
+    )
+    approved = await profiles.approve(db_async, reviewer, saved.id)
+    response = await async_client.post(
+        f"/api/v1/cap/hazard-profiles/{approved.id}/draft",
+        headers=normal_user_token_headers_async,
+        json={"subtype": "Flash Flood", "level": "Warning", "colour": "orange"},
+    )
+    assert response.status_code == 403, response.text

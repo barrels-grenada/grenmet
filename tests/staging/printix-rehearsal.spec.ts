@@ -4,8 +4,8 @@ import { chromium, devices, webkit } from "@playwright/test";
 import {
   expect,
   host,
+  installStagingAccess,
   isOnApp,
-  seedStagingAccess,
   signInWithPassword,
   test,
 } from "./staging";
@@ -108,11 +108,11 @@ const TRAILING_SLASHES = /\/+$/u;
 async function phoneContext(
   browser: Browser,
   device: (typeof devices)[string],
-  access: Parameters<typeof seedStagingAccess>[1]
+  access: Parameters<typeof installStagingAccess>[1]
 ): Promise<BrowserContext> {
   const { defaultBrowserType: _ignored, ...options } = device;
   const context = await browser.newContext(options);
-  await seedStagingAccess(context, access);
+  await installStagingAccess(context, access);
   await context.addInitScript(FAKE_CAMERA);
   context.setDefaultTimeout(30_000);
   return context;

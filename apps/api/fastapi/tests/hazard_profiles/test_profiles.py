@@ -8,15 +8,18 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import Permission, Role, User
-from src.cap import profiles
-from src.cap.exceptions import CapStateError, CapValidationFailedError
-from src.cap.models import CapHazardProfile
 from src.database import async_engine
 from src.exceptions import AuthorizationError
+from src.hazard_library.models import CapHazardProfile
 from src.hazard_library.schemas import (
     CapProfileDefinition,
     CapProfileDraftRequest,
     CapProfileSave,
+)
+from src.hazard_profiles import profiles
+from src.hazard_profiles.exceptions import (
+    ProfileStateError,
+    ProfileValidationFailedError,
 )
 from src.orm import Base
 
@@ -92,7 +95,7 @@ async def test_versions_survive_reload_and_detect_conflicting_edits(
     )
     assert first.state == "DRAFT"
     assert first.approval_errors
-    with pytest.raises(CapStateError):
+    with pytest.raises(ProfileStateError):
         await profiles.save_version(
             profile_session, author, key, CapProfileSave(definition=definition())
         )
@@ -123,17 +126,8 @@ async def test_approval_requires_complete_profile_and_independent_reviewer(
         f"test-{uuid.uuid4().hex}",
         CapProfileSave(definition=definition()),
     )
-    with pytest.raises(CapValidationFailedError):
+    with pytest.raises(ProfileValidationFailedError):
         await profiles.approve(profile_session, reviewer, first.id)
-    with pytest.raises(CapStateError):
-        await profiles.create_draft(
-            profile_session,
-            author,
-            first.id,
-            CapProfileDraftRequest(
-                subtype="Flash Flood", level="Warning", colour="orange"
-            ),
-        )
     complete = await profiles.save_version(
         profile_session,
         author,
@@ -187,64 +181,15 @@ def test_numeric_and_per_level_rules_require_complete_evidence() -> None:
     )
 
 
-async def test_approved_profile_starts_only_a_draft_with_version_provenance(
-    profile_session: AsyncSession,
-) -> None:
-    from sqlalchemy import select
-
-    from src.cap.models import CapJobEvent, CapLifecycleState, CapSeverity
-    from tests.factories import make_user
-
-    author = await make_user(profile_session, superuser=True)
-    reviewer = await make_user(profile_session, superuser=True)
-    saved = await profiles.save_version(
-        profile_session,
-        author,
-        f"test-{uuid.uuid4().hex}",
-        CapProfileSave(definition=definition(True)),
-    )
-    await profiles.approve(profile_session, reviewer, saved.id)
-    alert = await profiles.create_draft(
-        profile_session,
-        author,
-        saved.id,
-        CapProfileDraftRequest(subtype="Flash Flood", level="Warning", colour="orange"),
-    )
-    assert alert.lifecycle_state == CapLifecycleState.DRAFT
-    assert alert.info[0].event == "Flash Flood Warning"
-    # The chosen colour sets CAP severity and travels as MeteoAlarm-style
-    # parameters beside the profile provenance.
-    assert alert.info[0].severity == CapSeverity.SEVERE
-    assert alert.info[0].sender_name == "Test issuer"
-    assert [(p.value_name, p.value) for p in alert.info[0].parameters] == [
-        ("GMS:hazard-profile", f"{saved.key}:v1"),
-        ("GMS:product", "Warning"),
-        ("awareness_level", "3; orange; Severe"),
-    ]
-    jobs = await profile_session.execute(
-        select(CapJobEvent).where(CapJobEvent.alert_id == alert.id)
-    )
-    assert list(jobs.scalars()) == []
-    with pytest.raises(CapValidationFailedError):
-        await profiles.create_draft(
-            profile_session,
-            author,
-            saved.id,
-            CapProfileDraftRequest(
-                subtype="Earthquake", level="Warning", colour="orange"
-            ),
-        )
-
-
 async def test_profile_http_contract(profile_session: AsyncSession) -> None:
     import httpx
     from fastapi import FastAPI
 
-    from src.cap.profile_router import router
     from src.dependencies import get_current_user, get_db
+    from src.hazard_profiles.router import router
 
     app = FastAPI()
-    app.include_router(router, prefix="/api/v1/cap")
+    app.include_router(router, prefix="/api/v1")
     author = User(id=uuid.uuid4(), is_superuser=True)
     app.dependency_overrides[get_current_user] = lambda: author
     app.dependency_overrides[get_db] = lambda: profile_session

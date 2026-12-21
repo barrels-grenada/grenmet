@@ -58,6 +58,7 @@ from src.feedback.register import DOMAIN as FEEDBACK
 from src.flights.register import DOMAIN as FLIGHTS
 from src.forecast_verification.register import DOMAIN as FORECAST_VERIFICATION
 from src.forecasts.register import DOMAIN as FORECASTS
+from src.hazard_profiles.register import DOMAIN as HAZARD_PROFILES
 from src.hr.register import DOMAIN as HR
 from src.incidents.register import DOMAIN as INCIDENTS
 from src.janitorial.register import DOMAIN as JANITORIAL
@@ -129,6 +130,7 @@ DOMAINS: tuple[Domain, ...] = (
     BILLING,
     BOOKINGS,
     CAP,
+    HAZARD_PROFILES,
     EREGISTER,
     EVENTS,
     FEATURE_FLAGS,
@@ -194,6 +196,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "organisations.push_agents",
     "feature_flags.feature_flags",
     "contacts.contacts",
+    "hazard_profiles.profiles",
     "cap.cap",
     "cap.public",
     "operations.utils",

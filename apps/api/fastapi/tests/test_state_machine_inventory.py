@@ -121,7 +121,7 @@ INVENTORY: dict[str, Decision] = {
     "src/cap/models.py:CapFeedImport.status": _CAP_SWITCH,
     "src/cap/models.py:CapJobEvent.status": _table("src/cap/publish/dispatch.py"),
     "src/hazard_library/models.py:CapHazardProfile.state": _table(
-        "src/cap/transitions.py"
+        "src/hazard_profiles/transitions.py"
     ),
     "src/content_distribution/models.py:ContentDelivery.status": _in_place(
         "pending to scheduled, then posted, skipped, dry-run sent or dead; checked "

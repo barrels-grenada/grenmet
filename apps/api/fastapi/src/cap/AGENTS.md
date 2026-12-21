@@ -2,7 +2,7 @@
 
 **Owner:** GMS operational service (warnings). Barrels maintains the code; GMS owns warning policy and thresholds. Ported from WMO's cap-composer.
 
-Routes: authenticated `/api/v1/cap/*` and `/api/v1/hazard-profiles/*`; **public, unauthenticated** `/api/cap/*` (`public_router`, no `/v1`).
+Routes: authenticated `/api/v1/cap/*` and `/api/v1/hazard-profiles/*` (all but `/draft` are served by `src/hazard_profiles`); **public, unauthenticated** `/api/cap/*` (`public_router`, no `/v1`).
 
 This file holds the rules in short form. How each part works (layout, mechanics, keys, tests) is in
 [`docs/api/cap-reference.md`](../../../../../docs/api/cap-reference.md): read the section for the
@@ -36,7 +36,7 @@ Imports point one way: `common` and `mapping` ← `public_queries` and `admin_li
 | `xml.py`, `xsd.py`, `validation.py`, `sign.py` | Schema check; XML signing; Pre-publish rules |
 | Imports, feeds, `safe_fetch.py`, settings | Imports; Public views, fetches and feed URLs |
 | Webhooks, `src/cap/publish/`, email and push channels | Webhooks; Publish pipeline and webhook wire format; Delivery view and retry |
-| `escalation.py`, `ibf_suggest.py`, hazard profiles, `risk_matrix.py` | Raise to warning (escalation); Impact-based matrix and hazard profiles |
+| `escalation.py`, `ibf_suggest.py`, `profile_draft.py`, `risk_matrix.py`; profile definitions are in `src/hazard_profiles` | Raise to warning (escalation); Impact-based matrix and hazard profiles |
 | `event_terms.py`, `event_icons.py` | OASIS event terms and icons |
 | `dissemination.py`, `delivery.py`, `events.py` | Dissemination log and post-event review; Delivery view and retry; Integration events |
 | `catalogue.py` | GMS policy |

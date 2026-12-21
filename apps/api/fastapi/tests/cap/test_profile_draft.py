@@ -1,0 +1,86 @@
+"""Starting a CAP alert draft from a hazard profile version (``cap/profile_draft.py``).
+
+The profile definitions and their lifecycle are tested in ``tests/hazard_profiles``.
+"""
+
+import uuid
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.models import User
+from src.cap import profile_draft
+from src.cap.exceptions import CapStateError, CapValidationFailedError
+from src.hazard_library.schemas import CapProfileDraftRequest, CapProfileSave
+from src.hazard_profiles import profiles
+from tests.hazard_profiles.test_profiles import definition
+from tests.hazard_profiles.test_profiles import profile_session as profile_session
+
+
+async def test_unapproved_profile_cannot_start_an_alert(
+    profile_session: AsyncSession,
+) -> None:
+    author = User(id=uuid.uuid4(), is_superuser=True)
+    first = await profiles.save_version(
+        profile_session,
+        author,
+        f"test-{uuid.uuid4().hex}",
+        CapProfileSave(definition=definition()),
+    )
+    with pytest.raises(CapStateError):
+        await profile_draft.create_draft(
+            profile_session,
+            author,
+            first.id,
+            CapProfileDraftRequest(
+                subtype="Flash Flood", level="Warning", colour="orange"
+            ),
+        )
+
+
+async def test_approved_profile_starts_only_a_draft_with_version_provenance(
+    profile_session: AsyncSession,
+) -> None:
+    from src.cap.models import CapJobEvent, CapLifecycleState, CapSeverity
+    from tests.factories import make_user
+
+    author = await make_user(profile_session, superuser=True)
+    reviewer = await make_user(profile_session, superuser=True)
+    saved = await profiles.save_version(
+        profile_session,
+        author,
+        f"test-{uuid.uuid4().hex}",
+        CapProfileSave(definition=definition(True)),
+    )
+    await profiles.approve(profile_session, reviewer, saved.id)
+    alert = await profile_draft.create_draft(
+        profile_session,
+        author,
+        saved.id,
+        CapProfileDraftRequest(subtype="Flash Flood", level="Warning", colour="orange"),
+    )
+    assert alert.lifecycle_state == CapLifecycleState.DRAFT
+    assert alert.info[0].event == "Flash Flood Warning"
+    # The chosen colour sets CAP severity and travels as MeteoAlarm-style
+    # parameters beside the profile provenance.
+    assert alert.info[0].severity == CapSeverity.SEVERE
+    assert alert.info[0].sender_name == "Test issuer"
+    assert [(p.value_name, p.value) for p in alert.info[0].parameters] == [
+        ("GMS:hazard-profile", f"{saved.key}:v1"),
+        ("GMS:product", "Warning"),
+        ("awareness_level", "3; orange; Severe"),
+    ]
+    jobs = await profile_session.execute(
+        select(CapJobEvent).where(CapJobEvent.alert_id == alert.id)
+    )
+    assert list(jobs.scalars()) == []
+    with pytest.raises(CapValidationFailedError):
+        await profile_draft.create_draft(
+            profile_session,
+            author,
+            saved.id,
+            CapProfileDraftRequest(
+                subtype="Earthquake", level="Warning", colour="orange"
+            ),
+        )

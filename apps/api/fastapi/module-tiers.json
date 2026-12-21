@@ -26,6 +26,7 @@
   "forecasts": "high",
   "gmspro": "high",
   "hazard_library": "high",
+  "hazard_profiles": "high",
   "hr": "high",
   "incidents": "high",
   "iwxxm": "high",

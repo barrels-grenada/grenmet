@@ -23,7 +23,7 @@ from src.cap.geo import alerts_to_feature_collection
 from src.cap.gmspro_router import router as gmspro_router
 from src.cap.ibf_router import router as ibf_router
 from src.cap.models import CapLifecycleState, CapMessageType, CapStatus
-from src.cap.profile_router import router as profile_router
+from src.cap.profile_draft_router import router as profile_draft_router
 from src.cap.schemas import (
     CapAlertAction,
     CapAlertCreate,
@@ -78,7 +78,7 @@ from src.pagination import PaginationDep
 from src.rate_limit import limiter
 
 router = APIRouter(prefix="/cap", tags=["cap"])
-router.include_router(profile_router)
+router.include_router(profile_draft_router)
 router.include_router(gmspro_router)
 router.include_router(ibf_router)
 public_router = APIRouter(prefix="/api/cap", tags=["cap-public"])

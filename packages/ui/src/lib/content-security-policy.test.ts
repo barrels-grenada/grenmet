@@ -361,7 +361,7 @@ const NEW_APP_EXTRAS: Record<
   gms: {
     script: `${GA_SCRIPT} ${TURNSTILE}`,
     connect: `${GA_CONNECT} ${TURNSTILE}`,
-    img: `${GA_IMG} https://cms.staging.barrels.gd`,
+    img: `${GA_IMG} https://cms.staging.barrels.gd https://cms.barrels.gd`,
     frame: `https://www.youtube-nocookie.com https://www.facebook.com https://w.soundcloud.com ${TURNSTILE}`,
   },
   gmsdash: NO_EXTRAS,
@@ -468,7 +468,7 @@ describe("Report-Only policies for auth, cap, cms, events, gaa-admin, gms and gm
       "frame-src https://www.youtube-nocookie.com https://www.facebook.com https://w.soundcloud.com https://challenges.cloudflare.com;"
     );
     expect(policy).toContain(
-      "img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com https://cms.staging.barrels.gd;"
+      "img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com https://cms.staging.barrels.gd https://cms.barrels.gd;"
     );
   });
 
@@ -1299,7 +1299,11 @@ const HOSTS_BY_APP: Record<CspApp, AppHosts> = {
   gms: {
     script: [GA_SCRIPT, TURNSTILE],
     connect: [...GA_CONNECT_HOSTS, TURNSTILE],
-    img: [...GA_IMG_HOSTS, "https://cms.staging.barrels.gd"],
+    img: [
+      ...GA_IMG_HOSTS,
+      "https://cms.staging.barrels.gd",
+      "https://cms.barrels.gd",
+    ],
     frame: [
       "https://www.youtube-nocookie.com",
       "https://www.facebook.com",
@@ -1474,4 +1478,17 @@ describe("same-origin report apps (ADR-0037)", () => {
       'csp-endpoint="/csp-report"'
     );
   });
+});
+
+describe("gms CMS images", () => {
+  it.each(["https://cms.staging.barrels.gd", "https://cms.barrels.gd"])(
+    "allows %s in img-src (unoptimised images load straight from it)",
+    (host) => {
+      const policy = buildContentSecurityPolicy({ app: "gms" });
+      const img = policy
+        .split("; ")
+        .find((directive) => directive.startsWith("img-src "));
+      expect(img?.split(" ")).toContain(host);
+    }
+  );
 });

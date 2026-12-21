@@ -27,7 +27,9 @@ const DUMMY_INGEST_HOST =
   /connect-src[^;]*https:\/\/[^\s;/]*(?:\.invalid|example)/u;
 const CSP_REFUSAL = /content security policy|violates the following/iu;
 
-test.describe("enforced content security policy", () => {
+test.describe("enforced content security policy", {
+  tag: "@journey-gms-csp-enforced",
+}, () => {
   // A development server sends no policy: only a production build is checked.
   test.beforeEach(async ({ request }) => {
     const response = await request.get("/");
@@ -90,9 +92,12 @@ test.describe("enforced content security policy", () => {
 
       const response = await page.goto(path, { waitUntil: "domcontentloaded" });
       expect(response?.status()).toBe(200);
-      // The bot-check widget keeps polling, so the network never goes idle.
+      // Give late loads the chance to fire. The bot-check widget may keep
+      // polling, so the network need not go idle: stop waiting after 10 s.
       await page.waitForLoadState("load");
-      await page.waitForTimeout(2000);
+      await page
+        .waitForLoadState("networkidle", { timeout: 10_000 })
+        .catch(() => undefined);
 
       const violations = await page.evaluate(
         () =>
@@ -233,7 +238,9 @@ const violationsOf = (page: Page) =>
     () => (window as unknown as { __cspViolations: string[] }).__cspViolations
   );
 
-test.describe("enforced content security policy with analytics accepted", () => {
+test.describe("enforced content security policy with analytics accepted", {
+  tag: "@journey-gms-csp-enforced",
+}, () => {
   test.beforeEach(async ({ request }) => {
     const response = await request.get("/");
     test.skip(
@@ -256,15 +263,19 @@ test.describe("enforced content security policy with analytics accepted", () => 
           timeout: 20_000,
         })
         .toBe(true);
-      await page.waitForTimeout(2000);
-      expect(await violationsOf(page)).toEqual([]);
+      // The stand-in loader's collect calls are the late loads: wait for each.
       for (const host of [
         "region1.google-analytics.com",
         "www.google.com",
         "www.google-analytics.com",
       ]) {
-        expect(seen.some((entry) => entry.startsWith(host))).toBe(true);
+        await expect
+          .poll(() => seen.some((entry) => entry.startsWith(host)), {
+            timeout: 20_000,
+          })
+          .toBe(true);
       }
+      expect(await violationsOf(page)).toEqual([]);
     });
   }
 

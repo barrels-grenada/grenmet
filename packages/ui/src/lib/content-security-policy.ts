@@ -228,12 +228,18 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
   // newsletter and data-request forms: the widget is a frame, so the host is in
   // frame-src as well as script-src and connect-src (#2726). The other iframes
   // are the click-to-load media embeds (YouTube no-cookie, Facebook video,
-  // SoundCloud). Unoptimised images load straight from the CMS on staging
-  // (cms-images.ts), so the staging CMS media host is listed.
+  // SoundCloud). Unoptimised images load straight from the CMS host: on
+  // staging today, and in production once the site runs on Workers (its build
+  // sets `images.unoptimized`, next.config.ts), so both CMS media hosts are
+  // listed (cms-images.ts).
   gms: {
     script: [...GA_SCRIPT, TURNSTILE],
     connect: [...GA_CONNECT, TURNSTILE],
-    img: [...GA_IMG, "https://cms.staging.barrels.gd"],
+    img: [
+      ...GA_IMG,
+      "https://cms.staging.barrels.gd",
+      "https://cms.barrels.gd",
+    ],
     frame: [
       "https://www.youtube-nocookie.com",
       "https://www.facebook.com",

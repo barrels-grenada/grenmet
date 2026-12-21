@@ -6,7 +6,7 @@ This file holds the rules in short form. The route-by-route map (every page, its
 
 ## Invariants
 
-- Single sign-on (ADR-0017): `/auth/start` hands off to auth.barrels.gd, `/auth/callback` redeems the one-use code with `HR_SSO_CLIENT_SECRET`, `/auth/logout` ends this app's session only. Registry key `hr`, staff scope (`apps/api/fastapi/src/auth/apps.py`). The callback answers 503 while the secret is empty, so sign-in is off.
+- Single sign-on (ADR-0017): `/auth/start` hands off to auth.barrels.gd, `/auth/callback` redeems the one-use code with `HR_SSO_CLIENT_SECRET`, `/auth/logout` ends this app's session only. Registry key `hr`, staff scope (`apps/api/fastapi/src/auth/apps.py`). The callback answers 503 while the secret is empty, so sign-in is off. On the Worker, `TRUSTED_WEB_SECRET` (secret, same value as the API) and `VISITOR_IP_PROXY_HOPS` (`wrangler.jsonc`, 1) forward the visitor address so the API keys the redeem rate limit per visitor, not on one shared Cloudflare bucket (as ops).
 - The session is a host-only `HR_SESSION_COOKIE_NAME` cookie (default `hr_session`). `src/lib/session.ts` exchanges it for an app-scoped access token on the server. FastAPI checks that token on every call.
 - `src/proxy.ts` is closed by default. Only `/signin`, `/auth/*` and `/api/health` pass without a cookie. Every other page needs a session.
 - `src/lib/hr-organisations.ts` (server-only) reads `GET /api/v1/hr/me/organisations`. The list is decided by FastAPI from live employment and role assignments; the app never builds it.

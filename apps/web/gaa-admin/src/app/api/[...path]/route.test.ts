@@ -167,6 +167,9 @@ describe("API proxy route: forwarded request headers", () => {
     "/api/v1/aviationmet/%2e%2e/hr/roster",
     "/api/v1/aviationmetx/org/warnings",
     "/api/v1/aviationmet%2Forg/warnings",
+    "/api/v1/forecast-verification/../hr/roster",
+    "/api/v1/forecast-verification/%2e%2e/hr/roster",
+    "/api/v1/forecast-verificationx/org/mbia",
   ])("never sends the organisation header on %s", async (path) => {
     const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
     signedIn(fetcher);

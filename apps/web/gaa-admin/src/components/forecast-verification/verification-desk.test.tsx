@@ -14,8 +14,8 @@ const ORG = {
   organisation: {
     id: "org1",
     kind: "client",
-    name: "GMS",
-    slug: "gms",
+    name: "GAA",
+    slug: "gaa",
     status: "active",
   },
   role: "member",

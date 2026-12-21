@@ -195,9 +195,9 @@ export function VerificationDesk() {
   const mine = useOrganisationsListMine({ query: { retry: false } });
   if (mine.isPending) return <p role="status">Loading…</p>;
   const memberships = (mine.data ?? []).filter((m) => m.status === "active");
-  // Prefer the GMS organisation; otherwise the first active one.
+  // Prefer the GAA platform organisation; otherwise the first active one.
   const organisationId =
-    (memberships.find((m) => m.organisation.slug === "gms") ?? memberships[0])
+    (memberships.find((m) => m.organisation.slug === "gaa") ?? memberships[0])
       ?.organisation.id ?? null;
   if (mine.isError || organisationId === null) {
     return (

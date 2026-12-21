@@ -2,8 +2,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from src.cap import ibf_suggest
 from src.dependencies import CurrentUser, SessionDep
+from src.hazard_library import ibf_suggest
 from src.hazard_library.schemas import (
     IbfImpact,
     IbfLikelihood,
@@ -12,6 +12,9 @@ from src.hazard_library.schemas import (
 )
 from src.openapi_responses import AUTHENTICATED
 
+# Included by ``cap/router.py`` (so the path is ``/cap`` + ``/ibf``), not mounted
+# from ``register.py``: ``openapi.json`` lists these two paths between the CAP
+# GMS Pro routes and the CAP alert routes, and a manifest slot cannot sit there.
 router = APIRouter(prefix="/ibf", tags=["cap"])
 
 Kind = Annotated[str, Query(pattern=r"^[a-z][a-z0-9-]{1,39}$")]

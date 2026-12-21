@@ -116,13 +116,19 @@ because the daily run uses the collector on `main`:
    ```
 
    Open the new run under [Monitoring daily receipts](https://github.com/barrels-grenada/grenmet/actions/workflows/monitoring-daily.yml)
-   and look only at the production `backups` row; other sources may still show their own gaps.
+   and look only at the `backups` row of the table "Daily monitoring receipt: production".
+   Other sources, and staging in the publish table, may still show their own gaps.
 
    | `backups` row | Meaning |
    | --- | --- |
-   | Complete, 0 failures | Fixed. The next scheduled run closes the issue by itself |
+   | Complete, 0 failures | The alert is fixed. The next scheduled run closes the issue by itself |
    | Complete, 1 failure | A database has no dump from the last 24 hours: open the latest [Database Backup run](https://github.com/barrels-grenada/grenmet/actions/workflows/backup-database.yml) |
-   | `backup marker unavailable` | The bucket listing failed. The likely reason is that the read-only Spaces key cannot list: `core` only fetched one object, `dumps` lists three day folders |
+   | `backup marker unavailable` | The bucket listing failed. The likely reason is that the read-only Spaces key cannot list: `core` only fetched one object, `dumps` lists three day folders. Replace it as in step 3 (Limited Access, Read, the backup bucket only); never use the backup job's own key |
+   | Any other reason | Stop and fix that input; nothing else changes until you do |
+
+   `dumps` reads file names only. It proves that all seven databases have a recent dump,
+   not that a dump is encrypted, complete or restorable: the Database Backup run and the
+   [restore drill](restore-drill.md) check those.
 
 ## How an alert reaches the owner
 

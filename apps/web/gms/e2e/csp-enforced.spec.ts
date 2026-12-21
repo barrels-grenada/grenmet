@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 // The weather site enforces its Content-Security-Policy in production
@@ -124,5 +125,139 @@ test.describe("enforced content security policy", () => {
       .toBeGreaterThan(0);
     expect(reports.map((report) => report.url)).toContain("csp-endpoint");
     expect(JSON.stringify(reports)).toContain("csp-e2e-blocked.example.test");
+  });
+});
+
+// The weather site's analytics run only on its production address and only
+// after the visitor accepts (packages/ui consent and analytics-policy). The
+// page is therefore served at https://weather.barrels.gd by forwarding each
+// request to the local production build, with its real response headers. The
+// Google hosts are answered by stand-ins here, so no real visit is counted: a
+// request that reaches a stand-in has already passed the browser's policy
+// check, and a refusal raises a violation event instead.
+const PRODUCTION_ORIGIN = "https://weather.barrels.gd";
+const CONSENT_LOCAL_KEY = "barrels-analytics-consent-v1";
+const GOOGLE_HOSTS = [
+  "www.googletagmanager.com",
+  "www.google-analytics.com",
+  "region1.google-analytics.com",
+  "www.google.com",
+];
+const EMBED_HOSTS = [
+  "www.youtube-nocookie.com",
+  "www.facebook.com",
+  "w.soundcloud.com",
+];
+
+async function serveAsProduction(page: Page, seen: string[]) {
+  await page.addInitScript((key) => {
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        value: "accepted",
+        expires: Date.now() + 24 * 60 * 60 * 1000,
+      })
+    );
+    const win = window as unknown as { __cspViolations: string[] };
+    win.__cspViolations = [];
+    document.addEventListener("securitypolicyviolation", (event) => {
+      win.__cspViolations.push(
+        `${event.violatedDirective} ${event.blockedURI}`
+      );
+    });
+  }, CONSENT_LOCAL_KEY);
+  await page.route(`${PRODUCTION_ORIGIN}/**`, async (route) => {
+    const { pathname, search } = new URL(route.request().url());
+    const response = await route.fetch({
+      url: `http://localhost:3003${pathname}${search}`,
+    });
+    await route.fulfill({ response });
+  });
+  await page.route(
+    (url) => [...GOOGLE_HOSTS, ...EMBED_HOSTS].includes(url.hostname),
+    async (route) => {
+      const url = new URL(route.request().url());
+      seen.push(`${url.hostname}${url.pathname}`);
+      if (url.pathname.endsWith("/gtag/js")) {
+        // Stand-in for Google's loader: the calls GA4 makes once it runs.
+        await route.fulfill({
+          contentType: "text/javascript",
+          body: `fetch("https://region1.google-analytics.com/g/collect?v=2", {method: "POST", mode: "no-cors"});
+fetch("https://www.google.com/g/collect?v=2", {method: "POST", mode: "no-cors"});
+new Image().src = "https://www.google-analytics.com/collect?v=1";`,
+        });
+        return;
+      }
+      await route.fulfill({
+        contentType: "text/html",
+        body: "<!doctype html><title>stand-in</title>",
+      });
+    }
+  );
+}
+
+const violationsOf = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { __cspViolations: string[] }).__cspViolations
+  );
+
+test.describe("enforced content security policy with analytics accepted", () => {
+  test.beforeEach(async ({ request }) => {
+    const response = await request.get("/");
+    test.skip(
+      !response.headers()["content-security-policy-report-only"],
+      "the CSP header is only sent by a production build"
+    );
+  });
+
+  for (const path of ["/", "/about"]) {
+    test(`${path} loads the Google tag and its collect calls without a violation`, async ({
+      page,
+    }) => {
+      const seen: string[] = [];
+      await serveAsProduction(page, seen);
+      await page.goto(`${PRODUCTION_ORIGIN}${path}`, {
+        waitUntil: "domcontentloaded",
+      });
+      await expect
+        .poll(() => seen.some((entry) => entry.endsWith("/gtag/js")), {
+          timeout: 20_000,
+        })
+        .toBe(true);
+      await page.waitForTimeout(2000);
+      expect(await violationsOf(page)).toEqual([]);
+      for (const host of [
+        "region1.google-analytics.com",
+        "www.google.com",
+        "www.google-analytics.com",
+      ]) {
+        expect(seen.some((entry) => entry.startsWith(host))).toBe(true);
+      }
+    });
+  }
+
+  test("the three click-to-load embed hosts pass frame-src", async ({
+    page,
+  }) => {
+    // No CMS post with media exists in a local build, so the frames the
+    // component builds (click-to-load-media.tsx) are added directly.
+    const seen: string[] = [];
+    await serveAsProduction(page, seen);
+    await page.goto(`${PRODUCTION_ORIGIN}/about`, {
+      waitUntil: "domcontentloaded",
+    });
+    await page.evaluate((hosts) => {
+      for (const host of hosts) {
+        const frame = document.createElement("iframe");
+        frame.src = `https://${host}/embed/probe`;
+        document.body.append(frame);
+      }
+    }, EMBED_HOSTS);
+    await expect
+      .poll(() =>
+        EMBED_HOSTS.every((host) => seen.some((e) => e.startsWith(host)))
+      )
+      .toBe(true);
+    expect(await violationsOf(page)).toEqual([]);
   });
 });

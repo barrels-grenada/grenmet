@@ -79,6 +79,7 @@ async def test_issued_route_shape_limit_and_privacy(
         app.dependency_overrides.pop(get_session, None)
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_issued_route_unconfigured_is_unavailable(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -165,6 +166,7 @@ async def test_pdf_of_a_draft_withdrawn_or_unknown_product_is_404(
         app.dependency_overrides.pop(get_session, None)
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_pdf_unconfigured_is_unavailable(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -183,6 +185,7 @@ def empty_pdf_cache() -> None:
     router._public_pdfs.clear()
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_public_pdf_renders_the_published_revision_not_a_newer_draft(
     async_client: httpx.AsyncClient,
     weather_sessions,

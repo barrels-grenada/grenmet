@@ -49,6 +49,7 @@ def test_unicode_long_text_and_legacy_fields():
     assert pdf.publication_label(source) == "DRAFT — NOT FOR ISSUE"
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_exact_revision_and_access(async_client, weather_sessions, actor):
     payload = current_input(action="publish")
     async with weather_sessions() as session:

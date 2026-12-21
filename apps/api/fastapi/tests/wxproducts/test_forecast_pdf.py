@@ -244,6 +244,7 @@ def test_all_clear_above_green_stays_an_advisory():
     assert context["all_clear"] == []
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_preview_pdf_endpoint(async_client, actor, monkeypatch):
     async def author():
         return ProductAuthor(actor, ["morning", "marine"])

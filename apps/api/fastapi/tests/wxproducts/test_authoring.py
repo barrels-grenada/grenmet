@@ -293,6 +293,7 @@ async def test_private_routes_check_access_validate_and_preserve_contract(
         app.dependency_overrides.pop(get_browser_or_token_user, None)
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_archive_spans_dates_kinds_and_pages_without_widening_access(
     async_client: httpx.AsyncClient, weather_sessions, actor, monkeypatch
 ):

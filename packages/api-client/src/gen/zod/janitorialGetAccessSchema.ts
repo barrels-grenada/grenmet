@@ -21,6 +21,12 @@ export const janitorialGetAccessStatus200Schema = janitorialAccessSchema;
 export const janitorialGetAccessStatus401Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetAccessStatus403Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -31,5 +37,6 @@ export const janitorialGetAccessResponseSchema =
 
 export const janitorialGetAccessErrorSchema = z.union([
   janitorialGetAccessStatus401Schema,
+  janitorialGetAccessStatus403Schema,
   janitorialGetAccessStatus422Schema,
 ]);

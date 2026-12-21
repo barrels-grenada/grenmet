@@ -369,7 +369,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TICKETING_APP_URL` | api: auth | no | no | `""` |
 | `TRANSPORT_DATABASE_URL` | api: transport | yes | no | hidden (secret) |
 | `TRANSPORT_DB_NAME` | api: transport/migrations/env | no | no | computed |
-| `TRUSTED_WEB_SECRET` | api: settings; web: account, admin, auth, bookings, events, gaa-admin, gms, gmsdash, ops | yes | deploy (render-env.py) | hidden (secret) |
+| `TRUSTED_WEB_SECRET` | api: settings; web: account, admin, auth, bookings, events, gaa-admin, gms, gmsdash, hr, ops | yes | deploy (render-env.py) | hidden (secret) |
 | `TURNSTILE_EMERGENCY_OFF` | api: turnstile | no | no | `false` |
 | `TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |
 | `TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
@@ -381,7 +381,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `USGS_QUAKES_RADIUS_KM` | api: environmental | no | no | `500.0` |
 | `USGS_QUAKES_READ_TIMEOUT_SECONDS` | api: environmental | no | no | `30.0` |
 | `USGS_QUAKES_STALE_AFTER_HOURS` | api: environmental | no | no | `3` |
-| `VISITOR_IP_PROXY_HOPS` | api: settings; web: account, admin, bookings, events, gaa-admin, gms, gmsdash, ops | no | no | `1` |
+| `VISITOR_IP_PROXY_HOPS` | api: settings; web: account, admin, bookings, events, gaa-admin, gms, gmsdash, hr, ops | no | no | `1` |
 | `VITE_API_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
 | `VITE_AUTH_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
 | `WEATHER_APP_URL` | api: auth | no | no | `"http://localhost:3003"` |

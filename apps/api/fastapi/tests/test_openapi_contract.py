@@ -417,6 +417,20 @@ def test_every_bearer_route_declares_401_and_account_routes_403() -> None:
     assert not missing, missing
 
 
+def test_portal_access_reads_declare_the_refused_account_403() -> None:
+    """An unapproved account, or a session without its second step, gets 403 here (#4517)."""
+    paths = app.openapi()["paths"]
+    for path in (
+        "/api/v1/janitorial/access",
+        "/api/v1/transport/access",
+        "/api/v1/transport/timetable/current",
+    ):
+        refused = paths[path]["get"]["responses"]["403"]
+        assert refused["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/ApiError"
+        }, path
+
+
 def test_declared_shared_errors_have_the_error_body() -> None:
     from src.openapi_responses import declare_shared_errors
 

@@ -12,10 +12,10 @@ import os
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,7 +26,7 @@ from src.utils.datetime import utc_now
 from src.utils.retry_state import backoff_seconds, is_exhausted
 
 from . import database as register_database
-from . import sends, stations
+from . import sends, stations, transitions
 from .config import Wis2boxConfig, wis2box_settings
 from .models import (
     STATUS_FAILED,
@@ -40,6 +40,17 @@ logger = logging.getLogger(__name__)
 
 RETRY_BASE_SECONDS = 60
 RETRY_MAX_SECONDS = 3600
+
+# (last_error, log warning) for a deferred row. Whole literals: Sentry Logs
+# redacts text arguments.
+SWITCH_UNREAD = (
+    "Could not read the station sending switch",
+    "eRegister sends deferred: the station sending switch is unreadable",
+)
+STATE_UNREAD = (
+    "Could not read the observation state",
+    "eRegister sends deferred: the observation state is unreadable",
+)
 
 # (object key, CSV text) -> stored
 Sink = Callable[[str, str], None]
@@ -160,10 +171,12 @@ async def run_due_publications(
 
     Each row is checked against the station's sending switch first (#4261), so a
     file queued before the switch went off is retired, never sent. The register
-    session is opened here when the caller gives none. When the switch cannot be
-    read (no register configured, or it errors) the row is deferred a minute and
-    nothing is sent. A switch-off that commits during a transfer already past its
-    check does not stop that one file; the sweep then finds the row sent.
+    session is opened here when the caller gives none. Then the observation's state
+    is read from the register: a superseded one is held (``sends.hold_row``), not
+    sent and not counted as failed. When either cannot be read (no register
+    configured, it errors, or it has no such observation) the row is deferred a
+    minute and nothing is sent. A switch-off or a correction that commits during a
+    transfer already past its check does not stop that one file.
     """
     config = config or wis2box_settings
     sink = sink or default_sink(config)
@@ -197,6 +210,35 @@ async def _switch_is_off(
         await register.rollback()
 
 
+async def _observation_state(
+    register: AsyncSession | None, row: ERegisterSend
+) -> str | None:
+    """The observation's register state; None when that could not be read.
+
+    Fails closed like ``_switch_is_off``, and an unknown observation is "cannot
+    tell" too. The transaction ends here so no lock is held during the transfer.
+    """
+    if register is None:
+        return None
+    try:
+        return (
+            await register.execute(
+                text("SELECT state FROM register_observations WHERE id = :id"),
+                {"id": str(row.observation_id)},
+            )
+        ).scalar_one_or_none()
+    except SQLAlchemyError, OSError:
+        return None
+    finally:
+        await register.rollback()
+
+
+def _defer(row: ERegisterSend, now: datetime, reason: str) -> None:
+    """Cannot tell: do not send; look again in a minute."""
+    row.next_retry_at = now + timedelta(seconds=RETRY_BASE_SECONDS)
+    row.last_error = reason
+
+
 async def _run(
     session: AsyncSession,
     register: AsyncSession | None,
@@ -228,18 +270,22 @@ async def _run(
         if row is None:
             break
         off = await _switch_is_off(register, row)
-        if off is None:
-            # Cannot tell: do not send; look again in a minute.
-            row.next_retry_at = now + timedelta(seconds=RETRY_BASE_SECONDS)
-            row.last_error = "Could not read the station sending switch"
+        state = None
+        if off is False:
+            state = await _observation_state(register, row)
+        if off:
+            sends.retire_row(session, row, None)
+        elif state is None:
+            reason, warning = SWITCH_UNREAD if off is None else STATE_UNREAD
+            _defer(row, now, reason)
             failed += 1
             if not warned:
                 warned = True
-                logger.warning(
-                    "eRegister sends deferred: the station sending switch is unreadable"
-                )
-        elif off:
-            sends.retire_row(session, row, None)
+                logger.warning(warning)
+        elif state == transitions.SUPERSEDED:
+            # No hour lock or hold_after_correction here: they lock the hour before
+            # the row, and this row is already locked, so that could deadlock.
+            sends.hold_row(row)
         elif not await _deliver(row, sink, config.WIS2BOX_MAX_ATTEMPTS):
             failed += 1
         await session.commit()

@@ -24,6 +24,12 @@ export const transportGetCurrentTimetableStatus401Schema = apiErrorSchema;
  * ApiError
  * Stable error envelope for documented API failures.
  */
+export const transportGetCurrentTimetableStatus403Schema = apiErrorSchema;
+
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const transportGetCurrentTimetableStatus404Schema = apiErrorSchema;
 
 /**
@@ -44,6 +50,7 @@ export const transportGetCurrentTimetableResponseSchema =
 
 export const transportGetCurrentTimetableErrorSchema = z.union([
   transportGetCurrentTimetableStatus401Schema,
+  transportGetCurrentTimetableStatus403Schema,
   transportGetCurrentTimetableStatus404Schema,
   transportGetCurrentTimetableStatus422Schema,
   transportGetCurrentTimetableStatus503Schema,

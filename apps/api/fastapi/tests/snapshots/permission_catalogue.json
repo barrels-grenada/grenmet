@@ -192,6 +192,14 @@
       "audit_reads": false,
       "description": "Retain or revoke a staff role assignment in an access review (needs two-step sign-in; revoking also needs a fresh step-up)"
     },
+    "auth.access_reviews.read": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the access review list: every person's roles and permissions in every organisation, the superusers, and past decisions with the reasons reviewers wrote (audited; needs two-step sign-in)"
+    },
     "auth.permissions.create": {
       "binding": "global",
       "entitlement": "auth",
@@ -199,6 +207,38 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Define a new permission key in the admin console (needs two-step sign-in and a fresh step-up)"
+    },
+    "auth.permissions.read": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the catalogue of permission keys (needs two-step sign-in)"
+    },
+    "auth.role_assignments.read": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List one person's role assignments in every organisation (audited; needs two-step sign-in)"
+    },
+    "auth.role_definitions.read": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read every role definition with its permission keys and number of holders (needs two-step sign-in)"
+    },
+    "auth.role_holders.read": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List the people who hold a role, with their email, in every organisation (audited; needs two-step sign-in)"
     },
     "auth.roles.create": {
       "binding": "global",

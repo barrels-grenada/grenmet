@@ -7,6 +7,7 @@ export const ALL_PERMISSIONS: DeskPermissions = {
   cancel: true,
   create: true,
   deliveryRetry: true,
+  disseminationRecord: true,
   edit: true,
   emergencyPublish: true,
   escalate: true,

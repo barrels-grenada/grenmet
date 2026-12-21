@@ -1228,9 +1228,9 @@ UNCLASSIFIED: dict[Call, str] = {
         "cap.alert.escalate",
     ): "escalate an alert: split as cap.alert.escalate (#3424 A3)",
     ("src/cap/escalation.py", "lookup", "cap.alert.read"): READ_ONLY,
-    ("src/cap/ibf_suggest.py", "matrix", "cap.alert.read"): READ_ONLY,
-    ("src/cap/ibf_suggest.py", "require_access", "cap.alert.read"): GUARD,
-    ("src/cap/ibf_suggest.py", "suggest", "cap.alert.read"): READ_ONLY,
+    ("src/hazard_library/ibf_suggest.py", "matrix", "cap.alert.read"): READ_ONLY,
+    ("src/hazard_library/ibf_suggest.py", "require_access", "cap.alert.read"): GUARD,
+    ("src/hazard_library/ibf_suggest.py", "suggest", "cap.alert.read"): READ_ONLY,
     (
         "src/cap/service.py",
         "record_review",
@@ -1261,11 +1261,6 @@ UNCLASSIFIED: dict[Call, str] = {
         "override_register_observation_bufr",
         "eregister.bufr.override",
     ): "eRegister BUFR override (#3424 B3)",
-    (
-        "src/eregister/router.py",
-        "recover_missing_hour",
-        "eregister.missing_hours.recover",
-    ): "eRegister recover a missing hour",
     (
         "src/eregister/router.py",
         "review_register_day",
@@ -1690,8 +1685,10 @@ UNCLASSIFIED: dict[Call, str] = {
 
 #: Function name -> kind, for every ``UNCLASSIFIED`` entry that is a real action. The
 #: kind is reviewed here, not guessed from the name. ``read`` entries add no kind.
-ACTION_KINDS: dict[str, str] = {
-    **dict.fromkeys(
+#: (kind, function names) groups; a name may appear once, in one group.
+_ACTION_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "write",
         (
             "send_app_open",
             "rotate_site",
@@ -1706,7 +1703,6 @@ ACTION_KINDS: dict[str, str] = {
             "record_post_event_review",
             "rotate_webhook_secret",
             "override_register_observation_bufr",
-            "recover_missing_hour",
             "correct_register_observation",
             "email_register_observation",
             "apply",
@@ -1724,9 +1720,9 @@ ACTION_KINDS: dict[str, str] = {
             "admin_change_username",
             "resend_verification",
         ),
-        "write",
     ),
-    **dict.fromkeys(
+    (
+        "approve",
         (
             "review",
             "review_legacy",
@@ -1736,11 +1732,13 @@ ACTION_KINDS: dict[str, str] = {
             "review_register_observation",
             "confirm_my_deduction",
         ),
-        "approve",
     ),
-    "clear_provider_offer": "delete",
-    "offboard": "close",
-    "record_for_organisation": READ,
+    ("delete", ("clear_provider_offer",)),
+    ("close", ("offboard",)),
+    (READ, ("record_for_organisation",)),
+)
+ACTION_KINDS: dict[str, str] = {
+    name: kind for kind, names in _ACTION_GROUPS for name in names
 }
 
 
@@ -1820,8 +1818,19 @@ def test_every_unclassified_action_declares_its_kind() -> None:
     """An unlisted verb must not hide a mixed key: each real action among the
     unclassified checks has a reviewed kind, and no kind is left over."""
     actions = {call[1] for call in UNCLASSIFIED if _is_action_entry(call)}
-    assert sorted(actions - set(ACTION_KINDS)) == [], "declare a kind in ACTION_KINDS"
-    assert sorted(set(ACTION_KINDS) - actions) == [], "stale ACTION_KINDS, delete"
+    missing = sorted(
+        call
+        for call in UNCLASSIFIED
+        if _is_action_entry(call) and call[1] not in ACTION_KINDS
+    )
+    assert missing == [], "declare a kind in ACTION_KINDS for:\n" + "\n".join(
+        map(str, missing)
+    )
+    stale = sorted(set(ACTION_KINDS) - actions)
+    assert stale == [], f"stale ACTION_KINDS names, delete: {stale}"
+    names = [name for _kind, group in _ACTION_GROUPS for name in group]
+    duplicates = sorted({name for name in names if names.count(name) > 1})
+    assert duplicates == [], f"ACTION_KINDS names listed twice: {duplicates}"
 
 
 def test_unknown_segments_are_listed_and_still_exist() -> None:

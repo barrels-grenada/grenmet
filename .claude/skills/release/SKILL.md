@@ -80,8 +80,11 @@ do not claim acceptance from CI alone. Stay quiet while status is unchanged.
 
 **3. staging → main**
 After staging acceptance, create/update a PR with `--base main --head staging`.
-Obtain separate authorization before merging. Remind the user: merging to main
-builds nothing extra and does not deploy prod.
+Put the exact command `gh pr merge <n> --merge --match-head-commit <approved sha>`
+in the PR body and tell the owner to merge with it: the head is the moving
+`staging` branch, and a UI merge skips the guard. Obtain separate authorization
+before merging. Remind the user: merging to main builds nothing extra and does
+not deploy prod.
 
 **4. Release**
 Determine the next `vX.Y.Z` tag from `gh release list --limit 3` (tags are

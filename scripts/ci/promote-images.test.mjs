@@ -51,7 +51,9 @@ const NEWEST_OTHER_RED = /run 2, staging commit 666666666/u;
 const NOT_FINISHED = /not finished/u;
 const ACTIONS_READ = /^ {6}actions: read/mu;
 const RUN_NAME =
-  /^run-name: Staging Smoke \$\{\{ github\.event\.workflow_run\.head_sha \}\}$/mu;
+  /^run-name: .*format\('Staging Smoke \{0\}', github\.event\.workflow_run\.head_sha\) \}\}$/mu;
+const RUN_NAME_MANUAL = /format\('Staging Smoke manual \{0\}', inputs\.sha/u;
+const MANUAL_GROUP = /'staging-smoke-manual'/u;
 const NEWEST_RED_1 = /run 1, staging commit 555555555.*failure/u;
 const EVENT_MAIN = /--event workflow_run --branch main/u;
 const VERIFY_JOB_NAME = /^ {4}name: Record staging-verified images$/mu;
@@ -951,6 +953,8 @@ test("staging-smoke names each run for the staging commit it tested (#3129)", ()
     "utf8"
   );
   assert.match(workflow, RUN_NAME);
+  assert.match(workflow, RUN_NAME_MANUAL);
+  assert.match(workflow, MANUAL_GROUP);
   assert.match(workflow, VERIFY_JOB_NAME);
 });
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Post-deploy smoke test for staging. Plain fetch, no dependencies.
 // The checks live in scripts/ops/staging-smoke.checks.json so agents can add
-// one without touching this file. Nothing here prints a credential: the basic
-// auth value is read from STAGING_BASIC_AUTH ("user:password") and only ever
-// sent as an Authorization header.
+// one without touching this file. Nothing here prints a credential: the
+// Cloudflare Access service token (CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET)
+// is the only staging credential and is only ever sent as request headers.
 //
 // Usage: node scripts/ops/staging-smoke.mjs [--checks file] [--out summary.md]
 //        [--wait-minutes 10]
@@ -15,12 +15,16 @@ import { fileURLToPath } from "node:url";
 const STAGING_HOST = /^https:\/\/[a-z0-9-]+\.staging\.barrels\.gd(\/|$)/u;
 const REQUEST_TIMEOUT_MS = 20_000;
 
-export function authHeaders(basicAuth) {
-  if (!basicAuth) {
+// The Cloudflare Access service token (CF_ACCESS_CLIENT_ID and
+// CF_ACCESS_CLIENT_SECRET), sent only when both are set. Every check URL is a
+// staging host (STAGING_HOST); the caller must not use these for any other URL.
+export function accessHeaders(clientId, clientSecret) {
+  if (!(clientId && clientSecret)) {
     return {};
   }
   return {
-    authorization: `Basic ${Buffer.from(basicAuth).toString("base64")}`,
+    "cf-access-client-id": clientId,
+    "cf-access-client-secret": clientSecret,
   };
 }
 
@@ -170,7 +174,12 @@ async function main() {
     fileURLToPath(new URL("staging-smoke.checks.json", import.meta.url))
   );
   const config = JSON.parse(readFileSync(configPath, "utf8"));
-  const headers = authHeaders(process.env.STAGING_BASIC_AUTH);
+  const headers = {
+    ...accessHeaders(
+      process.env.CF_ACCESS_CLIENT_ID,
+      process.env.CF_ACCESS_CLIENT_SECRET
+    ),
+  };
   const waitCheck = config.checks.find((check) => check.id === config.waitFor);
   if (waitCheck) {
     const health = await waitForHealthy(waitCheck, {

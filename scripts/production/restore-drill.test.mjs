@@ -37,29 +37,55 @@ ${body}
 
 test("manifest accepts a fresh complete marker and rejects unsafe ones", () => {
   python(`
-good = {"environment": "production", "completed_at": now.isoformat(), "databases": [
-    {"database": "app_prod", "key": "production/core/b1/app_prod.dump"},
-    {"database": "wxwatch", "key": "production/core/b1/wxwatch.dump"}]}
+hour = datetime.timedelta(hours=1)
+def batch(t, suffix="aaaaaaaa"): return t.strftime("%Y%m%dT%H%M%SZ") + "-" + suffix
+def rows(t, end=".dump.age", root="production/core/"):
+    return [{"database": d, "key": f"{root}{batch(t)}/{d}{end}"} for d in ("app_prod", "wxwatch")]
+def marker(t, **changes):
+    return {"environment": "production", "completed_at": t.isoformat(), "databases": rows(t)} | changes
+good = marker(now)
 assert drill.read_manifest(good, "production", now) == [
-    ("app_prod", "production/core/b1/app_prod.dump"),
-    ("wxwatch", "production/core/b1/wxwatch.dump")]
-old = (now - datetime.timedelta(hours=25)).isoformat()
-future = (now + datetime.timedelta(hours=1)).isoformat()
-def with_db(rows): return good | {"databases": rows}
-bad = [
-    good | {"environment": "staging"},
-    good | {"completed_at": old},
-    good | {"completed_at": future},
-    good | {"completed_at": now.replace(tzinfo=None).isoformat()},
-    with_db([]),
-    with_db([good["databases"][0]] * 2),
-    with_db([{"database": "app_prod", "key": "production/core/../../etc/passwd"}]),
-    with_db([{"database": "app_prod", "key": "staging/core/b1/app_prod.dump"}]),
-    with_db([{"database": "app_prod", "key": "/production/core/b1/app_prod.dump"}]),
-    with_db([{"database": "app prod; drop", "key": "production/core/b1/x.dump"}]),
-]
-for marker in bad:
-    assert raises(lambda: drill.read_manifest(marker, "production", now)), marker
+    (row["database"], row["key"]) for row in good["databases"]]
+def with_key(key, name="app_prod"): return marker(now, databases=[{"database": name, "key": key}])
+folder = f"production/core/{batch(now)}"
+other = f"production/core/{batch(now, 'bbbbbbbb')}"
+bad = {
+    "another environment": marker(now, environment="staging"),
+    "too old": marker(now - 25 * hour),
+    "in the future": marker(now + hour),
+    "no timezone": marker(now, completed_at=now.replace(tzinfo=None).isoformat()),
+    "no database": marker(now, databases=[]),
+    "twice": marker(now, databases=[good["databases"][0]] * 2),
+    "traversal": with_key("production/core/../../etc/passwd"),
+    "other environment's dump": with_key(f"staging/core/{batch(now)}/app_prod.dump.age"),
+    "leading slash": with_key(f"/{folder}/app_prod.dump.age"),
+    "bad database name": with_key(f"{folder}/x.dump.age", "app prod; drop"),
+    "no batch folder": with_key("production/core/app_prod.dump.age"),
+    "batch in another form": with_key("production/core/b1/app_prod.dump.age"),
+    "batch with another ending": with_key(f"production/core/{batch(now, 'x')}/app_prod.dump.age"),
+    "another database's file": with_key(f"{folder}/wxwatch.dump.age"),
+    "extra folder": with_key(f"{folder}/x/app_prod.dump.age"),
+    "other file type": with_key(f"{folder}/app_prod.sql.age"),
+    "line break": with_key(f"{folder}/app_prod.dump.age\\n"),
+    "two sets": marker(now, databases=[good["databases"][0],
+        {"database": "wxwatch", "key": f"{other}/wxwatch.dump.age"}]),
+    "finished before it started": marker(now, completed_at=(now - hour).isoformat()),
+    "time of another set": marker(now, databases=rows(now - datetime.timedelta(days=19))),
+    "not encrypted": marker(now, databases=rows(now, ".dump")),
+}
+for label, value in bad.items():
+    assert raises(lambda: drill.read_manifest(value, "production", now)), label
+# A set takes minutes to write, so its marker is a little newer than its folder name.
+slow = marker(now - hour, completed_at=now.isoformat())
+assert drill.read_manifest(slow, "production", now)
+# Only age makes a valid marker give way, also one from before encryption.
+for end in (".dump.age", ".dump"):
+    then = now - datetime.timedelta(days=19)
+    try:
+        drill.read_manifest(marker(then, databases=rows(then, end)), "production", now)
+    except drill.NoCompleteSet:
+        continue
+    raise AssertionError(end)
 `);
 });
 
@@ -231,6 +257,8 @@ bad = marker(b1, t1)
 bad["databases"][0]["key"] = f"{P}{b[4]}/app_prod.dump"
 keys, load = bucket((b1, bad, both), (b[4], marker(b[4], t[4]), both))
 assert raises(lambda: drill.select_core_oldest(keys, "staging", load))
+keys, load = bucket((b1, marker(b[4], t[4]), both), (b[4], marker(b[4], t[4]), both))
+assert raises(lambda: drill.select_core_oldest(keys, "staging", load))
 `);
 });
 
@@ -301,6 +329,36 @@ elif head == "exec" and "DRILL_TOKEN" in args:
         print(json.dumps({"path": path, "status": status}))
 `;
 
+// A fake `aws` on PATH serves the same folder as a bucket, so the real command lines
+// run. FAKE_SIZES maps part of a key to the size the bucket reports for it.
+const FAKE_AWS = `#!/usr/bin/env python3
+import json, os, shutil, sys
+from pathlib import Path
+args = sys.argv[1:]
+root = Path(os.environ["FAKE_BUCKET"])
+with open(os.environ["FAKE_AWS_LOG"], "a") as out:
+    out.write(json.dumps(args) + "\\n")
+def option(name):
+    return args[args.index(name) + 1] if name in args else None
+if args[:2] == ["s3api", "list-objects-v2"]:
+    keys = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
+    keys = [k for k in keys if k.startswith(option("--prefix"))]
+    if option("--delimiter"):
+        rest = len(option("--prefix"))
+        keys = sorted({k[:rest] + k[rest:].split("/")[0] + "/" for k in keys if "/" in k[rest:]})
+    print(json.dumps(keys or None))
+elif args[:2] == ["s3api", "head-object"]:
+    path = root / option("--key")
+    if not path.is_file():
+        sys.exit(254)
+    sizes = json.loads(os.environ.get("FAKE_SIZES", "{}"))
+    print(next((v for k, v in sizes.items() if k in option("--key")), path.stat().st_size))
+elif args[:2] == ["s3", "cp"]:
+    shutil.copyfile(root / args[2].removeprefix("s3://drill-bucket/"), args[3])
+else:
+    sys.exit(2)
+`;
+
 const HEADS = {
   alembic_version: "h1",
   eregister_alembic_version: "h1",
@@ -309,12 +367,14 @@ const HEADS = {
 const DATABASES = ["app_prod", "eregister", "wxwatch"];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// What the age stand-in accepts and turns back into "x".
+const SEALED = "age-encryption.org/v1\n-> X25519 stub\nx";
 // One scheduled backup day in the fake bucket, `daysAgo` days back.
 function writeDay(
   root,
   daysAgo,
   databases = DATABASES,
-  { suffix = "", content = "x" } = {}
+  { suffix = ".age", content = SEALED } = {}
 ) {
   const when = new Date(Date.now() - daysAgo * DAY_MS);
   const day = when.toISOString().slice(0, 10).replaceAll("-", "/");
@@ -335,21 +395,25 @@ function writeDay(
 function writeCore(
   root,
   daysAgo,
-  { environment = "production", change = (marker) => marker } = {}
+  {
+    environment = "production",
+    change = (marker) => marker,
+    suffix = ".age",
+  } = {}
 ) {
   const core = join(root, environment, "core");
   const when = new Date(Date.now() - daysAgo * DAY_MS);
   const name = `${when.toISOString().replace(/[-:]/gu, "").slice(0, 15)}Z-aaaaaaaa`;
   mkdirSync(join(core, name), { recursive: true });
   for (const database of DATABASES) {
-    writeFileSync(join(core, name, `${database}.dump`), "x");
+    writeFileSync(join(core, name, `${database}.dump${suffix}`), SEALED);
   }
   const marker = change({
     environment,
     completed_at: when.toISOString(),
     databases: DATABASES.map((database) => ({
       database,
-      key: `${environment}/core/${name}/${database}.dump`,
+      key: `${environment}/core/${name}/${database}.dump${suffix}`,
     })),
     absent_before_provisioning: [],
   });
@@ -359,13 +423,16 @@ function writeCore(
 }
 
 // Runs restore-drill.py against a fake bucket and fake docker; returns what it left.
+// `key: false` runs it as the scheduled job does, without the private key. `aws: true`
+// reads the bucket through the fake `aws` instead of --source-dir.
 function drillRun({
   flags = [],
   env = {},
   heads = HEADS,
   environment = "production",
   populate = (root) => writeDay(root, 0),
-  stubAge = false,
+  key = true,
+  aws = false,
 } = {}) {
   const work = mkdtempSync(join(tmpdir(), "drill-test-"));
   try {
@@ -373,9 +440,12 @@ function drillRun({
     mkdirSync(bin);
     writeFileSync(join(bin, "docker"), FAKE_DOCKER);
     chmodSync(join(bin, "docker"), 0o755);
-    if (stubAge) {
-      writeFileSync(join(bin, "age"), AGE_STUB, { mode: 0o755 });
-    }
+    writeFileSync(join(bin, "age"), AGE_STUB, { mode: 0o755 });
+    writeFileSync(join(bin, "aws"), FAKE_AWS, { mode: 0o755 });
+    const identity = join(work, "identity.txt");
+    writeFileSync(identity, "stub identity\n");
+    const awsLog = join(work, "aws.log");
+    writeFileSync(awsLog, "");
     mkdirSync(join(work, "bucket"));
     populate(join(work, "bucket"));
     writeFileSync(join(work, "heads.json"), JSON.stringify(heads));
@@ -388,8 +458,8 @@ function drillRun({
         environment,
         "--heads",
         join(work, "heads.json"),
-        "--source-dir",
-        join(work, "bucket"),
+        ...(aws ? [] : ["--source-dir", join(work, "bucket")]),
+        ...(key ? ["--age-identity", identity] : []),
         "--required",
         DATABASES.join(","),
         "--result-file",
@@ -402,6 +472,11 @@ function drillRun({
           ...process.env,
           PATH: `${bin}:${process.env.PATH}`,
           FAKE_LOG: log,
+          FAKE_BUCKET: join(work, "bucket"),
+          FAKE_AWS_LOG: awsLog,
+          DO_SPACES_BUCKET: "drill-bucket",
+          DO_SPACES_ENDPOINT: "https://example.invalid",
+          AWS_ACCESS_KEY_ID: "x",
           GITHUB_STEP_SUMMARY: "",
           ...env,
         },
@@ -417,6 +492,10 @@ function drillRun({
       stderr: run.stderr,
       result: JSON.parse(readFileSync(result, "utf8")),
       argv: lines.filter(([kind]) => kind === "argv").map(([, v]) => v),
+      aws: readFileSync(awsLog, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line)),
       passedEnv: Object.assign(
         {},
         ...lines.filter(([kind]) => kind === "env").map(([, v]) => v)
@@ -512,6 +591,15 @@ const NEWEST = {
     hours: 3,
     says: ["from the nightly dumps"],
   },
+  "an old core marker from before encryption gives way": {
+    populate: (root) => {
+      writeCore(root, 19, { suffix: "" });
+      writeDay(root, 3 * HOUR);
+    },
+    source: "daily",
+    hours: 3,
+    says: ["from the nightly dumps", "Not used: core backup older than"],
+  },
   "a fresh core set is used when the nightly dumps are too old": {
     populate: (root) => {
       writeCore(root, 1 * HOUR);
@@ -592,9 +680,12 @@ for (const [label, populate] of Object.entries(NOTHING_FRESH)) {
   });
 }
 
-const withKey = (key) => (marker) => ({
+const withKey = (change) => (marker) => ({
   ...marker,
-  databases: [{ ...marker.databases[0], key }, ...marker.databases.slice(1)],
+  databases: [
+    { ...marker.databases[0], key: change(marker.databases[0].key) },
+    ...marker.databases.slice(1),
+  ],
 });
 const BAD_MARKERS = {
   "names another environment": (marker) => ({
@@ -607,12 +698,25 @@ const BAD_MARKERS = {
     ...marker,
     databases: [...marker.databases, marker.databases[0]],
   }),
-  "points at another environment's dump": withKey(
-    "staging/core/b1/app_prod.dump"
+  "points at another environment's dump": withKey((key) =>
+    key.replace("production/", "staging/")
   ),
   "points outside the core folder": withKey(
-    "production/core/../../etc/app_prod.dump"
+    () => "production/core/../../etc/app_prod.dump.age"
   ),
+  "points at another database's dump": withKey((key) =>
+    key.replace("app_prod", "gms_cms")
+  ),
+  "has a line break in an object name": withKey((key) => `${key}\nx`),
+  "mixes two backup sets": withKey((key) =>
+    key.replace("aaaaaaaa", "bbbbbbbb")
+  ),
+  "finished before its set was started": (marker) => ({
+    ...marker,
+    completed_at: new Date(
+      Date.parse(marker.completed_at) - 60 * 60 * 1000
+    ).toISOString(),
+  }),
   "has no completion time": ({ completed_at: _, ...marker }) => marker,
   "has a completion time that is not text": (marker) => ({
     ...marker,
@@ -664,6 +768,9 @@ const NOT_PUBLISHED = {
     ...marker,
     databases: marker.databases.slice(1),
   }),
+  "lists a dump that is not encrypted": withKey((key) =>
+    key.replace(".age", "")
+  ),
 };
 
 for (const [label, change] of Object.entries(NOT_PUBLISHED)) {
@@ -681,6 +788,210 @@ for (const [label, change] of Object.entries(NOT_PUBLISHED)) {
   });
 }
 
+test("newest on production fails when an old set is given a new completion time", () => {
+  const change = (marker) => ({
+    ...marker,
+    completed_at: new Date().toISOString(),
+  });
+  const run = drillRun({
+    populate: (root) => {
+      writeCore(root, 19, { change });
+      writeDay(root, 2 * HOUR);
+    },
+  });
+  if (run.code === 0 || !run.stdout.includes("does not match its set")) {
+    fail(run.stdout + run.stderr);
+  }
+});
+
+// Both backup jobs have uploaded only encrypted dumps since #2356.
+const PLAIN = { suffix: "", content: "x" };
+const NOT_ENCRYPTED = {
+  "every nightly dump": (root) => writeDay(root, 2 * HOUR, DATABASES, PLAIN),
+  "the newest dump of one database": (root) => {
+    writeDay(root, 3 * HOUR);
+    writeDay(root, 2 * HOUR, ["wxwatch"], PLAIN);
+  },
+  "an earlier dump that would not be picked": (root) => {
+    writeDay(root, 4 * HOUR, ["wxwatch"], PLAIN);
+    writeDay(root, 2 * HOUR);
+  },
+  "a nightly dump while the core set is newer": (root) => {
+    writeCore(root, 1 * HOUR);
+    writeDay(root, 2 * HOUR, DATABASES, PLAIN);
+  },
+  "a nightly dump while another is missing": (root) => {
+    writeCore(root, 1 * HOUR);
+    writeDay(root, 2 * HOUR, ["wxwatch"], PLAIN);
+  },
+};
+
+for (const [label, populate] of Object.entries(NOT_ENCRYPTED)) {
+  test(`newest on production fails when it finds unencrypted: ${label}`, () => {
+    const run = drillRun({ populate });
+    if (run.code === 0 || !run.stdout.includes("not encrypted: ")) {
+      fail(run.stdout + run.stderr);
+    }
+    if (run.result.backup.source || run.argv.some((a) => a[0] === "run")) {
+      fail("nothing may be picked or restored");
+    }
+  });
+}
+
+test("newest on staging refuses an unencrypted core set", () => {
+  const run = drillRun({
+    environment: "staging",
+    populate: (root) =>
+      writeCore(root, 1 * HOUR, { environment: "staging", suffix: "" }),
+  });
+  if (run.code === 0 || !run.stdout.includes("not encrypted: app_prod")) {
+    fail(run.stdout + run.stderr);
+  }
+});
+
+// The last unencrypted nightly dump is from 12 December 2026 and the last hand-run core
+// set that can be is from 13 December; both expire after 30 days.
+const daysSince = (iso) => (Date.now() - Date.parse(iso)) / DAY_MS;
+const OLDEST_PLAINTEXT = {
+  "nightly dumps from before encryption are restored": {
+    populate: (root) =>
+      writeDay(root, daysSince("2026-12-12T16:08:05Z"), DATABASES, PLAIN),
+    source: "daily",
+  },
+  "a core set from before encryption is restored": {
+    populate: (root) =>
+      writeCore(root, daysSince("2026-12-13T23:00:00Z"), { suffix: "" }),
+    source: "core",
+  },
+  "later nightly dumps must be encrypted": {
+    populate: (root) =>
+      writeDay(root, daysSince("2026-12-14T00:00:00Z"), DATABASES, PLAIN),
+  },
+  "a later core set must be encrypted": {
+    populate: (root) =>
+      writeCore(root, daysSince("2026-12-14T00:00:00Z"), { suffix: "" }),
+  },
+  "one later dump in an old folder must be encrypted": {
+    populate: (root) => {
+      writeDay(root, daysSince("2026-12-12T16:08:05Z"), DATABASES.slice(1));
+      writeFileSync(
+        join(root, "production/2026/12/12/app_prod_20261215_020000.dump"),
+        "x"
+      );
+    },
+  },
+};
+
+for (const [label, { populate, source }] of Object.entries(OLDEST_PLAINTEXT)) {
+  test(`--pick oldest: ${label}`, () => {
+    const run = drillRun({ flags: ["--pick", "oldest"], populate });
+    const restored = run.argv.some((a) => a[0] === "run");
+    if (source) {
+      if (run.code !== 0 || run.result.backup.source !== source || !restored) {
+        fail(run.stdout + run.stderr);
+      }
+      return;
+    }
+    if (run.code === 0 || restored || !run.stdout.includes("not encrypted: ")) {
+      fail(run.stdout + run.stderr);
+    }
+  });
+}
+
+const HALF_MIB = SEALED + "x".repeat(512 * 1024);
+const threeHalves = (root) =>
+  writeDay(root, 0, DATABASES, { suffix: ".age", content: HALF_MIB });
+
+test("the size of the whole set is reported and limited", () => {
+  const under = drillRun({
+    populate: threeHalves,
+    flags: ["--max-download-mib", "2"],
+  });
+  if (
+    under.code !== 0 ||
+    under.result.backup.download_bytes !== 3 * HALF_MIB.length ||
+    !under.stdout.includes("Download: 1.5 MiB of the 2 MiB limit")
+  ) {
+    fail(under.stdout + under.stderr);
+  }
+  const over = drillRun({
+    populate: threeHalves,
+    flags: ["--max-download-mib", "1"],
+  });
+  if (
+    over.code === 0 ||
+    !over.stdout.includes("over the 1 MiB download limit") ||
+    !over.stdout.includes("docs/operations/restore-drill.md")
+  ) {
+    fail(over.stdout + over.stderr);
+  }
+});
+
+const copied = (run) => run.aws.filter((a) => a[1] === "cp").map((a) => a[2]);
+
+test("through the bucket commands, every size is read before the first dump is downloaded", () => {
+  const populate = (root) => {
+    writeCore(root, 19);
+    writeDay(root, 2 * HOUR);
+  };
+  const run = drillRun({ aws: true, populate });
+  if (run.code !== 0 || run.result.backup.source !== "daily") {
+    fail(run.stdout + run.stderr);
+  }
+  const steps = run.aws.map((a) => (a[1] === "cp" ? a[2] : a[1]));
+  const firstDump = steps.findIndex((step) => step.endsWith(".dump.age"));
+  if (
+    copied(run).length !== 1 + DATABASES.length ||
+    steps.slice(firstDump).some((step) => step === "head-object")
+  ) {
+    fail(steps.join("\n"));
+  }
+  // The default limit leaves room to grow: about 3 MiB in December 2026.
+  const size = (mib) => ({
+    FAKE_SIZES: JSON.stringify({ app_prod: mib * 1024 * 1024 }),
+  });
+  const large = drillRun({ aws: true, populate, env: size(500) });
+  if (large.code !== 0) {
+    fail(large.stdout + large.stderr);
+  }
+  const tooLarge = drillRun({ aws: true, populate, env: size(513) });
+  if (
+    tooLarge.code === 0 ||
+    !tooLarge.stdout.includes("over the 512 MiB download limit") ||
+    copied(tooLarge).some((key) => key.endsWith(".dump.age"))
+  ) {
+    fail(tooLarge.stdout + copied(tooLarge).join("\n"));
+  }
+});
+
+test("a marker far larger than any real one is refused before it is downloaded", () => {
+  for (const flags of [[], ["--pick", "oldest"]]) {
+    const run = drillRun({
+      aws: true,
+      flags,
+      populate: (root) => {
+        writeCore(root, 1 * HOUR);
+        writeDay(root, 2 * HOUR);
+      },
+      env: { FAKE_SIZES: JSON.stringify({ "success.json": 2 * 1024 * 1024 }) },
+    });
+    if (
+      run.code === 0 ||
+      !run.stdout.includes("marker is larger than") ||
+      copied(run).length
+    ) {
+      fail(run.stdout + run.stderr);
+    }
+  }
+});
+
+test("newest on production says when there is no core marker", () => {
+  const run = drillRun();
+  if (!run.stdout.includes("Not used: core backup, no marker found")) {
+    fail(run.stdout + run.stderr);
+  }
+});
+
 test("newest on production fails on a nightly dump dated in the future", () => {
   const run = drillRun({
     populate: (root) => {
@@ -689,7 +1000,7 @@ test("newest on production fails on a nightly dump dated in the future", () => {
       const day = new Date().toISOString().slice(0, 10).replaceAll("-", "/");
       const folder = join(root, "production", day);
       mkdirSync(folder, { recursive: true });
-      writeFileSync(join(folder, "app_prod_20990101_000000.dump"), "x");
+      writeFileSync(join(folder, "app_prod_20990101_000000.dump.age"), SEALED);
     },
   });
   if (run.code === 0 || !run.stdout.includes("dated in the future")) {
@@ -704,7 +1015,7 @@ test("newest on production fails on a future-dated dump even when another is mis
       const day = new Date().toISOString().slice(0, 10).replaceAll("-", "/");
       const folder = join(root, "production", day);
       mkdirSync(folder, { recursive: true });
-      writeFileSync(join(folder, "app_prod_20990101_000000.dump"), "x");
+      writeFileSync(join(folder, "app_prod_20990101_000000.dump.age"), SEALED);
     },
   });
   if (run.code === 0 || !run.stdout.includes("dated in the future")) {
@@ -817,10 +1128,10 @@ test("--pick oldest reads the backup-core sets of a marker layout", () => {
       mkdirSync(join(core, name), { recursive: true });
       const databases = DATABASES.map((database) => ({
         database,
-        key: `staging/core/${name}/${database}.dump`,
+        key: `staging/core/${name}/${database}.dump.age`,
       }));
       for (const database of DATABASES) {
-        writeFileSync(join(core, name, `${database}.dump`), "x");
+        writeFileSync(join(core, name, `${database}.dump.age`), SEALED);
       }
       const marker = JSON.stringify({
         environment: "staging",
@@ -1253,7 +1564,7 @@ const AGE_HEADER = "age-encryption.org/v1\n-> X25519 ZmFrZS1lcGhlbWVyYWw\nbody";
 test("encrypted backups: the age header is checked and nothing is restored without the key", () => {
   const populate = (root) =>
     writeDay(root, 0, DATABASES, { suffix: ".age", content: AGE_HEADER });
-  const run = drillRun({ populate });
+  const run = drillRun({ populate, key: false });
   if (run.code !== 0) {
     fail(run.stdout + run.stderr);
   }
@@ -1295,30 +1606,14 @@ assert drill.parse_daily_key("production/2026/01/01/app_prod_20260101_000000.dum
 });
 
 test("with the owner's key file the drill decrypts and restores", () => {
-  const keys = mkdtempSync(join(tmpdir(), "drill-age-"));
-  try {
-    const identity = join(keys, "identity.txt");
-    writeFileSync(identity, "stub identity\n");
-    const populate = (root) =>
-      writeDay(root, 0, DATABASES, {
-        suffix: ".age",
-        content: "age-encryption.org/v1\n-> X25519 stub\nx",
-      });
-    const run = drillRun({
-      populate,
-      stubAge: true,
-      flags: ["--age-identity", identity],
-    });
-    if (run.code !== 0 || run.result.backup.encrypted_only) {
-      fail(run.stdout + run.stderr);
-    }
-    if (!run.argv.some((a) => a[0] === "run")) {
-      fail("decrypted dumps must be restored");
-    }
-    if (run.stdout.includes("ENCRYPTED, NOT RESTORED")) {
-      fail("a restored set must not carry the not-restored headline");
-    }
-  } finally {
-    rmSync(keys, { recursive: true, force: true });
+  const run = drillRun();
+  if (run.code !== 0 || run.result.backup.encrypted_only) {
+    fail(run.stdout + run.stderr);
+  }
+  if (!run.argv.some((a) => a[0] === "run")) {
+    fail("decrypted dumps must be restored");
+  }
+  if (run.stdout.includes("ENCRYPTED, NOT RESTORED")) {
+    fail("a restored set must not carry the not-restored headline");
   }
 });

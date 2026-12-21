@@ -37,6 +37,10 @@ DB_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
 VERSION_TABLE = re.compile(r"(?:[a-z0-9_]+_)?alembic_version")
 DEFAULT_MAX_SECONDS = 2 * 60 * 60
 DEFAULT_MAX_AGE_HOURS = 24
+MIB = 1024 * 1024
+# The whole set was 3 MiB on 21 December 2026. To raise it: docs/operations/restore-drill.md.
+DEFAULT_MAX_DOWNLOAD_MIB = 512
+MAX_MARKER_BYTES = MIB  # a real marker is under 2 KB
 # Payload CMS tracks its own migrations; it has no Alembic version table.
 DEFAULT_NON_ALEMBIC = "cms"
 # The scheduled production backup (backup-database.yml) writes one dump per database
@@ -52,6 +56,11 @@ YEAR_FOLDER = re.compile(r"production/\d{4}/")
 # backup-core.py writes <environment>/core/<batch>/<database>.dump, then
 # <batch>/success.json only after every upload is verified.
 CORE_BATCH = re.compile(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}")
+# A core set takes minutes to write; its folder is named when it starts.
+MAX_CORE_BACKUP = datetime.timedelta(hours=6)
+# Every backup taken from this time on is encrypted (#2356). The last plaintext ones
+# expire in mid-January 2027; after that only encrypted dumps need to be accepted.
+ENCRYPTED_SINCE = datetime.datetime(2026, 12, 14, tzinfo=datetime.UTC)
 PICKS = ("newest", "oldest")
 # Optional API check (--api-check, ADR-0021 step 4).
 DEFAULT_API_TIMEOUT = 300
@@ -160,12 +169,24 @@ def read_manifest(marker, environment, now, max_age_hours=DEFAULT_MAX_AGE_HOURS)
     if age.total_seconds() < 0:
         raise ValueError("Backup marker is dated in the future")
     if age > datetime.timedelta(hours=max_age_hours):
+        # Before the encryption check: an old marker may predate encryption.
         raise NoCompleteSet(f"core backup older than {max_age_hours} hours")
+    require_encrypted(entries)
     return entries
 
 
+def require_encrypted(entries):
+    """Raise unless every (database, key) is an encrypted dump."""
+    plain = sorted({name for name, key in entries if not key.endswith(".age")})
+    if plain:
+        raise ValueError(f"Backup is not encrypted: {', '.join(plain)}")
+
+
 def manifest_entries(marker, environment):
-    """[(database, object key)] from a completion marker, refusing unsafe ones."""
+    """[(database, object key)] from a completion marker, refusing unsafe ones.
+
+    Every key must be <environment>/core/<batch>/<database>.dump[.age], as
+    backup-core.py writes it, in one batch that started shortly before the marker."""
     if marker.get("environment") != environment:
         raise ValueError("Backup manifest is for another environment")
     entries = marker.get("databases") or []
@@ -173,14 +194,26 @@ def manifest_entries(marker, environment):
     if not names or len(set(names)) != len(names):
         raise ValueError("Backup manifest must list each database once")
     prefix = f"{environment}/core/"
-    result = []
-    for item in entries:
-        key = item["key"]
-        if not DB_NAME.fullmatch(item["database"]):
+    batches, result = set(), []
+    for name, key in zip(names, [item["key"] for item in entries], strict=True):
+        if not DB_NAME.fullmatch(name):
             raise ValueError("Backup manifest has an invalid database name")
-        if not key.startswith(prefix) or ".." in key.split("/") or key.endswith("/"):
+        batch, _, file = key.removeprefix(prefix).partition("/")
+        if (
+            not key.startswith(prefix)
+            or not CORE_BATCH.fullmatch(batch)
+            or file not in (f"{name}.dump", f"{name}.dump.age")
+        ):
             raise ValueError("Backup manifest has an unexpected object key")
-        result.append((item["database"], key))
+        batches.add(batch)
+        result.append((name, key))
+    if len(batches) > 1:
+        raise ValueError("Backup manifest mixes several backup sets")
+    started = datetime.datetime.strptime(
+        batches.pop().split("-")[0], "%Y%m%dT%H%M%SZ"
+    ).replace(tzinfo=datetime.UTC)
+    if not datetime.timedelta(0) <= completed_at(marker) - started <= MAX_CORE_BACKUP:
+        raise ValueError("Backup manifest's time does not match its set")
     return result
 
 
@@ -245,9 +278,11 @@ def newest_core(marker, now, required, max_age_hours):
 
 def newest_daily(keys, now, required, max_age_hours):
     """(taken, entries) of the newest nightly dumps; taken is the earliest required one."""
-    # Before looking for gaps, so that a gap cannot hide it.
-    if any(parsed[1] > now for parsed in map(parse_daily_key, keys) if parsed):
+    # Every listed dump, before looking for gaps, so that a gap cannot hide a bad one.
+    dumps = [(parsed, key) for key in keys if (parsed := parse_daily_key(key))]
+    if any(taken > now for (_, taken), _ in dumps):
         raise ValueError("A nightly dump is dated in the future")
+    require_encrypted([(name, key) for (name, _), key in dumps])
     entries = discover_daily(keys, now, required, max_age_hours)
     taken = min(parse_daily_key(key)[1] for name, key in entries if name in required)
     return taken, entries
@@ -287,6 +322,13 @@ def earliest_set(*finders):
         raise errors[0]
     taken, entries, _ = min(found, key=lambda item: item[0])
     return taken, entries, sum(item[2] for item in found)
+
+
+def check_oldest_encryption(taken, entries):
+    """Accept a plaintext set only from before backups were encrypted (#2356)."""
+    times = [parsed[1] for _, key in entries if (parsed := parse_daily_key(key))]
+    if max([taken, *times]) >= ENCRYPTED_SINCE:
+        require_encrypted(entries)
 
 
 def discover_daily_oldest(keys, required=DAILY_REQUIRED):
@@ -445,6 +487,11 @@ def describe_backup(backup):
     """One summary line for the backup set that was restored."""
     sealed = backup.get("encrypted_only")
     line = _describe_pick(backup)
+    if "download_bytes" in backup:
+        line += (
+            f"\n- Download: {backup['download_bytes'] / MIB:.1f} MiB of the "
+            f"{backup['download_limit_mib']} MiB limit"
+        )
     if sealed:
         line += (
             f"\n- Encrypted, not restored: {', '.join(sealed)}. Only the age header was "
@@ -561,6 +608,32 @@ class Source:
         # List instead of head-object: an access or network error must stop the drill,
         # not look like a missing marker.
         return key in self.list_keys(key)
+
+    def size(self, key):
+        """An object's size in bytes, read without downloading it."""
+        if self.source_dir:
+            return (self.source_dir / key).stat().st_size
+        return int(
+            run(
+                [
+                    "aws",
+                    "s3api",
+                    "head-object",
+                    "--bucket",
+                    os.environ["DO_SPACES_BUCKET"],
+                    "--key",
+                    key,
+                    "--query",
+                    "ContentLength",
+                    "--output",
+                    "text",
+                    "--endpoint-url",
+                    os.environ["DO_SPACES_ENDPOINT"],
+                ],
+                capture_output=True,
+                text=True,
+            ).stdout
+        )
 
     def list_daily(self, now, days=3):
         """Object keys under production/YYYY/MM/DD/ for today and the days before."""
@@ -1198,6 +1271,8 @@ def drill(args):
         has_marker = source.exists(marker_key)
 
         def load(key):
+            if source.size(key) > MAX_MARKER_BYTES:
+                raise ValueError("Backup marker is larger than any real one")
             path = work / "marker.json"
             source.fetch(key, path)
             return json.loads(path.read_text())
@@ -1222,18 +1297,17 @@ def drill(args):
         elif environment == "production":
             # Only a hand-run core backup writes the marker, so it can be weeks old
             # while the nightly dumps are fine: look at both, take the latest (#3403).
-            finders = [
+            def core_set():
+                if not has_marker:
+                    raise NoCompleteSet("core backup, no marker found")
+                return newest_core(load(marker_key), now, required, args.max_age_hours)
+
+            taken, entries, unused = latest_set(
                 lambda: newest_daily(
                     source.list_daily(now), now, required, args.max_age_hours
-                )
-            ]
-            if has_marker:
-                finders.append(
-                    lambda: newest_core(
-                        load(marker_key), now, required, args.max_age_hours
-                    )
-                )
-            taken, entries, unused = latest_set(*finders)
+                ),
+                core_set,
+            )
             backup["taken_at"] = taken.isoformat()
             if unused:
                 backup["unused"] = unused
@@ -1245,6 +1319,7 @@ def drill(args):
             raise ValueError(f"No backup marker found for {environment}")
         if oldest:
             taken, entries, skipped = oldest
+            check_oldest_encryption(taken, entries)
             backup |= {
                 "taken_at": taken.isoformat(),
                 "age_days": max(0, (now - taken).days),
@@ -1252,10 +1327,20 @@ def drill(args):
             }
         core = any(key.startswith(f"{environment}/core/") for _, key in entries)
         backup["source"] = "core" if core else "daily"
+        # The whole set is measured before the first dump is downloaded.
+        size = sum(source.size(key) for _, key in entries)
+        backup["download_bytes"] = size
+        backup["download_limit_mib"] = args.max_download_mib
+        if size > args.max_download_mib * MIB:
+            raise ValueError(
+                f"The backup set is {size / MIB:.1f} MiB, over the "
+                f"{args.max_download_mib} MiB download limit. If the databases really "
+                "grew this much, raise the limit: docs/operations/restore-drill.md"
+            )
         dumps, sealed = {}, []
         for name, key in entries:
             if not key.endswith(".age"):
-                # Legacy plaintext object from before encryption (#2356).
+                # Only the oldest pick gets here: a set from before encryption (#2356).
                 dumps[name] = work / f"{name}.dump"
                 source.fetch(key, dumps[name])
                 continue
@@ -1390,6 +1475,12 @@ def main(argv=None):
     parser.add_argument("--tmpfs-size", default="4g")
     parser.add_argument("--max-seconds", type=int, default=DEFAULT_MAX_SECONDS)
     parser.add_argument("--max-age-hours", type=int, default=DEFAULT_MAX_AGE_HOURS)
+    parser.add_argument(
+        "--max-download-mib",
+        type=int,
+        default=DEFAULT_MAX_DOWNLOAD_MIB,
+        help="Refuse a backup set larger than this, before downloading it",
+    )
     parser.add_argument("--non-alembic", default=DEFAULT_NON_ALEMBIC)
     parser.add_argument(
         "--required",

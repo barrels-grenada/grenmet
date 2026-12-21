@@ -15,10 +15,11 @@ workflow is `.github/workflows/restore-drill.yml`; the logic is
 1. Downloads one backup set from Spaces with a read-only credential: the newest
    (default) or the oldest still kept (`--pick oldest`, see below). Production has two
    sources and the drill looks at both: the scheduled backup's
-   `production/YYYY/MM/DD/<database>_<timestamp>.dump.age` objects (plain `.dump` ones
-   from before encryption are still read), and the `backup-core.py` sets under
-   `production/core/`, which only a hand-run core backup writes. Staging has core sets
-   only. The newest set must be 24 hours old or newer and hold every required database
+   `production/YYYY/MM/DD/<database>_<timestamp>.dump.age` objects, and the
+   `backup-core.py` sets under `production/core/`, which only a hand-run core backup
+   writes. Staging has core sets only. Dumps must be encrypted, except in an `oldest` set
+   from before encryption (see "Encrypted backups"). The size of the whole set is checked
+   before the first dump is downloaded (see "Download limit"). The newest set must be 24 hours old or newer and hold every required database
    (`app_prod`, `wxwatch`, `wxproducts`, `janitorial`, `transport`, `eregister`); extra
    ones such as the CMS are restored too.
 2. Restores each into a throwaway PostgreSQL container whose data lives in tmpfs, so
@@ -45,6 +46,14 @@ What the scheduled drill now verifies, per database: the newest or oldest object
 is fresh, was downloaded, and begins with the age header addressed to an X25519 key (a
 real age file, not a plaintext dump). It then reports "Encrypted, not restored" and starts
 no database. It does **not** prove the data restores or that the key opens it.
+
+`newest` accepts encrypted dumps only: a plaintext `.dump` in a fresh core set, or in any
+nightly folder it reads, fails the drill with "Backup is not encrypted". `oldest` still
+restores a plaintext set taken before 14 December 2026. The last plaintext nightly dump is
+from 12 December, and the last core set that can be plaintext is from 13 December. Under
+the 30-day rule both are gone by about 14 January 2027, so the 15 January drill should
+find only encrypted sets. After that, `ENCRYPTED_SINCE` and the plaintext branch in
+`restore-drill.py` can be removed.
 
 To restore for real, or to run the full drill (owner, on a machine that holds the key):
 
@@ -149,10 +158,14 @@ How `newest` treats the core marker, `production/core/latest-success.json`
   marker may lack a database that became required after it was written.
 - **Damaged, for another environment, dated in the future, or listing a database as
   absent:** the drill fails, even when the marker is old and the nightly dumps are fine.
-  So does a fresh marker without every required database. `backup-core.py` never publishes
-  such a marker, so it means a bug or tampering. A nightly dump dated in the future fails
-  the drill for the same reason.
-- **No marker:** the nightly dumps are used. On staging, no marker or an old one fails.
+  The same goes for a marker over 1 MiB, one whose object names do not have the exact form
+  `backup-core.py` writes, one that mixes several sets, and one whose completion time is
+  not within 6 hours after its set was started. So does a fresh marker without every
+  required database, or with a plaintext dump. `backup-core.py` never publishes such a
+  marker, so it means a bug or tampering. A nightly dump dated in the future fails the
+  drill for the same reason.
+- **No marker:** the nightly dumps are used and the summary says so. On staging, no marker
+  or an old one fails.
 - **The bucket cannot be read:** the drill fails. An access error never counts as "no
   marker".
 
@@ -175,6 +188,23 @@ skipped. If the age is far below the retention
 in the [retention table](../infrastructure.md#retention-table), the lifecycle rule is
 deleting copies too early. The oldest set is close to its expiry, so if Spaces removes
 it during the download the run fails; dispatch it again.
+
+## Download limit
+
+The drill adds up the sizes of the set it picked and stops before downloading any dump if
+the total is over **512 MiB**. The seven production dumps were 3.0 MiB together on 21
+December 2026 and 2.3 MiB a month earlier, so the limit is about 170 times today's size.
+The summary shows "Download: … MiB of the 512 MiB limit" and the result file has
+`download_bytes`, so growth is visible long before it matters.
+
+If the drill stops with "over the 512 MiB download limit", first check that the databases
+really grew: compare it with the dump sizes in the latest **Database Backup** run. Then:
+
+- **One run with the script:** add `--max-download-mib 1024`.
+- **The scheduled and dispatched drills:** raise `DEFAULT_MAX_DOWNLOAD_MIB` in
+  `scripts/production/restore-drill.py` in a pull request, which the owner merges. It
+  counts once it is on `main`. Check the runner's free disk and `--tmpfs-size` as well,
+  because the restored data is larger than the dumps.
 
 ## How it relates to the manual restore
 

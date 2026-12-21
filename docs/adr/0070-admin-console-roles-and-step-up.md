@@ -100,6 +100,15 @@ Payouts left that list (#3424, #3621): `payments.payouts.create` is a global, el
 that needs a fresh step-up even for a holder who is not a superuser, and the platform
 payment reads need `payments.admin.read`. A superuser still holds both.
 
+Role definitions left it too (#3424): creating, renaming and deleting one takes
+`auth.roles.create`, `auth.roles.update` or `auth.roles.delete` with a fresh step-up, and
+reading them takes `auth.role_definitions.read`. Role holders, role assignments and the
+access review list have read keys of their own (`auth.role_holders.read`,
+`auth.role_assignments.read`, `auth.access_reviews.read`). All are global, elevated keys in
+no seeded role, and a superuser holds every one. Changing a role's permission keys and the
+grant and revoke routes of the admin console (`/auth/admin/role-assignments`,
+`/auth/admin/people/{user_id}/roles/{role_id}`) stay superuser-only.
+
 Notes: `user.support.manage` covers resending invitations and issuing sign-in setup
 links within the existing privilege ceiling. It never covers impersonation. No
 impersonation route exists and none may be added. `billing.invoice.read` is used instead
@@ -182,7 +191,7 @@ Left ungated, with the reason:
 - Webhook endpoint disable (`/webhooks-out/admin/endpoints/{id}/disable`): it only switches delivery off, which is the safe direction.
 - Rewards admin adjustments and flag resolution: stamp ledger entries with their own audit trail. Rewards points are non-monetary stamps: no cash-out, payout, transfer or purchase (ADR-0030, `src/rewards/AGENTS.md`), and a redemption is an organisation-provided reward, so neither route moves funds or grants sign-in (checked in #2449).
 - Widened guard scan (#2448): the guard test also covers hr, `/hr/setup`, payments, feature flags, cms, content distribution and inline `is_superuser` checks, and flags any admin write whose body names an organisation. The routes it found stay ungated, each with its reason in `WIDENED_UNGATED_WRITES` (`tests/auth/test_step_up.py`), except access-review revokes and product-access policy writes, which are gated in the table above. Three are delegated or accepted by decision: `POST /hr/setup/staff/{id}/approve-registration` and `PUT /hr/setup/staff/{id}` (a delegated HR action; the HR app cannot step up, and `StaffInput` sets department and grade but not email or roles) and `POST /auth/users` (superuser only; it accepts a password the superuser chooses, for an account with no roles). `POST /organisations` takes no owner or member field, `POST /organisations/admin/sites` is gated when it sets a secret and only configures a site, and `POST /billing/customers` (`BillingManager`) only makes an organisation billable.
-- Recovery email preview (`POST /auth/password/recovery/preview`): renders a preview, changes nothing.
+- Recovery email preview (`POST /auth/password/recovery/preview`): renders a preview, changes nothing. The link in it is not a working one.
 - Organisation site update (`PATCH /organisations/admin/sites/{id}`): already gated when it sets a Turnstile secret; other fields are plain edits.
 - Organiser rejection (`POST /admin/moderation/organisers/{id}/reject`): it keeps the
   organiser unverified, so it grants nothing.

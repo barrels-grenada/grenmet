@@ -67,7 +67,7 @@ export function authAdminReadRoleQueryOptions(
 
 /**
  * `GET /api/v1/auth/admin/roles/{role_id}`
- * @description One role with its permission keys and holder count. Superusers only.
+ * @description One role with its permission keys and holder count. Needs auth.role_definitions.read (a superuser holds it).
  * @summary Get a role definition
  */
 export function useAuthAdminReadRole<

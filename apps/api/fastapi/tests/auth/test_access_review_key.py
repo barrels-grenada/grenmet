@@ -3,7 +3,7 @@
 ``POST /auth/access-reviews/{assignment_id}`` was superuser-only. It now needs the
 elevated global key ``auth.access_reviews.decide``; a superuser holds every key, so
 nothing changes for them, and nobody else holds it until a superuser grants it.
-Reading the review list stays superuser-only.
+Reading the review list has its own key (``test_access_governance_read_keys.py``).
 """
 
 import httpx

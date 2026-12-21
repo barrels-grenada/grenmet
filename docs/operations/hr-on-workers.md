@@ -35,10 +35,10 @@ Not in this slice: the release-scope entry, a Compose service and a Traefik rout
   Advanced page links there: `https://gms.barrels.gd`, staging
   `https://gms.staging.barrels.gd`, as `docker-compose.deploy.yml` sets them),
   `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `BARRELS_RUNTIME`.
-- One Worker secret: `HR_SSO_CLIENT_SECRET` (the same value as the API's). Unset keeps
-  sign-in off (the callback answers 503). HR sends no mail, so there is no
-  `RESEND_API_KEY`, and `TRUSTED_WEB_SECRET` is not needed: HR does not pass a visitor
-  address to `@barrelsgd/auth`.
+- Two Worker secrets: `HR_SSO_CLIENT_SECRET` (the same value as the API's; unset keeps
+  sign-in off, the callback answers 503) and `TRUSTED_WEB_SECRET` (the same value as the
+  API's; HR forwards the visitor address with it since #4583, see the N1 note under
+  Production go-live). HR sends no mail, so there is no `RESEND_API_KEY`.
 - Build: `pnpm --filter @barrelsgd/web-hr build:cf` needs no placeholder secret, unlike
   gaa-admin (`RESEND_API_KEY`); every server variable in `src/env.ts` has a default.
 - Observability is off in both environments, as in ops (#4272). Workers logs record
@@ -159,6 +159,13 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
    decision); update the stale docs; ADR-0073 progress note (hr and ops are the first
    production Workers, ahead of phases 2 to 4; the dashboard attach is interim until the
    ADR-0083 production tofu root exists).
+9. **HR notification links, once step 7 passes.** HR notifications keep their portal links
+   until the feature flag `hr-app-notification-links` is on for the organisation
+   (`apps/api/fastapi/src/feature_flags/keys.py`, `docs/api/hr-reference.md`). No migration
+   creates it: the owner adds the row on the admin console's Flags page (Enabled on, audience
+   everyone, environments `production`, with a success metric; it is checked per organisation). Then trigger one HR notification and
+   check its link opens the page on `https://hr.barrels.gd`. Rollback: switch the flag off
+   (links go back to the portal).
 
 Rollback, per step: 1 to 2 leave no public effect. 3: `wrangler rollback` (no `--env`).
 4: delete the secret (sign-in goes to 503). 5: remove the custom domain. 6 (edge): roll back
@@ -167,13 +174,14 @@ or remove the two names in the rule; until the rule matches `main` again the dai
 check on `main` stays red); removing only the domain leaves the host reaching
 Traefik with a 403 or 404 instead of the homepage 302.
 
-Go-live blocker (N1): on dev HR sends no `TRUSTED_WEB_SECRET`, so on Workers every HR sign-in
-redeem (`/auth/apps/hr/handoff/redeem`, 60 a minute, keyed by `handoff_redeem_address` in
-`rate_limit.py`, which honours `X-Visitor-IP` only from a secret holder) shares Cloudflare's
-connecting address: anyone spamming the callback could lock every member of staff out of HR
-sign-in. The fix makes HR forward the visitor address as ops does
-(`fix/hr-forward-visitor-address`); it must be in the release, and HR then also needs
-`TRUSTED_WEB_SECRET` as a production Worker secret in step 4.
+Go-live blocker (N1), fixed in code by #4583 (merged into dev; ships with the next tag,
+planned v1.28.1): without `TRUSTED_WEB_SECRET`,
+every HR sign-in redeem on Workers (`/auth/apps/hr/handoff/redeem`, 60 a minute, keyed by
+`handoff_redeem_address` in `rate_limit.py`, which honours `X-Visitor-IP` only from a secret
+holder) shares Cloudflare's connecting address, so anyone spamming the callback could lock
+every member of staff out of HR sign-in. HR now forwards the visitor address as ops does,
+but only when the secret is set: `TRUSTED_WEB_SECRET` must be a production Worker secret on
+`hr-web` in step 4, or the blocker stands.
 
 ## Rollback
 

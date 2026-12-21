@@ -93,7 +93,7 @@ async def _perms(db: AsyncSession, role: Role):
 # Roles ---------------------------------------------------------------------
 
 
-async def test_roles_read_superuser_only(
+async def test_roles_read_refuses_console_staff(
     async_client: httpx.AsyncClient, db_async: AsyncSession, mfa_admin
 ) -> None:
     _, headers = await mfa_admin()
@@ -108,7 +108,7 @@ async def test_roles_read_superuser_only(
     assert (
         await async_client.get(f"{BASE}/roles/{role_id}", headers=headers)
     ).status_code == 200
-    # Not even a flag-on key holder reads role definitions.
+    # Console staff hold no auth.role_definitions.read, even with the flag on.
     await _flag_on(db_async, await make_user(db_async, superuser=True))
     holder = await _console_staff(db_async)
     assert (await async_client.get(f"{BASE}/roles", headers=holder)).status_code == 403
@@ -590,7 +590,7 @@ async def _holder_setup(db: AsyncSession):
     return role_id, ids, org_id
 
 
-async def test_role_holders_superuser_only_even_with_flag_on(
+async def test_role_holders_refuse_console_staff_even_with_flag_on(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     role_id, _, _ = await _holder_setup(db_async)

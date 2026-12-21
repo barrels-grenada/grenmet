@@ -9657,6 +9657,7 @@ export {
   authAdminCreateRoleErrorSchema,
   authAdminCreateRoleResponseSchema,
   authAdminCreateRoleStatus201Schema,
+  authAdminCreateRoleStatus400Schema,
   authAdminCreateRoleStatus401Schema,
   authAdminCreateRoleStatus403Schema,
   authAdminCreateRoleStatus422Schema,
@@ -9844,6 +9845,7 @@ export {
   authAdminUpdateRolePathSchema,
   authAdminUpdateRoleResponseSchema,
   authAdminUpdateRoleStatus200Schema,
+  authAdminUpdateRoleStatus400Schema,
   authAdminUpdateRoleStatus401Schema,
   authAdminUpdateRoleStatus403Schema,
   authAdminUpdateRoleStatus404Schema,
@@ -10094,6 +10096,7 @@ export {
   authCreateRoleErrorSchema,
   authCreateRoleResponseSchema,
   authCreateRoleStatus201Schema,
+  authCreateRoleStatus400Schema,
   authCreateRoleStatus401Schema,
   authCreateRoleStatus403Schema,
   authCreateRoleStatus422Schema,
@@ -11028,6 +11031,7 @@ export {
   authUpdateRolePathSchema,
   authUpdateRoleResponseSchema,
   authUpdateRoleStatus200Schema,
+  authUpdateRoleStatus400Schema,
   authUpdateRoleStatus401Schema,
   authUpdateRoleStatus403Schema,
   authUpdateRoleStatus404Schema,
@@ -19767,6 +19771,7 @@ export {
   janitorialGetAccessResponseSchema,
   janitorialGetAccessStatus200Schema,
   janitorialGetAccessStatus401Schema,
+  janitorialGetAccessStatus403Schema,
   janitorialGetAccessStatus422Schema,
 } from "./zod/janitorialGetAccessSchema.js";
 export {
@@ -24064,6 +24069,7 @@ export {
   transportGetAccessResponseSchema,
   transportGetAccessStatus200Schema,
   transportGetAccessStatus401Schema,
+  transportGetAccessStatus403Schema,
   transportGetAccessStatus422Schema,
 } from "./zod/transportGetAccessSchema.js";
 export {
@@ -24080,6 +24086,7 @@ export {
   transportGetCurrentTimetableResponseSchema,
   transportGetCurrentTimetableStatus200Schema,
   transportGetCurrentTimetableStatus401Schema,
+  transportGetCurrentTimetableStatus403Schema,
   transportGetCurrentTimetableStatus404Schema,
   transportGetCurrentTimetableStatus422Schema,
   transportGetCurrentTimetableStatus503Schema,
@@ -24257,6 +24264,7 @@ export {
   utilsTestEmailStatus401Schema,
   utilsTestEmailStatus403Schema,
   utilsTestEmailStatus422Schema,
+  utilsTestEmailStatus429Schema,
 } from "./zod/utilsTestEmailSchema.js";
 export { validationErrorItemSchema } from "./zod/validationErrorItemSchema.js";
 export { validationErrorResponseSchema } from "./zod/validationErrorResponseSchema.js";

@@ -82,6 +82,39 @@ describe("deskPermissions", () => {
     expect(split.create).toBe(false);
   });
 
+  it("gives the dissemination record its own key; publish alone does not let a forecaster record who was told", () => {
+    const publishOnly = deskPermissions({
+      is_superuser: false,
+      permission_keys: ["cap.alert.publish"],
+    });
+    expect(publishOnly.disseminationRecord).toBe(false);
+    const recorder = deskPermissions({
+      is_superuser: false,
+      permission_keys: ["cap.dissemination.record"],
+    });
+    expect(recorder.disseminationRecord).toBe(true);
+    expect(recorder.publish).toBe(false);
+  });
+
+  it("gives the post-event review its own key; publish or the dissemination record alone do not let a forecaster add a review note", () => {
+    const publishOnly = deskPermissions({
+      is_superuser: false,
+      permission_keys: ["cap.alert.publish"],
+    });
+    expect(publishOnly.postEventRecord).toBe(false);
+    const recordOnly = deskPermissions({
+      is_superuser: false,
+      permission_keys: ["cap.dissemination.record"],
+    });
+    expect(recordOnly.postEventRecord).toBe(false);
+    const reviewer = deskPermissions({
+      is_superuser: false,
+      permission_keys: ["cap.postevent.record"],
+    });
+    expect(reviewer.postEventRecord).toBe(true);
+    expect(reviewer.disseminationRecord).toBe(false);
+  });
+
   it("gives a superuser every permission", () => {
     const perms = deskPermissions({ is_superuser: true, permission_keys: [] });
     expect(perms.integrationsRead).toBe(true);

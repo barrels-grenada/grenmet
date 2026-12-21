@@ -37,7 +37,9 @@ export function authAdminCreateRoleMutationOptions<TContext = unknown>(
   const mutationKey = authAdminCreateRoleMutationKey();
   return mutationOptions<
     AdminRolePublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     AuthAdminCreateRoleOptions,
     TContext
   >({
@@ -54,14 +56,16 @@ export function authAdminCreateRoleMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/auth/admin/roles`
- * @description Needs auth.roles.create and a recent step-up (a superuser holds it). Audited as role_create.
+ * @description Needs auth.roles.create and a recent step-up (a superuser holds it). The names the audit log uses as labels (superuser, none) are refused. Audited as role_create.
  * @summary Create a role definition
  */
 export function useAuthAdminCreateRole<TContext>(
   options: {
     mutation?: UseMutationOptions<
       AdminRolePublic,
-      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+      ResponseErrorConfig<
+        ApiError | ApiError | ApiError | ValidationErrorResponse
+      >,
       AuthAdminCreateRoleOptions,
       TContext
     > & { client?: QueryClient };
@@ -88,14 +92,18 @@ export function useAuthAdminCreateRole<TContext>(
     config
   ) as UseMutationOptions<
     AdminRolePublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     AuthAdminCreateRoleOptions,
     TContext
   >;
 
   return useMutation<
     AdminRolePublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     AuthAdminCreateRoleOptions,
     TContext
   >(
@@ -107,7 +115,9 @@ export function useAuthAdminCreateRole<TContext>(
     queryClient
   ) as UseMutationResult<
     AdminRolePublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     AuthAdminCreateRoleOptions,
     TContext
   >;

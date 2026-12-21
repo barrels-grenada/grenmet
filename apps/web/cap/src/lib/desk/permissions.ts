@@ -12,6 +12,8 @@ export interface DeskPermissions {
   create: boolean;
   /** `cap.delivery.retry`: retry a failed delivery channel of a published alert. */
   deliveryRetry: boolean;
+  /** `cap.dissemination.record`: record a call, radio message or other contact that told someone about a published warning. */
+  disseminationRecord: boolean;
   edit: boolean;
   emergencyPublish: boolean;
   /** `cap.alert.escalate`: raise a saved GMS alert to a warning draft. */
@@ -29,6 +31,8 @@ export interface DeskPermissions {
   /** `cap.library.approve`: approve a hazard profile version. */
   libraryApprove: boolean;
   libraryManage: boolean;
+  /** `cap.postevent.record`: add a review note to a closed warning (expired or cancelled). */
+  postEventRecord: boolean;
   publish: boolean;
   read: boolean;
   /** `cap.alert.review`: record a review of an alert. */
@@ -54,6 +58,7 @@ export function deskPermissions(access: Access): DeskPermissions {
     cancel: has("cap.alert.cancel"),
     create: has("cap.alert.create"),
     deliveryRetry: has("cap.delivery.retry"),
+    disseminationRecord: has("cap.dissemination.record"),
     edit: has("cap.alert.edit"),
     emergencyPublish: has("cap.alert.publish_emergency"),
     escalate: has("cap.alert.escalate"),
@@ -64,6 +69,7 @@ export function deskPermissions(access: Access): DeskPermissions {
     integrationsRead: has("cap.integrations.read"),
     libraryApprove: has("cap.library.approve"),
     libraryManage: has("cap.library.manage"),
+    postEventRecord: has("cap.postevent.record"),
     publish: has("cap.alert.publish"),
     read: has("cap.alert.read"),
     review: has("cap.alert.review"),

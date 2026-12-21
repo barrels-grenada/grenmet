@@ -65,6 +65,13 @@ TWO_STEP_KEYS = {
     "auth.roles.delete",
     "auth.permissions.create",
     "auth.access_reviews.decide",
+    # Access governance reads, were superuser-only (#3424 slice 3).
+    "auth.access_reviews.read",
+    "auth.role_definitions.read",
+    "auth.role_holders.read",
+    "auth.role_assignments.read",
+    "auth.permissions.read",
+    "operations.test_email.send",  # was superuser-only (#3424 slice 4)
     # Account onboarding, were superuser-only (#3424 slice 2).
     "user.onboarding_accounts.create",
     "user.onboarding.read",
@@ -102,6 +109,12 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "auth.roles.delete": "elevated",
         "auth.permissions.create": "elevated",
         "auth.access_reviews.decide": "elevated",
+        "auth.access_reviews.read": "elevated",
+        "auth.role_definitions.read": "elevated",
+        "auth.role_holders.read": "elevated",
+        "auth.role_assignments.read": "elevated",
+        "auth.permissions.read": "elevated",
+        "operations.test_email.send": "elevated",
         "user.onboarding_accounts.create": "elevated",
         "user.onboarding.read": "elevated",
         "user.activation.revoke": "elevated",

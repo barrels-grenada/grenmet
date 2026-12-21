@@ -16,7 +16,8 @@ Differences from the plan below, found while building it:
 
 - The scheduled production backup (`backup-database.yml`) writes
   `production/YYYY/MM/DD/<database>_<timestamp>.dump` and no marker file, so the
-  drill reads that layout and uses the `latest-success.json` marker only if one exists.
+  drill reads that layout as well as the `latest-success.json` marker of a hand-run core
+  backup, and takes the newer set (since #3403; before that the marker always won).
 - Step 4 (start the API against the restored databases and run authenticated
   reads) is **built but opt-in** (`api_check` input, `--api-check` flag, off by
   default) and has **not been run on real data**. The first human-timed run should

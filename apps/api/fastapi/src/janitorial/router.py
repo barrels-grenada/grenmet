@@ -4,7 +4,6 @@ from fastapi import APIRouter
 from sqlalchemy import text
 
 from src.auth.browser import BrowserUser
-from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED
 
 from . import access
@@ -42,7 +41,7 @@ Session = JanitorialSession
     response_model=JanitorialAccess,
     summary="Get my janitorial permissions",
     description="Returns which janitorial portal actions the signed-in user may take and the buildings they may act on, so clients can show or hide controls. The API still enforces every rule.",
-    responses={401: {"model": ApiError}},
+    responses={**AUTHENTICATED},
 )
 async def get_access(*, user: BrowserUser, session: JanitorialSession) -> Any:
     return await access.access(session, user)

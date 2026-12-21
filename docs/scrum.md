@@ -254,20 +254,22 @@ Unchanged by the framework. The owner's approval is needed from production
 onward.
 
 Owner decisions, 15 December 2026 (Ch 18 release planning: the date is fixed,
-the scope flexes; Ch 21 review).
+the scope flexes; Ch 21 review) and 21 December 2026 (a second daily window, so a
+missed or late morning does not cost a whole day).
 
 | Time (Grenada) | Step | Who |
 | --- | --- | --- |
 | Weekdays, hourly at :17 from 08:17 to 17:17 | `dev → staging` cut, automatic; a dropped slot is covered by the next hour. Skipped when `dev` equals `staging` or a staging deploy is running. (This replaces the earlier twice-a-day cuts at 09:00 and 17:00.) | `promote-staging.yml` |
 | After each cut | Staging smoke and journeys on that exact commit | `staging-smoke.yml` |
-| Every morning, about 07:30 | **Release candidate summary** posted on the sprint tracking issue: version, number of changes, staging journeys passed, and whether `release-readiness.mjs` passes | `release-candidate-summary.yml` |
-| After the summary | **The owner's one approval a day:** reply yes or no. Counts only from `Marcus100`, as a reply to the `github-actions[bot]` summary that names its version and staging sha; any other reply is ignored. One yes authorises agents only to open the `staging → main` PR for that exact sha and prepare the draft release and notes for that version; the owner merges the PR, publishes the release and approves the `production` environment. | The owner |
-| Sunday morning, same run | **Review snapshot:** the staging sha is recorded as `review-YYYY-MM-DD`, frozen for the review | `release-candidate-summary.yml` |
+| Every morning, about 07:30, and every afternoon, about 13:30 | **Release candidate summary** (morning and afternoon window, weekdays and weekends alike) posted on the sprint tracking issue: version, number of changes, staging journeys passed, and whether `release-readiness.mjs` passes. The afternoon run is skipped (and says why in its run log) when nothing new reached staging since the morning summary (unless that summary was NOT READY and readiness passes now), or when a release for the current staging sha is done. An open staging → main PR follows `staging`, so the owner merges it with `gh pr merge <n> --merge --match-head-commit <approved sha>`, quoted in the PR body by the agent | `release-candidate-summary.yml` |
+| After a summary | **The owner's one approval per window:** reply yes or no. Counts only from `Marcus100`, as a reply to the `github-actions[bot]` summary that names its version and staging sha, and only for that summary: a morning yes never authorises the afternoon sha, nor the reverse; any other reply is ignored. One yes authorises agents only to open the `staging → main` PR for that exact sha and prepare the draft release and notes for that version; the owner merges the PR, publishes the release and approves the `production` environment. | The owner |
+| Sunday morning, morning run only | **Review snapshot:** the staging sha is recorded as `review-YYYY-MM-DD`, frozen for the review | `release-candidate-summary.yml` |
 
 Rules:
 
-1. **One approval a day, skipped means dropped.** If the owner does not reply, or
-   says no, nothing ships and the next morning's summary replaces it. There is no
+1. **One approval per window, two windows a day (about 07:30 and 13:30 Grenada);
+   skipped means dropped.** If the owner does not reply, or
+   says no, nothing ships from that window and the next summary replaces it. There is no
    queue and no standing approval. The 21:00 nightly go or no-go is retired.
    Production still takes the readiness gate (rule 4) on the exact commit.
 2. While `PROMOTE_STAGING_ENABLED` is `true` (on since 2 December 2026),
@@ -293,7 +295,7 @@ gates (runbook).
 
 ### Sunday review snapshot (Ch 21)
 
-On Sunday morning the Scrum Master (the workflow, in its 07:30 run) records the
+On Sunday morning the Scrum Master (the workflow, in its 07:30 morning run only) records the
 staging commit sha and freezes it as the review tree under the name
 `review-YYYY-MM-DD` (the Sunday's date). It is a **reference recorded in the
 review pack and on the sprint tracking issue, not a pushed git tag** (agents

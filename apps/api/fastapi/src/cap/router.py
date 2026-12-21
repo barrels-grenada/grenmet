@@ -575,11 +575,12 @@ async def record_alert_post_event_review(
         **AUTHENTICATED,
         **NOT_FOUND,
         403: {
+            "model": ApiError,
             "description": (
                 "Missing `cap.alert.approve`, or the approval policy does not "
                 "allow approving your own warning "
                 "(code `CAP_SELF_APPROVAL_NOT_ALLOWED`)."
-            )
+            ),
         },
     },
 )

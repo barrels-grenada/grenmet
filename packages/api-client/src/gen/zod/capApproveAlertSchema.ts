@@ -25,7 +25,11 @@ export const capApproveAlertStatus200Schema = capAlertPublicSchema;
  */
 export const capApproveAlertStatus401Schema = apiErrorSchema;
 
-export const capApproveAlertStatus403Schema = z.unknown();
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capApproveAlertStatus403Schema = apiErrorSchema;
 
 /**
  * ApiError

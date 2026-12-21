@@ -51995,7 +51995,14 @@
             }
           },
           "403": {
-            "description": "Missing `cap.alert.approve`, or the approval policy does not allow approving your own warning (code `CAP_SELF_APPROVAL_NOT_ALLOWED`)."
+            "description": "Missing `cap.alert.approve`, or the approval policy does not allow approving your own warning (code `CAP_SELF_APPROVAL_NOT_ALLOWED`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           },
           "404": {
             "description": "Resource not found",

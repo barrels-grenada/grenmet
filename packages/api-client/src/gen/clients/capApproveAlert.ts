@@ -18,7 +18,7 @@ import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.
 type CapApproveAlertResponses = {
   "200": CapAlertPublic;
   "401": ApiError;
-  "403": unknown;
+  "403": ApiError;
   "404": ApiError;
   "422": ValidationErrorResponse;
 };

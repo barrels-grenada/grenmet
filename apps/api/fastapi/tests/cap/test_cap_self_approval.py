@@ -426,5 +426,7 @@ async def test_a_refused_approval_changes_nothing_on_the_alert(
             alert_id=alert.id,
             payload=CapAlertAction(),
         )
-    await db_async.refresh(alert)
-    assert alert.self_approved is False
+    row = await db_async.get(CapAlert, alert.id)
+    assert row is not None
+    await db_async.refresh(row)
+    assert row.self_approved is False

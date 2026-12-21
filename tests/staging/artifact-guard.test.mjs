@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { usesSignedInFixture } from "./journey-policy.ts";
 
 // Signed-in journeys may show admin page content. A failed test can leave a
 // page snapshot (error-context.md) next to its results, and the workflow
@@ -48,7 +49,9 @@ test("no upload step reads the signed-in output directory", () => {
   assert.ok(paths.length > 0, "the workflow uploads something");
   for (const path of paths) {
     assert.ok(
-      !path.includes(dir) && path !== "." && !path.startsWith("test-results-"),
+      !(path.includes(dir) || path.includes("playwright-report")) &&
+        path !== "." &&
+        !path.startsWith("test-results-"),
       `upload path ${path} must not include ${dir}`
     );
   }
@@ -57,4 +60,20 @@ test("no upload step reads the signed-in output directory", () => {
 
 test("the journeys run with Playwright's page snapshot off", () => {
   assert.match(workflow, NO_COPY_PROMPT);
+});
+
+// A failed assertion prints the page text or field value it compared. In a
+// signed-in spec that is staging people or audit data in a public log.
+const VALUE_MATCHERS =
+  /\b(?:toHaveText|toContainText|toHaveValue|innerText)\b/u;
+
+test("signed-in specs never assert on page text or field values", () => {
+  const dir = new URL(".", import.meta.url);
+  const offenders = readdirSync(dir)
+    .filter((name) => name.endsWith(".spec.ts"))
+    .filter((name) => {
+      const source = readFileSync(new URL(name, dir), "utf8");
+      return usesSignedInFixture(source) && VALUE_MATCHERS.test(source);
+    });
+  assert.deepEqual(offenders, []);
 });

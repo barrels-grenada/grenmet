@@ -176,7 +176,9 @@ function projects(): NonNullable<
           // would capture passwords, codes and page content on failure).
           name: "signed-in",
           // Results of signed-in journeys go where no upload step reads
-          // (artifact-guard.test.mjs, #3535): they may hold admin page content.
+          // (artifact-guard.test.mjs, #3535). This does NOT keep them out of
+          // the HTML report, which copies attachments into its own folder; the
+          // report is never uploaded either.
           outputDir: SIGNED_IN_OUTPUT_DIR,
           use: { ...devices["Desktop Chrome"], ...SIGNED_IN_ARTIFACTS },
           testMatch: signedInSpecs,

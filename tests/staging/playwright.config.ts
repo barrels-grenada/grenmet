@@ -272,9 +272,9 @@ export default defineConfig<StagingOptions>({
       ],
       origins: [],
     },
-    // The Access token rides on every staging request (access-headers.ts) and
-    // Playwright traces record request headers, so the suite keeps no trace.
-    // Screenshots hold pixels only, not headers, so they stay.
+    // The browser carries only the host-only Access cookie, never the token
+    // (access-headers.ts); the suite still keeps no trace, as a cookie is a
+    // credential too. Screenshots hold pixels only, so they stay.
     trace: "off",
     screenshot: "only-on-failure",
   },

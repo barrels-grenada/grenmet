@@ -2,12 +2,11 @@ import type { BrowserContext, Locator, Page, Response } from "@playwright/test";
 import { test as base, expect } from "@playwright/test";
 import { processEnv } from "../kit/env";
 import { claimTotp } from "../kit/totp";
-import type { CloudflareAccessCredentials } from "./access-headers";
-import {
-  accessHeadersFor,
-  parseSetCookie,
-  routeAccessRequest,
+import type {
+  BrowserCookie,
+  CloudflareAccessCredentials,
 } from "./access-headers";
+import { accessHeadersFor, acquireAccessCookie } from "./access-headers";
 import type { NetworkProfileName } from "./network-profile";
 import {
   conditionsFor,
@@ -117,14 +116,68 @@ function readTimings(page: Page): Promise<PageTimings> {
 }
 
 /**
- * Sends the Cloudflare Access token on every request
- * a browser context makes to a host under the staging domain: the apex and
- * `*.<domain>`. The pattern is anchored so a look-alike host never matches, and
- * accessHeadersFor re-checks each URL. Set-Cookie values are stored on the
- * context (never printed) so a hop through the sign-in host keeps its session.
- * A context a spec opens itself calls this too. No-op without credentials.
+ * The staging hosts a journey may open. Each is asked once per worker for its
+ * Access cookie (access-headers.ts). A host that does not exist or does not
+ * answer is skipped; `auth` must answer, as every sign-in goes through it.
  */
-export async function routeStagingAccess(
+const ACCESS_HOSTS = [
+  "auth",
+  "account",
+  "admin",
+  "bookings",
+  "cap",
+  "cms",
+  "docs",
+  "events",
+  "games",
+  "gms",
+  "gmspro",
+  "hr",
+  "mbia",
+  "ops",
+  "salesbus",
+  "scan",
+  "shopkeeper",
+  "signal",
+  "weather",
+];
+
+const accessCookieCache = new Map<string, Promise<BrowserCookie | null>>();
+const COOKIE_REFRESH_MARGIN_S = 300;
+
+function cachedAccessCookie(
+  host: string,
+  domain: string,
+  credentials: CloudflareAccessCredentials
+): Promise<BrowserCookie | null> {
+  const key = `${host}|${credentials.clientId}`;
+  const known = accessCookieCache.get(key);
+  if (known) {
+    return known.then((cookie) => {
+      const stale =
+        cookie?.expires !== undefined &&
+        cookie.expires < Date.now() / 1000 + COOKIE_REFRESH_MARGIN_S;
+      if (cookie && !stale) return cookie;
+      accessCookieCache.delete(key);
+      return cachedAccessCookie(host, domain, credentials);
+    });
+  }
+  const fresh = acquireAccessCookie(host, domain, credentials);
+  accessCookieCache.set(key, fresh);
+  return fresh;
+}
+
+/**
+ * Lets a browser context through Cloudflare Access without the token ever
+ * entering the browser: Node fetches each staging host with the token and the
+ * host-only CF_Authorization cookies Access returns are added to the context.
+ * Never sends a header from the browser, so no redirect can carry a secret to
+ * production or a third party. Throws a fixed message when the auth host
+ * returns no cookie (strict service token authentication may be on, an owner
+ * Cloudflare setting). A context a spec opens itself calls this too. No-op
+ * without credentials.
+ */
+export async function seedStagingAccess(
   context: BrowserContext,
   options: {
     credentials: CloudflareAccessCredentials | undefined;
@@ -132,38 +185,25 @@ export async function routeStagingAccess(
   }
 ): Promise<void> {
   const { credentials, domain } = options;
-  if (!accessHeadersFor(`https://${domain}/`, domain, credentials)) return;
-  const escaped = domain.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-  await context.route(
-    new RegExp(`^https://([a-z0-9-]+\\.)*${escaped}/`, "iu"),
-    async (route) => {
-      const request = route.request();
-      const decision = await routeAccessRequest(
-        {
-          url: request.url(),
-          method: request.method(),
-          headers: request.headers(),
-          body: request.postDataBuffer(),
-        },
-        { domain, credentials, keepCookies: true }
-      );
-      if (decision.kind === "fallback") {
-        await route.fallback();
-      } else if (decision.kind === "abort") {
-        await route.abort("failed").catch(() => undefined);
-      } else {
-        const cookies = decision.setCookies.flatMap((value) => {
-          const cookie = parseSetCookie(value, request.url());
-          return cookie ? [cookie] : [];
-        });
-        if (cookies.length > 0) await context.addCookies(cookies);
-        await route.fulfill({
-          status: decision.status,
-          headers: decision.headers,
-          body: Buffer.from(decision.body),
-        });
-      }
-    }
+  if (
+    !(
+      credentials && accessHeadersFor(`https://${domain}/`, domain, credentials)
+    )
+  ) {
+    return;
+  }
+  const cookies = await Promise.all(
+    ACCESS_HOSTS.map((label) =>
+      cachedAccessCookie(`${label}.${domain}`, domain, credentials)
+    )
+  );
+  if (!cookies[0]) {
+    throw new Error(
+      "Cloudflare Access returned no CF_Authorization cookie for the auth host: check the service token and whether strict service token authentication is on."
+    );
+  }
+  await context.addCookies(
+    cookies.filter((cookie): cookie is BrowserCookie => cookie !== null)
   );
 }
 
@@ -265,15 +305,11 @@ export const test = base.extend<
   requireAdminAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
   cloudflareAccess: [undefined, { option: true }],
-  // Adds the Access headers to requests for an Access-gated app's origin, and
-  // in every journey (the suite records no trace, playwright.config.ts). The request
-  // is made with Node's fetch, not a Playwright request, so no Playwright log can
-  // hold the headers; see routeAccessRequest for the redirect and error rules.
-  // GMS Pro keeps its Set-Cookie values (the signed-in journey needs
-  // its session); they are stored on the context, never printed.
+  // Seeds the host-only Access cookies into the context (seedStagingAccess); the
+  // token itself never reaches the browser.
   accessHeaders: [
     async ({ context, cloudflareAccess, stagingDomain }, use) => {
-      await routeStagingAccess(context, {
+      await seedStagingAccess(context, {
         credentials: cloudflareAccess,
         domain: stagingDomain,
       });

@@ -62,7 +62,9 @@ Among the packages whose licence could be read, none is AGPL, GPL or SSPL; the u
 | `wis2box/` | Apache-2.0 (upstream) | Separate service; to confirm against its licence file. |
 | `geonetcast/` | GPL-3.0 reference code | Runs on a separate receiver machine and is not deployed with the platform. Do not copy its code into other packages. |
 
-## Proposed CI licence gate (not built)
+## Proposed CI licence gate (diff check built, notice script not built)
+
+The diff half is live: `.github/workflows/dependency-review.yml` sets `deny-licenses` for GPL, AGPL and SSPL on dependencies a PR adds (#2352). The rest below is still proposed.
 
 The gate would fail a pull request that adds a dependency with a licence outside an allowlist, unless the PR names an owner decision.
 

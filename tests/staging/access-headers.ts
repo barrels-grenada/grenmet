@@ -1,14 +1,15 @@
 /**
- * Cloudflare Access service-token headers for the staging hosts. One Access gate
- * covers every `*.staging.barrels.gd` host, so the two headers go on requests to
- * any https host that is exactly the staging domain or a subdomain of it (no
- * port, no http), and never to production, a look-alike host or any other
- * origin. The rule matches scripts/production/smoke.mjs `withAccessToken`.
- * Nothing is sent when either credential is unset.
- *
- * The request that carries the token is made with Node's fetch, not with a
- * Playwright API request: Playwright writes the headers of its own requests into
- * its error call logs, which the report uploads. Pure, so it runs under node:test.
+ * Cloudflare Access for the staging hosts. One Access gate covers every
+ * `*.staging.barrels.gd` host. The service-token headers are sent only by Node,
+ * never by the browser: a browser request header survives every redirect, and
+ * several staging hosts redirect to production or to a third party. Instead
+ * Node asks each staging host once, with the token and `redirect: "manual"`,
+ * reads the host-only `CF_Authorization` cookie Access returns after a
+ * successful service-token authentication, and the journey's browser context
+ * carries only that cookie. Browser cookie rules keep it on its own host.
+ * Access returns the cookie unless "strict service token authentication"
+ * (Cloudflare changelog 2026-10-02) is on; then acquisition fails fast.
+ * Pure apart from the injected fetch, so it runs under node:test.
  */
 export interface CloudflareAccessCredentials {
   readonly clientId: string;
@@ -48,200 +49,67 @@ export function accessHeadersFor(
   };
 }
 
-/** What the browser's request looks like, as the route hands it over. */
-export interface RoutedRequest {
-  readonly body: Uint8Array | null;
-  readonly headers: Record<string, string>;
-  readonly method: string;
-  readonly url: string;
-}
-
-/** What the route does with the request. */
-export type RouteDecision =
-  | { readonly kind: "fallback" }
-  | { readonly kind: "abort" }
-  | {
-      readonly kind: "fulfill";
-      readonly status: number;
-      readonly headers: Record<string, string>;
-      readonly body: Uint8Array;
-      /** Raw Set-Cookie values, only when the route asked to keep cookies. */
-      readonly setCookies: readonly string[];
-    };
-
-export interface RouteOptions {
-  readonly credentials: CloudflareAccessCredentials | undefined;
-  readonly domain: string;
-  /** Node's fetch in a run; a stub in the unit tests. */
-  readonly fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
-  /**
-   * Hand the upstream Set-Cookie values back (as `setCookies`) so a signed-in
-   * journey keeps its session. Off for the read-only Events journeys.
-   */
-  readonly keepCookies?: boolean;
-  readonly timeoutMs?: number;
-}
-
-/** Request headers the proxied request must not carry over (the client's own). */
-const DROPPED_REQUEST_HEADERS = new Set([
-  "host",
-  "connection",
-  "content-length",
-  "accept-encoding",
-  "transfer-encoding",
-  "keep-alive",
-  "upgrade",
-]);
-
-/**
- * Response headers not copied back: the body is decoded and re-framed by Node,
- * and Set-Cookie is never copied as a header (a multi-value header cannot be
- * handed back to the browser); with keepCookies the caller gets the raw values
- * in `setCookies` and stores them on the browser context.
- */
-const DROPPED_RESPONSE_HEADERS = new Set([
-  "set-cookie",
-  "content-encoding",
-  "content-length",
-  "transfer-encoding",
-  "connection",
-  "keep-alive",
-]);
-
-const DEFAULT_TIMEOUT_MS = 30_000;
-
-/**
- * Decides one routed request. Requests off the staging domain, or with no
- * credentials, fall back to the browser untouched. Staging requests are sent by
- * Node's fetch with the Access headers and never follow a redirect: a 3xx from
- * Access goes back to the browser as it is, so the login host never sees the
- * headers. Any failure becomes "abort" with no error kept, so no message, cause or
- * call log can carry the token.
- */
-export async function routeAccessRequest(
-  request: RoutedRequest,
-  options: RouteOptions
-): Promise<RouteDecision> {
-  const extra = accessHeadersFor(
-    request.url,
-    options.domain,
-    options.credentials
-  );
-  if (!extra) return { kind: "fallback" };
-  const headers: Record<string, string> = {};
-  for (const [name, value] of Object.entries(request.headers)) {
-    if (!DROPPED_REQUEST_HEADERS.has(name.toLowerCase())) headers[name] = value;
-  }
-  const hasBody = request.method !== "GET" && request.method !== "HEAD";
-  const fetchImpl = options.fetchImpl ?? fetch;
-  try {
-    const upstream = await fetchImpl(request.url, {
-      method: request.method,
-      headers: { ...headers, ...extra },
-      body: hasBody ? (request.body ?? undefined) : undefined,
-      redirect: "manual",
-      signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
-    });
-    const body = new Uint8Array(await upstream.arrayBuffer());
-    const responseHeaders: Record<string, string> = {};
-    upstream.headers.forEach((value, name) => {
-      if (!DROPPED_RESPONSE_HEADERS.has(name)) responseHeaders[name] = value;
-    });
-    return {
-      kind: "fulfill",
-      status: upstream.status,
-      headers: responseHeaders,
-      body,
-      setCookies: options.keepCookies ? upstream.headers.getSetCookie() : [],
-    };
-  } catch {
-    // The error is discarded on purpose: its message or cause may echo the token.
-    return { kind: "abort" };
-  }
-}
-
 /** A cookie in the shape of Playwright's `context.addCookies`. */
 export interface BrowserCookie {
-  readonly domain?: string;
+  readonly domain: string;
   readonly expires?: number;
-  readonly httpOnly?: boolean;
+  readonly httpOnly: boolean;
   readonly name: string;
-  readonly path?: string;
+  readonly path: string;
   readonly sameSite?: "Strict" | "Lax" | "None";
-  readonly secure?: boolean;
+  readonly secure: boolean;
   readonly value: string;
 }
 
+export const ACCESS_COOKIE = "CF_Authorization";
+
 const INTEGER = /^-?\d+$/u;
-const LEADING_DOT = /^\./u;
 const SAME_SITE = { strict: "Strict", lax: "Lax", none: "None" } as const;
 
-type CookieDraft = {
-  -readonly [K in keyof BrowserCookie]: BrowserCookie[K];
-};
-
-interface ParsedCookie {
-  cookie: CookieDraft;
-  domain?: string;
-  path?: string;
-}
-
-/** Applies one Set-Cookie attribute to the cookie being built. */
-function applyAttribute(
-  state: ParsedCookie,
+/** The cookie fields one Set-Cookie attribute changes (never the domain). */
+function cookieAttribute(
   key: string,
   value: string,
-  now: number
-): ParsedCookie {
-  const { cookie } = state;
-  if (key === "domain" && value) return { ...state, domain: value };
-  if (key === "path" && value.startsWith("/")) return { ...state, path: value };
-  if (key === "secure")
-    return { ...state, cookie: { ...cookie, secure: true } };
-  if (key === "httponly") {
-    return { ...state, cookie: { ...cookie, httpOnly: true } };
-  }
-  if (key === "samesite" && value.toLowerCase() in SAME_SITE) {
-    const sameSite = SAME_SITE[value.toLowerCase() as keyof typeof SAME_SITE];
-    return { ...state, cookie: { ...cookie, sameSite } };
-  }
+  now: number,
+  current: BrowserCookie
+): Partial<BrowserCookie> {
+  const sameSite = SAME_SITE[value.toLowerCase() as keyof typeof SAME_SITE];
+  if (key === "path" && value.startsWith("/")) return { path: value };
+  if (key === "secure") return { secure: true };
+  if (key === "httponly") return { httpOnly: true };
+  if (key === "samesite" && sameSite) return { sameSite };
   if (key === "max-age" && INTEGER.test(value)) {
-    const expires = Math.floor(now / 1000) + Number(value);
-    return { ...state, cookie: { ...cookie, expires } };
+    return { expires: Math.floor(now / 1000) + Number(value) };
   }
-  if (key === "expires" && cookie.expires === undefined) {
+  if (key === "expires" && current.expires === undefined) {
     const time = Date.parse(value);
-    if (!Number.isNaN(time)) {
-      return {
-        ...state,
-        cookie: { ...cookie, expires: Math.floor(time / 1000) },
-      };
-    }
+    if (!Number.isNaN(time)) return { expires: Math.floor(time / 1000) };
   }
-  return state;
-}
-
-/** True when a Domain is the request host or a parent of it, as a browser requires. */
-function domainMatchesHost(domain: string, requestUrl: string): boolean {
-  const host = new URL(requestUrl).hostname;
-  const bare = domain.replace(LEADING_DOT, "").toLowerCase();
-  return (host === bare || host.endsWith(`.${bare}`)) && bare.includes(".");
+  return {};
 }
 
 /**
- * Parses one Set-Cookie value for `requestUrl`. A cookie with no Domain
- * attribute is host-only. Returns null for a malformed value.
+ * Reads one Set-Cookie value as a host-only cookie for `host`. The Domain
+ * attribute is ignored on purpose, so the cookie can never be widened to a
+ * parent domain. Null for a malformed value.
  */
-export function parseSetCookie(
+export function parseHostCookie(
   header: string,
-  requestUrl: string,
+  host: string,
   now: number = Date.now()
 ): BrowserCookie | null {
   const [pair, ...attributes] = header.split(";").map((part) => part.trim());
   const equals = pair?.indexOf("=") ?? -1;
   if (!pair || equals <= 0) return null;
-  let state: ParsedCookie = {
-    cookie: { name: pair.slice(0, equals), value: pair.slice(equals + 1) },
+  let cookie: {
+    -readonly [K in keyof BrowserCookie]: BrowserCookie[K];
+  } = {
+    name: pair.slice(0, equals),
+    value: pair.slice(equals + 1),
+    domain: host,
+    path: "/",
+    httpOnly: false,
+    secure: false,
   };
   for (const attribute of attributes) {
     const index = attribute.indexOf("=");
@@ -249,14 +117,44 @@ export function parseSetCookie(
       .trim()
       .toLowerCase();
     const value = index < 0 ? "" : attribute.slice(index + 1).trim();
-    state = applyAttribute(state, key, value, now);
+    cookie = { ...cookie, ...cookieAttribute(key, value, now, cookie) };
   }
-  const { cookie, domain, path } = state;
-  if (domain && !domainMatchesHost(domain, requestUrl)) return null;
-  // No Domain attribute means host-only: a domain without a leading dot.
-  return {
-    ...cookie,
-    domain: domain ?? new URL(requestUrl).hostname,
-    path: path ?? "/",
-  };
+  return cookie;
+}
+
+export type AccessFetch = (url: string, init: RequestInit) => Promise<Response>;
+
+/**
+ * Asks `https://<host>/` with the token (Node fetch, no redirect followed) and
+ * returns the host-only CF_Authorization cookie, or null when the host did not
+ * answer or returned none. Every failure is swallowed: no error, message or
+ * cause is kept, so nothing can echo the token.
+ */
+export async function acquireAccessCookie(
+  host: string,
+  domain: string,
+  credentials: CloudflareAccessCredentials | undefined,
+  fetchImpl: AccessFetch = fetch,
+  timeoutMs = 20_000
+): Promise<BrowserCookie | null> {
+  const url = `https://${host}/`;
+  const headers = accessHeadersFor(url, domain, credentials);
+  if (!headers) return null;
+  try {
+    const response = await fetchImpl(url, {
+      method: "GET",
+      headers,
+      redirect: "manual",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    for (const value of response.headers.getSetCookie()) {
+      const cookie = parseHostCookie(value, host);
+      if (cookie?.name === ACCESS_COOKIE && cookie.value) {
+        return { ...cookie, secure: true };
+      }
+    }
+  } catch {
+    // Discarded on purpose: the cause may echo the token.
+  }
+  return null;
 }

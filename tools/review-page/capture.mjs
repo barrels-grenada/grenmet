@@ -119,7 +119,8 @@ function applyAttribute(cookie, found, key, value, now) {
 /**
  * Parses one Set-Cookie value into a Playwright cookie, keeping every
  * attribute (HttpOnly, Secure, SameSite, Expires/Max-Age, Path, Domain).
- * Mirrors parseSetCookie in tests/staging/access-headers.ts. Null when malformed.
+ * Same attribute rules as parseHostCookie in tests/staging/access-headers.ts,
+ * except that the Domain attribute is honoured here. Null when malformed.
  */
 export function parseSetCookie(header, requestUrl, now = Date.now()) {
   const [pair, ...attributes] = header.split(";").map((part) => part.trim());

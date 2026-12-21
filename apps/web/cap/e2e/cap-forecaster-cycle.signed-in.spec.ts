@@ -1,0 +1,193 @@
+import type { BrowserContext, Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { newRunId, processEnv, signInViaApi } from "../../../../tests/kit";
+import { CAP_ORIGIN, FORECASTER, forecasterContext } from "./desk-session";
+
+// The Sprint 4 warning cycle as a forecaster (#4566, #918): draft, request
+// review, approve, publish and cancel an Exercise on the warning desk, signed
+// in as an account that is NOT a superuser and holds only the cap-author,
+// cap-approver and cap-publisher roles (seeded by scripts/seed_e2e_cap.py). The
+// superuser journey (cap-publish) cannot catch a permission regression; this
+// one fails if a step needs a key those three roles do not carry. Local
+// privileged-MFA enforcement is off, so the two-step check stays on staging
+// (tests/staging/cap-warning-cycle.signed-in.spec.ts). Runs only on the
+// browser-journeys stack.
+
+const API_URL = processEnv.E2E_API_URL ?? "http://127.0.0.1:8000/api/v1";
+const API_ORIGIN = API_URL.replace(/\/api\/v1\/?$/u, "");
+const HEADLINE_PREFIX = "E2E forecaster exercise";
+const HOURS = 3_600_000;
+const GRENADA = [
+  [-61.8, 12.0],
+  [-61.7, 12.2],
+  [-61.6, 12.1],
+  [-61.8, 12.0],
+];
+
+interface Created {
+  id: string;
+  identifier: string;
+  status: string;
+}
+
+async function cancel(
+  context: BrowserContext,
+  alertId: string,
+  note: string
+): Promise<number> {
+  const response = await context.request.post(
+    `/desk/api/v1/cap/alerts/${alertId}/cancel`,
+    // The proxy refuses a change that does not come from its own origin.
+    { data: { note }, headers: { origin: CAP_ORIGIN } }
+  );
+  return response.status();
+}
+
+/**
+ * Wait for the alert's current state, validate, tick the review box, press the
+ * step's button, wait for its message. The state wait matters: the page
+ * refreshes after each step, and a validation answered before the refresh is
+ * for the old state, so the box stays disabled.
+ */
+async function reviewedStep(
+  page: Page,
+  state: string,
+  button: string,
+  message: string,
+  confirm?: string
+): Promise<void> {
+  await expect(page.getByText(state)).toBeVisible();
+  await page.getByRole("button", { name: "Validate", exact: true }).click();
+  await expect(page.getByText("Validation passed.")).toBeVisible();
+  await page
+    .getByLabel("I have reviewed this saved alert and its validation results.")
+    .check();
+  await page.getByRole("button", { name: button, exact: true }).click();
+  if (confirm) {
+    await page.getByRole("button", { name: confirm }).click();
+  }
+  await expect(page.getByText(message, { exact: true })).toBeVisible();
+}
+
+test("a forecaster with only the CAP roles runs a whole Exercise warning cycle", {
+  tag: ["@journey-cap-forecaster-cycle", "@smoke"],
+}, async ({ browser, request }) => {
+  const context = await forecasterContext(browser);
+  test.skip(!context, "Not the browser-journeys API (fails in CI, #4342).");
+  if (!context) return;
+  const headline = `${HEADLINE_PREFIX} ${newRunId(processEnv)}`;
+  let alertId: string | null = null;
+  let cancelled = false;
+  try {
+    // The account under test must be a plain staff account, never a superuser.
+    const session = await signInViaApi(API_URL, FORECASTER);
+    const exchange = await request.post(
+      `${API_URL}/auth/sessions/access-token`,
+      { data: { session_token: session.sessionToken } }
+    );
+    expect(exchange.ok()).toBe(true);
+    const { user } = (await exchange.json()) as {
+      user: { is_superuser: boolean };
+    };
+    expect(user.is_superuser, "the forecaster must not be a superuser").toBe(
+      false
+    );
+
+    const now = Date.now();
+    const created = await context.request.post("/desk/api/v1/cap/alerts", {
+      headers: { origin: CAP_ORIGIN },
+      data: {
+        sender: "cap@example.com",
+        sent: new Date(now - 60_000).toISOString(),
+        status: "Exercise",
+        msg_type: "Alert",
+        scope: "Public",
+        info: [
+          {
+            language: "en",
+            categories: ["Met"],
+            event: "Heavy Rainfall",
+            urgency: "Expected",
+            severity: "Severe",
+            certainty: "Likely",
+            effective: new Date(now - 60_000).toISOString(),
+            expires: new Date(now + 3 * HOURS).toISOString(),
+            headline,
+            description: "Exercise only. Automated check. Take no action.",
+            instruction: "No action is needed. This is an exercise.",
+            areas: [
+              { kind: "POLYGON", area_desc: "Grenada", polygons: [GRENADA] },
+            ],
+          },
+        ],
+      },
+    });
+    expect(created.status(), "the forecaster drafts a warning").toBe(201);
+    const draft = (await created.json()) as Created;
+    alertId = draft.id;
+    // Hard stop: never publish anything that is not an Exercise.
+    expect(draft.status).toBe("Exercise");
+
+    const desk = await context.newPage();
+    const errors: string[] = [];
+    desk.on("pageerror", (error) => errors.push(error.message));
+    await desk.goto(`/desk/alerts/${draft.id}`);
+    await expect(
+      desk.getByRole("heading", { level: 1, name: headline })
+    ).toBeVisible();
+
+    await reviewedStep(
+      desk,
+      "Draft. Validate it",
+      "Request review",
+      "Review requested."
+    );
+    await reviewedStep(desk, "Awaiting approval.", "Approve", "Approved.");
+    await reviewedStep(
+      desk,
+      "Approved. Publishing issues",
+      "Publish",
+      "Published.",
+      "Publish now"
+    );
+
+    // The public feed carries Actual only, so a published Exercise is not in it.
+    const feed = await request.get(`${API_ORIGIN}/api/cap/latest-active`);
+    expect(feed.ok()).toBe(true);
+    const listed = ((await feed.json()) as { data: { id: string }[] }).data;
+    expect(listed.filter((alert) => alert.id === draft.id)).toHaveLength(0);
+
+    // Cancel: a reason is needed, then a confirmation.
+    await desk.reload();
+    await expect(
+      desk.getByRole("button", { name: "Cancel alert" })
+    ).toBeDisabled();
+    await desk.getByLabel("Cancellation reason").fill("Exercise ended");
+    await desk.getByRole("button", { name: "Cancel alert" }).click();
+    await desk.getByRole("button", { name: "Confirm cancellation" }).click();
+    await expect(
+      desk.getByText(
+        "Cancelled. A public CAP Cancel message was issued for this alert.",
+        { exact: true }
+      )
+    ).toBeVisible();
+    cancelled = true;
+    expect(errors).toEqual([]);
+  } finally {
+    // A failed step must not leave a published Exercise behind.
+    try {
+      if (alertId && !cancelled) {
+        // Report, never throw: an expect here would hide the step's own error.
+        const status = await cancel(context, alertId, "End-to-end cleanup");
+        if (![200, 409, 422].includes(status)) {
+          test.info().annotations.push({
+            type: "cleanup",
+            description: `Cancel of ${alertId} returned ${status}`,
+          });
+        }
+      }
+    } finally {
+      await context.close();
+    }
+  }
+});

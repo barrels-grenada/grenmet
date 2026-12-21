@@ -5,7 +5,7 @@ import {
   expect,
   host,
   isOnApp,
-  routeStagingAccess,
+  seedStagingAccess,
   signInWithPassword,
   test,
 } from "./staging";
@@ -108,11 +108,11 @@ const TRAILING_SLASHES = /\/+$/u;
 async function phoneContext(
   browser: Browser,
   device: (typeof devices)[string],
-  access: Parameters<typeof routeStagingAccess>[1]
+  access: Parameters<typeof seedStagingAccess>[1]
 ): Promise<BrowserContext> {
   const { defaultBrowserType: _ignored, ...options } = device;
   const context = await browser.newContext(options);
-  await routeStagingAccess(context, access);
+  await seedStagingAccess(context, access);
   await context.addInitScript(FAKE_CAMERA);
   context.setDefaultTimeout(30_000);
   return context;

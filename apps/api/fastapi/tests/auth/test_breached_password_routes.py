@@ -189,6 +189,7 @@ async def test_admin_password_set_accepts_an_unlisted_password(
     assert verify_password(CLEAN, target.hashed_password)
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_reset_with_a_made_up_token_makes_no_outbound_call(
     async_client: httpx.AsyncClient, recorded_check: list[httpx.Request]
 ) -> None:
@@ -221,6 +222,7 @@ async def test_reset_with_a_breached_password_keeps_the_link_usable(
     assert accepted.status_code == 200, accepted.text
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_setup_confirm_with_a_made_up_token_makes_no_outbound_call(
     async_client: httpx.AsyncClient, recorded_check: list[httpx.Request]
 ) -> None:

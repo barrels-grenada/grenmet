@@ -164,7 +164,9 @@ async function downloadText(download: Download): Promise<string> {
 
 function parseCsv(text: string): Record<string, string>[] {
   const [header, ...rows] = text.trim().split(LINE_BREAK);
-  expect(header).toBe(CSV_HEADER);
+  expect(header === CSV_HEADER, "the CSV header is not the expected one").toBe(
+    true
+  );
   const names = (header ?? "").split(",");
   return rows.map((row) => {
     const cells = row.split(",");
@@ -319,7 +321,7 @@ test("Printix printed-ticket flow on staging", {
         .getByRole("button", { name: "Make gate code", exact: true })
         .click();
       const body = (await (await created).json()) as { secret?: string };
-      expect(body.secret).toBeTruthy();
+      expect(Boolean(body.secret), "the response has no secret").toBe(true);
       secrets[gate] = body.secret ?? "";
       await expect(
         page.getByRole("heading", {
@@ -424,17 +426,27 @@ test("Printix printed-ticket flow on staging", {
           (row) => row.outcome === outcome && row.printed_number === printed
         );
       const first = tickets.numbers[0] ?? "";
-      expect(outcomes("admitted", first)).toHaveLength(1);
-      expect(outcomes("already_admitted", first)).toHaveLength(2);
-      expect(outcomes("void", voidNumber)).toHaveLength(1);
-      expect(outcomes("admitted", voidNumber)).toHaveLength(0);
+      expect(outcomes("admitted", first).length, "outcome count").toBe(1);
+      expect(outcomes("already_admitted", first).length, "outcome count").toBe(
+        2
+      );
+      expect(outcomes("void", voidNumber).length, "outcome count").toBe(1);
+      expect(outcomes("admitted", voidNumber).length, "outcome count").toBe(0);
       for (const number of offlineNumbers) {
         const admitted = outcomes("admitted", number);
-        expect(admitted).toHaveLength(1);
-        expect(admitted[0]?.offline).toBe("yes");
-        expect(outcomes("already_admitted", number)).toHaveLength(1);
+        expect(admitted.length, "admitted count").toBe(1);
+        expect(admitted[0]?.offline === "yes", "the scan was not offline").toBe(
+          true
+        );
+        expect(
+          outcomes("already_admitted", number).length,
+          "outcome count"
+        ).toBe(1);
       }
-      expect(rows.filter((row) => row.outcome === "admitted")).toHaveLength(3);
+      expect(
+        rows.filter((row) => row.outcome === "admitted").length,
+        "admitted count"
+      ).toBe(3);
     });
   } finally {
     for (const context of contexts) {

@@ -16,6 +16,7 @@ import {
 } from "./network-profile";
 import { formatReport, watchContextHealth } from "./page-health";
 import { fillSecret } from "./secret-fill";
+import { expectUrl } from "./signed-in-safe";
 
 /**
  * Shared fixtures for the staging journeys. playwright.config.ts reads the
@@ -576,7 +577,7 @@ export async function signInThroughApp(
   entryPath: string
 ): Promise<void> {
   await page.goto(host(stagingDomain, app, entryPath));
-  await expect(page).toHaveURL(AUTH_HOST_URL);
+  await expectUrl(page, AUTH_HOST_URL);
   await signInWithPassword(page, account);
   await page.waitForURL((url) => isOnApp(url, app, stagingDomain), {
     timeout: 30_000,

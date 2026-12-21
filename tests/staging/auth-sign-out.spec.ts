@@ -1,3 +1,4 @@
+import { expectNoPageErrors } from "./signed-in-safe";
 import {
   expect,
   host,
@@ -108,6 +109,6 @@ test.describe("Auth, sign-in and sign-out", {
     await expect(
       page.getByRole("heading", { level: 1, name: PERSONAL_INFO })
     ).toHaveCount(0);
-    expect(errors).toEqual([]);
+    expectNoPageErrors(errors);
   });
 });

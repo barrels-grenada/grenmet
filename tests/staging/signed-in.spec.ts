@@ -1,3 +1,4 @@
+import { expectNoPageErrors, expectUrl } from "./signed-in-safe";
 import {
   appUrl,
   expect,
@@ -38,10 +39,10 @@ test("a staff member signs in and reaches the products desk and the register", a
   if (!account) return;
   const errors = watchPageErrors(page);
   await page.goto(host(stagingDomain, "gms"));
-  await expect(page).toHaveURL(AUTH_HOST);
+  await expectUrl(page, AUTH_HOST);
   // The page opens on the emailed code; the test account signs in by password.
   await signInWithPassword(page, account);
-  await expect(page).toHaveURL(PORTAL_HOST, { timeout: 30_000 });
+  await expectUrl(page, PORTAL_HOST, { timeout: 30_000 });
 
   for (const path of ["/wxproducts", "/wxproducts/hourly"]) {
     const response = await page.goto(host(stagingDomain, "gms", path));
@@ -49,5 +50,5 @@ test("a staff member signs in and reaches the products desk and the register", a
     await expect(page.getByRole("main")).toBeVisible();
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
   }
-  expect(errors).toEqual([]);
+  expectNoPageErrors(errors);
 });

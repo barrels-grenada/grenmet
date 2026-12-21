@@ -56,3 +56,50 @@ const STAGING_DOMAIN_PATTERN = /^(?:[a-z0-9-]+\.)*staging\.barrels\.gd$/u;
 export function isStagingDomain(domain: string): boolean {
   return STAGING_DOMAIN_PATTERN.test(domain);
 }
+
+/**
+ * Allowlist for what a signed-in spec may assert (#3535, the #4537 review).
+ * A failed Playwright matcher prints what it compared, and signed-in pages
+ * show real staff names and emails in a public CI log. These matchers print
+ * only a locator the spec wrote, a count or a boolean:
+ */
+export const SAFE_MATCHERS: ReadonlySet<string> = new Set([
+  "toBe", // only with true, false or a number: see unsafeAssertions
+  "toBeDisabled",
+  "toBeEnabled",
+  "toBeGreaterThan",
+  "toBeHidden",
+  "toBeLessThan",
+  "toBeVisible",
+  "toHaveCount",
+]);
+
+const MATCHER =
+  /\.(to(?:Be|Have|Equal|StrictEqual|Match|Contain|Throw|Pass|Satisfy)\w*)\s*\(/gu;
+const EXPECT_SOFT = /\bexpect\.soft\b/u;
+const TO_BE_LITERAL = /^\.toBe\(\s*(?:true|false|-?\d[\d_]*)\s*[,)]/u;
+
+/**
+ * What in a spec's source could print page content when it fails: any matcher
+ * outside SAFE_MATCHERS, `toBe` with anything but a boolean or a number, and
+ * `expect.soft` (soft failures are collected and printed together). Empty
+ * when the source is safe.
+ */
+export function unsafeAssertions(source: string): string[] {
+  const found: string[] = [];
+  for (const match of source.matchAll(MATCHER)) {
+    const name = match[1] ?? "";
+    if (!SAFE_MATCHERS.has(name)) {
+      found.push(name);
+    } else if (
+      name === "toBe" &&
+      !TO_BE_LITERAL.test(source.slice(match.index))
+    ) {
+      found.push("toBe(non-literal)");
+    }
+  }
+  if (EXPECT_SOFT.test(source)) {
+    found.push("expect.soft");
+  }
+  return found;
+}

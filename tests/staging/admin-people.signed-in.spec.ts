@@ -3,6 +3,7 @@ import {
   openAdminConsole,
   requireAdminTestAccount,
 } from "./admin";
+import { expectNoPageErrors } from "./signed-in-safe";
 import { expect, test, watchPageErrors } from "./staging";
 
 const PEOPLE_HEADING = /^people$/iu;
@@ -30,6 +31,6 @@ test.describe("Admin console, people", {
     ).toBeVisible();
     await expect(page.getByRole("main")).toBeVisible();
     await expect(page.getByText(ADMIN_ERROR_BOUNDARY)).toHaveCount(0);
-    expect(errors).toEqual([]);
+    expectNoPageErrors(errors);
   });
 });

@@ -132,7 +132,7 @@ GMS or GAA.
 | `scripts/production` | Barrels engineering database provisioning | Active | Apply reviewed migrations and repeatable baseline seeds without overwriting recorded operational data |
 | `scripts/sutron-collector` | GMS observation operations delivered by Barrels | Active development | Prove hardware collection, durable spool, SURFACE export, monitoring, and recovery |
 | `scripts/gnc-collector` | GMS satellite imagery from the GeoNetCast receiver, delivered by Barrels | Active development | Survey the receiver, deploy the timer, and prove freshness, storage and failure alerting before operational acceptance |
-| `tools` | Barrels engineering per-PR review page: key-flow capture, filmstrip and PR comment (`tools/review-page`) | Active | Captures seeded or staging data only; the staging login is read from the factory config and never printed or stored in the output |
+| `tools` | Barrels engineering per-PR review page: key-flow capture, filmstrip and PR comment (`tools/review-page`) | Active | Captures seeded or staging data only; the staging Cloudflare Access service token is read from the environment or the factory config, sent only to staging hosts, and never printed or stored in the output |
 | `scripts/scrapy-wxwatch` | GMS forecast-support operations delivered by Barrels | Active | Deploy bounded schedules with freshness, storage, database, and alert ownership |
 | `scripts/wis2-setup` | GMS/WIS2 integration artifacts | Active pilot | Complete local soak and separately approved global publication gates |
 | `scripts/wxregister` | GMS data migration/extraction utility | Reference utility | Retain until migration need is resolved; promote or retire explicitly |

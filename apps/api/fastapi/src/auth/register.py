@@ -136,7 +136,7 @@ DOMAIN = Domain(
         # have their own key.
         PermissionDef(
             "auth.access_reviews.read",
-            "Read the access review list: every person's roles and permissions in every organisation, the superusers and past decisions (audited; needs two-step sign-in)",
+            "Read the access review list: every person's roles and permissions in every organisation, the superusers, and past decisions with the reasons reviewers wrote (audited; needs two-step sign-in)",
             risk="elevated",
         ),
         PermissionDef(

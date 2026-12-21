@@ -198,7 +198,7 @@
       "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Read the access review list: every person's roles and permissions in every organisation, the superusers and past decisions (audited; needs two-step sign-in)"
+      "description": "Read the access review list: every person's roles and permissions in every organisation, the superusers, and past decisions with the reasons reviewers wrote (audited; needs two-step sign-in)"
     },
     "auth.permissions.create": {
       "binding": "global",

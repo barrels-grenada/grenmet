@@ -252,6 +252,47 @@ async def test_a_read_that_shows_who_has_access_is_audited_without_people(
         "returned",
         "role_holders",
         "role_assignments",
+        "decisions",
+        "superusers",
+    }
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_the_access_review_audit_row_counts_everything_returned(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Decisions and superusers are counted too, and no reviewer's reason is copied."""
+    person, reviewer = await make_user(db_async), await make_user(db_async)
+    reason = f"reason {uuid.uuid4().hex}"
+    db_async.add(
+        AccessReview(
+            assignment_id=uuid.uuid4(),
+            subject_id=person.id,
+            reviewer_id=reviewer.id,
+            decision="RETAIN",
+            reason=reason,
+            snapshot={},
+        )
+    )
+    reader = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, REVIEWS)
+    reader.roles = [role]
+    await db_async.commit()
+
+    response = await async_client.get(
+        f"{API}/auth/access-reviews", headers=await mfa_headers(db_async, reader)
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert reason in {review["reason"] for review in body["reviews"]}
+    [entry] = await _people_reads(db_async, reader.id)
+    recorded = {change["field"]: change["new"] for change in entry.changes}
+    assert recorded == {
+        "acting_as": role.name,
+        "returned": len(body["assignments"]),
+        "decisions": len(body["reviews"]),
+        "superusers": len(body["superusers"]),
     }
 
 

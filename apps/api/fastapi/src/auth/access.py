@@ -300,7 +300,11 @@ async def read_reviews(session: AsyncSession, actor: User) -> AccessReviewData:
         actor,
         key=REVIEW_READ_KEY,
         entity_id="access-reviews",
-        changes={"returned": (None, len(assignments))},
+        changes={
+            "returned": (None, len(assignments)),
+            "decisions": (None, len(data.reviews)),
+            "superusers": (None, len(data.superusers)),
+        },
     )
     return data
 

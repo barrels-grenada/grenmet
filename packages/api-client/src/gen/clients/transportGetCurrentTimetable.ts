@@ -17,6 +17,7 @@ import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.
 type TransportGetCurrentTimetableResponses = {
   "200": TimetableVersionDetail;
   "401": ApiError;
+  "403": ApiError;
   "404": ApiError;
   "422": ValidationErrorResponse;
   "503": ApiError;

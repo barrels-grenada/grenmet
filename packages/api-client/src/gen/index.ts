@@ -19767,6 +19767,7 @@ export {
   janitorialGetAccessResponseSchema,
   janitorialGetAccessStatus200Schema,
   janitorialGetAccessStatus401Schema,
+  janitorialGetAccessStatus403Schema,
   janitorialGetAccessStatus422Schema,
 } from "./zod/janitorialGetAccessSchema.js";
 export {
@@ -24064,6 +24065,7 @@ export {
   transportGetAccessResponseSchema,
   transportGetAccessStatus200Schema,
   transportGetAccessStatus401Schema,
+  transportGetAccessStatus403Schema,
   transportGetAccessStatus422Schema,
 } from "./zod/transportGetAccessSchema.js";
 export {
@@ -24080,6 +24082,7 @@ export {
   transportGetCurrentTimetableResponseSchema,
   transportGetCurrentTimetableStatus200Schema,
   transportGetCurrentTimetableStatus401Schema,
+  transportGetCurrentTimetableStatus403Schema,
   transportGetCurrentTimetableStatus404Schema,
   transportGetCurrentTimetableStatus422Schema,
   transportGetCurrentTimetableStatus503Schema,

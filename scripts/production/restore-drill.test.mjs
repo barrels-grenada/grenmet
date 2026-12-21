@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -60,6 +61,7 @@ bad = {
     "other environment's dump": with_key(f"staging/core/{batch(now)}/app_prod.dump.age"),
     "leading slash": with_key(f"/{folder}/app_prod.dump.age"),
     "bad database name": with_key(f"{folder}/x.dump.age", "app prod; drop"),
+    "similar folder": with_key(f"production/corex/{batch(now)}/app_prod.dump.age"),
     "no batch folder": with_key("production/core/app_prod.dump.age"),
     "batch in another form": with_key("production/core/b1/app_prod.dump.age"),
     "batch with another ending": with_key(f"production/core/{batch(now, 'x')}/app_prod.dump.age"),
@@ -332,7 +334,7 @@ elif head == "exec" and "DRILL_TOKEN" in args:
 // A fake `aws` on PATH serves the same folder as a bucket, so the real command lines
 // run. FAKE_SIZES maps part of a key to the size the bucket reports for it.
 const FAKE_AWS = `#!/usr/bin/env python3
-import json, os, shutil, sys
+import json, os, shutil, sys, time
 from pathlib import Path
 args = sys.argv[1:]
 root = Path(os.environ["FAKE_BUCKET"])
@@ -351,6 +353,11 @@ elif args[:2] == ["s3api", "head-object"]:
     path = root / option("--key")
     if not path.is_file():
         sys.exit(254)
+    if option("--query") == "LastModified":
+        # AWS CLI 2 prints the ISO form, version 1 the HTTP form.
+        style = os.environ.get("FAKE_DATES", "%Y-%m-%dT%H:%M:%S+00:00")
+        print(time.strftime(style, time.gmtime(path.stat().st_mtime)))
+        sys.exit(0)
     sizes = json.loads(os.environ.get("FAKE_SIZES", "{}"))
     print(next((v for k, v in sizes.items() if k in option("--key")), path.stat().st_size))
 elif args[:2] == ["s3", "cp"]:
@@ -369,12 +376,18 @@ const DATABASES = ["app_prod", "eregister", "wxwatch"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 // What the age stand-in accepts and turns back into "x".
 const SEALED = "age-encryption.org/v1\n-> X25519 stub\nx";
+// An object in the fake bucket; its file time is the bucket's upload time.
+function upload(path, content, uploaded) {
+  writeFileSync(path, content);
+  utimesSync(path, uploaded, uploaded);
+}
+
 // One scheduled backup day in the fake bucket, `daysAgo` days back.
 function writeDay(
   root,
   daysAgo,
   databases = DATABASES,
-  { suffix = ".age", content = SEALED } = {}
+  { suffix = ".age", content = SEALED, uploaded } = {}
 ) {
   const when = new Date(Date.now() - daysAgo * DAY_MS);
   const day = when.toISOString().slice(0, 10).replaceAll("-", "/");
@@ -386,7 +399,8 @@ function writeDay(
   const folder = join(root, "production", day);
   mkdirSync(folder, { recursive: true });
   for (const name of databases) {
-    writeFileSync(join(folder, `${name}_${stamp}.dump${suffix}`), content);
+    const file = join(folder, `${name}_${stamp}.dump${suffix}`);
+    upload(file, content, uploaded ?? when);
   }
 }
 
@@ -399,6 +413,7 @@ function writeCore(
     environment = "production",
     change = (marker) => marker,
     suffix = ".age",
+    uploaded,
   } = {}
 ) {
   const core = join(root, environment, "core");
@@ -406,7 +421,8 @@ function writeCore(
   const name = `${when.toISOString().replace(/[-:]/gu, "").slice(0, 15)}Z-aaaaaaaa`;
   mkdirSync(join(core, name), { recursive: true });
   for (const database of DATABASES) {
-    writeFileSync(join(core, name, `${database}.dump${suffix}`), SEALED);
+    const file = join(core, name, `${database}.dump${suffix}`);
+    upload(file, SEALED, uploaded ?? when);
   }
   const marker = change({
     environment,
@@ -722,6 +738,10 @@ const BAD_MARKERS = {
     ...marker,
     completed_at: 1,
   }),
+  "has a completion time that is not a date": (marker) => ({
+    ...marker,
+    completed_at: "[not a date](https://example.invalid)",
+  }),
   "has a completion time without a timezone": (marker) => ({
     ...marker,
     completed_at: marker.completed_at.slice(0, 19),
@@ -751,6 +771,9 @@ for (const [label, change] of Object.entries(BAD_MARKERS)) {
       });
       if (run.code === 0 || !run.stdout.includes("drill stopped")) {
         fail(run.stdout + run.stderr);
+      }
+      if (run.stdout.includes("example.invalid")) {
+        fail("the summary must not repeat text from the marker");
       }
       if (run.result.backup.source || run.argv.some((a) => a[0] === "run")) {
         fail("a bad marker must stop the drill before anything is restored");
@@ -828,12 +851,15 @@ const NOT_ENCRYPTED = {
 
 for (const [label, populate] of Object.entries(NOT_ENCRYPTED)) {
   test(`newest on production fails when it finds unencrypted: ${label}`, () => {
-    const run = drillRun({ populate });
-    if (run.code === 0 || !run.stdout.includes("not encrypted: ")) {
-      fail(run.stdout + run.stderr);
-    }
-    if (run.result.backup.source || run.argv.some((a) => a[0] === "run")) {
-      fail("nothing may be picked or restored");
+    // With the owner's key and, like the scheduled job, without it.
+    for (const key of [true, false]) {
+      const run = drillRun({ populate, key });
+      if (run.code === 0 || !run.stdout.includes("not encrypted: ")) {
+        fail(run.stdout + run.stderr);
+      }
+      if (run.result.backup.source || run.argv.some((a) => a[0] === "run")) {
+        fail("nothing may be picked or restored");
+      }
     }
   });
 }
@@ -871,13 +897,26 @@ const OLDEST_PLAINTEXT = {
     populate: (root) =>
       writeCore(root, daysSince("2026-12-14T00:00:00Z"), { suffix: "" }),
   },
-  "one later dump in an old folder must be encrypted": {
+  "nightly dumps uploaded later must be encrypted, whatever their name says": {
+    populate: (root) =>
+      writeDay(root, daysSince("2026-12-09T02:00:00Z"), DATABASES, {
+        ...PLAIN,
+        uploaded: new Date("2026-12-14T00:00:00Z"),
+      }),
+  },
+  "a core set uploaded later must be encrypted, whatever its name says": {
+    populate: (root) =>
+      writeCore(root, daysSince("2026-12-09T02:00:00Z"), {
+        suffix: "",
+        uploaded: new Date("2026-12-14T00:00:00Z"),
+      }),
+  },
+  "one dump uploaded later to an old set must be encrypted": {
     populate: (root) => {
-      writeDay(root, daysSince("2026-12-12T16:08:05Z"), DATABASES.slice(1));
-      writeFileSync(
-        join(root, "production/2026/12/12/app_prod_20261215_020000.dump"),
-        "x"
-      );
+      const then = daysSince("2026-12-12T16:08:05Z");
+      writeDay(root, then, DATABASES.slice(1), PLAIN);
+      const uploaded = new Date("2026-12-14T00:00:00Z");
+      writeDay(root, then, DATABASES.slice(0, 1), { ...PLAIN, uploaded });
     },
   },
 };
@@ -897,6 +936,35 @@ for (const [label, { populate, source }] of Object.entries(OLDEST_PLAINTEXT)) {
     }
   });
 }
+
+test("--pick oldest reads the upload time in the form either AWS CLI version prints", () => {
+  const oldest = (uploaded, env) =>
+    drillRun({
+      aws: true,
+      env,
+      flags: ["--pick", "oldest"],
+      populate: (root) =>
+        writeDay(root, daysSince("2026-12-09T02:00:00Z"), DATABASES, {
+          ...PLAIN,
+          uploaded: new Date(uploaded),
+        }),
+    });
+  for (const env of [{}, { FAKE_DATES: "%a, %d %b %Y %H:%M:%S GMT" }]) {
+    const before = oldest("2026-12-13T23:59:59Z", env);
+    if (before.code !== 0) {
+      fail(before.stdout + before.stderr);
+    }
+    const after = oldest("2026-12-14T00:00:00Z", env);
+    if (after.code === 0 || !after.stdout.includes("not encrypted: ")) {
+      fail(after.stdout + after.stderr);
+    }
+  }
+  // Without a time it cannot be shown to be old enough.
+  const unknown = oldest("2026-12-13T23:59:59Z", { FAKE_DATES: "None" });
+  if (unknown.code === 0 || !unknown.stdout.includes("drill stopped")) {
+    fail(unknown.stdout + unknown.stderr);
+  }
+});
 
 const HALF_MIB = SEALED + "x".repeat(512 * 1024);
 const threeHalves = (root) =>
@@ -961,6 +1029,36 @@ test("through the bucket commands, every size is read before the first dump is d
     copied(tooLarge).some((key) => key.endsWith(".dump.age"))
   ) {
     fail(tooLarge.stdout + copied(tooLarge).join("\n"));
+  }
+});
+
+test("a download cannot grow past the size that was read", () => {
+  const large = SEALED + "x".repeat(3 * 1024 * 1024);
+  const run = drillRun({
+    aws: true,
+    populate: (root) =>
+      writeDay(root, 2 * HOUR, DATABASES, { suffix: ".age", content: large }),
+    env: { FAKE_SIZES: JSON.stringify({ app_prod: 100 }) },
+  });
+  if (run.code === 0 || !run.stdout.includes("aws exited with")) {
+    fail(run.stdout + run.stderr);
+  }
+  if (run.argv.some((a) => a[0] === "run")) {
+    fail("nothing may be restored");
+  }
+});
+
+test("a set with far more databases than exist is refused before any size is read", () => {
+  const extra = Array.from({ length: 48 }, (_, i) => `extra_${i}`);
+  const run = drillRun({
+    aws: true,
+    populate: (root) => writeDay(root, 2 * HOUR, [...DATABASES, ...extra]),
+  });
+  if (run.code === 0 || !run.stdout.includes("lists 51 databases")) {
+    fail(run.stdout + run.stderr);
+  }
+  if (run.aws.some((a) => a[1] === "head-object" || a[1] === "cp")) {
+    fail("nothing may be measured or downloaded");
   }
 });
 

@@ -21,9 +21,11 @@ the health check and a few authenticated reads to pass, and removes it again.
 import argparse
 import base64
 import datetime
+import email.utils
 import json
 import os
 import re
+import resource
 import secrets
 import shutil
 import subprocess
@@ -41,6 +43,7 @@ MIB = 1024 * 1024
 # The whole set was 3 MiB on 21 December 2026. To raise it: docs/operations/restore-drill.md.
 DEFAULT_MAX_DOWNLOAD_MIB = 512
 MAX_MARKER_BYTES = MIB  # a real marker is under 2 KB
+MAX_DATABASES = 50  # there are seven
 # Payload CMS tracks its own migrations; it has no Alembic version table.
 DEFAULT_NON_ALEMBIC = "cms"
 # The scheduled production backup (backup-database.yml) writes one dump per database
@@ -58,7 +61,7 @@ YEAR_FOLDER = re.compile(r"production/\d{4}/")
 CORE_BATCH = re.compile(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}")
 # A core set takes minutes to write; its folder is named when it starts.
 MAX_CORE_BACKUP = datetime.timedelta(hours=6)
-# Every backup taken from this time on is encrypted (#2356). The last plaintext ones
+# Every backup uploaded from this time on is encrypted (#2356). The last plaintext ones
 # expire in mid-January 2027; after that only encrypted dumps need to be accepted.
 ENCRYPTED_SINCE = datetime.datetime(2026, 12, 14, tzinfo=datetime.UTC)
 PICKS = ("newest", "oldest")
@@ -153,7 +156,11 @@ class NoCompleteSet(ValueError):
 
 
 def completed_at(marker):
-    completed = datetime.datetime.fromisoformat(marker["completed_at"])
+    try:
+        completed = datetime.datetime.fromisoformat(marker["completed_at"])
+    except ValueError:
+        # Python's own message would repeat the marker's text.
+        raise ValueError("Backup timestamp is not a date") from None
     if completed.tzinfo is None:
         raise ValueError("Backup timestamp must include a timezone")
     return completed
@@ -193,14 +200,15 @@ def manifest_entries(marker, environment):
     names = [item["database"] for item in entries]
     if not names or len(set(names)) != len(names):
         raise ValueError("Backup manifest must list each database once")
-    prefix = f"{environment}/core/"
     batches, result = set(), []
-    for name, key in zip(names, [item["key"] for item in entries], strict=True):
+    for item in entries:
+        name, key = item["database"], item["key"]
         if not DB_NAME.fullmatch(name):
             raise ValueError("Backup manifest has an invalid database name")
-        batch, _, file = key.removeprefix(prefix).partition("/")
+        folders, _, file = key.rpartition("/")
+        root, _, batch = folders.rpartition("/")
         if (
-            not key.startswith(prefix)
+            root != f"{environment}/core"
             or not CORE_BATCH.fullmatch(batch)
             or file not in (f"{name}.dump", f"{name}.dump.age")
         ):
@@ -322,13 +330,6 @@ def earliest_set(*finders):
         raise errors[0]
     taken, entries, _ = min(found, key=lambda item: item[0])
     return taken, entries, sum(item[2] for item in found)
-
-
-def check_oldest_encryption(taken, entries):
-    """Accept a plaintext set only from before backups were encrypted (#2356)."""
-    times = [parsed[1] for _, key in entries if (parsed := parse_daily_key(key))]
-    if max([taken, *times]) >= ENCRYPTED_SINCE:
-        require_encrypted(entries)
 
 
 def discover_daily_oldest(keys, required=DAILY_REQUIRED):
@@ -609,31 +610,46 @@ class Source:
         # not look like a missing marker.
         return key in self.list_keys(key)
 
+    def head(self, key, field):
+        """One field of an object's metadata, read without downloading the object."""
+        return run(
+            [
+                "aws",
+                "s3api",
+                "head-object",
+                "--bucket",
+                os.environ["DO_SPACES_BUCKET"],
+                "--key",
+                key,
+                "--query",
+                field,
+                "--output",
+                "text",
+                "--endpoint-url",
+                os.environ["DO_SPACES_ENDPOINT"],
+            ],
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
     def size(self, key):
-        """An object's size in bytes, read without downloading it."""
+        """An object's size in bytes."""
         if self.source_dir:
             return (self.source_dir / key).stat().st_size
-        return int(
-            run(
-                [
-                    "aws",
-                    "s3api",
-                    "head-object",
-                    "--bucket",
-                    os.environ["DO_SPACES_BUCKET"],
-                    "--key",
-                    key,
-                    "--query",
-                    "ContentLength",
-                    "--output",
-                    "text",
-                    "--endpoint-url",
-                    os.environ["DO_SPACES_ENDPOINT"],
-                ],
-                capture_output=True,
-                text=True,
-            ).stdout
-        )
+        return int(self.head(key, "ContentLength"))
+
+    def uploaded_at(self, key):
+        """When the bucket received an object (a local file's modification time)."""
+        if self.source_dir:
+            return datetime.datetime.fromtimestamp(
+                (self.source_dir / key).stat().st_mtime, datetime.UTC
+            )
+        text = self.head(key, "LastModified")
+        try:
+            return datetime.datetime.fromisoformat(text)
+        except ValueError:
+            # AWS CLI 1 prints the HTTP form.
+            return email.utils.parsedate_to_datetime(text)
 
     def list_daily(self, now, days=3):
         """Object keys under production/YYYY/MM/DD/ for today and the days before."""
@@ -742,10 +758,14 @@ class Source:
                 keys += self.list_keys(folder)
         return keys
 
-    def fetch(self, key, destination):
+    def fetch(self, key, destination, size):
+        """Download an object of ``size`` bytes, as read just before."""
         if self.source_dir:
             shutil.copyfile(self.source_dir / key, destination)
             return
+        # The object may have changed since, so the download cannot write a file larger
+        # than that (or 1 MiB, for the CLI's own small files).
+        most = max(size, MIB)
         run(
             [
                 "aws",
@@ -756,7 +776,8 @@ class Source:
                 "--endpoint-url",
                 os.environ["DO_SPACES_ENDPOINT"],
                 "--only-show-errors",
-            ]
+            ],
+            preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (most, most)),
         )
 
 
@@ -1271,10 +1292,11 @@ def drill(args):
         has_marker = source.exists(marker_key)
 
         def load(key):
-            if source.size(key) > MAX_MARKER_BYTES:
+            size = source.size(key)
+            if size > MAX_MARKER_BYTES:
                 raise ValueError("Backup marker is larger than any real one")
             path = work / "marker.json"
-            source.fetch(key, path)
+            source.fetch(key, path, size)
             return json.loads(path.read_text())
 
         if args.pick == "oldest":
@@ -1319,7 +1341,11 @@ def drill(args):
             raise ValueError(f"No backup marker found for {environment}")
         if oldest:
             taken, entries, skipped = oldest
-            check_oldest_encryption(taken, entries)
+            # A plaintext set counts only if the bucket got it before backups were
+            # encrypted (#2356).
+            plain = [key for _, key in entries if not key.endswith(".age")]
+            if any(source.uploaded_at(key) >= ENCRYPTED_SINCE for key in plain):
+                require_encrypted(entries)
             backup |= {
                 "taken_at": taken.isoformat(),
                 "age_days": max(0, (now - taken).days),
@@ -1327,8 +1353,11 @@ def drill(args):
             }
         core = any(key.startswith(f"{environment}/core/") for _, key in entries)
         backup["source"] = "core" if core else "daily"
+        if len(entries) > MAX_DATABASES:
+            raise ValueError(f"The backup set lists {len(entries)} databases")
         # The whole set is measured before the first dump is downloaded.
-        size = sum(source.size(key) for _, key in entries)
+        sizes = {key: source.size(key) for _, key in entries}
+        size = sum(sizes.values())
         backup["download_bytes"] = size
         backup["download_limit_mib"] = args.max_download_mib
         if size > args.max_download_mib * MIB:
@@ -1342,10 +1371,10 @@ def drill(args):
             if not key.endswith(".age"):
                 # Only the oldest pick gets here: a set from before encryption (#2356).
                 dumps[name] = work / f"{name}.dump"
-                source.fetch(key, dumps[name])
+                source.fetch(key, dumps[name], sizes[key])
                 continue
             encrypted = work / f"{name}.dump.age"
-            source.fetch(key, encrypted)
+            source.fetch(key, encrypted, sizes[key])
             check_age_header(encrypted)
             if args.age_identity:
                 dumps[name] = work / f"{name}.dump"

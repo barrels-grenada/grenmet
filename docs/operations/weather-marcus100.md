@@ -129,21 +129,19 @@ Restore drill, into new throwaway projects and volumes, never over the running s
 | `surface-staging`, `wis2box-staging` | `https://surface.staging.barrels.gd/health/ready/`, `https://wis2box.staging.barrels.gd/oapi/collections` | same answers; only when `WEATHER_HEALTH_PUBLIC=staging` |
 
 - **Timeouts.** Each HTTP call has a hard 10 second timeout. A correct answer slower than 5 seconds counts as a failure ("slow"). Redirects are never followed: a redirect is a wrong answer.
-- **Alerts.** After two failures in a row for one target (so within about ten minutes) it alerts once; it stays quiet while the target stays down; it alerts once more on recovery. State is `/var/lib/grenmet-weather-health/state.json` (failure count and alerted flag per target; no secrets). If an alert cannot be sent, the next run tries again.
+- **Alerts.** After two failures in a row for one target (so within about ten minutes) it alerts once, with one comment per run listing every target that changed; it stays quiet while the target stays down; it alerts once more on recovery. State is `/var/lib/grenmet-weather-health/state.json` (failure count and alerted flag per target; no secrets). If an alert cannot be sent, the next run tries again and the unit exits 2, so `systemctl --failed` shows it.
 - **Channel.** The same one the other factory checks use: a comment on the open `factory-landed` issue, which the owner's phone follows (as in `docs/agents/factory-health.md` and `backup-stale-alert.yml`). It needs `gh` and a `GH_TOKEN` in the environment file; with no open `factory-landed` issue no alert is sent, and the failure still shows in the journal and as a failed unit.
 - **Public names and Cloudflare Access.** `*.staging.barrels.gd` sits behind the one Access gate (above; `docs/infrastructure.md`). The public checks send the Access service token (`PROBE_ACCESS_CLIENT_ID` and `PROBE_ACCESS_CLIENT_SECRET`, the same names `scripts/monitoring/probe.py` uses) read from the environment file, and only to https hosts under `staging.barrels.gd`. Without `WEATHER_HEALTH_PUBLIC=staging` only the local checks run. The production names are not live, so they are not checked yet; add them when they are.
 
 Why a new script and not an existing mechanism: the API uptime worker (`apps/api/fastapi/src/monitoring/uptime.py`) records the QMS availability of the GMS website and CAP feed from the API host, so it cannot reach marcus100's loopback ports or Docker, and it stores history rather than alerting. `scripts/monitoring/probe.py` probes the service catalogue from the droplets and reports to Better Stack through `deploy.yml`; it also cannot see loopback or Docker, and wiring it in means editing `.github`. The new script reuses the monitoring folder (its tests already run in CI), the Access token names and the factory alert channel.
 
-Install (owner, on marcus100; nothing here is run by the repository). `/opt/grenmet` must hold a checkout of `dev` that contains the script.
+Install (owner, on marcus100; nothing here is run by the repository). The script must be in the trusted deployed checkout at `/opt/grenmet`, the same one the backup and collector units run from (`infra/weather/README.md`); do not point that checkout at a developer branch for this.
 
 ```bash
-sudo install -d -m 0700 /etc/grenmet
-sudo install -m 0600 /dev/null /etc/grenmet/weather-health.env
+sudo install -m 0600 -o root -g root /dev/null /etc/grenmet/weather-health.env
 sudoedit /etc/grenmet/weather-health.env   # GH_TOKEN=<fine-grained, Issues: write on barrels-grenada/grenmet>
                                            # optional: WEATHER_HEALTH_PUBLIC=staging
                                            #           PROBE_ACCESS_CLIENT_ID=... PROBE_ACCESS_CLIENT_SECRET=...
-sudo chown root:deploy /etc/grenmet/weather-health.env && sudo chmod 0640 /etc/grenmet/weather-health.env
 sudo install -m 0644 infra/weather/systemd/grenmet-weather-health.service infra/weather/systemd/grenmet-weather-health.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start grenmet-weather-health.service   # one manual run first

@@ -20,6 +20,7 @@ container, and (optionally) the public staging names. Standard library only.
 Exit status: 0 when every target is healthy, 1 when any target failed this run.
 """
 
+import http.client
 import json
 import os
 import socket
@@ -162,16 +163,31 @@ def run_check(target, fetch=http_fetch, docker=docker_health):
         return None
     except (TimeoutError, subprocess.TimeoutExpired):  # fmt: skip
         return f"no answer within {TIMEOUT_SECONDS:.0f}s"
-    except (OSError, ValueError) as error:  # fmt: skip
+    except (OSError, ValueError, RuntimeError, LookupError, TypeError, AttributeError, http.client.HTTPException, subprocess.SubprocessError) as error:  # fmt: skip
         return f"unreachable: {type(error).__name__}"
 
 
+def valid_entry(entry):
+    return (
+        isinstance(entry, dict)
+        and type(entry.get("failures")) is int
+        and entry["failures"] >= 0
+        and type(entry.get("alerted", False)) is bool
+        and type(entry.get("recovery_pending", False)) is bool
+    )
+
+
 def load_state(path):
+    """Saved state, or an empty one when the file is missing or not valid."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):  # fmt: skip
+    except (OSError, ValueError, RuntimeError):  # fmt: skip
         return {}
-    return data if isinstance(data, dict) else {}
+    if not isinstance(data, dict) or not all(
+        isinstance(k, str) and valid_entry(v) for k, v in data.items()
+    ):
+        return {}
+    return data
 
 
 def save_state(path, state):
@@ -183,16 +199,24 @@ def save_state(path, state):
 
 
 def step(entry, reason):
-    """Advance one target's state. Returns (new entry, alert kind or None)."""
-    entry = {
-        "failures": int(entry.get("failures", 0)),
-        "alerted": bool(entry.get("alerted", False)),
-    }
+    """Advance one target's state. Returns (new entry, alert kind or None).
+
+    A recovery whose alert could not be sent stays `recovery_pending`; a new outage
+    drops it, because the next down alert tells the story.
+    """
+    failures = entry.get("failures", 0)
+    alerted = entry.get("alerted", False)
+    pending = entry.get("recovery_pending", False)
     if reason is None:
-        alert = "recovered" if entry["alerted"] else None
-        return {"failures": 0, "alerted": False}, alert
-    entry["failures"] += 1
-    if entry["failures"] >= ALERT_AFTER and not entry["alerted"]:
+        kind = "recovered" if alerted or pending else None
+        return {
+            "failures": 0,
+            "alerted": False,
+            "recovery_pending": kind is not None,
+        }, kind
+    failures += 1
+    entry = {"failures": failures, "alerted": alerted, "recovery_pending": False}
+    if failures >= ALERT_AFTER and not alerted:
         return entry, "down"
     return entry, None
 
@@ -237,20 +261,28 @@ def send_alert(text, run=subprocess.run):
     return done.returncode == 0
 
 
-def alert_text(kind, name, reason, failures, host):
-    if kind == "down":
-        return (
-            f"Weather server down: {name} on {host} failed {failures} checks in a row "
-            f"({reason}). See docs/operations/weather-marcus100.md."
-        )
-    return f"Weather server recovered: {name} on {host} answers again."
+def alert_text(changes, host):
+    """One comment for every target whose state changed this run."""
+    lines = []
+    for kind, name, reason, failures in changes:
+        if kind == "down":
+            lines.append(f"- DOWN {name}: failed {failures} checks in a row ({reason})")
+        else:
+            lines.append(f"- RECOVERED {name}: answers again")
+    return (
+        f"Weather servers on {host}:\n\n"
+        + "\n".join(lines)
+        + "\n\nSee docs/operations/weather-marcus100.md."
+    )
 
 
 def run_all(
     env, state_path, host, fetch=http_fetch, docker=docker_health, alert=send_alert
 ):
+    """Returns 0 healthy, 1 a target failed, 2 an alert was due but not sent."""
     state = load_state(state_path)
     failed = 0
+    changes = []
     for target in build_targets(env):
         name = target[0]
         reason = run_check(target, fetch, docker)
@@ -261,14 +293,23 @@ def run_all(
         else:
             print(f"ok   {name}")
         if kind:
-            text = alert_text(kind, name, reason, entry["failures"], host)
-            sent = alert(text)
-            print(f"alert {kind} {name}: {'sent' if sent else 'not sent, will retry'}")
-            # A down alert marks the target alerted only once it was sent; a recovery
-            # alert that failed keeps the target alerted, so the next run retries.
-            entry["alerted"] = sent if kind == "down" else not sent
+            changes.append((kind, name, reason, entry["failures"]))
         state[name] = entry
+    undelivered = False
+    if changes:
+        sent = alert(alert_text(changes, host))
+        print(f"alert for {len(changes)} target(s): {'sent' if sent else 'not sent'}")
+        undelivered = not sent
+        for kind, name, _reason, _failures in changes:
+            # Unsent alerts stay due: a down target is not marked alerted, a
+            # recovery stays pending, and the next run tries again.
+            if sent and kind == "down":
+                state[name]["alerted"] = True
+            elif sent:
+                state[name]["recovery_pending"] = False
     save_state(state_path, state)
+    if undelivered:
+        return 2
     return 1 if failed else 0
 
 

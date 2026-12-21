@@ -1,3 +1,4 @@
+import http.client
 import json
 import socket
 import tempfile
@@ -133,6 +134,7 @@ class StateTests(unittest.TestCase):
     def test_recovery_alerts_once(self):
         entry, kind = wh.step({"failures": 3, "alerted": True}, None)
         self.assertEqual(kind, "recovered")
+        entry["recovery_pending"] = False  # the recovery alert was sent
         entry, kind = wh.step(entry, None)
         self.assertIsNone(kind)
 
@@ -165,37 +167,99 @@ class RunTests(unittest.TestCase):
         self.up = False
         self.assertEqual(self.run_once(), 1)
         self.assertEqual(self.sent, [])
+        self.assertEqual(self.run_once(), 1)
+        # One comment lists all three targets.
+        self.assertEqual(len(self.sent), 1)
+        for name in ("surface-local", "wis2box-local", "elasticsearch"):
+            self.assertIn(f"DOWN {name}", self.sent[0])
         self.run_once()
-        self.assertEqual(len(self.sent), 3)
-        self.assertTrue(all("down" in t for t in self.sent))
         self.run_once()
-        self.run_once()
-        self.assertEqual(len(self.sent), 3)
+        self.assertEqual(len(self.sent), 1)
         self.up = True
         self.assertEqual(self.run_once(), 0)
-        self.assertEqual(len(self.sent), 6)
-        self.assertTrue(all("recovered" in t for t in self.sent[3:]))
+        self.assertEqual(len(self.sent), 2)
+        self.assertIn("RECOVERED surface-local", self.sent[1])
         self.run_once()
-        self.assertEqual(len(self.sent), 6)
+        self.assertEqual(len(self.sent), 2)
 
-    def test_failed_alert_is_retried(self):
+    def test_failed_alert_is_retried_and_exits_2(self):
         self.up = False
         self.run_once()
-        self.run_once(alert_ok=False)
-        self.assertEqual(len(self.sent), 3)
+        self.assertEqual(self.run_once(alert_ok=False), 2)
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(self.run_once(), 1)
+        self.assertEqual(len(self.sent), 2)
+        self.assertEqual(self.run_once(), 1)
+        self.assertEqual(len(self.sent), 2)
+
+    def test_failed_recovery_alert_does_not_silence_the_next_outage(self):
+        self.up = False
         self.run_once()
-        self.assertEqual(len(self.sent), 6)
+        self.run_once()
+        self.up = True
+        self.assertEqual(self.run_once(alert_ok=False), 2)
+        self.assertEqual(len(self.sent), 2)
+        self.up = False
+        self.run_once()
+        self.assertEqual(len(self.sent), 2)
+        self.run_once()
+        self.assertEqual(len(self.sent), 3)
+        self.assertIn("DOWN surface-local", self.sent[2])
+
+    def test_failed_recovery_alert_is_retried(self):
+        self.up = False
+        self.run_once()
+        self.run_once()
+        self.up = True
+        self.run_once(alert_ok=False)
+        self.run_once()
+        self.assertEqual(len(self.sent), 3)
+        self.assertIn("RECOVERED", self.sent[2])
+        self.run_once()
+        self.assertEqual(len(self.sent), 3)
+
+    def test_a_crashing_check_counts_as_a_failure_and_state_is_saved(self):
+        def fetch(url, headers):
+            raise http.client.IncompleteRead(b"")
+
+        target = surface("http://x/")
+        self.assertIn("IncompleteRead", wh.run_check(target, fetch=fetch))
+        deep = "[" * 100000
+        target = ("s", "http", "http://x/", {}, wh.expect_surface)
+        self.assertIn(
+            "RecursionError",
+            wh.run_check(target, fetch=lambda u, h: (200, deep, 0.1)),
+        )
+        self.assertEqual(
+            wh.run_all(
+                {}, self.state, "h", fetch, lambda n: (0, "healthy"), lambda t: True
+            ),
+            1,
+        )
+        self.assertTrue(self.state.exists())
 
     def test_state_file_persists_and_holds_no_secret(self):
         self.up = False
         self.run_once()
         data = json.loads(self.state.read_text())
-        self.assertEqual(data["surface-local"], {"failures": 1, "alerted": False})
+        self.assertEqual(
+            data["surface-local"],
+            {"failures": 1, "alerted": False, "recovery_pending": False},
+        )
 
     def test_corrupt_state_is_ignored(self):
         self.state.parent.mkdir(parents=True)
-        self.state.write_text("{not json")
-        self.assertEqual(self.run_once(), 0)
+        for bad in (
+            "{not json",
+            "[]",
+            '{"surface-local": 5}',
+            '{"surface-local": {"failures": "x"}}',
+            '{"surface-local": {"failures": true}}',
+            '{"surface-local": {"failures": 1, "alerted": "yes"}}',
+        ):
+            self.state.write_text(bad)
+            self.assertEqual(wh.load_state(self.state), {}, bad)
+            self.assertEqual(self.run_once(), 0)
 
 
 class TargetTests(unittest.TestCase):

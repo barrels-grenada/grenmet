@@ -450,3 +450,14 @@ test("formatDisk hides the home path", () => {
   assert.ok(formatDisk(d).startsWith("~:"));
   assert.equal(formatDisk(d).includes(homedir()), false);
 });
+
+test("the sweep skips the file scan because git status follows", () => {
+  const dir = oldRepo();
+  try {
+    writeFileSync(join(dir, "new.txt"), "n");
+    assert.match(activityReason(dir, 2 * HOUR), FILE_RECENT);
+    assert.equal(activityReason(dir, 2 * HOUR, { files: false }), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

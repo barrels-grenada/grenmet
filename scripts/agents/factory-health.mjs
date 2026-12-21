@@ -263,6 +263,7 @@ export function activityReason(
     procRoot = "/proc",
     list = readdirSync,
     cwds,
+    files: checkFiles = true,
   } = {}
 ) {
   const gitDir = sh("git", ["-C", dir, "rev-parse", "--absolute-git-dir"]);
@@ -273,6 +274,22 @@ export function activityReason(
   );
   if (now - gitNewest < idleMs)
     return "git index, HEAD or reflog changed recently";
+  for (const name of SESSION_LOCK_DIRS) {
+    let entries = [];
+    try {
+      entries = list(join(dir, name));
+    } catch {
+      continue;
+    }
+    if (entries.some((e) => String(e.name ?? e).includes("lock")))
+      return `${name} session lock present`;
+  }
+  const pids = processesInside(dir, procRoot, process.pid, cwds);
+  if (pids.length > 0)
+    return `process ${pids.slice(0, 3).join(", ")} is running inside`;
+  // Last and optional: the sweep passes `files: false` because its `git status`
+  // runs next and keeps any worktree with a modified or untracked file anyway.
+  if (!checkFiles) return null;
   const files = sh(
     "git",
     ["-C", dir, "ls-files", "-m", "-o", "--exclude-standard", "-z"],
@@ -292,19 +309,6 @@ export function activityReason(
     idleMs
   )
     return "a tracked or untracked file changed recently";
-  for (const name of SESSION_LOCK_DIRS) {
-    let entries = [];
-    try {
-      entries = list(join(dir, name));
-    } catch {
-      continue;
-    }
-    if (entries.some((e) => String(e.name ?? e).includes("lock")))
-      return `${name} session lock present`;
-  }
-  const pids = processesInside(dir, procRoot, process.pid, cwds);
-  if (pids.length > 0)
-    return `process ${pids.slice(0, 3).join(", ")} is running inside`;
   return null;
 }
 
@@ -346,6 +350,7 @@ export function runSteps(args, deps) {
         sh,
         now,
         cwds,
+        files: false,
       });
     };
     const code = sweep(

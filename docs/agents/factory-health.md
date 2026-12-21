@@ -46,7 +46,7 @@ file inside blocks removal, and so does any ignored such file elsewhere.
 
 A worktree is skipped (and the log says why) if any of these is younger than
 `--idle-hours` (default 2) or true: the mtime of its git `index`, `HEAD` or
-`logs/HEAD`; the newest mtime of any modified tracked or untracked, not ignored, file (`git ls-files -m -o`, so unchanged files are not stat-ed); a
+`logs/HEAD`; the newest mtime of any modified tracked or untracked, not ignored, file (`git ls-files -m -o`, so unchanged files are not stat-ed; the scheduled sweep skips this scan because the `git status` that follows keeps any worktree with a modified or untracked file anyway); a
 `.claude` or `.codex` folder holding a file named like a lock; any live process
 (other than this one) whose working directory is inside it, read from
 `/proc/*/cwd` (scanned once per run). Anything unreadable, or over 50,000 files, counts as active.

@@ -2,7 +2,7 @@
 
 **Owner:** GMS operational service (warnings). Barrels maintains the code; GMS owns warning policy and thresholds. Ported from WMO's cap-composer.
 
-Routes: authenticated `/api/v1/cap/*` and `/api/v1/hazard-profiles/*` (all but `/draft` are served by `src/hazard_library`); **public, unauthenticated** `/api/cap/*` (`public_router`, no `/v1`).
+Routes: authenticated `/api/v1/cap/*` and `/api/v1/cap/hazard-profiles/*` (all but `/draft` are served by `src/hazard_library`); **public, unauthenticated** `/api/cap/*` (`public_router`, no `/v1`).
 
 This file holds the rules in short form. How each part works (layout, mechanics, keys, tests) is in
 [`docs/api/cap-reference.md`](../../../../../docs/api/cap-reference.md): read the section for the

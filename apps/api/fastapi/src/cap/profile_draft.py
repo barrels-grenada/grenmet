@@ -31,7 +31,7 @@ async def create_draft(
     payload: CapProfileDraftRequest,
 ) -> CapAlertPublic:
     profile = await profiles.read_for_draft(session, current_user, profile_id)
-    if not profile.usable:
+    if not profile.usable or profile.definition is None:
         raise CapStateError("Approve the profile before using it to start an alert.")
     definition = profile.definition
     subtype = next((s for s in definition.subtypes if s.name == payload.subtype), None)

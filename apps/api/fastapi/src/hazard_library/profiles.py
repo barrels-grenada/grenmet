@@ -202,7 +202,9 @@ class ProfileForDraft(NamedTuple):
 
     key: str
     version: int
-    definition: CapProfileDefinition
+    # None until the version is usable: an unapproved version is not validated, so
+    # a stored definition that no longer fits the schema still gets the 409.
+    definition: CapProfileDefinition | None
     usable: bool
 
 
@@ -211,14 +213,17 @@ async def read_for_draft(
 ) -> ProfileForDraft:
     """One profile version for ``cap`` to draft an alert from; locks the row as before.
 
-    ``usable`` is False until a reviewer approves the version. The caller refuses
+    ``usable`` is False until a reviewer approves the version, and ``definition`` is then None. The caller refuses
     the draft with its own error; this module never reads CAP alerts.
     """
     require_permission(current_user=current_user, permission_key="cap.alert.create")
     row = await get_row(session, profile_id)
+    usable = transitions.profile_is_usable(row.state)
     return ProfileForDraft(
         key=row.key,
         version=row.version,
-        definition=CapProfileDefinition.model_validate(row.definition),
-        usable=transitions.profile_is_usable(row.state),
+        definition=CapProfileDefinition.model_validate(row.definition)
+        if usable
+        else None,
+        usable=usable,
     )

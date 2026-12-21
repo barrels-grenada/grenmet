@@ -13,6 +13,7 @@ from src.auth.models import User
 from src.cap import profile_draft
 from src.cap.exceptions import CapStateError, CapValidationFailedError
 from src.hazard_library import profiles
+from src.hazard_library.models import CapHazardProfile
 from src.hazard_library.schemas import CapProfileDraftRequest, CapProfileSave
 from tests.hazard_library.test_profiles import definition
 from tests.hazard_library.test_profiles import profile_session as profile_session
@@ -83,4 +84,25 @@ async def test_approved_profile_starts_only_a_draft_with_version_provenance(
             CapProfileDraftRequest(
                 subtype="Earthquake", level="Warning", colour="orange"
             ),
+        )
+
+
+async def test_stored_draft_that_no_longer_fits_the_schema_still_answers_409(
+    profile_session: AsyncSession,
+) -> None:
+    author = User(id=uuid.uuid4(), is_superuser=True)
+    row = CapHazardProfile(
+        key=f"test-{uuid.uuid4().hex}",
+        version=1,
+        definition={"unexpected": True},
+        created_by=author.id,
+    )
+    profile_session.add(row)
+    await profile_session.flush()
+    with pytest.raises(CapStateError):
+        await profile_draft.create_draft(
+            profile_session,
+            author,
+            row.id,
+            CapProfileDraftRequest(subtype="Heat", level="Outlook"),
         )

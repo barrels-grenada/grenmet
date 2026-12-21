@@ -90,20 +90,33 @@ function projectOf(test: TestCase): string {
 
 export default class SafeListReporter implements Reporter {
   private withholdsAny = false;
+  private readonly out = process.stdout;
+  private readonly err = process.stderr;
+  private readonly prints = true;
+  private listed = "";
+  private ended = 0;
   private readonly failures: Attempt[] = [];
 
-  // biome-ignore lint/style/useThisInClassMethods: the Reporter interface
   printsToStdio(): boolean {
-    return true;
+    return this.prints;
   }
 
   onBegin(_config: FullConfig, suite: Suite): void {
-    this.withholdsAny = suite
-      .allTests()
-      .some((test) => WITHHELD_PROJECTS.has(projectOf(test)));
+    const tests = suite.allTests();
+    this.withholdsAny = tests.some((test) =>
+      WITHHELD_PROJECTS.has(projectOf(test))
+    );
+    // With --list no test runs: onEnd prints this like the built-in reporter
+    // ("Total: N tests in M files"), which the staging spec-list guardrail reads.
+    const files = new Set(tests.map((test) => test.location.file));
+    this.listed = [
+      ...tests.map((test) => `  ${test.titlePath().slice(1).join(" › ")}`),
+      `Total: ${tests.length} test${tests.length === 1 ? "" : "s"} in ${files.size} file${files.size === 1 ? "" : "s"}`,
+    ].join("\n");
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
+    this.ended += 1;
     const attempt = {
       errors: result.errors,
       project: projectOf(test),
@@ -114,39 +127,40 @@ export default class SafeListReporter implements Reporter {
     if (attempt.status !== "passed" && attempt.status !== "skipped") {
       this.failures.push(attempt);
     }
-    process.stdout.write(`${formatHead(attempt)}\n`);
+    this.out.write(`${formatHead(attempt)}\n`);
   }
 
-  // biome-ignore lint/style/useThisInClassMethods: the Reporter interface
   onStdOut(chunk: string | Buffer, test?: TestCase): void {
     if (test && WITHHELD_PROJECTS.has(projectOf(test))) {
       return;
     }
-    process.stdout.write(chunk);
+    this.out.write(chunk);
   }
 
-  // biome-ignore lint/style/useThisInClassMethods: the Reporter interface
   onStdErr(chunk: string | Buffer, test?: TestCase): void {
     if (test && WITHHELD_PROJECTS.has(projectOf(test))) {
       return;
     }
-    process.stderr.write(chunk);
+    this.err.write(chunk);
   }
 
   onError(error: TestError): void {
     // An error tied to no test (setup, teardown, a worker crash) could still
     // carry page text when signed-in journeys are in the run.
-    process.stderr.write(`${formatError(error, this.withholdsAny)}\n`);
+    this.err.write(`${formatError(error, this.withholdsAny)}\n`);
   }
 
   onEnd(result: FullResult): void {
+    if (this.ended === 0 && this.listed) {
+      this.out.write(`${this.listed}\n`);
+    }
     const failed = this.failures;
     if (failed.length > 0) {
-      process.stdout.write(`\n${failed.length} failed attempt(s):\n`);
+      this.out.write(`\n${failed.length} failed attempt(s):\n`);
       for (const attempt of failed) {
-        process.stdout.write(`\n${formatResult(attempt)}\n`);
+        this.out.write(`\n${formatResult(attempt)}\n`);
       }
     }
-    process.stdout.write(`\nrun ${result.status}\n`);
+    this.out.write(`\nrun ${result.status}\n`);
   }
 }

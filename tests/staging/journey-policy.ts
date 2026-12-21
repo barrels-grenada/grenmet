@@ -115,23 +115,28 @@ const MESSAGE_PROPERTY = /\bmessage:\s*/u;
 /** The only allowed form: this comment alone on the line directly above the call. */
 const REDACTED_MARK = /^\s*\/\/ guard-allow-redacted\s*$/u;
 
+/** The index of the quote that closes the string opened at `open`. */
+function closingQuote(source: string, open: number): number {
+  const quote = source[open];
+  for (let i = open + 1; i < source.length; i += 1) {
+    if (source[i] === "\\") {
+      i += 1;
+    } else if (source[i] === quote) {
+      return i;
+    }
+  }
+  return source.length;
+}
+
 /** Top-level pieces of the text from `from` on, split at commas, until the bracket that closes it. */
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one small scanner over quotes and brackets
 function splitTopLevel(source: string, from: number): string[] {
   const parts: string[] = [];
   let depth = 0;
   let start = from;
-  let quote = "";
   for (let i = from; i < source.length; i += 1) {
     const char = source[i] ?? "";
-    if (quote) {
-      if (char === "\\") {
-        i += 1;
-      } else if (char === quote) {
-        quote = "";
-      }
-    } else if (char === '"' || char === "'" || char === "`") {
-      quote = char;
+    if (char === '"' || char === "'" || char === "`") {
+      i = closingQuote(source, i);
     } else if ("([{".includes(char)) {
       depth += 1;
     } else if (")]}".includes(char)) {

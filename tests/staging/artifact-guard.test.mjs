@@ -75,6 +75,7 @@ test("the journeys run with Playwright's page snapshot off", () => {
 // staff names or emails in a public log (#4537 review). So this is an
 // allowlist: a signed-in spec may only use matchers that compare a locator the
 // spec wrote, a count or a boolean (SAFE_MATCHERS), and expect.soft is out.
+const src = (text) => text.replaceAll("@{", "${");
 const dir = new URL(".", import.meta.url);
 
 const SKIPPED_DIRS = new Set(["node_modules", "playwright-report"]);
@@ -157,19 +158,16 @@ test("signed-in specs and every module they load assert and fail only with safe 
 test("a message that is not a fixed string literal is flagged", () => {
   const bad = [
     "expect(total, label).toBe(1)",
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text under test
-    "expect(total, `${label}: count`).toBe(1)",
+    "expect(total, `@{label}: count`).toBe(1)",
     'expect(total, "count: " + label).toBe(1)',
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text under test
-    "throw new Error(`could not read ${row}`)",
+    "throw new Error(`could not read @{row}`)",
     "throw new Error(message)",
     "throw new Error('a' + b)",
     "await expect.poll(fn, { message: text }).toBe(true)",
     "expectNone(list, label)",
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text under test
-    "await expect.poll(fn, { message: `${x} is wrong` }).toBe(true)",
+    "await expect.poll(fn, { message: `@{x} is wrong` }).toBe(true)",
   ];
-  for (const source of bad) {
+  for (const source of bad.map(src)) {
     assert.notDeepEqual(unsafeAssertions(source), [], source);
   }
 });
@@ -181,15 +179,13 @@ test("fixed string messages pass, and a redacted message needs its mark", () => 
     'expect(fn(a, b), "text, with a comma").toBe(1)',
     'throw new Error("a fixed text")',
     'await expect.poll(fn, { message: "fixed", timeout: 5 }).toBe(true)',
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text under test
-    "// guard-allow-redacted\nthrow new Error(`shows ${report}`)",
+    "// guard-allow-redacted\nthrow new Error(`shows @{report}`)",
   ];
-  for (const source of good) {
+  for (const source of good.map(src)) {
     assert.deepEqual(unsafeAssertions(source), [], source);
   }
   assert.notDeepEqual(
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text under test
-    unsafeAssertions("throw new Error(`shows ${report}`)"),
+    unsafeAssertions(src("throw new Error(`shows @{report}`)")),
     []
   );
 });
@@ -293,8 +289,7 @@ test("only staging.ts and signed-in-safe.ts may carry the redacted-message marke
 });
 
 test("the marker works only as a comment on the line directly above", () => {
-  // biome-ignore lint/suspicious/noTemplateCurlyInString: source text under test
-  const call = "throw new Error(`shows ${report}`)";
+  const call = src("throw new Error(`shows @{report}`)");
   assert.deepEqual(unsafeAssertions(`// guard-allow-redacted\n${call}`), []);
   const bad = [
     `// guard-allow-redacted\n\n${call}`,

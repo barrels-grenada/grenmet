@@ -2,7 +2,7 @@
 
 **Status:** Built and checked in Workers preview; additive and off. No Worker is deployed and no domain is attached. No Docker service exists for ops yet.  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-17  
+**Last updated:** 2026-12-21  
 **Issue:** #4265 slice O1 (ADR-0073 phase 3, #2653)
 
 `apps/web/ops` (the operations picture desk, `ops.barrels.gd/<org>`) builds for
@@ -81,6 +81,24 @@ put them in a file, a chat or a shell history line.
 6. Production: `pnpm --dir apps/web/ops exec wrangler deploy` (no `--env`), then
    attach `ops.barrels.gd` to `ops-web` the same way. Keep the Docker service
    (none yet) out of this until a later slice decides.
+
+## Production go-live (planned Wed 23 Dec 2026, #4265)
+
+Why `ops.barrels.gd` redirects to the homepage today: the production Worker `ops-web` has
+never been deployed (the workflow runs on a published release, and v1.28.0 predates it), and
+the live "Unbuilt and unknown hosts" redirect rule (302 to `https://barrels.gd/`) has to be
+re-applied from `scripts/production/cloudflare-hosts.json`, which already lists `ops`
+for production. The repository needs no further change for the cutover; the steps are the
+owner's, in this order:
+
+1. Edge rule: run `python3 scripts/production/cloudflare-redirect-rules.py` (plan), then `--apply`.
+   Check `python3 scripts/production/cloudflare-drift-check.py` exits 0.
+2. Worker secrets on `ops-web`: `OPS_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET` (the API's production values).
+3. Publish the release (production environment approval). `deploy-ops-workers.yml` deploys `ops-web`.
+4. Attach the custom domain `ops.barrels.gd` to `ops-web` (Workers, Settings, Domains and Routes).
+5. Check `curl -s https://ops.barrels.gd/api/health` answers `{"service":"web-ops","status":"ok"}`, and
+   `curl -sI https://ops.barrels.gd/` answers 307 to `/signin`.
+Rollback: remove the custom domain, or `wrangler rollback` (no `--env`).
 
 ## Rollback
 

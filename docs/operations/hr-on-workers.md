@@ -2,7 +2,7 @@
 
 **Status:** Slice H1 (#4265). Config and build are in the repo and additive: nothing is deployed and no domain is attached. HR has no Docker service, so nothing else serves it either (`hr.barrels.gd` is still planned, not live).  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-17  
+**Last updated:** 2026-12-21  
 **Issue:** #4265 (ADR-0073 phase 3)
 
 `apps/web/hr` builds for Workers the same way `apps/web/gaa-admin` does. Read
@@ -78,6 +78,24 @@ Not in this slice: the release-scope entry, a Compose service and a Traefik rout
 6. Production: put the bundle on `hr-web` (`wrangler secret put` can create the
    Worker first), then attach `hr.barrels.gd`. HR has no Docker service yet, so there
    is nothing to keep running beside it.
+
+## Production go-live (planned Wed 23 Dec 2026, #4265)
+
+Why `hr.barrels.gd` redirects to the homepage today: the production Worker `hr-web` has
+never been deployed (the workflow runs on a published release, and v1.28.0 predates it), and
+the live "Unbuilt and unknown hosts" redirect rule (302 to `https://barrels.gd/`) has to be
+re-applied from `scripts/production/cloudflare-hosts.json`, which already lists `hr`
+for production. The repository needs no further change for the cutover; the steps are the
+owner's, in this order:
+
+1. Edge rule: run `python3 scripts/production/cloudflare-redirect-rules.py` (plan), then `--apply`.
+   Check `python3 scripts/production/cloudflare-drift-check.py` exits 0.
+2. Worker secrets on `hr-web`: `HR_SSO_CLIENT_SECRET` (the API's production value).
+3. Publish the release (production environment approval). `deploy-hr-workers.yml` deploys `hr-web`.
+4. Attach the custom domain `hr.barrels.gd` to `hr-web` (Workers, Settings, Domains and Routes).
+5. Check `curl -s https://hr.barrels.gd/api/health` answers `{"service":"web-hr","status":"ok"}`, and
+   `curl -sI https://hr.barrels.gd/` answers 307 to `/signin`.
+Rollback: remove the custom domain, or `wrangler rollback` (no `--env`).
 
 ## Rollback
 

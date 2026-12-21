@@ -3,7 +3,7 @@
 Only ``db_async`` clears and seeds the database. A test that requests
 ``async_client`` without it sees whatever the previous test on the worker left
 behind, so it passes today and breaks the day the order changes (a new test, a
-shard rebalance, ``TEST_SHUFFLE_SEED``). The guard in ``tests/conftest.py``
+shard rebalance, ``TEST_SHUFFLE_SEED``, or ``TEST_REVERSE_ORDER=1`` for the reversed run). The guard in ``tests/conftest.py``
 fails such a test unless it:
 
 * requests ``db_async`` (directly, through a fixture, or ``usefixtures``), or

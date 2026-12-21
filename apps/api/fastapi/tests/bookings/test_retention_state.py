@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bookings.events import (
@@ -154,6 +155,7 @@ async def test_route_counts_each_state_and_sends_no_personal_data(
     assert set(body["retention"]) == {"total", "counts"}
 
 
+@pytest.mark.no_db_reset
 async def test_route_refuses_without_sign_in(
     async_client: httpx.AsyncClient,
 ) -> None:

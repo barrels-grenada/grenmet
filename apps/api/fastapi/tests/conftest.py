@@ -53,6 +53,7 @@ from tests.sharding import load_durations, parse_shard, shard_of
 from tests.shuffle import (
     env_seed,
     resolve_seed,
+    reversal_ignored_note,
     reverse_items,
     reverse_requested,
     shuffle_items,
@@ -681,6 +682,7 @@ class _Shuffler:
         return (
             f"shuffled test order: seed={self.seed} "
             f"(replay: TEST_SHUFFLE_SEED={self.seed})"
+            f"{reversal_ignored_note(self.seed)}"
         )
 
     @pytest.hookimpl(trylast=True)

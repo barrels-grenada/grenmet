@@ -117,6 +117,7 @@ async def test_other_apps_tokens_are_401(
     assert resp.status_code == 401
 
 
+@pytest.mark.no_db_reset
 async def test_unauthenticated_is_401(async_client: httpx.AsyncClient) -> None:
     assert (await async_client.get(URL)).status_code == 401
 

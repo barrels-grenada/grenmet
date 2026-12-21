@@ -121,6 +121,7 @@ def test_corruption_aborts_before_writes_and_paths_are_confined(
         import_manifest(tmp_path, "manifest.json")
 
 
+@pytest.mark.no_db_reset
 async def test_nhc_reader_and_history(async_client, weather_engine, tmp_path):
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from sqlalchemy.pool import NullPool
@@ -218,6 +219,7 @@ def image_manifest(root):
     return manifest, raw
 
 
+@pytest.mark.no_db_reset
 async def test_nhc_image_import_to_authenticated_delivery(
     async_client, weather_engine, tmp_path, monkeypatch
 ):

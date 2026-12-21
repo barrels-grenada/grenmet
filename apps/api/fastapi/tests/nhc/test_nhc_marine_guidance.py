@@ -98,11 +98,13 @@ async def archive(weather_engine, tmp_path):
         await engine.dispose()
 
 
+@pytest.mark.no_db_reset
 async def test_guidance_requires_sign_in(async_client):
     response = await async_client.get(ENDPOINT)
     assert response.status_code == 401
 
 
+@pytest.mark.no_db_reset
 async def test_marine_guidance_reads_amz058_and_the_latest_outlook(
     async_client, archive
 ):
@@ -146,6 +148,7 @@ async def test_marine_guidance_reads_amz058_and_the_latest_outlook(
     assert body_json["outlook"]["product_key"] == "nhc:outlook"
 
 
+@pytest.mark.no_db_reset
 async def test_missing_import_and_missing_zone_are_reported_not_guessed(
     async_client, archive
 ):
@@ -165,6 +168,7 @@ async def test_missing_import_and_missing_zone_are_reported_not_guessed(
     assert response.json()["product"]["product_key"] == "nhc:offnt3"
 
 
+@pytest.mark.no_db_reset
 async def test_guidance_older_than_twelve_hours_is_flagged_stale(async_client, archive):
     engine, root, _ = archive
     publish(
@@ -180,6 +184,7 @@ async def test_guidance_older_than_twelve_hours_is_flagged_stale(async_client, a
     assert len(body_json["periods"]) == 11
 
 
+@pytest.mark.no_db_reset
 async def test_archive_outage_is_unavailable_not_empty(async_client, monkeypatch):
     from src.wxwatch import database
 
@@ -194,6 +199,7 @@ async def test_archive_outage_is_unavailable_not_empty(async_client, monkeypatch
     assert response.status_code == 503
 
 
+@pytest.mark.no_db_reset
 async def test_authors_without_marine_access_are_refused(async_client, archive):
     _, _, state = archive
     state["kinds"] = ["morning", "outlook"]

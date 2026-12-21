@@ -121,13 +121,16 @@ async def test_a_name_that_only_contains_a_label_is_allowed(
     assert response.status_code == 201, response.text
 
 
+@pytest.mark.parametrize("stored", ["none", "none "])
 async def test_an_existing_role_with_a_label_name_can_be_edited_and_renamed_away(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     superuser_token_headers_async: dict[str, str],
+    stored: str,
 ) -> None:
-    """The admin form always sends the name, so an unchanged one must not be refused."""
-    role_id = await _named(db_async, "none")
+    """The admin form always sends the name, trimmed, so an unchanged one must not be
+    refused."""
+    role_id = await _named(db_async, stored)
     described = await async_client.patch(
         f"{ROUTES[0]}/{role_id}",
         headers=superuser_token_headers_async,

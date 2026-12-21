@@ -252,7 +252,7 @@ def _is_reserved_role_name(name: str) -> bool:
 def _require_not_an_audit_label(name: str) -> None:
     """Refuse, for superusers too, a role name the audit log writes as a label of its own.
     ``acting_as`` lists role names separated by commas, so each part is checked. Only
-    letters and digits are compared, so case, spacing and invisible characters make no
+    ASCII letters and digits are compared, so case, spacing and invisible characters make no
     difference."""
     for part in unicodedata.normalize("NFKC", name).casefold().split(","):
         if re.sub(r"[^a-z0-9]", "", part) in AUDIT_LABELS:
@@ -320,8 +320,9 @@ async def update_role(
         raise NotFoundError(ERROR_ROLE_NOT_FOUND)
     if not actor.is_superuser and _is_reserved_role_name(role.name):
         raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
-    # An unchanged name passes, so a role that already has such a name can be edited.
-    if role_in.name is not None and role_in.name != role.name:
+    # An unchanged name passes, so a role that already has such a name can be edited. The
+    # console sends the name trimmed.
+    if role_in.name is not None and role_in.name.strip() != role.name.strip():
         _require_not_an_audit_label(role_in.name)
     _require_unreserved_name(actor, role_in.name)
     await _require_not_notification_recipient(session, actor, role.name, role_in.name)

@@ -26,6 +26,7 @@ import {
   Radar,
   SlidersHorizontal,
   SprayCan,
+  Target,
   Thermometer,
   Ticket,
   Tornado,
@@ -187,6 +188,12 @@ const allSidebarItems: AdminNavGroup[] = [
         title: "Quality metrics",
         url: "/quality-metrics",
         icon: <Gauge />,
+      },
+      {
+        id: "forecast-verification",
+        title: "Forecast verification",
+        url: "/forecast-verification",
+        icon: <Target />,
       },
       {
         id: "quality-limits",

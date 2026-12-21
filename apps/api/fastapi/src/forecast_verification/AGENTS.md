@@ -20,7 +20,9 @@ Published forecasts scored against approved observations at MBIA (78958), issue
 - Rain definitions are provisional until GMS approves them (`scoring.RAIN_DAY_MM`, `wxproducts/verification_source.RAIN_EXPECTED`); change them there only, with the doc.
 - Reference forecast (#2426): Open-Meteo for the MBIA point (`open_meteo.py`, `ReferenceForecast`), worker job `fetch_reference_forecast` 22:00 UTC, off unless `OPEN_METEO_ENABLED` (free tier is non-commercial: licence or plan first). Rows are keyed by issue day and never rewritten; the read shows only the one issued the Grenada day before its target, beside ours, never in its place, and compares bias, MAE and RMSE (signed error, forecast minus observed) over the days both have. Fixed host, streamed capped download, redirects off, `isfinite` checks, feed `open_meteo` in `FEEDS`.
 - ECMWF (#2426): IFS 0.25 degree as JSON from the same Open-Meteo endpoint (`models=ecmwf_ifs025`, source `ecmwf-ifs025`), so no GRIB or new dependency. Job `fetch_ecmwf_reference_forecast` 22:05 UTC, off unless `ECMWF_ENABLED` and `OPEN_METEO_ENABLED` (same host, same licence question). Read fields `ecmwf_reference` on the day and the summary, built like the Open-Meteo ones; feed `ecmwf_ifs`.
-- Not built yet: other reference models, native ECMWF open data (GRIB), the gaa-admin screen, more stations, other lead times and products, probability scores.
+- Not built yet: other reference models, native ECMWF open data (GRIB), more stations, other lead times and products, probability scores.
+
+- Screen: `apps/web/gaa-admin/src/app/(admin)/forecast-verification` (client page, summary and daily table; a missing value prints "No value", never zero).
 
 ## Tests
 

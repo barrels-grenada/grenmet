@@ -16,8 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.config import auth_settings
 from src.auth.models import RoleAssignmentScope
 from src.auth.utils import create_access_token
-from src.cap import catalogue, levels
-from src.cap.levels import GmsColour, GmsProduct
+from src.cap import catalogue
+from src.hazard_library import levels as library_levels
+from src.hazard_library.levels import GmsColour, GmsProduct
 from tests.factories import assign_role, make_role_with_permission, make_user
 
 SNAPSHOT = json.loads(
@@ -58,10 +59,10 @@ async def test_colour_rules_agree_with_the_level_rules(
 
     for colour in body["colours"]:
         key = GmsColour(colour["key"])
-        assert levels.awareness_value(key) == (
+        assert library_levels.awareness_value(key) == (
             f"{colour['awareness_code']}; {colour['key']}; {colour['severity']}"
         )
-        assert levels.severity_for(key).value == colour["severity"]
+        assert library_levels.severity_for(key).value == colour["severity"]
 
 
 async def test_outlook_is_the_only_product_without_a_colour(

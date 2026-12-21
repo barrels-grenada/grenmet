@@ -8,14 +8,7 @@ from pydantic import ValidationError
 
 from src.cap.exceptions import CapImportError
 from src.cap.levels import INTERNAL_PARAMETERS
-from src.cap.models import (
-    CapCertainty,
-    CapMessageType,
-    CapScope,
-    CapSeverity,
-    CapStatus,
-    CapUrgency,
-)
+from src.cap.models import CapCertainty, CapMessageType, CapScope, CapStatus, CapUrgency
 from src.cap.schemas import (
     CapAlertCreate,
     CapAlertPublic,
@@ -25,6 +18,7 @@ from src.cap.schemas import (
     CapReferencePublic,
     CapResourcePublic,
 )
+from src.hazard_library.cap_codes import CapSeverity
 
 CAP_NS = "urn:oasis:names:tc:emergency:cap:1.2"
 

@@ -26,7 +26,6 @@ from src.cap.models import (
     CapAlert,
     CapArea,
     CapAuditEvent,
-    CapCategory,
     CapCertainty,
     CapInfo,
     CapIntegrationStatus,
@@ -38,7 +37,6 @@ from src.cap.models import (
     CapResponseType,
     CapScope,
     CapSettings,
-    CapSeverity,
     CapStatus,
     CapUrgency,
     CapWebhook,
@@ -66,6 +64,7 @@ from src.cap.schemas import (
 )
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS
 from src.cap.validation import validate_webhook_url
+from src.hazard_library.cap_codes import CapCategory, CapSeverity
 from src.utils import secret_box
 from src.utils.datetime import utc_now
 

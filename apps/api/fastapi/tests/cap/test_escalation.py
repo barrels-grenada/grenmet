@@ -11,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.baseline import product_access
 from src.cap.escalation import SOURCE_ID, SOURCE_KIND, SOURCE_REVISION
 from src.cap.levels import read_level
-from src.cap.models import CapAlert, CapLifecycleState, CapSeverity
+from src.cap.models import CapAlert, CapLifecycleState
 from src.cap.schemas import CapNameValue
+from src.hazard_library.cap_codes import CapSeverity
 from src.wxproducts import service
 from tests.wxproducts.test_authoring import current_input
 from tests.wxproducts.test_validation import body, complete

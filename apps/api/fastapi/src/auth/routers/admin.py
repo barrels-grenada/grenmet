@@ -185,8 +185,15 @@ async def admin_list_role_holders(
     response_model=AdminRolePublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create a role definition",
-    description="Needs auth.roles.create and a recent step-up (a superuser holds it). Audited as role_create.",
-    responses={**AUTHENTICATED, **_NOT_SUPERUSER},
+    description="Needs auth.roles.create and a recent step-up (a superuser holds it). The names the audit log uses as labels (superuser, none) are refused. Audited as role_create.",
+    responses={
+        **AUTHENTICATED,
+        **_NOT_SUPERUSER,
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ApiError,
+            "description": "The role name is reserved",
+        },
+    },
 )
 async def admin_create_role(
     *, session: SessionDep, admin: RoleCreator, role_in: RoleCreate
@@ -199,10 +206,14 @@ async def admin_create_role(
     "/roles/{role_id}",
     response_model=AdminRolePublic,
     summary="Update a role definition",
-    description="Rename a role or change its description. Needs auth.roles.update and a recent step-up (a superuser holds it). Audited as role_update.",
+    description="Rename a role or change its description. Needs auth.roles.update and a recent step-up (a superuser holds it). The names the audit log uses as labels (superuser, none) are refused. Audited as role_update.",
     responses={
         **AUTHENTICATED,
         **_NOT_SUPERUSER,
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ApiError,
+            "description": "The role name is reserved",
+        },
         status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Role not found"},
     },
 )

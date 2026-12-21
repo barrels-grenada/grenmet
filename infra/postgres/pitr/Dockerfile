@@ -26,7 +26,12 @@ RUN echo "Debian patch date ${DEBIAN_PATCH_DATE}" \
 ADD --checksum=sha256:481204eec9ca4418be345eea39da8dc6ff9cbcb16c7c259294b50477dc62f377 --chmod=0755 \
   https://github.com/wal-g/wal-g/releases/download/v3.0.10/wal-g-pg-24.04-amd64 /usr/local/bin/wal-g
 
-# Stop the build, not the database, if the binary cannot run on this base.
+# Links the published package to this repository.
+LABEL org.opencontainers.image.source=https://github.com/barrels-grenada/grenmet
+
+# Stop the build, not the database, if the binary cannot run on this base. Text indexes
+# depend on the C library's sort order, so a base with another version must not slip in.
 RUN wal-g --version | grep -F 'v3.0.10' \
   && postgres --version | grep -F ' 18.7 ' \
+  && getconf GNU_LIBC_VERSION | grep -Fx 'glibc 2.41' \
   && test -s /etc/ssl/certs/ca-certificates.crt

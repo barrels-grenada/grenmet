@@ -5,7 +5,9 @@
 # can archive, back up and restore to a chosen time. It starts the db from the real
 # docker-compose.pitr.yml with a throwaway S3-compatible store and a throwaway PGP key,
 # and removes only the containers, volumes and network it created. A run that is killed
-# can leave some behind, all named pitr-drill-<start time>-<number>.
+# can leave some behind: containers, volumes and a network named
+# pitr-drill-<start time>-<number>, plus the S3 store's unnamed volume, which goes with
+# `docker rm -fv` on its container.
 #
 #   docker build -t grenmet-pitr-postgres:local infra/postgres/pitr   # slow once, then cached
 #   infra/postgres/pitr/pitr-drill.sh
@@ -39,9 +41,10 @@ die() {
   exit 1
 }
 
-# Every name below holds this run's id, so nothing else can match.
+# Every name below holds this run's id, so nothing else can match. -v also removes the
+# unnamed volume the S3 image creates for its data.
 cleanup() {
-  docker rm -f "$id-restore" "$db" "$id-s3" >/dev/null 2>&1 || true
+  docker rm -fv "$id-keys" "$id-public-only" "$id-fetch" "$id-restore" "$db" "$id-s3" >/dev/null 2>&1 || true
   docker volume rm "$id-pgdata" "$id-restore" >/dev/null 2>&1 || true
   docker network rm "$id" >/dev/null 2>&1 || true
   rm -rf -- "$work"
@@ -68,7 +71,7 @@ passphrase=$(random)
 
 step "Throwaway PGP key, S3 store and buckets"
 # The same command as the owner step, so gpg's default key type is what gets tested.
-docker run --rm -e P="$passphrase" "$image" sh -c '
+docker run --rm --name "$id-keys" -e P="$passphrase" "$image" sh -c '
   set -e
   export GNUPGHOME=$(mktemp -d)
   gpg --batch --quiet --pinentry-mode loopback --passphrase "$P" --quick-generate-key "pitr drill <drill@example.invalid>" default default never 2>/dev/null
@@ -125,6 +128,10 @@ sleep 2
 target=$(sql "select clock_timestamp()")
 sleep 2
 sql "insert into pitr_marker(note) values ('after')"
+# A newer base backup, as after a week: a restore to the target must not start from it.
+walg "$db" sh -c "$in_env"'wal-g backup-push "$PGDATA"' >"$work/push2.log" 2>&1 || { tail -5 "$work/push2.log" >&2; die "second backup-push"; }
+# The backup ends on an empty segment, which PostgreSQL would not switch: write to it.
+sql "select pg_create_restore_point('after-newer-backup')" >/dev/null
 last_wal=$(sql "select pg_walfile_name(pg_current_wal_lsn())")
 sql "select pg_switch_wal()" >/dev/null
 archived() { [[ "$(sql "select coalesce(last_archived_wal >= '$last_wal', false) from pg_stat_archiver")" == t ]]; }
@@ -132,18 +139,37 @@ wait_for 60 "WAL segment $last_wal to be archived" archived
 ok "WAL up to $last_wal archived; target time $target"
 
 step "The committed health check and the archive fallback"
-walg "$db" /opt/grenmet/pitr/pitr-health.sh || die "pitr-health.sh on a healthy database"
+backups=$(walg "$db" sh -c "$in_env"'wal-g backup-list 2>/dev/null' | awk '/^base_/ {print $1, $2}')
+[[ "$(grep -c . <<<"$backups")" == 2 ]] || die "expected 2 base backups, found: $backups"
+newest=$(sort -k2 <<<"$backups" | tail -1 | cut -d' ' -f2)
+health=$(walg "$db" sh /opt/grenmet/pitr/pitr-health.sh) || { printf '%s\n' "$health" >&2; die "pitr-health.sh on a healthy database"; }
+[[ "$health" == *"newest base backup ${newest%Z}"* ]] || die "the health check did not read the newest base backup ($newest): $health"
+! docker exec -e MAX_PG_WAL_MB=0 "$db" sh /opt/grenmet/pitr/pitr-health.sh >/dev/null || die "pitr-health.sh passed with pg_wal over its limit"
+ok "$health"
 # A retry of a segment already in the bucket must succeed even when the store refuses the
-# write (R2's bucket lock does), and a missing segment must not. The read-only key stands
-# in for the lock: it refuses every write.
-fallback() {
+# write (R2's bucket lock does). A missing segment must not, and neither must one written
+# after the stored copy: that is a restored server repeating old names. The read-only key
+# stands in for the lock: it refuses every write.
+fallback() { # fallback <segment> <when it was written>
   docker exec -e AWS_ACCESS_KEY_ID="$restore_key" -e AWS_SECRET_ACCESS_KEY="$restore_secret" "$db" \
-    sh -c 'f=$(mktemp -d)/$1; head -c 16777216 /dev/zero >"$f"; /opt/grenmet/pitr/walg-archive.sh "$f"' sh "$1" >"$work/fallback.log" 2>&1
+    sh -c 'f=$(mktemp -d)/$1; head -c 16777216 /dev/zero >"$f"; touch -d "$2" "$f"; sh /opt/grenmet/pitr/walg-archive.sh "$f"' sh "$1" "$2" >"$work/fallback.log" 2>&1
 }
-fallback "$last_wal" || { tail -5 "$work/fallback.log" >&2; die "an archived segment was not recognised after a refused write"; }
+fallback "$last_wal" '1 hour ago' || { tail -5 "$work/fallback.log" >&2; die "an archived segment was not recognised after a refused write"; }
 grep -q 'already archived' "$work/fallback.log" || die "the read-only key could write to the bucket"
-! fallback 0000000100000000000000FE || die "a segment that is not in the bucket was reported as archived"
-ok "a refused write counts as archived only when that segment is in the bucket"
+! fallback 0000000100000000000000FE '1 hour ago' || die "a segment that is not in the bucket was reported as archived"
+! fallback "$last_wal" '1 hour' || die "a segment written after the stored copy was reported as archived"
+grep -q PITR_WALG_GENERATION "$work/fallback.log" || die "a segment written after the stored copy was refused for another reason"
+ok "a refused write counts as archived only when that segment is in the bucket and not older than it"
+# The runbook's lock test, with the read-only key for the two writes the lock must refuse.
+lock_test() { docker exec -e WALG_S3_MAX_RETRIES=0 "$@"; }
+listed() { lock_test "$db" sh -c "$in_env"'wal-g st ls' 2>/dev/null | grep lock-test; }
+lock_test "$db" sh -c "$in_env"'wal-g st put /etc/hostname lock-test' >"$work/lock.log" 2>&1 || { tail -3 "$work/lock.log" >&2; die "st put"; }
+first=$(listed) || die "the test object is not listed"
+sleep 1
+lock_test -e AWS_ACCESS_KEY_ID="$restore_key" -e AWS_SECRET_ACCESS_KEY="$restore_secret" "$db" \
+  sh -c "$in_env"'wal-g st put -f /etc/hostname lock-test; wal-g st rm lock-test' >"$work/lock.log" 2>&1 || true
+[[ "$(listed)" == "$first" ]] || die "a refused overwrite or delete changed the test object"
+ok "the runbook's lock test shows an unchanged object when the store refuses both writes"
 
 step "Restore to $target with the read-only key"
 sysid=$(docker exec "$db" sh -c 'pg_controldata "$PGDATA"' | awk -F': *' '/^Database system identifier/ {print $2}')
@@ -164,25 +190,29 @@ EOF
 }
 restore_env "$work/restore.env" "$private_key"
 restore_env "$work/public-only.env" "$public_key"
-if docker run --rm --network "$id" --env-file "$work/public-only.env" -e WALG_DOWNLOAD_FILE_RETRIES=0 "$image" \
+if docker run --rm --name "$id-public-only" --network "$id" --env-file "$work/public-only.env" -e WALG_DOWNLOAD_FILE_RETRIES=0 "$image" \
   timeout 20 wal-g backup-fetch /tmp/x LATEST >"$work/public-only.log" 2>&1; then
   die "the public key alone could read a backup"
 fi
 grep -q -i -E 'decrypt|private key|openpgp' "$work/public-only.log" || { tail -3 "$work/public-only.log" >&2; die "backup-fetch failed for another reason than the missing private key"; }
 ok "the key on the database host cannot read a backup"
 
+# The newest base backup taken before the target, as the runbook says. LATEST is too new.
+target_utc=$(sql "select to_char(timestamptz '$target' at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS')")
+base=$(sort -k2 <<<"$backups" | awk -v t="$target_utc" '$2 < t {b=$1} END {print b}')
+[[ -n "$base" && "$base" != "$(sort -k2 <<<"$backups" | tail -1 | cut -d' ' -f1)" ]] || die "no base backup from before the target in: $backups"
 docker volume create "$id-restore" >/dev/null
 restore_started=$(date +%s.%N)
-docker run --rm --network "$id" -v "$id-restore:/var/lib/postgresql" --env-file "$work/restore.env" "$image" sh -c '
+docker run --rm --name "$id-fetch" --network "$id" -v "$id-restore:/var/lib/postgresql" --env-file "$work/restore.env" "$image" sh -c '
   set -e
   D=/var/lib/postgresql/18/docker; mkdir -p "$D" && chmod 700 "$D"
-  wal-g backup-fetch "$D" LATEST
+  wal-g backup-fetch "$D" "$1"
   touch "$D/recovery.signal"
   cat >> "$D/postgresql.auto.conf" <<EOF
 restore_command = '"'"'wal-g wal-fetch %f %p'"'"'
 recovery_target_time = '"'"'$0'"'"'
 recovery_target_action = promote
-EOF' "$target" >"$work/fetch.log" 2>&1 || { tail -5 "$work/fetch.log" >&2; die "backup-fetch"; }
+EOF' "$target" "$base" >"$work/fetch.log" 2>&1 || { tail -5 "$work/fetch.log" >&2; die "backup-fetch"; }
 fetched=$(date +%s.%N)
 docker run -d --name "$id-restore" --network "$id" -v "$id-restore:/var/lib/postgresql" --env-file "$work/restore.env" "$image" >/dev/null
 rsql() { docker exec "$id-restore" psql -v ON_ERROR_STOP=1 -U drill -d drill -qAtc "$1"; }
@@ -204,11 +234,12 @@ docker logs "$id-restore" 2>&1 | grep -E 'recovery stopping|archive recovery com
 ok "the row before the target is there, the row after it is not, all $((scale * 100000)) data rows are back"
 
 step "Retention with the public key only"
-walg "$db" sh -c "$in_env"'wal-g backup-push "$PGDATA"' >"$work/push2.log" 2>&1 || die "second backup-push"
 walg "$db" sh -c "$in_env"'wal-g delete retain FULL 1 --confirm' >"$work/delete.log" 2>&1 || { tail -5 "$work/delete.log" >&2; die "wal-g delete"; }
-left=$(walg "$db" sh -c "$in_env"'wal-g backup-list 2>/dev/null' | grep -c '^base_')
+left=$(walg "$db" sh -c "$in_env"'wal-g backup-list 2>/dev/null' | grep -c '^base_' || true)
 [[ "$left" == 1 ]] || die "expected 1 base backup after delete, found $left"
-ok "backup-list and delete work without the private key"
+verify=$(walg "$db" sh -c "$in_env"'wal-g wal-verify integrity 2>/dev/null') || die "wal-verify"
+grep -q 'integrity check status: OK' <<<"$verify" || { printf '%s\n' "$verify" >&2; die "WAL is missing after the oldest backup was deleted"; }
+ok "backup-list, delete and wal-verify work without the private key, and no WAL is missing"
 
 awk -v a="$restore_started" -v b="$fetched" -v c="$ready" -v s="$(sql "select pg_size_pretty(pg_database_size('drill'))")" 'BEGIN {
   printf "\nPITR drill passed. LOCAL restore time: %.1fs (fetch %.1fs, start and replay %.1fs) for a %s database.\nThis is not the staging recovery time.\n", c-a, b-a, c-b, s}'

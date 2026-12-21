@@ -1,6 +1,6 @@
 ---
 title: Self-approval with a follow-up review, Exercise by default on staging, forecast verification and a single staging gate
-summary: Version 1.28.1 lets an author approve their own warning when policy allows and records a follow-up review, starts new staging warnings as Exercise, adds a forecast verification page, a read-only console auditor role, backups of the weather site media and one access gate for staging.
+summary: Version 1.28.1 lets an author approve their own warning when policy allows and records a follow-up review, starts new staging warnings as Exercise, adds a forecast verification page, a read-only console auditor role, a daily backup for the weather site media (once switched on) and one access gate for staging.
 date: 2026-12-21
 release: 1.28.1
 apps: [admin, api, gms]
@@ -9,7 +9,7 @@ highlights:
   - "An author may approve their own warning when the policy allows, and a different person then marks it reviewed."
   - "GMS Admin has a forecast verification page that never shows a missing score as zero."
   - "A read-only console auditor role exists for staging checks and is granted to nobody by default."
-  - "The weather site media is now backed up daily, encrypted and off the server."
+  - "A daily encrypted off-server backup for the weather site media is added; it starts once switched on per server."
   - "One access gate protects every staging address; the shared staging password is gone."
 ---
 
@@ -23,7 +23,7 @@ removes data. The focus was the warning desk acceptance cycle on staging.
 <Entry app="gms" status="coming-soon">Added the standard OASIS event term and its icon to the public warning hub and the warning desk; it is off behind a feature flag. #4518</Entry>
 <Entry app="gms">Added a "Review pending" chip to the warning board and a filter for alerts awaiting a follow-up review. #4536</Entry>
 <Entry app="gms">Added a "Mark reviewed" action for a person other than the author, which records who reviewed a self-approved warning and when. #4536</Entry>
-<Entry app="api">Added a daily encrypted off-server backup of the weather site media. #4525</Entry>
+<Entry app="api">Added a daily encrypted off-server backup for the weather site media; it starts once it is switched on per server. #4525</Entry>
 <Entry app="api">Added a read-only flow-efficiency report for the daily scrum. #4543</Entry>
 </New>
 
@@ -33,7 +33,7 @@ removes data. The focus was the warning desk acceptance cycle on staging.
 <Entry app="api">Indexed the warning audit trail so approval checks stay quick as it grows. #4547</Entry>
 <Entry app="api">Rejected a plain-language airport summary that invents a weather phenomenon the reports do not state or leaves out one they do. #4519</Entry>
 <Entry app="api">Moved the hazard profile code, the impact-based matrix and the library permission keys into their own hazard library module; routes, keys and tables are unchanged. #4540 #4548 #4554</Entry>
-<Entry app="api">Deployed the HR and Operations apps to Cloudflare Workers on staging and for a published release; no domain is switched yet. #4516</Entry>
+<Entry app="api">Added the deploy workflows for the HR and Operations apps on Cloudflare Workers (staging, and production for a published release); no domain is switched. #4516</Entry>
 <Entry app="api">Added staging project settings for the docs, signal and mbia sites. #4520</Entry>
 <Entry app="api">Replaced the staging shared password with one access gate over every staging address, and sent the access token from the automated checks only to staging hosts. #4521 #4526 #4532</Entry>
 <Entry app="api">Checked the nightly database dumps for production backups in the daily monitoring check. #4534</Entry>

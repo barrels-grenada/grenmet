@@ -1,4 +1,4 @@
-# Tests that request async_client without db_async and without
-# @pytest.mark.no_db_reset (#2602). Shrink only: fix a test (add db_async, or the
-# marker when it reads no shared rows) and delete its line here. One node id per
-# line, parametrisation suffix dropped. Rules: tests/isolation.py.
+# Closed (#2602): no test may be listed here. A test that requests async_client
+# without db_async is fixed by adding db_async (or @pytest.mark.no_db_reset when
+# it reads no shared app-database rows), never by a line in this file.
+# Rules: tests/isolation.py.

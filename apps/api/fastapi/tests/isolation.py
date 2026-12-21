@@ -8,13 +8,11 @@ fails such a test unless it:
 
 * requests ``db_async`` (directly, through a fixture, or ``usefixtures``), or
 * carries ``@pytest.mark.no_db_reset`` to say it reads no shared rows, or
-* is listed in ``tests/db_reset_allowlist.txt`` (known offenders, one node id per
-  line, parametrisation suffix dropped).
+* is listed in ``tests/db_reset_allowlist.txt``, which is empty and closed
+  (``test_the_allowlist_is_closed`` fails if a line is added).
 
-The allowlist only shrinks: a new offender fails, and so does an allowlisted
-test that no longer offends (delete its line). Fix an offender by adding
-``db_async`` (and creating the rows the test needs) or, if it reads no shared
-rows, ``@pytest.mark.no_db_reset``.
+Fix an offender by adding ``db_async`` (and creating the rows the test needs)
+or, if it reads no shared app-database rows, ``@pytest.mark.no_db_reset``.
 """
 
 from collections.abc import Collection

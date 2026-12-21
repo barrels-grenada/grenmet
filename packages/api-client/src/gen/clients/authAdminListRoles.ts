@@ -23,7 +23,7 @@ type AuthAdminListRolesResponses = {
 
 /**
  * `GET /api/v1/auth/admin/roles`
- * @description Every role with its permission keys and how many people hold it. Superusers only.
+ * @description Every role with its permission keys and how many people hold it. Needs auth.role_definitions.read (a superuser holds it).
  * @summary List role definitions
  */
 export function authAdminListRoles<ThrowOnError extends boolean = true>(

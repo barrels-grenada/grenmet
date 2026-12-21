@@ -66,14 +66,6 @@ def reverse_items[T](items: MutableSequence[T]) -> None:
     items[:] = list(reversed(items))
 
 
-def order_mode(seed: int | None) -> str | None:
-    """``shuffle`` when a seed is set (it wins over a reversal), ``reverse`` when only
-    TEST_REVERSE_ORDER is set, else None."""
-    if seed is not None:
-        return "shuffle"
-    return "reverse" if reverse_requested() else None
-
-
 def reversal_ignored_note(seed: int | None) -> str:
     """Header text for the case where both a seed and a reversal were asked for."""
     if seed is not None and reverse_requested():

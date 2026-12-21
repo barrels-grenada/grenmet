@@ -2,12 +2,13 @@
 
 from itertools import pairwise
 from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
 from tests.isolation import ALLOWLIST_FILE, load_allowlist, offends
 from tests.shuffle import (
-    order_mode,
     resolve_seed,
     reversal_ignored_note,
     reverse_items,
@@ -122,12 +123,9 @@ def test_a_seed_wins_over_reverse_and_the_header_says_so(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("TEST_REVERSE_ORDER", "1")
-    assert order_mode(5) == "shuffle"
     assert "ignored" in reversal_ignored_note(5)
-    assert order_mode(None) == "reverse"
     assert reversal_ignored_note(None) == ""
     monkeypatch.delenv("TEST_REVERSE_ORDER")
-    assert order_mode(None) is None
     assert reversal_ignored_note(5) == ""
 
 
@@ -139,3 +137,38 @@ def test_the_reverse_plugin_reverses_the_collected_items() -> None:
     items: list[Any] = ["a", "b", "c"]
     _Reverser().pytest_collection_modifyitems(items)
     assert items == ["c", "b", "a"]
+
+
+class _FakeConfig:
+    def __init__(self) -> None:
+        self.pluginmanager = pytest.PytestPluginManager()
+        self.option = SimpleNamespace(shuffle_seed=None)
+
+    def getoption(self, _name: str) -> None:
+        return None
+
+
+@pytest.mark.parametrize(
+    ("reverse", "seed", "expected"),
+    [("1", None, "reverser"), ("1", "7", "shuffler"), (None, None, None)],
+)
+def test_pytest_configure_registers_the_matching_order_plugin(
+    monkeypatch: pytest.MonkeyPatch,
+    reverse: str | None,
+    seed: str | None,
+    expected: str | None,
+) -> None:
+    from tests import conftest
+
+    monkeypatch.setattr(conftest, "register_endpoint_ledger", lambda _config: None)
+    for name, value in (("TEST_REVERSE_ORDER", reverse), ("TEST_SHUFFLE_SEED", seed)):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    config = _FakeConfig()
+
+    conftest.pytest_configure(cast(pytest.Config, config))
+
+    found = {n for n in ("reverser", "shuffler") if config.pluginmanager.has_plugin(n)}
+    assert found == ({expected} if expected else set())

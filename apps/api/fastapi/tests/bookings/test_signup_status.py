@@ -14,10 +14,12 @@ from src.bookings import signup
 URL = "/api/v1/bookings/public/businesses/sign-up"
 
 
-@pytest.mark.no_db_reset
+@pytest.mark.usefixtures("db_async")
 @pytest.mark.parametrize("enabled", [True, False])
 async def test_it_follows_the_switch_without_a_sign_in(
-    async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, enabled: bool
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    enabled: bool,
 ) -> None:
     monkeypatch.setattr(
         bookings_config.bookings_settings, "SELF_SIGNUP_ENABLED", enabled

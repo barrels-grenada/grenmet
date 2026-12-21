@@ -23,8 +23,8 @@ const PAGES = [
   "/privacy",
 ];
 
-const DUMMY_REPORT_HOST =
-  /^csp-endpoint="https:\/\/[^/"]*(?:\.invalid|example)[^/"]*\//u;
+const DUMMY_INGEST_HOST =
+  /connect-src[^;]*https:\/\/[^\s;/]*(?:\.invalid|example)/u;
 const CSP_REFUSAL = /content security policy|violates the following/iu;
 
 test.describe("enforced content security policy", () => {
@@ -48,6 +48,24 @@ test.describe("enforced content security policy", () => {
     expect(enforcing).not.toContain("report-");
     expect(headers["content-security-policy-report-only"]).toBeDefined();
     expect(enforcing).toContain("script-src 'self' 'unsafe-inline'");
+  });
+
+  test("the report route takes a report and answers 204 without echoing a token", {
+    tag: "@smoke",
+  }, async ({ request }) => {
+    const secret = "preview-token-secret-value-01";
+    const response = await request.post("/csp-report", {
+      headers: { "content-type": "application/csp-report" },
+      data: JSON.stringify({
+        "csp-report": {
+          "document-uri": `${"https://weather.barrels.gd"}/climate/newsletter/preferences?token=${secret}`,
+          "blocked-uri": "inline",
+          "violated-directive": "script-src-elem",
+        },
+      }),
+    });
+    expect(response.status()).toBe(204);
+    expect(await response.text()).not.toContain(secret);
   });
 
   for (const path of PAGES) {
@@ -89,18 +107,25 @@ test.describe("enforced content security policy", () => {
     page,
     request,
   }) => {
-    const endpoints = (await request.get("/")).headers()["reporting-endpoints"];
-    // Local only: CI builds without a DSN, so this is skipped there. It runs
-    // only when the build's report address is a dummy host (".invalid" or
-    // "example"), because browser reports bypass page.route: with a real DSN
-    // the report would reach the real Sentry project.
+    const headers = (await request.get("/")).headers();
+    const endpoints = headers["reporting-endpoints"];
+    // Local only: CI builds without a DSN, so this is skipped there. The report
+    // goes to this site's own /csp-report route (ADR-0037), which forwards a
+    // scrubbed copy to the Sentry address of the build; it runs only when that
+    // address is a dummy host (".invalid" or "example"), so no test report can
+    // reach the real Sentry project.
     test.skip(
-      !(endpoints && DUMMY_REPORT_HOST.test(endpoints)),
+      !(
+        endpoints &&
+        DUMMY_INGEST_HOST.test(
+          headers["content-security-policy-report-only"] ?? ""
+        )
+      ),
       "needs a build with a dummy https NEXT_PUBLIC_SENTRY_DSN (host with .invalid or example); skipped in CI"
     );
+    expect(endpoints).toBe('csp-endpoint="/csp-report"');
     // Reports leave from the browser's network stack, which page.route does not
-    // see; the DevTools protocol lists each queued report and its target. The
-    // dummy report host receives nothing.
+    // see; the DevTools protocol lists each queued report and its target.
     const reports: { url: string; body: string }[] = [];
     const cdp = await page.context().newCDPSession(page);
     cdp.on("Network.reportingApiReportAdded", ({ report }) => {

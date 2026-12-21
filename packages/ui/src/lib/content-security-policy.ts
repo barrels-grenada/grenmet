@@ -359,9 +359,21 @@ export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
  */
 export const CSP_REPORT_PATH = "/csp-report";
 
+/**
+ * Apps whose browser reports to their own `/csp-report` route. The nonce apps,
+ * plus `gms`: it keeps its static policy (a nonce would make the cached
+ * `/alerts` pages dynamic) but its page addresses carry tokens
+ * (`/climate/newsletter/preferences?token=`, `/preview?token=`), which must
+ * never reach Sentry (ADR-0037).
+ */
+export const SAME_ORIGIN_REPORT_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
+  ...NONCE_APPS,
+  "gms",
+]);
+
 /** Where an app's browser sends violation reports. */
 function reportTarget(app: CspApp, sentry: SentryReporting): string {
-  return NONCE_APPS.has(app) ? CSP_REPORT_PATH : sentry.reportUrl;
+  return SAME_ORIGIN_REPORT_APPS.has(app) ? CSP_REPORT_PATH : sentry.reportUrl;
 }
 
 export interface CspOptions {

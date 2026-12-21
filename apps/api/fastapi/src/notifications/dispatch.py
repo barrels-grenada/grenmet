@@ -11,6 +11,7 @@ from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from resend.exceptions import ResendError
@@ -19,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
 from src import email_layout, operational_metrics
-from src.auth import placeholders
+from src.auth import apps, placeholders
 from src.auth.models import User
 from src.email_config import email_settings
 from src.outbox import Outbox
@@ -111,9 +112,26 @@ def _retry_delay_seconds(attempts: int) -> int:
     )
 
 
+def _origin(url: str) -> str:
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}".lower()
+
+
+def _is_own_app_link(link: str) -> bool:
+    """Whether an absolute link points at the portal or a registered app."""
+    origins = {_origin(notification_settings.NOTIFICATIONS_WEB_BASE_URL)}
+    origins.update(_origin(app.url) for app in apps.all_apps() if app.url)
+    return _origin(link) in origins
+
+
 def link_url(link_path: str | None) -> str | None:
+    """The address in a notification email: a portal path joined to the portal base
+    URL, or an absolute link to one of our own apps (Barrels HR). Any other
+    absolute address is dropped: a notification never links off our sites."""
     if not link_path:
         return None
+    if link_path.startswith(("https://", "http://")):
+        return link_path if _is_own_app_link(link_path) else None
     return f"{notification_settings.NOTIFICATIONS_WEB_BASE_URL.rstrip('/')}{link_path}"
 
 

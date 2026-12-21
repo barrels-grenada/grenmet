@@ -48,3 +48,10 @@ NEWSLETTER_DIGEST = "newsletter-digest"
 #: ``everyone`` restricted by ``environments``. The owner creates the row by hand with a
 #: success metric (docs/operations/aviation-plain-summary.md); no migration does.
 AVIATIONMET_PLAIN_SUMMARY = "aviationmet-plain-summary"
+
+#: Barrels HR notification links (#4265): while off, HR notifications keep their portal
+#: links; while on, a link goes to the page of the HR app (``HR_APP_URL``) where it has
+#: one. Do not switch it on until the HR app answers on its own address. Subject is the
+#: organisation; audience ``everyone`` restricted by ``environments``. The owner creates
+#: the row by hand with a success metric; no migration does.
+HR_APP_NOTIFICATION_LINKS = "hr-app-notification-links"

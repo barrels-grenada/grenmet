@@ -10,6 +10,7 @@ from src.wxwatch import catalogue
 from tests.wxwatch.test_gallery import image_database as image_database
 
 
+@pytest.mark.no_db_reset
 async def test_archive_filters_pagination_unknown_and_history(
     async_client, image_database, weather_engine
 ):
@@ -95,6 +96,7 @@ async def test_archive_filters_pagination_unknown_and_history(
         "/api/v1/wxwatch/nhc/editions?product=a%00b",
     ],
 )
+@pytest.mark.no_db_reset
 async def test_free_text_filters_refuse_a_null_character(
     async_client, image_database, url
 ):

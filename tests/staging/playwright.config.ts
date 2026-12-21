@@ -272,9 +272,9 @@ export default defineConfig<StagingOptions>({
       ],
       origins: [],
     },
-    // The browser carries only the host-only Access cookie, never the token
-    // (access-headers.ts); the suite still keeps no trace, as a cookie is a
-    // credential too. Screenshots hold pixels only, so they stay.
+    // The browser never holds the token (access-headers.ts adds it in Node);
+    // the suite still keeps no trace, as a trace records requests. Screenshots
+    // hold pixels only, so they stay.
     trace: "off",
     screenshot: "only-on-failure",
   },

@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import {
-  accessHeadersFor,
-  acquireAccessCookie,
-  parseHostCookie,
-} from "./access-headers.ts";
+import { accessHeadersFor, accessRouteHandler } from "./access-headers.ts";
 
 const GMSDASH_ACCESS = /ACCESS_USE|gmsdashAccess/u;
 const EVENTS_OPT_IN = /eventsAccess/u;
@@ -23,12 +19,17 @@ const TOKEN_HEADER_NAME =
 const CREDENTIAL_NAMES = /\bcloudflareAccess\b|CF_ACCESS_CLIENT/u;
 // Exact paths relative to tests/staging, so a same-named file elsewhere is not an owner.
 const CREDENTIAL_OWNERS = new Set([
-  // Opens its own context for the after-timeout cancel and seeds it (seedStagingAccess).
+  // Opens its own context for the after-timeout cancel and installs the Access route (installStagingAccess).
   "./cap-warning-cycle.signed-in.spec.ts",
   "./playwright.config.ts",
   "./printix-rehearsal.spec.ts",
   "./staging.ts",
 ]);
+const NO_REDIRECT = /maxRedirects: 0/u;
+const HEADER_ROUTE =
+  /continue\(\s*\{|fallback\(\s*\{|setExtraHTTPHeaders|extraHTTPHeaders/u;
+const FOLLOWS_REDIRECT = /maxRedirects: [1-9]/u;
+const ROUTE_INSTALL = /context\.route\("\*\*\/\*", accessRouteHandler\(/u;
 const TOKEN_HEADER_OWNER = "./access-headers.ts";
 const SOURCE_FILE = /\.(?:ts|tsx|mts|js|mjs)$/u;
 const TEST_FILE = /\.test\.mjs$/u;
@@ -117,89 +118,149 @@ test("nothing is sent when either credential is unset or empty", () => {
   );
 });
 
-const HOST = `auth.${DOMAIN}`;
-const COOKIE_HEADER = `CF_Authorization=jwt-test-value-01; Path=/; Domain=.${DOMAIN}; Secure; HttpOnly; SameSite=Lax; Max-Age=3600`;
-
-function answer(setCookies, status = 302) {
-  const headers = new Headers();
-  for (const value of setCookies) headers.append("set-cookie", value);
-  return new Response(null, { status, headers });
+/** A fake Playwright route that records what the handler does with it. */
+function fakeRoute(url, requestHeaders = {}, fetchResult = "fetched") {
+  const calls = { fetch: [], fulfill: [], continue: [], abort: [] };
+  return {
+    calls,
+    request: () => ({ url: () => url, headers: () => requestHeaders }),
+    fetch: (options) => {
+      calls.fetch.push(options);
+      return typeof fetchResult === "function"
+        ? fetchResult()
+        : Promise.resolve(fetchResult);
+    },
+    fulfill: (options) => {
+      calls.fulfill.push(options);
+      return Promise.resolve();
+    },
+    continue: (...args) => {
+      calls.continue.push(args);
+      return Promise.resolve();
+    },
+    abort: (...args) => {
+      calls.abort.push(args);
+      return Promise.resolve();
+    },
+  };
 }
 
-test("the Access cookie is host-only, never the Domain attribute, whatever the header says", () => {
-  const cookie = parseHostCookie(COOKIE_HEADER, HOST, Date.UTC(2026, 11, 21));
-  assert.deepEqual(cookie, {
-    name: "CF_Authorization",
-    value: "jwt-test-value-01",
-    domain: HOST,
-    path: "/",
-    httpOnly: true,
-    secure: true,
-    sameSite: "Lax",
-    expires: Date.UTC(2026, 11, 21) / 1000 + 3600,
+const handler = accessRouteHandler(DOMAIN, CREDENTIALS);
+
+test("a staging host is fetched by Node with the token, no redirect followed, and fulfilled from that response", async () => {
+  const route = fakeRoute(`https://auth.${DOMAIN}/signin?x=1`, {
+    accept: "text/html",
+    cookie: "keep=1",
   });
-  assert.equal(parseHostCookie("=novalue", HOST), null);
-  assert.equal(parseHostCookie("junk", HOST), null);
+  await handler(route);
+  assert.equal(route.calls.fetch.length, 1);
+  const [options] = route.calls.fetch;
+  assert.equal(options.maxRedirects, 0);
+  assert.deepEqual(options.headers, {
+    accept: "text/html",
+    cookie: "keep=1",
+    ...EXPECTED,
+  });
+  assert.deepEqual(route.calls.fulfill, [{ response: "fetched" }]);
+  assert.equal(route.calls.continue.length, 0);
 });
 
-test("the cookie is acquired by Node with the token and no redirect followed", async () => {
-  const calls = [];
-  const cookie = await acquireAccessCookie(
-    HOST,
-    DOMAIN,
-    CREDENTIALS,
-    (url, init) => {
-      calls.push({ url, init });
-      return Promise.resolve(answer(["other=1", COOKIE_HEADER]));
-    }
-  );
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, `https://${HOST}/`);
-  assert.equal(calls[0].init.redirect, "manual");
-  assert.deepEqual(calls[0].init.headers, EXPECTED);
-  assert.equal(cookie.name, "CF_Authorization");
-  assert.equal(cookie.domain, HOST);
-  assert.equal(cookie.secure, true);
+test("a token-named header from the page is replaced, never duplicated", async () => {
+  const route = fakeRoute(`https://auth.${DOMAIN}/`, {
+    "cf-access-client-id": "page-supplied",
+    "CF-Access-Client-Secret": "page-supplied",
+  });
+  await handler(route);
+  assert.deepEqual(route.calls.fetch[0].headers, EXPECTED);
 });
 
-test("no cookie back (strict mode, or a host that does not answer) gives null and keeps no secret", async () => {
-  const secret = CREDENTIALS.clientSecret;
-  assert.equal(
-    await acquireAccessCookie(HOST, DOMAIN, CREDENTIALS, () =>
-      Promise.resolve(answer(["session=1; Path=/"]))
-    ),
-    null
-  );
-  assert.equal(
-    await acquireAccessCookie(HOST, DOMAIN, CREDENTIALS, () =>
-      Promise.reject(new Error(`sent CF-Access-Client-Secret: ${secret}`))
-    ),
-    null
-  );
-});
-
-test("hosts off the staging domain, and missing credentials, make no request at all", async () => {
-  let calls = 0;
-  const stub = () => {
-    calls += 1;
-    return Promise.resolve(answer([COOKIE_HEADER]));
-  };
-  for (const host of ["barrels.gd", `auth.${DOMAIN}.evil.example.test`]) {
-    assert.equal(
-      await acquireAccessCookie(host, DOMAIN, CREDENTIALS, stub),
-      null
-    );
+test("every other request continues untouched: no fetch, no headers, no options", async () => {
+  for (const url of [
+    "https://barrels.gd/",
+    "https://api.barrels.gd/api/v1/health",
+    "https://www.example.org/",
+    `https://events.${DOMAIN}.evil.example.test/`,
+    `https://evil${DOMAIN}/`,
+    `http://events.${DOMAIN}/`,
+    `https://events.${DOMAIN}:8443/`,
+    `https://user:pw@events.${DOMAIN}/`,
+    "data:text/plain,hello",
+    "not a url",
+  ]) {
+    const route = fakeRoute(url, { cookie: "a=1" });
+    await handler(route);
+    assert.equal(route.calls.fetch.length, 0, url);
+    assert.equal(route.calls.fulfill.length, 0, url);
+    assert.deepEqual(route.calls.continue, [[]], url);
   }
-  assert.equal(await acquireAccessCookie(HOST, DOMAIN, undefined, stub), null);
-  assert.equal(calls, 0);
 });
 
-test("the browser never carries the token: no header injection anywhere in the suite", () => {
+test("without credentials every request, staging included, continues untouched", async () => {
+  for (const credentials of [undefined, { clientId: "", clientSecret: "" }]) {
+    const route = fakeRoute(`https://auth.${DOMAIN}/`);
+    await accessRouteHandler(DOMAIN, credentials)(route);
+    assert.equal(route.calls.fetch.length, 0);
+    assert.deepEqual(route.calls.continue, [[]]);
+  }
+});
+
+test("a redirect from staging to production is followed by the browser, and the next hop gets no token", async () => {
+  // Hop 1: Node fetches the staging host and the 3xx is handed to the browser.
+  const hop1 = fakeRoute(`https://hr.${DOMAIN}/`, {}, { status: 302 });
+  await handler(hop1);
+  assert.equal(hop1.calls.fetch[0].maxRedirects, 0);
+  assert.deepEqual(hop1.calls.fulfill, [{ response: { status: 302 } }]);
+  // Hop 2: the browser requests the Location, which is production.
+  const hop2 = fakeRoute("https://hr.barrels.gd/", {});
+  await handler(hop2);
+  assert.equal(hop2.calls.fetch.length, 0);
+  assert.deepEqual(hop2.calls.continue, [[]]);
+});
+
+test("a failed fetch aborts the request and leaks nothing, not even the cause", async () => {
+  const secret = CREDENTIALS.clientSecret;
+  const route = fakeRoute(`https://auth.${DOMAIN}/`, {}, () =>
+    Promise.reject(new Error(`sent CF-Access-Client-Secret: ${secret}`))
+  );
+  await handler(route);
+  assert.deepEqual(route.calls.abort, [["failed"]]);
+  assert.equal(route.calls.fulfill.length, 0);
+  assert.equal(route.calls.continue.length, 0);
+  // abort itself failing (page already closed) is swallowed too.
+  const closed = fakeRoute(`https://auth.${DOMAIN}/`, {}, () =>
+    Promise.reject(new Error(secret))
+  );
+  closed.abort = () => Promise.reject(new Error(secret));
+  await handler(closed);
+});
+
+test("the token owner follows no redirect itself and builds the route once", () => {
+  const owner = suiteSources().find(([name]) => name === TOKEN_HEADER_OWNER)[1];
+  assert.match(owner, NO_REDIRECT);
+  // Code only (comments explain the ban): no request-header route continue.
+  const code = owner
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("*"))
+    .join("\n");
+  assert.doesNotMatch(code, HEADER_ROUTE);
+  assert.doesNotMatch(owner, FOLLOWS_REDIRECT);
+  // The handler is installed only through staging.ts, on the context.
+  const staging = readFileSync(
+    new URL("./staging.ts", import.meta.url),
+    "utf8"
+  );
+  assert.match(staging, ROUTE_INSTALL);
+});
+
+test("the browser never carries the token: no header injection outside the owner's route handler", () => {
   // A browser request header survives every redirect, and hr, ops and the bare
-  // staging domain redirect to production (#4573 review).
+  // staging domain redirect to production (#4573 review). The owner's handler
+  // fulfils from a Node fetch, so no request the browser makes holds the token.
   const sources = suiteSources();
   assert.ok(sources.length > 20, "the scan found the suite");
   for (const [name, source] of sources) {
+    // The owner's route handler is the one place that fulfils and continues.
+    if (name === TOKEN_HEADER_OWNER) continue;
     assert.doesNotMatch(source, BROWSER_HEADER_INJECTION, name);
   }
 });

@@ -2,11 +2,8 @@ import type { BrowserContext, Locator, Page, Response } from "@playwright/test";
 import { test as base, expect } from "@playwright/test";
 import { processEnv } from "../kit/env";
 import { claimTotp } from "../kit/totp";
-import type {
-  BrowserCookie,
-  CloudflareAccessCredentials,
-} from "./access-headers";
-import { accessHeadersFor, acquireAccessCookie } from "./access-headers";
+import type { CloudflareAccessCredentials } from "./access-headers";
+import { accessHeadersFor, accessRouteHandler } from "./access-headers";
 import type { NetworkProfileName } from "./network-profile";
 import {
   conditionsFor,
@@ -44,7 +41,7 @@ export interface StagingOptions {
   /**
    * The Cloudflare Access service token (CF_ACCESS_CLIENT_ID and
    * CF_ACCESS_CLIENT_SECRET). Undefined sends nothing. Sent only to https hosts
-   * under the staging domain (access-headers.ts); never printed.
+   * under the staging domain (access-headers.ts), by Node, never by the browser; never printed.
    */
   cloudflareAccess: CloudflareAccessCredentials | undefined;
   /**
@@ -116,68 +113,14 @@ function readTimings(page: Page): Promise<PageTimings> {
 }
 
 /**
- * The staging hosts a journey may open. Each is asked once per worker for its
- * Access cookie (access-headers.ts). A host that does not exist or does not
- * answer is skipped; `auth` must answer, as every sign-in goes through it.
+ * Lets a browser context through Cloudflare Access (strict service token
+ * authentication is on and cannot be turned off, see access-headers.ts): one
+ * context-level route sends each request to a staging host through Node with
+ * the token headers and hands the browser the response. The token never enters
+ * the browser, and a redirect to production or a third party goes out without
+ * it. A context a spec opens itself calls this too. No-op without credentials.
  */
-const ACCESS_HOSTS = [
-  "auth",
-  "account",
-  "admin",
-  "bookings",
-  "cap",
-  "cms",
-  "docs",
-  "events",
-  "games",
-  "gms",
-  "gmspro",
-  "hr",
-  "mbia",
-  "ops",
-  "salesbus",
-  "scan",
-  "shopkeeper",
-  "signal",
-  "weather",
-];
-
-const accessCookieCache = new Map<string, Promise<BrowserCookie | null>>();
-const COOKIE_REFRESH_MARGIN_S = 300;
-
-function cachedAccessCookie(
-  host: string,
-  domain: string,
-  credentials: CloudflareAccessCredentials
-): Promise<BrowserCookie | null> {
-  const key = `${host}|${credentials.clientId}`;
-  const known = accessCookieCache.get(key);
-  if (known) {
-    return known.then((cookie) => {
-      const stale =
-        cookie?.expires !== undefined &&
-        cookie.expires < Date.now() / 1000 + COOKIE_REFRESH_MARGIN_S;
-      if (cookie && !stale) return cookie;
-      accessCookieCache.delete(key);
-      return cachedAccessCookie(host, domain, credentials);
-    });
-  }
-  const fresh = acquireAccessCookie(host, domain, credentials);
-  accessCookieCache.set(key, fresh);
-  return fresh;
-}
-
-/**
- * Lets a browser context through Cloudflare Access without the token ever
- * entering the browser: Node fetches each staging host with the token and the
- * host-only CF_Authorization cookies Access returns are added to the context.
- * Never sends a header from the browser, so no redirect can carry a secret to
- * production or a third party. Throws a fixed message when the auth host
- * returns no cookie (strict service token authentication may be on, an owner
- * Cloudflare setting). A context a spec opens itself calls this too. No-op
- * without credentials.
- */
-export async function seedStagingAccess(
+export async function installStagingAccess(
   context: BrowserContext,
   options: {
     credentials: CloudflareAccessCredentials | undefined;
@@ -192,19 +135,7 @@ export async function seedStagingAccess(
   ) {
     return;
   }
-  const cookies = await Promise.all(
-    ACCESS_HOSTS.map((label) =>
-      cachedAccessCookie(`${label}.${domain}`, domain, credentials)
-    )
-  );
-  if (!cookies[0]) {
-    throw new Error(
-      "Cloudflare Access returned no CF_Authorization cookie for the auth host: check the service token and whether strict service token authentication is on."
-    );
-  }
-  await context.addCookies(
-    cookies.filter((cookie): cookie is BrowserCookie => cookie !== null)
-  );
+  await context.route("**/*", accessRouteHandler(domain, credentials));
 }
 
 export const test = base.extend<
@@ -305,11 +236,11 @@ export const test = base.extend<
   requireAdminAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
   cloudflareAccess: [undefined, { option: true }],
-  // Seeds the host-only Access cookies into the context (seedStagingAccess); the
-  // token itself never reaches the browser.
+  // Routes staging requests through Node with the token (installStagingAccess);
+  // the token itself never reaches the browser.
   accessHeaders: [
     async ({ context, cloudflareAccess, stagingDomain }, use) => {
-      await seedStagingAccess(context, {
+      await installStagingAccess(context, {
         credentials: cloudflareAccess,
         domain: stagingDomain,
       });

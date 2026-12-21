@@ -1,15 +1,22 @@
+import type { Route } from "@playwright/test";
+
 /**
  * Cloudflare Access for the staging hosts. One Access gate covers every
- * `*.staging.barrels.gd` host. The service-token headers are sent only by Node,
- * never by the browser: a browser request header survives every redirect, and
- * several staging hosts redirect to production or to a third party. Instead
- * Node asks each staging host once, with the token and `redirect: "manual"`,
- * reads the host-only `CF_Authorization` cookie Access returns after a
- * successful service-token authentication, and the journey's browser context
- * carries only that cookie. Browser cookie rules keep it on its own host.
- * Access returns the cookie unless "strict service token authentication"
- * (Cloudflare changelog 2026-10-02) is on; then acquisition fails fast.
- * Pure apart from the injected fetch, so it runs under node:test.
+ * `*.staging.barrels.gd` host. Our Zero Trust organisation has "strict service
+ * token authentication" on (Cloudflare changelog 2026-10-02) and it cannot be
+ * turned off: the organisation was created after 2026-10-05. In strict mode
+ * Access never returns a CF_Authorization cookie to a service-token request, so
+ * every request must carry the token headers itself.
+ *
+ * The browser never holds the token. A context-level route handler
+ * (`accessRouteHandler`) adds the headers in Node, only to https requests whose
+ * host is on the staging domain, fetches with `maxRedirects: 0` and fulfils the
+ * browser with that response. A 3xx therefore reaches the browser, which
+ * follows it as a new request that the handler decides again by host: a
+ * redirect to production or a third party goes out untouched, with no token.
+ * Never use `route.continue({ headers })` or `setExtraHTTPHeaders`: Playwright
+ * keeps those headers across redirects and they leaked the token (#4573).
+ * Pure apart from the injected route, so it runs under node:test.
  */
 export interface CloudflareAccessCredentials {
   readonly clientId: string;
@@ -49,112 +56,49 @@ export function accessHeadersFor(
   };
 }
 
-/** A cookie in the shape of Playwright's `context.addCookies`. */
-export interface BrowserCookie {
-  readonly domain: string;
-  readonly expires?: number;
-  readonly httpOnly: boolean;
-  readonly name: string;
-  readonly path: string;
-  readonly sameSite?: "Strict" | "Lax" | "None";
-  readonly secure: boolean;
-  readonly value: string;
-}
+const TOKEN_HEADER_PREFIX = "cf-access-client-";
 
-export const ACCESS_COOKIE = "CF_Authorization";
-
-const INTEGER = /^-?\d+$/u;
-const SAME_SITE = { strict: "Strict", lax: "Lax", none: "None" } as const;
-
-/** The cookie fields one Set-Cookie attribute changes (never the domain). */
-function cookieAttribute(
-  key: string,
-  value: string,
-  now: number,
-  current: BrowserCookie
-): Partial<BrowserCookie> {
-  const sameSite = SAME_SITE[value.toLowerCase() as keyof typeof SAME_SITE];
-  if (key === "path" && value.startsWith("/")) return { path: value };
-  if (key === "secure") return { secure: true };
-  if (key === "httponly") return { httpOnly: true };
-  if (key === "samesite" && sameSite) return { sameSite };
-  if (key === "max-age" && INTEGER.test(value)) {
-    return { expires: Math.floor(now / 1000) + Number(value) };
-  }
-  if (key === "expires" && current.expires === undefined) {
-    const time = Date.parse(value);
-    if (!Number.isNaN(time)) return { expires: Math.floor(time / 1000) };
-  }
-  return {};
+/** The request headers with any token-named header dropped (any letter case). */
+function withoutTokenHeaders(
+  headers: Record<string, string>
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers).filter(
+      ([name]) => !name.toLowerCase().startsWith(TOKEN_HEADER_PREFIX)
+    )
+  );
 }
 
 /**
- * Reads one Set-Cookie value as a host-only cookie for `host`. The Domain
- * attribute is ignored on purpose, so the cookie can never be widened to a
- * parent domain. Null for a malformed value.
+ * The handler for `context.route("**\/*", handler)`. A request to an allowed
+ * staging host is fetched by Node with the token and no redirect followed, and
+ * the browser is fulfilled with the response (Set-Cookie, status and body
+ * included; the request body is forwarded by Playwright). Every other request
+ * continues untouched, with no added header. A failed fetch aborts the request
+ * and keeps nothing: the cause may echo the token.
  */
-export function parseHostCookie(
-  header: string,
-  host: string,
-  now: number = Date.now()
-): BrowserCookie | null {
-  const [pair, ...attributes] = header.split(";").map((part) => part.trim());
-  const equals = pair?.indexOf("=") ?? -1;
-  if (!pair || equals <= 0) return null;
-  let cookie: {
-    -readonly [K in keyof BrowserCookie]: BrowserCookie[K];
-  } = {
-    name: pair.slice(0, equals),
-    value: pair.slice(equals + 1),
-    domain: host,
-    path: "/",
-    httpOnly: false,
-    secure: false,
-  };
-  for (const attribute of attributes) {
-    const index = attribute.indexOf("=");
-    const key = (index < 0 ? attribute : attribute.slice(0, index))
-      .trim()
-      .toLowerCase();
-    const value = index < 0 ? "" : attribute.slice(index + 1).trim();
-    cookie = { ...cookie, ...cookieAttribute(key, value, now, cookie) };
-  }
-  return cookie;
-}
-
-export type AccessFetch = (url: string, init: RequestInit) => Promise<Response>;
-
-/**
- * Asks `https://<host>/` with the token (Node fetch, no redirect followed) and
- * returns the host-only CF_Authorization cookie, or null when the host did not
- * answer or returned none. Every failure is swallowed: no error, message or
- * cause is kept, so nothing can echo the token.
- */
-export async function acquireAccessCookie(
-  host: string,
+export function accessRouteHandler(
   domain: string,
-  credentials: CloudflareAccessCredentials | undefined,
-  fetchImpl: AccessFetch = fetch,
-  timeoutMs = 20_000
-): Promise<BrowserCookie | null> {
-  const url = `https://${host}/`;
-  const headers = accessHeadersFor(url, domain, credentials);
-  if (!headers) return null;
-  try {
-    const response = await fetchImpl(url, {
-      method: "GET",
-      headers,
-      redirect: "manual",
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    for (const value of response.headers.getSetCookie()) {
-      const cookie = parseHostCookie(value, host);
-      if (cookie?.name === ACCESS_COOKIE && cookie.value) {
-        return { ...cookie, secure: true };
-      }
+  credentials: CloudflareAccessCredentials | undefined
+): (route: Route) => Promise<void> {
+  return async (route) => {
+    const request = route.request();
+    const token = accessHeadersFor(request.url(), domain, credentials);
+    if (!token) {
+      await route.continue();
+      return;
     }
-  } catch {
-    // Discarded on purpose: the cause may echo the token.
-  }
-  return null;
+    let response: Awaited<ReturnType<Route["fetch"]>>;
+    try {
+      response = await route.fetch({
+        headers: { ...withoutTokenHeaders(request.headers()), ...token },
+        maxRedirects: 0,
+      });
+    } catch {
+      // Discarded on purpose: the cause may echo the token.
+      await route.abort("failed").catch(() => undefined);
+      return;
+    }
+    await route.fulfill({ response });
+  };
 }

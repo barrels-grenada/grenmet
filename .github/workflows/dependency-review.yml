@@ -30,4 +30,8 @@ jobs:
         with:
           fail-on-severity: high
           deny-licenses: GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later, SSPL-1.0
+          # pyphen (WeasyPrint dependency) is tri-licensed: GPL-2.0+ or LGPL-2.1+ or
+          # MPL-1.1. We use it under the LGPL/MPL option, so a version bump must not
+          # fail on the GPL alternative (docs/legal/third-party-notices.md).
+          allow-dependencies-licenses: pkg:pypi/pyphen
           comment-summary-in-pr: never

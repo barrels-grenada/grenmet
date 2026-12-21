@@ -13,9 +13,16 @@ import {
   formatProblems,
   SavedAlert,
 } from "@/components/desk/desk-panels";
+import { DisseminationLog } from "@/components/desk/dissemination-log";
 import { DuplicateAlertButton } from "@/components/desk/duplicate-alert-button";
-import { getAlert, getAlertAudit, getAlertDelivery } from "@/lib/desk/api";
+import {
+  getAlert,
+  getAlertAudit,
+  getAlertDelivery,
+  getAlertDissemination,
+} from "@/lib/desk/api";
 import { capXmlPath } from "@/lib/desk/cap/cap-xml-link";
+import { hasDisseminationLog } from "@/lib/desk/dissemination";
 import { requireDeskGate } from "@/lib/desk/gate";
 import { reportError } from "@/lib/report-error";
 
@@ -50,14 +57,21 @@ export default async function DeskAlertPage({
     return null;
   });
 
-  // The delivery table is a second, independent read: if it fails the page
-  // still loads and the panel says so.
-  const delivery = await getAlertDelivery(gate.accessToken, id).catch(
-    (error) => {
+  // The delivery table and the who-was-told log are second, independent reads:
+  // if either fails the page still loads and its panel says so. The log is
+  // read only for a state that can have one.
+  const [delivery, dissemination] = await Promise.all([
+    getAlertDelivery(gate.accessToken, id).catch((error) => {
       reportError(error, "cap-desk-delivery");
       return null;
-    }
-  );
+    }),
+    hasDisseminationLog(alert.lifecycle_state)
+      ? getAlertDissemination(gate.accessToken, id).catch((error) => {
+          reportError(error, "cap-desk-dissemination");
+          return null;
+        })
+      : null,
+  ]);
 
   return (
     <div className="space-y-6">
@@ -101,6 +115,13 @@ export default async function DeskAlertPage({
             permissions={gate.permissions}
             userId={gate.userId}
           />
+          {hasDisseminationLog(alert.lifecycle_state) ? (
+            <DisseminationLog
+              alertId={alert.id}
+              canRecord={gate.permissions.disseminationRecord}
+              entries={dissemination ? dissemination.entries : null}
+            />
+          ) : null}
           <DuplicateAlertButton
             alertId={alert.id}
             canCreate={gate.permissions.create}

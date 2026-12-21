@@ -1,5 +1,6 @@
 import "server-only";
 import type {
+  CapDisseminationCreate,
   CapFeedImportCreate,
   CapFeedImportUpdate,
   CapPredefinedAreaCreate,
@@ -10,6 +11,7 @@ import type {
 import {
   capAlertPublicSchema,
   capDeliveryChannelPublicSchema,
+  capDisseminationEntryPublicSchema,
   capFeedImportPublicSchema,
   capPredefinedAreaPublicSchema,
   capSettingsPublicSchema,
@@ -136,5 +138,19 @@ export function retryCapDelivery(
     `/cap/alerts/${alertId}/delivery/${channel}/retry`,
     capDeliveryChannelPublicSchema,
     { accessToken, cache: "no-store", method: "POST" }
+  );
+}
+
+/** Records one hand-made contact (a call, radio message or other) on a published alert. Never a delivery claim. */
+export function recordCapDissemination(
+  accessToken: string,
+  alertId: string,
+  body: CapDisseminationCreate
+) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/cap/alerts/${encodeURIComponent(alertId)}/dissemination`,
+    capDisseminationEntryPublicSchema,
+    { accessToken, body, cache: "no-store", method: "POST" }
   );
 }

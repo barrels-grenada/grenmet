@@ -1,0 +1,208 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
+const action = vi.hoisted(() => ({ recordDissemination: vi.fn() }));
+vi.mock("@/app/desk/alerts/[id]/dissemination-actions", () => action);
+
+import { DisseminationForm } from "./dissemination-form";
+
+const ALERT_ID = "11111111-2222-4333-8444-555555555555";
+const FORM = { name: "Record who was told" };
+const SUBMIT = { name: "Record entry" };
+const NOW = { name: "Use time now" };
+const CHANNEL_CODES = [
+  "sms",
+  "email",
+  "radio",
+  "television",
+  "social_media",
+  "phone",
+  "disaster_agency",
+  "airport",
+  "website",
+  "other",
+];
+
+function renderForm() {
+  return render(<DisseminationForm alertId={ALERT_ID} />);
+}
+
+function fill({
+  channel = "phone",
+  time = "2026-12-21T14:30",
+  recipient = "",
+  note = "",
+}: {
+  channel?: string;
+  time?: string;
+  recipient?: string;
+  note?: string;
+}) {
+  fireEvent.change(screen.getByLabelText("Channel"), {
+    target: { value: channel },
+  });
+  fireEvent.change(screen.getByLabelText("Time (Grenada time)"), {
+    target: { value: time },
+  });
+  fireEvent.change(screen.getByLabelText("Who was told (optional)"), {
+    target: { value: recipient },
+  });
+  fireEvent.change(screen.getByLabelText("Note (optional)"), {
+    target: { value: note },
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  action.recordDissemination.mockResolvedValue({
+    data: {},
+    ok: true,
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("DisseminationForm", () => {
+  it("is a form named 'Record who was told' with labelled controls, a Use time now button and a Record entry button", () => {
+    renderForm();
+    expect(screen.getByRole("form", FORM)).toBeInTheDocument();
+    const channel = screen.getByLabelText("Channel");
+    expect(channel.tagName).toBe("SELECT");
+    const options = Array.from((channel as HTMLSelectElement).options);
+    expect(options[0]).toHaveTextContent("Choose a channel");
+    expect(options[0]?.value).toBe("");
+    expect(options.map((o) => o.value).slice(1)).toEqual(
+      expect.arrayContaining(CHANNEL_CODES)
+    );
+    expect(options.length).toBe(CHANNEL_CODES.length + 1);
+    expect(screen.getByLabelText("Time (Grenada time)")).toHaveAttribute(
+      "type",
+      "datetime-local"
+    );
+    expect(
+      screen.getByLabelText("Who was told (optional)")
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Note (optional)")).toBeInTheDocument();
+    expect(screen.getByRole("button", NOW)).toBeInTheDocument();
+    expect(screen.getByRole("button", SUBMIT)).toBeInTheDocument();
+  });
+
+  it("sends the typed Grenada time as UTC, and sends a blank recipient and note as null", async () => {
+    renderForm();
+    fill({ recipient: "   ", note: "" });
+    fireEvent.click(screen.getByRole("button", SUBMIT));
+    await waitFor(() =>
+      expect(action.recordDissemination).toHaveBeenCalledWith(ALERT_ID, {
+        channel: "phone",
+        disseminated_at: "2026-12-21T18:30:00.000Z",
+        note: null,
+        recipient: null,
+      })
+    );
+  });
+
+  it("trims the surrounding spaces from the recipient and the note", async () => {
+    renderForm();
+    fill({
+      recipient: "  Duty officer, airport tower  ",
+      note: "  Confirmed by radio  ",
+    });
+    fireEvent.click(screen.getByRole("button", SUBMIT));
+    await waitFor(() =>
+      expect(action.recordDissemination).toHaveBeenCalledWith(
+        ALERT_ID,
+        expect.objectContaining({
+          note: "Confirmed by radio",
+          recipient: "Duty officer, airport tower",
+        })
+      )
+    );
+  });
+
+  it("Use time now fills the current Grenada time", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-21T18:30:00Z"));
+    renderForm();
+    fireEvent.click(screen.getByRole("button", NOW));
+    expect(screen.getByLabelText("Time (Grenada time)")).toHaveValue(
+      "2026-12-21T14:30"
+    );
+  });
+
+  it("disables the button while saving, so a double click sends once", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    action.recordDissemination.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    renderForm();
+    fill({});
+    const submit = screen.getByRole("button", SUBMIT);
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    expect(screen.getByRole("button", SUBMIT)).toBeDisabled();
+    expect(action.recordDissemination).toHaveBeenCalledTimes(1);
+    finish({ data: {}, ok: true });
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+  });
+
+  it("keeps what was typed and shows a failed save in an alert", async () => {
+    action.recordDissemination.mockResolvedValue({
+      error: {
+        items: [],
+        kind: "validation",
+        status: 422,
+        title: "That entry could not be saved.",
+      },
+      ok: false,
+    });
+    renderForm();
+    fill({ note: "Told the tower" });
+    fireEvent.click(screen.getByRole("button", SUBMIT));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That entry could not be saved."
+    );
+    expect(screen.getByLabelText("Channel")).toHaveValue("phone");
+    expect(screen.getByLabelText("Note (optional)")).toHaveValue(
+      "Told the tower"
+    );
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it("clears the form, says Recorded. in a status, and refreshes the page after a successful save", async () => {
+    renderForm();
+    fill({ note: "Told the tower" });
+    fireEvent.click(screen.getByRole("button", SUBMIT));
+    expect(await screen.findByRole("status")).toHaveTextContent("Recorded.");
+    expect(screen.getByLabelText("Channel")).toHaveValue("");
+    expect(screen.getByLabelText("Note (optional)")).toHaveValue("");
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  // A disabled fieldset drops focus to the page body in a browser, so a
+  // keyboard user would start again from the top of the page.
+  it("puts keyboard focus on Channel after a save and back on Record entry after a failed one", async () => {
+    renderForm();
+    fill({});
+    fireEvent.click(screen.getByRole("button", SUBMIT));
+    await waitFor(() => expect(screen.getByLabelText("Channel")).toHaveFocus());
+    expect(screen.getByLabelText("Channel")).toBeEnabled();
+
+    action.recordDissemination.mockResolvedValue({
+      error: { items: [], kind: "state", status: 409, title: "Not saved." },
+      ok: false,
+    });
+    fill({});
+    fireEvent.click(screen.getByRole("button", SUBMIT));
+    await screen.findByRole("alert");
+    await waitFor(() =>
+      expect(screen.getByRole("button", SUBMIT)).toHaveFocus()
+    );
+  });
+});

@@ -56,8 +56,12 @@ handler calls, one level. What the test cannot see, exactly:
   variable that is not a module-level constant with one value across ``src``;
 * a check reached only through a method (``self.x``), or through a helper of another
   domain package, or more than one call below a route handler;
-* a function whose name carries no action verb: it is listed in ``UNCLASSIFIED`` (its
-  kind is not guessed), so a key checked only there shows no kind at all.
+* a function whose name carries no action verb: it is listed in ``UNCLASSIFIED``. A
+  guard, a read-only function and a workflow entry point (``GUARD``, ``READ_ONLY``,
+  ``WORKFLOW``) add no kind: guards defer to their callers, and a workflow entry point
+  chooses its action from the request body (the same blind spot as above). Every other
+  entry is a real action and must declare its kind in ``ACTION_KINDS``, which joins
+  the per-key comparison (#4500 review: an unlisted verb must not hide a mixed key).
 
 The verb and segment tables cover every API route (POST, PUT and PATCH, keyed or not).
 """
@@ -913,9 +917,23 @@ def _service_kinds() -> dict[str, dict[str, list[str]]]:
     kinds: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
     for file, function, key in _checked_calls():
         kind = _call_kind(function)
+        if kind == UNCLASSIFIED_KIND:
+            kind = _declared_kind(file, function, key)
         if kind != UNCLASSIFIED_KIND:
             kinds[key][kind].append(f"{file}:{function}")
     return kinds
+
+
+def _is_action_entry(call: Call) -> bool:
+    """A listed check that is a real action (not a guard, a read or a workflow step)."""
+    return UNCLASSIFIED.get(call, GUARD) not in {GUARD, READ_ONLY, WORKFLOW}
+
+
+def _declared_kind(file: str, function: str, key: str) -> str:
+    call = (file, function, key)
+    if _is_action_entry(call):
+        return ACTION_KINDS.get(function, UNCLASSIFIED_KIND)
+    return UNCLASSIFIED_KIND
 
 
 def _combined_kinds() -> dict[str, tuple[str, ...]]:
@@ -930,6 +948,21 @@ def _combined_kinds() -> dict[str, tuple[str, ...]]:
 #: the merged set). May only shrink. Keys in ``KNOWN_MIXED`` stay there when a code check
 #: adds nothing; if it adds a kind, the merged test below fails until the entry is fixed.
 SERVICE_MIXED: dict[str, tuple[tuple[str, ...], str]] = {
+    # The next three were hidden until ``ACTION_KINDS`` joined the comparison (#4500):
+    # the review check sat in a function whose name carries no verb, while a noun
+    # route (``.../reviews``) on the same key counted as write.
+    "auth.access_reviews.decide": (
+        ("approve", "write"),
+        "decide an access review (a review decision) and the review-record routes",
+    ),
+    "cap.alert.review": (
+        ("approve", "write"),
+        "record an alert review (record_review) and the reviews route on the same key",
+    ),
+    "eregister.days.review": (
+        ("approve", "write"),
+        "review a register day (a review decision) and the reviews route on the key",
+    ),
     "absentee.report.create": (
         ("delete", "publish", "write"),
         "own-report lifecycle on one key: create and edit a draft, submit it, delete it",
@@ -1655,6 +1688,61 @@ UNCLASSIFIED: dict[Call, str] = {
     ("src/wxproducts/router.py", "preview_product", "hr.setup.manage"): READ_ONLY,
 }
 
+#: Function name -> kind, for every ``UNCLASSIFIED`` entry that is a real action. The
+#: kind is reviewed here, not guessed from the name. ``read`` entries add no kind.
+ACTION_KINDS: dict[str, str] = {
+    **dict.fromkeys(
+        (
+            "send_app_open",
+            "rotate_site",
+            "reprocess",
+            "rotate_calendar_feed",
+            "refresh_external_calendar",
+            "reorder_gallery",
+            "register",
+            "escalate",
+            "retry_channel",
+            "record_dissemination",
+            "record_post_event_review",
+            "rotate_webhook_secret",
+            "override_register_observation_bufr",
+            "recover_missing_hour",
+            "correct_register_observation",
+            "email_register_observation",
+            "apply",
+            "rename_organisation",
+            "compute",
+            "refresh_table_state",
+            "on_problem_reported",
+            "send_newsletter_test",
+            "point",
+            "pull",
+            "send_notice",
+            "bulk_assignments",
+            "record_movement",
+            "clock_checked",
+            "admin_change_username",
+            "resend_verification",
+        ),
+        "write",
+    ),
+    **dict.fromkeys(
+        (
+            "review",
+            "review_legacy",
+            "record_access_review",
+            "record_review",
+            "review_register_day",
+            "review_register_observation",
+            "confirm_my_deduction",
+        ),
+        "approve",
+    ),
+    "clear_provider_offer": "delete",
+    "offboard": "close",
+    "record_for_organisation": READ,
+}
+
 
 def test_the_code_scan_finds_checks_and_every_kind() -> None:
     kinds = _service_kinds()
@@ -1726,6 +1814,14 @@ def test_unclassified_checks_are_listed_and_still_exist() -> None:
         "\n".join(map(str, stale))
     )
     assert all(reason.strip() for reason in UNCLASSIFIED.values())
+
+
+def test_every_unclassified_action_declares_its_kind() -> None:
+    """An unlisted verb must not hide a mixed key: each real action among the
+    unclassified checks has a reviewed kind, and no kind is left over."""
+    actions = {call[1] for call in UNCLASSIFIED if _is_action_entry(call)}
+    assert sorted(actions - set(ACTION_KINDS)) == [], "declare a kind in ACTION_KINDS"
+    assert sorted(set(ACTION_KINDS) - actions) == [], "stale ACTION_KINDS, delete"
 
 
 def test_unknown_segments_are_listed_and_still_exist() -> None:

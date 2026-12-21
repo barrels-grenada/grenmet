@@ -8,6 +8,7 @@ when it is shown (#3423).
 from uuid import uuid4
 
 import httpx
+import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
@@ -171,6 +172,7 @@ async def test_product_content_stores_the_forecaster_id_and_reads_resolve_the_na
     assert me["email"] not in caplog.text
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_unknown_or_anonymised_forecaster_reads_as_former_staff():
     gone = {"values": {"forecasterId": str(uuid4()), "area": "x"}}
     legacy = {"values": {"forecaster": "Old Name"}}

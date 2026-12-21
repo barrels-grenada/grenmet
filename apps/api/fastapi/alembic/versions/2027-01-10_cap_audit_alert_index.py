@@ -38,12 +38,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Concurrently, so a rollback does not lock cap.audit_event.
-    with op.get_context().autocommit_block():
-        op.drop_index(
-            _INDEX,
-            table_name=_TABLE,
-            schema=_SCHEMA,
-            postgresql_concurrently=True,
-            if_exists=True,
-        )
+    # Transactional on purpose: migration tests run every later downgrade inside one
+    # transaction they roll back, and CONCURRENTLY cannot run in one.
+    op.drop_index(_INDEX, table_name=_TABLE, schema=_SCHEMA, if_exists=True)

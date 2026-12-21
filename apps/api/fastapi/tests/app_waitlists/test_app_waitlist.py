@@ -69,7 +69,7 @@ async def test_sign_up_for_coming_soon_app_is_pending_and_mailed(
     assert await _outbox(db_async, address)
 
 
-@pytest.mark.no_db_reset
+@pytest.mark.usefixtures("db_async")
 async def test_reply_is_the_same_for_new_and_repeat_addresses(
     async_client: httpx.AsyncClient,
 ) -> None:

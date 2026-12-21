@@ -13,8 +13,21 @@ fails such a test unless it:
 
 Fix an offender by adding ``db_async`` (and creating the rows the test needs)
 or, if it reads no shared app-database rows, ``@pytest.mark.no_db_reset``.
+
+The ``async_client`` check cannot see a test that builds its own client or calls a
+service directly. A second guard (``pytest_runtest_call`` in ``tests/conftest.py``)
+listens to the application engines and fails any test whose body ran SQL on the
+app database without ``db_async`` in its fixture closure, including a
+``no_db_reset`` test, because that marker promises no shared reads. It ignores:
+
+* SQL run by fixtures (seed and reset fixtures run before the test call);
+* catalog and constant SQL (``is_catalog_sql``): ``pg_*`` objects,
+  ``information_schema``, ``regclass`` casts, ``REINDEX`` and ``SELECT <constant>``;
+* the files in ``SQL_EXEMPT_FILES``, each with a reason. That set is closed
+  (``test_the_sql_exemptions_are_closed`` fails if one is added).
 """
 
+import re
 from collections.abc import Collection
 from pathlib import Path
 
@@ -41,3 +54,46 @@ def offends(fixture_names: Collection[str], *, has_marker: bool) -> bool:
         and "db_async" not in fixture_names
         and not has_marker
     )
+
+
+# Test files that run SQL on the app database on purpose, without db_async. Closed:
+# do not add to it, give the test db_async.
+SQL_EXEMPT_FILES: dict[str, str] = {
+    "tests/test_migration_rehearsal_deadlock.py": (
+        "creates, locks and drops its own zz_rehearsal_* scratch tables on the app "
+        "database to provoke a real deadlock; it reads no application rows"
+    ),
+}
+
+_CATALOG = re.compile(
+    r"\bpg_\w+|\binformation_schema\b|::\s*regclass|\bto_regclass\b",
+    re.IGNORECASE,
+)
+_CONSTANT_SELECT = re.compile(r"^\s*select\b(?!.*\bfrom\b)", re.IGNORECASE | re.DOTALL)
+
+
+def is_catalog_sql(statement: str) -> bool:
+    """True for SQL that reads no application rows: catalog, constants, session control."""
+    head = statement.lstrip().split(None, 1)[0].lower() if statement.strip() else ""
+    if head in {
+        "begin",
+        "commit",
+        "rollback",
+        "set",
+        "reset",
+        "show",
+        "savepoint",
+        "release",
+        "reindex",
+    }:
+        return True
+    return bool(_CATALOG.search(statement) or _CONSTANT_SELECT.match(statement))
+
+
+def sql_without_reset(
+    fixture_names: Collection[str], node: str, statement: str
+) -> str | None:
+    """The offending statement, or None when the test reset the database or is exempt."""
+    if "db_async" in fixture_names or node.split("::")[0] in SQL_EXEMPT_FILES:
+        return None
+    return statement

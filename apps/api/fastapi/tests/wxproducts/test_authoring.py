@@ -27,7 +27,9 @@ from tests.wxproducts.test_validation import body, complete
 @pytest.fixture
 async def weather_sessions(
     weather_engine: Engine,
+    db_async: AsyncSession,
 ) -> AsyncGenerator[async_sessionmaker[AsyncSession]]:
+    assert db_async is not None  # clears and seeds the shared database first (#2602)
     migrate(weather_engine)
     engine = create_async_engine(
         weather_engine.url.set(drivername="postgresql+asyncpg"), poolclass=NullPool

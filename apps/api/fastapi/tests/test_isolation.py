@@ -7,7 +7,13 @@ from typing import cast
 
 import pytest
 
-from tests.isolation import load_allowlist, offends
+from tests.isolation import (
+    SQL_EXEMPT_FILES,
+    is_catalog_sql,
+    load_allowlist,
+    offends,
+    sql_without_reset,
+)
 from tests.shuffle import (
     resolve_seed,
     reversal_ignored_note,
@@ -44,6 +50,55 @@ def test_the_allowlist_is_closed() -> None:
         "the db-reset allowlist is closed (#2602): give the test db_async or, "
         "if it reads no shared app-database rows, @pytest.mark.no_db_reset"
     )
+
+
+@pytest.mark.no_db_reset
+def test_the_sql_exemptions_are_closed() -> None:
+    assert frozenset(SQL_EXEMPT_FILES) == frozenset(
+        {"tests/test_migration_rehearsal_deadlock.py"}
+    ), "the app-database SQL exemptions are closed (#2602): give the test db_async"
+    assert all(SQL_EXEMPT_FILES.values())
+
+
+@pytest.mark.no_db_reset
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "SELECT 1",
+        "REINDEX INDEX CONCURRENTLY bookings.ix_booking_org_reference",
+        "SELECT E'\\t\\n'",
+        "SELECT conname FROM pg_constraint WHERE conname = ANY(%(n)s)",
+        "UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'a.b'::regclass",
+        "SELECT c.relname FROM pg_class c JOIN pg_depend d ON d.objid = c.oid",
+        "SELECT * FROM information_schema.tables",
+        "BEGIN (implicit)",
+        "SET LOCAL statement_timeout = 5000",
+    ],
+)
+def test_catalog_and_constant_sql_is_not_app_data(statement: str) -> None:
+    assert is_catalog_sql(statement)
+
+
+@pytest.mark.no_db_reset
+@pytest.mark.parametrize(
+    "statement",
+    [
+        'SELECT "user".id FROM "user" WHERE "user".id = $1',
+        "SELECT count(*) FROM platform.outbox WHERE status = $1",
+        "INSERT INTO cap.hazard_profile (id) VALUES ($1)",
+        "UPDATE zz_rehearsal_b SET n = n + 1",
+    ],
+)
+def test_row_sql_is_app_data(statement: str) -> None:
+    assert not is_catalog_sql(statement)
+
+
+@pytest.mark.no_db_reset
+def test_sql_without_a_reset_is_reported_unless_db_async_is_present() -> None:
+    sql = 'SELECT "user".id FROM "user"'
+    assert sql_without_reset({"async_client"}, "tests/a.py::t", sql) == sql
+    assert sql_without_reset({"no_db_reset"}, "tests/a.py::t", sql) == sql
+    assert sql_without_reset({"db_async"}, "tests/a.py::t", sql) is None
 
 
 @pytest.mark.no_db_reset

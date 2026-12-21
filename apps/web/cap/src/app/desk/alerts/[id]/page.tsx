@@ -15,6 +15,7 @@ import {
 } from "@/components/desk/desk-panels";
 import { DisseminationLog } from "@/components/desk/dissemination-log";
 import { DuplicateAlertButton } from "@/components/desk/duplicate-alert-button";
+import { PostEventReviews } from "@/components/desk/post-event-reviews";
 import {
   getAlert,
   getAlertAudit,
@@ -22,7 +23,7 @@ import {
   getAlertDissemination,
 } from "@/lib/desk/api";
 import { capXmlPath } from "@/lib/desk/cap/cap-xml-link";
-import { hasDisseminationLog } from "@/lib/desk/dissemination";
+import { hasDisseminationLog, isClosedAlert } from "@/lib/desk/dissemination";
 import { requireDeskGate } from "@/lib/desk/gate";
 import { reportError } from "@/lib/report-error";
 
@@ -59,7 +60,8 @@ export default async function DeskAlertPage({
 
   // The delivery table and the who-was-told log are second, independent reads:
   // if either fails the page still loads and its panel says so. The log is
-  // read only for a state that can have one.
+  // read only for a state that can have one; its review notes serve closed
+  // warnings, so one read feeds both panels.
   const [delivery, dissemination] = await Promise.all([
     getAlertDelivery(gate.accessToken, id).catch((error) => {
       reportError(error, "cap-desk-delivery");
@@ -120,6 +122,13 @@ export default async function DeskAlertPage({
               alertId={alert.id}
               canRecord={gate.permissions.disseminationRecord}
               entries={dissemination ? dissemination.entries : null}
+            />
+          ) : null}
+          {isClosedAlert(alert.lifecycle_state) ? (
+            <PostEventReviews
+              alertId={alert.id}
+              canRecord={gate.permissions.postEventRecord}
+              reviews={dissemination ? dissemination.reviews : null}
             />
           ) : null}
           <DuplicateAlertButton

@@ -5,6 +5,7 @@ import {
   DISSEMINATION_RECORDER_ID,
   disseminationEntry,
   disseminationLog,
+  postEventReview,
 } from "@/test/desk-dissemination.fixture";
 import { staffGate } from "@/test/desk-gate.fixture";
 
@@ -30,6 +31,11 @@ vi.mock("@/components/desk/duplicate-alert-button", () => ({
 }));
 vi.mock("@/components/desk/dissemination-form", () => ({
   DisseminationForm: () => <button type="button">Dissemination form</button>,
+}));
+vi.mock("@/components/desk/post-event-review-form", () => ({
+  PostEventReviewForm: () => (
+    <button type="button">Post-event review form</button>
+  ),
 }));
 
 import DeskAlertPage from "./page";
@@ -324,5 +330,127 @@ describe("/desk/alerts/[id] who was told", () => {
     expect(
       screen.getByRole("region", { name: "Audit history for this alert" })
     ).toBeInTheDocument();
+  });
+});
+
+describe("/desk/alerts/[id] review notes", () => {
+  const NOTES = { name: "Review notes" };
+  const NOTE_FORM = { name: "Post-event review form" };
+  const RECORD_FORM = { name: "Dissemination form" };
+  const NONE_YET = "No review note yet.";
+
+  it("shows the notes section and the note form on an expired and a cancelled alert, with the permission", async () => {
+    for (const state of ["EXPIRED", "CANCELLED"] as const) {
+      api.getAlert.mockResolvedValue(
+        deskAlert({ id: ID, lifecycle_state: state })
+      );
+      const view = render(await page());
+      expect(screen.getByRole("region", NOTES)).toBeInTheDocument();
+      expect(screen.getByRole("button", NOTE_FORM)).toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
+  it("never shows the notes section or the note form on a draft, submitted, approved or published alert, even with the permission", async () => {
+    for (const state of [
+      "DRAFT",
+      "SUBMITTED",
+      "APPROVED",
+      "PUBLISHED",
+    ] as const) {
+      api.getAlert.mockResolvedValue(
+        deskAlert({ id: ID, lifecycle_state: state })
+      );
+      const view = render(await page());
+      expect(screen.queryByRole("region", NOTES)).toBeNull();
+      expect(screen.queryByRole("button", NOTE_FORM)).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it("shows the note form only with cap.postevent.record: the who-was-told form alone does not show it, and the note permission alone does not show the who-was-told form", async () => {
+    api.getAlert.mockResolvedValue(
+      deskAlert({ id: ID, lifecycle_state: "EXPIRED" })
+    );
+    gate.requireDeskGate.mockResolvedValue(
+      staffGate({ postEventRecord: false })
+    );
+    const first = render(await page());
+    expect(screen.queryByRole("button", NOTE_FORM)).toBeNull();
+    expect(screen.getByRole("button", RECORD_FORM)).toBeInTheDocument();
+    expect(screen.getByRole("region", NOTES)).toBeInTheDocument();
+    first.unmount();
+
+    gate.requireDeskGate.mockResolvedValue(
+      staffGate({ disseminationRecord: false })
+    );
+    render(await page());
+    expect(screen.getByRole("button", NOTE_FORM)).toBeInTheDocument();
+    expect(screen.queryByRole("button", RECORD_FORM)).toBeNull();
+  });
+
+  it("lists each note with its Grenada time, recorder and text, with or without the permission", async () => {
+    api.getAlert.mockResolvedValue(
+      deskAlert({ id: ID, lifecycle_state: "CANCELLED" })
+    );
+    api.getAlertDissemination.mockResolvedValue(
+      disseminationLog([], [postEventReview()])
+    );
+    for (const allowed of [true, false]) {
+      gate.requireDeskGate.mockResolvedValue(
+        staffGate({ postEventRecord: allowed })
+      );
+      const view = render(await page());
+      const section = screen.getByRole("region", NOTES);
+      expect(section).toHaveTextContent("21 Dec 2026, 14:35 AST");
+      expect(section).toHaveTextContent("Staff member");
+      expect(section).toHaveTextContent(
+        "Rain gauges passed the warning level twice."
+      );
+      expect(section).not.toHaveTextContent(DISSEMINATION_RECORDER_ID);
+      expect(section).not.toHaveTextContent(NONE_YET);
+      view.unmount();
+    }
+  });
+
+  it("says no note is recorded yet on a closed alert with none", async () => {
+    api.getAlert.mockResolvedValue(
+      deskAlert({ id: ID, lifecycle_state: "EXPIRED" })
+    );
+    render(await page());
+    expect(screen.getByRole("region", NOTES)).toHaveTextContent(NONE_YET);
+  });
+
+  it("says the notes could not be loaded, never 'No review note yet.', and keeps the headline, delivery and audit panels when the read fails", async () => {
+    api.getAlert.mockResolvedValue(
+      deskAlert({ id: ID, lifecycle_state: "EXPIRED" })
+    );
+    const boom = new Error("notes down");
+    api.getAlertDissemination.mockRejectedValue(boom);
+    render(await page());
+    const section = screen.getByRole("region", NOTES);
+    expect(section).toHaveTextContent("could not be loaded");
+    expect(section).not.toHaveTextContent(NONE_YET);
+    expect(report.reportError).toHaveBeenCalledWith(
+      boom,
+      "cap-desk-dissemination"
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Heavy Rainfall Warning" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Delivery by channel" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Audit history for this alert" })
+    ).toBeInTheDocument();
+  });
+
+  it("reads the log once on a closed alert, for the entries and the notes together", async () => {
+    api.getAlert.mockResolvedValue(
+      deskAlert({ id: ID, lifecycle_state: "EXPIRED" })
+    );
+    render(await page());
+    expect(api.getAlertDissemination).toHaveBeenCalledTimes(1);
   });
 });

@@ -18,6 +18,7 @@ export const ALL_PERMISSIONS: DeskPermissions = {
   integrationsRead: true,
   libraryApprove: true,
   libraryManage: true,
+  postEventRecord: true,
   publish: true,
   read: true,
   review: true,

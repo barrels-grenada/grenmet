@@ -55,6 +55,7 @@ const ALL: DeskPermissions = {
   integrationsRead: true,
   libraryApprove: true,
   libraryManage: true,
+  postEventRecord: true,
   publish: true,
   read: true,
   review: true,

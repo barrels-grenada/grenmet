@@ -162,7 +162,7 @@ Three jobs, with different trust:
 
 Trade-off: running the staging commit's tests (decision 2) gives that commit's
 code the staging secret, where today the default branch's copy is used so a
-change on staging cannot read `STAGING_BASIC_AUTH`. We accept this because
+change on staging cannot read the Access service token (`CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`; the staging password this once named is gone). We accept this because
 staging holds only commits that already passed dev review and CI, the journeys
 job cannot write packages, and the secret reaches only a staging site. Both
 workflow changes are owner-merge (`.github/`).

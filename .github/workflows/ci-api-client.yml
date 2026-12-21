@@ -59,10 +59,35 @@ jobs:
             node scripts/ci/promotion-verified.mjs
           fi
 
+  # Whether this change can touch the API contract or the generated client
+  # (#4494; docs/operations/release-runbook.md, pull-request check selection).
+  # Narrows only pull requests into dev; every other event (merge queue, dev
+  # push, promotion PRs, workflow_call) selects everything
+  # (scripts/ci/select-checks.mjs). It never fails the run: an error there
+  # selects every check, and the job below also runs when this one did not succeed.
+  changes:
+    name: Select api-client checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apiContract: ${{ steps.select.outputs.apiContract }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: select
+        env:
+          # off | shadow | on; unset means shadow (docs/operations/release-runbook.md).
+          CI_PATH_SELECTION: ${{ vars.CI_PATH_SELECTION }}
+        run: node scripts/ci/select-checks.mjs
+
   api-client:
-    needs: [promotion]
-    # Skipped (reported as passed) only on a verified promotion PR or a dev push the merge queue tested.
-    if: ${{ !cancelled() && needs.promotion.outputs.verified != 'true' }}
+    needs: [promotion, changes]
+    # Skipped (reported as passed, so the required check still reports) on a verified promotion PR, a dev push the
+    # merge queue tested, or a dev PR whose diff cannot touch the API contract or generated client. Fail open:
+    # also runs when the selection job did not succeed.
+    if: ${{ !cancelled() && needs.promotion.outputs.verified != 'true' && (needs.changes.result != 'success' || needs.changes.outputs.apiContract == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -89,5 +114,4 @@ jobs:
       - name: Build API client package
         run: pnpm --filter @barrelsgd/api-client run build
 
-      - name: Type-check admin consumer
-        run: pnpm --filter @barrelsgd/web-gaa-admin run type-check
+      # gaa-admin is type-checked by ci-web Type Check (turbo --affected covers it when the client changes; #4494).

@@ -62,7 +62,7 @@
           "bucket_name": "gms-web-staging-opennext-cache"
         }
       ],
-      // No CMS_API_URL: the staging CMS is behind basic auth, so the site shows
+      // No CMS_API_URL: the staging CMS is behind Cloudflare Access, so the site shows
       // its "unavailable" state for CMS content until the owner decides how a
       // Worker reaches it (runbook, Owner steps).
       "vars": {

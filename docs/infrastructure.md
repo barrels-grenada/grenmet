@@ -121,9 +121,9 @@ SURFACE and a local wis2box run on the home server behind a Cloudflare Tunnel (o
 
 Staging names `surface.staging.barrels.gd` and `wis2box.staging.barrels.gd` are the running staging copies.
 
-### Staging browser gate on the Pages hosts
+### Staging access and noindex on the Pages hosts
 
-`janitor`, `salesbus`, `shopkeeper` and `scan` (`.staging.barrels.gd`) are Cloudflare Pages, not Traefik. Their staging builds carry a `_worker.js` that asks for basic auth (realm "GrenMet staging") using the Pages variable `STAGING_BASIC_AUTH`, and send `X-Robots-Tag: noindex, nofollow`. Production builds have neither. Unset variable: 503. Setup and secret name: `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
+`janitor`, `salesbus`, `shopkeeper` and `scan` (`.staging.barrels.gd`) are Cloudflare Pages, not Traefik. Access is the one Cloudflare Access gate over `*.staging.barrels.gd`; their staging builds only add `X-Robots-Tag: noindex, nofollow` to `out/_headers` and ship no `_worker.js`. Production builds have neither. Details: `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 
 ## Incident Triage
 

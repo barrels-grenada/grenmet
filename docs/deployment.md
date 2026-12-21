@@ -161,9 +161,7 @@ Go into each environment and add the following secrets. Staging and production u
 | `EMAIL`                    | Let's Encrypt registration email      | Your real email address                                        |
 | `USERNAME`                 | Traefik dashboard login (SSH tunnel only) | e.g. `admin`                                               |
 | `HASHED_PASSWORD`          | Bcrypt hash of the dashboard password | See note below                                                 |
-| `STAGING_BASIC_AUTH_USERS` | **Staging only.** Basic-auth gate on every staging web host (not the API) | `htpasswd -nbB <user> '<password>'` lines, comma-separated |
 | `ADMINER_BASIC_AUTH_USERS` | **Staging only.** Adminer login, separate from the dashboard's | `htpasswd -nbB <user> '<password>'` |
-| `STAGING_PROBE_CREDENTIALS` | **Staging only.** `user:password` (plaintext) of one `STAGING_BASIC_AUTH_USERS` entry, used by the deploy smoke and the availability probe | e.g. `probe:<password>` |
 | `SENTRY_DSN`               | Error tracking (optional)             | From sentry.io, or leave empty string                          |
 
 The complete runtime and build-time inventory is in [docs/env.md](env.md).
@@ -182,8 +180,9 @@ docker run --rm httpd:2.4 htpasswd -nbB admin 'your-password-here' | cut -d: -f2
 Save only the hash part (starting with `$2y$...`). The `USERNAME` secret holds the username
 separately — the compose file combines them as `${USERNAME}:${HASHED_PASSWORD}`.
 
-**Generating the staging basic-auth secrets** (`STAGING_BASIC_AUTH_USERS`,
-`ADMINER_BASIC_AUTH_USERS`): store the whole `htpasswd -nbB` line, user included:
+**Generating the Adminer basic-auth secret** (`ADMINER_BASIC_AUTH_USERS`; staging web
+hosts have no password, access is Cloudflare Access): store the whole `htpasswd -nbB` line,
+user included:
 
 ```bash
 docker run --rm httpd:2.4 htpasswd -nbB reviewer 'your-password-here'
@@ -192,10 +191,8 @@ docker run --rm httpd:2.4 htpasswd -nbB reviewer 'your-password-here'
 
 Several users go in one secret, comma-separated. Paste the hash exactly as printed:
 do **not** double the `$` signs — `render-env.py` escapes them for Compose and
-rejects anything that is not a bcrypt `htpasswd` line. Add a dedicated `probe` user
-to `STAGING_BASIC_AUTH_USERS` and store its `probe:<password>` as
-`STAGING_PROBE_CREDENTIALS`. Production must not have these secrets; the workflow
-passes them only to staging.
+rejects anything that is not a bcrypt `htpasswd` line. Production must not have this
+secret; the workflow passes it only to staging.
 
 > Note: `SECRET_KEY`, `POSTGRES_PASSWORD`, `WXWATCH_DB_PASSWORD`, `WXPRODUCTS_DB_PASSWORD`
 > and `FIRST_SUPERUSER_PASSWORD` **must be different** between staging and production.
@@ -810,19 +807,16 @@ Settings the projects share (`<app>` is `shopkeeper`, `salesbus` or `janitor`):
 | Production branch check | In each production project (`barrels-shopkeeper`, `barrels-salesbus`, `barrels-janitor`), the production branch is `main` and preview deployments are off for every branch (checked through the Pages API, 9 Dec 2026); keep it that way. The build step also refuses any branch but `main` and `staging` (`pwa-kit-pages-headers`), so a preview build fails instead of deploying |
 | Build watch paths | `apps/pwa/<app>/**`, `packages/pwa-kit/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
 
-**Staging password gate (#3638).** Traefik's gate covers only the hosts it serves, so the
-three staging Pages apps and the scanner (`scan.staging.barrels.gd`) had none and answered
-200 to anyone. The build step `pwa-kit-staging-gate` (`packages/pwa-kit/scripts/staging-gate.mjs`)
-now adds `out/_worker.js` to a staging build only (Pages branch `staging`, or `STAGING_GATE=1`
-for the scanner's direct upload): basic auth with the realm "GrenMet staging", plus
-`X-Robots-Tag: noindex, nofollow` on every response and in `out/_headers`. A `main` build gets
-neither, so production stays open. The step refuses a gated build that calls the production API.
-Owner step: in each of `barrels-janitor-staging`, `barrels-salesbus-staging`,
-`barrels-shopkeeper-staging` and `printix-scanner-staging`, add the encrypted variable
-`STAGING_BASIC_AUTH` (`user:password`, several entries comma-separated, no comma inside a
-password; the `STAGING_PROBE_CREDENTIALS` value works) in the Production environment, then
-redeploy. Unset, the host answers 503 (closed, never open). Probes and smoke checks send the
-same credentials. Test: `packages/pwa-kit/scripts/staging-gate.test.mjs`.
+**Staging access and noindex (#3638).** The staging Pages apps and the scanner
+(`scan.staging.barrels.gd`) sit behind the one Cloudflare Access gate over
+`*.staging.barrels.gd`: staff emails plus the CI service token, one-month session. There is no
+password and no Pages worker. The build step `pwa-kit-staging-gate`
+(`packages/pwa-kit/scripts/staging-gate.mjs`; the name is historical) adds
+`X-Robots-Tag: noindex, nofollow` to `out/_headers` on a staging build only (Pages branch
+`staging`, or `STAGING_GATE=1` for the scanner's direct upload). A `main` build gets nothing, so
+production stays unchanged. The step refuses a staging build that calls the production API.
+The Pages projects need no staging variable. Probes and smoke checks send the Access service
+token. Test: `packages/pwa-kit/scripts/staging-gate.test.mjs`.
 
 How a build gets its environment:
 
@@ -977,10 +971,12 @@ Additional operational routes are:
 | Adminer | Disabled by profile | https://adminer.staging.barrels.gd |
 | Traefik dashboard | SSH tunnel only (below) | SSH tunnel only (below) |
 
-Adminer requires `ADMINER_BASIC_AUTH_USERS` credentials. Every other staging web
-host requires `STAGING_BASIC_AUTH_USERS` credentials and answers with
-`X-Robots-Tag: noindex, nofollow`; `api.staging` has only the noindex header,
-because the browser apps call it cross-origin. Production has neither.
+Adminer requires `ADMINER_BASIC_AUTH_USERS` credentials, its own layer on top of
+Access because it is a database tool. Every staging host sits behind one Cloudflare Access
+gate over `*.staging.barrels.gd` (staff emails plus the CI service token, one-month session)
+and answers with `X-Robots-Tag: noindex, nofollow`. `api.staging` is open by an Access
+bypass, because the browser apps call it cross-origin, and sends the noindex header. Traefik
+itself holds no staging password. Production has neither.
 
 The Traefik dashboard has no public host. It listens on the droplet's loopback
 interface only (`127.0.0.1:8080`, Traefik's internal `traefik` entrypoint) and
@@ -1004,9 +1000,10 @@ Status is a live `curl -sS -o /dev/null -w '%{http_code}' https://<host>/` on
 30 Nov 2026 (issue #1657), production first, then staging; the unbuilt and
 unknown hosts were re-checked on 1 Dec 2026, after the edge redirect rule
 ([Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts)). Every staging web
-host behind Traefik answers 401 (basic auth) by design; the Pages sites have no
+host redirects to the Cloudflare Access login by design, and
+the API host answers normally; the Pages sites have no
 staging host, except the Printix scanner and, once launched, Shop Keeper and
-Salesbus (each a second Pages project, with no basic auth). Re-run the loop at
+Salesbus (each a second Pages project, behind the same Access gate). Re-run the loop at
 the end of this section after a host change.
 
 | App | Local port | Production | Staging | Owner | Hosting | Status, 30 Nov 2026 |
@@ -1052,7 +1049,7 @@ redirect to `https://barrels.gd/` from the origin (issue #1657). Observed on 11 
 These three are on the edge rule's allowlist, so both methods reach the origin, where
 Traefik's temporary redirect middleware answers 302 for GET and 307 for any other
 method (HEAD included). `hr` and `ops` are Workers hosts (no origin): they are on the allowlist, so once their Worker domain is attached the Worker answers, and before that Cloudflare finds no origin for them.
-Staging answers 401 from its basic-auth gate. Probe with a GET
+Staging answers with the Cloudflare Access gate unless the request carries the service token. Probe with a GET
 (`curl -s -o /dev/null -w '%{http_code}'`), not `curl -I`. `status` left
 that router on 8 Dec 2026: `status.barrels.gd` is a DNS-only CNAME to Better
 Stack, and `status.staging.barrels.gd` has no router or certificate on the

@@ -94,8 +94,11 @@ export function checkCi(checkRuns) {
 // The run title carries the staging commit tested (staging-smoke.yml run-name).
 export function checkSmoke(sha, runs, jobsOf) {
   const name = "Staging Smoke (smoke + journeys) on this exact commit";
-  const forSha = (runs ?? []).filter((run) =>
-    String(run.displayTitle ?? "").includes(sha)
+  // Only automatic runs count: a manual dispatch title can carry any typed sha.
+  const forSha = (runs ?? []).filter(
+    (run) =>
+      run.event === "workflow_run" &&
+      String(run.displayTitle ?? "").includes(sha)
   );
   const newest = forSha[0];
   if (!newest) return result(name, false, "no Staging Smoke run for this sha");
@@ -147,9 +150,9 @@ export function run({ version, sha, gh, repo = GRENMET_REPO }) {
   if (!SHA.test(sha)) throw new Error("sha must be a full 40-character commit");
   const api = (path) => JSON.parse(gh(["api", path]));
   const tag = latestReleaseTag(
-    JSON.parse(gh(["release", "list", "--limit", "20", "--json", "tagName"])).map(
-      (item) => item.tagName
-    )
+    JSON.parse(
+      gh(["release", "list", "--limit", "20", "--json", "tagName"])
+    ).map((item) => item.tagName)
   );
   if (tag && (version === tag || latestReleaseTag([tag, version]) !== version))
     throw new Error(`${version} is not newer than the latest release ${tag}`);
@@ -183,13 +186,23 @@ export function run({ version, sha, gh, repo = GRENMET_REPO }) {
       "--limit",
       "30",
       "--json",
-      "databaseId,displayTitle,conclusion,status,url",
+      "databaseId,displayTitle,event,conclusion,status,url",
     ])
   );
   const jobsOf = (smoke) =>
-    api(`repos/${repo}/actions/runs/${smoke.databaseId}/jobs?per_page=100`).jobs;
+    api(`repos/${repo}/actions/runs/${smoke.databaseId}/jobs?per_page=100`)
+      .jobs;
   const incidents = JSON.parse(
-    gh(["issue", "list", "--label", "incident", "--state", "open", "--json", "number"])
+    gh([
+      "issue",
+      "list",
+      "--label",
+      "incident",
+      "--state",
+      "open",
+      "--json",
+      "number",
+    ])
   );
   const checks = [
     checkNew(compare, tag),
@@ -201,7 +214,10 @@ export function run({ version, sha, gh, repo = GRENMET_REPO }) {
   return { checks, report: renderReport({ version, sha, tag, checks }) };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   const { values } = parseArgs({
     options: { version: { type: "string" }, sha: { type: "string" } },
   });
@@ -220,7 +236,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(report);
     process.exitCode = checks.every((check) => check.ok) ? 0 : 1;
   } catch (error) {
-    console.log(`Release readiness: NOT READY (check failed closed): ${error.message}`);
+    console.log(
+      `Release readiness: NOT READY (check failed closed): ${error.message}`
+    );
     process.exitCode = 1;
   }
 }

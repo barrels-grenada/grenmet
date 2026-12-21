@@ -53,7 +53,7 @@ variable "access" {
     session_duration = optional(string, "24h")
   })
   default     = { enabled = false, allowed_emails = [] }
-  description = "Cloudflare Access application in front of the host. Staff hosts only; the staging password gate of a Worker is not Access."
+  description = "Cloudflare Access application in front of the host. Staff hosts only; a host covered by the staging-wide Access application needs none."
   validation {
     condition     = !var.access.enabled || length(var.access.allowed_emails) > 0
     error_message = "An enabled Access application needs at least one allowed email."

@@ -132,7 +132,7 @@ async def test_receiver_token_too_short_fails_closed(async_client, monkeypatch) 
     assert response.status_code == 503
 
 
-@pytest.mark.no_db_reset
+@pytest.mark.usefixtures("db_async")
 async def test_falls_back_to_ingest_token_until_receiver_token_is_set(
     async_client, monkeypatch
 ) -> None:
@@ -143,7 +143,7 @@ async def test_falls_back_to_ingest_token_until_receiver_token_is_set(
     assert (await async_client.post(URL, json=BODY, headers=HEADERS)).status_code == 401
 
 
-@pytest.mark.no_db_reset
+@pytest.mark.usefixtures("db_async")
 async def test_fallback_logs_one_warning_without_the_token(
     async_client, monkeypatch, caplog
 ) -> None:

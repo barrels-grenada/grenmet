@@ -115,7 +115,8 @@ def test_validation_rejects_non_alert_without_references() -> None:
 
 
 def test_validation_rejects_a_colour_that_contradicts_severity() -> None:
-    from src.cap.levels import GmsColour, GmsProduct, level_parameters
+    from src.cap.levels import level_parameters
+    from src.hazard_library.levels import GmsColour, GmsProduct
 
     alert = _alert()
     alert.info[0].parameters = level_parameters(GmsProduct.WARNING, GmsColour.RED)

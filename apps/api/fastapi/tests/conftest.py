@@ -779,6 +779,50 @@ def _require_db_reset(request: pytest.FixtureRequest) -> None:
         )
 
 
+_SQL_IN_CALL: list[str] | None = None
+
+
+def _record_app_sql(
+    conn: object,
+    cursor: object,
+    statement: str,
+    parameters: object,
+    context: object,
+    executemany: bool,
+) -> None:
+    if _SQL_IN_CALL is not None and len(_SQL_IN_CALL) < 3:
+        _SQL_IN_CALL.append(" ".join(statement.split())[:140])
+
+
+def _install_sql_probe() -> None:
+    from sqlalchemy import event
+
+    from src.database import async_engine, engine
+
+    for target in (async_engine.sync_engine, engine):
+        event.listen(target, "before_cursor_execute", _record_app_sql)
+
+
+_install_sql_probe()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
+    global _SQL_IN_CALL
+    _SQL_IN_CALL = []
+    try:
+        return (yield)
+    finally:
+        seen, _SQL_IN_CALL = _SQL_IN_CALL, None
+        names = set(getattr(item, "fixturenames", ()))
+        if seen and "db_async" not in names:
+            marked = item.get_closest_marker("no_db_reset") is not None
+            path = os.environ.get("SQL_GUARD_REPORT")
+            if path:
+                with open(path, "a") as out:
+                    out.write(f"{quarantine_key(item.nodeid)}\t{int(marked)}\t{seen[0]}\n")
+
+
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """Classify tests by whether they request the real application database."""
     integration_fixtures = {

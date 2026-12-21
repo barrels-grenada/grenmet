@@ -13,9 +13,9 @@ from src.cap.models import (
     CapCertainty,
     CapInfo,
     CapLifecycleState,
-    CapSeverity,
     CapUrgency,
 )
+from src.hazard_library.cap_codes import CapSeverity
 from src.organisations import service as org_service
 from src.utils.datetime import utc_now
 from tests.aviationmet.test_taf import _body as taf_body

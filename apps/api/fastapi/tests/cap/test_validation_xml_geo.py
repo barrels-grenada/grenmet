@@ -7,12 +7,10 @@ from defusedxml import ElementTree as DefusedET
 from src.cap.geo import alerts_to_feature_collection
 from src.cap.models import (
     CapAreaKind,
-    CapCategory,
     CapCertainty,
     CapLifecycleState,
     CapMessageType,
     CapScope,
-    CapSeverity,
     CapStatus,
     CapUrgency,
 )
@@ -25,6 +23,7 @@ from src.cap.schemas import (
 )
 from src.cap.validation import validate_cap_alert
 from src.cap.xml import alert_to_cap_xml, xml_to_alert_data
+from src.hazard_library.cap_codes import CapCategory, CapSeverity
 
 
 def test_cap_xml_uses_oasis_order_and_snapshot_ready_content() -> None:

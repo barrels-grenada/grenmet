@@ -11,14 +11,7 @@ from src.cap.exceptions import (
     CapAlertNotFoundError,
 )
 from src.cap.levels import INTERNAL_PARAMETERS
-from src.cap.models import (
-    CapAlert,
-    CapArea,
-    CapCategory,
-    CapFeedImport,
-    CapInfo,
-    CapPredefinedArea,
-)
+from src.cap.models import CapAlert, CapArea, CapFeedImport, CapInfo, CapPredefinedArea
 from src.cap.schemas import (
     CapAlertPublic,
     CapAreaPublic,
@@ -30,6 +23,7 @@ from src.cap.schemas import (
     CapResourcePublic,
 )
 from src.cap.transitions import allowed_actions
+from src.hazard_library.cap_codes import CapCategory
 from src.utils.datetime import utc_now
 
 

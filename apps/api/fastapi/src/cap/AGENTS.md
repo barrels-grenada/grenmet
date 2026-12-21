@@ -36,7 +36,7 @@ Imports point one way: `common` and `mapping` ← `public_queries` and `admin_li
 | `xml.py`, `xsd.py`, `validation.py`, `sign.py` | Schema check; XML signing; Pre-publish rules |
 | Imports, feeds, `safe_fetch.py`, settings | Imports; Public views, fetches and feed URLs |
 | Webhooks, `src/cap/publish/`, email and push channels | Webhooks; Publish pipeline and webhook wire format; Delivery view and retry |
-| `escalation.py`, `profile_draft.py`, `risk_matrix.py`; profile definitions and the impact-based matrix (`ibf_suggest.py`, `ibf_router.py`) are in `src/hazard_library` | Raise to warning (escalation); Impact-based matrix and hazard profiles |
+| `escalation.py`, `profile_draft.py`, `risk_matrix.py`; profile definitions and the impact-based matrix (`ibf_suggest.py`, `ibf_router.py`) are in `src/hazard_library` (import it directly: `cap` keeps no shims; `cap.library.*` keys are declared there) | Raise to warning (escalation); Impact-based matrix and hazard profiles |
 | `event_terms.py`, `event_icons.py` | OASIS event terms and icons |
 | `dissemination.py`, `delivery.py`, `events.py` | Dissemination log and post-event review; Delivery view and retry; Integration events |
 | `catalogue.py` | GMS policy |

@@ -108,16 +108,6 @@ DOMAIN = Domain(
         PermissionDef("cap.settings.read", "Read CAP sender settings"),
         PermissionDef("cap.settings.manage", "Manage CAP settings"),
         PermissionDef("cap.areas.manage", "Manage the saved CAP predefined areas"),
-        PermissionDef(
-            "cap.library.manage",
-            "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval is cap.library.approve",
-            risk="elevated",
-        ),
-        PermissionDef(
-            "cap.library.approve",
-            "Approve a hazard library version written by someone else",
-            risk="elevated",
-        ),
         PermissionDef("cap.feed.read", "List external CAP feed sources"),
         PermissionDef("cap.feed.manage", "Manage external CAP feed sources"),
         PermissionDef("cap.feed.delete", "Delete an external CAP feed source"),

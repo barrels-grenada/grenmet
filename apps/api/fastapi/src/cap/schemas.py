@@ -16,17 +16,16 @@ from pydantic import (
 
 from src.cap.models import (
     CapAreaKind,
-    CapCategory,
     CapCertainty,
     CapIntegrationStatus,
     CapLifecycleState,
     CapMessageType,
     CapResponseType,
     CapScope,
-    CapSeverity,
     CapStatus,
     CapUrgency,
 )
+from src.hazard_library.cap_codes import CapCategory, CapSeverity
 from src.models import BaseModel, UtcDateTime
 
 # Largest import (and feed entry) we read, in bytes; the import request caps its text to match.

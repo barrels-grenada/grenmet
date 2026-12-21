@@ -21,11 +21,12 @@ from src.cap.models import (
     CapInfo,
     CapLifecycleState,
     CapMessageType,
-    CapSeverity,
     CapStatus,
     CapUrgency,
 )
 from src.cap.schemas import CapNameValue
+from src.hazard_library import levels as library_levels
+from src.hazard_library.cap_codes import CapSeverity
 from src.utils.timezones import GRENADA
 from tests.factories import make_user
 from tests.naive_time import naive_utc
@@ -44,13 +45,15 @@ def _parish(iso_code: str) -> dict[str, str]:
 Block = tuple[str, list[dict[str, str]]]
 
 
-def _awareness_parameters(colour: levels.GmsColour | None) -> list[dict[str, str]]:
+def _awareness_parameters(
+    colour: library_levels.GmsColour | None,
+) -> list[dict[str, str]]:
     if colour is None:
         return []
     return [
         {
             "value_name": levels.AWARENESS_PARAMETER,
-            "value": levels.awareness_value(colour),
+            "value": library_levels.awareness_value(colour),
         }
     ]
 
@@ -62,7 +65,7 @@ async def _add_alert(
     identifier: str,
     published_at: datetime | None,
     event: str = "Heavy Rainfall Warning",
-    colour: levels.GmsColour | None = levels.GmsColour.ORANGE,
+    colour: library_levels.GmsColour | None = library_levels.GmsColour.ORANGE,
     blocks: list[Block] | None = None,
     parishes: tuple[str, ...] = (),
     status: CapStatus = CapStatus.ACTUAL,
@@ -143,7 +146,7 @@ async def _seed(db: AsyncSession) -> None:
         identifier="mar-wind",
         published_at=datetime(2026, 3, 10, 15, 0, tzinfo=UTC).replace(tzinfo=None),
         event="High Wind Warning",
-        colour=levels.GmsColour.YELLOW,
+        colour=library_levels.GmsColour.YELLOW,
         parishes=("GD-03",),
     )
     await _add_alert(
@@ -640,8 +643,14 @@ async def test_one_alert_with_two_hazards_counts_in_each(
         identifier="two-hazards",
         published_at=naive_utc(2026, 6, 1, 12, 0),
         blocks=[
-            ("Heavy Rainfall Warning", _awareness_parameters(levels.GmsColour.ORANGE)),
-            ("High Wind Warning", _awareness_parameters(levels.GmsColour.ORANGE)),
+            (
+                "Heavy Rainfall Warning",
+                _awareness_parameters(library_levels.GmsColour.ORANGE),
+            ),
+            (
+                "High Wind Warning",
+                _awareness_parameters(library_levels.GmsColour.ORANGE),
+            ),
         ],
     )
     response = await async_client.get(
@@ -669,8 +678,14 @@ async def test_colour_counts_each_alert_once_at_its_highest_colour(
         identifier="yellow-then-orange",
         published_at=naive_utc(2026, 6, 1, 12, 0),
         blocks=[
-            ("Heavy Rainfall Warning", _awareness_parameters(levels.GmsColour.YELLOW)),
-            ("High Wind Warning", _awareness_parameters(levels.GmsColour.ORANGE)),
+            (
+                "Heavy Rainfall Warning",
+                _awareness_parameters(library_levels.GmsColour.YELLOW),
+            ),
+            (
+                "High Wind Warning",
+                _awareness_parameters(library_levels.GmsColour.ORANGE),
+            ),
         ],
     )
     await _add_alert(
@@ -679,7 +694,10 @@ async def test_colour_counts_each_alert_once_at_its_highest_colour(
         identifier="green-and-unassigned",
         published_at=naive_utc(2026, 6, 2, 12, 0),
         blocks=[
-            ("Heavy Rainfall Warning", _awareness_parameters(levels.GmsColour.GREEN)),
+            (
+                "Heavy Rainfall Warning",
+                _awareness_parameters(library_levels.GmsColour.GREEN),
+            ),
             ("Heavy Rainfall Warning", []),
         ],
     )
@@ -712,7 +730,7 @@ async def test_colour_counts_each_alert_once_at_its_highest_colour(
 
 
 # Spellings of the awareness_level value: the SQL colour must agree with
-# levels.parse_awareness for each one (whitespace and colour case tolerated;
+# library_levels.parse_awareness for each one (whitespace and colour case tolerated;
 # code and severity exact). The Unicode spaces are the ones str.strip removes.
 AWARENESS_VARIANTS = [
     "3; orange; Severe",
@@ -742,10 +760,10 @@ async def test_colour_spelling_matches_parse_awareness(
     superuser_token_headers_async: dict[str, str],
 ) -> None:
     creator = await make_user(db_async, superuser=True)
-    expected = {colour.value: 0 for colour in levels.GmsColour}
+    expected = {colour.value: 0 for colour in library_levels.GmsColour}
     expected["unassigned"] = 0
     for index, variant in enumerate(AWARENESS_VARIANTS):
-        parsed = levels.parse_awareness(variant)
+        parsed = library_levels.parse_awareness(variant)
         expected[parsed.value if parsed else "unassigned"] += 1
         await _add_alert(
             db_async,
@@ -798,7 +816,7 @@ async def test_non_array_parameters_do_not_break_the_counts(
         creator_id=creator.id,
         identifier="orange-warning",
         published_at=naive_utc(2026, 6, 2, 12, 0),
-        colour=levels.GmsColour.ORANGE,
+        colour=library_levels.GmsColour.ORANGE,
     )
     stored = await db_async.scalar(
         select(sa.func.jsonb_typeof(sa.cast(CapInfo.parameters, JSONB)))
@@ -840,7 +858,7 @@ async def test_outlook_block_is_not_counted_as_a_colour(
         blocks=[
             (
                 "Heavy Rainfall Warning",
-                [outlook, *_awareness_parameters(levels.GmsColour.ORANGE)],
+                [outlook, *_awareness_parameters(library_levels.GmsColour.ORANGE)],
             )
         ],
     )
@@ -852,11 +870,11 @@ async def test_outlook_block_is_not_counted_as_a_colour(
         blocks=[
             (
                 "Heavy Rainfall Warning",
-                [outlook, *_awareness_parameters(levels.GmsColour.RED)],
+                [outlook, *_awareness_parameters(library_levels.GmsColour.RED)],
             ),
             (
                 "High Wind Warning",
-                [warning, *_awareness_parameters(levels.GmsColour.ORANGE)],
+                [warning, *_awareness_parameters(library_levels.GmsColour.ORANGE)],
             ),
         ],
     )
@@ -876,8 +894,8 @@ async def test_outlook_block_is_not_counted_as_a_colour(
 _OUTLOOK = {"value_name": levels.PRODUCT_PARAMETER, "value": "Outlook"}
 _WARNING = {"value_name": levels.PRODUCT_PARAMETER, "value": "Warning"}
 _BOGUS_PRODUCT = {"value_name": levels.PRODUCT_PARAMETER, "value": "Bogus"}
-_ORANGE = _awareness_parameters(levels.GmsColour.ORANGE)
-_YELLOW = _awareness_parameters(levels.GmsColour.YELLOW)
+_ORANGE = _awareness_parameters(library_levels.GmsColour.ORANGE)
+_YELLOW = _awareness_parameters(library_levels.GmsColour.YELLOW)
 
 
 @pytest.mark.parametrize(
@@ -926,7 +944,7 @@ async def test_block_colour_follows_the_product_rules_of_read_level(
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["total"] == 1
-    expected = {item.value: 0 for item in levels.GmsColour}
+    expected = {item.value: 0 for item in library_levels.GmsColour}
     expected["unassigned"] = 0
     expected[colour] = 1
     assert _counts(body["by_colour"]) == expected
@@ -995,7 +1013,7 @@ async def test_highest_awareness_value_in_one_block_wins(
         CapNameValue(value_name=p["value_name"], value=p["value"])
         for p in [*_ORANGE, *_YELLOW]
     ]
-    assert levels.read_level(orange_then_yellow)[1] == levels.GmsColour.YELLOW
+    assert levels.read_level(orange_then_yellow)[1] == library_levels.GmsColour.YELLOW
     response = await async_client.get(
         STATISTICS, params=PERIOD, headers=superuser_token_headers_async
     )

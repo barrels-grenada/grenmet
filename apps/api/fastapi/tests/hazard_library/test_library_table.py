@@ -1,15 +1,12 @@
-"""Slice 0 of #3002: the hazard library moved out of ``cap`` with nothing changed.
+"""The hazard library moved out of ``cap`` with the table and its DDL unchanged (#3002).
 
-``cap`` keeps the old import paths, and each old name must be the library's own
-object: a copy of an enum would rename an OpenAPI component, and a copy of the
-model would map ``cap.hazard_profile`` twice.
+The shims in ``cap`` are gone: every importer reads ``src.hazard_library``.
 """
 
 import ast
 import importlib
 from pathlib import Path
 
-import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateIndex, CreateTable
 
@@ -18,30 +15,6 @@ from src.module_layers import PRODUCT_MODULES
 from src.orm import Base
 
 SRC = Path(__file__).resolve().parents[2] / "src"
-
-# (old module, new module, names the old module still offers)
-SHIMS = [
-    ("src.cap.models", "src.hazard_library.cap_codes", ("CapCategory", "CapSeverity")),
-    (
-        "src.cap.models",
-        "src.hazard_library.models",
-        ("CapHazardProfile", "CapProfileState"),
-    ),
-    (
-        "src.cap.levels",
-        "src.hazard_library.levels",
-        (
-            "AWARENESS_SPACE",
-            "GmsColour",
-            "GmsProduct",
-            "awareness_code",
-            "awareness_pattern",
-            "awareness_value",
-            "parse_awareness",
-            "severity_for",
-        ),
-    ),
-]
 
 # What origin/dev built for this table before the move (PostgreSQL dialect),
 # with runs of whitespace collapsed.
@@ -62,16 +35,13 @@ DEV_TABLE_DDL = (
 DEV_INDEX_DDL = ["CREATE INDEX cap_hazard_profile_key_idx ON cap.hazard_profile (key)"]
 
 
-@pytest.mark.parametrize(
-    ("old", "new", "name"),
-    [(old, new, name) for old, new, names in SHIMS for name in names],
-)
-def test_the_old_import_path_gives_the_library_object(
-    old: str, new: str, name: str
-) -> None:
-    assert getattr(importlib.import_module(old), name) is getattr(
-        importlib.import_module(new), name
-    )
+def test_cap_no_longer_offers_the_library_names() -> None:
+    cap_models = importlib.import_module("src.cap.models")
+    assert not hasattr(cap_models, "CapHazardProfile")
+    assert not hasattr(cap_models, "CapProfileState")
+    cap_levels = importlib.import_module("src.cap.levels")
+    for name in ("AWARENESS_SPACE", "awareness_code", "awareness_pattern"):
+        assert not hasattr(cap_levels, name)
 
 
 def test_the_profile_table_is_still_cap_hazard_profile() -> None:

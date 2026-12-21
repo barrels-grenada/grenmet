@@ -12,15 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.cap import service
 from src.cap.exceptions import CapStateError, CapValidationFailedError
-from src.cap.levels import (
-    GmsProduct,
-    level_parameters,
-    outlook_defaults,
-    severity_for,
-)
-from src.cap.models import CapCertainty, CapSeverity, CapUrgency
+from src.cap.levels import level_parameters, outlook_defaults
+from src.cap.models import CapCertainty, CapUrgency
 from src.cap.schemas import CapAlertCreate, CapAlertPublic, CapInfoCreate, CapNameValue
 from src.hazard_library import profiles
+from src.hazard_library.cap_codes import CapSeverity
+from src.hazard_library.levels import GmsProduct, severity_for
 from src.hazard_library.schemas import CapProfileDraftRequest
 
 

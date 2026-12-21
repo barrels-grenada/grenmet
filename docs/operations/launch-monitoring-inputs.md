@@ -55,9 +55,10 @@ skipped without an issue, and the only sign is "not applicable" in the staging
 job summary.
 
 Which backup kind to list in production (#3403): `core` reads
-`production/core/latest-success.json`, which only `core.sh backup` writes, by
-hand, because scheduled production maintenance is not enabled. The marker
-therefore goes stale after 24 hours and the check fails while the nightly
+`production/core/latest-success.json`, which only `backup-core.py` writes. In
+production that runs only by hand (`core.sh backup`, or a hand-dispatched
+Monitoring maintenance backup), because scheduled production maintenance is not
+enabled. The marker therefore goes stale after 24 hours and the check fails while the nightly
 backups are healthy. `dumps` checks what actually runs on a schedule: every
 database the Database Backup workflow dumps (`app_prod`, `wxwatch`,
 `wxproducts`, `janitorial`, `transport`, `eregister`, `gms_cms`) must have a
@@ -108,10 +109,20 @@ because the daily run uses the collector on `main`:
    gh variable set MONITORING_BACKUP_KINDS --repo barrels-grenada/grenmet --env production-monitoring --body dumps
    ```
 
-3. **Confirm with a dry run** (step 9). Production `backups` must show complete with
-   0 failures. `backup marker unavailable` instead means the read-only Spaces key
-   cannot list the bucket: `core` only fetched one object, `dumps` lists three day
-   folders. The next scheduled run then closes the issue by itself.
+3. **Confirm with a dry run.** It changes no issues:
+
+   ```bash
+   gh workflow run monitoring-daily.yml --repo barrels-grenada/grenmet --ref main -f environment=production -f mode=dry-run
+   ```
+
+   Open the new run under [Monitoring daily receipts](https://github.com/barrels-grenada/grenmet/actions/workflows/monitoring-daily.yml)
+   and look only at the production `backups` row; other sources may still show their own gaps.
+
+   | `backups` row | Meaning |
+   | --- | --- |
+   | Complete, 0 failures | Fixed. The next scheduled run closes the issue by itself |
+   | Complete, 1 failure | A database has no dump from the last 24 hours: open the latest [Database Backup run](https://github.com/barrels-grenada/grenmet/actions/workflows/backup-database.yml) |
+   | `backup marker unavailable` | The bucket listing failed. The likely reason is that the read-only Spaces key cannot list: `core` only fetched one object, `dumps` lists three day folders |
 
 ## How an alert reaches the owner
 

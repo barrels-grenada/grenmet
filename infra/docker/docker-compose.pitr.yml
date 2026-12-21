@@ -1,18 +1,17 @@
 # Point-in-time recovery overlay (#2195, docs/operations/pitr.md).
 # DISABLED BY DEFAULT: nothing loads this file. docker-compose.deploy.yml, the
 # deploy workflow and scripts/production/core.sh are unchanged, so the running
-# database is not touched until the owner approves the image and an operator adds
-# this file by hand:
-#   docker compose --env-file <env>.env --env-file <runtime secrets file> \
-#     -f docker-compose.deploy.yml -f docker-compose.pitr.yml -p <project> up -d db
+# database is not touched. Do not add this file by hand on a server: a deploy deletes
+# its secrets file when it ends, and the next one puts the plain image back. A deploy
+# has to load it first (docs/operations/pitr.md, "Before enabling"). Today only
+# infra/postgres/pitr/pitr-drill.sh uses it, on a laptop.
 #
 # Never enable this overlay on an older copy of a volume (a restored or swapped
 # one) without a NEW PITR_WALG_GENERATION: it would write into the old archive.
 #
 # Needs PITR_POSTGRES_IMAGE: infra/postgres/pitr/Dockerfile (PostgreSQL 18 plus WAL-G),
 # published by the owner and pinned by digest. Compose refuses to start without it,
-# so the overlay cannot half-apply. A deploy (core.sh) does not load this file and
-# would put the plain image back (docs/operations/pitr.md, "Before enabling").
+# so the overlay cannot half-apply.
 #
 # Secrets (the R2 key pair of the host token) come from the runtime secrets file
 # the deploy writes, like every other secret; this file names the variables only.
@@ -30,7 +29,8 @@ services:
       - -c
       - archive_timeout=300
       - -c
-      - archive_command=/opt/grenmet/pitr/walg-archive.sh %p
+      # Through sh: deploys copy the database scripts without the execute bit.
+      - archive_command=sh /opt/grenmet/pitr/walg-archive.sh %p
     environment:
       # Base prefix only; pitr-env.sh appends the generation and the cluster's system identifier.
       PITR_WALG_GENERATION: ${PITR_WALG_GENERATION:?archive generation, g1 first; raise after any restore or volume swap}
@@ -44,6 +44,9 @@ services:
       # never goes on this host; restores and drills supply it themselves.
       WALG_PGP_KEY: ${PITR_WALG_PGP_PUBLIC_KEY:?armored public key, newlines as \\n}
       WALG_COMPRESSION_METHOD: zstd
+      # Default 16. Each stream holds its own buffer, and this container has 768 MB for
+      # PostgreSQL and WAL-G together.
+      WALG_UPLOAD_CONCURRENCY: "2"
       PGUSER: ${POSTGRES_USER}
       PGDATABASE: ${POSTGRES_DB}
     volumes:

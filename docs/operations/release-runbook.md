@@ -32,8 +32,9 @@ window, two windows a day (about 07:30 and 13:30 Grenada):
 
 1. **Summaries, about 07:30 (morning) and about 13:30 (afternoon) Grenada time,
    every day.** The afternoon run is skipped, and says why in its run log, when
-   nothing new reached staging since the morning summary, when a release PR into
-   `main` is open, or when a PR into `main` already carries the staging sha
+   nothing new reached staging since the morning summary (unless that summary was
+   NOT READY and readiness passes now), when a merged PR into `main` already
+   carries the staging sha, or when staging is not ahead of production
    (decided by `scripts/ops/release-candidate-window.mjs`; manual runs choose the
    window with the `window` input). The release
    candidate is the staging head at that moment. The summary gives the version
@@ -314,6 +315,11 @@ job and nothing writes the new tag. To let that release through:
 ## 3. Promote staging → main
 
 - `gh pr create --base main --head staging --title "chore: promote staging to main"`
+- The head is the moving `staging` branch, so an hourly cut can move an open
+  promotion PR past the sha the owner approved. The agent puts the exact merge
+  command in the PR body, and the owner merges with
+  `gh pr merge <n> --merge --match-head-commit <approved sha>`, which refuses if
+  staging has moved. A newer sha gets its own summary and its own yes.
 - The owner merges it. Agents do not merge it or arm auto-merge (`AGENTS.md`,
   Git). Merging to `main` does NOT deploy prod — prod is release-gated.
 

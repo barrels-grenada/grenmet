@@ -56,6 +56,7 @@ jobs:
       actions: read
       checks: read
       issues: write
+      pull-requests: read
     # Scheduled workflows run from the default branch; keep manual runs there too.
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     steps:
@@ -107,12 +108,16 @@ jobs:
           bot_bodies="$(gh api "repos/${GH_REPO}/issues/${issue}/comments" --paginate \
             --jq '[.[] | select(.user.login == "github-actions[bot]") | .body]' | jq -s 'add // []')"
           main_prs="$(gh pr list --base main --state all --limit 30 --json headRefOid,state)"
-          jq -n --arg window "$window" --arg today "$today" --arg sha "$staging_sha" \
+          # Readiness now, for an afternoon re-post of a morning NOT READY commit.
+          ready_now=false
+          if node scripts/ops/release-readiness.mjs --version "$version" --sha "$staging_sha" >/dev/null 2>&1; then
+            ready_now=true
+          fi
+          jq -n --argjson readyNow "$ready_now" --arg window "$window" --arg today "$today" --arg sha "$staging_sha" \
             --argjson ahead "$ahead" --argjson bodies "$bot_bodies" --argjson prs "$main_prs" '{
-              window: $window, today: $today, stagingSha: $sha, ahead: $ahead,
+              window: $window, today: $today, stagingSha: $sha, ahead: $ahead, readyNow: $readyNow,
               botBodies: $bodies,
-              mainPrHeadShas: [$prs[] | select(.state != "CLOSED") | .headRefOid],
-              openMainPr: ([$prs[] | select(.state == "OPEN")] | length > 0)
+              mainPrHeadShas: [$prs[] | select(.state == "MERGED") | .headRefOid]
             }' > window-input.json
           decision="$(node scripts/ops/release-candidate-window.mjs window-input.json)"
           action="$(jq -r .action <<<"$decision")"

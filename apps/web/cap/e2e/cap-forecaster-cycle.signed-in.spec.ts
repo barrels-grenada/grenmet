@@ -165,16 +165,26 @@ test("a forecaster with only the CAP roles runs a whole Exercise warning cycle",
     await desk.getByLabel("Cancellation reason").fill("Exercise ended");
     await desk.getByRole("button", { name: "Cancel alert" }).click();
     await desk.getByRole("button", { name: "Confirm cancellation" }).click();
-    await expect(desk.getByText("Cancelled.", { exact: false })).toBeVisible();
+    await expect(
+      desk.getByText(
+        "Cancelled. A public CAP Cancel message was issued for this alert.",
+        { exact: true }
+      )
+    ).toBeVisible();
     cancelled = true;
     expect(errors).toEqual([]);
   } finally {
     // A failed step must not leave a published Exercise behind.
     try {
       if (alertId && !cancelled) {
-        expect([200, 409, 422]).toContain(
-          await cancel(context, alertId, "End-to-end cleanup")
-        );
+        // Report, never throw: an expect here would hide the step's own error.
+        const status = await cancel(context, alertId, "End-to-end cleanup");
+        if (![200, 409, 422].includes(status)) {
+          test.info().annotations.push({
+            type: "cleanup",
+            description: `Cancel of ${alertId} returned ${status}`,
+          });
+        }
       }
     } finally {
       await context.close();

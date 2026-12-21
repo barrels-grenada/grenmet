@@ -13,6 +13,7 @@ const ALERT_ID = "11111111-2222-4333-8444-555555555555";
 const FORM = { name: "Record who was told" };
 const SUBMIT = { name: "Record entry" };
 const NOW = { name: "Use time now" };
+const MAYBE_SAVED = /may already be recorded.*Check the list/u;
 const CHANNEL_CODES = [
   "sms",
   "email",
@@ -179,10 +180,54 @@ describe("DisseminationForm", () => {
     renderForm();
     fill({ note: "Told the tower" });
     fireEvent.click(screen.getByRole("button", SUBMIT));
-    expect(await screen.findByRole("status")).toHaveTextContent("Recorded.");
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Recorded.")
+    );
     expect(screen.getByLabelText("Channel")).toHaveValue("");
     expect(screen.getByLabelText("Note (optional)")).toHaveValue("");
     expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("announces the save in a status region that is on the page before the save", () => {
+    renderForm();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  // The log cannot be corrected, so a repeat after a timeout stays for good.
+  it("warns against a repeat and keeps what was typed when the service did not answer", async () => {
+    action.recordDissemination.mockResolvedValue({
+      error: {
+        items: [],
+        kind: "unavailable",
+        status: null,
+        title: "No answer.",
+      },
+      ok: false,
+    });
+    renderForm();
+    fill({ note: "Told the tower" });
+    fireEvent.click(screen.getByRole("button", SUBMIT));
+    expect(await screen.findByRole("alert")).toHaveTextContent(MAYBE_SAVED);
+    expect(
+      screen.getByRole("link", { name: "Check the list in a new tab" })
+    ).toHaveAttribute("href", `/desk/alerts/${ALERT_ID}`);
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Note (optional)")).toHaveValue(
+      "Told the tower"
+    );
+  });
+
+  it("keeps what was typed when the connection drops during a save", async () => {
+    action.recordDissemination.mockRejectedValue(
+      new TypeError("Failed to fetch")
+    );
+    renderForm();
+    fill({ note: "Told the tower" });
+    fireEvent.click(screen.getByRole("button", SUBMIT));
+    expect(await screen.findByRole("alert")).toHaveTextContent(MAYBE_SAVED);
+    expect(screen.getByLabelText("Note (optional)")).toHaveValue(
+      "Told the tower"
+    );
   });
 
   // A disabled fieldset drops focus to the page body in a browser, so a

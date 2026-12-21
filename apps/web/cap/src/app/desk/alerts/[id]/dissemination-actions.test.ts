@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ getDeskGate: vi.fn() }));
@@ -48,6 +48,10 @@ beforeEach(() => {
     entries: [],
     reviews: [],
   });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("recordDissemination", () => {
@@ -110,6 +114,24 @@ describe("recordDissemination", () => {
       expect((await recordDissemination(ALERT, input)).ok).toBe(false);
     }
     expect(writes.recordCapDissemination).not.toHaveBeenCalled();
+  });
+
+  it("refuses a time in the future, which could never be corrected, but allows a clock a few minutes fast", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-21T18:30:00Z"));
+    for (const [at, ok] of [
+      ["2026-12-21T18:34:00.000Z", true],
+      ["2026-12-21T18:36:00.000Z", false],
+      ["2027-12-21T18:30:00.000Z", false],
+    ] as const) {
+      const result = await recordDissemination(
+        ALERT,
+        entry({ disseminated_at: at })
+      );
+      expect(result.ok).toBe(ok);
+      if (!result.ok) expect(result.error.items.join()).toContain("future");
+    }
+    expect(writes.recordCapDissemination).toHaveBeenCalledTimes(1);
   });
 
   it("accepts a recipient of 200 characters and a note of 2000, and refuses one character more", async () => {

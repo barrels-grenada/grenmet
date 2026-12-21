@@ -27,6 +27,15 @@ const TIME_ERROR: DeskError = {
   title: "Enter the time in Grenada time, for example 14:30 today.",
 };
 
+/** An entry cannot be removed, so a repeat after a lost answer stays for good. */
+const MAYBE_SAVED: DeskError = {
+  items: ["Check the list before you save it again."],
+  kind: "unavailable",
+  status: null,
+  title:
+    "The warning service did not answer. This entry may already be recorded.",
+};
+
 /**
  * Records a call, radio message or other contact that told someone about this
  * warning. The time is never filled in for the forecaster: a page left open
@@ -69,6 +78,10 @@ export function DisseminationForm({ alertId }: { alertId: string }) {
         disseminated_at: when,
         note: note || null,
         recipient: recipient || null,
+      }).catch(() => {
+        // The connection dropped: the desk's error page would lose what was
+        // typed. Failures on the server are already reported there.
+        return { error: MAYBE_SAVED, ok: false } as const;
       });
       if (result.ok) {
         form.reset();
@@ -77,7 +90,11 @@ export function DisseminationForm({ alertId }: { alertId: string }) {
         router.refresh();
       } else {
         focusNext.current = submitRef.current;
-        setError(result.error);
+        // No refresh here: with the service or the connection down it would
+        // replace this page, and what was typed, with an error page.
+        setError(
+          result.error.kind === "unavailable" ? MAYBE_SAVED : result.error
+        );
       }
     });
   }
@@ -179,14 +196,23 @@ export function DisseminationForm({ alertId }: { alertId: string }) {
         </div>
       </fieldset>
       <p className="text-body-sm text-muted-foreground">
-        A saved entry cannot be changed or removed.
+        A saved entry cannot be changed or removed. Leave out personal phone
+        numbers.
       </p>
       <DeskErrorNotice error={error} />
-      {recorded ? (
-        <p className="text-body-sm" role="status">
-          Recorded.
-        </p>
+      {error === MAYBE_SAVED ? (
+        <a
+          className="text-body-sm text-info inline-flex min-h-11 items-center underline"
+          href={`/desk/alerts/${alertId}`}
+          rel="noreferrer"
+          target="_blank"
+        >
+          Check the list in a new tab
+        </a>
       ) : null}
+      <p className="text-body-sm" role="status">
+        {recorded ? "Recorded." : null}
+      </p>
     </form>
   );
 }

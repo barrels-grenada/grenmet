@@ -1363,7 +1363,7 @@ WIDENED_UNGATED_WRITES: dict[tuple[str, str], str] = {
     (
         "POST",
         "/api/v1/utils/test-email/",
-    ): "sends one test email to the superuser's chosen address; changes nothing",
+    ): "sends one fixed test email to an address of the caller's choice (key operations.test_email.send, five a minute); changes nothing",
 }
 
 _GUARDED_MODULES = {
@@ -1432,9 +1432,9 @@ def _admin_write_routes() -> dict[tuple[str, str], set[str]]:
             or "/admin" in path
             or "/hr/setup" in path
             or "is_superuser" in source
-            # The organisations control plane was superuser-only and is keyed now (#3424).
+            # These were superuser-only and are keyed now (#3424).
             or (
-                module[0] == "organisations"
+                module[0] in {"organisations", "operations"}
                 and "require_global_permission" in _gate_names(route.dependant)
             )
         ):

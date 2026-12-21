@@ -71,6 +71,7 @@ TWO_STEP_KEYS = {
     "auth.role_holders.read",
     "auth.role_assignments.read",
     "auth.permissions.read",
+    "operations.test_email.send",  # was superuser-only (#3424 slice 4)
     # Account onboarding, were superuser-only (#3424 slice 2).
     "user.onboarding_accounts.create",
     "user.onboarding.read",
@@ -113,6 +114,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "auth.role_holders.read": "elevated",
         "auth.role_assignments.read": "elevated",
         "auth.permissions.read": "elevated",
+        "operations.test_email.send": "elevated",
         "user.onboarding_accounts.create": "elevated",
         "user.onboarding.read": "elevated",
         "user.activation.revoke": "elevated",

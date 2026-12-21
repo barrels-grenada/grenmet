@@ -6,7 +6,14 @@ from pathlib import Path
 import pytest
 
 from tests.isolation import ALLOWLIST_FILE, load_allowlist, offends
-from tests.shuffle import resolve_seed, reverse_items, reverse_requested, shuffle_items
+from tests.shuffle import (
+    order_mode,
+    resolve_seed,
+    reversal_ignored_note,
+    reverse_items,
+    reverse_requested,
+    shuffle_items,
+)
 
 
 class _Item:
@@ -93,3 +100,42 @@ def test_reverse_order_is_off_by_default_and_reverses(
     items = [1, 2, 3]
     reverse_items(items)
     assert items == [3, 2, 1]
+
+
+@pytest.mark.parametrize("value", ["1", "true", "TRUE", "Yes", "on"])
+def test_reverse_order_accepts_the_usual_truthy_values(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("TEST_REVERSE_ORDER", value)
+    assert reverse_requested()
+
+
+@pytest.mark.parametrize("value", ["", "0", "off", "no"])
+def test_reverse_order_stays_off_for_falsy_values(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("TEST_REVERSE_ORDER", value)
+    assert not reverse_requested()
+
+
+def test_a_seed_wins_over_reverse_and_the_header_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("TEST_REVERSE_ORDER", "1")
+    assert order_mode(5) == "shuffle"
+    assert "ignored" in reversal_ignored_note(5)
+    assert order_mode(None) == "reverse"
+    assert reversal_ignored_note(None) == ""
+    monkeypatch.delenv("TEST_REVERSE_ORDER")
+    assert order_mode(None) is None
+    assert reversal_ignored_note(5) == ""
+
+
+def test_the_reverse_plugin_reverses_the_collected_items() -> None:
+    from typing import Any
+
+    from tests.conftest import _Reverser
+
+    items: list[Any] = ["a", "b", "c"]
+    _Reverser().pytest_collection_modifyitems(items)
+    assert items == ["c", "b", "a"]

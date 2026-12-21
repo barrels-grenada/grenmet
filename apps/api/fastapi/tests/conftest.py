@@ -52,9 +52,10 @@ from tests.quarantine import load_quarantine, quarantine_key
 from tests.sharding import load_durations, parse_shard, shard_of
 from tests.shuffle import (
     env_seed,
+    order_mode,
     resolve_seed,
+    reversal_ignored_note,
     reverse_items,
-    reverse_requested,
     shuffle_items,
 )
 
@@ -681,6 +682,7 @@ class _Shuffler:
         return (
             f"shuffled test order: seed={self.seed} "
             f"(replay: TEST_SHUFFLE_SEED={self.seed})"
+            f"{reversal_ignored_note(self.seed)}"
         )
 
     @pytest.hookimpl(trylast=True)
@@ -735,6 +737,7 @@ def pytest_configure(config: pytest.Config) -> None:
     seed = resolve_seed(
         None if is_worker else config.getoption("--shuffle-seed"), env_seed()
     )
+    mode = order_mode(seed)
     if seed is not None:
         # One seed for the controller and every xdist worker: workers read the option
         # and the environment, so pin the resolved number in both (a worker that
@@ -742,7 +745,7 @@ def pytest_configure(config: pytest.Config) -> None:
         config.option.shuffle_seed = str(seed)
         os.environ["TEST_SHUFFLE_SEED"] = str(seed)
         config.pluginmanager.register(_Shuffler(seed), "shuffler")
-    elif reverse_requested():
+    elif mode == "reverse":
         config.pluginmanager.register(_Reverser(), "reverser")
 
 

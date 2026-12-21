@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Read-only flow-efficiency report for the daily scrum (owner request, 21 Dec 2026).
 // Usage: node scripts/metrics/flow-report.mjs [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--json]
-// Days are Grenada days (UTC-4). Uses `gh` and `git` only; writes nothing.
+// Days are Grenada days (UTC-4). Uses `gh` and `git` only; writes nothing remote; fetches tags into the local clone.
 
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";

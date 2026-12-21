@@ -323,6 +323,9 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   // report was a Facebook script that should stay blocked).
   "cap",
   "events",
+  // The public weather site: static policy, no production CSP report for 14
+  // days with public traffic, checked 21 Dec 2026 (#2348).
+  "gms",
 ]);
 
 /**

@@ -866,10 +866,11 @@ describe("the enforcing apps send an enforcing policy", () => {
       "bookings",
       "cap",
       "events",
+      "gms",
     ]);
   });
 
-  it.each(["cap", "events"] as const)(
+  it.each(["cap", "events", "gms"] as const)(
     "%s enforces its static policy and keeps Report-Only with reporting",
     (app) => {
       const headers = contentSecurityPolicyHeaders({

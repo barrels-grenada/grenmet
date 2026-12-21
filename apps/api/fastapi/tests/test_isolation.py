@@ -40,8 +40,7 @@ def test_reset_or_marker_or_no_client_is_fine() -> None:
 
 @pytest.mark.no_db_reset
 def test_allowlist_lines_are_test_node_ids_without_parameters() -> None:
-    entries = load_allowlist()
-    assert entries
+    entries = load_allowlist()  # empty once every offender is fixed (#2602)
     for node in entries:
         assert node.startswith("tests/")
         assert ".py::" in node

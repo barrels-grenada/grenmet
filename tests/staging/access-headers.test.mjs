@@ -23,6 +23,8 @@ const TOKEN_HEADER_NAME =
 const CREDENTIAL_NAMES = /\bcloudflareAccess\b|CF_ACCESS_CLIENT/u;
 const CREDENTIAL_OWNERS = new Set([
   "access-headers.ts",
+  // Opens its own context for the after-timeout cancel and seeds it (seedStagingAccess).
+  "cap-warning-cycle.signed-in.spec.ts",
   "playwright.config.ts",
   "printix-rehearsal.spec.ts",
   "staging.ts",

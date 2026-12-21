@@ -166,8 +166,12 @@ listed() { lock_test "$db" sh -c "$in_env"'wal-g st ls' 2>/dev/null | grep lock-
 lock_test "$db" sh -c "$in_env"'wal-g st put /etc/hostname lock-test' >"$work/lock.log" 2>&1 || { tail -3 "$work/lock.log" >&2; die "st put"; }
 first=$(listed) || die "the test object is not listed"
 sleep 1
-lock_test -e AWS_ACCESS_KEY_ID="$restore_key" -e AWS_SECRET_ACCESS_KEY="$restore_secret" "$db" \
-  sh -c "$in_env"'wal-g st put -f /etc/hostname lock-test; wal-g st rm lock-test' >"$work/lock.log" 2>&1 || true
+for write in 'put -f /etc/hostname lock-test' 'rm lock-test.zst'; do
+  lock_test -e AWS_ACCESS_KEY_ID="$restore_key" -e AWS_SECRET_ACCESS_KEY="$restore_secret" "$db" \
+    sh -c "$in_env wal-g st $write" >"$work/lock.log" 2>&1 || true
+  # Refused by the store, not a wrong name that never reached the object.
+  grep -q -i -E 'access ?denied|forbidden' "$work/lock.log" || { tail -3 "$work/lock.log" >&2; die "the store did not refuse: st $write"; }
+done
 [[ "$(listed)" == "$first" ]] || die "a refused overwrite or delete changed the test object"
 ok "the runbook's lock test shows an unchanged object when the store refuses both writes"
 
@@ -214,6 +218,11 @@ recovery_target_time = '"'"'$0'"'"'
 recovery_target_action = promote
 EOF' "$target" "$base" >"$work/fetch.log" 2>&1 || { tail -5 "$work/fetch.log" >&2; die "backup-fetch"; }
 fetched=$(date +%s.%N)
+# The runbook's check before starting a restored database: a backup can carry settings that
+# run commands. Only our own restore_command may be there.
+commands=$(docker run --rm --name "$id-fetch" -v "$id-restore:/var/lib/postgresql" "$image" sh -c '
+  cd /var/lib/postgresql/18/docker && grep -hiE "^[[:space:]]*(include|[a-z_.]*(command|librar))" postgresql.conf postgresql.auto.conf' || true)
+[[ "$commands" == "restore_command = 'wal-g wal-fetch %f %p'" ]] || die "unexpected commands in the restored settings: $commands"
 docker run -d --name "$id-restore" --network "$id" -v "$id-restore:/var/lib/postgresql" --env-file "$work/restore.env" "$image" >/dev/null
 rsql() { docker exec "$id-restore" psql -v ON_ERROR_STOP=1 -U drill -d drill -qAtc "$1"; }
 promoted() { [[ "$(rsql 'select pg_is_in_recovery()')" == f ]]; }

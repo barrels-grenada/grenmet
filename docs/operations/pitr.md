@@ -1,6 +1,6 @@
 # Point-in-time recovery (PITR)
 
-**Status:** Not enabled anywhere. The image definition and the config are in the repository and passed a local drill on 21 Dec 2026 (9.1 s to restore an 83 MB database on a busy laptop, **not** the staging recovery time). The image is not published and Cloudflare R2 has not been tried. Issue [#2195](https://github.com/barrels-grenada/grenmet/issues/2195).  
+**Status:** Not enabled anywhere. The image definition and the config are in the repository and passed a local drill on 21 Dec 2026 (4.8 s to restore an 83 MB database on a laptop, 9 to 11 s when it was busy; **not** the staging recovery time). The image is not published and Cloudflare R2 has not been tried. Issue [#2195](https://github.com/barrels-grenada/grenmet/issues/2195).  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-21  
 
@@ -48,7 +48,7 @@ the PostgreSQL 18 image staging already runs, pinned by the same digest:
 
 To publish it, from a checkout of the merged commit:
 
-1. Create a [classic token](https://github.com/settings/tokens/new?scopes=write:packages&description=grenmet-postgres-walg) with `write:packages`, then `docker login ghcr.io -u <your GitHub login>` and paste it when asked.
+1. Create a [classic token](https://github.com/settings/tokens/new?scopes=write:packages&description=grenmet-postgres-walg) with `write:packages`, then `docker login ghcr.io -u <your GitHub login>` and paste it when asked. Give the token a 7-day expiry: it can publish every package you can.
 2. Build and push:
 
    ```bash
@@ -68,7 +68,8 @@ To publish it, from a checkout of the merged commit:
    PITR_POSTGRES_IMAGE=ghcr.io/barrels-grenada/postgres-walg@<digest> infra/postgres/pitr/pitr-drill.sh
    ```
 
-5. A new package is private. In [the organisation's packages](https://github.com/orgs/barrels-grenada/packages) either make it public (it holds no secrets) or give this repository Read access, because the servers pull with the deploy's token.
+5. End the access: `docker logout ghcr.io`, then [delete the token](https://github.com/settings/tokens).
+6. A new package is private. In [the organisation's packages](https://github.com/orgs/barrels-grenada/packages) either make it public (it holds no secrets) or give this repository Read access, because the servers pull with the deploy's token.
 
 ## Local drill
 
@@ -151,6 +152,10 @@ A change to the deploy has to land first, for staging too. It touches
    `CORE_POSTGRES_IMAGE` and the volume are the same major version, but not
    `PITR_POSTGRES_IMAGE`. On a PostgreSQL 17 volume the database would not start.
 
+5. **Nothing scans or rebuilds the image.** The daily image scan and Dependabot do not list
+   it. Until they do, rebuild, scan and publish it by hand when the base digest moves, and
+   at least once a month.
+
 The change also needs one switch that turns archiving off, and the weekly base backup
 under the core lock with an alert when it fails.
 
@@ -161,8 +166,9 @@ Production stays off until all of these are true (staging may run without 2 and 
 1. A full staging drill has passed and its RTO is recorded, and production runs PostgreSQL 18.
 2. Alerting is wired on `pitr-health.sh` (every 5 minutes, failure alerts the owner's channel). Alert wiring in a workflow is a `.github` change: owner-merge follow-up, not in this PR. A host timer that posts to the existing alert channel is the alternative.
 3. The disk check is live: a failing archive keeps every WAL segment on disk, a full disk makes PostgreSQL PANIC and stops the whole site. With `archive_timeout=300` and steady writes that is at least 4.6 GB a day. `pitr-health.sh` alerts at 2 GB in `pg_wal` or under 20% free; confirm those limits suit the production volume before enabling.
-4. The owner has opened a production backup with the production private key: after the first production base backup, `wal-g backup-fetch` and one `wal-g wal-fetch`, off the server. Repeat it with the [monthly decrypt test](restore-drill.md).
+4. The owner has opened a production backup with the production private key: after the first production base backup, `wal-g backup-fetch` and one `wal-g wal-fetch`, off the server. Then delete the container, the volume and the secrets file. Repeat it with the [monthly decrypt test](restore-drill.md).
 5. The production recovery procedure is written and rehearsed. The [outline below](#restore-to-a-timestamp-staging-test-procedure) does not say how the restored volume reaches the core host without the private key, which volume name to use, or when to raise the generation.
+6. The production bucket lock is proven, because a mistyped prefix protects nothing and shows no error. Read the rule back in the bucket's Settings, or with `npx wrangler r2 bucket lock list grenmet-pitr-production`. Then run the lock test ([pass criterion 5](#restore-to-a-timestamp-staging-test-procedure)) on production's container.
 
 ## Enable (staging first)
 
@@ -189,8 +195,8 @@ docker exec grenmet-staging-db-1 psql -c "select pg_switch_wal()"
 docker exec grenmet-staging-db-1 sh /opt/grenmet/pitr/pitr-health.sh
 ```
 
-5. Schedule weekly (host cron or systemd timer, Sunday 03:00 UTC):
-   `docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g backup-push "$PGDATA" && wal-g delete retain FULL 5 --confirm'`.
+5. Schedule weekly (host cron or systemd timer, Sunday 03:00 UTC), under the lock deploys use so that none restarts the db halfway:
+   `flock -w 1800 /var/lock/grenmet-core-staging.lock docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g backup-push "$PGDATA" && wal-g delete retain FULL 5 --confirm'`.
 
 ## Verify (health check)
 
@@ -206,7 +212,7 @@ a workflow is a `.github` change and is left as a follow-up for the owner. Also 
 Never restore over a live database to test. Use a throwaway container and volume
 from the same image. Drills use the **read-only restore token** and the private key supplied for the run (`WALG_PGP_KEY` set to the private key, plus `WALG_PGP_KEY_PASSPHRASE` if set), keep **`archive_mode` off** (do not use the overlay; a restored cluster must never push into the production archive), and never get the host token:
 
-Use a machine with Docker that is **not** a core host, because the private key must never reach one. Put these in a file only you can read (`chmod 600`), here `~/pitr-restore-secrets`:
+Use a machine with Docker that is **not** a core host, because the private key must never reach one. Best is one you can wipe afterwards, or at least a user account nothing else runs under: any program of the same user can read the secrets, and a backup from a server someone broke into can carry settings that run commands with the key loaded. If the server was broken into, replace the key pair after the restore. Put these in a file only you can read (`chmod 600`), here `~/pitr-restore-secrets`:
 
 | Name | Value |
 | --- | --- |
@@ -220,6 +226,8 @@ Use a machine with Docker that is **not** a core host, because the private key m
 Set `WALG_S3_PREFIX` in the restore container to `<base>/<generation>/<source sysid>`, the prefix the source cluster archived to (not `pitr-env.sh`, which would read the empty new volume). Find the identifier: `pg_controldata <old PGDATA> | grep identifier` on the old volume, or, when the cluster is lost, list the base prefix with the read-only token (`WALG_S3_PREFIX=<base> wal-g st ls <generation>/`; each directory is a sysid). Run the restore container's `postgres` with `archive_mode` off.
 
 ```bash
+docker login ghcr.io                             # only while the image is private
+export PITR_POSTGRES_IMAGE='ghcr.io/barrels-grenada/postgres-walg@<digest>'
 export WALG_S3_PREFIX='s3://<bucket>/<env>/pitr/<generation>/<source sysid>'
 T='2026-12-20 14:30:00+00'                       # target time, UTC
 docker run --rm -e WALG_S3_PREFIX --env-file ~/pitr-restore-secrets "$PITR_POSTGRES_IMAGE" wal-g backup-list
@@ -235,6 +243,8 @@ restore_command = '"'"'wal-g wal-fetch %f %p'"'"'
 recovery_target_time = '"'"'$0'"'"'
 recovery_target_action = promote
 EOF' "$T" "$BASE"
+# Must print exactly one line, the restore_command above. Anything else: stop, do not start it.
+docker run --rm -v pitr-test:/var/lib/postgresql "$PITR_POSTGRES_IMAGE" sh -c 'cd /var/lib/postgresql/18/docker && grep -hiE "^[[:space:]]*(include|[a-z_.]*(command|librar))" postgresql.conf postgresql.auto.conf'
 docker run -d --name pitr-test -e WALG_S3_PREFIX -v pitr-test:/var/lib/postgresql --env-file ~/pitr-restore-secrets "$PITR_POSTGRES_IMAGE"
 docker logs -f pitr-test    # wait for "recovery stopping before/at ... " then "database system is ready"
 ```
@@ -250,10 +260,10 @@ Pass criteria, all on staging:
 2. Restore with target `T1 + 1 minute`. The first row exists and the second does not.
 3. Alembic revision matches the code head (as in [the restore drill](restore-drill.md)).
 4. Record wall-clock time from `backup-fetch` start to ready: that is the RTO on that machine. Put it, the machine, the date and the run ID in this page's status line.
-5. The bucket lock works. On staging only, this writes a small test object, tries to overwrite and delete it, and lists it. The listing must still show it with its **first** time; it then stays for 28 days, which is harmless:
+5. The bucket lock works. This writes a small test object, tries to overwrite and delete it, and lists it. Both attempts must be refused, and the listing must still show it with its **first** time. It then stays for 28 days, which is harmless:
 
    ```bash
-   docker exec -e WALG_S3_MAX_RETRIES=0 grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g st put /etc/hostname lock-test && wal-g st ls | grep lock-test; sleep 5; wal-g st put -f /etc/hostname lock-test; wal-g st rm lock-test; wal-g st ls | grep lock-test'
+   docker exec -e WALG_S3_MAX_RETRIES=0 grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g st put /etc/hostname lock-test && wal-g st ls | grep lock-test; sleep 5; wal-g st put -f /etc/hostname lock-test; wal-g st rm lock-test.zst; wal-g st ls | grep lock-test'
    ```
 
    Then run the weekly command once: a backup and `wal-g delete` must both end without an error while the lock is on.
@@ -271,11 +281,11 @@ runs readiness checks and reopens only after the smoke checks.
 2. Credentials or network (expired or revoked host token, R2 outage): fix the cause. PostgreSQL retries by itself and the backlog uploads in order; check `pg_wal` shrinks.
 3. Lock refusal (an `overwrite`/`object locked` error). The script treats the stored `<segment>.zst` as done only when it was uploaded after the local segment was written. So a refusal that persists means one of these:
    - **The log says the stored copy is older than the segment.** This database is a restored or rolled-back copy writing into its old archive.
-   - The stored object has another name, or the listing format changed.
+   - The stored object has another name, or WAL-G's answer has another format.
 
    For both: raise `PITR_WALG_GENERATION` (this restarts the db), which gives an empty prefix where the waiting segments upload, **then** take a base backup. A base backup alone does not help: PostgreSQL archives in order, so its own WAL waits behind the stuck segment. Recovery to times before the new base backup uses the old generation, up to its last good segment. Do not delete under the lock or in `pg_wal`.
 4. Disk close to full before it clears: stop the bleeding in this order, free unrelated space first; as a last resort turn `archive_mode` off (restart) to let PostgreSQL recycle WAL. This breaks the PITR chain: record the gap here, then re-enable `archive_mode` (restart) **first** and only then take the new base backup, so the backup is followed by archived WAL.
-5. `wal-g st ls wal_005/` lists archived segments; the script matches the exact object `<segment>.zst` in the last field of each line, which the local drill confirms for WAL-G v3.0.10. The listing also shows each object's last-modified time, which the script compares with the local segment file. It cannot see a damaged object, or a second server writing to the same prefix at the same time.
+5. `wal-g st ls wal_005/` lists archived segments. The script asks for the one object `wal_005/<segment>.zst` (`wal-g st stat`), which the local drill confirms for WAL-G v3.0.10. The answer shows the object's last-modified time, which the script compares with the local segment file. It cannot see a damaged object, a second server writing to the same prefix at the same time, or junk that someone with the host's token stored under a segment's name just before the segment was written. So treat `already archived` in the db log outside a network or R2 problem as suspect: take a base backup under a new generation and replace the token.
 
 ## Cost and limits
 
@@ -283,8 +293,8 @@ R2 storage is billed per GB-month with no egress charge; at the current database
 five base backups plus WAL is expected to stay in the free tier or a few dollars a
 month (confirm with the first week's bucket size). Archiving adds a small write load.
 PostgreSQL and WAL-G share the db container's 768 MB, so the overlay keeps WAL-G to two
-upload streams. Watch `docker stats` in staging, above all during the nightly backup
-check, which restores a dump inside this container and so sends that whole database
-through WAL.
+upload streams. Watch `docker stats` in staging. Production adds
+a load that staging does not have: twice a day `backup-database.yml` restores dumps inside
+this container to check them, which sends those whole databases through WAL.
 Do not archive during a major version upgrade: the upgrade script and the PITR
 timeline both assume one cluster, so take a new base backup after the upgrade.

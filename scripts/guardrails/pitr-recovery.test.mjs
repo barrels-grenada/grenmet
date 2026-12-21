@@ -1,0 +1,477 @@
+// Point-in-time recovery (#2195, docs/operations/pitr.md): the scripts the db
+// container runs, the image definition and the compose overlay. Only
+// infra/postgres/pitr/pitr-drill.sh uses a real database and store, and it is
+// manual; this runs in CI with no Docker and no network.
+
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const repoFile = (path) =>
+  fileURLToPath(new URL(`../../${path}`, import.meta.url));
+const SCRIPTS = ["walg-archive.sh", "pitr-env.sh", "pitr-health.sh"];
+const CONTAINER_DIR = "/opt/grenmet/pitr/";
+
+const SEGMENT = "000000010000000000000007";
+const SYSTEM_ID = "7012345678901234567";
+const BASE_PREFIX = "s3://bucket/test/pitr";
+const HOUR_MS = 3_600_000;
+// When PostgreSQL finished writing the segment under test.
+const WRITTEN_MS = Date.UTC(2026, 11, 21, 10, 0, 0);
+
+// Stand-ins for the three programs that need a database or an object store.
+// Each answers from STUB_* variables; wal-g also records how it was called.
+const STUBS = {
+  "wal-g": `#!/bin/sh
+printf '%s|%s\\n' "$*" "\${WALG_S3_PREFIX:-}" >>"$STUB_LOG"
+case "$*" in
+  "wal-push "*) exit "\${STUB_PUSH_EXIT:-0}" ;;
+  "st stat "*) [ "$3" = "\${STUB_OBJECT:-}" ] || exit 1; printf '%s' "$STUB_STAT"; exit 0 ;;
+  "backup-list --json") printf '%s' "\${STUB_BACKUPS:-}"; exit "\${STUB_BACKUPS_EXIT:-0}" ;;
+esac
+exit 64
+`,
+  psql: `#!/bin/sh
+[ "\${STUB_PSQL_EXIT:-0}" = 0 ] || exit "$STUB_PSQL_EXIT"
+case "$*" in
+  *archive_mode*) echo "$STUB_ARCHIVE_MODE" ;;
+  *pg_stat_archiver*) echo "$STUB_ARCHIVER" ;;
+  *pg_ls_waldir*) echo "$STUB_PG_WAL_MB" ;;
+  *data_directory*) echo "$PGDATA" ;;
+  *) exit 64 ;;
+esac
+`,
+  pg_controldata: `#!/bin/sh
+[ "$1" = "$PGDATA" ] || exit 64
+printf 'pg_control version number:            1800\\n'
+printf 'Database system identifier:           %s\\n' "$STUB_SYSTEM_ID"
+exit "\${STUB_CONTROLDATA_EXIT:-0}"
+`,
+  df: `#!/bin/sh
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\\n'
+printf '/dev/stub 100 %s %s %s%% /data\\n' "$STUB_USED_PCT" "$((100 - STUB_USED_PCT))" "$STUB_USED_PCT"
+`,
+};
+
+/** Temporary copies of the real scripts, pointed at each other, plus the stubs. */
+function sandbox(t) {
+  const root = mkdtempSync(join(tmpdir(), "pitr-recovery-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const bin = join(root, "bin");
+  const scripts = join(root, "pitr");
+  const data = join(root, "data");
+  for (const dir of [bin, scripts, data]) {
+    mkdirSync(dir);
+  }
+  for (const [name, body] of Object.entries(STUBS)) {
+    writeFileSync(join(bin, name), body);
+    chmodSync(join(bin, name), 0o755);
+  }
+  for (const name of SCRIPTS) {
+    const source = repoFile(`infra/postgres/pitr/${name}`);
+    const copy = join(scripts, name);
+    writeFileSync(
+      copy,
+      readFileSync(source, "utf8").replaceAll(CONTAINER_DIR, `${scripts}/`)
+    );
+    // Keep the committed mode: compose mounts the file and runs it by path.
+    chmodSync(copy, statSync(source).mode);
+  }
+  const log = join(root, "wal-g.log");
+  writeFileSync(log, "");
+  // Not inherited from the caller, so no real setting can change a result.
+  const env = {
+    PATH: `${bin}:/usr/bin:/bin`,
+    PGDATA: data,
+    PITR_WALG_S3_PREFIX: BASE_PREFIX,
+    PITR_WALG_GENERATION: "g1",
+    STUB_LOG: log,
+    STUB_SYSTEM_ID: SYSTEM_ID,
+  };
+  const run = (command, args, overrides) => {
+    const merged = { ...env, ...overrides };
+    for (const [key, value] of Object.entries(merged)) {
+      if (value === undefined) {
+        delete merged[key];
+      }
+    }
+    const result = spawnSync(command, args, {
+      cwd: root,
+      encoding: "utf8",
+      env: merged,
+      timeout: 10_000,
+    });
+    assert.equal(result.error, undefined, `${command} did not run`);
+    return result;
+  };
+  return {
+    root,
+    scripts,
+    run,
+    calls: () => readFileSync(log, "utf8").split("\n").filter(Boolean),
+  };
+}
+
+// walg-archive.sh: PostgreSQL deletes a segment once this exits 0.
+
+function archive(t, overrides = {}, segment = SEGMENT) {
+  const box = sandbox(t);
+  // PostgreSQL runs archive_command in the data directory, with a relative path.
+  mkdirSync(join(box.root, "pg_wal"));
+  const file = join(box.root, "pg_wal", segment);
+  writeFileSync(file, "wal");
+  utimesSync(file, WRITTEN_MS / 1000, WRITTEN_MS / 1000);
+  const result = box.run(
+    join(box.scripts, "walg-archive.sh"),
+    [`pg_wal/${segment}`],
+    overrides
+  );
+  return { ...result, calls: box.calls() };
+}
+
+const STORED = `wal_005/${SEGMENT}.zst`;
+
+/** The one object in the store, uploaded `seconds` after the segment was written, as `wal-g st stat` (v3.0.10) prints it. */
+const stored = (seconds = 5, name = STORED, printed = name, version = "") => {
+  const [day, time] = new Date(WRITTEN_MS + seconds * 1000)
+    .toISOString()
+    .replace("Z", "")
+    .split("T");
+  return {
+    STUB_OBJECT: name,
+    STUB_STAT: `type size     last modified                          name\nobj  16777247 ${day} ${time}29498 +0000 UTC ${printed} ${version} \n`,
+  };
+};
+
+const pushed = (calls) => calls.filter((call) => call.startsWith("wal-push "));
+
+test("archive: a successful push exits 0 and sends that segment to this cluster's prefix", (t) => {
+  const result = archive(t);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(pushed(result.calls), [
+    `wal-push pg_wal/${SEGMENT}|${BASE_PREFIX}/g1/${SYSTEM_ID}`,
+  ]);
+});
+
+const SAME_SEGMENT = {
+  "its upload succeeded but the answer was lost": 5,
+  "the store's clock is slightly behind": -30,
+};
+
+for (const [label, seconds] of Object.entries(SAME_SEGMENT)) {
+  test(`archive: a refused push counts as archived when ${label}`, (t) => {
+    const result = archive(t, { STUB_PUSH_EXIT: "1", ...stored(seconds) });
+    assert.equal(result.status, 0, result.stderr);
+  });
+}
+
+test("archive: a store that also returns a version id is read the same way", (t) => {
+  // WAL-G prints the id after the name. Refusing it would fail every retry until the disk fills.
+  const version = "7e6d8c0f2b1a4d3e9c5f";
+  for (const [seconds, status] of [
+    [5, 0],
+    [-3600, 1],
+  ]) {
+    const result = archive(t, {
+      STUB_PUSH_EXIT: "1",
+      ...stored(seconds, STORED, STORED, version),
+    });
+    assert.equal(result.status, status, result.stderr);
+  }
+});
+
+const NEW_GENERATION = /PITR_WALG_GENERATION/u;
+
+for (const seconds of [-120, -3600]) {
+  test(`archive: an object ${-seconds} s older than the segment is another history, not this segment`, (t) => {
+    // A server put back from a snapshot writes the same segment names again. Calling the
+    // old object "archived" would let PostgreSQL delete WAL that is stored nowhere.
+    const result = archive(t, { STUB_PUSH_EXIT: "1", ...stored(seconds) });
+    assert.notEqual(result.status, 0, result.stderr);
+    assert.match(result.stderr, NEW_GENERATION);
+  });
+}
+
+const NOT_THE_SEGMENT = {
+  "nothing is stored": undefined,
+  "another segment is stored": "wal_005/000000010000000000000008.zst",
+  "only the .partial object is stored": `wal_005/${SEGMENT}.partial.zst`,
+  "only a .backup object is stored": `wal_005/${SEGMENT}.00000028.backup.zst`,
+  "only a .tmp object is stored": `wal_005/${SEGMENT}.zst.tmp`,
+  "a longer name merely contains it": `wal_005/x${SEGMENT}.zst`,
+  "it is stored in another folder": `${SEGMENT}.zst`,
+  "it is stored without the compression suffix": `wal_005/${SEGMENT}`,
+};
+
+for (const [label, name] of Object.entries(NOT_THE_SEGMENT)) {
+  test(`archive: a failed push stays failed when ${label}`, (t) => {
+    const result = archive(t, {
+      STUB_PUSH_EXIT: "1",
+      ...(name && stored(5, name)),
+    });
+    assert.notEqual(result.status, 0, result.stderr);
+  });
+}
+
+const UNREADABLE = {
+  "another object's name only ends in this one": stored(
+    5,
+    STORED,
+    `0 2099-01-01 00:00:00 +0000 UTC ${STORED}`
+  ),
+  "the answer names another object": stored(5, STORED, "wal_005/other.zst"),
+  "the time cannot be read": {
+    STUB_OBJECT: STORED,
+    STUB_STAT: `obj 16777247 no time at all ${STORED}\n`,
+  },
+  "the answer is empty": { STUB_OBJECT: STORED, STUB_STAT: "" },
+};
+
+for (const [label, answer] of Object.entries(UNREADABLE)) {
+  test(`archive: a failed push stays failed when ${label}`, (t) => {
+    const result = archive(t, { STUB_PUSH_EXIT: "1", ...answer });
+    assert.notEqual(result.status, 0, result.stderr);
+  });
+}
+
+test("archive: a .partial segment is not covered by the complete segment's object", (t) => {
+  const result = archive(
+    t,
+    { STUB_PUSH_EXIT: "1", ...stored() },
+    `${SEGMENT}.partial`
+  );
+  assert.notEqual(result.status, 0, result.stderr);
+});
+
+const BROKEN_ENVIRONMENT = {
+  "the generation is bad": { PITR_WALG_GENERATION: "g1a" },
+  "the system identifier is unreadable": { STUB_SYSTEM_ID: "" },
+  "pg_controldata fails": {
+    STUB_SYSTEM_ID: "",
+    STUB_CONTROLDATA_EXIT: "1",
+  },
+};
+
+for (const [label, overrides] of Object.entries(BROKEN_ENVIRONMENT)) {
+  test(`archive: fails without pushing when ${label}`, (t) => {
+    // The stored object would satisfy the fallback: the script must not get that far.
+    const result = archive(t, { ...overrides, ...stored() });
+    assert.notEqual(result.status, 0, result.stderr);
+    assert.deepEqual(pushed(result.calls), []);
+  });
+}
+
+// pitr-env.sh: the prefix keeps one cluster's archive apart from another's.
+
+function prefix(t, overrides) {
+  const box = sandbox(t);
+  // Sourced, as its callers do; the line is printed only if sourcing succeeded.
+  return box.run(
+    "/bin/sh",
+    [
+      "-c",
+      '. "$1" || exit 1; sh -c \'printf %s "$WALG_S3_PREFIX"\'',
+      "sh",
+      join(box.scripts, "pitr-env.sh"),
+    ],
+    overrides
+  );
+}
+
+for (const generation of ["g1", "g27"]) {
+  test(`env: generation ${generation} exports <prefix>/<generation>/<system identifier>`, (t) => {
+    const result = prefix(t, { PITR_WALG_GENERATION: generation });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, `${BASE_PREFIX}/${generation}/${SYSTEM_ID}`);
+  });
+}
+
+const REFUSED = {
+  "a missing generation": { PITR_WALG_GENERATION: undefined },
+  "an empty generation": { PITR_WALG_GENERATION: "" },
+  "generation 1": { PITR_WALG_GENERATION: "1" },
+  "generation g": { PITR_WALG_GENERATION: "g" },
+  "generation g1a": { PITR_WALG_GENERATION: "g1a" },
+  "generation G1": { PITR_WALG_GENERATION: "G1" },
+  "a generation with a path": { PITR_WALG_GENERATION: "g1/../g2" },
+  "a non-numeric identifier": { STUB_SYSTEM_ID: "not-a-number" },
+  "a partly numeric identifier": { STUB_SYSTEM_ID: "701234x" },
+  "no identifier": { STUB_SYSTEM_ID: "" },
+  "no base prefix": { PITR_WALG_S3_PREFIX: undefined },
+  "no PGDATA": { PGDATA: undefined },
+};
+
+for (const [label, overrides] of Object.entries(REFUSED)) {
+  test(`env: refuses ${label}`, (t) => {
+    const result = prefix(t, overrides);
+    assert.notEqual(result.status, 0, `accepted as ${result.stdout}`);
+    assert.equal(result.stdout, "");
+  });
+}
+
+// pitr-health.sh. The SQL itself needs a real server (the drill); these check
+// what the script does with each answer.
+
+const hoursAgo = (hours) =>
+  new Date(Date.now() - hours * HOUR_MS).toISOString();
+
+/** `wal-g backup-list --json`: one line, oldest backup first. */
+const backups = (...ages) =>
+  JSON.stringify(
+    ages.map((hours) => ({
+      backup_name: `base_${hours}`,
+      time: hoursAgo(hours),
+      wal_file_name: SEGMENT,
+    }))
+  );
+
+function health(t, overrides = {}) {
+  const box = sandbox(t);
+  return box.run(join(box.scripts, "pitr-health.sh"), [], {
+    STUB_ARCHIVE_MODE: "on",
+    STUB_ARCHIVER: "60|0",
+    STUB_PG_WAL_MB: "128.0000000000000000",
+    STUB_USED_PCT: "40",
+    // An old backup before a fresh one: only the newest may count.
+    STUB_BACKUPS: backups(900, 24),
+    ...overrides,
+  });
+}
+
+const UNHEALTHY = /PITR UNHEALTHY/u;
+const HEALTHY = {
+  "everything in order": {},
+  "every value at its limit": {
+    STUB_ARCHIVER: "900|0",
+    STUB_PG_WAL_MB: "2048",
+    STUB_USED_PCT: "80",
+    STUB_BACKUPS: backups(192),
+  },
+};
+
+for (const [label, overrides] of Object.entries(HEALTHY)) {
+  test(`health: exits 0 with ${label}`, (t) => {
+    const result = health(t, overrides);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.doesNotMatch(result.stdout, UNHEALTHY);
+  });
+}
+
+// Each case changes one thing from the healthy state and must be reported once,
+// so a check that stops working cannot hide behind another one.
+const PROBLEMS = {
+  "archive_mode is off": { STUB_ARCHIVE_MODE: "off" },
+  "the last archive attempt failed": { STUB_ARCHIVER: "60|1" },
+  "the newest archived WAL is stale": { STUB_ARCHIVER: "901|0" },
+  "no WAL age is known": { STUB_ARCHIVER: "-1|0" },
+  "pg_wal is over the limit": { STUB_PG_WAL_MB: "2049" },
+  "the data volume is nearly full": { STUB_USED_PCT: "81" },
+  "there is no base backup": { STUB_BACKUPS: "[]" },
+  "the backup listing fails": { STUB_BACKUPS: "", STUB_BACKUPS_EXIT: "1" },
+  "the newest base backup is too old": { STUB_BACKUPS: backups(900, 194) },
+};
+
+for (const [label, overrides] of Object.entries(PROBLEMS)) {
+  test(`health: exits non-zero when ${label}`, (t) => {
+    const result = health(t, overrides);
+    assert.notEqual(result.status, 0, result.stdout + result.stderr);
+    const reported = result.stdout.split("\n").filter((l) => UNHEALTHY.test(l));
+    assert.equal(reported.length, 1, result.stdout + result.stderr);
+  });
+}
+
+test("health: exits non-zero when nothing was ever archived", (t) => {
+  // What the archiver query returns then: no age, and counted as failing.
+  const result = health(t, { STUB_ARCHIVER: "-1|1" });
+  assert.notEqual(result.status, 0, result.stdout + result.stderr);
+});
+
+test("health: exits non-zero when the database cannot be queried", (t) => {
+  const result = health(t, { STUB_PSQL_EXIT: "2" });
+  assert.notEqual(result.status, 0, result.stdout);
+});
+
+test("health: exits non-zero when the archive prefix cannot be built", (t) => {
+  const result = health(t, { PITR_WALG_GENERATION: "1" });
+  assert.notEqual(result.status, 0, result.stdout);
+});
+
+// Image and overlay: no Docker here, so read what Docker would be told.
+
+const CONTINUATION = /\\\n/gu;
+
+/** Instructions with comments removed and continuation lines joined. */
+const instructions = (text) =>
+  text
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#"))
+    .join("\n")
+    .replace(CONTINUATION, " ")
+    .split("\n")
+    .filter((line) => line.trim());
+
+const FROM = /^FROM\s/u;
+const PINNED_FROM =
+  /^FROM\s+(?:--\S+\s+)*\S+@sha256:[0-9a-f]{64}(?:\s+AS\s+\S+)?\s*$/iu;
+const WALG_DOWNLOAD = /github\.com\/wal-g\/wal-g\/releases\/download\//u;
+const CHECKSUMMED_ADD = /^ADD\s.*--checksum=sha256:[0-9a-f]{64}\s/u;
+
+const dockerfile = () =>
+  instructions(
+    readFileSync(repoFile("infra/postgres/pitr/Dockerfile"), "utf8")
+  );
+
+test("image: every base image is pinned by digest", () => {
+  const bases = dockerfile().filter((line) => FROM.test(line));
+  assert.ok(bases.length > 0, "no FROM instruction");
+  for (const base of bases) {
+    assert.match(base, PINNED_FROM);
+  }
+});
+
+test("image: the WAL-G download is checked against a sha256", () => {
+  const downloads = dockerfile().filter((line) => WALG_DOWNLOAD.test(line));
+  assert.ok(downloads.length > 0, "no WAL-G download found");
+  for (const download of downloads) {
+    assert.match(download, CHECKSUMMED_ADD);
+  }
+});
+
+const ARCHIVE_COMMAND =
+  /^\s+- archive_command=sh \/opt\/grenmet\/pitr\/walg-archive\.sh %p$/mu;
+
+test("overlay: archiving does not need the script's execute bit", () => {
+  // Deploys copy the database scripts with mode 0644 (scripts/production/db-scripts.sh).
+  assert.match(
+    readFileSync(repoFile("infra/docker/docker-compose.pitr.yml"), "utf8"),
+    ARCHIVE_COMMAND
+  );
+});
+
+const COMMENT_LINE = /^\s*#.*$/gmu;
+const IMAGE_VALUE = /^ {4}image:\s*(.+?)\s*$/gmu;
+const REQUIRED_IMAGE = /^\$\{PITR_POSTGRES_IMAGE:\?[^}]*\}$/u;
+
+test("overlay: the db image is PITR_POSTGRES_IMAGE, required, with no default", () => {
+  const overlay = readFileSync(
+    repoFile("infra/docker/docker-compose.pitr.yml"),
+    "utf8"
+  ).replace(COMMENT_LINE, "");
+  const images = [...overlay.matchAll(IMAGE_VALUE)].map((match) => match[1]);
+  // ":?" makes compose stop when the variable is unset or empty.
+  assert.equal(images.length, 1, "expected one image, for db");
+  assert.match(images[0], REQUIRED_IMAGE);
+});

@@ -209,7 +209,7 @@ Checked against the code on 2026-11-29 (`backup-database.yml`, `backup-core.py`,
 | Restore drill, newest copy | 1st of the month (`restore-drill.yml`, [restore drill](operations/restore-drill.md)) | Weekly on Sunday at 04:17 UTC by monitoring-maintenance, once enabled; or dispatch `restore-drill.yml` with `environment: staging` | Same |
 | Restore drill, oldest kept copy | 15th of the month (`restore-drill.yml`, `pick: oldest`) | Dispatch `restore-drill.yml` with `environment: staging` and `pick: oldest` | Restore the oldest base backup plus its logs |
 
-The WAL-G rows are designed and configured behind a disabled overlay; they are enabled per the [PITR runbook](operations/pitr.md) once the owner approves the image and the R2 buckets.
+The WAL-G rows are designed and configured behind a disabled overlay; they are enabled per the [PITR runbook](operations/pitr.md) once the image is published, the R2 buckets exist and deploys keep the overlay.
 Retention values are a policy choice and stay proposals until the owner confirms them. The 30-day rules are checked by the scripts each time they run; the daily dump prefix has no such check. Its coverage rests on the single bucket rule `production-30-days` (prefix `production/`, 30 days, set 9 Dec 2026), which also covers the core, objects, sutron and weather prefixes; if the rule is ever changed, re-read it in the Spaces console.
 
 Until a shorter schedule is implemented, the practical RPO is at most 24 hours for data covered by this workflow. RTO must be proven by restore drills; the internal programme target is under 2 hours, but that should not be treated as verified until a timed restore has passed.

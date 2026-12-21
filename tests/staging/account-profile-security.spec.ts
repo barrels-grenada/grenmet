@@ -1,3 +1,4 @@
+import { expectNoPageErrors } from "./signed-in-safe";
 import {
   expect,
   host,
@@ -64,5 +65,5 @@ test("the test account reads its personal info and its security page", {
   ).toBeVisible();
   await expect(page.getByRole("link", { name: PASSWORD_ACTION })).toBeVisible();
   await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
-  expect(errors).toEqual([]);
+  expectNoPageErrors(errors);
 });

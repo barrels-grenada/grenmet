@@ -43,9 +43,7 @@ export function parseNetworkProfile(
   if (name === "slow") {
     return "slow";
   }
-  throw new Error(
-    `NETWORK_PROFILE must be "slow" or unset, got "${value ?? ""}"`
-  );
+  throw new Error('NETWORK_PROFILE must be "slow" or unset');
 }
 
 /** The conditions to emulate for a profile, or undefined for none. */

@@ -228,13 +228,15 @@ export default defineConfig<StagingOptions>({
   metadata: { stagingSha: process.env.STAGING_SHA },
   reporter: process.env.CI
     ? [
-        ["list"],
+        // Not `list`: that prints every failure's full message, which for a
+        // signed-in journey can hold staff names (#3535). See the file.
+        ["./safe-list-reporter.ts"],
         ["html", { open: "never", outputFolder: "playwright-report" }],
         // Names the journeys skipped for a missing secret; fails the run when
         // that secret is required (#4343).
         ["./skip-report.ts", REQUIRE_FLAGS],
       ]
-    : [["list"], ["./skip-report.ts", REQUIRE_FLAGS]],
+    : [["./safe-list-reporter.ts"], ["./skip-report.ts", REQUIRE_FLAGS]],
   // A committed .only must fail the CI run, not skip the other tests.
   forbidOnly: Boolean(process.env.CI),
   use: {

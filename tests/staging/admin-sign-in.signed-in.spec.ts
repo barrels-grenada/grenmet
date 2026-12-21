@@ -1,4 +1,5 @@
 import { requireAdminTestAccount } from "./admin";
+import { expectNoPageErrors, expectUrl } from "./signed-in-safe";
 import {
   appUrl,
   expect,
@@ -32,13 +33,13 @@ test.describe("Admin console, sign-in", {
     if (!requireAdminTestAccount(adminAccount, requireAdminAccount)) return;
     const errors = watchPageErrors(page);
     await page.goto(host(stagingDomain, "admin"));
-    await expect(page).toHaveURL(AUTH_HOST_URL);
+    await expectUrl(page, AUTH_HOST_URL);
     await signInWithPassword(page, adminAccount);
-    await expect(page).toHaveURL(ADMIN_HOST_URL, { timeout: 30_000 });
+    await expectUrl(page, ADMIN_HOST_URL, { timeout: 30_000 });
     await expect(
       page.getByRole("heading", { level: 1, name: OVERVIEW_HEADING })
     ).toBeVisible();
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
-    expect(errors).toEqual([]);
+    expectNoPageErrors(errors);
   });
 });

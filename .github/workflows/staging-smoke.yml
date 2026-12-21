@@ -260,6 +260,12 @@ jobs:
           # response reports another release, and fails as "staging changed" if
           # it changes mid-run (tests/staging/global-setup.mjs, global-teardown.mjs).
           STAGING_SHA: ${{ needs.resolve.outputs.sha }}
+          # Playwright writes error-context.md, a text snapshot of the page, for a
+          # failed test even with traces off (lib/index.js _takePageSnapshot,
+          # playwright 1.66). Off, so a failed admin journey leaves no page content
+          # in the uploaded report (#3535). The signed-in results dir is not uploaded.
+          PLAYWRIGHT_NO_COPY_PROMPT: "1"
+          PLAYWRIGHT_HTML_NO_COPY_PROMPT: "1"
         run: pnpm e2e:staging
       - name: Keep the report and traces of a failed run
         if: failure()

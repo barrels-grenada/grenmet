@@ -142,3 +142,27 @@ async def test_the_mounted_draft_route_starts_a_draft_with_profile_provenance(
         json={"subtype": "Flash Flood", "level": "Warning", "colour": "orange"},
     )
     assert missing.status_code == 404, missing.text
+
+
+async def test_the_mounted_draft_route_refuses_a_user_without_cap_alert_create(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    normal_user_token_headers_async: dict[str, str],
+) -> None:
+    from tests.factories import make_user
+
+    author = await make_user(db_async, superuser=True)
+    reviewer = await make_user(db_async, superuser=True)
+    saved = await profiles.save_version(
+        db_async,
+        author,
+        f"test-{uuid.uuid4().hex}",
+        CapProfileSave(definition=definition(True)),
+    )
+    approved = await profiles.approve(db_async, reviewer, saved.id)
+    response = await async_client.post(
+        f"/api/v1/cap/hazard-profiles/{approved.id}/draft",
+        headers=normal_user_token_headers_async,
+        json={"subtype": "Flash Flood", "level": "Warning", "colour": "orange"},
+    )
+    assert response.status_code == 403, response.text

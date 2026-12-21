@@ -127,11 +127,18 @@ impact-based matrix read: the `CapSeverity` and `CapCategory` code lists
 table `cap.hazard_profile`, no migration), the GMS product and colour rules
 (`levels.py`), the hazard profile and matrix schemas (`schemas.py`, was
 `cap/profile_schemas.py`) and the approved-library lookup (`matrix.py`).
-`cap.models`, `cap.levels` and `cap.ibf_suggest` re-export the moved names as the
+`cap.models` and `cap.levels` re-export the moved names as the
 same objects, so callers and OpenAPI component names do not change, and
 `cap/escalation.py` reads the library through `hazard_library.matrix` instead of
 `ibf_suggest`. The CAP-parameter half of `levels.py` stays in `cap`. No allowlist
 entry was added.
+
+21 Dec amendment (#3002, IBF slice): `ibf_suggest` and `ibf_router` moved into
+`hazard_library`, with no `cap.ibf_suggest` shim. `cap/router.py` still includes
+the IBF router (product imports platform), because `openapi.json` lists the two
+`/cap/ibf/*` paths between the GMS Pro and CAP alert routes and a manifest slot
+cannot sit there. Consequence: leaving `cap` out of `DOMAINS` removes the IBF
+routes, unlike the profile routes, which `hazard_library` mounts itself.
 
 This is slice 0, a transitional stage, and it carries two stated exceptions to
 this ADR:

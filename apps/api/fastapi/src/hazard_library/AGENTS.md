@@ -19,5 +19,5 @@ Rules:
 - Never import `cap` or any product. `cap/profile_draft.py` (starting an alert draft, `POST .../{profile_id}/draft`) calls `profiles.read_for_draft` and raises its own CAP errors; this module never reads CAP alerts.
 - Approving a profile never issues an alert. A version is never edited; a change is a new version.
 - The router carries `tags=["cap", "cap"]` because the routes were tagged twice before the move and `openapi.json` keeps both.
-- Left out of `DOMAINS` and `MOUNT_ORDER`, the profile routes are not mounted and `cap` still starts and passes `tests/cap`.
+- Left out of `DOMAINS` and `MOUNT_ORDER`, the profile routes are not mounted and `cap` still starts and passes `tests/cap`. Only the profile routes stand alone without `cap`: the IBF routes are included from `cap/router.py`, so leaving `cap` out removes them.
 - Tests: `tests/hazard_library/` (`test_ibf.py` for the matrix and suggestion, shims, lifecycle table, persistence, HTTP contract); the draft tests are `tests/cap/test_profile_draft.py`.

@@ -10,8 +10,13 @@ hand it over. This test keeps the lists honest:
   env name is the class's ``env_prefix`` plus the field name) or is in
   ``DIRECT_READS`` with the reason it is read some other way;
 * the two arq workers get no name whose only readers live in modules the worker
-  never imports (the contact forms are API-only; the SSO client secrets and the
-  trusted-web secret never belong on a worker).
+  never imports (the contact forms are API-only);
+* the two arq workers never get a secret in ``WORKER_NEVER``: secrets that only
+  check an incoming request (sign-in, bot checks, probes, webhook signatures).
+
+What this does not prove: a secret read by a settings class the worker also
+imports passes the import check even if no worker job uses it. Such a secret is
+kept off the worker only by ``WORKER_NEVER``; add it there when you find one.
 
 Pure source analysis: nothing is imported from ``src``, so no settings are built.
 """
@@ -53,8 +58,18 @@ DIRECT_READS: dict[str, str] = {
     ),
 }
 
-# Names that never belong on an arq worker, whatever else changes.
-WORKER_NEVER = re.compile(r"(_SSO_CLIENT_SECRET|^TRUSTED_WEB_SECRET$)")
+# Names that never belong on an arq worker, whatever else changes: each one only
+# checks an incoming HTTP request, which a worker never serves.
+WORKER_NEVER = re.compile(
+    r"(_SSO_CLIENT_SECRET$"
+    r"|^TRUSTED_WEB_SECRET$"
+    r"|^GOOGLE_CLIENT_SECRET$"  # sign-in code exchange (src/auth)
+    r"|TURNSTILE_SECRET_KEY$"  # bot check on public forms (src/turnstile.py)
+    r"|^MONITORING_PROBE_TOKEN$"  # probe auth (src/monitoring)
+    r"|^WXWATCH_INGEST_TOKEN$"  # ingest route auth (src/wxwatch/ingestion.py)
+    r"|^RESEND_WEBHOOK_SECRET$"  # inbound email webhook (src/webhooks)
+    r"|^BILLING_STRIPE_WEBHOOK_SECRET$)"  # billing webhook (construct_webhook_event)
+)
 
 
 def _module_name(path: Path) -> str:
@@ -114,8 +129,10 @@ def settings_names() -> dict[str, set[str]]:
 def _imports(module: str, path: Path, known: dict[str, Path]) -> set[str]:
     tree = ast.parse(path.read_text())
     package = module if path.name == "__init__.py" else module.rpartition(".")[0]
-    # A domain manifest names its API routers as strings; those are not the
-    # worker's imports. Its other strings (jobs, worker modules, handlers) are.
+    # Module paths written as strings are followed in every module (domain
+    # manifests, and the startup and outbox handler lists in src/worker/main.py).
+    # A domain manifest names its API routers as strings too; those are not the
+    # worker's imports.
     skipped: set[int] = set()
     if path.name == "register.py":
         for call in ast.walk(tree):
@@ -135,11 +152,7 @@ def _imports(module: str, path: Path, known: dict[str, Path]) -> set[str]:
                 base = ".".join([*keep, *([node.module] if node.module else [])])
             found.add(base)
             found.update(f"{base}.{alias.name}" for alias in node.names)
-        elif (
-            path.name == "register.py"
-            and isinstance(node, ast.Constant)
-            and isinstance(node.value, str)
-        ):
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             match = re.fullmatch(r"(src(?:\.\w+)+)(?::\w+)?", node.value)
             if match:
                 found.add(match.group(1))
@@ -165,8 +178,12 @@ def import_closure(entrypoint: str) -> set[str]:
 
 def compose_env(service: str) -> list[str]:
     compose = yaml.safe_load(COMPOSE.read_text())
-    env = compose["services"][service]["environment"]
-    return list(env)
+    definition = compose["services"][service]
+    # An env_file would hand over names this test cannot see.
+    assert "env_file" not in definition, (
+        f"{service} uses env_file: teach compose_env() to read it"
+    )
+    return list(definition["environment"])
 
 
 def unread_names(names: list[str], read: set[str], direct: set[str]) -> list[str]:
@@ -241,8 +258,21 @@ def _ignored(patterns: list[str], name: str) -> bool:
         if not pattern or pattern.startswith("#"):
             continue
         negate = pattern.startswith("!")
-        pattern = pattern.lstrip("!").removeprefix("**/").removeprefix("/")
-        if fnmatch.fnmatchcase(name, pattern):
+        pattern = pattern.lstrip("!").removeprefix("/")
+        if pattern.startswith("**/"):
+            # Any depth: match the path itself or any tail after a slash.
+            rest = pattern.removeprefix("**/")
+            parts = name.split("/")
+            matched = any(
+                fnmatch.fnmatchcase("/".join(parts[i:]), rest)
+                for i in range(len(parts))
+            )
+        else:
+            # Anchored at the build context root; `*` does not cross a slash.
+            matched = fnmatch.fnmatchcase(name, pattern) and pattern.count(
+                "/"
+            ) == name.count("/")
+        if matched:
             ignored = not negate
     return ignored
 
@@ -259,7 +289,22 @@ def _ignored(patterns: list[str], name: str) -> bool:
 )
 def test_dockerignore_keeps_env_files_out_of_the_image(ignore_file: Path) -> None:
     patterns = ignore_file.read_text().splitlines()
-    for name in (".env", ".env.local", ".env.production", ".env.staging.local"):
+    for name in (
+        ".env",
+        ".env.local",
+        ".env.production",
+        ".env.staging.local",
+        "apps/web/gms/.env.local",
+        "src/.env",
+        "infra/production.env",
+    ):
         assert _ignored(patterns, name), (
             f"{ignore_file.name} lets {name} into the image"
         )
+
+
+def test_ignored_matches_docker_depth_rules() -> None:
+    assert _ignored(["**/.env.*"], "apps/web/gms/.env.local")
+    assert not _ignored([".env.*"], "apps/web/gms/.env.local")
+    assert _ignored([".env.*"], ".env.local")
+    assert not _ignored([".env", "!.env"], ".env")

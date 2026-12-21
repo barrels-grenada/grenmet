@@ -12,6 +12,7 @@ import {
   capAuditEventListPublicSchema,
   capCatalogsPublicSchema,
   capDeliveryViewPublicSchema,
+  capDisseminationLogPublicSchema,
   capEscalationLookupSchema,
   capEscalationPublicSchema,
   capFeedImportPublicSchema,
@@ -137,6 +138,15 @@ export function getAlertDelivery(accessToken: string, alertId: string) {
     accessToken,
     `/cap/alerts/${alertId}/delivery`,
     capDeliveryViewPublicSchema
+  );
+}
+
+/** Who was told about one published alert, by hand (read-only; the automatic channels are in delivery). */
+export function getAlertDissemination(accessToken: string, alertId: string) {
+  return read(
+    accessToken,
+    `/cap/alerts/${encodeURIComponent(alertId)}/dissemination`,
+    capDisseminationLogPublicSchema
   );
 }
 

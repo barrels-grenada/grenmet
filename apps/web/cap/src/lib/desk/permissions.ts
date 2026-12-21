@@ -12,6 +12,8 @@ export interface DeskPermissions {
   create: boolean;
   /** `cap.delivery.retry`: retry a failed delivery channel of a published alert. */
   deliveryRetry: boolean;
+  /** `cap.dissemination.record`: record a call, radio message or other contact that told someone about a published warning. */
+  disseminationRecord: boolean;
   edit: boolean;
   emergencyPublish: boolean;
   /** `cap.alert.escalate`: raise a saved GMS alert to a warning draft. */
@@ -54,6 +56,7 @@ export function deskPermissions(access: Access): DeskPermissions {
     cancel: has("cap.alert.cancel"),
     create: has("cap.alert.create"),
     deliveryRetry: has("cap.delivery.retry"),
+    disseminationRecord: has("cap.dissemination.record"),
     edit: has("cap.alert.edit"),
     emergencyPublish: has("cap.alert.publish_emergency"),
     escalate: has("cap.alert.escalate"),

@@ -1,6 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deskAlert } from "@/test/desk-alert.fixture";
+import {
+  DISSEMINATION_RECORDER_ID,
+  disseminationEntry,
+  disseminationLog,
+} from "@/test/desk-dissemination.fixture";
 import { staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ requireDeskGate: vi.fn() }));
@@ -8,6 +13,7 @@ const api = vi.hoisted(() => ({
   getAlert: vi.fn(),
   getAlertAudit: vi.fn(),
   getAlertDelivery: vi.fn(),
+  getAlertDissemination: vi.fn(),
 }));
 vi.mock("@/lib/desk/gate", () => gate);
 vi.mock("@/lib/desk/api", () => api);
@@ -22,12 +28,16 @@ vi.mock("@/components/desk/retry-delivery-button", () => ({
 vi.mock("@/components/desk/duplicate-alert-button", () => ({
   DuplicateAlertButton: () => null,
 }));
+vi.mock("@/components/desk/dissemination-form", () => ({
+  DisseminationForm: () => <button type="button">Dissemination form</button>,
+}));
 
 import DeskAlertPage from "./page";
 
 const ID = "11111111-2222-4333-8444-555555555555";
 const DELIVERY_UNAVAILABLE = /Delivery status could not be loaded/u;
 const AUDIT_UNAVAILABLE = /The audit history could not be loaded/u;
+const DISSEMINATION_UNAVAILABLE = /could not be loaded/u;
 
 function page() {
   return DeskAlertPage({ params: Promise.resolve({ id: ID }) });
@@ -43,6 +53,7 @@ beforeEach(() => {
     size: 50,
   });
   api.getAlertDelivery.mockResolvedValue({ alert_id: ID, channels: [] });
+  api.getAlertDissemination.mockResolvedValue(disseminationLog());
 });
 
 describe("/desk/alerts/[id] delivery", () => {
@@ -204,5 +215,114 @@ describe("/desk/alerts/[id] audit history", () => {
       screen.getByRole("link", { name: "Full audit history for this alert" })
     ).toBeInTheDocument();
     expect(report.reportError).toHaveBeenCalledWith(boom, "cap-desk-audit");
+  });
+});
+
+describe("/desk/alerts/[id] who was told", () => {
+  const WHO = { name: "Who was told" };
+  const RECORD_FORM = { name: "Dissemination form" };
+
+  it("lists the entries of a published, an expired and a cancelled alert: channel in words, recipient, note, Grenada time and recorder", async () => {
+    api.getAlertDissemination.mockResolvedValue(
+      disseminationLog([disseminationEntry()])
+    );
+    for (const state of ["PUBLISHED", "EXPIRED", "CANCELLED"] as const) {
+      api.getAlert.mockResolvedValue(
+        deskAlert({ id: ID, lifecycle_state: state })
+      );
+      const view = render(await page());
+      const section = screen.getByRole("region", WHO);
+      expect(section).toHaveTextContent("Phone");
+      expect(section).toHaveTextContent("Duty officer, airport tower");
+      expect(section).toHaveTextContent("Airport duty desk confirmed receipt");
+      expect(section).toHaveTextContent("21 Dec 2026, 14:30 AST");
+      expect(section).toHaveTextContent("Staff member");
+      expect(section).not.toHaveTextContent(DISSEMINATION_RECORDER_ID);
+      view.unmount();
+    }
+    expect(api.getAlertDissemination).toHaveBeenCalledWith(
+      expect.any(String),
+      ID
+    );
+  });
+
+  it("shows the record form only with cap.dissemination.record, and the entries either way", async () => {
+    api.getAlert.mockResolvedValue(
+      deskAlert({ id: ID, lifecycle_state: "PUBLISHED" })
+    );
+    api.getAlertDissemination.mockResolvedValue(
+      disseminationLog([disseminationEntry()])
+    );
+    const { unmount } = render(await page());
+    expect(screen.getByRole("button", RECORD_FORM)).toBeInTheDocument();
+    unmount();
+
+    gate.requireDeskGate.mockResolvedValue(
+      staffGate({ disseminationRecord: false })
+    );
+    render(await page());
+    expect(screen.queryByRole("button", RECORD_FORM)).toBeNull();
+    expect(screen.getByRole("region", WHO)).toHaveTextContent(
+      "Duty officer, airport tower"
+    );
+  });
+
+  it("offers the form with the permission on a published, an expired and a cancelled alert", async () => {
+    for (const state of ["PUBLISHED", "EXPIRED", "CANCELLED"] as const) {
+      api.getAlert.mockResolvedValue(
+        deskAlert({ id: ID, lifecycle_state: state })
+      );
+      const view = render(await page());
+      expect(screen.getByRole("button", RECORD_FORM)).toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
+  it("never shows the section or the form on a draft, submitted or approved alert, even with the permission, and never reads the log", async () => {
+    for (const state of ["DRAFT", "SUBMITTED", "APPROVED"] as const) {
+      api.getAlert.mockResolvedValue(
+        deskAlert({ id: ID, lifecycle_state: state })
+      );
+      const view = render(await page());
+      expect(screen.queryByRole("region", WHO)).toBeNull();
+      expect(screen.queryByRole("button", RECORD_FORM)).toBeNull();
+      view.unmount();
+    }
+    expect(api.getAlertDissemination).not.toHaveBeenCalled();
+  });
+
+  it("says nothing is recorded yet when the alert has no entries", async () => {
+    api.getAlert.mockResolvedValue(
+      deskAlert({ id: ID, lifecycle_state: "PUBLISHED" })
+    );
+    render(await page());
+    expect(screen.getByRole("region", WHO)).toHaveTextContent(
+      "Nothing is recorded yet."
+    );
+  });
+
+  it("says the log could not be loaded, never 'Nothing is recorded yet.', and keeps the headline, delivery and audit panels when the read fails", async () => {
+    api.getAlert.mockResolvedValue(
+      deskAlert({ id: ID, lifecycle_state: "PUBLISHED" })
+    );
+    const boom = new Error("dissemination down");
+    api.getAlertDissemination.mockRejectedValue(boom);
+    render(await page());
+    const section = screen.getByRole("region", WHO);
+    expect(section).toHaveTextContent(DISSEMINATION_UNAVAILABLE);
+    expect(section).not.toHaveTextContent("Nothing is recorded yet.");
+    expect(report.reportError).toHaveBeenCalledWith(
+      boom,
+      "cap-desk-dissemination"
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Heavy Rainfall Warning" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Delivery by channel" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Audit history for this alert" })
+    ).toBeInTheDocument();
   });
 });

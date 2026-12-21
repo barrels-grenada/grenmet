@@ -61,14 +61,16 @@ DIRECT_READS: dict[str, str] = {
 # Names that never belong on an arq worker, whatever else changes: each one only
 # checks an incoming HTTP request, which a worker never serves.
 WORKER_NEVER = re.compile(
-    r"(_SSO_CLIENT_SECRET$"
-    r"|^TRUSTED_WEB_SECRET$"
-    r"|^GOOGLE_CLIENT_SECRET$"  # sign-in code exchange (src/auth)
-    r"|TURNSTILE_SECRET_KEY$"  # bot check on public forms (src/turnstile.py)
-    r"|^MONITORING_PROBE_TOKEN$"  # probe auth (src/monitoring)
-    r"|^WXWATCH_INGEST_TOKEN$"  # ingest route auth (src/wxwatch/ingestion.py)
-    r"|^RESEND_WEBHOOK_SECRET$"  # inbound email webhook (src/webhooks)
-    r"|^BILLING_STRIPE_WEBHOOK_SECRET$)"  # billing webhook (construct_webhook_event)
+    r"(SSO_CLIENT_SECRET"  # SSO sign-in of each web app
+    r"|TRUSTED_WEB_SECRET"  # web-to-API visitor address header
+    r"|GOOGLE_CLIENT_SECRET"  # sign-in code exchange (src/auth)
+    r"|TURNSTILE_SECRET_KEY"  # bot check on public forms (src/turnstile.py)
+    r"|MONITORING_PROBE_TOKEN"  # probe auth (src/monitoring)
+    r"|WXWATCH_INGEST_TOKEN|WXWATCH_RECEIVER_TOKEN"  # src/wxwatch/ingestion.py
+    # Inbound webhook signatures: Resend, billing, payments and Stripe Connect.
+    # None of these is read by a worker job (outbound webhooks sign with per-org
+    # secrets kept in the database).
+    r"|_WEBHOOK_SECRET)"
 )
 
 

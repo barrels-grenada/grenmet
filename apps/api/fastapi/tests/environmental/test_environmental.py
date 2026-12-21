@@ -224,6 +224,7 @@ async def test_endpoints_unavailable_when_disabled(
         assert response.headers["cache-control"].startswith("public")
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_unknown_point_is_rejected(async_client: httpx.AsyncClient) -> None:
     response = await async_client.get("/api/v1/environment/marine?point=nowhere")
     assert response.status_code == 422

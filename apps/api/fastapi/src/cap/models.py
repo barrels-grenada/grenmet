@@ -7,13 +7,7 @@ import sqlalchemy as sa
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-# Moved to ``src.hazard_library`` (#3002). Re-exported under the old names as
-# the same objects, never copies: a second ``CapSeverity`` class would rename
-# the OpenAPI components.
-from src.hazard_library.cap_codes import CapCategory as CapCategory
-from src.hazard_library.cap_codes import CapSeverity as CapSeverity
-from src.hazard_library.models import CapHazardProfile as CapHazardProfile
-from src.hazard_library.models import CapProfileState as CapProfileState
+from src.hazard_library.cap_codes import CapCategory, CapSeverity
 from src.orm import Base
 from src.utils.datetime import utc_now
 

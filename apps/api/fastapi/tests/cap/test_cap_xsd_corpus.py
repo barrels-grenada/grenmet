@@ -19,16 +19,13 @@ from lxml import etree
 
 from src.cap import levels, sign
 from src.cap.config import cap_config
-from src.cap.levels import GmsColour, GmsProduct
 from src.cap.models import (
     CapAreaKind,
-    CapCategory,
     CapCertainty,
     CapLifecycleState,
     CapMessageType,
     CapResponseType,
     CapScope,
-    CapSeverity,
     CapStatus,
     CapUrgency,
 )
@@ -41,6 +38,9 @@ from src.cap.schemas import (
     CapResourcePublic,
 )
 from src.cap.xml import alert_to_cap_xml, xml_to_alert_data
+from src.hazard_library import levels as library_levels
+from src.hazard_library.cap_codes import CapCategory, CapSeverity
+from src.hazard_library.levels import GmsColour, GmsProduct
 
 from .test_feeds import _ENTRY_XML
 from .test_import import _XML as IMPORT_XML
@@ -116,7 +116,7 @@ def info(
         if product is GmsProduct.OUTLOOK
         else (CapUrgency.IMMEDIATE, CapCertainty.LIKELY)
     )
-    severity = levels.severity_for(colour) if colour else CapSeverity.UNKNOWN
+    severity = library_levels.severity_for(colour) if colour else CapSeverity.UNKNOWN
     values: dict[str, object] = {
         "id": uuid.uuid4(),
         "sequence": sequence,

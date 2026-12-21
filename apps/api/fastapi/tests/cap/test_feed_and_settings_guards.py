@@ -22,14 +22,12 @@ from src.cap import service as cap_service
 from src.cap.exceptions import CapFeedUrlError
 from src.cap.models import (
     CapAuditEvent,
-    CapCategory,
     CapCertainty,
     CapFeedImport,
     CapIntegrationStatus,
     CapLifecycleState,
     CapMessageType,
     CapScope,
-    CapSeverity,
     CapStatus,
     CapUrgency,
 )
@@ -41,6 +39,7 @@ from src.cap.schemas import (
     CapSettingsUpdate,
 )
 from src.cap.xml import alert_to_cap_xml
+from src.hazard_library.cap_codes import CapCategory, CapSeverity
 from tests.factories import make_user
 
 GOOD_FEED = "https://feeds.test/cap.rss"

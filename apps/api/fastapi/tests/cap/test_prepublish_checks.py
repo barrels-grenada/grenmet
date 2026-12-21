@@ -19,17 +19,16 @@ from src.baseline.models import ApprovalPolicy
 from src.cap.models import (
     CapAlert,
     CapAreaKind,
-    CapCategory,
     CapCertainty,
     CapLifecycleState,
     CapMessageType,
     CapScope,
-    CapSeverity,
     CapStatus,
     CapUrgency,
 )
 from src.cap.schemas import CapAlertPublic, CapAreaPublic, CapInfoPublic
 from src.cap.validation import validate_cap_alert
+from src.hazard_library.cap_codes import CapCategory, CapSeverity
 from src.utils.datetime import utc_now
 
 _GRENADA = [[-61.8, 12.0], [-61.7, 12.2], [-61.6, 12.1], [-61.8, 12.0]]

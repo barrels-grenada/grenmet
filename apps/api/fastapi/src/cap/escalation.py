@@ -28,16 +28,9 @@ from src.auth.models import User
 from src.auth.policy import require_permission
 from src.baseline import product_access
 from src.cap import service
-from src.cap.levels import (
-    OVERRIDE_REASON,
-    GmsColour,
-    GmsProduct,
-    level_parameters,
-    severity_for,
-)
+from src.cap.levels import OVERRIDE_REASON, level_parameters
 from src.cap.models import (
     CapAlert,
-    CapCategory,
     CapCertainty,
     CapInfo,
     CapLifecycleState,
@@ -55,6 +48,8 @@ from src.cap.schemas import (
 from src.cap.transitions import OPEN_STATES
 from src.exceptions import AppValidationError, AuthorizationError
 from src.hazard_library import matrix as library_matrix
+from src.hazard_library.cap_codes import CapCategory
+from src.hazard_library.levels import GmsColour, GmsProduct, severity_for
 from src.utils import risk_matrix as ibf
 from src.utils.timezones import GRENADA
 

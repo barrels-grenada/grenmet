@@ -190,6 +190,8 @@ function projects(): NonNullable<
 const REQUIRE_FLAGS = {
   requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
   requireAdminAccount: process.env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1",
+  // The GitHub job summary; the skip report writes there (#3535).
+  summaryFile: process.env.GITHUB_STEP_SUMMARY,
 };
 
 export default defineConfig<StagingOptions>({

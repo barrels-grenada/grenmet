@@ -213,6 +213,8 @@ jobs:
           STAGING_E2E_EMAIL: ${{ secrets.STAGING_E2E_EMAIL }}
           STAGING_E2E_PASSWORD: ${{ secrets.STAGING_E2E_PASSWORD }}
           STAGING_E2E_TOTP_SECRET: ${{ secrets.STAGING_E2E_TOTP_SECRET }}
+          STAGING_ADMIN_EMAIL: ${{ secrets.STAGING_ADMIN_EMAIL }}
+          STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
         run: |
           for name in CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET STAGING_E2E_EMAIL STAGING_E2E_PASSWORD STAGING_E2E_TOTP_SECRET; do
             if [ -z "${!name}" ]; then
@@ -220,6 +222,17 @@ jobs:
               exit 1
             fi
           done
+          # The admin account is optional until the owner adds it (#3535): both
+          # unset skips the admin journeys with a reason; both set requires them
+          # (STAGING_REQUIRE_ADMIN_ACCOUNT below); one of the two is a setup error.
+          if [ -n "$STAGING_ADMIN_EMAIL" ] && [ -z "$STAGING_ADMIN_PASSWORD" ]; then
+            echo "::error::STAGING_ADMIN_PASSWORD is empty while STAGING_ADMIN_EMAIL is set."
+            exit 1
+          fi
+          if [ -z "$STAGING_ADMIN_EMAIL" ] && [ -n "$STAGING_ADMIN_PASSWORD" ]; then
+            echo "::error::STAGING_ADMIN_EMAIL is empty while STAGING_ADMIN_PASSWORD is set."
+            exit 1
+          fi
       - name: Run the journeys
         env:
           # The signed-in journey throws instead of skipping without the account.
@@ -229,6 +242,12 @@ jobs:
           # Base32 authenticator secret of the test account, which keeps two-step
           # verification on so the code step is tested too (#2899).
           STAGING_E2E_TOTP_SECRET: ${{ secrets.STAGING_E2E_TOTP_SECRET }}
+          # The admin console journeys (#3535): they skip, with a reason shown in the
+          # job summary, while the secrets are unset, and throw once the email is set.
+          STAGING_REQUIRE_ADMIN_ACCOUNT: ${{ secrets.STAGING_ADMIN_EMAIL != '' && '1' || '' }}
+          STAGING_ADMIN_EMAIL: ${{ secrets.STAGING_ADMIN_EMAIL }}
+          STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
+          STAGING_ADMIN_TOTP_SECRET: ${{ secrets.STAGING_ADMIN_TOTP_SECRET }}
           # Every staging web host sits behind one Cloudflare Access gate, the
           # only staging credential. The journeys send this service token to https hosts under staging.barrels.gd only (tests/staging/staging.ts).
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}

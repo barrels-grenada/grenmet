@@ -13,6 +13,7 @@ const GRENADA_OFFSET_HOURS = 4;
 const MIN_WORK_SPAN_HOURS = 0.25;
 const DEFAULT_DAYS = 7;
 const PAGE_LIMIT = 40;
+const MAX_WINDOW_DAYS = 31;
 
 const SKIPPED_BRANCH =
   /^(?:dev|staging|main)$|^(?:release|promote)(?:[-_/].*)?$/u;
@@ -133,8 +134,11 @@ const grenadaDay = (iso) =>
     .toISOString()
     .slice(0, 10);
 
-/** Weekdays (Grenada) from since to until, inclusive, with no release published. */
-export function skippedReleaseDays(since, until, publishedDates) {
+/**
+ * Completed weekdays (Grenada) from since to until, inclusive, with no release
+ * published. The current day (`today`) is not complete, so it is never counted.
+ */
+export function skippedReleaseDays(since, until, publishedDates, today) {
   const released = new Set(publishedDates.map(grenadaDay));
   const skipped = [];
   for (
@@ -145,30 +149,52 @@ export function skippedReleaseDays(since, until, publishedDates) {
     const day = new Date(t);
     const weekday = day.getUTCDay();
     const iso = day.toISOString().slice(0, 10);
-    if (weekday !== 0 && weekday !== 6 && !released.has(iso)) skipped.push(iso);
+    const complete = today === undefined || iso < today;
+    if (complete && weekday !== 0 && weekday !== 6 && !released.has(iso))
+      skipped.push(iso);
   }
   return skipped;
 }
 
-/** Percentage, or null when a part is missing. Inputs: hours, hours, days, hours. */
+/** Percentage, or null when a part is missing (including no release, so no
+ * release wait). Inputs, in order: median work span in hours, median issue age
+ * in days, median merge-to-release wait in hours. */
 export function flowEfficiency(
   medianWorkSpanHours,
   medianIssueDays,
   medianWaitHours
 ) {
-  if (medianWorkSpanHours === null || medianIssueDays === null) return null;
-  const elapsed = medianIssueDays * 24 + (medianWaitHours ?? 0);
+  if (
+    medianWorkSpanHours === null ||
+    medianIssueDays === null ||
+    medianWaitHours === null
+  )
+    return null;
+  const elapsed = medianIssueDays * 24 + medianWaitHours;
   if (elapsed <= 0) return null;
   return (Math.max(medianWorkSpanHours, MIN_WORK_SPAN_HOURS) / elapsed) * 100;
+}
+
+/** True for YYYY-MM-DD that is a real calendar day (2026-02-31 is not). */
+export function isRealDay(text) {
+  if (typeof text !== "string" || !ISO_DAY.test(text)) return false;
+  const parsed = new Date(`${text}T00:00:00Z`);
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === text
+  );
 }
 
 export function parseArgs(argv, now = new Date()) {
   const args = { json: false, since: undefined, until: undefined };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--json") args.json = true;
-    else if (argv[i] === "--since") args.since = argv[++i];
-    else if (argv[i] === "--until") args.until = argv[++i];
-    else throw new Error(`Unknown argument: ${argv[i]}`);
+    else if (argv[i] === "--since" || argv[i] === "--until") {
+      const value = argv[++i];
+      if (value === undefined || value.startsWith("--"))
+        throw new Error(`${argv[i - 1]} needs a date like YYYY-MM-DD`);
+      args[argv[i - 1].slice(2)] = value;
+    } else throw new Error(`Unknown argument: ${argv[i]}`);
   }
   const today = grenadaDay(now.toISOString());
   args.until ??= today;
@@ -178,9 +204,14 @@ export function parseArgs(argv, now = new Date()) {
     .toISOString()
     .slice(0, 10);
   for (const d of [args.since, args.until])
-    if (!ISO_DAY.test(d ?? "") || Number.isNaN(Date.parse(d)))
-      throw new Error("Dates must look like YYYY-MM-DD");
+    if (!isRealDay(d))
+      throw new Error(`Not a real date (use YYYY-MM-DD): ${d}`);
   if (args.since > args.until) throw new Error("--since is after --until");
+  const days = (Date.parse(args.until) - Date.parse(args.since)) / DAY + 1;
+  if (days > MAX_WINDOW_DAYS)
+    throw new Error(
+      `The window is ${days} days; the most allowed is ${MAX_WINDOW_DAYS}, to protect the shared GitHub quota.`
+    );
   return args;
 }
 
@@ -275,6 +306,16 @@ function fetchReleases() {
     .sort((a, b) => Date.parse(a.publishedAt) - Date.parse(b.publishedAt));
 }
 
+function fetchTags() {
+  try {
+    run("git", ["fetch", "--tags", "--quiet", "origin"]);
+  } catch (error) {
+    throw new Error(
+      `Could not fetch release tags from origin (${error.message.split("\n")[0]}). Fetch them and try again.`
+    );
+  }
+}
+
 function shippedIn(previousTag, tag) {
   const range = previousTag ? `${previousTag}..${tag}` : tag;
   return parseMergeLines(
@@ -306,6 +347,7 @@ export function buildReport({
   releases,
   shippedByTag,
   issues,
+  today,
 }) {
   const bounds = windowBounds(since, until);
   const inRange = releases.filter((r) => inWindow(r.publishedAt, bounds));
@@ -333,9 +375,18 @@ export function buildReport({
     skippedReleaseDays: skippedReleaseDays(
       since,
       until,
-      inRange.map((r) => r.publishedAt)
+      inRange.map((r) => r.publishedAt),
+      today
     ),
   };
+}
+
+export function efficiencyText(r) {
+  if (r.flowEfficiencyPercent !== null)
+    return `${r.flowEfficiencyPercent.toFixed(1)} percent`;
+  if (r.releaseWait.releases.length === 0)
+    return "not available (no release in window)";
+  return "not available";
 }
 
 const num = (v, digits = 1) => (v === null ? "none" : v.toFixed(digits));
@@ -386,8 +437,9 @@ export function formatReport(r) {
     "",
     `Production releases in the window: ${r.releaseWait.releases.join(", ") || "none"}`,
     `Weekdays with no production release: ${r.skippedReleaseDays.length} (${r.skippedReleaseDays.join(", ") || "none"})`,
-    `Estimated flow efficiency: ${r.flowEfficiencyPercent === null ? "not available" : `${r.flowEfficiencyPercent.toFixed(1)} percent`}`,
+    `Estimated flow efficiency: ${efficiencyText(r)}`,
     "Note: this is a proxy, because builder time before the first commit is not visible.",
+    "How to read this: issue age includes time waiting in the backlog. The figure divides medians taken from different groups of work, so treat it as a trend indicator, not an exact measure.",
   ].join("\n");
 }
 
@@ -396,6 +448,7 @@ function main() {
   const releases = fetchReleases();
   const bounds = windowBounds(args.since, args.until);
   const shippedByTag = {};
+  if (releases.some((r) => inWindow(r.publishedAt, bounds))) fetchTags();
   releases.forEach((release, index) => {
     if (inWindow(release.publishedAt, bounds))
       shippedByTag[release.tagName] = shippedIn(
@@ -410,6 +463,7 @@ function main() {
     releases,
     shippedByTag,
     issues: fetchIssues(args.since, args.until),
+    today: grenadaDay(new Date().toISOString()),
   });
   console.log(
     args.json ? JSON.stringify(report, null, 2) : formatReport(report)

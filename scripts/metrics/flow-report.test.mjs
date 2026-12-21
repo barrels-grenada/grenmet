@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildReport,
+  efficiencyText,
   flowEfficiency,
   formatReport,
   inWindow,
+  isRealDay,
   issueDays,
   median,
   parseArgs,
@@ -204,4 +206,51 @@ test("report builds and formats from fixtures", () => {
   const text = formatReport(report);
   assert.ok(text.includes("proxy"));
   assert.ok(text.includes("v1"));
+});
+
+test("impossible dates, missing values and long windows are rejected", () => {
+  assert.equal(isRealDay("2026-12-21"), true);
+  assert.equal(isRealDay("2026-02-31"), false);
+  assert.equal(isRealDay("2026-13-01"), false);
+  assert.throws(() => parseArgs(["--since", "2026-02-31"]), {
+    message: "Not a real date (use YYYY-MM-DD): 2026-02-31",
+  });
+  assert.throws(() => parseArgs(["--since"]), {
+    message: "--since needs a date like YYYY-MM-DD",
+  });
+  assert.throws(() => parseArgs(["--since", "--json"]), {
+    message: "--since needs a date like YYYY-MM-DD",
+  });
+  assert.throws(
+    () => parseArgs(["--since", "2026-11-01", "--until", "2026-12-21"]),
+    {
+      message:
+        "The window is 51 days; the most allowed is 31, to protect the shared GitHub quota.",
+    }
+  );
+  assert.doesNotThrow(() =>
+    parseArgs(["--since", "2026-11-21", "--until", "2026-12-21"])
+  );
+});
+
+test("the current day is not a skipped release day", () => {
+  assert.deepEqual(
+    skippedReleaseDays("2026-12-21", "2026-12-22", [], "2026-12-22"),
+    ["2026-12-21"]
+  );
+});
+
+test("no release in the window gives no flow efficiency", () => {
+  assert.equal(flowEfficiency(2, 1, null), null);
+  const report = buildReport({
+    since: "2026-12-14",
+    until: "2026-12-15",
+    pulls: [],
+    releases: [],
+    shippedByTag: {},
+    issues: [],
+    today: "2026-12-21",
+  });
+  assert.equal(efficiencyText(report), "not available (no release in window)");
+  assert.ok(formatReport(report).includes("How to read this"));
 });

@@ -1,24 +1,21 @@
-import { Ticket } from "lucide-react";
+import { AdminShell } from "@barrelsgd/admin-kit/components/admin-shell";
+import { Compass, LifeBuoy, Ticket } from "lucide-react";
 import type { OrganiserOption } from "@/domain/types";
-import type { DashSection, ShellEvent } from "@/lib/dash-navigation";
+import type { ShellEvent } from "@/lib/dash-navigation";
 import { dashNavigation } from "@/lib/dash-navigation";
-import { DashMobileMenu } from "./dash-mobile-menu";
-import {
-  DashAccountLinks,
-  DashNavLinks,
-  EventSelector,
-} from "./dash-navigation";
 import { OrganiserSwitcher } from "./organiser-switcher";
 import { RememberEvent } from "./remember-event";
 
+export const SUPPORT_HREF = "mailto:support@barrels.gd";
+
 /**
- * Organiser console frame: a desktop sidebar, and on phones a header with a
- * menu button that opens the same navigation in a sheet. Desktop-first per
- * apps/web/events/AGENTS.md. `event` is the event in the URL, or the one the
+ * Organiser console frame: the shared admin shell from `@barrelsgd/admin-kit`
+ * (ADR-0068; sidebar, search, phone tab bar, account menu), with the Events
+ * navigation. The page supplies its own content, so it draws no `<main>`: the
+ * shell owns that landmark. `event` is the event in the URL, or the one the
  * member last opened on the overview, events and team screens.
  */
 export function DashShell({
-  active,
   children,
   currentOrganiser,
   event = null,
@@ -26,86 +23,63 @@ export function DashShell({
   organisers = [],
   viewerName,
 }: {
-  active: DashSection;
   children: React.ReactNode;
-  /** Slug of the organiser the console is acting for. */
+  /** Slug of the organiser the console is acting for; none means no workspace yet. */
   currentOrganiser?: string;
   /** The selected event, or null when none is selected. */
   event?: ShellEvent | null;
-  /** Shown when no event is selected (the organiser's name). */
+  /** The organiser's name (or a plain title while there is no workspace). */
   eventName: string;
   /** Everything the member manages; a switcher shows when there are several. */
   organisers?: readonly OrganiserOption[];
   /** The signed-in viewer's display name, from the server. */
   viewerName: string;
 }) {
-  const items = dashNavigation(event);
+  const name = viewerName.trim() || "Signed-in member";
   const switcher =
     currentOrganiser && organisers.length > 1 ? (
       <OrganiserSwitcher current={currentOrganiser} organisers={organisers} />
     ) : null;
-  const title = event?.title ?? eventName;
 
   return (
-    <div className="bg-muted/40 min-h-screen">
+    <>
       {event ? <RememberEvent listingId={event.id} /> : null}
-
-      <aside className="bg-sidebar text-sidebar-foreground fixed inset-y-0 left-0 hidden w-64 flex-col lg:flex">
-        <div className="flex h-20 items-center gap-3 px-5">
-          <div className="bg-sidebar-primary text-sidebar-primary-foreground flex size-10 items-center justify-center rounded-xl">
-            <Ticket aria-hidden="true" className="size-5" />
-          </div>
-          <div>
-            <p className="font-display text-body-base font-semibold">
-              Barrels Events
-            </p>
-            <p className="text-caption text-sidebar-foreground/70">Organiser</p>
-          </div>
+      <AdminShell
+        brand={{
+          href: "/dash",
+          logo: (
+            <span
+              aria-hidden="true"
+              className="bg-sidebar-primary text-sidebar-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg"
+            >
+              <Ticket className="size-4" />
+            </span>
+          ),
+          name: "Barrels Events",
+        }}
+        breadcrumb={
+          <span className="text-muted-foreground block truncate text-sm">
+            {event?.title ?? eventName}
+          </span>
+        }
+        layoutControls={false}
+        navigation={dashNavigation(event, currentOrganiser !== undefined)}
+        themeSwitcher={false}
+        user={{
+          // The line under the name is the organiser the console acts for.
+          user: { email: eventName, name },
+          links: [
+            { href: "/", label: "View public site", icon: <Compass /> },
+            { href: SUPPORT_HREF, label: "Support", icon: <LifeBuoy /> },
+          ],
+          signOut: { action: "/auth/logout" },
+        }}
+      >
+        <div className="space-y-6">
+          {switcher}
+          {children}
         </div>
-
-        {switcher ? (
-          <div className="text-sidebar-foreground px-3 pb-3">{switcher}</div>
-        ) : null}
-
-        <div className="px-3">
-          <EventSelector event={event} eventName={eventName} />
-        </div>
-
-        <div className="mt-5 flex-1">
-          <DashNavLinks active={active} items={items} label="Event workspace" />
-        </div>
-
-        <DashAccountLinks viewerName={viewerName} />
-      </aside>
-
-      <div className="lg:pl-64">
-        <header className="border-border bg-card sticky top-0 z-30 border-b px-4 py-2 lg:hidden">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="bg-events-ink text-events-lime flex size-9 shrink-0 items-center justify-center rounded-lg">
-                <Ticket aria-hidden="true" className="size-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-display text-body-base font-semibold">
-                  Barrels Events
-                </p>
-                <p className="text-caption text-muted-foreground truncate">
-                  {title}
-                </p>
-              </div>
-            </div>
-            <DashMobileMenu
-              active={active}
-              event={event}
-              eventName={eventName}
-              items={items}
-              switcher={switcher}
-              viewerName={viewerName}
-            />
-          </div>
-        </header>
-        {children}
-      </div>
-    </div>
+      </AdminShell>
+    </>
   );
 }

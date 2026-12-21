@@ -1,7 +1,10 @@
 import { Logo } from "@barrelsgd/gms/components/logo";
-import { MAIN_CONTENT_ID } from "@barrelsgd/ui/components/ui/skip-link";
+import {
+  MAIN_CONTENT_ID,
+  SkipLink,
+} from "@barrelsgd/ui/components/ui/skip-link";
 import Link from "next/link";
-import { AppShell } from "@/components/shell/app-shell";
+import { AppShell, DISCLAIMER } from "@/components/shell/app-shell";
 import { getSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -14,11 +17,16 @@ export default async function SiteLayout({
   // Signed in: the shared dashboard shell. Signed out: only the public
   // explainer at "/" reaches here (src/proxy.ts), so the plain header stays.
   if (session) {
-    return <AppShell email={session.email}>{children}</AppShell>;
+    return (
+      <AppShell email={session.email} name={session.name}>
+        {children}
+      </AppShell>
+    );
   }
 
   return (
     <div className="flex min-h-screen flex-col">
+      <SkipLink />
       <header className="bg-card border-b">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <Link className="flex items-center gap-3 leading-tight" href="/">
@@ -52,8 +60,7 @@ export default async function SiteLayout({
         {children}
       </main>
       <footer className="text-muted-foreground border-t px-4 py-4 text-center text-xs">
-        A Grenada Meteorological Service client service, built by Barrels
-        Grenada. Model guidance is not an official forecast.
+        {DISCLAIMER}
       </footer>
     </div>
   );

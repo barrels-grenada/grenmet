@@ -11,14 +11,7 @@ from src.cap.exceptions import (
     CapAlertNotFoundError,
 )
 from src.cap.levels import INTERNAL_PARAMETERS
-from src.cap.models import (
-    CapAlert,
-    CapArea,
-    CapCategory,
-    CapFeedImport,
-    CapInfo,
-    CapPredefinedArea,
-)
+from src.cap.models import CapAlert, CapArea, CapFeedImport, CapInfo, CapPredefinedArea
 from src.cap.schemas import (
     CapAlertPublic,
     CapAreaPublic,
@@ -30,6 +23,7 @@ from src.cap.schemas import (
     CapResourcePublic,
 )
 from src.cap.transitions import allowed_actions
+from src.hazard_library.cap_codes import CapCategory
 from src.utils.datetime import utc_now
 
 
@@ -117,6 +111,10 @@ def _to_public_from_loaded(
         approved_at=alert.approved_at,
         published_at=alert.published_at,
         expired_at=alert.expired_at,
+        self_approved=alert.self_approved,
+        review_pending=alert.self_approved and alert.reviewed_at is None,
+        reviewed_by_user_id=alert.reviewed_by_user_id,
+        reviewed_at=alert.reviewed_at,
         created_at=alert.created_at,
         updated_at=alert.updated_at,
         references=[

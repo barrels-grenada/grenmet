@@ -16,17 +16,16 @@ from pydantic import (
 
 from src.cap.models import (
     CapAreaKind,
-    CapCategory,
     CapCertainty,
     CapIntegrationStatus,
     CapLifecycleState,
     CapMessageType,
     CapResponseType,
     CapScope,
-    CapSeverity,
     CapStatus,
     CapUrgency,
 )
+from src.hazard_library.cap_codes import CapCategory, CapSeverity
 from src.models import BaseModel, UtcDateTime
 
 # Largest import (and feed entry) we read, in bytes; the import request caps its text to match.
@@ -363,6 +362,15 @@ class CapAlertPublic(BaseModel):
     approved_at: UtcDateTime | None = None
     published_at: UtcDateTime | None = None
     expired_at: UtcDateTime | None = None
+    # Desk detail read only (``GET /cap/alerts/{id}``): the creator and everyone who
+    # saved an edit. Each counts as an author for self-approval and for review.
+    author_user_ids: list[uuid.UUID] = Field(default_factory=list)
+    # The author approved their own warning (ADR-0023 amendment 2026-12-20).
+    self_approved: bool = False
+    # Self-approved and no colleague has marked it reviewed yet.
+    review_pending: bool = False
+    reviewed_by_user_id: uuid.UUID | None = None
+    reviewed_at: UtcDateTime | None = None
     created_at: UtcDateTime
     updated_at: UtcDateTime
     references: list[CapReferencePublic] = Field(default_factory=list)
@@ -370,6 +378,9 @@ class CapAlertPublic(BaseModel):
     info: list[CapInfoPublic] = Field(default_factory=list)
     xml_url: str | None = None
     replaced_by_identifier: str | None = None
+    # Desk reads only (``GET /cap/alerts/{id}``): the Cancel message that
+    # withdrew this alert, whatever its status and scope.
+    cancelled_by_identifier: str | None = None
     cancellation_reason: str | None = None
     # ADR-0089: true when the published XML carries a verified XMLDSig signature.
     signed: bool = False

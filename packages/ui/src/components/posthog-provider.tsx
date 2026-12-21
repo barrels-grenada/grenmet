@@ -79,7 +79,8 @@ function PublicAnalytics({
     let active = true;
     const config = configForBrowser(app);
     if (preference && config)
-      startAnalytics(config).then(() => {
+      // startAnalytics() swallows provider failures, so it never rejects.
+      void startAnalytics(config).then(() => {
         if (!active) return;
         // Signed in: link to the Barrels user ID. Signed out: forget it.
         if (userId) identifyUser(userId);

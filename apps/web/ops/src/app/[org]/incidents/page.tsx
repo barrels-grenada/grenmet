@@ -83,6 +83,8 @@ export default async function IncidentsPage({
   return (
     <Shell
       email={session.email}
+      name={session.name}
+      org={org}
       title={
         result.kind === "ok"
           ? `${result.organisationName}, incidents`

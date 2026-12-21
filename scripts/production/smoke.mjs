@@ -161,36 +161,69 @@ export async function checkDeployment(domain, fetcher = fetch) {
   await once(() => checkCmsSignIn(domain, fetcher));
 }
 
-// Staging web hosts sit behind Traefik basic auth. With `user:password` set, it is
-// sent to web hosts of this domain only: never to the API (which has no gate) or
-// any other origin.
-export function withEdgeCredentials(fetcher, domain, credentials) {
-  if (!credentials) return fetcher;
-  const authorization = `Basic ${Buffer.from(credentials).toString("base64")}`;
-  return (url, init = {}) => {
-    const { hostname } = new URL(url);
-    if (!hostname.endsWith(`.${domain}`) || hostname === `api.${domain}`)
-      return fetcher(url, init);
-    const headers = new Headers(init.headers);
-    headers.set("authorization", authorization);
-    return fetcher(url, { ...init, headers });
-  };
+// Every staging host sits behind one Cloudflare Access gate. With a service token
+// set, its two headers go on requests to https hosts that are exactly <domain> or
+// end in .<domain> (no port; never production, a look-alike host or any other
+// origin). Redirects are followed by hand: Node would resend custom headers to
+// any redirect target, so a hop inside the domain carries the token again and
+// a hop anywhere else is returned to the caller as the 3xx it is.
+const MAX_ACCESS_REDIRECTS = 5;
+const REDIRECT_CODES = new Set([301, 302, 303, 307, 308]);
+
+export function onStagingHost(url, domain) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  const bare = domain.toLowerCase();
+  return (
+    parsed.protocol === "https:" &&
+    parsed.port === "" &&
+    parsed.username === "" &&
+    parsed.password === "" &&
+    (parsed.hostname === bare || parsed.hostname.endsWith(`.${bare}`))
+  );
 }
 
-// Events sits behind Cloudflare Access on staging. With a service token set, its
-// two headers go only on requests whose origin is exactly https://events.<domain>
-// (never the API or another host), and those requests never follow redirects:
-// Node would resend custom headers to the redirect target, so a 3xx fails the check.
+const STAGING_ACCESS_DOMAIN = "staging.barrels.gd";
+
 export function withAccessToken(fetcher, domain, clientId, clientSecret) {
   if (!(clientId && clientSecret)) return fetcher;
-  return (url, init = {}) => {
-    if (new URL(url).origin !== `https://events.${domain}`)
-      return fetcher(url, init);
+  // Production safety does not rest on the workflow guard alone: a domain that
+  // is not the staging domain or a subdomain of it gets no token at all.
+  if (!onStagingHost(`https://${domain}/`, STAGING_ACCESS_DOMAIN))
+    return fetcher;
+  const send = async (url, init, hops) => {
+    if (!onStagingHost(url, domain)) return fetcher(url, init);
     const headers = new Headers(init.headers);
     headers.set("CF-Access-Client-Id", clientId);
     headers.set("CF-Access-Client-Secret", clientSecret);
-    return fetcher(url, { ...init, headers, redirect: "manual" });
+    const response = await fetcher(url, {
+      ...init,
+      headers,
+      redirect: "manual",
+    });
+    const location = response.headers.get("location");
+    if (
+      init.redirect === "manual" ||
+      !location ||
+      !REDIRECT_CODES.has(response.status) ||
+      hops >= MAX_ACCESS_REDIRECTS
+    )
+      return response;
+    const next = new URL(location, url).href;
+    if (!onStagingHost(next, domain)) return response;
+    const method =
+      response.status === 307 || response.status === 308 ? init.method : "GET";
+    return send(
+      next,
+      { ...init, method, body: method === "GET" ? undefined : init.body },
+      hops + 1
+    );
   };
+  return (url, init = {}) => send(url, init, 0);
 }
 
 if (import.meta.main) {
@@ -198,7 +231,7 @@ if (import.meta.main) {
   await checkDeployment(
     domain,
     withAccessToken(
-      withEdgeCredentials(fetch, domain, process.env.STAGING_PROBE_CREDENTIALS),
+      fetch,
       domain,
       process.env.CF_ACCESS_CLIENT_ID,
       process.env.CF_ACCESS_CLIENT_SECRET

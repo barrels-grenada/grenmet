@@ -114,12 +114,9 @@ jobs:
           TRANSPORT_DB_PASSWORD: ${{ secrets.TRANSPORT_DB_PASSWORD }}
           JANITORIAL_DB_PASSWORD: ${{ secrets.JANITORIAL_DB_PASSWORD }}
           CMS_DB_PASSWORD: ${{ secrets.CMS_DB_PASSWORD }}
-          STAGING_BASIC_AUTH_USERS: ${{ inputs.environment == 'staging' && secrets.STAGING_BASIC_AUTH_USERS || '' }}
           ADMINER_BASIC_AUTH_USERS: ${{ inputs.environment == 'staging' && secrets.ADMINER_BASIC_AUTH_USERS || '' }}
-          # The smoke checks after the services reopen pass the staging gate with it.
-          STAGING_PROBE_CREDENTIALS: ${{ inputs.environment == 'staging' && secrets.STAGING_PROBE_CREDENTIALS || '' }}
-          # Cloudflare Access service token for events.<domain> on staging (#3429);
-          # smoke.mjs sends it only to https://events.<domain>, without following redirects. Unset on production.
+          # Cloudflare Access service token for staging (#3429);
+          # smoke.mjs sends it only to https hosts under staging.barrels.gd, never following a redirect out of it. Unset on production.
           CF_ACCESS_CLIENT_ID: ${{ inputs.environment == 'staging' && secrets.CF_ACCESS_CLIENT_ID || '' }}
           CF_ACCESS_CLIENT_SECRET: ${{ inputs.environment == 'staging' && secrets.CF_ACCESS_CLIENT_SECRET || '' }}
           # Production backup recency, list-only (the read key, never the write key).

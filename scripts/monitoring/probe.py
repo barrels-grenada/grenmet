@@ -1,22 +1,19 @@
 #!/usr/bin/env python3
 """Bounded availability checks. No response bodies enter reports.
 
-Checks are unauthenticated, except that staging web hosts sit behind Traefik
-basic auth: there the edge credential (STAGING_PROBE_CREDENTIALS, user:password)
-is sent. The staging API, every production host and every host that the
-staging Traefik does not serve (a Cloudflare Pages app, for example) never
-receive it. The one signed-in check is the live API contract subset
+Checks are unauthenticated, and staging has no password gate: access is the
+Cloudflare Access service token below. The one signed-in check is the live API contract subset
 (contract.py, #2927): it runs only when CONTRACT_MEMBER_EMAIL and
 CONTRACT_MEMBER_PASSWORD are configured, and sends them only to the API origin.
 
-Hosts behind Cloudflare Access (ACCESS_PROTECTED, #2162) get the Access service
-token (PROBE_ACCESS_CLIENT_ID and PROBE_ACCESS_CLIENT_SECRET) and no other host
-does. Without a token, a redirect to our Access team's login is recorded as
+Hosts behind Cloudflare Access (ACCESS_PROTECTED, #2162) and every https host
+under the staging domain (STAGING_DOMAIN) get the Access service token
+(PROBE_ACCESS_CLIENT_ID and PROBE_ACCESS_CLIENT_SECRET) and no other host does:
+never a production host. Without a token, a redirect to our Access team's login is recorded as
 "access-gated": the app was not checked, and it is not counted as down.
 """
 
 import argparse
-import base64
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
@@ -51,6 +48,24 @@ def access_token():
     return (client_id, secret) if client_id and secret else None
 
 
+STAGING_DOMAIN = "staging.barrels.gd"
+
+
+def on_staging_domain(origin):
+    """True for an https origin that is the staging domain or a subdomain of it."""
+    try:
+        parsed = urllib.parse.urlsplit(origin or "")
+        host, port = parsed.hostname or "", parsed.port
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == "https"
+        and port is None
+        and parsed.username is None
+        and (host == STAGING_DOMAIN or host.endswith("." + STAGING_DOMAIN))
+    )
+
+
 def is_access_login(location):
     host = urllib.parse.urlsplit(location or "").hostname or ""
     return host == ACCESS_LOGIN_HOST
@@ -59,20 +74,12 @@ def is_access_login(location):
 def request_headers(service, environment):
     headers = {"User-Agent": "Barrels-Availability/1"}
     token = access_token()
-    if (service["id"], environment) in ACCESS_PROTECTED and token:
+    origin = service["environments"][environment]["origin"]
+    behind_access = (service["id"], environment) in ACCESS_PROTECTED or (
+        environment == "staging" and on_staging_domain(origin)
+    )
+    if behind_access and token:
         headers["CF-Access-Client-Id"], headers["CF-Access-Client-Secret"] = token
-    credentials = os.environ.get("STAGING_PROBE_CREDENTIALS", "")
-    # Only the staging Traefik asks for the edge credential. A staging host on
-    # another platform (a Cloudflare Pages app) is public and is never sent it.
-    behind_traefik = service.get("platform") == "digitalocean"
-    if (
-        environment == "staging"
-        and service["id"] != "api"
-        and behind_traefik
-        and credentials
-    ):
-        token = base64.b64encode(credentials.encode()).decode("ascii")
-        headers["Authorization"] = f"Basic {token}"
     return headers
 
 

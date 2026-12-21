@@ -8,6 +8,7 @@ import { GmsCatalogueProvider } from "@/components/desk/gms-catalogue";
 import { isEditable } from "@/lib/desk/allowed-actions";
 import { getAlert, getCatalogs, getGmsCatalogue } from "@/lib/desk/api";
 import { requireDeskGate } from "@/lib/desk/gate";
+import { fetchEventIcons } from "@/lib/event-icons";
 import { reportError } from "@/lib/report-error";
 
 export const metadata: Metadata = { title: "Edit draft" };
@@ -42,6 +43,7 @@ export default async function EditDraftPage({
     reportError(error, "cap-desk-edit");
     return <DeskUnavailable what="This draft" />;
   }
+  const eventTerms = await fetchEventIcons();
   const [alert, catalogs, catalogue] = loaded;
   if (!isEditable(alert)) {
     return (
@@ -62,7 +64,12 @@ export default async function EditDraftPage({
   }
   return (
     <GmsCatalogueProvider catalogue={catalogue}>
-      <AlertEditor alert={alert} catalogs={catalogs} mode="edit" />
+      <AlertEditor
+        alert={alert}
+        catalogs={catalogs}
+        eventTerms={eventTerms}
+        mode="edit"
+      />
     </GmsCatalogueProvider>
   );
 }

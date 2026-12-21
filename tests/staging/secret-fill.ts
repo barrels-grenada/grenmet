@@ -24,6 +24,28 @@ function setFieldValue(element: HTMLInputElement, value: string): void {
   element.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+/**
+ * Throws the failure for a field. One literal message per known field: the
+ * label is kept, a value never is, and artifact-guard.test.mjs requires every
+ * thrown text to be a string literal.
+ */
+function failFill(name: string): never {
+  switch (name) {
+    case "the email field":
+      throw new Error("could not fill the email field; the value is not shown");
+    case "the password field":
+      throw new Error(
+        "could not fill the password field; the value is not shown"
+      );
+    case "the authenticator code field":
+      throw new Error(
+        "could not fill the authenticator code field; the value is not shown"
+      );
+    default:
+      throw new Error("could not fill a field; the value is not shown");
+  }
+}
+
 export async function fillSecret(
   target: Locator,
   value: string,
@@ -33,6 +55,6 @@ export async function fillSecret(
     await target.waitFor({ state: "visible" });
     await target.evaluate(setFieldValue, value);
   } catch {
-    throw new Error(`could not fill ${name}; the value is not shown`);
+    failFill(name);
   }
 }

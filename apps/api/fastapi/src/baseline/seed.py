@@ -264,7 +264,8 @@ def seed_baseline(
         if session.get(ApprovalPolicy, policy_key) is None:
             session.add(ApprovalPolicy(key=policy_key))
     if session.get(ApprovalPolicy, "cap") is None:
-        session.add(ApprovalPolicy(key="cap"))
+        # GMS decision (ADR-0023 amendment, 2026-12-20): the author may approve.
+        session.add(ApprovalPolicy(key="cap", allow_self_approval=True))
     session.add(SetupStep(key=KEY))
     session.flush()
     return {"status": "initialised", "changes": changes}

@@ -50356,6 +50356,24 @@
             }
           },
           {
+            "name": "review_pending",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "True lists only self-approved warnings no colleague has marked reviewed yet.",
+              "title": "Review Pending"
+            },
+            "description": "True lists only self-approved warnings no colleague has marked reviewed yet."
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -50948,6 +50966,81 @@
         }
       }
     },
+    "/api/v1/cap/alerts/{alert_id}/xml": {
+      "get": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Get the CAP XML of an alert for the desk",
+        "description": "The CAP 1.2 XML of one alert whatever its status (Actual, Exercise, Test, System) and scope, for signed-in desk users. The public XML feed serves Actual, Public alerts only. An alert never published returns an unsigned preview. Requires `cap.alert.read`.",
+        "operationId": "capGetAlertXml",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CAP XML document",
+            "content": {
+              "application/xml": {}
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cap/alerts/{alert_id}/duplicate": {
       "post": {
         "tags": [
@@ -51290,7 +51383,7 @@
           "cap"
         ],
         "summary": "Record a review of a CAP alert",
-        "description": "Records an optional review by someone other than the author: `reviewed` or `changes_requested`, with a note. Never changes the alert's state. Requires `cap.alert.review`. Audited.",
+        "description": "Records an optional review by someone other than the author: `reviewed` or `changes_requested`, with a note. Never changes the alert's state. On a self-approved warning, `reviewed` also records who reviewed it and when, and ends its review pending. Requires `cap.alert.review`. Audited.",
         "operationId": "capRecordAlertReview",
         "security": [
           {
@@ -51841,7 +51934,7 @@
           "cap"
         ],
         "summary": "Approve a CAP alert",
-        "description": "Approves a submitted CAP alert and advances it toward publication. The author may approve their own alert; a colleague review is optional.",
+        "description": "Approves a submitted CAP alert and advances it toward publication. The author, or anyone who edited the content, may approve it only while the CAP approval policy allows self-approval: the alert is then marked self-approved with its review pending, and publishing is not delayed. With the policy off that approval is refused (403, code `CAP_SELF_APPROVAL_NOT_ALLOWED`). A colleague who did not edit it is never affected.",
         "operationId": "capApproveAlert",
         "security": [
           {
@@ -51902,7 +51995,7 @@
             }
           },
           "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "description": "Missing `cap.alert.approve`, or the approval policy does not allow approving your own warning (code `CAP_SELF_APPROVAL_NOT_ALLOWED`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -57778,7 +57871,7 @@
           "contact"
         ],
         "summary": "Send a climate data request",
-        "description": "Public GMS climate data request form. Stores the request, emails it to the configured inbox and sends the requester a confirmation. Verifies the Turnstile token when enforcement is enabled.",
+        "description": "Deprecated: use `POST /contact/me/data-requests` (needs a Barrels account). Anonymous GMS climate data request form. Stores the request, emails it to the configured inbox and sends the requester a confirmation. Verifies the Turnstile token when enforcement is enabled.",
         "operationId": "contactSendDataRequest",
         "requestBody": {
           "content": {
@@ -57821,7 +57914,75 @@
               }
             }
           }
-        }
+        },
+        "deprecated": true
+      }
+    },
+    "/api/v1/contact/me/data-requests": {
+      "post": {
+        "tags": [
+          "contact"
+        ],
+        "summary": "Send a climate data request as the signed-in user",
+        "description": "GMS climate data request from a signed-in Barrels account. The name and email are the account's, not the body's. Stores the request, emails it to the configured inbox and sends the requester a confirmation.",
+        "operationId": "contactSendMyDataRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataRequestMeCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactMessageAccepted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
       }
     },
     "/api/v1/feedback": {
@@ -123038,6 +123199,48 @@
             ],
             "title": "Expired At"
           },
+          "author_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Author User Ids"
+          },
+          "self_approved": {
+            "type": "boolean",
+            "title": "Self Approved",
+            "default": false
+          },
+          "review_pending": {
+            "type": "boolean",
+            "title": "Review Pending",
+            "default": false
+          },
+          "reviewed_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By User Id"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -123090,6 +123293,17 @@
               }
             ],
             "title": "Replaced By Identifier"
+          },
+          "cancelled_by_identifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled By Identifier"
           },
           "cancellation_reason": {
             "anyOf": [
@@ -131086,18 +131300,6 @@
       },
       "DataRequestCreate": {
         "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 2,
-            "title": "Name"
-          },
-          "email": {
-            "type": "string",
-            "maxLength": 254,
-            "format": "email",
-            "title": "Email"
-          },
           "organisation": {
             "type": "string",
             "maxLength": 200,
@@ -131145,6 +131347,18 @@
             "type": "boolean",
             "title": "Consent"
           },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "title": "Email"
+          },
           "website": {
             "anyOf": [
               {
@@ -131172,8 +131386,73 @@
         },
         "type": "object",
         "required": [
+          "organisation",
+          "purpose",
+          "parameters",
+          "stations",
+          "period_start",
+          "period_end",
+          "data_format",
+          "intended_use",
+          "consent",
           "name",
-          "email",
+          "email"
+        ],
+        "title": "DataRequestCreate",
+        "description": "Deprecated anonymous request (`POST /contact/data-requests`)."
+      },
+      "DataRequestMeCreate": {
+        "properties": {
+          "organisation": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Organisation"
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Purpose"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/DataParameter"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Parameters"
+          },
+          "stations": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Stations"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "data_format": {
+            "$ref": "#/components/schemas/DataFormat"
+          },
+          "intended_use": {
+            "$ref": "#/components/schemas/IntendedUse"
+          },
+          "consent": {
+            "type": "boolean",
+            "title": "Consent"
+          }
+        },
+        "type": "object",
+        "required": [
           "organisation",
           "purpose",
           "parameters",
@@ -131184,7 +131463,8 @@
           "intended_use",
           "consent"
         ],
-        "title": "DataRequestCreate"
+        "title": "DataRequestMeCreate",
+        "description": "Signed-in request: name and email come from the account, never the body."
       },
       "DateOfBirthStaffSet": {
         "properties": {

@@ -1,14 +1,19 @@
 name: Release Candidate Summary
 
-# Owner decision, 15 Dec 2026 (docs/scrum.md -> Release; runbook -> Daily release
-# approval and the Sunday snapshot). Every morning at 07:27 Grenada (11:27 UTC;
-# off the :00 peak) it posts ONE comment on the sprint tracking issue: the next
+# Owner decisions, 15 Dec 2026 (docs/scrum.md -> Release; runbook -> Release
+# approval windows and the Sunday snapshot) and 21 Dec 2026 (second window).
+# Two windows a day, every day: morning at 07:27 Grenada (11:27 UTC) and
+# afternoon at 13:27 Grenada (17:27 UTC), both off the :00 peak. Each posts ONE
+# comment on the sprint tracking issue: the next
 # version, the number of changes on staging not yet in production, the staging
 # journeys result and whether scripts/ops/release-readiness.mjs passes. The owner
-# replies yes or no; no reply means nothing ships and tomorrow's summary replaces
-# it. This workflow only reads and comments: it never releases, tags or merges.
+# replies yes or no to that comment; no reply means nothing ships from that
+# window. A yes counts only for the summary it replies to. The afternoon run
+# skips (and logs why) when nothing new reached staging since the morning
+# summary or a release for the staging sha is in flight or done
+# (scripts/ops/release-candidate-window.mjs). This workflow only reads and comments: it never releases, tags or merges.
 #
-# On Sunday the same run also records the staging sha as `review-YYYY-MM-DD`, the
+# On Sunday the morning run also records the staging sha as `review-YYYY-MM-DD`, the
 # frozen review tree. It is a name in the comment, not a pushed git tag.
 #
 # The sprint tracking issue is the repository variable SPRINT_TRACKING_ISSUE (its
@@ -19,8 +24,16 @@ name: Release Candidate Summary
 on:
   schedule:
     - cron: "27 11 * * *" # 07:27 America/Grenada (UTC-4, no daylight saving), every day
+    - cron: "27 17 * * *" # 13:27 America/Grenada, every day
   workflow_dispatch:
     inputs:
+      window:
+        description: Release window to run
+        type: choice
+        options:
+          - morning
+          - afternoon
+        default: morning
       dry_run:
         description: Print the comment only; post nothing
         type: boolean
@@ -43,6 +56,7 @@ jobs:
       actions: read
       checks: read
       issues: write
+      pull-requests: read
     # Scheduled workflows run from the default branch; keep manual runs there too.
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     steps:
@@ -56,11 +70,18 @@ jobs:
           SPRINT_TRACKING_ISSUE: ${{ vars.SPRINT_TRACKING_ISSUE }}
           RELEASE_SUMMARY_MENTION: ${{ vars.RELEASE_SUMMARY_MENTION }}
           DRY_RUN: ${{ inputs.dry_run }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_WINDOW: ${{ inputs.window }}
         run: |
           set -euo pipefail
           today="$(TZ=America/Grenada date +%F)"
           weekday="$(TZ=America/Grenada date +%u)"
-          marker="<!-- release-candidate-summary:${today} -->"
+          if [ "$SCHEDULE" = "27 17 * * *" ] || [ "$INPUT_WINDOW" = "afternoon" ]; then
+            window="afternoon"; clock="13:30"
+          else
+            window="morning"; clock="07:30"
+          fi
+          marker="$(node -e 'import("./scripts/ops/release-candidate-window.mjs").then((m) => process.stdout.write(m.markerFor(process.argv[1], process.argv[2])))' "$today" "$window")"
 
           issue="${SPRINT_TRACKING_ISSUE:-}"
           if [ -z "$issue" ]; then
@@ -73,17 +94,6 @@ jobs:
             exit 1
           fi
 
-          # One comment per Grenada day, also on a re-run.
-          if [ "$DRY_RUN" != "true" ]; then
-            # Capture first: no pipe into grep -q (an early exit would SIGPIPE under pipefail).
-            bot_bodies="$(gh api "repos/${GH_REPO}/issues/${issue}/comments" --paginate \
-              --jq '.[] | select(.user.login == "github-actions[bot]") | .body')"
-            if grep -qF "$marker" <<<"$bot_bodies"; then
-              echo "Summary for ${today} is already on #${issue}."
-              exit 0
-            fi
-          fi
-
           staging_sha="$(gh api "repos/${GH_REPO}/commits/staging" --jq .sha)"
           tag="$(gh release list --limit 20 --json tagName --jq '.[].tagName' \
             | node scripts/ci/next-release-tag.mjs --latest)"
@@ -91,18 +101,44 @@ jobs:
             | node scripts/ci/next-release-tag.mjs)"
           ahead="$(gh api "repos/${GH_REPO}/compare/${tag}...${staging_sha}" --jq .ahead_by)"
 
+          # Skip rules (scripts/ops/release-candidate-window.mjs): one comment per
+          # window per Grenada day, also on a re-run; the afternoon window posts
+          # only when staging moved and no release for it is in flight or done.
+          # Captured first: no pipe into a reader that can exit early under pipefail.
+          bot_bodies="$(gh api "repos/${GH_REPO}/issues/${issue}/comments" --paginate \
+            --jq '[.[] | select(.user.login == "github-actions[bot]") | .body]' | jq -s 'add // []')"
+          main_prs="$(gh pr list --base main --state all --limit 30 --json headRefOid,state)"
+          # Readiness now, for an afternoon re-post of a morning NOT READY commit.
+          ready_now=false
+          if node scripts/ops/release-readiness.mjs --version "$version" --sha "$staging_sha" >/dev/null 2>&1; then
+            ready_now=true
+          fi
+          jq -n --argjson readyNow "$ready_now" --arg window "$window" --arg today "$today" --arg sha "$staging_sha" \
+            --argjson ahead "$ahead" --argjson bodies "$bot_bodies" --argjson prs "$main_prs" '{
+              window: $window, today: $today, stagingSha: $sha, ahead: $ahead, readyNow: $readyNow,
+              botBodies: $bodies,
+              mainPrHeadShas: [$prs[] | select(.state == "MERGED") | .headRefOid]
+            }' > window-input.json
+          decision="$(node scripts/ops/release-candidate-window.mjs window-input.json)"
+          action="$(jq -r .action <<<"$decision")"
+          reason="$(jq -r .reason <<<"$decision")"
+          echo "Release window ${window}: ${action} (${reason})" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$action" = "skip" ] && [ "$DRY_RUN" != "true" ]; then
+            exit 0
+          fi
+
           # release-readiness exits 1 when not ready; the report is still wanted.
           status=0
           report="$(node scripts/ops/release-readiness.mjs --version "$version" --sha "$staging_sha")" || status=$?
           if [ "$status" -eq 0 ]; then
             readiness="PASS (release-readiness: READY)"
-            ask="Reply **yes** to release ${version} (staging commit \`${staging_sha}\`), or **no**. No reply means nothing ships today."
+            ask="Reply **yes** to release ${version} (staging commit \`${staging_sha}\`), or **no**. No reply means nothing ships from this window. A yes counts only for this summary."
           elif [ "$ahead" = "0" ]; then
             readiness="FAIL (nothing new on staging)"
-            ask="Nothing to approve today. Tomorrow's summary replaces this one."
+            ask="Nothing to approve in this window. The next summary replaces this one."
           else
             readiness="FAIL (release-readiness: NOT READY)"
-            ask="Not approvable: fix the failures below first. Tomorrow's summary replaces this one."
+            ask="Not approvable: fix the failures below first. The next summary replaces this one."
           fi
           # Journeys line: the Staging Smoke check of the report, read back for the headline.
           journeys="not passed"
@@ -111,7 +147,7 @@ jobs:
           {
             echo "$marker"
             [ -n "${RELEASE_SUMMARY_MENTION:-}" ] && echo "@${RELEASE_SUMMARY_MENTION}"
-            echo "### Release candidate for ${today} (07:30 Grenada)"
+            echo "### Release candidate for ${today}, ${window} window (${clock} Grenada)"
             echo
             echo "| | |"
             echo "| --- | --- |"
@@ -129,7 +165,7 @@ jobs:
             printf '%s\n' "$report"
             echo '```'
             echo "</details>"
-            if [ "$weekday" = "7" ]; then
+            if [ "$weekday" = "7" ] && [ "$window" = "morning" ]; then
               echo
               echo "### Sunday review snapshot"
               echo

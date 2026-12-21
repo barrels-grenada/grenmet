@@ -22,7 +22,7 @@ person and no contact: roles only, because this repository is public.
 
 ## 1. Prerequisites (on production by Saturday 2 January 2027)
 
-Production releases need the owner's one approval a day, so the last release that can
+Production releases need the owner's one approval per window (two a day), so the last release that can
 carry a fix is the one approved on Friday 1 January. Rehearse on staging first
 (item 1.1). Tick each box with evidence from the day it was checked.
 

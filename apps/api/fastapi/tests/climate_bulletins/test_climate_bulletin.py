@@ -494,6 +494,7 @@ def test_a_sheet_that_overflows_reports_the_warning_text():
     )
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_preview_pdf_reports_pages_and_warns_when_the_sheet_overflows(
     async_client, actor
 ):

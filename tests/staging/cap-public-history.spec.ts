@@ -1,3 +1,4 @@
+import { expectNoPageErrors } from "./signed-in-safe";
 import { expect, host, test, watchPageErrors } from "./staging";
 
 /**
@@ -17,6 +18,6 @@ test.describe("CAP public history", {
     const response = await page.goto(host(stagingDomain, "cap", "/history"));
     expect(response?.status()).toBe(200);
     await expect(page.getByRole("main")).toBeVisible();
-    expect(errors).toEqual([]);
+    expectNoPageErrors(errors);
   });
 });

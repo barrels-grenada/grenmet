@@ -1,15 +1,96 @@
+import { AdminShell } from "@barrelsgd/admin-kit/components/admin-shell";
+import type { AdminNavGroup } from "@barrelsgd/admin-kit/lib/navigation";
+import { filterNavigation } from "@barrelsgd/admin-kit/lib/navigation";
 import { Logo } from "@barrelsgd/gms/components/logo";
-import { MAIN_CONTENT_ID } from "@barrelsgd/ui/components/ui/skip-link";
-import Link from "next/link";
+import {
+  MAIN_CONTENT_ID,
+  SkipLink,
+} from "@barrelsgd/ui/components/ui/skip-link";
+import { Building2, ClipboardList, Gauge, Siren } from "lucide-react";
 
+/**
+ * The Ops navigation (docs/design/ops.md). `requires` is the hint
+ * `filterNavigation` reads: "org" items need an organisation in the address,
+ * "home" items are the organisation list. FastAPI still decides access on every
+ * call, so no item is hidden for a permission the page itself checks.
+ */
+const NAVIGATION: AdminNavGroup[] = [
+  {
+    id: "home",
+    items: [
+      {
+        id: "organisations",
+        title: "Your organisations",
+        url: "/",
+        activeMatch: "exact",
+        icon: <Building2 />,
+        requires: "home",
+        tab: true,
+      },
+    ],
+  },
+];
+
+function orgNavigation(org: string): AdminNavGroup[] {
+  const base = `/${encodeURIComponent(org)}`;
+  return [
+    {
+      id: "picture",
+      items: [
+        {
+          id: "now",
+          title: "Now",
+          url: base,
+          activeMatch: "exact",
+          icon: <Gauge />,
+          requires: "org",
+          tab: true,
+        },
+        {
+          id: "incidents",
+          title: "Incidents",
+          url: `${base}/incidents`,
+          icon: <Siren />,
+          requires: "org",
+          tab: true,
+        },
+        {
+          id: "log",
+          title: "Ops log",
+          url: `${base}/log`,
+          icon: <ClipboardList />,
+          requires: "org",
+          tab: true,
+        },
+      ],
+    },
+  ];
+}
+
+/** The sidebar for the page: the organisation's three views, or the home list. */
+export function opsNavigation(org?: string): AdminNavGroup[] {
+  const groups = [...NAVIGATION, ...(org ? orgNavigation(org) : [])];
+  const has = org ? "org" : "home";
+  return filterNavigation(groups, (item) => item.requires === has);
+}
+
+/**
+ * The Ops frame: the shared admin shell (`@barrelsgd/admin-kit`, ADR-0068) with
+ * the GMS palette from `globals.css`. The wall screen (#3785, `?wall=1`) is the
+ * one route without chrome: it is read at 3 m on an unattended screen.
+ */
 export function Shell({
   children,
   email,
+  name,
+  org,
   title,
   wall = false,
 }: Readonly<{
   children: React.ReactNode;
   email: string;
+  name?: string;
+  org?: string;
   title: string;
   wall?: boolean;
 }>) {
@@ -17,6 +98,7 @@ export function Shell({
     // Wall screen (#3785): no chrome, no pointer targets; the whole width is the picture.
     return (
       <div className="flex min-h-screen cursor-none flex-col px-8 py-6">
+        <SkipLink />
         <p className="mb-4 text-4xl font-bold">{title}</p>
         <main
           className="w-full flex-1 outline-none"
@@ -29,34 +111,24 @@ export function Shell({
     );
   }
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="bg-card border-b">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
-          <Link className="flex items-center gap-3 leading-tight" href="/">
-            <Logo alt="" className="h-8 w-auto" variant="monogram" />
-            <span className="font-semibold">Ops</span>
-          </Link>
-          <span className="text-muted-foreground text-sm">{title}</span>
-          <div className="ml-auto flex items-center gap-3 text-sm">
-            <span className="text-muted-foreground">{email}</span>
-            <form action="/auth/logout" method="post">
-              <button
-                className="hover:bg-muted rounded-md border px-2.5 py-1"
-                type="submit"
-              >
-                Sign out
-              </button>
-            </form>
-          </div>
-        </div>
-      </header>
-      <main
-        className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 outline-none"
-        id={MAIN_CONTENT_ID}
-        tabIndex={-1}
-      >
-        {children}
-      </main>
-    </div>
+    <AdminShell
+      brand={{
+        href: "/",
+        logo: <Logo alt="" className="h-8 w-auto" variant="monogram" />,
+        name: "Ops",
+      }}
+      breadcrumb={
+        <span className="text-muted-foreground text-sm">{title}</span>
+      }
+      layoutControls={false}
+      navigation={opsNavigation(org)}
+      themeSwitcher={false}
+      user={{
+        user: { email, name: name ?? email },
+        signOut: { action: "/auth/logout" },
+      }}
+    >
+      <div className="space-y-6">{children}</div>
+    </AdminShell>
   );
 }

@@ -176,6 +176,16 @@ function firewall(inbound, extra = []) {
   }
 }
 
+test("the firewall refuses --restore-open on staging without the explicit override", () => {
+  const refused = firewall(
+    [SSH, cloudflareOnly("80"), cloudflareOnly("443")],
+    ["--restore-open"]
+  );
+  assert.notEqual(refused.status, 0);
+  assert.ok(refused.stderr.includes("--i-understand-staging-is-ungated"));
+  assert.equal(refused.stdout.includes("add "), false);
+});
+
 const lines = (output, verb) =>
   output.split("\n").filter((line) => line.trim().startsWith(`${verb} `));
 
@@ -222,7 +232,7 @@ test("the firewall plan is a no-op once applied, and rollback reopens to everyon
 
   const rollback = firewall(
     [SSH, cloudflareOnly("80"), cloudflareOnly("443")],
-    ["--restore-open"]
+    ["--restore-open", "--i-understand-staging-is-ungated"]
   );
   assert.equal(rollback.status, 0, rollback.stderr);
   const added = lines(rollback.stdout, "add");
@@ -675,6 +685,8 @@ const PRODUCTION_ALLOWLIST = [
   "shopkeeper",
   "salesbus",
   "janitor",
+  "hr",
+  "ops",
 ];
 const STAGING_ALLOWLIST = [
   "auth",
@@ -706,6 +718,8 @@ const STAGING_ALLOWLIST = [
   "barrels",
   "commit",
   "elections",
+  "hr",
+  "ops",
 ];
 const HOST_IN_BRACES = /"([a-z0-9.-]+)"/gu;
 const NO_WRITE = "CALLS \n";
@@ -770,7 +784,7 @@ test("redirect rules: babydoll, then www, then the unknown-hosts catch-all, in t
   );
 });
 
-test("the unknown-hosts allowlist is generated from the one host list: 27 production, 29 staging, janitor on both", () => {
+test("the unknown-hosts allowlist is generated from the one host list: 29 production, 31 staging, janitor, hr and ops on both", () => {
   const unknown = redirectRules()[2].expression;
   const inBraces = unknown.slice(unknown.indexOf("not http.host in {"));
   const hosts = [...inBraces.matchAll(HOST_IN_BRACES)].map((match) => match[1]);
@@ -779,10 +793,14 @@ test("the unknown-hosts allowlist is generated from the one host list: 27 produc
     ...STAGING_ALLOWLIST.map((name) => `${name}.staging.barrels.gd`),
   ];
   assert.deepEqual([...hosts].sort(), [...expected].sort());
-  assert.equal(new Set(hosts).size, 56);
+  assert.equal(new Set(hosts).size, 60);
   assert.ok(hosts.includes("janitor.staging.barrels.gd"));
   assert.ok(hosts.includes("janitor.barrels.gd"));
-  for (const gone of ["status", "hr", "developers"]) {
+  for (const name of ["hr", "ops"]) {
+    assert.ok(hosts.includes(`${name}.barrels.gd`), name);
+    assert.ok(hosts.includes(`${name}.staging.barrels.gd`), name);
+  }
+  for (const gone of ["status", "developers"]) {
     assert.equal(hosts.includes(`${gone}.barrels.gd`), false, gone);
     assert.equal(hosts.includes(`${gone}.staging.barrels.gd`), false, gone);
   }
@@ -1036,6 +1054,6 @@ test("the hosts file names the test that keeps it and the docs agreeing", () => 
     readFileSync("scripts/production/cloudflare-hosts.json", "utf8")
   )._comment;
   assert.ok(comment.includes("cloudflare-proxy.test.mjs"));
-  // The allowlist test above pins the 56 hosts; changing the list means changing it and docs/deployment.md together.
+  // The allowlist test above pins the 60 hosts; changing the list means changing it and docs/deployment.md together.
   assert.ok(comment.includes("pins"));
 });

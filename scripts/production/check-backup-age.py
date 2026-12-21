@@ -104,14 +104,19 @@ def check_marker(marker, environment, kind, now):
             [f"{name}.tar.gz.age" for name in sorted(FILE_ARCHIVES)]
             + ["surface.dump.age", "elasticsearch.tar.gz.age", "minio.tar.gz.age"],
         )
-    elif kind in {"objects", "sutron"}:
+    elif kind in {"objects", "sutron", "cms-media"}:
         if marker["kind"] != kind or not isinstance(marker["artifacts"], list):
             raise ValueError("File backup marker is invalid")
         if kind == "sutron" and (not marker["tables"] or len(marker["artifacts"]) != 2):
             raise ValueError("Sutron archive coverage is incomplete")
+        if kind == "cms-media" and len(marker["artifacts"]) != 1:
+            raise ValueError("CMS media archive coverage is incomplete")
         if kind == "objects" and not isinstance(marker["objects"], dict):
             raise ValueError("Object inventory is missing")
-        names = ["archive.sqlite.age", "handoff.tar.gz.age"] if kind == "sutron" else []
+        names = {
+            "sutron": ["archive.sqlite.age", "handoff.tar.gz.age"],
+            "cms-media": ["media.tar.gz.age"],
+        }.get(kind, [])
         require_encrypted(marker, names, everything=True)
     else:
         raise ValueError("Unknown backup kind")
@@ -125,6 +130,7 @@ def main():
         "weather",
         "objects",
         "sutron",
+        "cms-media",
     }:
         raise ValueError("Invalid environment or backup kind")
     for kind in kinds:

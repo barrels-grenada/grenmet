@@ -5,6 +5,7 @@ import {
   blockingError,
   buildCreatePayload,
   buildUpdatePayload,
+  defaultAlertStatus,
   emptyForm,
   formFromAlert,
 } from "./alert-form";
@@ -128,5 +129,27 @@ describe("blockingError and buildCreatePayload", () => {
     expect(form.fields.contact).toBe("desk@gaa.gd");
     expect(form.fields.headline).toBe("");
     expect(form.fields.description).toBe("");
+  });
+});
+
+describe("default status per environment", () => {
+  it("starts new warnings as Exercise on staging only", () => {
+    expect(defaultAlertStatus("staging")).toBe("Exercise");
+    expect(defaultAlertStatus("production")).toBe("Actual");
+    expect(defaultAlertStatus("development")).toBe("Actual");
+    expect(defaultAlertStatus(undefined)).toBe("Actual");
+    expect(defaultAlertStatus("")).toBe("Actual");
+  });
+
+  it("emptyForm keeps Actual unless a status is given", () => {
+    expect(emptyForm().fields.status).toBe("Actual");
+    expect(emptyForm(null, "Exercise").fields.status).toBe("Exercise");
+  });
+
+  it("Actual stays selectable on staging: the payload carries what was chosen", () => {
+    const form = emptyForm(null, defaultAlertStatus("staging"));
+    form.fields.status = "Actual";
+    form.product = "Outlook";
+    expect(buildCreatePayload(form, catalogue).status).toBe("Actual");
   });
 });

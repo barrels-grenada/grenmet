@@ -2,20 +2,22 @@ import pytest
 
 from src.cap.levels import (
     AWARENESS_PARAMETER,
-    AWARENESS_SPACE,
     PRODUCT_PARAMETER,
+    level_parameters,
+    validate_level,
+    with_level_parameters,
+)
+from src.cap.schemas import CapNameValue
+from src.hazard_library.cap_codes import CapSeverity
+from src.hazard_library.levels import (
+    AWARENESS_SPACE,
     GmsColour,
     GmsProduct,
     awareness_pattern,
     awareness_value,
-    level_parameters,
     parse_awareness,
     severity_for,
-    validate_level,
-    with_level_parameters,
 )
-from src.cap.models import CapSeverity
-from src.cap.schemas import CapNameValue
 
 
 def test_sql_space_class_is_every_code_point_str_strip_removes() -> None:

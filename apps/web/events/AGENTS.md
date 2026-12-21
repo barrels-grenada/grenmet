@@ -2,7 +2,7 @@
 
 Port **3009**. Package: `@barrelsgd/web-events`. Design lane: `docs/design/events.md` (read before UI work).
 
-This file holds the rules in short form. How each part works (data layer, console navigation, tickets, orders, door, settlement, team) is in [`docs/web/events-reference.md`](../../../docs/web/events-reference.md): read the section for the area you change before editing it, and update it in the same PR.
+This file holds the rules in short form. How each part works (data layer, console shell, tickets, orders, door, settlement, team) is in [`docs/web/events-reference.md`](../../../docs/web/events-reference.md): read the section for the area you change before editing it, and update it in the same PR.
 
 ## Product boundary
 
@@ -39,6 +39,7 @@ This file holds the rules in short form. How each part works (data layer, consol
 - Default to Server Components; never pass functions (including icon components) from a Server Component to a Client Component.
 - Use `@barrelsgd/ui` primitives and the `--events-*` / semantic tokens in `src/app/globals.css`; no hardcoded colours in components. Public prices show `EC$`; times are Grenada local (`src/lib/datetime.ts`).
 - Theme (#2506 audit): Light only for now: the app has no dark palette and sets `color-scheme: light`. Adding dark is a design task, not part of #2506.
+- **Console shell (ADR-0068):** `/dash` draws the shared `AdminShell` from `@barrelsgd/admin-kit` (never fork it; gaps go on #4444). Every `/dash` page wraps its content in `DashShell` and draws no `<main>`; navigation is `dashNavigation(event, hasOrganiser)` and never links to a screen that does not exist.
 - Cloudflare Workers (ADR-0073, #2652): Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); new server code must not use Node APIs workerd lacks. Runbook: `docs/operations/events-on-workers.md`.
 
 ## Read before you change
@@ -46,7 +47,7 @@ This file holds the rules in short form. How each part works (data layer, consol
 | Area | Reference section |
 | --- | --- |
 | `data/`, `lib/api.ts`, viewer, session, 404s, error codes, organiser choice | Data and auth |
-| `components/dash/*`, `lib/dash-navigation.ts`, `/dash` overview, `/dash/events` | Data and auth (Console navigation) |
+| `components/dash/*`, `lib/dash-navigation.tsx`, `/dash` overview, `/dash/events` | Data and auth (Console shell) |
 | `TicketClaim`, `/me/tickets`, paid tiers, `OrderStatus`, Turnstile | Tickets (E1); Paid tiers (N4b); Bot check |
 | Door, Open Scan, volunteer links | Door (E2); Open Scan; Volunteer links |
 | Outlet cash, settlement, cancel/postpone/refund | Outlet cash (E3); Settlement (E4); Cancel, postpone, refund (E5) |

@@ -1,0 +1,300 @@
+#!/usr/bin/env bash
+# Run a heavy command (tests, builds, installs, pushes) safely:
+#  - at most HEAVY_SLOTS (default 1) at once across all agents,
+#  - waits while MemAvailable < HEAVY_MIN_MB (default 3000),
+#  - runs inside the memory-capped systemd agents.slice, so a runaway job is
+#    killed by the kernel instead of crashing WSL,
+#  - stops the job after HEAVY_MAX_SECONDS (default 3600; 0 = no limit), so a
+#    stuck job cannot hold the slot all night.
+#  - serves waiters first come, first served (#2411): each waiter takes a numbered
+#    ticket in $HEAVY_LOCK_DIR/queue, and only the lowest live ticket tries the
+#    slots; tickets of dead processes are skipped and removed.
+#  - says who holds every slot, how long, and how many are ahead of you.
+#   heavy pnpm verify:changed
+#
+# Source of truth: scripts/agents/heavy in the repo; install with
+# scripts/agents/install-heavy.sh (check drift with --check).
+#
+# 1 Dec 2026 (grenmet #2001, #2018, #2125): this wrapper stays alive and holds the
+# slot itself. The command runs with the slot's file descriptor closed, so a
+# background process the command leaves behind no longer keeps the slot. Waiting
+# for the slot says who holds it. A `while/until ... pgrep -f` wait is refused,
+# because the pattern matches the loop's own command line and never ends.
+set -u
+slots=${HEAVY_SLOTS:-1}
+min_mb=${HEAVY_MIN_MB:-3000}
+max_s=${HEAVY_MAX_SECONDS:-3600}
+dir=${HEAVY_LOCK_DIR:-/tmp/heavy-slots}
+poll_s=${HEAVY_POLL_SECONDS:-5}
+note_s=${HEAVY_NOTE_SECONDS:-60}
+long_s=${HEAVY_LONG_SECONDS:-600}
+
+[ $# -gt 0 ] || { echo "usage: heavy <command> [args...]" >&2; exit 2; }
+
+# Nested call (e.g. a hook inside a heavy push): already slotted and capped.
+[ -n "${HEAVY_INSIDE:-}" ] && exec "$@"
+
+if [ -z "${HEAVY_ALLOW_PGREP_WAIT:-}" ] &&
+  [[ "$*" =~ (while|until)[^\;]*pgrep[[:space:]]+-[a-zA-Z]*f ]]; then
+  echo "heavy: refused: a while/until loop on 'pgrep -f' matches its own command line and never ends." >&2
+  echo "heavy: wait on a PID you hold (wait \$pid, or tail --pid=\$pid -f /dev/null) or on an output file." >&2
+  exit 2
+fi
+
+# Waits that can never end (#2614): `tail --pid=1` waits on init, and
+# `tail --pid=$(pgrep -o -x pytest || echo 1)` falls back to it when nothing runs.
+# A job held the single slot about 20 minutes this way (4 Dec 2026).
+is_descendant() { # 0 when pid $1 is a descendant of pid $2, by walking /proc parents
+  local p=$1 hops=0 stat
+  while [[ "$p" =~ ^[0-9]+$ ]] && [ "$p" -gt 1 ] && [ "$hops" -lt 64 ]; do
+    [ "$p" = "$2" ] && return 0
+    stat=$(cat "/proc/$p/stat" 2>/dev/null) || return 1
+    stat=${stat##*) } # drop "pid (comm) ", leaving "state ppid ..."
+    stat=${stat#* }
+    p=${stat%% *}
+    hops=$((hops + 1))
+  done
+  return 1
+}
+refuse_wait() {
+  echo "heavy: refused: $1" >&2
+  echo "heavy: run the command in the foreground, wait on a PID you started (wait \$pid), or watch an output file." >&2
+  exit 2
+}
+if [ -z "${HEAVY_ALLOW_PID_WAIT:-}" ]; then
+  all="$*"
+  [[ "$all" =~ --pid(=|[[:space:]]+)1([^0-9]|$) ]] &&
+    refuse_wait "'--pid=1' waits on init and never ends."
+  [[ "$all" == *"|| echo 1)"* ]] &&
+    refuse_wait "'|| echo 1)' falls back to PID 1 when the lookup finds nothing, so the wait never ends."
+  [[ "$all" =~ --pid(=|[[:space:]]+)\$\([^\)]*pgrep ]] &&
+    refuse_wait "a --pid taken from 'pgrep' waits on another job by name; hold the PID yourself."
+  read -ra toks <<<"$all"
+  for tok in "${toks[@]}"; do
+    if [[ "$tok" =~ ^--pid=([0-9]+)$ ]]; then
+      pidv=${BASH_REMATCH[1]}
+      [ -d "/proc/$pidv" ] && ! is_descendant "$pidv" "$PPID" &&
+        refuse_wait "--pid=$pidv is not a child of the caller; it may never exit."
+    fi
+  done
+fi
+
+# The lock dir is shared and holds files other users could plant: refuse a symlink
+# or a directory we do not own, and never fall back to running without a slot.
+mkdir -p "$dir/queue" 2>/dev/null
+for d in "$dir" "$dir/queue"; do
+  if [ -L "$d" ] || [ ! -d "$d" ] || [ ! -O "$d" ]; then
+    echo "heavy: refused: $d is a symlink, missing, or not owned by you; remove it or set HEAVY_LOCK_DIR." >&2
+    exit 2
+  fi
+done
+is_num() { [[ "${1:-}" =~ ^[0-9]{1,12}$ ]]; } # every value read from a shared file is checked before any arithmetic
+avail() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }
+
+slot_held() { # 0 when a live wrapper holds slot $1: the kernel drops the lock on any death
+  local x
+  [ -e "$dir/slot-$1" ] && [ ! -L "$dir/slot-$1" ] || return 1
+  exec {x}<"$dir/slot-$1" || return 1
+  if flock -n "$x"; then
+    exec {x}<&-
+    return 1
+  fi
+  exec {x}<&-
+  return 0
+}
+
+info_field() { # $1 slot, $2 field: first line only, printable characters only
+  sed -n "s/^$2=//p" "$dir/slot-$1.info" 2>/dev/null | head -n 1 | tr -cd '[:print:]'
+}
+
+holders() { # one line per slot: who holds it, since when, if a current-version wrapper wrote it
+  local i pid since now out=""
+  now=$(date +%s)
+  for i in $(seq 1 "$slots"); do
+    if slot_held "$i"; then
+      pid=$(info_field "$i" pid)
+      since=$(info_field "$i" since_epoch)
+      out="$out slot $i: held"
+      is_num "$pid" && out="$out by pid $pid"
+      is_num "$since" && out="$out, running $(((now - since) / 60))m"
+      out="$out, $(info_field "$i" cmd | cut -c1-80);"
+    else
+      out="$out slot $i: free;"
+    fi
+  done
+  echo "$out"
+}
+
+longest_holder_s() { # seconds the longest-running live holder has held a slot
+  local i since best=0 now
+  now=$(date +%s)
+  for i in $(seq 1 "$slots"); do
+    slot_held "$i" || continue
+    since=$(info_field "$i" since_epoch)
+    is_num "$since" || continue
+    [ $((now - since)) -gt "$best" ] && best=$((now - since))
+  done
+  echo "$best"
+}
+
+# A ticket is a file in queue/ named <12-digit number>-<pid>. Its owner holds an
+# exclusive flock on it for the whole wait, so peers test liveness with flock -n
+# (lock taken = alive, lock free = dead, even after SIGKILL or PID reuse).
+ticket=""
+tfd=""
+take_ticket() { # numbered file per waiter; the counter is guarded by flock
+  local n top t base
+  exec {qfd}>>"$dir/queue.lock"
+  flock "$qfd"
+  n=$(cat "$dir/queue.seq" 2>/dev/null | head -n 1)
+  is_num "$n" || n=0
+  for t in "$dir"/queue/*; do # never go below a ticket already queued
+    base=${t##*/}
+    top=${base%%-*}
+    is_num "$top" && [ "$((10#$top))" -gt "$n" ] && n=$((10#$top))
+  done
+  n=$((10#$n + 1))
+  echo "$n" >"$dir/queue.seq"
+  ticket="$dir/queue/$(printf '%012d' "$n")-$$"
+  exec {tfd}>"$ticket"
+  flock -n "$tfd" # taken before the queue lock is released, so peers never see an unlocked live ticket
+  exec {qfd}>&-
+}
+
+drop_ticket() {
+  [ -n "$ticket" ] && rm -f "$ticket"
+  [ -n "$tfd" ] && exec {tfd}>&-
+  ticket=""
+  tfd=""
+}
+
+# Sets ahead (live tickets before ours) and waiting (all live tickets, ours included);
+# removes dead, stray and stale tickets.
+ahead=0
+waiting=0
+queue_position() {
+  local t base top x mtime now seen=0
+  ahead=0
+  waiting=0
+  now=$(date +%s)
+  touch "$ticket" 2>/dev/null # keeps our own ticket fresh
+  exec {qfd}>>"$dir/queue.lock"
+  flock "$qfd"
+  for t in "$dir"/queue/*; do
+    [ -e "$t" ] || [ -L "$t" ] || continue
+    base=${t##*/}
+    if [ "$t" = "$ticket" ]; then
+      seen=1
+      waiting=$((waiting + 1))
+      continue
+    fi
+    if [ -L "$t" ] || [ ! -f "$t" ] || [[ ! "$base" =~ ^[0-9]{12}-[0-9]+$ ]]; then
+      rm -f "$t"
+      continue
+    fi
+    mtime=$(stat -c %Y "$t" 2>/dev/null)
+    if is_num "$mtime" && [ "$max_s" != 0 ] && is_num "$max_s" && [ $((now - mtime)) -gt "$max_s" ]; then
+      rm -f "$t" # not touched for longer than any job may run: stale
+      continue
+    fi
+    if { exec {x}<"$t"; } 2>/dev/null; then
+      if flock -n "$x"; then
+        exec {x}<&-
+        rm -f "$t" # nobody holds its lock: the waiter is dead
+        continue
+      fi
+      exec {x}<&-
+    else
+      continue
+    fi
+    waiting=$((waiting + 1))
+    [ "$seen" -eq 0 ] && ahead=$((ahead + 1))
+  done
+  exec {qfd}>&-
+}
+
+child=""
+info=""
+cleanup() {
+  [ -n "$info" ] && rm -f "$info"
+  drop_ticket
+}
+forward() { # $1 signal name, $2 exit code when no job has started yet
+  if [ -n "$child" ]; then
+    kill -"$1" "$child" 2>/dev/null
+  else
+    exit "$2" # still waiting for the slot: nothing to forward, stop waiting
+  fi
+}
+trap cleanup EXIT
+trap 'forward TERM 143' TERM
+trap 'forward INT 130' INT
+trap 'forward HUP 129' HUP
+
+take_ticket
+started=$(date +%s)
+last_note=0
+fd=""
+slot=""
+while [ -z "$slot" ]; do
+  queue_position
+  if [ "$ahead" -eq 0 ]; then
+    for i in $(seq 1 "$slots"); do
+      exec {fd}>>"$dir/slot-$i"
+      if flock -n "$fd"; then
+        slot=$i
+        break
+      fi
+      exec {fd}>&-
+    done
+    [ -n "$slot" ] && break
+  fi
+  now=$(date +%s)
+  if [ $((now - last_note)) -ge "$note_s" ]; then
+    echo "heavy: waiting for a slot, $((now - started))s so far, $ahead ahead of you, $waiting waiting ($(holders))" >&2
+    held=$(longest_holder_s)
+    if [ "$held" -ge "$long_s" ]; then
+      echo "heavy: a holder has run over $((held / 60)) minutes while $waiting wait; split bundled commands (tests, type-check, build) into separate heavy calls." >&2
+    fi
+    last_note=$now
+  fi
+  sleep "$poll_s" {tfd}>&- & wait $! # a background sleep lets a stop signal end the wait at once
+done
+drop_ticket # our turn is over: the next ticket may try the slots
+
+info="$dir/slot-$slot.info"
+printf 'pid=%s\nsince=%s\nsince_epoch=%s\ncmd=%s\n' "$$" "$(date '+%H:%M:%S')" "$(date +%s)" "$(printf '%s ' "$@" | tr '\r\n' '  ' | cut -c1-160)" >"$info"
+
+waited=0
+while [ "$(avail)" -lt "$min_mb" ]; do
+  now=$(date +%s)
+  if [ $waited -eq 0 ] || [ $((now - last_note)) -ge 60 ]; then
+    echo "heavy: waiting for memory ($(avail) MB free, need $min_mb)" >&2
+    last_note=$now
+  fi
+  waited=1
+  sleep 10
+done
+
+# The command runs in the background of this wrapper with the slot descriptor
+# closed and stdin passed through; the wrapper waits and keeps the slot.
+if systemd-run --user --scope --quiet --collect true >/dev/null 2>&1; then
+  timeout --foreground -k 30 "$max_s" \
+    systemd-run --user --scope --quiet --collect --slice=agents.slice \
+    --setenv=HEAVY_INSIDE=1 "$@" <&0 {fd}>&- &
+else
+  HEAVY_INSIDE=1 timeout --foreground -k 30 "$max_s" "$@" <&0 {fd}>&- &
+fi
+child=$!
+ran_from=$(date +%s)
+
+rc=0
+while :; do
+  wait "$child"
+  rc=$?
+  kill -0 "$child" 2>/dev/null || break # a trapped signal interrupted wait
+done
+if [ "$rc" -eq 124 ] && [ "$max_s" != 0 ] && [ $(($(date +%s) - ran_from)) -ge "$max_s" ]; then
+  echo "heavy: stopped after ${max_s}s (HEAVY_MAX_SECONDS); the slot is free again." >&2
+fi
+exit "$rc"

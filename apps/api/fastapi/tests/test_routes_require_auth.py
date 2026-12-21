@@ -254,7 +254,7 @@ ALLOWED: dict[tuple[str, str], str] = {
     (
         "POST",
         "/contact/data-requests",
-    ): "public data-rights request form (Turnstile and rate limits)",
+    ): "deprecated anonymous data request form (Turnstile and rate limits); the signed-in route is POST /contact/me/data-requests",
     ("POST", "/feedback"): "public feedback form",
     (
         "GET",
@@ -409,7 +409,7 @@ def configured(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(bookings_settings, "SELF_SIGNUP_ENABLED", True)
 
 
-@pytest.mark.usefixtures("configured")
+@pytest.mark.usefixtures("configured", "db_async")
 async def test_every_non_public_route_refuses_a_logged_out_request(
     async_client: httpx.AsyncClient,
 ) -> None:

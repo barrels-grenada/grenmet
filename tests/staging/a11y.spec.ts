@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { expectNone, expectUrl } from "./signed-in-safe";
 import { appUrl, expect, host, signInWithPassword, test } from "./staging";
 
 /**
@@ -26,9 +27,9 @@ for (const [name, app, path] of PAGES) {
       .analyze();
     const summary = results.violations.map(
       (violation) =>
-        `${violation.id} (${violation.impact}): ${violation.help}, ${violation.nodes.length} element(s), e.g. ${violation.nodes[0]?.target.join(" ")}`
+        `${violation.id} (${violation.impact}), ${violation.nodes.length} element(s)`
     );
-    expect(summary).toEqual([]);
+    expectNone(summary, "axe found WCAG violations");
   });
 }
 
@@ -85,7 +86,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         );
         expect(
           redirectedToAccess,
-          `${app} redirected to Cloudflare Access but is not expected to be gated`
+          "an app redirected to Cloudflare Access but is not expected to be gated"
         ).toBe(false);
         await page.waitForLoadState("networkidle");
         // None of these six apps boots a theme or sets a .dark class (the
@@ -94,17 +95,19 @@ for (const colorScheme of ["light", "dark"] as const) {
         // would test a state nobody reaches. Assert the emulation took effect
         // so a dark run can never silently be a light one.
         await expect
-          .poll(() =>
-            page.evaluate(
-              () => matchMedia("(prefers-color-scheme: dark)").matches
-            )
+          .poll(
+            async () =>
+              (await page.evaluate(
+                () => matchMedia("(prefers-color-scheme: dark)").matches
+              )) ===
+              (colorScheme === "dark")
           )
-          .toBe(colorScheme === "dark");
+          .toBe(true);
         const results = await new AxeBuilder({ page })
           .withTags(WCAG_TAGS)
           .analyze();
         const describe = (violation: (typeof results.violations)[number]) =>
-          `${violation.id} (${violation.impact}): ${violation.help}, ${violation.nodes.length} element(s), e.g. ${violation.nodes[0]?.target.join(" ")}`;
+          `${violation.id} (${violation.impact}), ${violation.nodes.length} element(s)`;
         for (const violation of results.violations) {
           if (!BLOCKING_IMPACTS.has(violation.impact ?? "")) {
             testInfo.annotations.push({
@@ -113,11 +116,12 @@ for (const colorScheme of ["light", "dark"] as const) {
             });
           }
         }
-        expect(
+        expectNone(
           results.violations
             .filter((violation) => BLOCKING_IMPACTS.has(violation.impact ?? ""))
-            .map(describe)
-        ).toEqual([]);
+            .map(describe),
+          "axe found blocking WCAG violations"
+        );
       });
     }
   });
@@ -159,9 +163,9 @@ test.describe("signed-in account pages", () => {
       await page.emulateMedia({ colorScheme });
       await page.goto(host(stagingDomain, "account"));
       await signInWithPassword(page, account);
-      await expect(page).toHaveURL(ACCOUNT_HOST, { timeout: 30_000 });
+      await expectUrl(page, ACCOUNT_HOST, { timeout: 30_000 });
 
-      for (const [name, path] of ACCOUNT_PAGES) {
+      for (const [, path] of ACCOUNT_PAGES) {
         await page.goto(host(stagingDomain, "account", path));
         await page.waitForLoadState("networkidle");
         const results = await new AxeBuilder({ page })
@@ -169,9 +173,9 @@ test.describe("signed-in account pages", () => {
           .analyze();
         const summary = results.violations.map(
           (violation) =>
-            `${violation.id} (${violation.impact}): ${violation.help}, ${violation.nodes.length} element(s), e.g. ${violation.nodes[0]?.target.join(" ")}`
+            `${violation.id} (${violation.impact}), ${violation.nodes.length} element(s)`
         );
-        expect(summary, name).toEqual([]);
+        expectNone(summary, "axe found WCAG violations on an account page");
       }
     });
   }

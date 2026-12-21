@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarClock,
   CalendarDays,
+  CircleCheckBig,
   ClipboardList,
   FileText,
   GraduationCap,
@@ -15,6 +16,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import { LEAVE_APPROVAL_KEY } from "@/lib/leave-approval-shared";
 
 /**
  * Permission keys that open a link, checked against what the API already
@@ -123,6 +125,13 @@ export function hrNavigation({
           url: `${base}/roster`,
           icon: <CalendarClock />,
           tab: true,
+        },
+        {
+          id: "leave-approvals",
+          title: "Leave approvals",
+          url: `${base}/leave/approvals`,
+          icon: <CircleCheckBig />,
+          requires: LEAVE_APPROVAL_KEY,
         },
         {
           id: "forms",

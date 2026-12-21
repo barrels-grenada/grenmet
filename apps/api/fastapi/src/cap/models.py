@@ -7,13 +7,7 @@ import sqlalchemy as sa
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-# Moved to ``src.hazard_library`` (#3002). Re-exported under the old names as
-# the same objects, never copies: a second ``CapSeverity`` class would rename
-# the OpenAPI components.
-from src.hazard_library.cap_codes import CapCategory as CapCategory
-from src.hazard_library.cap_codes import CapSeverity as CapSeverity
-from src.hazard_library.models import CapHazardProfile as CapHazardProfile
-from src.hazard_library.models import CapProfileState as CapProfileState
+from src.hazard_library.cap_codes import CapCategory, CapSeverity
 from src.orm import Base
 from src.utils.datetime import utc_now
 
@@ -192,6 +186,16 @@ class CapAlert(Base):
     approved_at: Mapped[datetime | None] = column(default=None)
     published_at: Mapped[datetime | None] = column(default=None)
     expired_at: Mapped[datetime | None] = column(default=None)
+    # The author approved their own warning (policy ``allow_self_approval``).
+    # Publishing is not delayed; the warning waits for someone else to mark it
+    # reviewed. Set and cleared only by ``service.approve_alert`` and by an edit
+    # that sends the alert back to DRAFT. Booleans and timestamps, not a status
+    # column: the lifecycle stays in ``lifecycle_state``.
+    self_approved: Mapped[bool] = column(default=False)
+    reviewed_by_user_id: Mapped[uuid.UUID | None] = column(
+        default=None, foreign_key="user.id"
+    )
+    reviewed_at: Mapped[datetime | None] = column(default=None)
     created_at: Mapped[datetime] = column(default_factory=utc_now)
     updated_at: Mapped[datetime] = column(default_factory=utc_now)
 
@@ -490,7 +494,12 @@ class CapJobEvent(Base):
 
 class CapAuditEvent(Base):
     __tablename__ = "audit_event"
-    __table_args__ = {"schema": "cap"}
+    __table_args__ = (
+        # One alert's events by action: _content_authors ("update") and
+        # _has_approval ("approve") run on every approval and staff alert read.
+        sa.Index("cap_audit_event_alert_id_action_idx", "alert_id", "action"),
+        {"schema": "cap"},
+    )
 
     id: Mapped[uuid.UUID] = column(default_factory=uuid.uuid4, primary_key=True)
     alert_id: Mapped[uuid.UUID | None] = column(

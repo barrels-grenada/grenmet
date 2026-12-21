@@ -3,6 +3,13 @@
 @import "@barrelsgd/ui/styles/app-feel";
 @import "@barrelsgd/ui/styles/globals";
 
-/* Tailwind v4 only auto-scans this app's own source; scan the shared package
+/* The sidebar sits on the brand surface so the inset content card reads as the
+   page (docs/design/admin.md). A shared token, no colour of its own. */
+:root {
+  --sidebar: var(--brand-surface);
+}
+
+/* Tailwind v4 only auto-scans this app's own source; scan the shared packages
    so the reused primitives' utilities are generated (docs/design/admin.md). */
 @source "../../node_modules/@barrelsgd/ui/src";
+@source "../../node_modules/@barrelsgd/admin-kit/src";

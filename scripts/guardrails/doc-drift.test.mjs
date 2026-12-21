@@ -42,6 +42,7 @@ const PNPM_BUILTINS = new Set([
   "exec",
   "install",
   "run",
+  "store",
   "test",
   "turbo",
   "vitest",

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expectUrl } from "./signed-in-safe";
 import type { StagingAccount } from "./staging";
 import {
   appUrl,
@@ -49,7 +50,7 @@ export async function signInToPwa(
 ): Promise<void> {
   await page.goto(host(stagingDomain, app));
   await page.getByRole("button", { name: SIGN_IN_BUTTON }).click();
-  await expect(page).toHaveURL(AUTH_HOST_URL);
+  await expectUrl(page, AUTH_HOST_URL);
   await signInWithPassword(page, account);
   await page.waitForURL((url) => isOnApp(url, app, stagingDomain), {
     timeout: 30_000,

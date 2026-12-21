@@ -91,7 +91,7 @@ export function traceLines(manifest, url) {
   const traces = collectTraces(manifest);
   if (traces.length === 0)
     return [
-      "Traces are off for this run (staging sits behind basic auth, and a trace would keep the credentials).",
+      "Traces are off for this run (staging needs an Access token, and a trace would keep it).",
     ];
   const base = url.endsWith("/") ? url : `${url}/`;
   const encode = (path) => encodeURI(path).replace(/#/gu, "%23");

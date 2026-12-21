@@ -45,7 +45,10 @@ const FORWARDED_REQUEST_HEADERS = [
  * Organisation-zone modules that read `X-Barrels-Organisation`. The header is
  * forwarded for these paths only; FastAPI re-checks membership on every call.
  */
-const ORGANISATION_HEADER_PATHS = ["/api/v1/aviationmet/"] as const;
+const ORGANISATION_HEADER_PATHS = [
+  "/api/v1/aviationmet/",
+  "/api/v1/forecast-verification/",
+] as const;
 
 function buildUpstreamHeaders(
   request: NextRequest,

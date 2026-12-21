@@ -11,7 +11,12 @@ import { useId, useState } from "react";
 import { AlertBadges, grenadaTime } from "@/components/desk/desk-panels";
 import { cardSeverity } from "@/lib/desk/board";
 import type { BoardFilter, BoardSection } from "@/lib/desk/board-filter";
-import { ALL_STATES, visibleSections } from "@/lib/desk/board-filter";
+import {
+  ALL_STATES,
+  REVIEW_PENDING,
+  reviewPendingCount,
+  visibleSections,
+} from "@/lib/desk/board-filter";
 
 const CHIP_LABEL: Record<CapLifecycleState, string> = {
   APPROVED: "Approved",
@@ -69,15 +74,20 @@ const CHIP = "h-11 min-h-11 px-3";
  * show how many alerts each stage holds, so an empty chip is visibly empty.
  */
 export function AlertBoardFilter({
+  reviewPendingTotal = null,
   sections,
 }: {
+  /** The server's count of warnings awaiting review; null counts the loaded ones. */
+  reviewPendingTotal?: number | null;
   sections: readonly BoardSection[];
 }) {
   const [filter, setFilter] = useState<BoardFilter>(ALL_STATES);
   const [query, setQuery] = useState("");
   const searchId = useId();
   const shown = visibleSections(sections, filter, query);
-  const filterLabel = filter === ALL_STATES ? null : CHIP_LABEL[filter];
+  let filterLabel: string | null = null;
+  if (filter === REVIEW_PENDING) filterLabel = "Review pending";
+  else if (filter !== ALL_STATES) filterLabel = CHIP_LABEL[filter];
 
   return (
     <div className="space-y-4">
@@ -109,6 +119,18 @@ export function AlertBoardFilter({
             </Button>
           );
         })}
+        <Button
+          aria-pressed={filter === REVIEW_PENDING}
+          className={CHIP}
+          onClick={() =>
+            setFilter(filter === REVIEW_PENDING ? ALL_STATES : REVIEW_PENDING)
+          }
+          size="sm"
+          type="button"
+          variant={filter === REVIEW_PENDING ? "default" : "outline"}
+        >
+          Review pending ({reviewPendingTotal ?? reviewPendingCount(sections)})
+        </Button>
       </fieldset>
       <div className="space-y-2">
         <Label htmlFor={searchId}>Search headline or identifier</Label>

@@ -1,13 +1,9 @@
-import type { Page, Response } from "@playwright/test";
+import type { BrowserContext, Locator, Page, Response } from "@playwright/test";
 import { test as base, expect } from "@playwright/test";
 import { processEnv } from "../kit/env";
 import { claimTotp } from "../kit/totp";
-import type { AccessApp, CloudflareAccessCredentials } from "./access-headers";
-import {
-  accessHeadersFor,
-  parseSetCookie,
-  routeAccessRequest,
-} from "./access-headers";
+import type { CloudflareAccessCredentials } from "./access-headers";
+import { accessHeadersFor, accessRouteHandler } from "./access-headers";
 import type { NetworkProfileName } from "./network-profile";
 import {
   conditionsFor,
@@ -16,6 +12,7 @@ import {
 } from "./network-profile";
 import { formatReport, watchContextHealth } from "./page-health";
 import { fillSecret } from "./secret-fill";
+import { expectUrl } from "./signed-in-safe";
 
 /**
  * Shared fixtures for the staging journeys. playwright.config.ts reads the
@@ -41,19 +38,12 @@ export interface StagingOptions {
    * Undefined skips the admin journeys. Separate from `account`. Never printed.
    */
   adminAccount: StagingAccount | undefined;
-  /** The staging basic-auth gate, for browser contexts a spec opens itself. */
-  basicAuth: { username: string; password: string } | undefined;
   /**
-   * The Cloudflare Access service token for the Events site (CF_ACCESS_CLIENT_ID
-   * and CF_ACCESS_CLIENT_SECRET). Undefined sends nothing. Sent only to the exact
-   * Events origin (access-headers.ts); never printed.
+   * The Cloudflare Access service token (CF_ACCESS_CLIENT_ID and
+   * CF_ACCESS_CLIENT_SECRET). Undefined sends nothing. Sent only to https hosts
+   * under the staging domain (access-headers.ts), by Node, never by the browser; never printed.
    */
   cloudflareAccess: CloudflareAccessCredentials | undefined;
-  /**
-   * True only in the journeys that reach the Events site (access-headers.ts
-   * EVENTS_ACCESS_USE). Off everywhere else, so no other journey carries the token.
-   */
-  eventsAccess: boolean;
   /**
    * "slow" throttles the browser to the #2872 baseline (400 ms, 400 kbit/s) and
    * records paint and load times; set per project from NETWORK_PROFILE (#2905).
@@ -122,6 +112,32 @@ function readTimings(page: Page): Promise<PageTimings> {
   });
 }
 
+/**
+ * Lets a browser context through Cloudflare Access (strict service token
+ * authentication is on and cannot be turned off, see access-headers.ts): one
+ * context-level route sends each request to a staging host through Node with
+ * the token headers and hands the browser the response. The token never enters
+ * the browser, and a redirect to production or a third party goes out without
+ * it. A context a spec opens itself calls this too. No-op without credentials.
+ */
+export async function installStagingAccess(
+  context: BrowserContext,
+  options: {
+    credentials: CloudflareAccessCredentials | undefined;
+    domain: string;
+  }
+): Promise<void> {
+  const { credentials, domain } = options;
+  if (
+    !(
+      credentials && accessHeadersFor(`https://${domain}/`, domain, credentials)
+    )
+  ) {
+    return;
+  }
+  await context.route("**/*", accessRouteHandler(domain, credentials));
+}
+
 export const test = base.extend<
   StagingOptions & { pageHealth: undefined; slowNetwork: undefined }
 >({
@@ -160,7 +176,18 @@ export const test = base.extend<
         });
       }
       // A test that already failed keeps its own error; the report is attached.
-      if (testInfo.status === testInfo.expectedStatus) {
+      // A skipped test (for example one that landed on the Cloudflare Access
+      // login) still fails on any issue from our own hosts; only third-party
+      // noise from the page it skipped on is let through.
+      const skippedOnThirdParty =
+        testInfo.status === "skipped" &&
+        !issues.some((issue) => issue.ownHost !== false);
+      if (testInfo.status === testInfo.expectedStatus && !skippedOnThirdParty) {
+        // The report comes from formatReport: scrubText removes tokens, emails,
+        // query strings and hashes, but NOT free page text. Safety for a signed-in
+        // journey relies on safe-list-reporter.ts printing only line 1 of the error
+        // (here the count, never the report) in the signed-in project.
+        // guard-allow-redacted
         throw new Error(
           `The page showed ${issues.length} error(s) (page-health.ts):\n${report}`
         );
@@ -194,7 +221,7 @@ export const test = base.extend<
       expect(
         timings.firstPaintMs !== undefined &&
           timings.firstPaintMs < SLOW_PAINT_DEADLINE_MS,
-        `nothing painted within ${SLOW_PAINT_DEADLINE_MS} ms on the slow profile`
+        "nothing painted within the deadline on the slow profile"
       ).toBe(true);
       expect(
         scrollsSideways(timings),
@@ -208,79 +235,15 @@ export const test = base.extend<
   requireAccount: [false, { option: true }],
   requireAdminAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
-  basicAuth: [undefined, { option: true }],
   cloudflareAccess: [undefined, { option: true }],
-  eventsAccess: [false, { option: true }],
-  // Adds the Access headers to requests for an Access-gated app's origin, and
-  // only in the journeys that opt in (eventsAccess). The request
-  // is made with Node's fetch, not a Playwright request, so no Playwright log can
-  // hold the headers; see routeAccessRequest for the redirect and error rules.
-  // GMS Pro keeps its Set-Cookie values (the signed-in journey needs
-  // its session); they are stored on the context, never printed.
+  // Routes staging requests through Node with the token (installStagingAccess);
+  // the token itself never reaches the browser.
   accessHeaders: [
-    async (
-      { context, basicAuth, cloudflareAccess, eventsAccess, stagingDomain },
-      use
-    ) => {
-      const gated: {
-        app: AccessApp;
-        credentials: CloudflareAccessCredentials | undefined;
-        enabled: boolean;
-      }[] = [
-        { app: "events", credentials: cloudflareAccess, enabled: eventsAccess },
-      ];
-      for (const { app, credentials, enabled } of gated) {
-        if (
-          !(
-            enabled &&
-            accessHeadersFor(
-              `https://${app}.${stagingDomain}/`,
-              stagingDomain,
-              credentials,
-              app
-            )
-          )
-        ) {
-          continue;
-        }
-        await context.route(
-          `https://${app}.${stagingDomain}/**`,
-          async (route) => {
-            const request = route.request();
-            const decision = await routeAccessRequest(
-              {
-                url: request.url(),
-                method: request.method(),
-                headers: request.headers(),
-                body: request.postDataBuffer(),
-              },
-              {
-                app,
-                domain: stagingDomain,
-                credentials,
-                // The staging basic-auth gate is Traefik's; the Worker has none.
-                basicAuth,
-              }
-            );
-            if (decision.kind === "fallback") {
-              await route.fallback();
-            } else if (decision.kind === "abort") {
-              await route.abort("failed").catch(() => undefined);
-            } else {
-              const cookies = decision.setCookies.flatMap((value) => {
-                const cookie = parseSetCookie(value, request.url());
-                return cookie ? [cookie] : [];
-              });
-              if (cookies.length > 0) await context.addCookies(cookies);
-              await route.fulfill({
-                status: decision.status,
-                headers: decision.headers,
-                body: Buffer.from(decision.body),
-              });
-            }
-          }
-        );
-      }
+    async ({ context, cloudflareAccess, stagingDomain }, use) => {
+      await installStagingAccess(context, {
+        credentials: cloudflareAccess,
+        domain: stagingDomain,
+      });
       await use(undefined);
     },
     { auto: true },
@@ -324,9 +287,7 @@ const LOCAL_PORTS: Record<string, number> = {
 function localOrigin(app: string): string {
   const port = LOCAL_PORTS[app];
   if (port === undefined) {
-    throw new Error(
-      `No local port is mapped for the "${app}" app (docs/ports.md).`
-    );
+    throw new Error("No local port is mapped for this app (docs/ports.md).");
   }
   return `http://${LOCAL_DOMAIN}:${port}`;
 }
@@ -366,7 +327,7 @@ export function onApp(page: Page, app: string): boolean {
 const REGEX_SPECIALS = /[.*+?^${}()|[\]\\/]/gu;
 
 /**
- * A pattern for `expect(page).toHaveURL(...)` that matches a URL on the given
+ * A pattern for `expectUrl(page, ...)` that matches a URL on the given
  * app. On staging it is `^https://<app>\.` (the same patterns the specs used);
  * locally the app's origin.
  *
@@ -469,6 +430,23 @@ async function waitForFormHydration(page: Page): Promise<void> {
 }
 
 /**
+ * Waits until the field holds `value`, failing with a fixed message: the
+ * `toHaveValue` failure prints the expected value, which is the account email
+ * (#3535).
+ */
+async function expectFieldHolds(field: Locator, value: string): Promise<void> {
+  try {
+    await expect
+      .poll(async () => (await field.inputValue()) === value, {
+        timeout: 5000,
+      })
+      .toBe(true);
+  } catch {
+    throw new Error("The sign-in field no longer holds the account value");
+  }
+}
+
+/**
  * Signs in by password from the sign-in page and clicks Sign in. Confirms the
  * Email value stuck before submitting, so a lost keystroke fails here, not as
  * a browser "fill out this field" tooltip. When the account has two-step
@@ -484,14 +462,14 @@ export async function signInWithPassword(
   await waitForFormHydration(page);
   const email = page.getByLabel(EMAIL).first();
   await fillSecret(email, account.email, "the email field");
-  await expect(email).toHaveValue(account.email);
+  await expectFieldHolds(email, account.email);
   await fillSecret(
     page.getByLabel(PASSWORD).first(),
     account.password,
     "the password field"
   );
   // Retries, so a late reset of the form is caught before submitting.
-  await expect(email).toHaveValue(account.email);
+  await expectFieldHolds(email, account.email);
   await page.getByRole("button", { name: SIGN_IN }).click();
   if (account.totpSecret) {
     await enterAuthenticatorCode(page, account.totpSecret);
@@ -569,7 +547,7 @@ export async function signInThroughApp(
   entryPath: string
 ): Promise<void> {
   await page.goto(host(stagingDomain, app, entryPath));
-  await expect(page).toHaveURL(AUTH_HOST_URL);
+  await expectUrl(page, AUTH_HOST_URL);
   await signInWithPassword(page, account);
   await page.waitForURL((url) => isOnApp(url, app, stagingDomain), {
     timeout: 30_000,

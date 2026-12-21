@@ -149,6 +149,7 @@ async def test_the_listing_keeps_only_the_chosen_type(
     assert unset.slug not in _slugs(body)
 
 
+@pytest.mark.no_db_reset
 async def test_an_unknown_type_filter_is_422(async_client: httpx.AsyncClient) -> None:
     response = await async_client.get(LISTING, params={"type": "salon"})
     assert response.status_code == 422, response.text

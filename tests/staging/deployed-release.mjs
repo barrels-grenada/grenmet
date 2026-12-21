@@ -18,14 +18,11 @@ export function readyUrl(domain) {
  */
 export async function readDeployedRelease({
   domain = "staging.barrels.gd",
-  basicAuth,
   fetchImpl = fetch,
 } = {}) {
-  const headers = basicAuth
-    ? { authorization: `Basic ${Buffer.from(basicAuth).toString("base64")}` }
-    : {};
+  // The API host is open (a Cloudflare Access bypass: browser apps call it
+  // cross-origin), so the ready read carries no credential.
   const response = await fetchImpl(readyUrl(domain), {
-    headers,
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!response.ok) {
@@ -104,17 +101,12 @@ function describe(value) {
 /**
  * What the global setup and teardown need, taken from the Playwright config
  * (playwright.config.ts reads the environment once): the commit under test, the
- * staging domain and the basic-auth gate. Nothing is read from the environment
- * here, and the credential is never put in the report metadata.
+ * staging domain. Nothing is read from the environment here.
  */
 export function optionsFrom(config) {
   const use = config.projects[0]?.use ?? {};
-  const credentials = use.httpCredentials;
   return {
     sha: config.metadata?.stagingSha,
     domain: use.stagingDomain,
-    basicAuth: credentials
-      ? `${credentials.username}:${credentials.password}`
-      : undefined,
   };
 }

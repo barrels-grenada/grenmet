@@ -737,6 +737,7 @@ async def test_a_staff_member_sees_and_removes_only_their_own_entries(
     assert after.status == WaitlistStatus.REMOVED.value
 
 
+@pytest.mark.no_db_reset
 async def test_the_studio_routes_need_a_session(
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -751,6 +752,7 @@ async def test_the_studio_routes_need_a_session(
     assert switched.status_code == 401
 
 
+@pytest.mark.no_db_reset
 async def test_the_leave_route_has_no_session_and_no_customer_data(
     async_client: httpx.AsyncClient,
 ) -> None:

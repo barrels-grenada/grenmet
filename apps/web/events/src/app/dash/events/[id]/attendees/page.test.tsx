@@ -61,14 +61,13 @@ beforeEach(() => {
 });
 
 describe("Attendees page", () => {
-  it("marks Attendees as the current section and scopes the nav to this event", async () => {
+  it("scopes the nav to this event", async () => {
     render(await show());
     expect(
       screen.getByRole("heading", { name: "Attendees" })
     ).toBeInTheDocument();
     expect(shell).toHaveBeenCalledWith(
       expect.objectContaining({
-        active: "attendees",
         viewerName: "Ada Byron",
         event: { id: EVENT_ID, ticketed: true, title: "Harbour Fete" },
       })

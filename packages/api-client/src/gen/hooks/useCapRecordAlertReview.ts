@@ -59,7 +59,7 @@ export function capRecordAlertReviewMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/cap/alerts/{alert_id}/reviews`
- * @description Records an optional review by someone other than the author: `reviewed` or `changes_requested`, with a note. Never changes the alert's state. Requires `cap.alert.review`. Audited.
+ * @description Records an optional review by someone other than the author: `reviewed` or `changes_requested`, with a note. Never changes the alert's state. On a self-approved warning, `reviewed` also records who reviewed it and when, and ends its review pending. Requires `cap.alert.review`. Audited.
  * @summary Record a review of a CAP alert
  */
 export function useCapRecordAlertReview<TContext>(

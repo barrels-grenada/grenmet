@@ -1,3 +1,4 @@
+import { expectNoPageErrors, expectUrl } from "./signed-in-safe";
 import {
   appUrl,
   expect,
@@ -40,9 +41,9 @@ test.describe("GMS portal, forecasts desk", {
     if (!account) return;
     const errors = watchPageErrors(page);
     await page.goto(host(stagingDomain, "gms"));
-    await expect(page).toHaveURL(AUTH_HOST);
+    await expectUrl(page, AUTH_HOST);
     await signInWithPassword(page, account);
-    await expect(page).toHaveURL(PORTAL_HOST, { timeout: 30_000 });
+    await expectUrl(page, PORTAL_HOST, { timeout: 30_000 });
 
     const response = await page.goto(
       host(stagingDomain, "gms", "/wxproducts/fcsts")
@@ -52,6 +53,6 @@ test.describe("GMS portal, forecasts desk", {
       page.getByRole("heading", { level: 1, name: FORECASTS_HEADING })
     ).toBeVisible();
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
-    expect(errors).toEqual([]);
+    expectNoPageErrors(errors);
   });
 });

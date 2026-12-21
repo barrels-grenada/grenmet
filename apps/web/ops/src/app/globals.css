@@ -12,3 +12,4 @@
    so the reused primitives' utilities are generated (docs/design-system.md). */
 @source "../../node_modules/@barrelsgd/ui/src";
 @source "../../node_modules/@barrelsgd/gms/src";
+@source "../../node_modules/@barrelsgd/admin-kit/src";

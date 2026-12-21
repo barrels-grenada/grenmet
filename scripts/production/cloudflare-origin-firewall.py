@@ -8,7 +8,7 @@ outbound rule stay exactly as they are. Dry run is the default.
     # needs an authenticated doctl (doctl auth init) with write access to firewalls
     python3 scripts/production/cloudflare-origin-firewall.py --firewall core-staging            # plan
     python3 scripts/production/cloudflare-origin-firewall.py --firewall core-staging --apply    # change
-    python3 scripts/production/cloudflare-origin-firewall.py --firewall core-staging --restore-open --apply
+    python3 scripts/production/cloudflare-origin-firewall.py --firewall core-production --restore-open --apply
 
 Why the Cloud Firewall and not ufw: Docker's own iptables rules for published
 ports run before ufw's, so ufw cannot close 80/443 on the droplet
@@ -123,6 +123,7 @@ def main(argv):
     parser.add_argument("--firewall", required=True, help="DigitalOcean firewall name or id")
     parser.add_argument("--apply", action="store_true", help="make the change (default: print the plan)")
     parser.add_argument("--restore-open", action="store_true", help="rollback: allow 80/443 from everyone again")
+    parser.add_argument("--i-understand-staging-is-ungated", action="store_true", help="allow --restore-open on a staging firewall (staging has no password: Cloudflare Access is its only gate)")
     parser.add_argument("--current-json", help="read the firewall listing from this file instead of doctl (offline plan)")
     args = parser.parse_args(argv)
     if args.apply and args.current_json:
@@ -130,6 +131,8 @@ def main(argv):
 
     listing = json.loads(Path(args.current_json).read_text()) if args.current_json else doctl("compute", "firewall", "list")
     firewall = find_firewall(args.firewall, listing)
+    if args.restore_open and not args.i_understand_staging_is_ungated and "staging" in f"{args.firewall} {firewall.get('name', '')}".lower():
+        raise ValueError("refusing --restore-open on a staging firewall: staging has no password layer, and opening 80/443 lets direct-to-IP requests skip Cloudflare Access; pass --i-understand-staging-is-ungated only after another gate is in place")
     addresses = EVERYONE if args.restore_open else load_cloudflare_ranges()
     add, remove = plan(firewall, addresses)
 

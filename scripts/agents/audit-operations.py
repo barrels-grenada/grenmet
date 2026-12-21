@@ -30,7 +30,7 @@ SOURCES = (
     "secrets",
 )
 TARGETS = {"eregister-sends": "email", "wis2-sends": "wis2"}
-BACKUP_KINDS = {"core", "weather", "objects", "sutron"}
+BACKUP_KINDS = {"core", "weather", "objects", "sutron", "cms-media"}
 TRACKED_JOBS = {
     "process_cap_jobs",
     "ingest_cap_feeds",

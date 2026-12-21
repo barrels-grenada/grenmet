@@ -189,8 +189,10 @@ test("the required-check jobs are never narrowed by selection", () => {
     assert.doesNotMatch(web[id].condition, SELECTION_OUTPUTS, id);
     assert.match(web[id].condition, WEBCHECKS_SKIP, id);
   }
-  const client = workflow("ci-api-client.yml");
-  assert.ok(!client.includes("select-checks"));
+  // api-client selects through its own fail-open changes job (#4494): the
+  // job still reports on every pull request (a skipped job passes), and every
+  // event but a pull request into dev selects everything, so the dev push and
+  // merge-queue results that promotion reads are never narrowed.
 });
 
 test("workflows that select through a changes job fail open", () => {
@@ -198,6 +200,7 @@ test("workflows that select through a changes job fail open", () => {
     "e2e.yml": ["journeys", "journeys"],
     "codeql.yml": ["analyze", "codeql"],
     "api-breaking-changes.yml": ["breaking", "apiContract"],
+    "ci-api-client.yml": ["api-client", "apiContract"],
   };
   for (const [name, [target, output]] of Object.entries(expectations)) {
     const all = jobs(workflow(name));
@@ -297,4 +300,15 @@ test("the path map still selects the API suite for every repository path its tes
       `API tests mention ${top}, but a change there would skip the API suite`
     );
   }
+});
+
+test("ci-api-client does not repeat the gaa-admin type-check that ci-web owns (#4494)", () => {
+  assert.doesNotMatch(
+    workflow("ci-api-client.yml"),
+    /^\s*run:.*web-gaa-admin.*type-check/m
+  );
+  assert.match(
+    workflow("ci-web.yml"),
+    /run: pnpm type-check \$\{\{ \(github\.event_name == 'pull_request'/
+  );
 });

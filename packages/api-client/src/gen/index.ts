@@ -316,6 +316,7 @@ export { capGetAlertDelivery } from "./clients/capGetAlertDelivery.js";
 export { capGetAlertDissemination } from "./clients/capGetAlertDissemination.js";
 export { capGetAlerts } from "./clients/capGetAlerts.js";
 export { capGetAlertsGeojson } from "./clients/capGetAlertsGeojson.js";
+export { capGetAlertXml } from "./clients/capGetAlertXml.js";
 export { capGetAudit } from "./clients/capGetAudit.js";
 export { capGetCapSettings } from "./clients/capGetCapSettings.js";
 export { capGetCapXml } from "./clients/capGetCapXml.js";
@@ -404,6 +405,7 @@ export { commerceOrgUpdateProduct } from "./clients/commerceOrgUpdateProduct.js"
 export { commerceOrgVoidSale } from "./clients/commerceOrgVoidSale.js";
 export { contactSendContactMessage } from "./clients/contactSendContactMessage.js";
 export { contactSendDataRequest } from "./clients/contactSendDataRequest.js";
+export { contactSendMyDataRequest } from "./clients/contactSendMyDataRequest.js";
 export { contactSendSiteContactMessage } from "./clients/contactSendSiteContactMessage.js";
 export { contactsEraseOrgContact } from "./clients/contactsEraseOrgContact.js";
 export { contactsGetOrgContact } from "./clients/contactsGetOrgContact.js";
@@ -2768,6 +2770,12 @@ export {
   capGetAlertsGeojsonQueryOptions,
   useCapGetAlertsGeojson,
 } from "./hooks/useCapGetAlertsGeojson.js";
+export type { CapGetAlertXmlQueryKey } from "./hooks/useCapGetAlertXml.js";
+export {
+  capGetAlertXmlQueryKey,
+  capGetAlertXmlQueryOptions,
+  useCapGetAlertXml,
+} from "./hooks/useCapGetAlertXml.js";
 export type { CapGetAuditQueryKey } from "./hooks/useCapGetAudit.js";
 export {
   capGetAuditQueryKey,
@@ -3250,6 +3258,11 @@ export {
   contactSendDataRequestMutationOptions,
   useContactSendDataRequest,
 } from "./hooks/useContactSendDataRequest.js";
+export {
+  contactSendMyDataRequestMutationKey,
+  contactSendMyDataRequestMutationOptions,
+  useContactSendMyDataRequest,
+} from "./hooks/useContactSendMyDataRequest.js";
 export {
   contactSendSiteContactMessageMutationKey,
   contactSendSiteContactMessageMutationOptions,
@@ -7849,6 +7862,7 @@ export { dataFormat } from "./models/DataFormat.js";
 export type { DataParameter } from "./models/DataParameter.js";
 export { dataParameter } from "./models/DataParameter.js";
 export type { DataRequestCreate } from "./models/DataRequestCreate.js";
+export type { DataRequestMeCreate } from "./models/DataRequestMeCreate.js";
 export type { DateOfBirthStaffSet } from "./models/DateOfBirthStaffSet.js";
 export type { DateOfBirthStaffView } from "./models/DateOfBirthStaffView.js";
 export type { DeductionCategory } from "./models/DeductionCategory.js";
@@ -13341,6 +13355,7 @@ export {
   capGetAlertsErrorSchema,
   capGetAlertsQueryLifecycleStateSchema,
   capGetAlertsQueryPageSchema,
+  capGetAlertsQueryReviewPendingSchema,
   capGetAlertsQuerySchema,
   capGetAlertsQuerySizeSchema,
   capGetAlertsResponseSchema,
@@ -13349,6 +13364,17 @@ export {
   capGetAlertsStatus403Schema,
   capGetAlertsStatus422Schema,
 } from "./zod/capGetAlertsSchema.js";
+export {
+  capGetAlertXmlErrorSchema,
+  capGetAlertXmlPathAlertIdSchema,
+  capGetAlertXmlPathSchema,
+  capGetAlertXmlResponseSchema,
+  capGetAlertXmlStatus200Schema,
+  capGetAlertXmlStatus401Schema,
+  capGetAlertXmlStatus403Schema,
+  capGetAlertXmlStatus404Schema,
+  capGetAlertXmlStatus422Schema,
+} from "./zod/capGetAlertXmlSchema.js";
 export {
   capGetAuditErrorSchema,
   capGetAuditQueryAlertIdSchema,
@@ -14635,6 +14661,15 @@ export {
   contactSendDataRequestStatus422Schema,
 } from "./zod/contactSendDataRequestSchema.js";
 export {
+  contactSendMyDataRequestBodySchema,
+  contactSendMyDataRequestErrorSchema,
+  contactSendMyDataRequestResponseSchema,
+  contactSendMyDataRequestStatus202Schema,
+  contactSendMyDataRequestStatus401Schema,
+  contactSendMyDataRequestStatus403Schema,
+  contactSendMyDataRequestStatus422Schema,
+} from "./zod/contactSendMyDataRequestSchema.js";
+export {
   contactSendSiteContactMessageBodySchema,
   contactSendSiteContactMessageErrorSchema,
   contactSendSiteContactMessagePathSchema,
@@ -14830,6 +14865,7 @@ export { dashboardRequestSchema } from "./zod/dashboardRequestSchema.js";
 export { dataFormatSchema } from "./zod/dataFormatSchema.js";
 export { dataParameterSchema } from "./zod/dataParameterSchema.js";
 export { dataRequestCreateSchema } from "./zod/dataRequestCreateSchema.js";
+export { dataRequestMeCreateSchema } from "./zod/dataRequestMeCreateSchema.js";
 export { dateOfBirthStaffSetSchema } from "./zod/dateOfBirthStaffSetSchema.js";
 export { dateOfBirthStaffViewSchema } from "./zod/dateOfBirthStaffViewSchema.js";
 export { deductionCategorySchema } from "./zod/deductionCategorySchema.js";

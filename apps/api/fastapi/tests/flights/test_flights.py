@@ -161,6 +161,7 @@ async def test_worker_cron_is_noop_when_flag_off(
 _URL = "/api/v1/flights/board"
 
 
+@pytest.mark.no_db_reset
 async def test_the_board_may_be_cached_by_browser_and_edge(
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -171,6 +172,7 @@ async def test_the_board_may_be_cached_by_browser_and_edge(
     )
 
 
+@pytest.mark.no_db_reset
 async def test_endpoint_unavailable_when_flag_off(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -183,6 +185,7 @@ async def test_endpoint_unavailable_when_flag_off(
     assert body["rows"] == []
 
 
+@pytest.mark.no_db_reset
 async def test_endpoint_returns_cached_rows_when_enabled(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -203,6 +206,7 @@ async def test_endpoint_returns_cached_rows_when_enabled(
     assert len(body["rows"]) == 2
 
 
+@pytest.mark.no_db_reset
 async def test_endpoint_unavailable_when_cache_empty(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -216,6 +220,7 @@ async def test_endpoint_unavailable_when_cache_empty(
     assert response.json()["available"] is False
 
 
+@pytest.mark.no_db_reset
 async def test_endpoint_rejects_unsupported_airport(
     async_client: httpx.AsyncClient,
 ) -> None:

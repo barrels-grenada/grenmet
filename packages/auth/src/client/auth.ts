@@ -14,7 +14,8 @@ async function revokeSession(path: string): Promise<void> {
 export function signOut(signInPath = "/signin"): void {
   if (typeof window === "undefined") return;
 
-  revokeSession("/auth/logout").finally(() => {
+  // revokeSession() swallows its own failure, so the redirect always runs.
+  void revokeSession("/auth/logout").finally(() => {
     window.location.replace(signInPath);
   });
 }
@@ -22,7 +23,8 @@ export function signOut(signInPath = "/signin"): void {
 export function signOutEverywhere(signInPath = "/signin"): void {
   if (typeof window === "undefined") return;
 
-  revokeSession("/auth/logout-all").finally(() => {
+  // revokeSession() swallows its own failure, so the redirect always runs.
+  void revokeSession("/auth/logout-all").finally(() => {
     window.location.replace(signInPath);
   });
 }

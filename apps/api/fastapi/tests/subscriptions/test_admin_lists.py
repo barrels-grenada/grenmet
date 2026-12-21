@@ -3,6 +3,7 @@
 import uuid
 
 import httpx
+import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -55,6 +56,7 @@ async def test_reads_need_the_permission(
         assert resp.status_code == 403, path
 
 
+@pytest.mark.no_db_reset
 async def test_reads_need_sign_in(async_client: httpx.AsyncClient) -> None:
     resp = await async_client.get(_URL)
     assert resp.status_code == 401

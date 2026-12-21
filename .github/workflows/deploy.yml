@@ -191,16 +191,12 @@ jobs:
           EMAIL: ${{ secrets.EMAIL }}
           USERNAME: ${{ secrets.USERNAME }}
           HASHED_PASSWORD: ${{ secrets.HASHED_PASSWORD }}
-          # Staging-only Traefik basic auth (htpasswd bcrypt lines); render-env.py
-          # requires them on staging. Never exported on production (Compose would
-          # otherwise read them from the shell).
-          STAGING_BASIC_AUTH_USERS: ${{ inputs.environment == 'staging' && secrets.STAGING_BASIC_AUTH_USERS || '' }}
+          # Staging-only Adminer basic auth (htpasswd bcrypt lines); render-env.py
+          # requires it on staging. Never exported on production (Compose would
+          # otherwise read it from the shell).
           ADMINER_BASIC_AUTH_USERS: ${{ inputs.environment == 'staging' && secrets.ADMINER_BASIC_AUTH_USERS || '' }}
-          # user:password of one STAGING_BASIC_AUTH_USERS entry, so the post-deploy
-          # smoke can pass the staging gate. Unset on production.
-          STAGING_PROBE_CREDENTIALS: ${{ inputs.environment == 'staging' && secrets.STAGING_PROBE_CREDENTIALS || '' }}
           # Cloudflare Access service token for events.<domain> on staging (#3429);
-          # smoke.mjs sends it only to https://events.<domain>, without following redirects. Unset on production.
+          # smoke.mjs sends it only to https hosts under <domain>, never following a redirect out of it. Unset on production.
           CF_ACCESS_CLIENT_ID: ${{ inputs.environment == 'staging' && secrets.CF_ACCESS_CLIENT_ID || '' }}
           CF_ACCESS_CLIENT_SECRET: ${{ inputs.environment == 'staging' && secrets.CF_ACCESS_CLIENT_SECRET || '' }}
           # Application object storage reads STORAGE_* in every environment (issue #1146).
@@ -317,7 +313,6 @@ jobs:
           BETTERSTACK_API_TOKEN: ${{ secrets.BETTERSTACK_API_TOKEN }}
           PROBE_INCIDENTS_ENABLED: ${{ vars.PROBE_INCIDENTS_ENABLED }}
           PROBE_MAINTENANCE: ${{ vars.PROBE_MAINTENANCE }}
-          STAGING_PROBE_CREDENTIALS: ${{ inputs.environment == 'staging' && secrets.STAGING_PROBE_CREDENTIALS || '' }}
           # Live API contract subset (#2927): this environment's synthetic member
           # account. Unset leaves the signed-in checks off.
           CONTRACT_MEMBER_EMAIL: ${{ secrets.CONTRACT_MEMBER_EMAIL }}
@@ -328,7 +323,7 @@ jobs:
           PROBE_ACCESS_CLIENT_SECRET: ${{ secrets.PROBE_ACCESS_CLIENT_SECRET }}
         run: |
           set -euo pipefail
-          sudo --preserve-env=DEPLOY_ENV,GITHUB_SHA,PROBE_HEARTBEAT_URL,BETTERSTACK_API_TOKEN,PROBE_INCIDENTS_ENABLED,PROBE_MAINTENANCE,STAGING_PROBE_CREDENTIALS,CONTRACT_MEMBER_EMAIL,CONTRACT_MEMBER_PASSWORD,PROBE_ACCESS_CLIENT_ID,PROBE_ACCESS_CLIENT_SECRET bash ../../scripts/monitoring/install.sh
+          sudo --preserve-env=DEPLOY_ENV,GITHUB_SHA,PROBE_HEARTBEAT_URL,BETTERSTACK_API_TOKEN,PROBE_INCIDENTS_ENABLED,PROBE_MAINTENANCE,CONTRACT_MEMBER_EMAIL,CONTRACT_MEMBER_PASSWORD,PROBE_ACCESS_CLIENT_ID,PROBE_ACCESS_CLIENT_SECRET bash ../../scripts/monitoring/install.sh
       # Marks the release deployed in Sentry so issues show "first seen in" and
       # regressions per deploy. Release = commit SHA, matching SENTRY_RELEASE
       # (render-env.py) and NEXT_PUBLIC_RELEASE (build-web-images.yml). Optional:

@@ -148,6 +148,7 @@ async def test_the_link_works_once(
     assert (await async_client.post(ROUTE, json=body)).status_code == 400
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_a_made_up_link_is_refused(async_client: httpx.AsyncClient) -> None:
     response = await async_client.post(
         ROUTE, json={"token": "made-up", "new_password": NEW_PASSWORD}

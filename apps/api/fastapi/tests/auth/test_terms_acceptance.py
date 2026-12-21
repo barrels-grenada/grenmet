@@ -188,6 +188,7 @@ async def test_a_sign_in_without_versions_still_works_then_gate_asks(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("db_async")
 async def test_the_current_versions_are_public(async_client):
     response = await async_client.get(f"{BASE}/terms/current")
     assert response.status_code == 200
@@ -391,6 +392,7 @@ async def test_an_account_with_no_record_needs_to_agree(async_client, db_async):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("db_async")
 async def test_the_terms_routes_need_a_signed_in_account(async_client):
     assert (await async_client.get(f"{BASE}/users/me/terms")).status_code == 401
     assert (

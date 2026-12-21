@@ -111,3 +111,40 @@ for listed, downloaded in [(5, 0), (5, 3), (0, 2)]:
 `,
   ]);
 });
+
+test("cms-media volume archive validates its config and tars read-only through the pinned helper", () => {
+  execFileSync("python3", [
+    "-c",
+    `
+import importlib.util
+import tempfile
+from pathlib import Path
+from unittest import mock
+spec = importlib.util.spec_from_file_location("files", "scripts/production/backup-files.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+image = "registry.example/tar@sha256:" + "a" * 64
+with tempfile.TemporaryDirectory() as directory:
+    target = Path(directory) / "media.tar.gz"
+    calls = []
+    with mock.patch.object(module, "run", lambda args, **kwargs: calls.append(args)):
+        module.archive_volume({"volume": "grenmet_cms-media", "archive_image": image}, target)
+    assert calls[0] == ["docker", "volume", "inspect", "grenmet_cms-media"]
+    tar = calls[1]
+    assert "--network=none" in tar and "type=volume,source=grenmet_cms-media,target=/source,readonly" in tar and tar[-1] == "." and image in tar
+    for bad in [{"volume": "x,source=/etc", "archive_image": image}, {"volume": "../x", "archive_image": image}, {"volume": "v", "archive_image": "alpine:latest"}]:
+        with mock.patch.object(module, "run", lambda args, **kwargs: calls.append(args)):
+            try:
+                module.archive_volume(bad, target)
+            except ValueError:
+                continue
+        raise AssertionError("accepted " + repr(bad))
+    try:
+        module.backup({"environment": "production", "kind": "cms-media-x"})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unknown kind accepted")
+`,
+  ]);
+});

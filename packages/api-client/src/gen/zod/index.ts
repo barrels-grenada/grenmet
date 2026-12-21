@@ -4022,6 +4022,7 @@ export {
   capGetAlertsErrorSchema,
   capGetAlertsQueryLifecycleStateSchema,
   capGetAlertsQueryPageSchema,
+  capGetAlertsQueryReviewPendingSchema,
   capGetAlertsQuerySchema,
   capGetAlertsQuerySizeSchema,
   capGetAlertsResponseSchema,
@@ -4030,6 +4031,17 @@ export {
   capGetAlertsStatus403Schema,
   capGetAlertsStatus422Schema,
 } from "./capGetAlertsSchema.js";
+export {
+  capGetAlertXmlErrorSchema,
+  capGetAlertXmlPathAlertIdSchema,
+  capGetAlertXmlPathSchema,
+  capGetAlertXmlResponseSchema,
+  capGetAlertXmlStatus200Schema,
+  capGetAlertXmlStatus401Schema,
+  capGetAlertXmlStatus403Schema,
+  capGetAlertXmlStatus404Schema,
+  capGetAlertXmlStatus422Schema,
+} from "./capGetAlertXmlSchema.js";
 export {
   capGetAuditErrorSchema,
   capGetAuditQueryAlertIdSchema,
@@ -5316,6 +5328,15 @@ export {
   contactSendDataRequestStatus422Schema,
 } from "./contactSendDataRequestSchema.js";
 export {
+  contactSendMyDataRequestBodySchema,
+  contactSendMyDataRequestErrorSchema,
+  contactSendMyDataRequestResponseSchema,
+  contactSendMyDataRequestStatus202Schema,
+  contactSendMyDataRequestStatus401Schema,
+  contactSendMyDataRequestStatus403Schema,
+  contactSendMyDataRequestStatus422Schema,
+} from "./contactSendMyDataRequestSchema.js";
+export {
   contactSendSiteContactMessageBodySchema,
   contactSendSiteContactMessageErrorSchema,
   contactSendSiteContactMessagePathSchema,
@@ -5511,6 +5532,7 @@ export { dashboardRequestSchema } from "./dashboardRequestSchema.js";
 export { dataFormatSchema } from "./dataFormatSchema.js";
 export { dataParameterSchema } from "./dataParameterSchema.js";
 export { dataRequestCreateSchema } from "./dataRequestCreateSchema.js";
+export { dataRequestMeCreateSchema } from "./dataRequestMeCreateSchema.js";
 export { dateOfBirthStaffSetSchema } from "./dateOfBirthStaffSetSchema.js";
 export { dateOfBirthStaffViewSchema } from "./dateOfBirthStaffViewSchema.js";
 export { deductionCategorySchema } from "./deductionCategorySchema.js";

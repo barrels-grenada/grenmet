@@ -10,10 +10,12 @@ or the model:
     AVIATIONMET_ANTHROPIC_API_KEY=... uv run --frozen --package fast-back \
         python scripts/eval_taf_summary.py --i-accept-cost
 
-For every fixture in ``tests/fixtures/tgpy_reports.json`` it asks the model for a
-summary and checks that every number in it appears in the source reports (the same
-check the live route applies, ``src.aviationmet.summary_check``), that no advice
-wording is used, and that the headline is within its limit. It prints one line per
+For every fixture in ``tests/fixtures/tgpy_reports.json`` (or, with ``--corpus N``, an
+evenly spread sample of N real TGPY pairs from ``tests/fixtures/aviation_corpus``) it
+asks the model for a summary and checks that every number in it appears in the source
+reports, that no advice wording is used, that no weather phenomenon is invented or left
+out, and that the headline is within its limit (the same check the live route applies,
+``src.aviationmet.summary_check``). It prints one line per
 fixture and exits 1 if any fails. Nothing is stored and no API route is involved.
 """
 
@@ -38,7 +40,22 @@ def _parse() -> argparse.Namespace:
         action="store_true",
         help="required: confirms you know this makes billed API calls",
     )
+    parser.add_argument(
+        "--corpus",
+        type=int,
+        metavar="N",
+        help="use N evenly spread real TGPY TAF and METAR pairs instead of the fixtures",
+    )
     return parser.parse_args()
+
+
+def _corpus_sample(count: int) -> list[dict[str, str]]:
+    # Only the eval touches the test helpers; the app never imports them.
+    from tests.aviationmet.corpus_pairs import pairs
+
+    cases = pairs()
+    step = max(len(cases) // max(count, 1), 1)
+    return cases[::step][:count]
 
 
 async def _run(cases: list[dict[str, str]], api_key: str) -> int:
@@ -69,7 +86,9 @@ async def _run(cases: list[dict[str, str]], api_key: str) -> int:
 
 def main() -> int:
     args = _parse()
-    cases = json.loads(FIXTURES.read_text())
+    cases = (
+        _corpus_sample(args.corpus) if args.corpus else json.loads(FIXTURES.read_text())
+    )
     if not args.i_accept_cost:
         print(
             f"Refusing to run: this makes {len(cases)} billed Anthropic API calls "

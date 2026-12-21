@@ -377,7 +377,8 @@ export function DailyStatusEditor() {
                   inert={pendingAction !== null}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    form.handleSubmit();
+                    // No form-level onSubmit: the buttons run the saves, so there is nothing to await.
+                    void form.handleSubmit();
                   }}
                 >
                   <FieldGroup>

@@ -9,13 +9,13 @@ work that waits for someone else.
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.approvals import sources
 from src.approvals.sources import ApprovalKind, PendingApproval
 
-from .models import CapAlert, CapInfo, CapLifecycleState
+from .models import CapAlert, CapAuditEvent, CapInfo, CapLifecycleState
 
 if TYPE_CHECKING:
     from src.organisations.dependencies import OrgContext
@@ -55,6 +55,12 @@ async def pending(
         .where(
             CapAlert.lifecycle_state == CapLifecycleState.SUBMITTED,
             CapAlert.created_by_user_id != caller.user.id,
+            # Nor one the caller edited: an editor is an author too.
+            ~exists().where(
+                CapAuditEvent.alert_id == CapAlert.id,
+                CapAuditEvent.action == "update",
+                CapAuditEvent.actor_user_id == caller.user.id,
+            ),
         )
         .order_by(CapAlert.submitted_at.desc().nulls_last(), CapAlert.id.desc())
         .limit(limit)

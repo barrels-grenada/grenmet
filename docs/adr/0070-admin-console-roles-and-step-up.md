@@ -87,6 +87,7 @@ plain `user_role` links; no employment record is needed. Role names avoid the ap
 | `console-developer` | `app.barrels-admin.access`, `platform.health.read`, `platform.logs.read`, `organisations.api_keys.read` | `feature_flags.manage` |
 | `console-staff` | `app.barrels-admin.access`, `moderation.organisers.read`, `moderation.organisers.decide`, `user.read.all`, `user.support.manage`, `billing.invoice.read` | none |
 | `console-admin` | `app.barrels-admin.access`, `organisations.platform.manage`, `organisations.api_keys.read`, `organisations.api_keys.revoke`, `audit.entries.read` | `billing.manage` |
+| `console-auditor` | `app.barrels-admin.access` | `user.read.all`, `audit.entries.read` (read-only, for the automated staging checks, #4343; no write, manage, decide, revoke or support key) |
 | Superuser (`is_superuser`) | none: enforced in routes, as today | all of the above |
 
 Superuser-only actions stay route checks with `require_superuser_mfa` plus step-up:

@@ -1,3 +1,4 @@
+import { expectNoPageErrors } from "./signed-in-safe";
 import { expect, host, test, watchPageErrors } from "./staging";
 
 /**
@@ -26,6 +27,6 @@ test.describe("GMS Pro, home", {
     await expect(
       page.getByRole("heading", { level: 2, name: ACCESS_EXPLAINED })
     ).toBeVisible();
-    expect(errors).toEqual([]);
+    expectNoPageErrors(errors);
   });
 });

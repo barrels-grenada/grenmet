@@ -103,6 +103,9 @@ function RaiseToWarningDialogContent({
         return;
       }
       openWarningDraft(result.alertId);
+    } catch {
+      // A rejected call must not leave the dialog stuck on pending.
+      setError("Could not raise the warning. Try again.");
     } finally {
       setPending(false);
     }
@@ -193,7 +196,7 @@ function RaiseToWarningDialogContent({
             onClick={(event) => {
               // Keep the dialog open until the warning draft exists.
               event.preventDefault();
-              confirm();
+              void confirm();
             }}
           >
             {pending ? "Raising…" : "Raise to warning"}

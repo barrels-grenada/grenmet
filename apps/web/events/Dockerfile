@@ -75,7 +75,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 # Explicit application sources and workspace dependency closure.
 COPY packages/tsconfig/ packages/tsconfig/
+COPY packages/theme/ packages/theme/
 COPY packages/ui/ packages/ui/
+COPY packages/admin-kit/ packages/admin-kit/
 COPY packages/api-client/ packages/api-client/
 COPY packages/auth/ packages/auth/
 COPY apps/web/events/ apps/web/events/

@@ -80,6 +80,7 @@ def test_rejects_unknown_fields_and_example_text(values, error):
     assert error in validation.preview(payload(values=values), now=NOW).errors
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_preview_endpoint_requires_kind_access(async_client, actor):
     async def author():
         return ProductAuthor(actor, ["marine"])
@@ -103,6 +104,7 @@ async def test_preview_endpoint_requires_kind_access(async_client, actor):
         app.dependency_overrides.pop(get_author, None)
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_anonymous_preview_is_denied(async_client):
     response = await async_client.post(
         "/api/v1/wxproducts/products/preview", json=payload().model_dump(mode="json")

@@ -92,7 +92,7 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   Stripe adapter is test mode only with no live card rail; do not remove it
   before the ADR-0027 gate. Backend: `src/payments/AGENTS.md`.
 - **Superusers (ADR-0059).** `/superusers` (nav link "Superusers") invites a superuser by email and lists open invitations with Revoke (confirmed). Forms post to `app/(console)/superusers/actions.ts`; invite success clears the form, refusals keep it. 403 means set up or sign in again with the authenticator (not reported); `?notice=` codes are fixed (`superuserNoticeFor`). Backend: `apps/api/fastapi/src/auth/AGENTS.md`.
-- **Key-aware console (ADR-0070 step 5).** `getStaffGate` admits a superuser, or an active holder of `app.barrels-admin.access` (keys from `GET /auth/staff/me`, only read for non-superusers). `src/lib/console-access.ts` maps each section to its key; the sidebar, overview shortcuts, `requireGate(path)` and `getSectionGate(path)` use it. Display only: FastAPI re-checks every call. Organisations, moderation and payments are superuser-only until their API routes take a key (follow-up #2442); bookings listings map to `bookings.listing.approve`, which no console role seed carries yet (a role-seed gap, so superuser-only for now).
+- **Key-aware console (ADR-0070 step 5).** `getStaffGate` admits a superuser, or an active holder of `app.barrels-admin.access` (keys from `GET /auth/staff/me`, only read for non-superusers). `src/lib/console-access.ts` maps each section to its key; the sidebar, the Overview sections, `requireGate(path)` and `getSectionGate(path)` use it. Display only: FastAPI re-checks every call. Organisations, moderation and payments are superuser-only until their API routes take a key (follow-up #2442); bookings listings map to `bookings.listing.approve`, which no console role seed carries yet (a role-seed gap, so superuser-only for now).
 - **Mailing lists (#2646).** `/mailing-lists` lists every mailing and Notify me list with counts; `/mailing-lists/[key]` shows the people (status filter, paged). Read only, `subscriptions.read`; the API audits every people read and never returns an unsubscribed address (`src/lib/mailing-lists-api.ts`).
 - **Access reviews (#2274, moved from the GMS portal).** `/access-reviews` (superuser-only, like `GET /auth/access-reviews`) lists assignments with permissions, scope, expiry and review history; Retain and Revoke are plain forms posting to `access-reviews/actions.ts` (reason 5-1000 characters, fixed `?notice=` codes). The API needs `auth.access_reviews.decide`, refuses self-review (403 `review-refused`) and asks a step-up for a revoke (`StepUpPrompt`).
 - **Audit log (ADR-0070).** `/audit` lists `GET /audit/admin/entries` (`audit.entries.read`); render changes exactly as the API masks them.
@@ -128,8 +128,23 @@ Zod schemas from `@barrelsgd/api-client` (`src/lib/api.ts`):
 - `/billing/customers`, `/billing/invoices` (+ `/issue`, `/void`, `/payments`, `/pdf`) and `/billing/receivables` (`billing.manage` or superuser; `src/lib/billing-api.ts`).
 - Status probes (`src/lib/status.ts`): `GET /utils/health-check/` and
   `GET /utils/ready/`. The API has no worker heartbeat or deploy-history
-  endpoint, so those cards say "Unknown"/"Not set". Add the endpoint first,
-  then the card.
+  endpoint, so the worker tile says "Unknown" and the release shows in the
+  page description. Add the endpoint first, then the tile.
+- **Shell and Overview (#4450, ADR-0068).** The console sits in the shared
+  `AdminShell` (`components/console-shell.tsx`; navigation `components/console-nav.tsx`,
+  filtered per person with `filterNavigation`). Plain pages outside it (sign-in,
+  root 404 and error, the refusal) use `PlainPage` for their own skip link and
+  `main`; inside the shell `(console)/not-found.tsx` and `error.tsx` add none.
+  Overview (`lib/dashboard-data.ts` reads, `lib/dashboard.ts` maps,
+  `components/dashboard-panels.tsx` draws) shows, each only for the keys that
+  open it: system status (OK, Problem, Unknown; `platform.health.read`), one
+  merged "Needs a decision" list (pending organiser verifications for superusers,
+  pending and flagged listings for `bookings.listing.approve`; oldest first,
+  undated listings last), the last hour of audit (`audit.entries.read`) and
+  billing (outstanding and overdue from receivables; `billing.manage`). A failed
+  read says so; it never shows as empty. Left out, no data source yet: email
+  delivery and worker queue status, access reviews due (no due date in the API),
+  invoiced and received per month, usage per product.
 
 ## Env and tests
 
@@ -152,4 +167,4 @@ with `SKIP_ENV_VALIDATION` and fixed values from `vitest.config.ts`.
 
 Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf` on port 3012; `src/lib/wrangler-vars.test.ts` keeps observability off and the vars right). Docker `web-admin` stays the live service until the owner cuts the domain over; `.github/workflows/deploy-admin-workers.yml` deploys it. Workers observability stays off: staff pages and redirects carry user ids, emails and organisation ids. Secrets are `BARRELS_ADMIN_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET`. Runbook: `docs/operations/admin-on-workers.md`.
 
-- Theme (#2506 audit): Light only for now: no theme provider and no dark palette. Adding dark is a design task, not part of #2506.
+- Theme (#2506 audit): Light only for now: no dark palette. The root layout mounts `PreferencesStoreProvider` and `ThemeBootScript` (CSP nonce via `scriptNonceFromHeaders`) with `theme_mode: "light"` (`src/lib/display-defaults.ts`); the shell's theme switcher and layout controls are off, because "system" would let the shared `.dark` rules show through. Adding dark is a design task.

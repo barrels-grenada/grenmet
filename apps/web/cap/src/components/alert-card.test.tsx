@@ -1,8 +1,29 @@
-import type { CapAlertPublicView } from "@barrelsgd/api-client";
+import type {
+  CapAlertPublicView,
+  CapEventIconsPublic,
+} from "@barrelsgd/api-client";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AlertCard } from "@/components/alert-card";
 import { toAlertView } from "@/lib/alerts";
+
+const ICONS = {
+  credit: "Source: OCHA",
+  credit_url: "https://example.org/credit",
+  enabled: true,
+  fallback: null,
+  items: [
+    {
+      code: "OET-042",
+      event: "high wind",
+      icon: {
+        shapes: [{ attributes: { d: "M1 1" }, tag: "path" }],
+        view_box: "0 0 48 48",
+      },
+      term: "wind",
+    },
+  ],
+} as unknown as CapEventIconsPublic;
 
 const NOW = new Date("2026-10-18T14:00:00Z");
 const ENDED = /Ended/u;
@@ -46,6 +67,18 @@ function view(
 }
 
 describe("AlertCard", () => {
+  it("draws the event term icon in the strip when icons are on", () => {
+    const { container } = render(
+      <AlertCard icons={ICONS} now={NOW} view={view()} />
+    );
+    expect(container.querySelector("svg[aria-hidden] path")).not.toBeNull();
+  });
+
+  it("draws no icon while the flag is off", () => {
+    const { container } = render(<AlertCard now={NOW} view={view()} />);
+    expect(container.querySelector("svg")).toBeNull();
+  });
+
   it("opens an active Severe alert with the Orange strip", () => {
     const { container } = render(<AlertCard now={NOW} view={view()} />);
     expect(screen.getByText(ORANGE_STRIP)).toBeInTheDocument();

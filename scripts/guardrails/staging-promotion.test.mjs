@@ -22,7 +22,7 @@ import {
   unrecognisedCommits,
 } from "../ops/promote-staging.mjs";
 import {
-  authHeaders,
+  accessHeaders,
   failed,
   renderSummary,
   runCheck,
@@ -275,6 +275,9 @@ test("smoke check passes and fails on status, body, headers and JSON", async () 
   assert.ok(!boom.detail.includes("secret-host"));
 });
 
+const COULD_NOT_ARM_AUTO_MERGE = /Could not arm auto-merge/u;
+const COULD_NOT_ARM = /Could not arm/u;
+
 test("smoke refuses non-staging hosts and never leaks credentials", async () => {
   let called = false;
   const result = await runCheck(
@@ -288,23 +291,38 @@ test("smoke refuses non-staging hosts and never leaks credentials", async () => 
   );
   assert.equal(result.ok, false);
   assert.equal(called, false);
-  assert.deepEqual(authHeaders(""), {});
-  let seen;
-  await runCheck(check({}), {
-    headers: authHeaders("user:pass"),
-    fetchImpl: (_url, init) => {
-      seen = init.headers.authorization;
-      return Promise.resolve(response(200));
-    },
-  });
-  assert.equal(seen, `Basic ${Buffer.from("user:pass").toString("base64")}`);
+  assert.deepEqual(accessHeaders("", ""), {});
   const summary = renderSummary(
     [{ id: "a", name: "A", ok: false, optional: false, detail: "status 500" }],
     { sha: "abcdef0123" }
   );
   assert.match(summary, SMOKE_FAILED);
-  assert.ok(!summary.includes("user:pass"));
+  assert.ok(!summary.includes("secret-01"));
   assert.equal(failed([{ ok: false, optional: true }]).length, 0);
+});
+
+test("smoke sends the Access token, and no password, to staging hosts only", async () => {
+  assert.deepEqual(accessHeaders("", "s"), {});
+  assert.deepEqual(accessHeaders("id-01", undefined), {});
+  const headers = accessHeaders("id-01", "secret-01");
+  let seen;
+  const fetchImpl = (_url, init) => {
+    seen = init.headers;
+    return Promise.resolve(response(200));
+  };
+  await runCheck(check({}), { headers, fetchImpl });
+  assert.equal(seen["cf-access-client-id"], "id-01");
+  assert.equal(seen["cf-access-client-secret"], "secret-01");
+  assert.equal(seen.authorization, undefined);
+  seen = undefined;
+  for (const url of [
+    "https://api.barrels.gd/",
+    "https://evil-staging.barrels.gd.example/",
+  ]) {
+    const refused = await runCheck({ id: "p", url }, { headers, fetchImpl });
+    assert.equal(refused.ok, false, url);
+  }
+  assert.equal(seen, undefined);
 });
 
 test("waitForHealthy retries until healthy", async () => {
@@ -525,7 +543,7 @@ test("issues use labels, not fuzzy search", () => {
   assert.equal(smoke.includes("--search"), false);
   assert.equal(
     jobKeys(smoke, "smoke").if,
-    "github.event.workflow_run.conclusion == 'success'"
+    "github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'"
   );
   assert.equal(
     jobKeys(smoke, "deploy-failed").if,
@@ -1040,17 +1058,17 @@ test("arming retries while GitHub says the PR is unstable (#3734)", () => {
   });
   withEnv(() => main());
   assert.equal(calls.filter((c) => c.includes("--auto")).length, 2);
-  assert.ok(calls.includes(`sleep 30000`));
+  assert.ok(calls.includes("sleep 30000"));
 });
 
 test("arming that never works fails the run loudly, with an annotation", () => {
   const unstable = "GraphQL: Pull request is in unstable status";
-  fakeGh({ armFails: Array(10).fill(unstable) });
+  fakeGh({ armFails: new Array(10).fill(unstable) });
   const logged = [];
   const log = console.log;
   console.log = (text) => logged.push(String(text));
   try {
-    assert.throws(() => withEnv(() => main()), /Could not arm auto-merge/u);
+    assert.throws(() => withEnv(() => main()), COULD_NOT_ARM_AUTO_MERGE);
   } finally {
     console.log = log;
   }
@@ -1058,17 +1076,28 @@ test("arming that never works fails the run loudly, with an annotation", () => {
 });
 
 test("a final arming error is not retried", () => {
-  const calls = fakeGh({ armFails: ["GraphQL: Resource not accessible by personal access token"] });
-  assert.throws(() => withEnv(() => main()), /Could not arm/u);
+  const calls = fakeGh({
+    armFails: ["GraphQL: Resource not accessible by personal access token"],
+  });
+  assert.throws(() => withEnv(() => main()), COULD_NOT_ARM);
   assert.equal(calls.filter((c) => c.includes("--auto")).length, 1);
 });
 
 test("a clean PR that auto-merge refuses is merged directly", () => {
-  const calls = fakeGh({ armFails: ["GraphQL: Pull request is in clean status"] });
+  const calls = fakeGh({
+    armFails: ["GraphQL: Pull request is in clean status"],
+  });
   withEnv(() => main());
-  assert.ok(calls.some((c) => c.startsWith("pr merge 9 --merge --match-head-commit")));
+  assert.ok(
+    calls.some((c) => c.startsWith("pr merge 9 --merge --match-head-commit"))
+  );
   // A merged PR is not re-checked, edited or re-armed.
-  assert.equal(calls.some((c) => c.startsWith("pr edit") && c.includes("Auto-merge armed")), false);
+  assert.equal(
+    calls.some(
+      (c) => c.startsWith("pr edit") && c.includes("Auto-merge armed")
+    ),
+    false
+  );
 });
 
 test("a missing Security review leaves a warning annotation", () => {

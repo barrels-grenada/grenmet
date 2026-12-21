@@ -27,7 +27,9 @@ from tests.wxproducts.test_validation import body, complete
 @pytest.fixture
 async def weather_sessions(
     weather_engine: Engine,
+    db_async: AsyncSession,
 ) -> AsyncGenerator[async_sessionmaker[AsyncSession]]:
+    assert db_async is not None  # clears and seeds the shared database first (#2602)
     migrate(weather_engine)
     engine = create_async_engine(
         weather_engine.url.set(drivername="postgresql+asyncpg"), poolclass=NullPool
@@ -293,6 +295,7 @@ async def test_private_routes_check_access_validate_and_preserve_contract(
         app.dependency_overrides.pop(get_browser_or_token_user, None)
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_archive_spans_dates_kinds_and_pages_without_widening_access(
     async_client: httpx.AsyncClient, weather_sessions, actor, monkeypatch
 ):

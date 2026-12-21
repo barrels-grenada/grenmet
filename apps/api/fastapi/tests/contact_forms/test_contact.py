@@ -219,6 +219,7 @@ def test_recipient_for_reads_each_site_setting(monkeypatch: pytest.MonkeyPatch) 
         {"message": "x" * 4001},
     ],
 )
+@pytest.mark.usefixtures("db_async")
 async def test_invalid_payloads_are_rejected(
     async_client: httpx.AsyncClient, overrides: dict[str, object]
 ) -> None:

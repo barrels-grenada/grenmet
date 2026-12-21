@@ -24,8 +24,10 @@ Sentry on workerd, known risks). This page lists what differs.
   files, which Workers Static Assets serve before the Worker runs.
   `src/static-headers.test.ts` keeps them equal to `baselineSecurityHeaders()`.
 
-Not in this slice (owner-merge deploy changes): the deploy workflow, the release-scope
-entry, the Compose service, the Traefik route and the Cloudflare origin rule.
+- `.github/workflows/deploy-hr-workers.yml` (#2273): builds and deploys on a `staging` push and a published release, as `deploy-gmsdash-workers.yml` does. It needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in each environment (optional variable `SENTRY_DSN_HR`) and never attaches a domain.
+- Edge: `hr` is on the redirect rule's allowlist (`scripts/production/cloudflare-hosts.json`); the staging host has an Access application in `infra/cloudflare/tofu/staging`.
+
+Not in this slice: the release-scope entry, a Compose service and a Traefik route (HR has no Docker service).
 
 ## Differences from gaa-admin
 
@@ -61,7 +63,7 @@ entry, the Compose service, the Traefik route and the Cloudflare origin rule.
    pnpm exec wrangler secret put HR_SSO_CLIENT_SECRET   # production
    ```
    Workers dashboard: https://dash.cloudflare.com/?to=/:account/workers/services/view/hr-web
-3. Deploy staging once the deploy workflow exists (owner-merge), or by hand from
+3. Deploy staging with `deploy-hr-workers.yml` (run it from `staging`), or by hand from
    `apps/web/hr` with `pnpm run deploy:cf -- --env staging`. Careful: `deploy:cf` without `--env`
    deploys the production Worker `hr-web` (same default as the other Workers apps), so
    always pass `--env staging` unless you mean production. Then create a Cloudflare

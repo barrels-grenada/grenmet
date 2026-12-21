@@ -161,7 +161,7 @@ def _suffix(user_id: uuid.UUID) -> str:
 # The whitespace list ---------------------------------------------------------------
 
 
-@pytest.mark.usefixtures("test_database")
+@pytest.mark.usefixtures("db_async")
 def test_the_whitespace_list_is_what_python_strips() -> None:
     migration = _migration()
     with engine.connect() as connection:
@@ -214,7 +214,7 @@ def test_the_check_names_are_what_the_naming_convention_gives() -> None:
     assert migration.HELD_CHECK in names(HeldUsername)
 
 
-@pytest.mark.usefixtures("test_database")
+@pytest.mark.usefixtures("db_async")
 def test_the_migrated_database_has_both_checks_validated() -> None:
     migration = _migration()
     with engine.connect() as connection:

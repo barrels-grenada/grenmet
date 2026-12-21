@@ -13,14 +13,12 @@ import { env } from "@/lib/env";
  * Refusal for signed-in accounts that are not Barrels superusers, and for any
  * page that is staff-only. It shows who is signed in, how to switch account,
  * where to go instead and who can grant access. It carries no data and no
- * navigation into the console, so nothing about the control plane leaks.
+ * navigation into the console, so nothing about the control plane leaks. The
+ * caller supplies the landmark (the shell's, or `PlainPage` outside it).
  */
 export function StaffOnly({ email }: { email?: string }) {
   return (
-    <main
-      className="flex min-h-[70vh] items-center justify-center p-4"
-      id="main-content"
-    >
+    <div className="flex min-h-[70vh] items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
           <span
@@ -77,6 +75,6 @@ export function StaffOnly({ email }: { email?: string }) {
           </Button>
         </CardFooter>
       </Card>
-    </main>
+    </div>
   );
 }

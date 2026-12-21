@@ -43,14 +43,13 @@ export default async function DashEventsPage() {
 
   return (
     <DashShell
-      active="events"
       currentOrganiser={organiser.slug}
       event={remembered}
       eventName={organiser.name}
       organisers={managed.organisers}
       viewerName={viewer.name}
     >
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-display text-heading-base font-semibold">
@@ -129,7 +128,7 @@ export default async function DashEventsPage() {
             })}
           </ul>
         )}
-      </main>
+      </div>
     </DashShell>
   );
 }

@@ -1,3 +1,4 @@
+import pytest
 from pydantic import SecretStr
 
 from src.auth.browser import get_browser_or_token_user
@@ -10,6 +11,7 @@ TOKEN = "archive-test-token-" + "x" * 40
 HEADERS = {"Authorization": "Bearer " + TOKEN}
 
 
+@pytest.mark.no_db_reset
 async def test_ingestion_lease_deduplication_and_auth(
     async_client, image_database, monkeypatch
 ):
@@ -60,6 +62,7 @@ async def test_ingestion_lease_deduplication_and_auth(
     ).status_code == 200
 
 
+@pytest.mark.no_db_reset
 async def test_private_local_files_and_symlink_escape(
     async_client, tmp_path, monkeypatch
 ):
@@ -86,6 +89,7 @@ async def test_private_local_files_and_symlink_escape(
         app.dependency_overrides.pop(get_browser_or_token_user, None)
 
 
+@pytest.mark.no_db_reset
 async def test_expired_run_can_be_reclaimed(
     async_client, image_database, weather_engine, monkeypatch
 ):
@@ -116,6 +120,7 @@ async def test_expired_run_can_be_reclaimed(
         )
 
 
+@pytest.mark.no_db_reset
 async def test_catalogue_sightings_times_corrections_and_atomic_failure(
     async_client, image_database, weather_engine, monkeypatch, tmp_path
 ):
@@ -196,6 +201,7 @@ async def test_catalogue_sightings_times_corrections_and_atomic_failure(
         assert connection.scalar(text("SELECT count(*) FROM archive_retrievals")) == 4
 
 
+@pytest.mark.no_db_reset
 async def test_gnca_run_ingest_and_prefix_enforced(
     async_client, image_database, monkeypatch
 ):

@@ -183,6 +183,7 @@ async def test_list_needs_an_organisation(
 
 
 @pytest.mark.asyncio
+@pytest.mark.no_db_reset
 async def test_signed_out_caller_is_refused(async_client: AsyncClient) -> None:
     response = await async_client.get(f"/api/v1/hr/org/staff?organisation_id={OWN_ORG}")
 

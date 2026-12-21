@@ -285,9 +285,14 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
 - `POST /api/v1/contact/messages` (`contactSendContactMessage`, **deprecated**; use the site route): stores a
   website message and emails it to the inbox of its `site` (`mbia` by default,
   or `barrels`). `turnstile_token` is verified when `TURNSTILE_ENABLED` (400 "Verification failed").
-- `POST /api/v1/contact/data-requests` (`contactSendDataRequest`): GMS climate
-  data request (structured fields, required `consent`, hidden `website`
-  honeypot). Emails `GMS_DATA_REQUEST_RECIPIENT` and confirms to the requester.
+- `POST /api/v1/contact/me/data-requests` (`contactSendMyDataRequest`): GMS
+  climate data request from a signed-in account or a GMS site (`weather`)
+  session (structured fields, required `consent`; name and email are the
+  account's, not the body's; 401 signed out). Emails `GMS_DATA_REQUEST_RECIPIENT`
+  and confirms to the requester.
+- `POST /api/v1/contact/data-requests` (`contactSendDataRequest`, **deprecated**;
+  use the `me` route): the anonymous form (hidden `website` honeypot,
+  Turnstile). Deleted once no caller is left.
 - `POST /api/v1/feedback` (`feedbackSendPageFeedback`): anonymous "Was this page
   helpful?" answer (`site`, `page_path`, `helpful`, optional `comment` up to
   1000 characters); 10/min per IP; stores no personal data.
@@ -2290,7 +2295,7 @@ CAP XML signing (ADR-0089, #914) is off unless `CAP_SIGNING_CERT` and `CAP_SIGNI
 
 `sent` is the time an alert went out: publish (normal and emergency) stamps it, and so do cancellations. The drafting time is not kept. The CAP settings `wmo_oid` must be a WMO OID of the form `2.49.0.1.<country>.<authority>` (digits and dots only); anything else is a 422.
 
-The public routes (`/api/cap/alerts`, `/alerts/{identifier}`, `/past`, `/latest-active`) return `CapAlertPublicView`, which drops `schema_conformant`, `schema_error`, `import_source`, `created_by_user_id` and `updated_by_user_id` (who created or changed an alert is not public). `note` stays: the CAP XML publishes it too. Staff routes return the full `CapAlertPublic`. `GET /api/v1/cap/alerts/by-identifier/{identifier}` (`cap.alert.read`) is the staff detail lookup by CAP identifier, including drafts and imports. Staff alerts carry `allowed_actions`: the actions their `lifecycle_state` allows (`submit`, `approve`, `publish`, `emergency_publish`, `cancel`, `expire`), from the table in `src/cap/transitions.py`. It depends on the state only, so the permission and approval-policy checks still apply when an action is requested.
+The public routes (`/api/cap/alerts`, `/alerts/{identifier}`, `/past`, `/latest-active`) return `CapAlertPublicView`, which drops `schema_conformant`, `schema_error`, `import_source`, `created_by_user_id` and `updated_by_user_id` (who created or changed an alert is not public). `note` stays: the CAP XML publishes it too. Staff routes return the full `CapAlertPublic`. `GET /api/v1/cap/alerts/by-identifier/{identifier}` (`cap.alert.read`) is the staff detail lookup by CAP identifier, including drafts and imports. `GET /api/v1/cap/alerts/{alert_id}/xml` (`cap.alert.read`) returns the CAP XML of any alert, whatever its status or scope (the public XML feed serves Actual, Public only); the latest snapshot, or an unsigned preview for an alert never published. `GET /api/v1/cap/alerts/{alert_id}` also fills `cancelled_by_identifier` (and `replaced_by_identifier`) from the published Cancel or Update message that references the alert. Staff alerts carry `allowed_actions`: the actions their `lifecycle_state` allows (`submit`, `approve`, `publish`, `emergency_publish`, `cancel`, `expire`), from the table in `src/cap/transitions.py`. It depends on the state only, so the permission and approval-policy checks still apply when an action is requested. Staff alerts also carry `self_approved`, `review_pending`, `reviewed_by_user_id` and `reviewed_at` (ADR-0023 amendment, 2026-12-20): the author approving their own warning is allowed only while the `cap` approval policy sets `allow_self_approval`, otherwise 403 with code `CAP_SELF_APPROVAL_NOT_ALLOWED`; a self-approved warning publishes at once and `POST /api/v1/cap/alerts/{alert_id}/reviews` with `reviewed` from someone other than the author (`cap.alert.review`) ends `review_pending`, also after it is published. `GET /api/v1/cap/alerts?review_pending=true` lists the warnings still waiting. Everyone who saved an edit counts as an author, like the creator: they may approve only while the policy allows and may not review; `GET /api/v1/cap/alerts/{alert_id}` returns them as `author_user_ids`.
 
 Feeds and URL imports are fetched only over https (plain http only for a registered feed that uses it), through a helper that connects to the address the host check validated, rebuilds the URL from parsed components, does not follow redirects, and caps the body at 5 MB.
 

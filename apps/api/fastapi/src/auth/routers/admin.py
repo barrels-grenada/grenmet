@@ -1,8 +1,9 @@
 """Admin-zone roles, role grants and people (ADR-0070 steps 1 and 6, issue #2274).
 
 Legacy ``/auth/roles``, ``/auth/role-assignments`` and ``/auth/users`` stay as they
-are. Role definitions and grants need a superuser with an authenticator and a recent
-step-up (``StepUpAdminUser``, ADR-0070 section 3); the people list admits ``user.read.all`` holders while the
+are. Role grants need a superuser with an authenticator and a recent step-up
+(``StepUpAdminUser``, ADR-0070 section 3). Role definition writes and the access
+governance reads need one global key each (#3424); the people list admits ``user.read.all`` holders while the
 ``admin-console-roles`` flag is on and superusers only while it is off.
 """
 
@@ -37,12 +38,12 @@ from src.auth.schemas import (
     UserRoleAssignmentsPublic,
 )
 from src.dependencies import (
-    AdminUser,
     CurrentUser,
     RateLimitedAccountUser,
     SessionDep,
     StepUpAdminUser,
     TokenDep,
+    require_global_permission,
     require_global_permission_step_up,
 )
 from src.exceptions import AuthorizationError, NotFoundError
@@ -66,7 +67,29 @@ RoleUpdater = Annotated[
 RoleDeleter = Annotated[
     User, Depends(require_global_permission_step_up("auth.roles.delete"))
 ]
+# Access governance reads: were superuser-only, now one global key each, held by a
+# superuser implicitly and by no default role (#3424 slice 3). The organisation picker
+# reuses the key that already lists every organisation in the console.
+RoleDefinitionReader = Annotated[
+    User, Depends(require_global_permission("auth.role_definitions.read"))
+]
+RoleHolderReader = Annotated[
+    User, Depends(require_global_permission(admin_service.ROLE_HOLDERS_READ_PERMISSION))
+]
+RoleAssignmentReader = Annotated[
+    User,
+    Depends(require_global_permission(admin_service.ROLE_ASSIGNMENTS_READ_PERMISSION)),
+]
+OrganisationReader = Annotated[
+    User, Depends(require_global_permission("organisations.platform.read"))
+]
 
+_KEY_REQUIRED: dict[int | str, dict[str, Any]] = {
+    status.HTTP_403_FORBIDDEN: {
+        "model": ApiError,
+        "description": "The permission key is missing, or the session has not passed two-step sign-in (key holders who are not superusers)",
+    }
+}
 _NOT_SUPERUSER: dict[int | str, dict[str, Any]] = {
     status.HTTP_403_FORBIDDEN: {
         "model": ApiError,
@@ -97,11 +120,11 @@ async def _assignments_public(
     "/roles",
     response_model=PaginatedResponse[AdminRolePublic],
     summary="List role definitions",
-    description="Every role with its permission keys and how many people hold it. Superusers only.",
-    responses={**AUTHENTICATED, **_NOT_SUPERUSER},
+    description="Every role with its permission keys and how many people hold it. Needs auth.role_definitions.read (a superuser holds it).",
+    responses={**AUTHENTICATED, **_KEY_REQUIRED},
 )
 async def admin_list_roles(
-    session: SessionDep, _admin: AdminUser, pagination: PaginationDep
+    session: SessionDep, _admin: RoleDefinitionReader, pagination: PaginationDep
 ) -> Any:
     roles, count = await admin_service.list_roles(
         session, skip=pagination.skip, limit=pagination.limit
@@ -115,15 +138,15 @@ async def admin_list_roles(
     "/roles/{role_id}",
     response_model=AdminRolePublic,
     summary="Get a role definition",
-    description="One role with its permission keys and holder count. Superusers only.",
+    description="One role with its permission keys and holder count. Needs auth.role_definitions.read (a superuser holds it).",
     responses={
         **AUTHENTICATED,
-        **_NOT_SUPERUSER,
+        **_KEY_REQUIRED,
         status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Role not found"},
     },
 )
 async def admin_read_role(
-    session: SessionDep, _admin: AdminUser, role_id: uuid.UUID
+    session: SessionDep, _admin: RoleDefinitionReader, role_id: uuid.UUID
 ) -> Any:
     return await admin_service.get_role(session, role_id)
 
@@ -133,17 +156,21 @@ async def admin_read_role(
     response_model=PaginatedResponse[AdminRoleHolder],
     summary="List the holders of a role",
     description=(
-        "Plain links and live organisation assignments, name order. Superusers "
-        "only. Every read is audited as people_read."
+        "Plain links and live organisation assignments, name order. Needs "
+        "auth.role_holders.read (a superuser holds it). Every read is audited as "
+        "people_read."
     ),
     responses={
         **AUTHENTICATED,
-        **_NOT_SUPERUSER,
+        **_KEY_REQUIRED,
         status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Role not found"},
     },
 )
 async def admin_list_role_holders(
-    session: SessionDep, admin: AdminUser, role_id: uuid.UUID, pagination: PaginationDep
+    session: SessionDep,
+    admin: RoleHolderReader,
+    role_id: uuid.UUID,
+    pagination: PaginationDep,
 ) -> Any:
     holders, count = await admin_service.list_role_holders(
         session, admin, role_id, skip=pagination.skip, limit=pagination.limit
@@ -219,19 +246,27 @@ async def admin_delete_role(
     "/role-assignments",
     response_model=UserRoleAssignmentsPublic,
     summary="List role assignments of a person",
-    description="Organisation role assignments held by one person, in every organisation. Superusers only.",
-    responses={**AUTHENTICATED, **_NOT_SUPERUSER},
+    description="Organisation role assignments held by one person, in every organisation. Needs auth.role_assignments.read (a superuser holds it). Every read is audited as people_read.",
+    responses={**AUTHENTICATED, **_KEY_REQUIRED},
 )
 async def admin_list_role_assignments(
-    session: SessionDep, _admin: AdminUser, user_id: uuid.UUID
+    session: SessionDep, admin: RoleAssignmentReader, user_id: uuid.UUID
 ) -> Any:
     assignments = await service.get_user_role_assignments(
         session=session, user_id=user_id
     )
-    return UserRoleAssignmentsPublic(
+    page = UserRoleAssignmentsPublic(
         data=await _assignments_public(session, assignments),
         count=len(assignments),
     )
+    await admin_service.audit_people_read(
+        session,
+        admin,
+        key=admin_service.ROLE_ASSIGNMENTS_READ_PERMISSION,
+        entity_id=str(user_id),
+        changes={"returned": (None, page.count), "role_assignments": (None, True)},
+    )
+    return page
 
 
 @router.post(
@@ -604,13 +639,13 @@ async def admin_set_date_of_birth(
     "/organisations",
     response_model=PaginatedResponse[AdminOrganisationOption],
     summary="List organisations for the grant picker",
-    description="Id and name only, name search, for granting an organisation role. Superusers only.",
-    responses={**AUTHENTICATED, **_NOT_SUPERUSER},
+    description="Id and name only, name search, for granting an organisation role. Needs organisations.platform.read (a superuser holds it).",
+    responses={**AUTHENTICATED, **_KEY_REQUIRED},
 )
 async def admin_list_organisations(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: OrganisationReader,
     pagination: PaginationDep,
     search: Annotated[str | None, Query(max_length=100)] = None,
 ) -> Any:

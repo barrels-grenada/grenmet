@@ -3342,7 +3342,7 @@
           "permissions"
         ],
         "summary": "List permissions",
-        "description": "Return permissions (superuser only).",
+        "description": "Return permissions. Needs auth.permissions.read (a superuser holds it); a key holder who is not a superuser also needs a two-step session.",
         "operationId": "authGetPermissions",
         "security": [
           {
@@ -3494,7 +3494,7 @@
           "permissions"
         ],
         "summary": "Get permission by ID",
-        "description": "Return a permission by ID (superuser only).",
+        "description": "Return a permission by ID. Needs auth.permissions.read (a superuser holds it); a key holder who is not a superuser also needs a two-step session.",
         "operationId": "authGetPermission",
         "security": [
           {
@@ -3950,7 +3950,7 @@
           "admin-roles"
         ],
         "summary": "List role definitions",
-        "description": "Every role with its permission keys and how many people hold it. Superusers only.",
+        "description": "Every role with its permission keys and how many people hold it. Needs auth.role_definitions.read (a superuser holds it).",
         "operationId": "authAdminListRoles",
         "security": [
           {
@@ -4019,7 +4019,7 @@
             }
           },
           "403": {
-            "description": "Not a superuser, or no authenticator enrolled",
+            "description": "The permission key is missing, or the session has not passed two-step sign-in (key holders who are not superusers)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4102,7 +4102,7 @@
           "admin-roles"
         ],
         "summary": "Get a role definition",
-        "description": "One role with its permission keys and holder count. Superusers only.",
+        "description": "One role with its permission keys and holder count. Needs auth.role_definitions.read (a superuser holds it).",
         "operationId": "authAdminReadRole",
         "security": [
           {
@@ -4153,7 +4153,7 @@
             }
           },
           "403": {
-            "description": "Not a superuser, or no authenticator enrolled",
+            "description": "The permission key is missing, or the session has not passed two-step sign-in (key holders who are not superusers)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4348,7 +4348,7 @@
           "admin-roles"
         ],
         "summary": "List the holders of a role",
-        "description": "Plain links and live organisation assignments, name order. Superusers only. Every read is audited as people_read.",
+        "description": "Plain links and live organisation assignments, name order. Needs auth.role_holders.read (a superuser holds it). Every read is audited as people_read.",
         "operationId": "authAdminListRoleHolders",
         "security": [
           {
@@ -4427,7 +4427,7 @@
             }
           },
           "403": {
-            "description": "Not a superuser, or no authenticator enrolled",
+            "description": "The permission key is missing, or the session has not passed two-step sign-in (key holders who are not superusers)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4455,7 +4455,7 @@
           "admin-roles"
         ],
         "summary": "List role assignments of a person",
-        "description": "Organisation role assignments held by one person, in every organisation. Superusers only.",
+        "description": "Organisation role assignments held by one person, in every organisation. Needs auth.role_assignments.read (a superuser holds it). Every read is audited as people_read.",
         "operationId": "authAdminListRoleAssignments",
         "security": [
           {
@@ -4506,7 +4506,7 @@
             }
           },
           "403": {
-            "description": "Not a superuser, or no authenticator enrolled",
+            "description": "The permission key is missing, or the session has not passed two-step sign-in (key holders who are not superusers)",
             "content": {
               "application/json": {
                 "schema": {
@@ -5355,7 +5355,7 @@
           "admin-roles"
         ],
         "summary": "List organisations for the grant picker",
-        "description": "Id and name only, name search, for granting an organisation role. Superusers only.",
+        "description": "Id and name only, name search, for granting an organisation role. Needs organisations.platform.read (a superuser holds it).",
         "operationId": "authAdminListOrganisations",
         "security": [
           {
@@ -5441,7 +5441,7 @@
             }
           },
           "403": {
-            "description": "Not a superuser, or no authenticator enrolled",
+            "description": "The permission key is missing, or the session has not passed two-step sign-in (key holders who are not superusers)",
             "content": {
               "application/json": {
                 "schema": {
@@ -89773,7 +89773,7 @@
           "governance"
         ],
         "summary": "Review staff access",
-        "description": "Administrators review assignments, permission bundles and historical decisions.",
+        "description": "Assignments, permission bundles and historical decisions in every organisation. Needs the auth.access_reviews.read key (a superuser holds it) and, for a key holder who is not a superuser, a two-step session. Every read is audited as people_read.",
         "operationId": "authGetAccessReviews",
         "responses": {
           "200": {

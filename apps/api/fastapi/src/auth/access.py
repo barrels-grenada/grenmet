@@ -26,6 +26,7 @@ from src.auth.schemas import ReviewPublic as ReviewPublic
 from src.exceptions import AppException
 
 REVIEW_DECIDE_KEY = "auth.access_reviews.decide"
+REVIEW_READ_KEY = "auth.access_reviews.read"
 
 
 def require_admin(user: User) -> None:
@@ -212,7 +213,12 @@ async def current(session: AsyncSession, user: User) -> EffectiveAccess:
 
 
 async def read_reviews(session: AsyncSession, actor: User) -> AccessReviewData:
-    require_admin(actor)
+    """Every assignment, legacy link and past decision, for a superuser or a holder of
+    ``auth.access_reviews.read`` (#3424 slice 3). Each read is audited as people_read,
+    counts only, because it names people of every organisation (ADR-0070)."""
+    from src.auth import admin_service
+
+    require_permission(current_user=actor, permission_key=REVIEW_READ_KEY)
     rows = (
         await session.execute(
             select(UserRoleAssignment, User, Role)
@@ -284,11 +290,19 @@ async def read_reviews(session: AsyncSession, actor: User) -> AccessReviewData:
                 permissions=sorted(p.key for p in role.permissions),
             )
         )
-    return AccessReviewData(
+    data = AccessReviewData(
         assignments=assignments,
         reviews=[ReviewPublic.model_validate(r, from_attributes=True) for r in reviews],
         superusers=[u.username for u in admins],
     )
+    await admin_service.audit_people_read(
+        session,
+        actor,
+        key=REVIEW_READ_KEY,
+        entity_id="access-reviews",
+        changes={"returned": (None, len(assignments))},
+    )
+    return data
 
 
 async def _require_revoke_step_up(

@@ -12,7 +12,7 @@ describe("accessForPath", () => {
     );
   });
 
-  it("keeps access reviews superuser-only, like the API read", () => {
+  it("keeps the access reviews page superuser-only", () => {
     expect(accessForPath("/access-reviews")).toBe("superuser");
     expect(canOpen(holder("auth.access_reviews.decide"), "superuser")).toBe(
       false

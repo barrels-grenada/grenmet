@@ -66,7 +66,7 @@ export function authGetPermissionsQueryOptions(
 
 /**
  * `GET /api/v1/auth/permissions`
- * @description Return permissions (superuser only).
+ * @description Return permissions. Needs auth.permissions.read (a superuser holds it); a key holder who is not a superuser also needs a two-step session.
  * @summary List permissions
  */
 export function useAuthGetPermissions<

@@ -11,8 +11,8 @@ import {
 import { authApiFetch, authApiFetchResponse } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 
-// Superuser routes under /api/v1/auth/admin (ADR-0070). Writes need an authenticator and,
-// once ADR-0070 step 2 is merged, a fresh step-up. The API owns every rule; this only
+// Routes under /api/v1/auth/admin (ADR-0070). Reads and role definition writes take one key
+// each (#3424); grants are superuser-only. Writes need a fresh step-up. The API owns every rule; this only
 // proxies, so nothing here decides who may do what.
 
 /** The API's largest page; roles are few, so the screen shows one page. */

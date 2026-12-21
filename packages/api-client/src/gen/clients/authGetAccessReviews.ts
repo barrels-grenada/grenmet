@@ -24,7 +24,7 @@ type AuthGetAccessReviewsResponses = {
 
 /**
  * `GET /api/v1/auth/access-reviews`
- * @description Administrators review assignments, permission bundles and historical decisions.
+ * @description Assignments, permission bundles and historical decisions in every organisation. Needs the auth.access_reviews.read key (a superuser holds it) and, for a key holder who is not a superuser, a two-step session. Every read is audited as people_read.
  * @summary Review staff access
  */
 export function authGetAccessReviews<ThrowOnError extends boolean = true>(

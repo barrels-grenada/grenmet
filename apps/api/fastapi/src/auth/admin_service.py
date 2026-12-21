@@ -66,6 +66,8 @@ from src.organisations.models import Membership, MembershipStatus, PlatformOrgan
 from src.utils.datetime import utc_now
 
 PEOPLE_READ_PERMISSION = "user.read.all"
+ROLE_HOLDERS_READ_PERMISSION = "auth.role_holders.read"
+ROLE_ASSIGNMENTS_READ_PERMISSION = "auth.role_assignments.read"
 #: Audit entity for admin console reads and writes; ids and counts only.
 AUDIT_ENTITY = "admin_console"
 
@@ -124,6 +126,27 @@ async def _audit(
         action=action,
         changes=changes,
     )
+
+
+async def audit_people_read(
+    session: AsyncSession,
+    actor: User,
+    *,
+    key: str,
+    entity_id: str,
+    changes: dict[str, tuple[object, object]],
+) -> None:
+    """One ``people_read`` entry for a read that shows who has access (ids and counts
+    only, never a person), then commit. ``key`` names the roles the actor used."""
+    await _audit(
+        session,
+        actor,
+        action="people_read",
+        entity_id=entity_id,
+        acting_as=acting_role(actor, key),
+        changes=changes,
+    )
+    await session.commit()
 
 
 # Roles ----------------------------------------------------------------------
@@ -752,15 +775,13 @@ async def list_role_holders(
         )
         for uid, first, last, email, org_id, org_name, aid, since in rows
     ]
-    await _audit(
+    await audit_people_read(
         session,
         actor,
-        action="people_read",
+        key=ROLE_HOLDERS_READ_PERMISSION,
         entity_id=str(role_id),
-        acting_as=acting_role(actor),
         changes={"returned": (None, len(holders)), "role_holders": (None, True)},
     )
-    await session.commit()
     return holders, total
 
 

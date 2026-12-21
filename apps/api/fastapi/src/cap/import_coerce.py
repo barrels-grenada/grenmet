@@ -18,15 +18,14 @@ from typing import Any
 from lxml import etree
 
 from src.cap.models import (
-    CapCategory,
     CapCertainty,
     CapMessageType,
     CapResponseType,
     CapScope,
-    CapSeverity,
     CapStatus,
     CapUrgency,
 )
+from src.hazard_library.cap_codes import CapCategory, CapSeverity
 
 PLACEHOLDER = "Not stated in the imported document"
 # A placeholder for list items (addresses) must be one token: the parser splits on spaces.

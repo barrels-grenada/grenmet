@@ -20,12 +20,12 @@ from src.cap.models import (
     CapLifecycleState,
     CapMessageType,
     CapScope,
-    CapSeverity,
     CapStatus,
     CapUrgency,
 )
 from src.cap.schemas import CapAuditEventPublic
 from src.database import async_session_factory
+from src.hazard_library.cap_codes import CapSeverity
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 

@@ -12,8 +12,13 @@ codes or an issuing authority. GMS owns the wording. Colour-to-severity comes fr
 
 from dataclasses import dataclass
 
-from src.cap.levels import GmsColour, GmsProduct, awareness_code, severity_for
-from src.cap.models import CapCategory, CapSeverity
+from src.hazard_library.cap_codes import CapCategory, CapSeverity
+from src.hazard_library.levels import (
+    GmsColour,
+    GmsProduct,
+    awareness_code,
+    severity_for,
+)
 
 GEOCODE_NAME = "ISO3166-2:GD"
 

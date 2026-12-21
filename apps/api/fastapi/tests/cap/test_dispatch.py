@@ -25,7 +25,6 @@ from src.cap.models import (
     CapLifecycleState,
     CapMessageType,
     CapScope,
-    CapSeverity,
     CapStatus,
     CapUrgency,
     CapWebhook,
@@ -34,6 +33,7 @@ from src.cap.publish import publishers
 from src.cap.publish.dispatch import KIND_HANDLERS, exhausted_jobs, process_due_jobs
 from src.cap.tasks import enqueue_publish_side_effects
 from src.config import settings
+from src.hazard_library.cap_codes import CapSeverity
 from src.storage.service import storage_service
 from src.utils.datetime import utc_now
 from src.webhooks_out import ssrf

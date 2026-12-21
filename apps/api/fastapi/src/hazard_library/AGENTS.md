@@ -12,12 +12,13 @@ Owns: the CAP code lists, the hazard profile table `cap.hazard_profile` and its 
 | `ibf_suggest.py`, `ibf_router.py` | (the router is included by `cap/router.py`, which keeps `openapi.json` path order) the impact-based matrix and the colour and starting wording for a likelihood and impact (grid in `src/utils/risk_matrix.py`); access is `cap.alert.read` or authority to author the kind |
 | `transitions.py` | `PROFILE_TRANSITIONS` (DRAFT to APPROVED), `profile_is_usable`; no DB access |
 | `exceptions.py` | `ProfileStateError` (409), `ProfileValidationFailedError` (422) |
-| `register.py` | manifest: mounts the profile router just before `cap.cap` (keeps `openapi.json` path order) |
+| `register.py` | manifest: mounts the profile router just before `cap.cap` (keeps `openapi.json` path order); declares `cap.library.manage` and `cap.library.approve` |
 
 Rules:
-- Permission keys stay `cap.alert.read`, `cap.library.manage`, `cap.library.approve` (declared in `cap/register.py`); a new key needs the owner first.
+- Permission keys stay `cap.alert.read`, `cap.library.manage`, `cap.library.approve` (`cap.library.*` declared in this module's `register.py`, `cap.alert.read` in `cap/register.py`); a new key needs the owner first.
+- `cap` keeps no re-exports of the library: import `src.hazard_library` directly.
 - Never import `cap` or any product. `cap/profile_draft.py` (starting an alert draft, `POST .../{profile_id}/draft`) calls `profiles.read_for_draft` and raises its own CAP errors; this module never reads CAP alerts.
 - Approving a profile never issues an alert. A version is never edited; a change is a new version.
 - The router carries `tags=["cap", "cap"]` because the routes were tagged twice before the move and `openapi.json` keeps both.
 - Left out of `DOMAINS` and `MOUNT_ORDER`, the profile routes are not mounted and `cap` still starts and passes `tests/cap`. Only the profile routes stand alone without `cap`: the IBF routes are included from `cap/router.py`, so leaving `cap` out removes them.
-- Tests: `tests/hazard_library/` (`test_ibf.py` for the matrix and suggestion, shims, lifecycle table, persistence, HTTP contract); the draft tests are `tests/cap/test_profile_draft.py`.
+- Tests: `tests/hazard_library/` (`test_ibf.py` for the matrix and suggestion, `test_library_table.py` for the table and DDL, lifecycle table, persistence, HTTP contract); the draft tests are `tests/cap/test_profile_draft.py`.

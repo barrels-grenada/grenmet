@@ -3,8 +3,9 @@
 import pytest
 
 from src.cap.exceptions import CapImportError
-from src.cap.models import CapMessageType, CapScope, CapSeverity, CapStatus, CapUrgency
+from src.cap.models import CapMessageType, CapScope, CapStatus, CapUrgency
 from src.cap.xml import xml_to_alert_data
+from src.hazard_library.cap_codes import CapSeverity
 
 _SAMPLE = """<?xml version="1.0" encoding="UTF-8"?>
 <alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">

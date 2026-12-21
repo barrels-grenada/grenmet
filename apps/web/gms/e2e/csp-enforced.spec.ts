@@ -5,8 +5,8 @@ import { expect, test } from "@playwright/test";
 // (ENFORCED_APPS, #2348). The header exists only in a production build, so
 // these run with E2E_WEB_SERVER=start (as the browser journeys workflow does)
 // and are skipped against `pnpm dev`. Set NEXT_PUBLIC_SENTRY_DSN (an https
-// address) at build time to also prove that violation reporting works; no
-// report leaves the machine, the test answers the report request itself.
+// address on a dummy host such as csp-e2e.ingest.example.test) at build time to
+// also prove that violation reporting works locally; CI skips that test.
 
 const PAGES = [
   "/",
@@ -23,6 +23,8 @@ const PAGES = [
   "/privacy",
 ];
 
+const DUMMY_REPORT_HOST =
+  /^csp-endpoint="https:\/\/[^/"]*(?:\.invalid|example)[^/"]*\//u;
 const CSP_REFUSAL = /content security policy|violates the following/iu;
 
 test.describe("enforced content security policy", () => {
@@ -35,9 +37,9 @@ test.describe("enforced content security policy", () => {
     );
   });
 
-  test("sends an enforcing policy beside the Report-Only copy", async ({
-    request,
-  }) => {
+  test("sends an enforcing policy beside the Report-Only copy", {
+    tag: "@smoke",
+  }, async ({ request }) => {
     const response = await request.get("/");
     const headers = response.headers();
     const enforcing = headers["content-security-policy"];
@@ -49,7 +51,9 @@ test.describe("enforced content security policy", () => {
   });
 
   for (const path of PAGES) {
-    test(`${path} renders with no policy violation`, async ({ page }) => {
+    test(`${path} renders with no policy violation`, { tag: "@smoke" }, async ({
+      page,
+    }) => {
       const messages: string[] = [];
       page.on("console", (message) => {
         if (CSP_REFUSAL.test(message.text())) {
@@ -86,14 +90,17 @@ test.describe("enforced content security policy", () => {
     request,
   }) => {
     const endpoints = (await request.get("/")).headers()["reporting-endpoints"];
+    // Local only: CI builds without a DSN, so this is skipped there. It runs
+    // only when the build's report address is a dummy host (".invalid" or
+    // "example"), because browser reports bypass page.route: with a real DSN
+    // the report would reach the real Sentry project.
     test.skip(
-      !endpoints,
-      "build without NEXT_PUBLIC_SENTRY_DSN: no report address to prove"
+      !(endpoints && DUMMY_REPORT_HOST.test(endpoints)),
+      "needs a build with a dummy https NEXT_PUBLIC_SENTRY_DSN (host with .invalid or example); skipped in CI"
     );
     // Reports leave from the browser's network stack, which page.route does not
     // see; the DevTools protocol lists each queued report and its target. The
-    // fake report host never receives anything, so no test report can reach
-    // the real Sentry project.
+    // dummy report host receives nothing.
     const reports: { url: string; body: string }[] = [];
     const cdp = await page.context().newCDPSession(page);
     cdp.on("Network.reportingApiReportAdded", ({ report }) => {
@@ -211,9 +218,9 @@ test.describe("enforced content security policy with analytics accepted", () => 
   });
 
   for (const path of ["/", "/about"]) {
-    test(`${path} loads the Google tag and its collect calls without a violation`, async ({
-      page,
-    }) => {
+    test(`${path} loads the Google tag and its collect calls without a violation`, {
+      tag: "@smoke",
+    }, async ({ page }) => {
       const seen: string[] = [];
       await serveAsProduction(page, seen);
       await page.goto(`${PRODUCTION_ORIGIN}${path}`, {
@@ -236,9 +243,9 @@ test.describe("enforced content security policy with analytics accepted", () => 
     });
   }
 
-  test("the three click-to-load embed hosts pass frame-src", async ({
-    page,
-  }) => {
+  test("the three click-to-load embed hosts pass frame-src", {
+    tag: "@smoke",
+  }, async ({ page }) => {
     // No CMS post with media exists in a local build, so the frames the
     // component builds (click-to-load-media.tsx) are added directly.
     const seen: string[] = [];

@@ -52,10 +52,19 @@ scope, since 0.118). A commit there can fail after the client was told it worked
 2. **Services only `flush()`**, when they need an ID or a constraint check. A step that
    may fail without failing the whole unit runs in a savepoint (`begin_nested()`).
 3. **No automatic commit** in `get_db` or any other session dependency.
-4. **A commit anywhere else says why**, with `# commit: <reason>` on its line or the line
-   above. Good reasons: a refusal or an audit row that must survive the rollback that
-   follows, a rate-limit counter, one item per transaction. Ending the transaction before
-   an outside call goes through `db_io.end_transaction` (#2596). Never commit inside
+4. **What must survive the error that follows keeps its own commit**, and says why with
+   `# commit: <reason>` on its line or in the comment directly above:
+   - an ended session (revoked, or a replayed refresh chain) and a spent challenge or
+     one-time code;
+   - the audit row of a refusal;
+   - a rate-limit or wrong-code counter;
+   - one item of a loop that handles items separately.
+
+   Making one of the first three flush-only is a security fault: the refusal would roll it
+   back. A commit also saves everything flushed before it on that session, so such a step
+   runs before any other write, or on its own session (`docs/security.md`, "Session
+   lookup commits inside a read"). Ending the transaction before an outside call goes
+   through `db_io.end_transaction` (#2596). Never commit inside
    `idempotency.run_idempotent`: the key would be saved without its response.
 5. **Two databases are two units of work.** eRegister and the application database
    cannot share a transaction. Order the two commits so a crash between them leaves the
@@ -63,8 +72,9 @@ scope, since 0.118). A commit there can fail after the client was told it worked
    queue row after it, safe to repeat. Read the register again before anything that
    cannot be undone, such as delivering a WIS2 file.
 6. **Side effects go through the outbox** in the same transaction as the change
-   (ADR-0026). A handler never commits the session the runner gives it; one that writes
-   to another database commits that one and is safe to repeat.
+   (ADR-0026), except an email that carries a live sign-in code: its row would store the
+   code (`docs/security.md`). A handler never commits the session the runner gives it; one
+   that writes to another database commits that one and is safe to repeat.
 7. **Existing services change when they are touched**, not in one sweep. Partial saves
    that can lose data or send a wrong value come first (listed on #2597).
 
@@ -73,7 +83,9 @@ scope, since 0.118). A commit there can fail after the client was told it worked
 `apps/api/fastapi/tests/test_commit_ownership.py` reads `src/` and counts the commits
 outside entry-point files that give no reason. Today's cases are listed per function in
 `tests/snapshots/commit_ownership_allowlist.json`. The list may only shrink: a new commit
-fails, and so does an entry higher than the real count.
+fails, and so does an entry higher than the real count. Entry-point files are known by
+name (routers, jobs, `worker/`, the outbox runner). A loop or a command that lives anywhere
+else gives its reason like any other commit.
 
 It does not see a handler that commits twice, a helper that commits inside an entry-point
 file, `end_transaction` in a service, or a commit written as SQL text.
@@ -86,7 +98,8 @@ file, `end_transaction` in a service, or a commit written as SQL text.
   must not be called in the middle of a unit of work.
 - A converted service needs every caller to commit. Forgetting it loses the write
   silently, so converting a service includes a test that reads the row back from a
-  second session.
+  second session. When the service ends a session, spends a code or records a refusal, a
+  second test does the same after the refusal.
 - Longer transactions hold row locks longer, so outside calls stay out of them (#2596).
 
 ## Open question for the owner

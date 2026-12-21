@@ -8,10 +8,12 @@ Entry-point files may commit: routers, worker jobs and the outbox runner
 (``_is_entry_point``). ``db_io.end_transaction`` is the named way to end a
 transaction before an outside call (#2596), so calling it is not counted.
 
-A commit anywhere else says why, on its own line or the line above::
+A commit anywhere else says why, on its own line or in the comment directly above::
 
     # commit: the refusal must survive the rollback that follows
     await session.commit()
+
+That includes the loop of a job that lives outside those files, and a command.
 
 Today's cases are in ``tests/snapshots/commit_ownership_allowlist.json``, per function
 (``file::Class.function``) so parallel PRs edit different lines. The list may only
@@ -66,16 +68,29 @@ def _calls(node: ast.AST, method: str) -> bool:
     )
 
 
-def _commits(node: ast.AST, scope: tuple[str, ...] = ()) -> Iterator[tuple[str, int]]:
-    """``(function, line)`` of every commit below ``node``."""
+def _commits(
+    node: ast.AST, scope: tuple[str, ...] = ()
+) -> Iterator[tuple[str, int, int]]:
+    """``(function, first line, last line)`` of every commit below ``node``."""
     for child in ast.iter_child_nodes(node):
         inner = (*scope, child.name) if isinstance(child, SCOPES) else scope
         name = ".".join(inner) or "<module>"
         if isinstance(child, ast.Call) and _calls(child, "commit"):
-            yield name, child.end_lineno or child.lineno
+            yield name, child.lineno, child.end_lineno or child.lineno
         elif isinstance(child, ast.withitem) and _calls(child.context_expr, "begin"):
-            yield name, child.context_expr.lineno
+            yield name, child.context_expr.lineno, child.context_expr.lineno
         yield from _commits(child, inner)
+
+
+def _gives_reason(lines: list[str], first: int, last: int) -> bool:
+    """A reason on the commit's own lines, or in the comment block directly above.
+
+    A comment at the end of the previous statement belongs to that statement.
+    """
+    start = first - 1
+    while start > 0 and lines[start - 1].lstrip().startswith("#"):
+        start -= 1
+    return any(REASON.search(text) for text in lines[start:last])
 
 
 def _unexplained(source: str) -> Counter[str]:
@@ -83,8 +98,8 @@ def _unexplained(source: str) -> Counter[str]:
     lines = source.splitlines()
     return Counter(
         name
-        for name, line in _commits(ast.parse(source))
-        if not any(REASON.search(text) for text in lines[max(line - 2, 0) : line])
+        for name, first, last in _commits(ast.parse(source))
+        if not _gives_reason(lines, first, last)
     )
 
 
@@ -125,9 +140,11 @@ def test_services_do_not_gain_commits() -> None:
         if number > current.get(key, 0)
     }
     assert not more, (
-        "a service commits its own work (ADR-0090). Flush here and commit once in the "
-        "route or job, or give the reason with `# commit: <reason>`: "
-        f"{json.dumps(more, indent=2)}"
+        "a service commits its own work (docs/adr/0090-commit-ownership.md). Flush here "
+        "and commit once in the route or job. If this commit must stay, put "
+        "`# commit: <reason>` on its line or in the comment directly above. If a listed "
+        "function was only renamed or moved, run this test with "
+        f"COMMIT_OWNERSHIP_UPDATE=rename: {json.dumps(more, indent=2)}"
     )
     assert not fewer, (
         "these functions commit less than the list says; run this test with "
@@ -147,6 +164,10 @@ def test_services_do_not_gain_commits() -> None:
         ("    # commit: audit row\n    await s.commit()\n", 0),
         ("    await s.commit()  # commit:\n", 1),
         ("    # commit: audit row\n    await s.commit()\n    await s.commit()\n", 1),
+        ("    await s.commit()  # commit: audit row\n    await t.commit()\n", 1),
+        ("    # commit: a long\n    # reason\n    await s.commit()\n", 0),
+        ("    # commit: audit row\n    await s.commit(\n    )\n", 0),
+        ("    # commit: audit row\n\n    await s.commit()\n", 1),
     ],
 )
 def test_what_counts_as_a_commit(body: str, expected: int) -> None:

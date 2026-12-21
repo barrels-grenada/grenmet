@@ -56,3 +56,34 @@ rejected(good + [root + "minio/bucket/data.tar.gz"])
 `,
   ]);
 });
+
+test("cms-media freshness needs one encrypted media archive at the batch root", () => {
+  execFileSync("python3", [
+    "-c",
+    `
+import datetime
+import importlib.util
+spec = importlib.util.spec_from_file_location("age", "scripts/production/check-backup-age.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+now = datetime.datetime.now(datetime.timezone.utc)
+root = "production/cms-media/20261220T000000Z-abcd1234/"
+def marker(keys, **extra):
+    return {"environment": "production", "kind": "cms-media", "snapshot_at": now.isoformat(), "completed_at": now.isoformat(), "artifacts": [{"key": key} for key in keys]} | extra
+module.check_marker(marker([root + "media.tar.gz.age"]), "production", "cms-media", now)
+def rejected(value):
+    try:
+        module.check_marker(value, "production", "cms-media", now)
+    except ValueError:
+        return
+    raise AssertionError("accepted " + repr(value))
+rejected(marker([]))
+rejected(marker([root + "media.tar.gz"]))
+rejected(marker([root + "sub/media.tar.gz.age"]))
+rejected(marker([root + "other.tar.gz.age"]))
+rejected(marker([root + "media.tar.gz.age", root + "extra.age"]))
+rejected(marker([root + "media.tar.gz.age"], kind="objects"))
+rejected(marker([root + "media.tar.gz.age"], snapshot_at=(now - datetime.timedelta(hours=25)).isoformat()))
+`,
+  ]);
+});

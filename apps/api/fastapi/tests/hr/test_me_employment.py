@@ -5,6 +5,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import httpx
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -200,6 +201,7 @@ async def test_organisation_id_is_required(
     assert response.status_code == 422, response.text
 
 
+@pytest.mark.no_db_reset
 async def test_requires_authentication(async_client: httpx.AsyncClient) -> None:
     response = await async_client.get(URL, params={"organisation_id": "gaa"})
 

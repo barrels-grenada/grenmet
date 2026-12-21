@@ -101,6 +101,7 @@ async def image_database(weather_engine):
         await engine.dispose()
 
 
+@pytest.mark.no_db_reset
 async def test_authenticated_contract_reads_real_legacy_schema(
     async_client, image_database
 ):
@@ -125,6 +126,7 @@ async def test_authenticated_contract_reads_real_legacy_schema(
         app.dependency_overrides.pop(get_browser_or_token_user, None)
 
 
+@pytest.mark.no_db_reset
 async def test_missing_database_is_unavailable_not_empty(async_client, monkeypatch):
     from src.wxwatch import database
 
@@ -134,6 +136,7 @@ async def test_missing_database_is_unavailable_not_empty(async_client, monkeypat
     assert response.json() == {"detail": "Weather image metadata is unavailable"}
 
 
+@pytest.mark.no_db_reset
 async def test_catalogue_evidence_reaches_authenticated_gallery(
     async_client, image_database, weather_engine
 ):

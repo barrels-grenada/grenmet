@@ -409,7 +409,7 @@ def configured(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(bookings_settings, "SELF_SIGNUP_ENABLED", True)
 
 
-@pytest.mark.usefixtures("configured")
+@pytest.mark.usefixtures("configured", "db_async")
 async def test_every_non_public_route_refuses_a_logged_out_request(
     async_client: httpx.AsyncClient,
 ) -> None:

@@ -55,7 +55,7 @@
     "guardrails:private": "node scripts/guardrails/check-private-content.mjs --staged",
     "guardrails:rulesets": "node scripts/guardrails/github-rulesets.mjs --check",
     "ops:environment-settings": "node scripts/ci/check-environment-settings.mjs",
-    "test:guardrails": "node --test scripts/guardrails/*.test.mjs scripts/agents/*.test.mjs",
+    "test:guardrails": "node --test scripts/guardrails/*.test.mjs scripts/agents/*.test.mjs tests/staging/*.test.mjs",
     "session-log:archive": "node scripts/agents/archive-session-log.mjs",
     "agents:report": "node scripts/agents/run-report.mjs",
     "agents:sessions": "node scripts/agents/sessions.mjs",

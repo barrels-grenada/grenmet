@@ -1,4 +1,4 @@
-import type { BrowserContext, Page, Response } from "@playwright/test";
+import type { BrowserContext, Locator, Page, Response } from "@playwright/test";
 import { test as base, expect } from "@playwright/test";
 import { processEnv } from "../kit/env";
 import { claimTotp } from "../kit/totp";
@@ -459,6 +459,23 @@ async function waitForFormHydration(page: Page): Promise<void> {
 }
 
 /**
+ * Waits until the field holds `value`, failing with a fixed message: the
+ * `toHaveValue` failure prints the expected value, which is the account email
+ * (#3535).
+ */
+async function expectFieldHolds(field: Locator, value: string): Promise<void> {
+  try {
+    await expect
+      .poll(async () => (await field.inputValue()) === value, {
+        timeout: 5000,
+      })
+      .toBe(true);
+  } catch {
+    throw new Error("The sign-in field no longer holds the account value");
+  }
+}
+
+/**
  * Signs in by password from the sign-in page and clicks Sign in. Confirms the
  * Email value stuck before submitting, so a lost keystroke fails here, not as
  * a browser "fill out this field" tooltip. When the account has two-step
@@ -474,14 +491,14 @@ export async function signInWithPassword(
   await waitForFormHydration(page);
   const email = page.getByLabel(EMAIL).first();
   await fillSecret(email, account.email, "the email field");
-  await expect(email).toHaveValue(account.email);
+  await expectFieldHolds(email, account.email);
   await fillSecret(
     page.getByLabel(PASSWORD).first(),
     account.password,
     "the password field"
   );
   // Retries, so a late reset of the form is caught before submitting.
-  await expect(email).toHaveValue(account.email);
+  await expectFieldHolds(email, account.email);
   await page.getByRole("button", { name: SIGN_IN }).click();
   if (account.totpSecret) {
     await enterAuthenticatorCode(page, account.totpSecret);

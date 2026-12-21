@@ -2,7 +2,7 @@
 
 **Status:** Active reference
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-21
 
 The scheduled worker runs in advisory mode: it reviews every open, non-draft,
 same-repository PR into `dev`, `staging`, or `main`, regardless of label, CI
@@ -212,6 +212,27 @@ finishes, and does not overlap an active service. There are no automatic repair
 loops. Confirm a crashed worker has stopped before releasing a remaining PR
 claim or deleting its local worker/review lock. Do not delete another live
 runner's lock. Logs and credentials stay on the runner host.
+
+### Updating the runner
+
+The runner at `~/.local/share/grenmet-factory/runner` is a detached checkout of a
+reviewed commit and never updates itself. After a merged PR changes
+`review-worker.mjs` or its trusted instruction files, the owner moves it forward:
+
+```bash
+cd ~/.local/share/grenmet-factory/runner
+git fetch origin dev
+git checkout --detach <reviewed dev sha>
+systemctl --user restart grenmet-review.service
+journalctl --user -u grenmet-review.service -n 5 --no-pager
+```
+
+Do the same for `~/.local/share/grenmet-factory/audit-runner` after a PR changes
+`audit-worker.mjs` or its inputs; its units are `grenmet-audit-daily` and
+`grenmet-audit-weekly`, so restart the one you need to check and read its
+journal the same way. On 21 Dec #4527 raised the size limit, but the runner was
+still on the commit from #3708, so the restart failed until the runner was moved
+forward by hand.
 
 ## Cloud and trust boundaries
 

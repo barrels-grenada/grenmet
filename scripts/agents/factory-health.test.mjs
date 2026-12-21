@@ -3,10 +3,12 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -16,6 +18,7 @@ import test from "node:test";
 import {
   activityReason,
   alertLow,
+  defaultSh,
   formatDisk,
   isLow,
   main,
@@ -24,6 +27,7 @@ import {
   pnpmRunning,
   staleReports,
 } from "./factory-health.mjs";
+import { makeGate, newestMtime } from "./worktree-activity.mjs";
 
 const GB = 1024 ** 3;
 const NEVER = /volume|system prune|-a\b/u;
@@ -36,6 +40,9 @@ const GIT_INDEX = /git index/u;
 const SESSION_LOCK = /session lock/u;
 const PROC_INSIDE = /process \d+ is running inside/u;
 const quiet = () => undefined;
+const QUARANTINE_LINE = /^quarantine .*: 1 worktrees, /u;
+const QUARANTINE_ALERT = /quarantine: 1 worktrees, .* GB/u;
+const LATE_PROCESS = /keep late: active \(process \d+ is running inside\)/u;
 const FORMATTED = /5\.0 GB free of 100 GB \(5%\)/u;
 const DF =
   "Filesystem 1-blocks Used Available Capacity Mounted on\n/dev/sda1 500000000000 400000000000 100000000000 80% /";
@@ -258,8 +265,8 @@ test("staleReports keeps recent and non-ignored Playwright folders", () => {
 // Fix 1: idle checks use real activity, not the folder mtime.
 const HOUR = 3_600_000;
 
-function oldRepo() {
-  const dir = mkdtempSync(join(tmpdir(), "factory-idle-"));
+function oldRepo(at) {
+  const dir = at ?? mkdtempSync(join(tmpdir(), "factory-idle-"));
   const git = (...a) =>
     spawnSync("git", [
       "-C",
@@ -330,8 +337,21 @@ test("a recent git index, untracked file, session lock or process in it makes it
 test("a worktree reported active is skipped by the scheduled sweep", () => {
   const home = setup();
   try {
-    mkdirSync(join(home, "worktrees", "grenmet", "busy"));
+    mkdirSync(join(home, "worktrees", "grenmet", "busy", ".git"), {
+      recursive: true,
+    });
     const lines = [];
+    const statusCalls = [];
+    const sweepGit = (_cwd, args) => {
+      const cmd = args.join(" ");
+      if (cmd.startsWith("status")) statusCalls.push(cmd);
+      if (cmd === "rev-parse HEAD") return { status: 0, stdout: "h" };
+      if (cmd === "rev-parse origin/dev") return { status: 0, stdout: "tip" };
+      if (cmd.includes("--git-common-dir"))
+        return { status: 0, stdout: "/main/.git" };
+      if (cmd.startsWith("reflog")) return { status: 0, stdout: "h\nbase" };
+      return { status: 0, stdout: "" };
+    };
     main(
       [
         "--root",
@@ -348,8 +368,10 @@ test("a worktree reported active is skipped by the scheduled sweep", () => {
         host: "h",
         activity: () => "process 1 is running inside",
         sweepBase: join(home, "worktrees", "grenmet"),
+        sweepGit,
       }
     );
+    assert.deepEqual(statusCalls, []);
     assert.ok(
       lines.some((l) =>
         l.includes("keep busy: active (process 1 is running inside)")
@@ -434,4 +456,178 @@ test("formatDisk hides the home path", () => {
   };
   assert.ok(formatDisk(d).startsWith("~:"));
   assert.equal(formatDisk(d).includes(homedir()), false);
+});
+
+test("the sweep skips the file scan because git status follows", () => {
+  const dir = oldRepo();
+  try {
+    writeFileSync(join(dir, "new.txt"), "n");
+    assert.match(activityReason(dir, 2 * HOUR), FILE_RECENT);
+    assert.equal(activityReason(dir, 2 * HOUR, { files: false }), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a process that starts after the run-level /proc read stops the removal", () => {
+  const home = setup();
+  try {
+    const root = join(home, "worktrees", "grenmet");
+    const wt = join(root, "late");
+    mkdirSync(wt);
+    oldRepo(wt);
+    const calls = [];
+    const lines = [];
+    // Real git for the idle check, fakes for everything else.
+    const fake = fakeSh([]);
+    const sh = (cmd, args, options) =>
+      cmd === "git" ? defaultSh(cmd, args, options) : fake(cmd, args, options);
+    const sweepGit = (_cwd, args) => {
+      const cmd = args.join(" ");
+      calls.push(cmd);
+      if (cmd === "rev-parse HEAD") return { status: 0, stdout: "h" };
+      if (cmd === "rev-parse origin/dev") return { status: 0, stdout: "tip" };
+      if (cmd.includes("--git-common-dir"))
+        return { status: 0, stdout: "/main/.git" };
+      if (cmd.startsWith("reflog")) return { status: 0, stdout: "h\nbase" };
+      if (cmd.startsWith("status")) {
+        // A session starts here: after the gate and /proc read, before removal.
+        spawnSync("sh", ["-c", "sleep 20 &"], { cwd: wt, stdio: "ignore" });
+        return { status: 0, stdout: "" };
+      }
+      return { status: 0, stdout: "" };
+    };
+    main(
+      [
+        "--apply",
+        "--root",
+        root,
+        "--repo-dir",
+        join(home, "grenmet"),
+        "--log",
+        join(home, "l"),
+      ],
+      {
+        sh,
+        out: (l) => lines.push(l),
+        paths: ["/"],
+        host: "h",
+        sweepBase: root,
+        sweepGit,
+      }
+    );
+    assert.equal(
+      calls.some((c) => c.startsWith("worktree remove")),
+      false
+    );
+    assert.ok(lines.some((l) => LATE_PROCESS.test(l)));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("a stat error on a git file counts as active, not idle", () => {
+  const dir = oldRepo();
+  try {
+    assert.equal(
+      newestMtime(["/nonexistent/x"], statSync),
+      Number.POSITIVE_INFINITY
+    );
+    const failing = () => {
+      throw new Error("EACCES");
+    };
+    assert.match(activityReason(dir, 2 * HOUR, { stat: failing }), GIT_INDEX);
+    rmSync(join(dir, ".git", "logs"), { recursive: true });
+    assert.match(activityReason(dir, 2 * HOUR), GIT_INDEX);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the sweep CLI builds the same idle gate and applies it before removing", () => {
+  const source = readFileSync(
+    new URL("./worktree-sweep.mjs", import.meta.url),
+    "utf8"
+  );
+  assert.ok(source.includes('from "./worktree-activity.mjs"'));
+  assert.ok(source.includes("gate: makeGate("));
+  assert.equal(typeof makeGate().call, "function");
+});
+
+test("the report lists the quarantine size and the alert repeats it without a path", () => {
+  const home = setup();
+  try {
+    const quarantine = join(home, "q");
+    mkdirSync(join(quarantine, "2026-12-20", "old"), { recursive: true });
+    writeFileSync(join(quarantine, "2026-12-20", "old", "f"), "x");
+    const lines = [];
+    const calls = [];
+    const options = {
+      sh: fakeSh(calls, { dfFree: 1 }),
+      out: (l) => lines.push(l),
+      paths: ["/"],
+      host: "h",
+    };
+    main(
+      [
+        "--apply",
+        "--alert",
+        "--root",
+        join(home, "worktrees", "grenmet"),
+        "--repo-dir",
+        join(home, "grenmet"),
+        "--quarantine-root",
+        quarantine,
+        "--log",
+        join(home, "l"),
+      ],
+      options
+    );
+    assert.ok(lines.some((l) => QUARANTINE_LINE.test(l)));
+    const body = calls.find((c) => c.startsWith("BODY"));
+    assert.match(body, QUARANTINE_ALERT);
+    assert.equal(body.includes(quarantine), false);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("the daily run purges old quarantine entries only with --apply", () => {
+  const home = setup();
+  try {
+    const quarantine = join(home, "q");
+    mkdirSync(join(quarantine, "2026-11-01", "old"), { recursive: true });
+    const common = [
+      "--root",
+      join(home, "worktrees", "grenmet"),
+      "--repo-dir",
+      join(home, "grenmet"),
+      "--quarantine-root",
+      quarantine,
+      "--log",
+      join(home, "l"),
+    ];
+    const lines = [];
+    const options = {
+      sh: fakeSh([]),
+      out: (l) => lines.push(l),
+      paths: ["/"],
+      host: "h",
+      now: Date.parse("2026-12-21T10:00:00Z"),
+    };
+    main(common, options);
+    assert.ok(
+      lines.some((l) => l.includes("would purge quarantine 2026-11-01"))
+    );
+    assert.ok(existsSync(join(quarantine, "2026-11-01")));
+    main(["--apply", ...common], options);
+    assert.equal(existsSync(join(quarantine, "2026-11-01")), false);
+    assert.ok(
+      readFileSync(join(quarantine, "quarantine.log"), "utf8").includes(
+        "purged 2026-11-01"
+      )
+    );
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });

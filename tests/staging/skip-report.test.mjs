@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  allSkipped,
   formatSkipReport,
+  formatSummary,
   gateViolations,
   missingSecretKind,
   secretSkips,
@@ -73,5 +75,17 @@ test("the report names each journey, says whether the run requires it, and says 
       requireAccount: false,
       requireAdminAccount: false,
     }).includes("FAILED")
+  );
+});
+
+test("a run where every journey skipped is flagged in the summary", () => {
+  assert.equal(allSkipped({ passed: 0, skipped: 5, total: 5 }), true);
+  assert.equal(allSkipped({ passed: 1, skipped: 4, total: 5 }), false);
+  assert.equal(allSkipped({ passed: 0, skipped: 0, total: 0 }), false);
+  const text = formatSummary({ passed: 0, skipped: 5, total: 5 }, "report");
+  assert.ok(text.includes("every journey skipped"));
+  assert.ok(text.includes("report"));
+  assert.ok(
+    !formatSummary({ passed: 3, skipped: 1, total: 4 }, "").includes("WARNING")
   );
 });

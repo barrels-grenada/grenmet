@@ -1,8 +1,8 @@
 """Start a CAP alert draft from an approved hazard profile version.
 
-The profile definitions moved to ``src/hazard_profiles`` (#3002); this is the
+The profile definitions moved to ``src/hazard_library`` (#3002); this is the
 only CAP side of them. ``cap`` reads a version through
-``hazard_profiles.profiles.read_for_draft`` and never its table.
+``hazard_library.profiles.read_for_draft`` and never its table.
 """
 
 import uuid
@@ -20,8 +20,8 @@ from src.cap.levels import (
 )
 from src.cap.models import CapCertainty, CapSeverity, CapUrgency
 from src.cap.schemas import CapAlertCreate, CapAlertPublic, CapInfoCreate, CapNameValue
+from src.hazard_library import profiles
 from src.hazard_library.schemas import CapProfileDraftRequest
-from src.hazard_profiles import profiles
 
 
 async def create_draft(

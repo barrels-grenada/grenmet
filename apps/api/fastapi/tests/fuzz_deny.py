@@ -36,7 +36,7 @@ EXTRA_DENIED = (
     r"|onboarding/[^/]+/resend-verification|superuser-invitations)",
     r"^/api/v1/auth/users$",
     r"^/api/v1/bookings/public/[^/]+/(waitlist/)?email-code",
-    # Owned by hazard_profiles since #3002; the fuzz skipped these while the routes
+    # Owned by hazard_library since #3002; the fuzz skipped these while the routes
     # belonged to cap (an outbound domain), and still skips them.
     r"^/api/v1/cap/hazard-profiles",
     r"^/api/v1/events/org/orders/[^/]+/refunds",

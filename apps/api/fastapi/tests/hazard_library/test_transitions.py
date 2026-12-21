@@ -1,4 +1,4 @@
-"""Table-driven checks for the hazard profile lifecycle (src/hazard_profiles/transitions.py).
+"""Table-driven checks for the hazard profile lifecycle (src/hazard_library/transitions.py).
 No database is needed."""
 
 from types import SimpleNamespace
@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
+from src.hazard_library import transitions as ct
+from src.hazard_library.exceptions import ProfileStateError
 from src.hazard_library.models import CapProfileState
-from src.hazard_profiles import transitions as ct
-from src.hazard_profiles.exceptions import ProfileStateError
 
 
 def test_declared_moves_are_exactly_the_expected_rows() -> None:

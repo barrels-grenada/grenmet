@@ -8,8 +8,8 @@ and the completeness check are enforced by ``profiles.approve``. No DB access.
 
 from typing import Literal, NamedTuple
 
+from src.hazard_library.exceptions import ProfileStateError
 from src.hazard_library.models import CapHazardProfile, CapProfileState
-from src.hazard_profiles.exceptions import ProfileStateError
 
 CapProfileAction = Literal["approve"]
 

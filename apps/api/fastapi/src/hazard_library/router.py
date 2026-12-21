@@ -4,11 +4,11 @@ from typing import Annotated
 from fastapi import APIRouter, Path
 
 from src.dependencies import CurrentUser, SessionDep
+from src.hazard_library import profiles
 from src.hazard_library.schemas import (
     CapProfilePublic,
     CapProfileSave,
 )
-from src.hazard_profiles import profiles
 from src.openapi_responses import AUTHENTICATED, NOT_FOUND
 
 # The paths and the "cap" tag are unchanged from when these routes were part of

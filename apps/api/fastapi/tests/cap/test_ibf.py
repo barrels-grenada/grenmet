@@ -19,13 +19,13 @@ from src.cap.escalation import (
     SUGGESTED_COLOUR,
 )
 from src.exceptions import AuthorizationError, NotFoundError
+from src.hazard_library import profiles
 from src.hazard_library.schemas import CapProfileDefinition, CapProfileSave
-from src.hazard_profiles import profiles
 from src.utils import risk_matrix as ibf
 from src.wxproducts import service
 from tests.factories import make_user
-from tests.hazard_profiles.test_profiles import definition
-from tests.hazard_profiles.test_profiles import profile_session as profile_session
+from tests.hazard_library.test_profiles import definition
+from tests.hazard_library.test_profiles import profile_session as profile_session
 from tests.wxproducts.test_validation import body, complete
 
 pytestmark = pytest.mark.asyncio

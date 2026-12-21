@@ -8,7 +8,7 @@ from src.dependencies import CurrentUser, SessionDep
 from src.hazard_library.schemas import CapProfileDraftRequest
 from src.openapi_responses import AUTHENTICATED, NOT_FOUND
 
-# Same prefix and tag as the profile routes in src/hazard_profiles/router.py, so
+# Same prefix and tag as the profile routes in src/hazard_library/router.py, so
 # the path stays /api/v1/cap/hazard-profiles/{profile_id}/draft.
 router = APIRouter(prefix="/hazard-profiles", tags=["cap"])
 

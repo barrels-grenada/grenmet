@@ -143,7 +143,8 @@ this ADR:
   until this change, nothing else writes the table, and moving the writers in the
   same change would have moved routes and permission keys too. Slice 2 of #3002
   ends it: `profiles.py`, `profile_router.py` and `PROFILE_TRANSITIONS` move into
-  `hazard_library`, and `cap` keeps only `create_draft`.
+  `hazard_library`, and `cap` keeps only `create_draft`. Done (21 Dec): `hazard_library`
+  now has a `register.py` that mounts the profile routes before `cap.cap`.
 - **Only `cap` imports the library today.** The rule above is "product unless
   several unrelated products need it". The library is platform now because a
   product package would make the `cap` shims product-to-product imports, which
@@ -152,26 +153,6 @@ this ADR:
 
 Slice 3 deletes the shims. If slices 1 and 2 are dropped, this amendment is
 revisited, not left standing.
-
-## Amendment, 21 Dec 2026 (#3002, profiles slice)
-
-`hazard_profiles` is a platform module. The hazard profile definitions moved out
-of `cap`: `profiles.py` (list, save a version, approve, the approval checks),
-the routes (`router.py`, still `/api/v1/cap/hazard-profiles/*`, tag `cap`),
-the `PROFILE_TRANSITIONS` table and two exceptions with the same 409 and 422
-answers as before. It has its own `register.py`, mounted in `MOUNT_ORDER` just
-before `cap.cap`, so `openapi.json` is byte-identical. The permission keys stay
-in the `cap` manifest (`cap.library.manage`, `cap.library.approve`).
-`cap/profile_draft.py` keeps "start an alert draft": it reads a version through
-`hazard_profiles.profiles.read_for_draft` and raises its own CAP errors.
-
-This builds on the 19 Dec amendment, which planned the profiles inside
-`hazard_library`. A separate module was chosen because the routes need their own
-manifest, and `hazard_library` has none until the IBF slice. One stated
-exception remains from the 19 Dec amendment: `hazard_profiles` writes
-`CapHazardProfile`, a table that `hazard_library` owns. It ends when slice 3
-folds the two modules together or moves the table; until then nothing else
-writes the table.
 
 ## Consequences
 

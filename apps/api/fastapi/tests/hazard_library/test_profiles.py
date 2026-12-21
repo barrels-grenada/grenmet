@@ -10,16 +10,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import Permission, Role, User
 from src.database import async_engine
 from src.exceptions import AuthorizationError
+from src.hazard_library import profiles
+from src.hazard_library.exceptions import (
+    ProfileStateError,
+    ProfileValidationFailedError,
+)
 from src.hazard_library.models import CapHazardProfile
 from src.hazard_library.schemas import (
     CapProfileDefinition,
     CapProfileDraftRequest,
     CapProfileSave,
-)
-from src.hazard_profiles import profiles
-from src.hazard_profiles.exceptions import (
-    ProfileStateError,
-    ProfileValidationFailedError,
 )
 from src.orm import Base
 
@@ -186,7 +186,7 @@ async def test_profile_http_contract(profile_session: AsyncSession) -> None:
     from fastapi import FastAPI
 
     from src.dependencies import get_current_user, get_db
-    from src.hazard_profiles.router import router
+    from src.hazard_library.router import router
 
     app = FastAPI()
     app.include_router(router, prefix="/api/v1")

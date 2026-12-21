@@ -1,6 +1,6 @@
 """Starting a CAP alert draft from a hazard profile version (``cap/profile_draft.py``).
 
-The profile definitions and their lifecycle are tested in ``tests/hazard_profiles``.
+The profile definitions and their lifecycle are tested in ``tests/hazard_library``.
 """
 
 import uuid
@@ -12,10 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.cap import profile_draft
 from src.cap.exceptions import CapStateError, CapValidationFailedError
+from src.hazard_library import profiles
 from src.hazard_library.schemas import CapProfileDraftRequest, CapProfileSave
-from src.hazard_profiles import profiles
-from tests.hazard_profiles.test_profiles import definition
-from tests.hazard_profiles.test_profiles import profile_session as profile_session
+from tests.hazard_library.test_profiles import definition
+from tests.hazard_library.test_profiles import profile_session as profile_session
 
 
 async def test_unapproved_profile_cannot_start_an_alert(

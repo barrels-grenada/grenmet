@@ -49,7 +49,6 @@ PLATFORM_MODULES: frozenset[str] = frozenset(
         "flights",
         "gmspro",
         "hazard_library",
-        "hazard_profiles",
         "iwxxm",
         "monitoring",
         "notifications",

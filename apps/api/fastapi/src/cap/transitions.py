@@ -12,7 +12,7 @@ default), and a cancellation message is created already PUBLISHED
 (``CANCELLATION_STATE``), because it goes out at once.
 
 The hazard profile table (``CapHazardProfile.state``) lives in
-``src/hazard_profiles/transitions.py`` (#3002).
+``src/hazard_library/transitions.py`` (#3002).
 """
 
 from typing import Literal, NamedTuple

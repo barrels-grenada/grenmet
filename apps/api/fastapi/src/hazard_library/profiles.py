@@ -14,17 +14,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.auth.policy import require_permission
 from src.exceptions import AuthorizationError, NotFoundError
+from src.hazard_library import transitions
+from src.hazard_library.exceptions import (
+    ProfileStateError,
+    ProfileValidationFailedError,
+)
 from src.hazard_library.models import CapHazardProfile
 from src.hazard_library.schemas import (
     CapProfileDefinition,
     CapProfilePublic,
     CapProfileSave,
     CapProfileSubtype,
-)
-from src.hazard_profiles import transitions
-from src.hazard_profiles.exceptions import (
-    ProfileStateError,
-    ProfileValidationFailedError,
 )
 from src.utils import risk_matrix as ibf
 from src.utils.datetime import utc_now

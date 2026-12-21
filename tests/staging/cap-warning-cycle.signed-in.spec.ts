@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { newRunId } from "../kit";
 import { processEnv } from "../kit/env";
 import { expectNoPageErrors, expectUrl } from "./signed-in-safe";
@@ -7,6 +7,7 @@ import {
   expect,
   host,
   IS_LOCAL_TARGET,
+  routeStagingAccess,
   signInWithPassword,
   test,
   watchPageErrors,
@@ -18,9 +19,13 @@ const ALERT_PAGE = /\/desk\/alerts\/[0-9a-f-]{36}$/u;
 const NEW_PAGE = /\/desk\/new$/u;
 const NEW_WARNING = /^new warning$/iu;
 const EXERCISE_NOTICE = /status: exercise\. this is not a live warning/iu;
+const BOARD_HEADING = /^warning board$/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
 const HEADLINE_PREFIX = "E2E exercise";
 const HOURS = 3_600_000;
+/** Sign-in, three desk steps, two page loads and the cancel: well over the 60 s default. */
+const JOURNEY_TIMEOUT_MS = 240_000;
+const CLEANUP_TIMEOUT_MS = 90_000;
 const GRENADA = [
   [-61.8, 12.0],
   [-61.7, 12.2],
@@ -37,20 +42,33 @@ const GRENADA = [
  *   published Exercise sends nothing outward: the dispatcher skips every
  *   channel job unless the message is Public and Actual (dispatch.py), and
  *   emails, duty notifications and integration events are Actual only
- *   (notifications.py, events.py). Public feeds and the public alert pages
- *   carry Actual only too (public_queries.py, #4299), so the spec asserts the
- *   Exercise is NOT on the public hub;
+ *   (notifications.py, events.py);
+ * - which public surfaces show an Exercise: the CAP public alert hub, the
+ *   feeds (RSS, XML, latest-active) and the CAP alert pages carry Actual only
+ *   (public_queries.py, #4299), so the spec asserts it is NOT on the CAP hub.
+ *   `/api/cap/warnings` returns labelled Exercises by contract
+ *   (src/cap/AGENTS.md) and apps/web/gms/src/lib/cap.ts shows them, marked as
+ *   an exercise, on the GMS weather site on staging while it is published;
  * - the headline starts with "E2E exercise" and a run id, so a stray one is
  *   easy to find;
- * - the warning is cancelled in a finally block, even when a step fails.
+ * - the alert id is recorded as soon as the draft exists, and an afterEach
+ *   hook cancels it from a fresh browser context, so a failed step or a test
+ *   timeout (which closes the test's page) still withdraws it. A cancel that
+ *   fails for a published alert fails the test.
  *
  * Skipped, with a reason, until STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are
- * set (the release gate fails instead, STAGING_REQUIRE_ACCOUNT=1) and when the
- * account holds no CAP desk roles (it needs cap.alert.create, .submit,
- * .approve, .publish and .cancel, for example cap-author, cap-approver and
- * cap-publisher). Output safety: signed-in-safe.ts; only counts and booleans
- * are asserted, never the headline or the identifier.
+ * set and when the account can read the board but not start a warning (it
+ * needs cap.alert.create, .submit, .approve, .publish and .cancel, for example
+ * cap-author, cap-approver and cap-publisher). Under STAGING_REQUIRE_ACCOUNT=1
+ * both fail instead. Output safety: signed-in-safe.ts; only counts and
+ * booleans are asserted, never the headline or the identifier.
  */
+
+/** What cleanup needs, kept in memory only (never written to disk). */
+const run: {
+  alertId: string;
+  session: Awaited<ReturnType<BrowserContext["storageState"]>> | undefined;
+} = { alertId: "", session: undefined };
 
 interface Outcome {
   id: string;
@@ -75,12 +93,14 @@ function deskCall(
       const json = (await response.json().catch(() => ({}))) as {
         id?: string;
         status?: string;
+        lifecycle_state?: string;
       };
       return {
         id: json.id ?? "",
         ok: response.ok,
         status: response.status,
         exercise: json.status === "Exercise",
+        published: json.lifecycle_state === "PUBLISHED",
       };
     },
     { method, path, body }
@@ -90,12 +110,45 @@ function deskCall(
 test.describe("CAP desk, warning cycle", {
   tag: "@journey-cap-warning-cycle",
 }, () => {
+  test.afterEach(async ({ browser, cloudflareAccess, stagingDomain }) => {
+    const { alertId, session } = run;
+    run.alertId = "";
+    run.session = undefined;
+    if (!(alertId && session)) return;
+    test.setTimeout(CLEANUP_TIMEOUT_MS);
+    // A fresh context: the test's page is already closed after a timeout.
+    const context = await browser.newContext({ storageState: session });
+    try {
+      await routeStagingAccess(context, {
+        credentials: cloudflareAccess,
+        domain: stagingDomain,
+      });
+      const page = await context.newPage();
+      await page.goto(host(stagingDomain, "cap", "/desk"));
+      const state = await deskCall(page, "GET", "/cap/alerts/");
+      // A draft that never reached publication needs no cancel and is harmless.
+      if (!state.published) return;
+      const outcome = await deskCall(page, "POST", "/cap/alerts//cancel", {
+        note: "End-to-end staging cleanup",
+      });
+      expect(
+        outcome.ok,
+        "a published exercise warning could not be cancelled"
+      ).toBe(true);
+    } finally {
+      await context.close();
+    }
+  });
+
   test("an Exercise warning is drafted, approved, published and cancelled", async ({
     page,
     account,
+    context,
     requireAccount,
     stagingDomain,
   }) => {
+    test.setTimeout(JOURNEY_TIMEOUT_MS);
+    run.alertId = "";
     if (!account && requireAccount) {
       throw new Error(
         "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are required in this run"
@@ -114,26 +167,36 @@ test.describe("CAP desk, warning cycle", {
     const headline = `${HEADLINE_PREFIX} ${newRunId(processEnv)}`;
     const deskUrl = host(stagingDomain, "cap", "/desk");
     let alertId = "";
-    let cancelled = false;
 
     await page.goto(deskUrl);
     await expectUrl(page, AUTH_HOST);
     await signInWithPassword(page, account);
     await expectUrl(page, CAP_HOST, { timeout: 30_000 });
+    run.session = await context.storageState();
     await page.goto(deskUrl);
 
-    // An account without the CAP roles sees no way to start a warning.
+    // The desk must have loaded before "no roles" can be decided: a broken
+    // page or a renamed link fails here, it does not skip.
+    await expect(
+      page.getByRole("heading", { level: 1, name: BOARD_HEADING })
+    ).toBeVisible();
+    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
     const newLink = page.getByRole("link", { name: NEW_WARNING }).first();
     const canDraft = await newLink
       .waitFor({ state: "visible", timeout: 15_000 })
       .then(() => true)
       .catch(() => false);
+    if (!canDraft && requireAccount) {
+      throw new Error(
+        "The staging e2e account cannot start a warning (needs cap-author, cap-approver, cap-publisher)"
+      );
+    }
     test.skip(
       !canDraft,
-      "The staging e2e account holds no CAP desk roles (cap-author, cap-approver, cap-publisher)"
+      "The staging e2e account can read the board but cannot start a warning (cap-author, cap-approver, cap-publisher)"
     );
 
-    try {
+    {
       // Draft: a new warning on staging starts as Exercise.
       await newLink.click();
       await expectUrl(page, NEW_PAGE);
@@ -167,6 +230,7 @@ test.describe("CAP desk, warning cycle", {
         ],
       });
       alertId = created.id;
+      run.alertId = created.id;
       expect(created.status, "the draft was not created").toBe(201);
       expect(created.exercise, "the draft is not an Exercise").toBe(true);
 
@@ -204,23 +268,7 @@ test.describe("CAP desk, warning cycle", {
           exact: false,
         })
       ).toBeVisible();
-      cancelled = true;
       expectNoPageErrors(errors);
-    } finally {
-      // Always withdraw the warning, even after a failed step; a draft that was never published answers 409 or 422, which is fine.
-      if (alertId && !cancelled) {
-        await page.goto(deskUrl);
-        const outcome = await deskCall(
-          page,
-          "POST",
-          `/cap/alerts/${alertId}/cancel`,
-          { note: "End-to-end staging cleanup" }
-        );
-        expect(
-          outcome.ok || outcome.status === 409 || outcome.status === 422,
-          "the exercise warning could not be cancelled"
-        ).toBe(true);
-      }
     }
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
   });

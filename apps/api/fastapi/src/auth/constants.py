@@ -67,6 +67,7 @@ ERROR_ROLE_ONLY_INACTIVE_ASSIGNMENTS = (
     "Role still has assignments that are not in effect (ended employment, "
     "deactivated account or no live appointment); they must be removed first"
 )
+ERROR_ROLE_NAME_RESERVED = "That role name is reserved. Choose another."
 ERROR_ROLE_ASSIGNMENT_NOT_FOUND = "Role assignment not found"
 
 # Default pagination values

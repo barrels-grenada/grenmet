@@ -17,6 +17,7 @@ import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.
 
 type AuthCreateRoleResponses = {
   "201": RolePublic;
+  "400": ApiError;
   "401": ApiError;
   "403": ApiError;
   "422": ValidationErrorResponse;

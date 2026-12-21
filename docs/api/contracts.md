@@ -4089,7 +4089,10 @@ is no longer checked by any route, bundles still hold it).
   them, no default role does) and a fresh step-up; a non-superuser holder also needs an
   MFA session (#3424 B3). A non-superuser holder is also refused (403) creating,
   renaming to, renaming or deleting a role whose name a notification setting lists in
-  `recipient_roles`, so a key holder cannot redirect or drop notifications.
+  `recipient_roles`, so a key holder cannot redirect or drop notifications. Everyone,
+  superusers included, is refused (400) a role name the audit log uses as a label
+  (`superuser`, `none`), alone or as one part of a comma-separated name, on these routes
+  and on `/auth/roles`. A role that already has such a name keeps it until renamed.
 - `GET /auth/admin/roles` and `/{role_id}` need `auth.role_definitions.read`,
   `GET /auth/admin/role-assignments` needs `auth.role_assignments.read` and
   `GET /auth/admin/organisations` needs `organisations.platform.read` (elevated global

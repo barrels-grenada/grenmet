@@ -24,6 +24,12 @@ export const authAdminUpdateRoleStatus200Schema = adminRolePublicSchema;
  * ApiError
  * Stable error envelope for documented API failures.
  */
+export const authAdminUpdateRoleStatus400Schema = apiErrorSchema;
+
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const authAdminUpdateRoleStatus401Schema = apiErrorSchema;
 
 /**
@@ -48,6 +54,7 @@ export const authAdminUpdateRoleResponseSchema =
   authAdminUpdateRoleStatus200Schema;
 
 export const authAdminUpdateRoleErrorSchema = z.union([
+  authAdminUpdateRoleStatus400Schema,
   authAdminUpdateRoleStatus401Schema,
   authAdminUpdateRoleStatus403Schema,
   authAdminUpdateRoleStatus404Schema,

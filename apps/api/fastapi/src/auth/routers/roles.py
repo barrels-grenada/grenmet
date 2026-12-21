@@ -88,6 +88,10 @@ async def read_role(session: SessionDep, role_id: uuid.UUID) -> Any:
     responses={
         **AUTHENTICATED,
         status.HTTP_201_CREATED: {"description": "Role created"},
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ApiError,
+            "description": "The role name is reserved",
+        },
     },
 )
 async def create_role(
@@ -117,6 +121,10 @@ async def create_role(
     description="Update a role's name or description (superuser only; the admin console also needs a recent step-up).",
     responses={
         status.HTTP_200_OK: {"description": "Role updated"},
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ApiError,
+            "description": "The role name is reserved",
+        },
         status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Role not found"},
     },
 )

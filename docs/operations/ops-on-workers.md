@@ -101,7 +101,7 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 
 0. **Pre-flight, no changes (hr and ops staging on 22 Dec, rest any time before).**
    - Signed-in pass on `hr.staging.barrels.gd` and `ops.staging.barrels.gd` while
-     `pnpm exec wrangler tail --env staging` runs in `apps/web/ops`. Purpose: prove the
+     `pnpm exec wrangler tail --env staging` runs in both `apps/web/hr` and `apps/web/ops` (one terminal each). Purpose: prove the
      Worker-to-API origin gate (Traefik's `X-Barrels-Origin` check,
      `cloudflare-proxy.md` origin gate row). The API must not answer 403. If it does, the
      apps need the header sent from the Worker (a Worker secret and a header in
@@ -136,8 +136,10 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
    [Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages).
 4. **Worker secrets** (production, no `--env`): `HR_SSO_CLIENT_SECRET` in `apps/web/hr`;
    `OPS_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET` in `apps/web/ops`. Each equals the API's
-   value and is unique per app; rotate (API and Worker together) if the owner does not hold
-   them. Observability stays off: `"enabled": false` in both `wrangler.jsonc`, and the
+   value. The two SSO secrets are unique per app; `TRUSTED_WEB_SECRET` is one value shared by
+   the API and the Docker web services (`infra/docker/docker-compose.deploy.yml`), so never
+   give ops its own. If the owner does not hold a value, rotate it everywhere that uses it
+   together (GitHub `production` environment, API redeploy, the Worker). Observability stays off: `"enabled": false` in both `wrangler.jsonc`, and the
    dashboard shows no request logs.
 5. **Attach the custom domains** `hr.barrels.gd` to `hr-web` and `ops.barrels.gd` to `ops-web`
    (Worker, Settings, Domains and Routes). Visitors see no change yet: the edge still 302s.
@@ -162,12 +164,14 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 Rollback, per step: 1 to 2 leave no public effect. 3: `wrangler rollback` (no `--env`).
 4: delete the secret (sign-in goes to 503). 5: remove the custom domain. 6 (edge): roll back
 **both** the domain **and** the allowlist entries (re-run the script from a tag without them,
-or remove the two names in the rule); removing only the domain leaves the host reaching
+or remove the two names in the rule; until the rule matches `main` again the daily drift
+check on `main` stays red); removing only the domain leaves the host reaching
 Traefik with a 403 or 404 instead of the homepage 302.
 
-Open owner decision (N1): HR sends no `TRUSTED_WEB_SECRET`, so the API sees every HR sign-in
-from the same address and they share one rate-limit bucket. Accept for day one, or add the
-visitor-address hand-off (code change, new release).
+Open owner decision (N1): HR sends no `TRUSTED_WEB_SECRET`, so the API sees every HR call
+from Cloudflare's address. Sign-in is not affected (`rate_limit.py` ignores `X-Visitor-IP` on
+`/auth` routes); only HR's other API calls share one rate-limit bucket. Accept for day one, or
+add the visitor-address hand-off (code change, new release).
 
 ## Rollback
 

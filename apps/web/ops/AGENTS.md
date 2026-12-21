@@ -27,7 +27,7 @@ Every page except the wall screen draws `AdminShell` from `@barrelsgd/admin-kit`
 
 Typed env in `src/lib/env.ts` (`docs/env.md`). A per-request nonce CSP is set in `proxy.ts` (`ops` is in `NONCE_APPS`; Report-Only until a clean report window, reports go to `/csp-report`). Tests run in jsdom with fixed values from `vitest.config.ts`. `pnpm --filter @barrelsgd/web-ops test | type-check | build`. Not yet: Sentry, e2e journeys (Worker only, no Docker).
 
-## Cloudflare Workers (slice O1 of #4265, additive and off)
+## Cloudflare Workers (slice O1 of #4265)
 
 `wrangler.jsonc` and `open-next.config.ts` build a Worker (`pnpm --filter @barrelsgd/web-ops build:cf`, `preview:cf` on port 3044). Workers `ops-web` and `ops-web-staging`; R2 cache buckets `ops-web-opennext-cache` and `ops-web-staging-opennext-cache`. Observability is off: the sign-in callback URL carries a one-use code. `public/_headers` carries the baseline security headers for static files, and `src/static-headers.test.ts` keeps it equal to `baselineSecurityHeaders()`. The nonce CSP is set per request by `proxy.ts`, so it runs on workerd as it does on Node; the proxy also turns off Cloudflare's HTML rewrites (`noTransformCacheControl`). Runbook and owner steps: `docs/operations/ops-on-workers.md`. Detect Workers with `isCloudflareWorker()`-style checks only if needed; `BARRELS_RUNTIME=workers` is set in `wrangler.jsonc`. No workflow deploys it yet. Server code must not use Node APIs workerd lacks.
 

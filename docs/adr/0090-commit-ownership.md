@@ -19,7 +19,7 @@ The caller cannot undo it, and often nobody is told.
 
 Measured on `dev` on 21 Dec 2026, the way the test below counts: 785 commits; 253 are in
 47 entry-point files (routers, jobs, worker) and 532 in 491 functions of 158 other files.
-One of the 532 already gives its reason, so the list below starts at 531.
+The change that adds this record gives one of the 532 its reason, so the list starts at 531.
 
 Two cases put a wrong or missing reading at risk, both in eRegister:
 

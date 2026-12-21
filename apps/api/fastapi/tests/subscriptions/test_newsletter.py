@@ -283,6 +283,7 @@ async def test_test_send_needs_the_newsletter_permission(
     assert await _newsletter_mails(db_async, reader.email or "") == []
 
 
+@pytest.mark.no_db_reset
 async def test_test_send_requires_sign_in(async_client: httpx.AsyncClient) -> None:
     resp = await async_client.post(
         f"{_URL}/admin/newsletter/test", json={"email": _address()}

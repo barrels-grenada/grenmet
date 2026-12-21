@@ -58,6 +58,7 @@ def test_generate_vapid_returns_base64url_pair() -> None:
 
 
 @pytest.mark.usefixtures("push_off")
+@pytest.mark.no_db_reset
 async def test_vapid_key_disabled_when_unset(async_client: httpx.AsyncClient) -> None:
     resp = await async_client.get("/api/v1/push/vapid-public-key")
     assert resp.status_code == 200
@@ -65,6 +66,7 @@ async def test_vapid_key_disabled_when_unset(async_client: httpx.AsyncClient) ->
 
 
 @pytest.mark.usefixtures("push_on")
+@pytest.mark.no_db_reset
 async def test_vapid_key_returned_when_configured(
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -73,6 +75,7 @@ async def test_vapid_key_returned_when_configured(
 
 
 @pytest.mark.usefixtures("push_off")
+@pytest.mark.no_db_reset
 async def test_subscribe_is_unavailable_when_disabled(
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -112,6 +115,7 @@ async def test_subscribe_stores_and_upserts(
     ],
 )
 @pytest.mark.usefixtures("push_on")
+@pytest.mark.no_db_reset
 async def test_subscribe_rejects_unknown_push_services(
     async_client: httpx.AsyncClient, endpoint: str
 ) -> None:
@@ -323,6 +327,7 @@ def test_real_push_service_endpoints_are_allowed(endpoint: str) -> None:
 
 @pytest.mark.parametrize("endpoint", _PARSER_TRICKS[:6])
 @pytest.mark.usefixtures("push_on")
+@pytest.mark.no_db_reset
 async def test_subscribe_refuses_parser_tricks(
     async_client: httpx.AsyncClient, endpoint: str
 ) -> None:

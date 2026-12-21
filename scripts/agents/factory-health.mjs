@@ -202,26 +202,23 @@ function newestMtime(paths, stat) {
   return newest;
 }
 
-/** Live processes (other than this one) whose working directory is inside `dir`. */
-export function processesInside(dir, procRoot = "/proc", ownPid = process.pid) {
-  let real;
-  try {
-    real = realpathSync(dir);
-  } catch {
-    return ["unreadable"];
-  }
-  const found = [];
+/**
+ * Working directories of every readable live process (other than this one), as
+ * { pid, cwd }, or null when /proc cannot be listed. Read once per run and
+ * shared by every worktree check, so 340 worktrees cost one /proc scan.
+ */
+export function processCwds(procRoot = "/proc", ownPid = process.pid) {
   let pids;
   try {
     pids = readdirSync(procRoot).filter((n) => DIGITS.test(n));
   } catch {
-    return ["process list unreadable"];
+    return null;
   }
+  const found = [];
   for (const pid of pids) {
     if (Number(pid) === ownPid) continue;
     try {
-      const cwd = readlinkSync(join(procRoot, pid, "cwd"));
-      if (cwd === real || cwd.startsWith(real + sep)) found.push(pid);
+      found.push({ pid, cwd: readlinkSync(join(procRoot, pid, "cwd")) });
     } catch {
       // other users' processes and exited ones: cannot be read, cannot be ours
     }
@@ -229,9 +226,30 @@ export function processesInside(dir, procRoot = "/proc", ownPid = process.pid) {
   return found;
 }
 
+/** Live processes (other than this one) whose working directory is inside `dir`. */
+export function processesInside(
+  dir,
+  procRoot = "/proc",
+  ownPid = process.pid,
+  cwds = processCwds(procRoot, ownPid)
+) {
+  let real;
+  try {
+    real = realpathSync(dir);
+  } catch {
+    return ["unreadable"];
+  }
+  if (cwds === null) return ["process list unreadable"];
+  return cwds
+    .filter(({ cwd }) => cwd === real || cwd.startsWith(real + sep))
+    .map(({ pid }) => pid);
+}
+
 /**
  * Why a worktree must be skipped, or null when it is idle. Checks: git index,
- * HEAD and logs/HEAD age; newest tracked or untracked (not ignored) file; any
+ * HEAD and logs/HEAD age; newest modified tracked or untracked (not ignored)
+ * file (`ls-files -m -o`: only files that differ from the index are stat-ed, and
+ * ignored folders are never entered); any
  * process with its working directory inside; a .claude/.codex session lock.
  * Anything unreadable counts as active.
  */
@@ -244,6 +262,7 @@ export function activityReason(
     stat = statSync,
     procRoot = "/proc",
     list = readdirSync,
+    cwds,
   } = {}
 ) {
   const gitDir = sh("git", ["-C", dir, "rev-parse", "--absolute-git-dir"]);
@@ -256,7 +275,7 @@ export function activityReason(
     return "git index, HEAD or reflog changed recently";
   const files = sh(
     "git",
-    ["-C", dir, "ls-files", "-co", "--exclude-standard", "-z"],
+    ["-C", dir, "ls-files", "-m", "-o", "--exclude-standard", "-z"],
     {
       maxBuffer: 256 * 1024 * 1024,
     }
@@ -283,7 +302,7 @@ export function activityReason(
     if (entries.some((e) => String(e.name ?? e).includes("lock")))
       return `${name} session lock present`;
   }
-  const pids = processesInside(dir, procRoot);
+  const pids = processesInside(dir, procRoot, process.pid, cwds);
   if (pids.length > 0)
     return `process ${pids.slice(0, 3).join(", ")} is running inside`;
   return null;
@@ -317,20 +336,18 @@ export function runSteps(args, deps) {
   step(report, "worktrees", () => {
     const lines = [];
     const idleMs = args.idleHours * HOUR_MS;
-    const list = (dir) =>
-      readdirSync(dir, { withFileTypes: true }).filter((e) => {
-        if (!e.isDirectory()) return true;
-        const why = (deps.activity ?? activityReason)(
-          join(dir, e.name),
-          idleMs,
-          {
-            sh,
-            now,
-          }
-        );
-        if (why) lines.push(`keep ${e.name}: active (${why})`);
-        return !why;
+    // The idle check runs inside the sweep after the cheap merged/own-commit
+    // checks and before `git status`, so only real candidates pay for it. The
+    // /proc scan is read once, on first use.
+    let cwds;
+    const gate = (dir) => {
+      cwds ??= processCwds();
+      return (deps.activity ?? activityReason)(dir, idleMs, {
+        sh,
+        now,
+        cwds,
       });
+    };
     const code = sweep(
       [
         ...(args.apply ? ["--apply"] : []),
@@ -339,7 +356,14 @@ export function runSteps(args, deps) {
         "--repo-dir",
         args.repoDir,
       ],
-      { out: (l) => lines.push(l), list, base: deps.sweepBase }
+      {
+        // Progress goes out at once so a human sees a long run moving; the
+        // verdict lines wait for the report.
+        out: (l) => (l.startsWith("progress:") ? out(l) : lines.push(l)),
+        gate,
+        git: deps.sweepGit,
+        base: deps.sweepBase,
+      }
     );
     return { lines, ok: code === 0 };
   });
@@ -497,6 +521,7 @@ export function main(argv, deps = {}) {
     now: deps.now ?? Date.now(),
     activity: deps.activity,
     sweepBase: deps.sweepBase,
+    sweepGit: deps.sweepGit,
     pnpmRunning: deps.pnpmRunning,
     out,
     host: deps.host ?? (hostname() || "factory"),

@@ -330,8 +330,21 @@ test("a recent git index, untracked file, session lock or process in it makes it
 test("a worktree reported active is skipped by the scheduled sweep", () => {
   const home = setup();
   try {
-    mkdirSync(join(home, "worktrees", "grenmet", "busy"));
+    mkdirSync(join(home, "worktrees", "grenmet", "busy", ".git"), {
+      recursive: true,
+    });
     const lines = [];
+    const statusCalls = [];
+    const sweepGit = (_cwd, args) => {
+      const cmd = args.join(" ");
+      if (cmd.startsWith("status")) statusCalls.push(cmd);
+      if (cmd === "rev-parse HEAD") return { status: 0, stdout: "h" };
+      if (cmd === "rev-parse origin/dev") return { status: 0, stdout: "tip" };
+      if (cmd.includes("--git-common-dir"))
+        return { status: 0, stdout: "/main/.git" };
+      if (cmd.startsWith("reflog")) return { status: 0, stdout: "h\nbase" };
+      return { status: 0, stdout: "" };
+    };
     main(
       [
         "--root",
@@ -348,8 +361,10 @@ test("a worktree reported active is skipped by the scheduled sweep", () => {
         host: "h",
         activity: () => "process 1 is running inside",
         sweepBase: join(home, "worktrees", "grenmet"),
+        sweepGit,
       }
     );
+    assert.deepEqual(statusCalls, []);
     assert.ok(
       lines.some((l) =>
         l.includes("keep busy: active (process 1 is running inside)")

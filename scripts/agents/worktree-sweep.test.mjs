@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { blockingFiles, judge, parseArgs, run } from "./worktree-sweep.mjs";
+import {
+  blockingFiles,
+  judge,
+  parseArgs,
+  run,
+  scanGenerated,
+} from "./worktree-sweep.mjs";
 
 const TIP = "tip";
+const COVERAGE_KEEP = /coverage\/keep\//u;
 
 /** Fake git keyed by worktree name. */
 function fakeGit(state, calls) {
@@ -155,4 +162,103 @@ test("ignored files under a private folder block removal, even inside generated 
   ]) {
     assert.equal(blockingFiles(`!! ${path}`).length, 1, path);
   }
+});
+
+const PROGRESS = /^progress: (\d+) of (\d+) worktrees checked$/u;
+
+test("git status runs once per candidate, not once per worktree", () => {
+  const state = {};
+  const candidates = 6;
+  const other = (i) =>
+    i % 2 ? { head: `o${i}`, merged: false } : { head: TIP, merged: true };
+  for (let i = 0; i < 340; i++) {
+    const name = `wt${String(i).padStart(3, "0")}`;
+    state[name] = i < candidates ? { head: `m${i}`, merged: true } : other(i);
+  }
+  const root = setup(Object.keys(state));
+  const calls = [];
+  const lines = [];
+  run(["--root", root, "--repo-dir", root], {
+    base: baseOf(root),
+    git: fakeGit(state, calls),
+    out: (l) => lines.push(l),
+  });
+  const statuses = calls.filter((c) => c[1] === "status");
+  assert.equal(statuses.length, candidates);
+  // one fetch and one origin/dev lookup for the whole run
+  assert.equal(calls.filter((c) => c[1] === "fetch").length, 1);
+  assert.equal(
+    calls.filter((c) => c.slice(1).join(" ") === "rev-parse origin/dev").length,
+    1
+  );
+  const progress = lines.filter((l) => PROGRESS.test(l));
+  assert.equal(progress.length, Math.floor(340 / 25));
+  assert.deepEqual(PROGRESS.exec(progress[0]).slice(1), ["25", "340"]);
+});
+
+test("the idle gate runs after the cheap checks and before git status", () => {
+  const state = {
+    busy: { head: "a", merged: true },
+    unmerged: { head: "b", merged: false },
+    idle: { head: "c", merged: true },
+  };
+  const root = setup(Object.keys(state));
+  const calls = [];
+  const gated = [];
+  const lines = [];
+  run(["--root", root, "--repo-dir", root], {
+    base: baseOf(root),
+    git: fakeGit(state, calls),
+    out: (l) => lines.push(l),
+    gate: (dir) => {
+      gated.push(dir.split("/").pop());
+      return dir.endsWith("busy") ? "process 1 is running inside" : null;
+    },
+  });
+  assert.deepEqual(gated.sort(), ["busy", "idle"]);
+  assert.ok(lines.includes("keep busy: active (process 1 is running inside)"));
+  const statusFor = calls.filter((c) => c[1] === "status").map((c) => c[0]);
+  assert.deepEqual(
+    statusFor.map((d) => d.split("/").pop()),
+    ["idle"]
+  );
+});
+
+test("status uses directory-level ignored listing", () => {
+  const calls = [];
+  judge(fakeGit(STATE, calls), "/m", "/x/gone");
+  const status = calls.find((c) => c[1] === "status");
+  assert.ok(status.includes("--ignored=matching"));
+  assert.ok(!status.includes("--ignored"));
+});
+
+test("a private or secret-like file inside dist still blocks, heavy folders are not entered", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-dist-"));
+  mkdirSync(join(dir, "dist", "assets"), { recursive: true });
+  mkdirSync(join(dir, "coverage", "lcov"), { recursive: true });
+  mkdirSync(join(dir, "build", "node_modules", "pkg"), { recursive: true });
+  writeFileSync(join(dir, "dist", "assets", "app.js"), "x");
+  writeFileSync(join(dir, "coverage", "lcov", "index.html"), "x");
+  writeFileSync(join(dir, "build", "node_modules", "pkg", ".env"), "x");
+  // clean small folders and a package's own .env inside node_modules pass
+  assert.deepEqual(
+    blockingFiles("!! dist/\n!! coverage/\n!! build/\n!! node_modules/", dir),
+    []
+  );
+  mkdirSync(join(dir, "dist", "private"));
+  assert.equal(blockingFiles("!! dist/", dir).length, 1);
+  assert.deepEqual(scanGenerated(dir, "dist"), ["dist/private"]);
+  mkdirSync(join(dir, "coverage", "keep"));
+  writeFileSync(join(dir, "coverage", "keep", ".env.local"), "x");
+  writeFileSync(join(dir, "coverage", "keep", "credentials.json"), "x");
+  assert.equal(scanGenerated(dir, "coverage").length, 2);
+  assert.match(blockingFiles("!! coverage/", dir)[0], COVERAGE_KEEP);
+});
+
+test("an ignored .env or key file outside a heavy folder blocks, inside one does not", () => {
+  assert.equal(blockingFiles("!! dist/.env").length, 1);
+  assert.equal(blockingFiles("!! dist/server.pem").length, 1);
+  assert.deepEqual(blockingFiles("!! node_modules/pkg/.env"), []);
+  assert.equal(blockingFiles("!! .env.production").length, 1);
+  assert.equal(blockingFiles("!! tmp/").length, 1);
 });

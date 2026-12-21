@@ -14,15 +14,30 @@ import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SKIP = new Set(["claude-managed"]);
-// Known generated directories that may be removed with their worktree.
-const GENERATED = new Set([
+// Heavy dependency and cache folders: reported by git as one directory entry and
+// never descended into. Their content is installed or rebuilt from lockfiles and
+// registries, so it is not ours: that is also why a `.env` or key-like file inside
+// one (a package's own fixture) does not block removal. Only a `private` folder
+// name still blocks, and only if git shows it, which it does not inside these.
+const HEAVY = new Set([
   "node_modules",
   ".next",
   ".turbo",
-  "dist",
-  "coverage",
+  ".venv",
+  ".pnpm-store",
+  "ms-playwright",
 ]);
+// Small generated folders: removable, but git collapses them to one entry, so they
+// are walked (bounded) for a private or secret-like file before they count as clean.
+const SMALL_GENERATED = new Set(["dist", "coverage", "build"]);
+const GENERATED = new Set([...HEAVY, ...SMALL_GENERATED]);
+const WALK_CAP = 20_000;
+const PROGRESS_EVERY = 25;
 const STATUS_PATH = 3;
+const SECRET_NAME =
+  /^\.env|credential|secret|\.(pem|key|p12|pfx)$|^id_(rsa|dsa|ecdsa|ed25519)|^\.(netrc|npmrc)$/iu;
+const TRAILING_SLASH = /\/$/u;
+const QUOTES = /^"|"$/gu;
 
 export function defaultGit(cwd, args) {
   const done = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
@@ -48,25 +63,68 @@ export function parseArgs(argv) {
   return out;
 }
 
-/** Status lines that are not only known generated directories. */
-export function blockingFiles(porcelain) {
-  return porcelain
-    .split("\n")
-    .filter(Boolean)
-    .filter((line) => {
-      const path = line.slice(STATUS_PATH).replace(/^"|"$/gu, "");
-      const parts = path.split("/");
-      // Anything under a `private` folder blocks removal, even inside dist or
-      // coverage: the repo's private data lives in /private/ and is never discarded.
-      if (parts.includes("private")) return true;
-      return !parts.some((part) => GENERATED.has(part));
-    });
+/**
+ * Walk one small generated folder (not following symlinks, skipping heavy
+ * folders) and return the relative paths that must block removal: a `private`
+ * name, a secret-like name, or a folder too large to inspect.
+ */
+export function scanGenerated(root, rel, { list = readdirSync } = {}) {
+  const found = [];
+  const stack = [rel];
+  let seen = 0;
+  while (stack.length > 0) {
+    const current = stack.pop();
+    let entries;
+    try {
+      entries = list(join(root, current), { withFileTypes: true });
+    } catch {
+      found.push(`${current} (unreadable)`);
+      continue;
+    }
+    for (const entry of entries) {
+      const path = `${current}/${entry.name}`;
+      seen += 1;
+      if (seen > WALK_CAP) return [...found, `${current} (too many files)`];
+      if (entry.name === "private" || SECRET_NAME.test(entry.name))
+        found.push(path);
+      else if (entry.isDirectory() && !HEAVY.has(entry.name)) stack.push(path);
+    }
+  }
+  return found;
+}
+
+/**
+ * Status lines that are not only known generated directories. Pass `dir` (the
+ * worktree) so small generated folders git collapsed into one entry are walked.
+ */
+export function blockingFiles(porcelain, dir = null, scan = scanGenerated) {
+  const blocking = [];
+  for (const line of porcelain.split("\n").filter(Boolean)) {
+    const path = line.slice(STATUS_PATH).replace(QUOTES, "");
+    const parts = path.split("/").filter(Boolean);
+    // Anything under a `private` folder blocks removal, even inside dist or
+    // coverage: the repo's private data lives in /private/ and is never discarded.
+    if (parts.includes("private")) blocking.push(line);
+    else if (!parts.some((part) => GENERATED.has(part))) blocking.push(line);
+    else if (parts.some((part) => HEAVY.has(part))) continue;
+    else if (SECRET_NAME.test(parts.at(-1) ?? "")) blocking.push(line);
+    else if (dir && TRAILING_SLASH.test(path)) {
+      for (const hit of scan(dir, parts.join("/")))
+        blocking.push(`${line.slice(0, STATUS_PATH)}${hit}`);
+    }
+  }
+  return blocking;
 }
 
 const SHOWN = 5;
 
-/** Decide one worktree: { remove: true } or { remove: false, why }. */
-export function judge(git, repoDir, dir) {
+/**
+ * Decide one worktree: { remove: true } or { remove: false, why }.
+ * Cheap checks first (HEAD, repository, own commits, merged); then `gate` (the
+ * caller's idle check); `git status` last, so it runs only for real candidates.
+ * `ctx` may carry { mainCommon, tip } resolved once per run.
+ */
+export function judge(git, repoDir, dir, { gate, ctx = {} } = {}) {
   const head = git(dir, ["rev-parse", "HEAD"]);
   if (head.status !== 0)
     return { remove: false, why: "not a readable worktree" };
@@ -75,34 +133,12 @@ export function judge(git, repoDir, dir) {
     "--path-format=absolute",
     "--git-common-dir",
   ]);
-  const mine = git(repoDir, [
-    "rev-parse",
-    "--path-format=absolute",
-    "--git-common-dir",
-  ]);
+  const mine =
+    ctx.mainCommon ??
+    git(repoDir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
   if (common.status !== 0 || mine.status !== 0 || common.stdout !== mine.stdout)
     return { remove: false, why: "gitdir does not belong to this repository" };
-  const dirty = git(dir, [
-    "status",
-    "--porcelain",
-    "--ignored",
-    "--untracked-files=all",
-  ]);
-  if (dirty.status !== 0) return { remove: false, why: "status unreadable" };
-  const files = blockingFiles(dirty.stdout);
-  if (files.length > 0) {
-    const shown = files
-      .slice(0, SHOWN)
-      .map((l) => l.trim())
-      .join(", ");
-    const more =
-      files.length > SHOWN ? ` and ${files.length - SHOWN} more` : "";
-    return {
-      remove: false,
-      why: `has changed, untracked or ignored files: ${shown}${more}`,
-    };
-  }
-  const tip = git(repoDir, ["rev-parse", "origin/dev"]);
+  const tip = ctx.tip ?? git(repoDir, ["rev-parse", "origin/dev"]);
   if (tip.status !== 0) return { remove: false, why: "origin/dev unreadable" };
   const created = git(dir, ["reflog", "show", "--format=%H", "HEAD"]);
   const first = created.stdout.split("\n").filter(Boolean).pop();
@@ -124,6 +160,30 @@ export function judge(git, repoDir, dir) {
   ]);
   if (merged.status !== 0)
     return { remove: false, why: "HEAD not merged into origin/dev" };
+  const busy = gate?.(dir);
+  if (busy) return { remove: false, why: `active (${busy})` };
+  // `=matching` reports an ignored folder as one entry instead of listing every
+  // file inside it (node_modules alone can be 100,000 files).
+  const dirty = git(dir, [
+    "status",
+    "--porcelain",
+    "--ignored=matching",
+    "--untracked-files=all",
+  ]);
+  if (dirty.status !== 0) return { remove: false, why: "status unreadable" };
+  const files = blockingFiles(dirty.stdout, dir);
+  if (files.length > 0) {
+    const shown = files
+      .slice(0, SHOWN)
+      .map((l) => l.trim())
+      .join(", ");
+    const more =
+      files.length > SHOWN ? ` and ${files.length - SHOWN} more` : "";
+    return {
+      remove: false,
+      why: `has changed, untracked or ignored files: ${shown}${more}`,
+    };
+  }
   return { remove: true };
 }
 
@@ -151,7 +211,7 @@ function checkRoots(args, base, out) {
 }
 
 // Sweeps one worktree folder; returns 1 when git refused to remove it, else 0.
-function sweepEntry(entry, { args, git, out, realMain }) {
+function sweepEntry(entry, { args, git, out, realMain, gate, ctx }) {
   const dir = join(args.root, entry.name);
   if (realpathSync(dir) === realMain) {
     out(`keep ${entry.name}: main checkout`);
@@ -161,7 +221,7 @@ function sweepEntry(entry, { args, git, out, realMain }) {
     out(`keep ${entry.name}: not a git worktree`);
     return 0;
   }
-  const verdict = judge(git, args.repoDir, dir);
+  const verdict = judge(git, args.repoDir, dir, { gate, ctx });
   if (!verdict.remove) {
     out(`keep ${entry.name}: ${verdict.why}`);
     return 0;
@@ -190,16 +250,38 @@ export function run(
     git = defaultGit,
     out = (l) => console.log(l),
     list = (d) => readdirSync(d, { withFileTypes: true }),
+    gate,
   } = {}
 ) {
   const args = parseArgs(argv);
   const roots = checkRoots(args, base, out);
   if (roots.code !== undefined) return roots.code;
   git(args.repoDir, ["fetch", "-q", "origin", "dev"]);
+  const ctx = {
+    mainCommon: git(args.repoDir, [
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir",
+    ]),
+    tip: git(args.repoDir, ["rev-parse", "origin/dev"]),
+  };
+  const entries = list(args.root).filter((e) => !SKIP.has(e.name));
   let failed = 0;
-  for (const entry of list(args.root)) {
-    if (!entry.isDirectory() || SKIP.has(entry.name)) continue;
-    failed += sweepEntry(entry, { args, git, out, realMain: roots.realMain });
+  let done = 0;
+  for (const entry of entries) {
+    if (entry.isSymbolicLink?.()) out(`keep ${entry.name}: symlink`);
+    else if (entry.isDirectory())
+      failed += sweepEntry(entry, {
+        args,
+        git,
+        out,
+        realMain: roots.realMain,
+        gate,
+        ctx,
+      });
+    done += 1;
+    if (done % PROGRESS_EVERY === 0)
+      out(`progress: ${done} of ${entries.length} worktrees checked`);
   }
   if (!args.apply) out("dry run: pass --apply to remove");
   return failed > 0 ? 1 : 0;

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-21
 
 `scripts/agents/factory-health.mjs` (#3980) reports free disk space on a factory
 machine, frees generated files safely, and sends a phone alert when a disk runs
@@ -23,14 +23,33 @@ heavy node scripts/agents/factory-health.mjs --apply --alert
 | Playwright `test-results` and `playwright-report` | older than 7 days and git-ignored |
 | Docker | `docker image prune -f` (dangling only) and `docker builder prune --filter until=168h` |
 
+### Order of checks and speed
+
+A dry run over about 340 worktrees must finish in well under two minutes, so
+each worktree gets the cheapest checks first and the expensive ones only if it
+is still a candidate: a directory (not a symlink, not the main checkout, has a
+`.git`), the same repository, own commits, `HEAD` an ancestor of `origin/dev`
+(one `git fetch` and one `origin/dev` lookup per run), then the idle check, and
+only then `git status`. The log prints `progress: N of M worktrees checked`
+every 25 worktrees.
+
+`git status` uses `--ignored=matching`, so `node_modules`, `.venv`, `.next`,
+`.turbo`, `.pnpm-store` and `ms-playwright` are one entry each and never
+listed. Those folders are not entered, and a `.env` or key file inside one is a
+package's own file, not ours, so it does not block removal. The small generated
+folders `dist`, `coverage` and `build` are also one entry, so they are walked
+(not following symlinks, skipping heavy folders, capped at 20,000 entries): a
+`private` folder, a `.env*`, `credentials`, `secret`, `.pem`, `.key` or similar
+file inside blocks removal, and so does any ignored such file elsewhere.
+
 ### Idle check
 
 A worktree is skipped (and the log says why) if any of these is younger than
 `--idle-hours` (default 2) or true: the mtime of its git `index`, `HEAD` or
-`logs/HEAD`; the newest mtime of any tracked or untracked, not ignored, file; a
+`logs/HEAD`; the newest mtime of any modified tracked or untracked, not ignored, file (`git ls-files -m -o`, so unchanged files are not stat-ed); a
 `.claude` or `.codex` folder holding a file named like a lock; any live process
 (other than this one) whose working directory is inside it, read from
-`/proc/*/cwd`. Anything unreadable, or over 50,000 files, counts as active.
+`/proc/*/cwd` (scanned once per run). Anything unreadable, or over 50,000 files, counts as active.
 Processes of other users cannot be read, which is why the merged and clean
 checks still apply first.
 

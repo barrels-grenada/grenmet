@@ -7,7 +7,7 @@ from typing import cast
 
 import pytest
 
-from tests.isolation import ALLOWLIST_FILE, load_allowlist, offends
+from tests.isolation import load_allowlist, offends
 from tests.shuffle import (
     resolve_seed,
     reversal_ignored_note,
@@ -39,19 +39,11 @@ def test_reset_or_marker_or_no_client_is_fine() -> None:
 
 
 @pytest.mark.no_db_reset
-def test_allowlist_lines_are_test_node_ids_without_parameters() -> None:
-    entries = load_allowlist()
-    assert entries
-    for node in entries:
-        assert node.startswith("tests/")
-        assert ".py::" in node
-        assert "[" not in node
-    lines = [
-        line.strip()
-        for line in ALLOWLIST_FILE.read_text().splitlines()
-        if line.strip() and not line.startswith("#")
-    ]
-    assert len(lines) == len(set(lines))
+def test_the_allowlist_is_closed() -> None:
+    assert load_allowlist() == frozenset(), (
+        "the db-reset allowlist is closed (#2602): give the test db_async or, "
+        "if it reads no shared app-database rows, @pytest.mark.no_db_reset"
+    )
 
 
 @pytest.mark.no_db_reset

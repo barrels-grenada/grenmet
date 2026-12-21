@@ -425,6 +425,13 @@ HELD_UNTIL = datetime(9999, 12, 31)  # next_retry_at is a naive UTC column
 HELD_NOTE = "Held while a correction is pending"
 
 
+def hold_row(row: ERegisterSend) -> None:
+    """Hold one queued file; the caller holds the row lock and commits."""
+    row.next_retry_at = HELD_UNTIL
+    row.last_error = HELD_NOTE
+    row.detail = {**(row.detail or {}), "held_for_correction": True}
+
+
 async def hold_after_correction(
     session: AsyncSession,
     *,
@@ -452,9 +459,7 @@ async def hold_after_correction(
         .with_for_update()
     )
     for row in held:
-        row.next_retry_at = HELD_UNTIL
-        row.last_error = HELD_NOTE
-        row.detail = {**(row.detail or {}), "held_for_correction": True}
+        hold_row(row)
     await session.commit()
 
 

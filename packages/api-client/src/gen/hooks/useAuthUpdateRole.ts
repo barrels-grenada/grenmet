@@ -40,7 +40,7 @@ export function authUpdateRoleMutationOptions<TContext = unknown>(
   return mutationOptions<
     RolePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateRoleOptions,
     TContext
@@ -67,7 +67,7 @@ export function useAuthUpdateRole<TContext>(
     mutation?: UseMutationOptions<
       RolePublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthUpdateRoleOptions,
       TContext
@@ -96,7 +96,7 @@ export function useAuthUpdateRole<TContext>(
   ) as UseMutationOptions<
     RolePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateRoleOptions,
     TContext
@@ -105,7 +105,7 @@ export function useAuthUpdateRole<TContext>(
   return useMutation<
     RolePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateRoleOptions,
     TContext
@@ -119,7 +119,7 @@ export function useAuthUpdateRole<TContext>(
   ) as UseMutationResult<
     RolePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateRoleOptions,
     TContext

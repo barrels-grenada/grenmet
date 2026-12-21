@@ -1,7 +1,9 @@
 import "server-only";
 import type {
+  CapDisseminationCreate,
   CapFeedImportCreate,
   CapFeedImportUpdate,
+  CapPostEventReviewCreate,
   CapPredefinedAreaCreate,
   CapSettingsUpdate,
   CapWebhookCreate,
@@ -10,7 +12,9 @@ import type {
 import {
   capAlertPublicSchema,
   capDeliveryChannelPublicSchema,
+  capDisseminationEntryPublicSchema,
   capFeedImportPublicSchema,
+  capPostEventReviewPublicSchema,
   capPredefinedAreaPublicSchema,
   capSettingsPublicSchema,
   capWebhookCreatedSchema,
@@ -136,5 +140,33 @@ export function retryCapDelivery(
     `/cap/alerts/${alertId}/delivery/${channel}/retry`,
     capDeliveryChannelPublicSchema,
     { accessToken, cache: "no-store", method: "POST" }
+  );
+}
+
+/** Records one hand-made contact (a call, radio message or other) on a published alert. Never a delivery claim. */
+export function recordCapDissemination(
+  accessToken: string,
+  alertId: string,
+  body: CapDisseminationCreate
+) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/cap/alerts/${encodeURIComponent(alertId)}/dissemination`,
+    capDisseminationEntryPublicSchema,
+    { accessToken, body, cache: "no-store", method: "POST" }
+  );
+}
+
+/** Adds one review note to a closed (expired or cancelled) warning. The note cannot be changed or removed. */
+export function recordCapPostEventReview(
+  accessToken: string,
+  alertId: string,
+  body: CapPostEventReviewCreate
+) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/cap/alerts/${encodeURIComponent(alertId)}/post-event-reviews`,
+    capPostEventReviewPublicSchema,
+    { accessToken, body, cache: "no-store", method: "POST" }
   );
 }

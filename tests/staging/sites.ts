@@ -91,6 +91,34 @@ export const SITES: Site[] = [
 ];
 
 /**
+ * Analytics hosts the sites load (CSP in apps/web/barrels/vercel.json, PostHog
+ * and Google Analytics in packages/ui). The production runs abort these so the
+ * smoke never counts as a visitor.
+ */
+export const ANALYTICS =
+  /(?:cloudflareinsights\.com|\/cdn-cgi\/rum|posthog\.com|googletagmanager\.com|google-analytics\.com|analytics\.google\.com|doubleclick\.net)/iu;
+
+/** Chrome's console line for a request the smoke itself aborted. */
+const ABORTED_LOAD = "Failed to load resource: net::ERR_FAILED";
+
+/**
+ * True for the console line Chrome logs when the smoke aborts an analytics
+ * request. The smoke causes that line, so the page-health report drops it; any
+ * other error, from an analytics host or anywhere else, still fails.
+ */
+export function isAbortedAnalyticsLoad(issue: {
+  detail: string;
+  kind: string;
+  source: string;
+}): boolean {
+  return (
+    issue.kind === "console-error" &&
+    issue.detail === ABORTED_LOAD &&
+    ANALYTICS.test(issue.source)
+  );
+}
+
+/**
  * Console errors that are known third-party noise. Each entry needs a reason;
  * add none without one. `pattern` is tested against "<message> <source url>".
  */

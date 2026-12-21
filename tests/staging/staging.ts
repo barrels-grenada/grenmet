@@ -1,13 +1,9 @@
-import type { BrowserContext, Locator, Page, Response } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { test as base, expect } from "@playwright/test";
 import { processEnv } from "../kit/env";
 import { claimTotp } from "../kit/totp";
 import type { CloudflareAccessCredentials } from "./access-headers";
-import {
-  accessHeadersFor,
-  parseSetCookie,
-  routeAccessRequest,
-} from "./access-headers";
+import { accessHeadersFor, accessRouteHandler } from "./access-headers";
 import type { NetworkProfileName } from "./network-profile";
 import {
   conditionsFor,
@@ -45,7 +41,7 @@ export interface StagingOptions {
   /**
    * The Cloudflare Access service token (CF_ACCESS_CLIENT_ID and
    * CF_ACCESS_CLIENT_SECRET). Undefined sends nothing. Sent only to https hosts
-   * under the staging domain (access-headers.ts); never printed.
+   * under the staging domain (access-headers.ts), by Node, never by the browser; never printed.
    */
   cloudflareAccess: CloudflareAccessCredentials | undefined;
   /**
@@ -117,14 +113,14 @@ function readTimings(page: Page): Promise<PageTimings> {
 }
 
 /**
- * Sends the Cloudflare Access token on every request
- * a browser context makes to a host under the staging domain: the apex and
- * `*.<domain>`. The pattern is anchored so a look-alike host never matches, and
- * accessHeadersFor re-checks each URL. Set-Cookie values are stored on the
- * context (never printed) so a hop through the sign-in host keeps its session.
- * A context a spec opens itself calls this too. No-op without credentials.
+ * Lets a browser context through Cloudflare Access (strict service token
+ * authentication is on and cannot be turned off, see access-headers.ts): one
+ * context-level route sends each request to a staging host through Node with
+ * the token headers and hands the browser the response. The token never enters
+ * the browser, and a redirect to production or a third party goes out without
+ * it. A context a spec opens itself calls this too. No-op without credentials.
  */
-export async function routeStagingAccess(
+export async function installStagingAccess(
   context: BrowserContext,
   options: {
     credentials: CloudflareAccessCredentials | undefined;
@@ -132,39 +128,14 @@ export async function routeStagingAccess(
   }
 ): Promise<void> {
   const { credentials, domain } = options;
-  if (!accessHeadersFor(`https://${domain}/`, domain, credentials)) return;
-  const escaped = domain.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-  await context.route(
-    new RegExp(`^https://([a-z0-9-]+\\.)*${escaped}/`, "iu"),
-    async (route) => {
-      const request = route.request();
-      const decision = await routeAccessRequest(
-        {
-          url: request.url(),
-          method: request.method(),
-          headers: request.headers(),
-          body: request.postDataBuffer(),
-        },
-        { domain, credentials, keepCookies: true }
-      );
-      if (decision.kind === "fallback") {
-        await route.fallback();
-      } else if (decision.kind === "abort") {
-        await route.abort("failed").catch(() => undefined);
-      } else {
-        const cookies = decision.setCookies.flatMap((value) => {
-          const cookie = parseSetCookie(value, request.url());
-          return cookie ? [cookie] : [];
-        });
-        if (cookies.length > 0) await context.addCookies(cookies);
-        await route.fulfill({
-          status: decision.status,
-          headers: decision.headers,
-          body: Buffer.from(decision.body),
-        });
-      }
-    }
-  );
+  if (
+    !(
+      credentials && accessHeadersFor(`https://${domain}/`, domain, credentials)
+    )
+  ) {
+    return;
+  }
+  await context.route("**/*", accessRouteHandler(domain, credentials));
 }
 
 export const test = base.extend<
@@ -265,15 +236,11 @@ export const test = base.extend<
   requireAdminAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
   cloudflareAccess: [undefined, { option: true }],
-  // Adds the Access headers to requests for an Access-gated app's origin, and
-  // in every journey (the suite records no trace, playwright.config.ts). The request
-  // is made with Node's fetch, not a Playwright request, so no Playwright log can
-  // hold the headers; see routeAccessRequest for the redirect and error rules.
-  // GMS Pro keeps its Set-Cookie values (the signed-in journey needs
-  // its session); they are stored on the context, never printed.
+  // Routes staging requests through Node with the token (installStagingAccess);
+  // the token itself never reaches the browser.
   accessHeaders: [
     async ({ context, cloudflareAccess, stagingDomain }, use) => {
-      await routeStagingAccess(context, {
+      await installStagingAccess(context, {
         credentials: cloudflareAccess,
         domain: stagingDomain,
       });
@@ -396,14 +363,21 @@ export function watchPageErrors(page: Page): string[] {
   return errors;
 }
 
-/** The URLs a navigation was redirected through, newest first (the final address is not included). */
-export function redirectChain(response: Response | null): string[] {
+/**
+ * Every address the page's main frame requests as a navigation, oldest first,
+ * each redirect hop included. On staging the Access route handler answers a
+ * redirect with a page that navigates on (access-headers.ts), so the hops are
+ * separate navigations rather than one redirect chain on the final response;
+ * the browser also emits a request for every hop it follows itself, so this
+ * sees both. Call it before the first `goto`.
+ */
+export function watchNavigations(page: Page): string[] {
   const urls: string[] = [];
-  let hop = response?.request().redirectedFrom() ?? null;
-  while (hop) {
-    urls.push(hop.url());
-    hop = hop.redirectedFrom();
-  }
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      urls.push(request.url());
+    }
+  });
   return urls;
 }
 

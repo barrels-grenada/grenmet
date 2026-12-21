@@ -68,7 +68,7 @@ export function authAdminListRoleAssignmentsQueryOptions(
 
 /**
  * `GET /api/v1/auth/admin/role-assignments`
- * @description Organisation role assignments held by one person, in every organisation. Superusers only.
+ * @description Organisation role assignments held by one person, in every organisation. Needs auth.role_assignments.read (a superuser holds it). Every read is audited as people_read.
  * @summary List role assignments of a person
  */
 export function useAuthAdminListRoleAssignments<

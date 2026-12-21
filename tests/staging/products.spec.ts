@@ -5,8 +5,9 @@ import { brokenImages, expect, host, test, watchPageErrors } from "./staging";
 // search engines are told not to index. Paid orders and deposits need sign-in
 // and test payments, so they are not covered here.
 //
-// Every staging journey carries the Cloudflare Access service token
-// (access-headers.ts, routeAccessRequest); the suite records no trace.
+// Every staging journey passes Cloudflare Access through the Node route that
+// installStagingAccess (staging.ts) sets up; the token itself never enters the
+// browser, and the suite records no trace.
 const EVENTS_HOME = /find your people/iu;
 const WHATS_ON = /what.s on/iu;
 const BOOKINGS_HOME = /book any appointment/iu;

@@ -3016,6 +3016,16 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "The role name is reserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -3152,6 +3162,16 @@
               }
             },
             "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "The role name is reserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           },
           "404": {
             "description": "Role not found",
@@ -3342,7 +3362,7 @@
           "permissions"
         ],
         "summary": "List permissions",
-        "description": "Return permissions (superuser only).",
+        "description": "Return permissions. Needs auth.permissions.read (a superuser holds it); a key holder who is not a superuser also needs a two-step session.",
         "operationId": "authGetPermissions",
         "security": [
           {
@@ -3494,7 +3514,7 @@
           "permissions"
         ],
         "summary": "Get permission by ID",
-        "description": "Return a permission by ID (superuser only).",
+        "description": "Return a permission by ID. Needs auth.permissions.read (a superuser holds it); a key holder who is not a superuser also needs a two-step session.",
         "operationId": "authGetPermission",
         "security": [
           {
@@ -3950,7 +3970,7 @@
           "admin-roles"
         ],
         "summary": "List role definitions",
-        "description": "Every role with its permission keys and how many people hold it. Superusers only.",
+        "description": "Every role with its permission keys and how many people hold it. Needs auth.role_definitions.read (a superuser holds it).",
         "operationId": "authAdminListRoles",
         "security": [
           {
@@ -4019,7 +4039,7 @@
             }
           },
           "403": {
-            "description": "Not a superuser, or no authenticator enrolled",
+            "description": "The permission key is missing, or the session has not passed two-step sign-in (key holders who are not superusers)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4035,7 +4055,7 @@
           "admin-roles"
         ],
         "summary": "Create a role definition",
-        "description": "Needs auth.roles.create and a recent step-up (a superuser holds it). Audited as role_create.",
+        "description": "Needs auth.roles.create and a recent step-up (a superuser holds it). The names the audit log uses as labels (superuser, none) are refused. Audited as role_create.",
         "operationId": "authAdminCreateRole",
         "security": [
           {
@@ -4092,6 +4112,16 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "The role name is reserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -4102,7 +4132,7 @@
           "admin-roles"
         ],
         "summary": "Get a role definition",
-        "description": "One role with its permission keys and holder count. Superusers only.",
+        "description": "One role with its permission keys and holder count. Needs auth.role_definitions.read (a superuser holds it).",
         "operationId": "authAdminReadRole",
         "security": [
           {
@@ -4153,7 +4183,7 @@
             }
           },
           "403": {
-            "description": "Not a superuser, or no authenticator enrolled",
+            "description": "The permission key is missing, or the session has not passed two-step sign-in (key holders who are not superusers)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4179,7 +4209,7 @@
           "admin-roles"
         ],
         "summary": "Update a role definition",
-        "description": "Rename a role or change its description. Needs auth.roles.update and a recent step-up (a superuser holds it). Audited as role_update.",
+        "description": "Rename a role or change its description. Needs auth.roles.update and a recent step-up (a superuser holds it). The names the audit log uses as labels (superuser, none) are refused. Audited as role_update.",
         "operationId": "authAdminUpdateRole",
         "security": [
           {
@@ -4241,6 +4271,16 @@
           },
           "403": {
             "description": "Not a superuser, or no authenticator enrolled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The role name is reserved",
             "content": {
               "application/json": {
                 "schema": {
@@ -4348,7 +4388,7 @@
           "admin-roles"
         ],
         "summary": "List the holders of a role",
-        "description": "Plain links and live organisation assignments, name order. Superusers only. Every read is audited as people_read.",
+        "description": "Plain links and live organisation assignments, name order. Needs auth.role_holders.read (a superuser holds it). Every read is audited as people_read.",
         "operationId": "authAdminListRoleHolders",
         "security": [
           {
@@ -4427,7 +4467,7 @@
             }
           },
           "403": {
-            "description": "Not a superuser, or no authenticator enrolled",
+            "description": "The permission key is missing, or the session has not passed two-step sign-in (key holders who are not superusers)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4455,7 +4495,7 @@
           "admin-roles"
         ],
         "summary": "List role assignments of a person",
-        "description": "Organisation role assignments held by one person, in every organisation. Superusers only.",
+        "description": "Organisation role assignments held by one person, in every organisation. Needs auth.role_assignments.read (a superuser holds it). Every read is audited as people_read.",
         "operationId": "authAdminListRoleAssignments",
         "security": [
           {
@@ -4506,7 +4546,7 @@
             }
           },
           "403": {
-            "description": "Not a superuser, or no authenticator enrolled",
+            "description": "The permission key is missing, or the session has not passed two-step sign-in (key holders who are not superusers)",
             "content": {
               "application/json": {
                 "schema": {
@@ -5355,7 +5395,7 @@
           "admin-roles"
         ],
         "summary": "List organisations for the grant picker",
-        "description": "Id and name only, name search, for granting an organisation role. Superusers only.",
+        "description": "Id and name only, name search, for granting an organisation role. Needs organisations.platform.read (a superuser holds it).",
         "operationId": "authAdminListOrganisations",
         "security": [
           {
@@ -5441,7 +5481,7 @@
             }
           },
           "403": {
-            "description": "Not a superuser, or no authenticator enrolled",
+            "description": "The permission key is missing, or the session has not passed two-step sign-in (key holders who are not superusers)",
             "content": {
               "application/json": {
                 "schema": {
@@ -54305,7 +54345,7 @@
           "utils"
         ],
         "summary": "Send a test email",
-        "description": "Sends a test email to the requested address. This administrative endpoint requires an active superuser.",
+        "description": "Sends a fixed test email to the requested address, at most five a minute for each account. Needs operations.test_email.send (a superuser holds it, no default role does).",
         "operationId": "utilsTestEmail",
         "security": [
           {
@@ -54361,6 +54401,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Utilstestemail"
                 }
               }
             }
@@ -71092,7 +71150,17 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -71207,7 +71275,17 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -71734,6 +71812,26 @@
               }
             }
           },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not found",
             "content": {
@@ -71746,16 +71844,6 @@
           },
           "503": {
             "description": "Transport database unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid credentials",
             "content": {
               "application/json": {
                 "schema": {
@@ -89773,7 +89861,7 @@
           "governance"
         ],
         "summary": "Review staff access",
-        "description": "Administrators review assignments, permission bundles and historical decisions.",
+        "description": "Assignments, permission bundles and historical decisions in every organisation. Needs the auth.access_reviews.read key (a superuser holds it) and, for a key holder who is not a superuser, a two-step session. Every read is audited as people_read.",
         "operationId": "authGetAccessReviews",
         "responses": {
           "200": {

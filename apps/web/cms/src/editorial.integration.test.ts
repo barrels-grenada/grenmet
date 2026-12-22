@@ -6,17 +6,32 @@ import type { Payload } from "payload";
 import { buildConfig, getPayload, handleEndpoints } from "payload";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DeskUpdates } from "./collections/desk-updates";
+import { Discover } from "./collections/discover";
+import { LivePosts } from "./collections/live-posts";
 import { Media } from "./collections/media";
 import { PublicationLog } from "./collections/publication-log";
 import { Questions } from "./collections/questions";
+import { ReportNotes } from "./collections/report-notes";
 import { Stories } from "./collections/stories";
 import { Users } from "./collections/users";
 import { testDatabaseUrl } from "./env";
 import { CardPictures } from "./globals/card-pictures";
 import { Homepage } from "./globals/homepage";
 import { readFastApiIdentity } from "./lib/fastapi-identity";
-import { findArticles, findHomepage } from "./lib/public-feed";
-import { liveWhere } from "./lib/publication-window";
+import { grenadaToday } from "./lib/grenada-day";
+import { findNewsletterItems } from "./lib/newsletter-feed";
+import {
+  findArticles,
+  findDiscover,
+  findHomepage,
+  findLivePosts,
+  findQuestions,
+  findWeatherNow,
+} from "./lib/public-feed";
+import { publicWhere } from "./lib/publication-window";
+import type { EditorialSlug } from "./lib/reader-fields";
+import { feedRead, READER_FIELDS } from "./lib/reader-fields";
+import { limitSignedOut } from "./lib/signed-out";
 import type { DeskUpdate, User } from "./payload-types";
 
 vi.mock("./lib/fastapi-identity", () => ({ readFastApiIdentity: vi.fn() }));
@@ -83,6 +98,9 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         DeskUpdates,
         Stories,
         Questions,
+        Discover,
+        LivePosts,
+        ReportNotes,
         Media,
         Users,
         PublicationLog,
@@ -91,7 +109,7 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       admin: { user: "users", importMap: { autoGenerate: false } },
       graphQL: { disable: true },
       typescript: { autoGenerate: false },
-    });
+    }).then(limitSignedOut);
     payload = await getPayload({ config });
     editor = await payload.create({
       draft: true,
@@ -289,7 +307,8 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       overrideAccess: false,
     });
     expect(visible.totalDocs).toBe(1);
-    expect(visible.docs[0]?.body).toEqual(body("Check supplies"));
+    const [shown] = await findArticles(payload, "desk-updates");
+    expect(shown?.body).toBe("Check supplies");
     expect(visible.docs[0]?.kind).toBe("tropical-outlook");
     expect(visible.docs[0]?.slug).toMatch(DESK_SLUG);
     expect(visible.docs[0]?.relatedLinks?.[0]).toMatchObject({
@@ -596,8 +615,8 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
     // What the public feed reads: only the item that is on the site now.
     const onSite = await payload.find({
       collection: "desk-updates",
-      overrideAccess: false,
-      where: liveWhere(new Date(), {
+      ...feedRead(),
+      where: publicWhere("desk-updates", new Date(), {
         title: { in: ["Shows tomorrow", "Taken off yesterday", "Shows now"] },
       }),
     });
@@ -632,38 +651,61 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
     ]);
   });
 
+  // Web requests: signed in as `user`, or signed out without one.
+  const signIn = (user: User | undefined) =>
+    user
+      ? { "x-test-user": String(user.fastapiUserId) }
+      : ({} as Record<string, string>);
+
+  const rest = (
+    method: string,
+    path: string,
+    user?: User,
+    body?: FormData | object
+  ) =>
+    handleEndpoints({
+      config,
+      request: new Request(`http://localhost:3006/api${path}`, {
+        method,
+        headers: {
+          ...signIn(user),
+          ...(body && !(body instanceof FormData)
+            ? { "content-type": "application/json" }
+            : {}),
+        },
+        body:
+          body === undefined || body instanceof FormData
+            ? body
+            : JSON.stringify(body),
+      }),
+    });
+
+  /** From here on the header above decides who is signed in. */
+  const signInByHeader = () =>
+    vi.mocked(readFastApiIdentity).mockImplementation(async (headers) => {
+      const found = await payload.find({
+        collection: "users",
+        overrideAccess: true,
+        where: {
+          fastapiUserId: { equals: headers.get("x-test-user") ?? "" },
+        },
+      });
+      const user = found.docs[0];
+      return user
+        ? {
+            fastapiUserId: String(user.fastapiUserId),
+            username: user.username,
+            email: user.email,
+            isSuperuser: false,
+            permissionKeys: user.permissionKeys as string[],
+          }
+        : null;
+    });
+
   describe("media and settings through the REST route", () => {
     let writer: User;
     let other: User;
     const gif = Buffer.from("R0lGODlhAQABAAAAACw=", "base64");
-
-    const signIn = (user: User | undefined) =>
-      user
-        ? { "x-test-user": String(user.fastapiUserId) }
-        : ({} as Record<string, string>);
-
-    const rest = (
-      method: string,
-      path: string,
-      user?: User,
-      body?: FormData | object
-    ) =>
-      handleEndpoints({
-        config,
-        request: new Request(`http://localhost:3006/api${path}`, {
-          method,
-          headers: {
-            ...signIn(user),
-            ...(body && !(body instanceof FormData)
-              ? { "content-type": "application/json" }
-              : {}),
-          },
-          body:
-            body === undefined || body instanceof FormData
-              ? body
-              : JSON.stringify(body),
-        }),
-      });
 
     async function upload(user: User, data: object = {}) {
       const form = new FormData();
@@ -701,25 +743,7 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
     beforeAll(async () => {
       writer = await staff("writer");
       other = await staff("other-writer");
-      vi.mocked(readFastApiIdentity).mockImplementation(async (headers) => {
-        const found = await payload.find({
-          collection: "users",
-          overrideAccess: true,
-          where: {
-            fastapiUserId: { equals: headers.get("x-test-user") ?? "" },
-          },
-        });
-        const user = found.docs[0];
-        return user
-          ? {
-              fastapiUserId: String(user.fastapiUserId),
-              username: user.username,
-              email: user.email,
-              isSuperuser: false,
-              permissionKeys: user.permissionKeys as string[],
-            }
-          : null;
-      });
+      signInByHeader();
     });
 
     it("lets a writer change their own unused file and nobody else's", async () => {
@@ -733,7 +757,7 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       expect(stored.uploadedBy).toBe(writer.id);
       expect(await rename(file.id, writer)).toBe(200);
       expect(await rename(file.id, other)).toBe(403);
-      expect(await rename(file.id, undefined)).toBe(403);
+      expect(await rename(file.id, undefined)).toBe(401);
       expect(await rename(file.id, editor)).toBe(200);
       await rest("PATCH", `/media/${file.id}`, writer, {
         uploadedBy: other.id,
@@ -858,6 +882,463 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         where: { id: { equals: file.id } },
       });
       expect(local.totalDocs).toBe(1);
+    });
+  });
+
+  describe("when a post is public", () => {
+    const SLUGS = Object.keys(READER_FIELDS) as EditorialSlug[];
+    const STATES = ["live", "early", "ended", "down"] as const;
+    type State = (typeof STATES)[number];
+    const HIDDEN = STATES.filter((state) => state !== "live");
+    const NONE = 999_999;
+    const STAFF_TEXT = "for staff only";
+    const DAY = 86_400_000;
+    const day = (offset: number) =>
+      new Date(Date.now() + offset * DAY).toISOString();
+    const ids = {} as Record<EditorialSlug, Record<State, number>>;
+
+    const titleOf = (slug: EditorialSlug) =>
+      slug === "questions" ? "question" : "title";
+    const name = (slug: EditorialSlug, state: string) =>
+      `Window ${state} ${slug}`;
+
+    const read = async (path: string, user?: User) => {
+      const response = await rest("GET", path, user);
+      const text = await response.text();
+      return { status: response.status, text, json: JSON.parse(text) };
+    };
+
+    /** Saves a post, then sets what an editor's dates and status leave in the database. */
+    async function place(slug: EditorialSlug, data: object, set: object) {
+      const post = await payload.create({
+        collection: slug,
+        user: editor,
+        data: { status: "review", ...data } as never,
+      });
+      await payload.db.updateOne({
+        collection: slug,
+        id: post.id,
+        data: { publishedAt: day(-1), status: "published", ...set },
+      });
+      return Number(post.id);
+    }
+
+    const WINDOW: Record<State, object> = {
+      live: { publishAt: day(-1), unpublishAt: day(1) },
+      early: { publishAt: day(1) },
+      ended: { publishAt: day(-2), unpublishAt: day(-1) },
+      down: { status: "draft" },
+    };
+
+    beforeAll(async () => {
+      signInByHeader();
+      const picture = await payload.create({
+        collection: "media",
+        data: { alt: "Invented picture" },
+        file: {
+          data: Buffer.from("R0lGODlhAQABAAAAACw=", "base64"),
+          mimetype: "image/gif",
+          name: "window.gif",
+          size: 14,
+        },
+      });
+      const social = { caption: STAFF_TEXT, xText: STAFF_TEXT };
+      const content: Record<EditorialSlug, object> = {
+        "desk-updates": {
+          summary: "Invented.",
+          kind: "forecasts",
+          includeInNewsletter: true,
+          social,
+        },
+        stories: {
+          summary: "Invented.",
+          kind: "world",
+          image: picture.id,
+          body: body("Story text"),
+          seo: { description: STAFF_TEXT },
+          social: { ...social, image: picture.id },
+        },
+        "report-notes": {
+          summary: "Invented.",
+          body: body("Report text"),
+          relatedLinks: [
+            {
+              title: "Invented product",
+              category: "forecast",
+              url: "https://weather.barrels.gd/weather/issued/00000000-0000-4000-8000-000000000001",
+              isMain: true,
+            },
+          ],
+          social,
+        },
+        questions: { shortAnswer: "Invented.", body: body("Answer text") },
+        discover: { type: "fact", fact: "Invented.", source: "Invented" },
+        "live-posts": { kind: "update", text: "Invented." },
+      };
+      for (const slug of SLUGS) {
+        ids[slug] = {} as Record<State, number>;
+        for (const state of STATES)
+          ids[slug][state] = await place(
+            slug,
+            { ...content[slug], [titleOf(slug)]: name(slug, state) },
+            WINDOW[state]
+          );
+      }
+    }, 60_000);
+
+    it.each(SLUGS)(
+      "lists and counts the live post alone in %s",
+      async (slug) => {
+        const title = titleOf(slug);
+        const all = `where[${title}][like]=Window&limit=100&depth=2`;
+        const list = await read(`/${slug}?${all}`);
+        expect(list.json.docs.map((doc: never) => doc[title])).toEqual([
+          name(slug, "live"),
+        ]);
+        expect(list.json.totalDocs).toBe(1);
+        expect((await read(`/${slug}/count?${all}`)).json.totalDocs).toBe(1);
+        expect((await read(`/${slug}/${ids[slug].live}`)).status).toBe(200);
+        expect((await read(`/${slug}?${all}`, editor)).json.totalDocs).toBe(4);
+      }
+    );
+
+    /** One signed-out answer in full, but for the address it was asked at. */
+    async function answer(
+      [method, before, after]: readonly [string, string, string],
+      slug: string,
+      id: number
+    ) {
+      const path = `/${slug}${before}${id}${after}`;
+      const response = await rest(
+        method,
+        path,
+        undefined,
+        method === "GET" || method === "DELETE" ? undefined : {}
+      );
+      return {
+        request: method + before + after,
+        status: response.status,
+        text: (await response.text()).replaceAll(path, ""),
+      };
+    }
+    const REQUESTS = [
+      ["GET", "/", ""],
+      ["GET", "/", "?depth=0"],
+      ["GET", "/?where[id][equals]=", ""],
+      ["GET", "/count?where[id][equals]=", ""],
+      ["GET", "/versions?where[parent][equals]=", ""],
+      ["PATCH", "/", ""],
+      ["DELETE", "/", ""],
+      ["POST", "/", "/duplicate"],
+      ["POST", "/access/", ""],
+    ] as const;
+
+    it.each(HIDDEN)(
+      "answers for the %s post as for no post at all",
+      async (state) => {
+        for (const slug of SLUGS) {
+          const id = ids[slug][state];
+          for (const request of REQUESTS)
+            expect(await answer(request, slug, id)).toEqual(
+              await answer(request, slug, NONE)
+            );
+          const saved = await payload.findVersions({
+            collection: slug,
+            limit: 1,
+            where: { parent: { equals: id } },
+          });
+          const version = Number(saved.docs[0]?.id);
+          expect(version).toBeGreaterThan(0);
+          for (const method of ["GET", "POST"]) {
+            const request = [method, "/versions/", ""] as const;
+            expect(await answer(request, slug, version)).toEqual(
+              await answer(request, slug, NONE)
+            );
+          }
+          const query = `where[${titleOf(slug)}][equals]=${name(slug, state)}`;
+          expect((await read(`/${slug}?${query}`)).json.docs).toEqual([]);
+          expect((await read(`/${slug}/count?${query}`)).json.totalDocs).toBe(
+            0
+          );
+
+          // Staff keep opening it, with every field, and the admin's lookup answers them.
+          const opened = await read(`/${slug}/${id}`, editor);
+          expect(opened.json).toMatchObject({
+            [titleOf(slug)]: name(slug, state),
+            author: { id: editor.id },
+          });
+          const mine = await rest("POST", `/${slug}/access/${id}`, editor, {});
+          expect(mine.status).toBe(200);
+          expect(await mine.json()).toMatchObject({ read: true, update: true });
+        }
+      }
+    );
+
+    it("answers for a record of the desk's work as for none", async () => {
+      const log = await payload.create({
+        collection: "publication-log",
+        data: {
+          action: "published",
+          collection: "stories",
+          documentId: String(ids.stories.early),
+          title: name("stories", "early"),
+        },
+      });
+      const lock = await payload.create({
+        collection: "payload-locked-documents",
+        data: {
+          document: { relationTo: "stories", value: ids.stories.early },
+          user: { relationTo: "users", value: editor.id },
+        },
+      });
+      for (const [slug, id] of [
+        ["publication-log", Number(log.id)],
+        ["payload-locked-documents", Number(lock.id)],
+        ["users", editor.id],
+      ] as const)
+        for (const request of REQUESTS)
+          expect([slug, await answer(request, slug, id)]).toEqual([
+            slug,
+            await answer(request, slug, NONE),
+          ]);
+      await payload.delete({
+        collection: "payload-locked-documents",
+        id: lock.id,
+      });
+    });
+
+    it("ends a live post at its expiry and a sky note with its days", async () => {
+      const gone = [
+        await place(
+          "live-posts",
+          { title: "Expired post", kind: "update", text: "Invented." },
+          { expiresAt: day(-1) }
+        ),
+        await place(
+          "live-posts",
+          { title: "Note without an end", kind: "note", text: "Invented." },
+          { expiresAt: null }
+        ),
+      ];
+      const sky = (from: number, to: number, time = "T12:00:00.000Z") => {
+        // Days in Grenada, saved with whatever time of day the editor's browser sends.
+        const on = (offset: number) =>
+          `${grenadaToday(new Date(Date.now() + offset * DAY)).iso}${time}`;
+        return place(
+          "discover",
+          {
+            title: `Sky note ${from}`,
+            type: "sky-note",
+            note: "Invented.",
+            startsOn: on(from),
+            endsOn: on(to),
+          },
+          {}
+        );
+      };
+      for (const id of gone)
+        expect((await read(`/live-posts/${id}`)).status).toBe(404);
+      for (const id of [
+        await sky(1, 5, "T00:00:00.000Z"),
+        await sky(-5, -1, "T23:59:59.000Z"),
+      ])
+        expect((await read(`/discover/${id}`)).status).toBe(404);
+      expect((await findDiscover(payload)).skyNote).toBeNull();
+
+      const note = await place(
+        "live-posts",
+        { title: "Note", kind: "note", text: "Showers ease." },
+        { expiresAt: day(1) }
+      );
+      expect((await read(`/live-posts/${note}`)).status).toBe(200);
+      expect((await findWeatherNow(payload)).note?.text).toBe("Showers ease.");
+      // Its first day is its last day too.
+      for (const time of ["T00:00:00.000Z", "T23:59:59.000Z"]) {
+        const today = await sky(0, 0, time);
+        expect((await read(`/discover/${today}`)).status).toBe(200);
+        expect((await findDiscover(payload)).skyNote?.title).toBe("Sky note 0");
+        await payload.delete({ collection: "discover", id: today });
+      }
+    });
+
+    it.each(SLUGS)(
+      "gives and filters %s by the listed fields only",
+      async (slug) => {
+        const allowed = ["id", "updatedAt", ...READER_FIELDS[slug]];
+        const { json, text } = await read(`/${slug}/${ids[slug].live}?depth=2`);
+        expect(
+          Object.keys(json).filter((key) => !allowed.includes(key))
+        ).toEqual([]);
+        expect(json).toHaveProperty(titleOf(slug), name(slug, "live"));
+        expect(text).not.toContain(STAFF_TEXT);
+        for (const key of ["author", "createdAt", "status", "unpublishAt"])
+          expect(json).not.toHaveProperty(key);
+
+        const { flattenedFields } = payload.collections[slug].config;
+        const staffPaths = flattenedFields.flatMap((field) => {
+          if (allowed.includes(field.name)) return [];
+          if (field.type === "group")
+            return field.flattenedFields.map(
+              (item) => `${field.name}.${item.name}`
+            );
+          return "relationTo" in field && Array.isArray(field.relationTo)
+            ? [`${field.name}.value`]
+            : [field.name];
+        });
+        expect(staffPaths).toContain("publishAt");
+        for (const path of staffPaths) {
+          // Payload cannot ask whether a link to one of several collections exists.
+          const test = path.endsWith(".value") ? "[equals]=1" : "[exists]=true";
+          const query = `/${slug}?where[${path}]${test}`;
+          expect([path, (await read(query)).status]).toEqual([path, 400]);
+          expect([path, (await read(query, editor)).status]).toEqual([
+            path,
+            200,
+          ]);
+          expect((await read(`/${slug}?sort=${path}`)).status).toBe(400);
+        }
+      }
+    );
+
+    it("keeps a hidden post out of the posts that link to it", async () => {
+      const { early, live } = ids.stories;
+      const linked = (id: number) => ({
+        relationTo: "stories" as const,
+        value: id,
+      });
+      const today = new Date();
+      const text = body("Linked text");
+      text.root.children.push({
+        type: "relationship",
+        version: 1,
+        format: "",
+        ...linked(early),
+      } as never);
+      const posts = {
+        questions: await place(
+          "questions",
+          {
+            question: "Which stories follow?",
+            shortAnswer: "Invented.",
+            body: text,
+            related: [linked(early), linked(live)],
+          },
+          {}
+        ),
+        discover: await place(
+          "discover",
+          {
+            title: "On this day",
+            type: "on-this-day",
+            day: today.getUTCDate(),
+            month: String(today.getUTCMonth() + 1),
+            year: 2004,
+            whatHappened: "Invented.",
+            story: early,
+          },
+          {}
+        ),
+      };
+      const hidden = name("stories", "early");
+      for (const [slug, id] of Object.entries(posts)) {
+        for (const depth of [0, 1, 3]) {
+          const answer = await read(`/${slug}/${id}?depth=${depth}`);
+          expect(answer.status).toBe(200);
+          expect(answer.text).not.toContain(hidden);
+          expect(answer.text).not.toContain('"stories"');
+        }
+        expect((await read(`/${slug}/${id}?depth=1`, editor)).text).toContain(
+          hidden
+        );
+      }
+      for (const query of [
+        "discover?where[story.title][like]=Window",
+        `discover?where[story][equals]=${early}`,
+        `questions?where[related.value][equals]=${early}`,
+        "questions?where[body][exists]=true",
+      ])
+        expect([query, (await read(`/${query}`)).status]).toEqual([query, 400]);
+
+      const [question] = await findQuestions(payload, {
+        slug: "questions/which-stories-follow",
+      });
+      expect(question?.related.map((item) => item.title)).toEqual([
+        name("stories", "live"),
+      ]);
+      const story = async () =>
+        (await findDiscover(payload)).onThisDay?.story ?? null;
+      expect(await story()).toBeNull();
+      await payload.db.updateOne({
+        collection: "discover",
+        id: posts.discover,
+        data: { story: live },
+      });
+      expect((await story())?.title).toBe(name("stories", "live"));
+    });
+
+    it("leaves the public feeds everything they shape", async () => {
+      const articles = await Promise.all(
+        (["desk-updates", "stories", "report-notes"] as const).map(
+          async (slug) =>
+            (await findArticles(payload, slug, { limit: 100 })).filter(
+              ({ title }) => title.startsWith("Window")
+            )
+        )
+      );
+      expect(articles.flat().map(({ title }) => title)).toEqual([
+        name("desk-updates", "live"),
+        name("stories", "live"),
+        name("report-notes", "live"),
+      ]);
+      expect(articles[1]?.[0]).toMatchObject({
+        body: "Story text",
+        socialImageUrl: expect.stringContaining("window"),
+      });
+      expect(JSON.stringify(articles)).not.toContain(STAFF_TEXT);
+
+      const flag = (state: State, featuredOrder: number) =>
+        payload.db.updateOne({
+          collection: "questions",
+          id: ids.questions[state],
+          data: { featured: true, featuredOrder },
+        });
+      await flag("early", 1);
+      await flag("live", 2);
+      const { featuredQuestions } = await findHomepage(payload);
+      expect(featuredQuestions.map((item) => item.question)).toEqual([
+        name("questions", "live"),
+      ]);
+      const updates = await findLivePosts(payload, { kind: "update" });
+      expect(updates.map(({ title }) => title)).toEqual([
+        name("live-posts", "live"),
+      ]);
+      const digest = await findNewsletterItems(payload, {
+        origin: "https://weather.example.test",
+      });
+      expect(digest.map(({ title }) => title)).toEqual([
+        name("desk-updates", "live"),
+      ]);
+    });
+
+    it("still previews a post that is not public yet", async () => {
+      vi.stubEnv("GMS_PREVIEW_URL", "https://weather.example.test/preview");
+      vi.doMock("./payload.config", () => ({ default: config }));
+      const { GET } = await import("./app/api/public/preview/route");
+      for (const { admin, slug } of [Stories, ReportNotes]) {
+        const link = await admin?.preview?.(
+          { id: ids[slug as EditorialSlug].early },
+          {} as never
+        );
+        const token = new URL(String(link)).searchParams.get("token");
+        const response = await GET(
+          new Request(`http://localhost:3006/api/public/preview?token=${token}`)
+        );
+        expect(response.status).toBe(200);
+        expect((await response.json()).preview.item).toMatchObject({
+          title: name(slug as EditorialSlug, "early"),
+          body: expect.stringContaining("text"),
+        });
+      }
     });
   });
 });

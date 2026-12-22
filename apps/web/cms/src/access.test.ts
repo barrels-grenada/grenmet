@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { canPublish, isEditor, PUBLISH_KEYS } from "./access";
+import type { AccessArgs } from "payload";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { canPublish, isEditor, PUBLISH_KEYS, readPosts } from "./access";
+import { publicWhere } from "./lib/publication-window";
 
 describe("publishing roles", () => {
   it("requires a designated editor", () => {
@@ -20,5 +22,23 @@ describe("section publishing", () => {
       true
     );
     expect(canPublish(null, PUBLISH_KEYS.stories)).toBe(false);
+  });
+});
+
+describe("reading posts", () => {
+  afterEach(() => vi.useRealTimers());
+  const read = (collection: string, user?: object) =>
+    readPosts(collection)({ req: { user } } as unknown as AccessArgs);
+
+  it("lets staff read every post", () => {
+    expect(read("stories", { id: 1 })).toBe(true);
+  });
+  it("holds a signed-out request to the feed's rule, at the time it asks", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-01T12:00:00.000Z") });
+    for (const slug of Object.keys(PUBLISH_KEYS))
+      expect(read(slug)).toEqual(publicWhere(slug, new Date()));
+    const before = read("stories");
+    vi.setSystemTime(new Date("2026-12-01T12:01:00.000Z"));
+    expect(read("stories")).not.toEqual(before);
   });
 });

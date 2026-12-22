@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GMS (content and data); Barrels maintains the code  
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-22
 
 How each part of the GMS public weather site (`apps/web/gms`) works, moved out of
 `apps/web/gms/AGENTS.md` so agents load it only when they work on that part. The
@@ -31,7 +31,11 @@ No DB access. Two backends, never gaa-admin (it only authors into FastAPI):
 
 - **FastAPI = weather data** (`AUTH_API_URL` + `AUTH_API_V1_STR`, no cookies):
   forecast, current conditions, the MBIA month summary behind Grenada in data
-  (`fetchMonthSummary`, mapped by `src/lib/month-summary.ts`), NASA POWER daily rainfall and solar for `/climate/historical` climate indices (TXx, TNn, Rx1day, R10mm, CDD, CWD, R20mm, PRCPTOT, SDII, Rx5day, TXge30, TXge35, TMm, grouped as Rain and Temperature with plain names from `src/lib/climate-metrics.ts`; per month and year, `src/lib/climate-indices.ts`, `components/pages/climate-indices.tsx`; a total or count short of days reads "(from N of M days)"; `components/pages/climate-yearly.tsx` draws server-rendered SVG charts for each index with two or more published years (bars from zero for rain and day counts, dots on a narrower labelled scale for temperatures), plus a table, so both work without scripts; figures are `Measure`s, missing years show as gaps and provisional and unfinished (year to date) years say so in words; `?year=` GET form, null shown as a dash, a withheld value as the word Incomplete with a note "not enough days reported: N of M" (ETCCDI missing-data rule, distinct from provisional), #992); `/climate/rainfall` (`src/lib/climate-daily.ts`, `ClimateDailyNasa`; satellite estimate, credited, never a GMS product, unavailable shown as such, #2425), published products (`src/lib/products.ts`,
+  (`fetchMonthSummary`, mapped by `src/lib/month-summary.ts`), climate indices
+  from the airport register for [historical weather data](#historical-weather-data),
+  NASA POWER daily rainfall and solar for `/climate/rainfall` (`src/lib/climate-daily.ts`,
+  `ClimateDailyNasa`, credited as a satellite estimate, with an unavailable notice
+  if the feed fails, #2425), published products (`src/lib/products.ts`,
   `src/lib/weather-snapshot.ts`); CAP alerts via `CAP_API_URL` (`src/lib/cap.ts`); OCHA event icons and their credit from `/api/cap/event-icons` (`src/lib/event-icons.ts`, empty while the `cap-oasis-event-terms` flag is off; `LiveAlertGroups` and the warning page draw them, #1308).
   Types/validators come from `@barrelsgd/api-client`; new data = new FastAPI
   public endpoint.
@@ -51,6 +55,28 @@ No DB access. Two backends, never gaa-admin (it only authors into FastAPI):
 - Static reference data remains in `src/lib/forecast-data.ts` (tests and the
   outage layout only) and `src/lib/events.ts`; neither may reach a public page
   as a measurement or forecast.
+
+### Historical weather data
+
+`/climate/historical` reads monthly and annual indices for station 78958 through
+`src/lib/climate-indices.ts` (#992). The GET form accepts a four-digit `?year=`
+from 1900 through the current year in Grenada. Missing or invalid values default
+to the current year. The picker lists every year from the current year back to
+the earliest year returned, including years without readings. An earlier direct
+link stays selected. If the yearly series is empty or unavailable, the picker
+still offers the selected and current years.
+
+`components/pages/climate-indices.tsx` groups TXx, TNn, Rx1day, R10mm, CDD, CWD,
+R20mm, PRCPTOT, SDII, Rx5day, TXge30, TXge35 and TMm under Rain and Temperature
+using plain names from `src/lib/climate-metrics.ts`. A dash means no reading.
+Short totals and counts show “from N of M days”. Figures withheld under the
+ETCCDI missing-day rule read “Incomplete” with a note giving the days reported.
+Provisional and year-to-date labels appear separately.
+
+`components/pages/climate-yearly.tsx` renders SVG charts and a table without
+scripts. Each index needs two published years for a chart. Rain and day counts
+use bars from zero, temperatures use dots on a narrower labelled scale, and
+missing years appear as gaps. Figures use `Measure`.
 
 ## Routes
 

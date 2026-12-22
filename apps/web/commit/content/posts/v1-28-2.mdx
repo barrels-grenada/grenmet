@@ -1,0 +1,66 @@
+---
+title: One press to publish a warning, checks on airport forecasts and approved observations
+summary: Version 1.28.2 lets forecasters approve and publish a warning in one step when policy allows. It keeps exercises marked as practice, checks airport forecasts before issue and compares them with later reports. It also changes when observations go public and makes it easier to correct a shift handover.
+date: 2026-12-27
+release: 1.28.2
+apps: [admin, api, events, gms]
+highlights:
+  - "When policy allows, a forecaster can check the warning and its audience, then approve and publish with one press."
+  - "A copy of an Exercise or Test keeps that status. The warning desk offers Outlook, Watch and Warning."
+  - "Forecasters can see coding advice before issuing an airport forecast and use the API to compare it with later reports."
+  - "An observation entered by hand goes public after approval. The approved reading stays visible while a correction waits."
+  - "The Operations desk can keep a refused handover for five minutes so the outgoing shift can correct it."
+  - "HR can give someone permission to edit employment details separately from permission to remove a staff photo."
+---
+
+Version 1.28.2 carries the work merged after v1.28.1 in 329 commits, including
+108 merges. It includes two additive migrations for the main database and one
+for eRegister.
+
+<New>
+<Entry app="gms">Added “Approve and publish” to submit, approve and publish a warning with one confirmation when permissions and policy allow, with a colleague's review afterwards. #4748</Entry>
+<Entry app="gms">Showed the audience before publication and explained that a public drill can appear on the weather site with a practice label without sending subscriber alerts. #4748 #4765</Entry>
+<Entry app="gms">Added coding advice to draft and checked airport forecasts (TAFs) without blocking the forecaster from checking or issuing them. #4766</Entry>
+<Entry app="api">Added an API and a tool for text files to compare original TAFs with routine and special airport reports (METAR and SPECI) at five-minute intervals. The scores cover ceiling, visibility, flight category, wind, gusts and weather. #4744</Entry>
+<Entry app="gms">Added a staging rehearsal for station 78958 to record and approve 24 sample hours, check the export and look for unintended sends. #4745</Entry>
+<Entry app="api">Gave HR a separate permission to remove a staff photo and carried over existing access with an audit record for each role granted it. #4712</Entry>
+<Entry app="api">Added a list of departments and roles with the number of people a notice would reach, excluding the sender. #4620</Entry>
+<Entry app="admin">Added a Devices screen for making pairing codes, checking when an on-site device last made contact and revoking its access. #4631</Entry>
+<Entry app="api">Added an optional way to send the weather service's own public alerts, updates and cancellations to WIS2. Delivery order still needs care because a cancellation can arrive ahead of an update being retried. #4703</Entry>
+<Entry app="api">Added a manual check that reads a real backup with the owner's key and reports table and row counts. #4729</Entry>
+</New>
+
+<Improved>
+<Entry app="gms">Kept Exercise and Test on copies of practice warnings and started other copies as Draft. #4748</Entry>
+<Entry app="gms">Narrowed the warning desk to Outlook, Watch and Warning and directed forecasters to the GMS portal for a green advisory. #4746</Entry>
+<Entry app="gms">Checked the saved warning automatically and asked the forecaster to read it again if the desk detected an edit before or between publishing steps. #4748 #4765</Entry>
+<Entry app="gms">Marked drafts past their end time, kept older reviews visible and linked the latest delivery failure to the warning. #4752 #4765</Entry>
+<Entry app="gms">Suggested a bulletin number for a new alert at its issue time and preserved a number the forecaster typed. #4776</Entry>
+<Entry app="gms">Kept hand-entered observations off public pages until approval and kept the approved value in view while a correction waited. Unapproved hours imported from the hourly sheet could still appear as provisional. #4769</Entry>
+<Entry app="gms">Applied the same limits when saving and reading observations and caught impossible winds and temperatures in typed airport reports. #4708 #4728</Entry>
+<Entry app="gms">Clarified the observer guide for the parallel run, with the usual report sent first and the paper register and Excel sheet kept alongside eRegister. #4763</Entry>
+<Entry>Kept the oldest open items and the most recently closed items in a long shift handover and marked where the PDF cut an entry short. #4718</Entry>
+<Entry>Checked the age and signature of a saved handover draft before putting the details back on the form. #4718 #4725</Entry>
+<Entry app="gms">Asked superusers for a recent authenticator code when creating a sign-in setup link or granting roles while adding staff. #4655</Entry>
+<Entry>Updated the airport guide to explain when to contact the airline and when to use the airport's Lost and Found. #4732</Entry>
+<Entry>Applied browser content rules to HR and Operations and kept private page addresses out of external policy reports. #4720</Entry>
+<Entry app="api">Added support for checking a token's key identifier, issuer and audience while keeping the format of newly issued tokens unchanged. #4716</Entry>
+<Entry app="api">Checked the age, size, encryption and upload time of database backups and reported problems cleaning up after restore drills. #4730 #4661 #4734</Entry>
+<Entry app="api">Added a deployment option for point-in-time recovery of the main database with a reviewed and scanned image. #4621 #4622</Entry>
+<Entry app="api">Added an internal estimate of the airport's daily high and low from three-hourly temperatures in the previous day's ECMWF IFS forecast. #4786</Entry>
+<Entry app="api">Applied the same connection wait, recycling and idle transaction limits across all six database pools. #4787</Entry>
+<Entry>Grouped the core deployment and nine Cloudflare Workers in one release run so they could share one production approval. #4731</Entry>
+</Improved>
+
+<Fixed>
+<Entry app="gms">Explained how to update an old Advisory draft before submitting it and preserved the original product on imported warnings. #4746 #4765</Entry>
+<Entry app="gms">Kept cancellation messages out of the warnings in effect and showed them with the warnings they ended. #4752</Entry>
+<Entry app="gms">Redrew maps and shared pictures as parts of a warning ended, withheld pictures known to be out of date and gave messages priority over drawing. #4700 #4772</Entry>
+<Entry app="gms">Kept warning desk controls clear of the bottom menu on phones and labelled sector choices for screen readers. #4764</Entry>
+<Entry app="gms">Wrote a forecast ending at midnight with hour 24 of the preceding day and a cancellation as an amendment ending in CNL. #4766</Entry>
+<Entry app="gms">Measured wind changes around the compass and stopped treating a run of zero rainfall as a stuck reading. #4761</Entry>
+<Entry>Stopped a handover refusal from appearing again each time the outgoing shift opened the page. #4718</Entry>
+<Entry app="events">Used a neutral name and page address when account details were unsuitable for display and kept existing profile links working. #4695</Entry>
+<Entry app="gms">Kept the weather site's menu clear of the logo and stopped the footer jumping into view as short pages loaded. #4796</Entry>
+<Entry app="api">Saved the result of each browser notification separately so a retry could skip deliveries already recorded. #4778</Entry>
+</Fixed>

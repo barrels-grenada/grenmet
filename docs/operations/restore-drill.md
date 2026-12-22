@@ -77,7 +77,7 @@ send the key file, its text or the backup to anyone, an AI agent included.
 
 1. Open <https://cloud.digitalocean.com/spaces>, **Buckets**, `grenmet-backups`, **Files**, then the folders `production`, year, month and the highest day.
 2. Find the file `app_prod_<date>_<time>.dump.age` with the highest number, click **…** beside it, then **Download** (into the Windows Downloads folder).
-3. Only what is needed runs while the key is connected. Close every agent session and every other program of this account, in Windows and in Ubuntu (WSL). Timers and background agents count: `systemctl --user stop '*.timer'` stops the timers, and `ps -u "$USER" -o pid,etime,args` shows what is left. A user account nothing else runs under is better still, or a computer you can wipe afterwards.
+3. Only what is needed runs while the key is connected, so open these steps on your phone. Close every agent session and every other program of this account, in Windows and in Ubuntu (WSL). Timers, background services and background agents count: `systemctl --user stop '*.timer'` stops the timers, `systemctl --user list-units --type=service` names the services, and `ps -u "$USER" -o pid,etime,args` shows what is left. `systemd`, `dbus` and the shell itself may stay. A user account nothing else runs under is better still, or a computer you can wipe afterwards.
 4. In Ubuntu, fetch the published branch and run the script as it is there, not the one in the working copy:
 
    ```bash
@@ -98,9 +98,14 @@ the file's name.
 **If the text of the key was shown or pasted anywhere by mistake,** treat the key as exposed and act
 at once:
 
-1. Clear it where it was. In that Ubuntu window run `history -c && history -w` and close the window. Clear the clipboard with **Windows+V**, **Clear all**.
-2. Make a new key pair and replace the old line in `infra/backups/age-recipients.txt` at once, not after 30 days: [secret rotation, section 13](secret-rotation.md#13-backup-encryption-key-pair-age), "After a leak".
-3. Run the nightly backup by hand and test the new file with the new key, by the steps above.
+1. Clear it everywhere it was. That limits who can still find it; it does not make the key safe again.
+   - **Ubuntu window:** run `history -c && history -w`, then close it.
+   - **PowerShell window:** run `Remove-Item (Get-PSReadLineOption).HistorySavePath`, then close it.
+   - **Clipboard:** **Windows+V**, then **Clear all**. Pinned items stay, so delete those one by one.
+   - **Chat or agent session:** delete the conversation, and the copy that an agent keeps on the computer (`~/.claude/projects`, `~/.codex/sessions`).
+   - **Document, e-mail or message:** delete it, also from the bin, and its older versions.
+2. Make a new key pair and replace the old line in `infra/backups/age-recipients.txt` at once, not after 30 days: [After a leak of the backup key](secret-rotation.md#after-a-leak-of-the-backup-key).
+3. The new line counts only once it is on `main`; the same list has the fast way there. Look at the file on `main` first. Only then run the nightly backup by hand and test the new file with the new key, by the steps above. A backup from before that opens only with the old key, so `FAILED` with the new one does not mean that the backups are lost.
 4. The exposed key still opens every older backup. When the new one has passed, limit who can reach the older ones or delete them sooner than after 30 days. Keep the old key offline only as long as they are needed.
 
 Losing the private key loses every encrypted backup, so keep two offline copies.

@@ -2,7 +2,7 @@ import type { CollectionConfig, Field, Payload, Where } from "payload";
 import { DeskUpdates } from "../collections/desk-updates";
 import { ReportNotes } from "../collections/report-notes";
 import { Stories } from "../collections/stories";
-import { readableAuthorName } from "./author-name";
+import { READ_AUTHOR_NAMES, readableAuthorName } from "./author-name";
 import { NOTE_KIND } from "./duty-note";
 import type { EditorialLink } from "./editorial-links";
 import { editorialLinksSchema } from "./editorial-links";
@@ -125,32 +125,6 @@ export function toArticle(collection: ArticleCollection, doc: Doc) {
 }
 export type PublicArticle = ReturnType<typeof toArticle>;
 
-/**
- * Adds the saved author names to posts read with public access rules. The field is
- * staff-only, so readers can neither fetch nor search it; `toArticle` decides what
- * they see of it.
- */
-async function withAuthorNames(
-  payload: Payload,
-  collection: ArticleCollection,
-  docs: Doc[]
-): Promise<Doc[]> {
-  if (docs.length === 0) return docs;
-  const saved = await payload.find({
-    collection,
-    depth: 0,
-    limit: docs.length,
-    overrideAccess: true,
-    pagination: false,
-    select: { authorName: true },
-    where: { id: { in: docs.map((doc) => doc.id) } },
-  });
-  const names = new Map(
-    (saved.docs as unknown as Doc[]).map((doc) => [doc.id, doc.authorName])
-  );
-  return docs.map((doc) => ({ ...doc, authorName: names.get(doc.id) }));
-}
-
 /** Published articles, newest first, read with public access rules. */
 export async function findArticles(
   payload: Payload,
@@ -164,6 +138,7 @@ export async function findArticles(
 ): Promise<PublicArticle[]> {
   const result = await payload.find({
     collection,
+    context: { [READ_AUTHOR_NAMES]: true },
     overrideAccess: false,
     depth: 1,
     limit: slug ? 1 : limit,
@@ -174,12 +149,7 @@ export async function findArticles(
       ...(pinnedOnly ? [{ pinned: { equals: true } }] : [])
     ),
   });
-  const docs = await withAuthorNames(
-    payload,
-    collection,
-    result.docs as unknown as Doc[]
-  );
-  return docs.map((doc) => toArticle(collection, doc));
+  return result.docs.map((doc) => toArticle(collection, doc as unknown as Doc));
 }
 
 /** Public shape of one Weather now live post. */
@@ -359,6 +329,7 @@ export async function findHomepage(payload: Payload, now: Date = new Date()) {
   const [lead, featured] = await Promise.all([
     payload.find({
       collection: "stories",
+      context: { [READ_AUTHOR_NAMES]: true },
       depth: 1,
       limit: 1,
       overrideAccess: false,
@@ -375,13 +346,8 @@ export async function findHomepage(payload: Payload, now: Date = new Date()) {
       where: liveWhere(now, { featured: { equals: true } }),
     }),
   ]);
-  const [leadStory] = await withAuthorNames(
-    payload,
-    "stories",
-    lead.docs as unknown as Doc[]
-  );
   return {
-    leadStory: leadStory ?? null,
+    leadStory: (lead.docs[0] as unknown as Doc | undefined) ?? null,
     featuredQuestions: featured.docs as unknown as Doc[],
     discoverCards: ["sky", "on-this-day", "quiz", "fact"],
     hiddenSections: Array.isArray(global.hiddenSections)

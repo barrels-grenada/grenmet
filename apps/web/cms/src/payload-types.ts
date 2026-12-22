@@ -217,7 +217,7 @@ export interface LivePost {
    */
   unpublishAt?: string | null;
   /**
-   * The author's first and last name, shown on the site. With no name there, the site shows Grenada Meteorological Service.
+   * The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.
    */
   authorName?: string | null;
   author: number | User;
@@ -398,7 +398,7 @@ export interface DeskUpdate {
    */
   unpublishAt?: string | null;
   /**
-   * The author's first and last name, shown on the site. With no name there, the site shows Grenada Meteorological Service.
+   * The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.
    */
   authorName?: string | null;
   author: number | User;
@@ -554,7 +554,7 @@ export interface ReportNote {
    */
   unpublishAt?: string | null;
   /**
-   * The author's first and last name, shown on the site. With no name there, the site shows Grenada Meteorological Service.
+   * The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.
    */
   authorName?: string | null;
   author: number | User;
@@ -693,7 +693,7 @@ export interface Story {
    */
   unpublishAt?: string | null;
   /**
-   * The author's first and last name, shown on the site. With no name there, the site shows Grenada Meteorological Service.
+   * The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.
    */
   authorName?: string | null;
   author: number | User;
@@ -821,7 +821,7 @@ export interface Question {
    */
   unpublishAt?: string | null;
   /**
-   * The author's first and last name, shown on the site. With no name there, the site shows Grenada Meteorological Service.
+   * The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.
    */
   authorName?: string | null;
   author: number | User;
@@ -908,7 +908,7 @@ export interface Discover {
    */
   unpublishAt?: string | null;
   /**
-   * The author's first and last name, shown on the site. With no name there, the site shows Grenada Meteorological Service.
+   * The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.
    */
   authorName?: string | null;
   author: number | User;

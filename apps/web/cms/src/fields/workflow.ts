@@ -2,9 +2,11 @@ import type {
   CollectionBeforeChangeHook,
   CollectionBeforeValidateHook,
   Field,
+  FieldAccess,
 } from "payload";
 import { APIError } from "payload";
 import { canPublish, staffField } from "../access";
+import { READ_AUTHOR_NAMES } from "../lib/author-name";
 import { isLive, PUBLISHED } from "../lib/publication-status";
 
 /**
@@ -79,6 +81,10 @@ export const stampPublication: CollectionBeforeValidateHook = ({
   return data;
 };
 
+/** Staff, and the public feed, which checks the name before readers see it. */
+const readAuthorName: FieldAccess = ({ req }) =>
+  Boolean(req.user) || req.context?.[READ_AUTHOR_NAMES] === true;
+
 export const workflowFields: Field[] = [
   {
     name: "status",
@@ -140,10 +146,10 @@ export const workflowFields: Field[] = [
       readOnly: true,
       position: "sidebar",
       description:
-        "The author's first and last name, shown on the site. With no name there, the site shows Grenada Meteorological Service.",
+        "The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.",
     },
     // Readers get it through the public feed only (lib/author-name.ts).
-    access: { read: staffField },
+    access: { read: readAuthorName },
   },
   {
     name: "author",

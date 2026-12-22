@@ -8,13 +8,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DeskUpdates } from "./collections/desk-updates";
 import { Media } from "./collections/media";
 import { PublicationLog } from "./collections/publication-log";
+import { Questions } from "./collections/questions";
 import { Stories } from "./collections/stories";
 import { Users } from "./collections/users";
 import { testDatabaseUrl } from "./env";
 import { CardPictures } from "./globals/card-pictures";
 import { Homepage } from "./globals/homepage";
 import { readFastApiIdentity } from "./lib/fastapi-identity";
-import { findArticles } from "./lib/public-feed";
+import { findArticles, findHomepage } from "./lib/public-feed";
 import { liveWhere } from "./lib/publication-window";
 import type { DeskUpdate, User } from "./payload-types";
 
@@ -78,7 +79,14 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         schemaName: schema,
         push: true,
       }),
-      collections: [DeskUpdates, Stories, Media, Users, PublicationLog],
+      collections: [
+        DeskUpdates,
+        Stories,
+        Questions,
+        Media,
+        Users,
+        PublicationLog,
+      ],
       globals: [CardPictures, Homepage],
       admin: { user: "users", importMap: { autoGenerate: false } },
       graphQL: { disable: true },
@@ -408,9 +416,30 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         where: { authorName: { like: "asha" } },
       })
     ).rejects.toThrow();
-    await expect(
-      payload.find({ collection, overrideAccess: false, sort: "authorName" })
-    ).rejects.toThrow();
+    for (const sort of ["authorName", "authorName.x", "author.email.x"])
+      await expect(
+        payload.find({ collection, overrideAccess: false, sort })
+      ).rejects.toThrow("Sort by one of");
+
+    // Nor through a web request, whatever its address asks for.
+    const visit = async (query: string) => {
+      // Signed out: an earlier test leaves a signed-in answer behind.
+      vi.mocked(readFastApiIdentity).mockResolvedValueOnce(null);
+      const response = await handleEndpoints({
+        config,
+        request: new Request(
+          `http://localhost:3006/api/${collection}?${query}`
+        ),
+      });
+      return { status: response.status, text: await response.text() };
+    };
+    const list = await visit(
+      "context[readAuthorNames]=true&readAuthorNames=true"
+    );
+    expect(list.status).toBe(200);
+    expect(list.text).toContain("Written by a named author");
+    expect(list.text).not.toContain("authorName");
+    expect((await visit("sort=-authorName.x")).status).toBe(400);
 
     // An edit by someone else changes neither the saved text nor what readers see.
     await payload.update({
@@ -464,7 +493,7 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       draft: true,
       collection: "stories",
       overrideAccess: false,
-      user: author,
+      user: { ...author, shownName: "Asha Example" } as User,
       data: {
         title: "Why the sky turns hazy",
         summary: "Saharan dust crosses the Atlantic.",
@@ -485,6 +514,25 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         data: { status: "published" },
       })
     ).rejects.toThrow("permission");
+
+    // Once it leads the homepage, it carries its author's name there.
+    const place = (status: string, leadOnHomepage: boolean) =>
+      payload.db.updateOne({
+        collection: "stories",
+        id: story.id,
+        data: {
+          leadOnHomepage,
+          publishedAt: "2026-12-01T12:00:00.000Z",
+          status,
+        },
+      });
+    await place("published", true);
+    const { leadStory } = await findHomepage(payload);
+    expect(leadStory).toMatchObject({
+      id: story.id,
+      authorName: "Asha Example",
+    });
+    await place("review", false);
   });
   it("holds a scheduled item back, takes an item off once its time passes, and records each change with its editor", async () => {
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString();

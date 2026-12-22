@@ -44,6 +44,7 @@ const EMAIL_BUTTON = /Email observation/u;
 const WIS2_BUTTON = /Send last obs/u;
 const EMAIL_PROMPT = /Email this observation/u;
 const WIS2_PROMPT = /through wis2box/u;
+const STATEMENT = "The old system did not send this hour";
 const REPEAT_PROMPT = /already sent to this target/u;
 const OBSERVATION = "11111111-1111-4111-8111-111111111111";
 
@@ -125,16 +126,18 @@ describe("describeSends", () => {
 });
 
 function Harness({
-  ensureSaved,
+  approvedId,
+  observedAt = "2026-10-18T12:00",
 }: {
-  ensureSaved: () => Promise<string | null>;
+  approvedId: () => string | null;
+  observedAt?: string;
 }) {
-  const controller = useObservationSends(ensureSaved);
+  const controller = useObservationSends(approvedId, observedAt);
   return (
     <ERegisterWorkbook
       issues={[]}
       metarPreview="TGPY"
-      observedAt="2026-10-18T12:00"
+      observedAt={observedAt}
       onBack={vi.fn()}
       onSubmit={vi.fn()}
       onValidate={vi.fn()}
@@ -173,32 +176,32 @@ beforeEach(() => {
 
 describe("send actions", () => {
   it("asks before emailing and can be cancelled", () => {
-    const ensureSaved = vi.fn();
-    render(<Harness ensureSaved={ensureSaved} />);
+    const approvedId = vi.fn();
+    render(<Harness approvedId={approvedId} />);
     fireEvent.click(emailButton());
     expect(screen.getByText(EMAIL_PROMPT)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByText(EMAIL_PROMPT)).toBeNull();
-    expect(ensureSaved).not.toHaveBeenCalled();
+    expect(approvedId).not.toHaveBeenCalled();
     expect(mocks.email).not.toHaveBeenCalled();
   });
 
-  it("saves, emails, shows pending and then the history line", async () => {
+  it("emails, shows pending and then the history line", async () => {
     let resolve: (value: unknown) => void = () => undefined;
     mocks.email.mockReturnValue(
       new Promise((done) => {
         resolve = done;
       })
     );
-    const ensureSaved = vi.fn().mockResolvedValue(OBSERVATION);
-    render(<Harness ensureSaved={ensureSaved} />);
+    const approvedId = () => OBSERVATION;
+    render(<Harness approvedId={approvedId} />);
     fireEvent.click(emailButton());
     fireEvent.click(confirmButton());
 
     await waitFor(() => expect(screen.getByText("Sending…")).toBeTruthy());
     await waitFor(() => expect(mocks.email).toHaveBeenCalledTimes(1));
     expect(mocks.email.mock.calls[0]?.[0]).toMatchObject({
-      body: { resend: false },
+      body: { old_system_did_not_send: false, resend: false },
       path: { observation_id: OBSERVATION },
     });
 
@@ -221,7 +224,7 @@ describe("send actions", () => {
       data: { sends: [send({ target: "wis2" })] },
       error: undefined,
     });
-    render(<Harness ensureSaved={vi.fn().mockResolvedValue(OBSERVATION)} />);
+    render(<Harness approvedId={() => OBSERVATION} />);
     fireEvent.click(screen.getByRole("button", { name: WIS2_BUTTON }));
     expect(screen.getByText(WIS2_PROMPT)).toBeTruthy();
     fireEvent.click(confirmButton());
@@ -238,7 +241,7 @@ describe("send actions", () => {
       data: undefined,
       error: { detail: "No recipients configured" },
     });
-    render(<Harness ensureSaved={vi.fn().mockResolvedValue(OBSERVATION)} />);
+    render(<Harness approvedId={() => OBSERVATION} />);
     fireEvent.click(emailButton());
     fireEvent.click(confirmButton());
     await waitFor(() =>
@@ -259,7 +262,7 @@ describe("send actions", () => {
         },
       })
       .mockResolvedValueOnce(ok({ recipients: 2 }));
-    render(<Harness ensureSaved={vi.fn().mockResolvedValue(OBSERVATION)} />);
+    render(<Harness approvedId={() => OBSERVATION} />);
     fireEvent.click(emailButton());
     fireEvent.click(confirmButton());
     await waitFor(() => expect(screen.getByText(REPEAT_PROMPT)).toBeTruthy());
@@ -270,12 +273,88 @@ describe("send actions", () => {
     });
   });
 
-  it("does not send when the workbook cannot be saved", async () => {
-    render(<Harness ensureSaved={vi.fn().mockResolvedValue(null)} />);
+  describe("an hour recorded while sending was off", () => {
+    const refused = {
+      data: undefined,
+      error: {
+        detail: "Not sent: this hour was recorded while sending was off.",
+        recorded_while_off: true,
+      },
+    };
+    const approved = () => OBSERVATION;
+    const statement = () => screen.getByRole("checkbox", { name: STATEMENT });
+
+    async function openStatement(observedAt = "2027-01-04T00:00") {
+      const view = render(
+        <Harness approvedId={approved} observedAt={observedAt} />
+      );
+      fireEvent.click(screen.getByRole("button", { name: WIS2_BUTTON }));
+      fireEvent.click(confirmButton());
+      await waitFor(() => expect(statement()).toBeTruthy());
+      return view;
+    }
+
+    it("goes only after the person states that the old system did not send it", async () => {
+      mocks.publish
+        .mockResolvedValueOnce(refused)
+        .mockResolvedValueOnce(ok({ target: "wis2" }));
+      await openStatement();
+      expect(screen.getByTestId("statement-hour").textContent).toBe(
+        "Station 78958: Monday 4 January 2027, 00:00 UTC (Sunday 3 January 2027, 20:00 in Grenada)"
+      );
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect((confirmButton() as HTMLButtonElement).disabled).toBe(true);
+      expect(mocks.publish.mock.calls[0]?.[0]).toMatchObject({
+        body: { old_system_did_not_send: false },
+      });
+
+      fireEvent.click(statement());
+      await waitFor(() =>
+        expect((confirmButton() as HTMLButtonElement).disabled).toBe(false)
+      );
+      fireEvent.click(confirmButton());
+      await waitFor(() => expect(mocks.publish).toHaveBeenCalledTimes(2));
+      expect(mocks.publish.mock.calls[1]?.[0]).toMatchObject({
+        body: { old_system_did_not_send: true, resend: false },
+      });
+      await waitFor(() => expect(screen.queryByText(WIS2_PROMPT)).toBeNull());
+    });
+
+    it("forgets the tick when the hour on the form changes", async () => {
+      mocks.publish
+        .mockResolvedValueOnce(refused)
+        .mockResolvedValueOnce(ok({ target: "wis2" }));
+      const view = await openStatement();
+      fireEvent.click(statement());
+      view.rerender(
+        <Harness approvedId={approved} observedAt="2027-01-04T01:00" />
+      );
+      expect(screen.queryByRole("checkbox", { name: STATEMENT })).toBeNull();
+      fireEvent.click(confirmButton());
+      await waitFor(() => expect(mocks.publish).toHaveBeenCalledTimes(2));
+      expect(mocks.publish.mock.calls[1]?.[0]).toMatchObject({
+        body: { old_system_did_not_send: false },
+      });
+    });
+
+    it("forgets the tick after Cancel", async () => {
+      mocks.publish.mockResolvedValue(refused);
+      await openStatement();
+      fireEvent.click(statement());
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      fireEvent.click(screen.getByRole("button", { name: WIS2_BUTTON }));
+      expect(screen.queryByRole("checkbox", { name: STATEMENT })).toBeNull();
+    });
+  });
+
+  it("does not send values that are no longer approved", async () => {
+    render(<Harness approvedId={() => null} />);
     fireEvent.click(emailButton());
     fireEvent.click(confirmButton());
     await waitFor(() =>
-      expect(screen.getByRole("alert").textContent).toContain("Fix the errors")
+      expect(screen.getByRole("alert").textContent).toContain(
+        "not approved for this hour"
+      )
     );
     expect(mocks.email).not.toHaveBeenCalled();
   });
@@ -299,7 +378,7 @@ describe("send history polling", () => {
         error: undefined,
       });
       const { result } = renderHook(() =>
-        useObservationSends(() => Promise.resolve(OBSERVATION))
+        useObservationSends(() => OBSERVATION, "2026-10-18T12:00")
       );
       await act(async () => {
         await result.current.track(OBSERVATION);

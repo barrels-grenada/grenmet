@@ -13,7 +13,7 @@ from pydantic import (
 )
 
 from src.auth import shown_names
-from src.models import BaseModel, UtcDateTime
+from src.models import ApiError, BaseModel, UtcDateTime
 
 from . import transitions
 from .transitions import RegisterState
@@ -116,7 +116,11 @@ class SynopValidationRequest(BaseModel):
     )
     is_correction: bool = Field(
         default=False,
-        description="True when the entry corrects an earlier one: `expected_metar` then carries the `COR` modifier.",
+        description=(
+            "True when the entry corrects an earlier one: `expected_metar` then "
+            "carries the `COR` modifier, and `observed_at` may be as old as an "
+            "archive record's."
+        ),
     )
 
 
@@ -694,6 +698,26 @@ class SendObservationRequest(BaseModel):
     resend: bool = Field(
         default=False,
         description="Send again although this observation already went to the same target.",
+    )
+    old_system_did_not_send: bool = Field(
+        default=False,
+        description=(
+            "The person states that the old system did not send this hour. Needed to "
+            "send an hour that was recorded while the station's sending was off; who "
+            "stated it is audited. Ignored for any other hour."
+        ),
+    )
+
+
+class SendRefusedBody(ApiError):
+    """Why a hand send was refused."""
+
+    recorded_while_off: bool = Field(
+        default=False,
+        description=(
+            "True when the hour was recorded while sending was off: it is sent only "
+            "with `old_system_did_not_send: true`."
+        ),
     )
 
 

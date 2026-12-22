@@ -37,3 +37,15 @@ class SendRefusedByPolicyError(AppException):
 
     def __init__(self, message: str) -> None:
         super().__init__(message, status.HTTP_409_CONFLICT)
+
+
+class RecordedWhileOffError(SendRefusedByPolicyError):
+    """The hour was recorded while sending was off, so the old system reported it."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Not sent: this hour was recorded while sending was switched off, so the "
+            "old system reported it. It can only be sent by hand, by someone who "
+            "confirms that the old system did not send it."
+        )
+        self.extra = {"recorded_while_off": True}

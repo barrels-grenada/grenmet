@@ -89,8 +89,8 @@ type Settled =
   | { kind: "held"; state: string }
   | { kind: "unknown" };
 
-const EMAIL_NEEDS_APPROVAL =
-  "Email needs an accepted observation. Save and approve it first.";
+const SEND_NEEDS_APPROVAL =
+  "Sending needs an approved observation: these values are not approved for this hour.";
 const EARLIER_APPROVED_MESSAGE =
   "The earlier values were approved. Your changes are not saved: save and approve again to approve them.";
 
@@ -276,19 +276,6 @@ export function ERegister() {
     return result.response?.status === 403 ? "forbidden" : "error";
   }
 
-  async function readSendingAgain() {
-    setSendingState("loading");
-    try {
-      const result = await eregisterGetStationSettings({
-        path: { station_id: STATION.number },
-        throwOnError: false,
-      });
-      setSendingState(toSendingState(result.data?.sends_enabled));
-    } catch {
-      setSendingState("unknown");
-    }
-  }
-
   async function setSending(enabled: boolean): Promise<SendingResult> {
     try {
       const result = await eregisterPutStationSending({
@@ -304,8 +291,9 @@ export function ERegister() {
     } catch {
       // Offline or cut off: handled like any other failure below.
     }
-    // The switch can have changed although the answer failed or never came.
-    await readSendingAgain();
+    // The server can still be saving it, and a saved "off" can have left mail waiting:
+    // "not known" keeps "turn off" on offer, which is safe to repeat.
+    setSendingState("unknown");
     return "error";
   }
 
@@ -349,10 +337,6 @@ export function ERegister() {
   async function validateDraft() {
     await runValidation();
   }
-
-  // The last saved copy of the workbook, so sending an unchanged reading
-  // reuses its record instead of saving a duplicate.
-  const savedRef = useRef<{ id: string; key: string } | null>(null);
 
   // Approved observations by the values they hold, an approval still waiting
   // to be confirmed, and a guard against two approvals running at once.
@@ -496,10 +480,6 @@ export function ERegister() {
     }
     const saved = result.data;
     setSaveState("saved");
-    savedRef.current = {
-      id: saved.id,
-      key: JSON.stringify(structuredValues),
-    };
     // An in-place update of the observer's own draft keeps its id.
     setLiveObservations((current) =>
       [saved, ...current.filter((item) => item.id !== saved.id)].slice(0, 24)
@@ -526,13 +506,9 @@ export function ERegister() {
     if (id && !isApprovedId(id)) setApprovalStatus("idle");
   }
 
-  const sends = useObservationSends(async () => {
-    const saved = savedRef.current;
-    if (saved && saved.key === JSON.stringify(structuredValues)) {
-      return saved.id;
-    }
-    return await persistDraft();
-  });
+  // A send never saves: saving over an hour that is already approved would replace
+  // it with a correction, which is not approved and so not sent either.
+  const sends = useObservationSends(approvedAsKeyed, observedAt);
 
   // Save and approve on the entry screen: the observer decides their own
   // observation (another person may still review it afterwards).
@@ -756,15 +732,13 @@ export function ERegister() {
       iso,
       withDerived(structuredValues, stationSettings)
     );
-    // The register sends only accepted observations by email (the default).
-    const emailBlocked = approvedAsKeyed() ? null : EMAIL_NEEDS_APPROVAL;
+    const sendBlocked = approvedAsKeyed() ? null : SEND_NEEDS_APPROVAL;
 
     return (
       <ERegisterWorkbook
         approval={can("eregister.observations.accept") ? approval : undefined}
         canEmail={can("eregister.observations.email")}
         canPublish={can("eregister.observations.publish")}
-        emailBlocked={emailBlocked}
         expectedMetar={expectedMetar}
         issues={validationIssues}
         metarPreview={metarPreview}
@@ -788,6 +762,7 @@ export function ERegister() {
         }}
         saveStatus={saveState}
         send={sends}
+        sendBlocked={sendBlocked}
         station={station}
         stationSettings={stationSettings}
         validationStatus={validationState}
@@ -856,9 +831,9 @@ export function ERegister() {
           data-testid="sends-unknown-banner"
           role="alert"
         >
-          The sending switch for station {STATION.number} could not be read, so
-          it is not known whether approved observations are sent. Reload the
-          page to check.
+          The sending switch for station {STATION.number} is not known, so
+          approved observations may or may not be sent. Reload the page to
+          check.
         </p>
       ) : null}
 

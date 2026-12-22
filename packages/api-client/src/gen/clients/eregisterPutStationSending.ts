@@ -25,7 +25,7 @@ type EregisterPutStationSendingResponses = {
 
 /**
  * `PUT /api/v1/eregister/stations/{station_id}/sending`
- * @description `enabled: false` makes approving an observation record it without queuing the WIS2 file and the email (used for the 78958 parallel run); `true` is the default and queues them as before. While off, a hand WIS2 send (`/publish`) and a hand email send (`/email`) are refused with 409 and an audit entry. Audited (entity `eregister_station_settings`). Requires `eregister.stations.sending`.
+ * @description `enabled: false` makes approving an observation record it without queuing the WIS2 file and the email (used for the 78958 parallel run); `true` is the default and queues them as before, except for hours observed or accepted while it was off: those stay unsent, and so do their corrections. While off, a hand WIS2 send (`/publish`) and a hand email send (`/email`) are refused with 409 and an audit entry. Audited (entity `eregister_station_settings`). Requires `eregister.stations.sending`.
  * @summary Turn the sends on approval on or off for a station
  */
 export function eregisterPutStationSending<ThrowOnError extends boolean = true>(

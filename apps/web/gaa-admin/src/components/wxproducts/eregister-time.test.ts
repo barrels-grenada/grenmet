@@ -1,5 +1,16 @@
-import { expect, it } from "vitest";
-import { observationTime } from "./eregister-time";
+import { describe, expect, it } from "vitest";
+import { inBothTimes, observationTime } from "./eregister-time";
+
+describe("inBothTimes", () => {
+  it("gives each time its own date", () => {
+    expect(inBothTimes("2027-01-04T03:00")).toBe(
+      "Monday 4 January 2027, 03:00 UTC (Sunday 3 January 2027, 23:00 in Grenada)"
+    );
+    expect(inBothTimes("2027-01-04T04:00")).toBe(
+      "Monday 4 January 2027, 04:00 UTC (Monday 4 January 2027, 00:00 in Grenada)"
+    );
+  });
+});
 
 const now = new Date("2026-10-12T21:30:00Z");
 

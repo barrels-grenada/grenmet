@@ -13461,6 +13461,7 @@ export { securityProofSchema } from "./securityProofSchema.js";
 export { securitySessionPublicSchema } from "./securitySessionPublicSchema.js";
 export { sendObservationBodySchema } from "./sendObservationBodySchema.js";
 export { sendObservationRequestSchema } from "./sendObservationRequestSchema.js";
+export { sendRefusedBodySchema } from "./sendRefusedBodySchema.js";
 export { serviceCalendarViewSchema } from "./serviceCalendarViewSchema.js";
 export { sessionAccessTokenResponseSchema } from "./sessionAccessTokenResponseSchema.js";
 export { sessionLoginRequestSchema } from "./sessionLoginRequestSchema.js";

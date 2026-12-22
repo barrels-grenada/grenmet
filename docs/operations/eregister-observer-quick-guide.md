@@ -59,8 +59,8 @@ gives you those.
   refused is logged. Do not press the send buttons until your GMS lead says
   that sending is on.
 - The **Send last obs** and **Email observation** buttons are hidden if your role
-  does not allow them. Only the email button explains why it is blocked, and only
-  before the hour is approved.
+  does not allow them. Until the values on the form are approved for that hour, both
+  are blocked and the page says why. They never save anything.
 
 ## Correcting a wrong entry
 

@@ -3,7 +3,9 @@
 import type { SynopValidationIssue } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
+import { Checkbox } from "@barrelsgd/ui/components/ui/checkbox";
 import { Input } from "@barrelsgd/ui/components/ui/input";
+import { Label } from "@barrelsgd/ui/components/ui/label";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import {
   CircleAlert,
@@ -61,6 +63,7 @@ import type { SendController, SendTarget } from "./eregister-send";
 import { describeSends } from "./eregister-send";
 import type { SettingsSaveResult } from "./eregister-station-settings";
 import { StationSettingsCard } from "./eregister-station-settings";
+import { inBothTimes } from "./eregister-time";
 import {
   PendingSettingsNote,
   RegisterTable,
@@ -74,8 +77,6 @@ interface Props {
   canEmail?: boolean;
   /** Holds `eregister.observations.publish` (#3424); the button is hidden otherwise. */
   canPublish?: boolean;
-  /** Why emailing is not possible now (the observation is not accepted); null when it is. */
-  emailBlocked?: string | null;
   expectedMetar?: string | null;
   issues: ValidationIssue[];
   metarPreview: string;
@@ -93,6 +94,8 @@ interface Props {
   onValueChange: (key: string, value: string) => void;
   saveStatus: SaveStatus;
   send: SendController;
+  /** Why nothing can be sent now (the values are not approved); null when it can. */
+  sendBlocked?: string | null;
   station: Station;
   stationSettings?: StationSettings | null;
   validationStatus: Status;
@@ -137,7 +140,50 @@ const CONFIRM_TEXT: Record<SendTarget, string> = {
   wis2: "Queue this observation for WIS2 publication through wis2box?",
 };
 
-function SendStatus({ send }: { send: SendController }) {
+/** Must match STATEMENT in apps/api/fastapi/src/eregister/recorded_only.py. */
+const STATEMENT = "The old system did not send this hour";
+
+/** An hour recorded while sending was off goes only after this is ticked. */
+function StatementCheck({
+  observedAt,
+  send,
+  station,
+}: {
+  observedAt: string;
+  send: SendController;
+  station: string;
+}) {
+  return (
+    <div className="flex w-full flex-col gap-2">
+      <p>
+        This hour was recorded while sending was switched off, so the old system
+        reported it. Sending it again would be a second report.
+      </p>
+      <p className="font-medium" data-testid="statement-hour">
+        Station {station}: {inBothTimes(observedAt)}
+      </p>
+      <div className="flex items-center gap-2">
+        <Checkbox
+          checked={send.stated}
+          disabled={send.pending !== null}
+          id="eregister-send-statement"
+          onCheckedChange={(checked) => send.setStated(checked === true)}
+        />
+        <Label htmlFor="eregister-send-statement">{STATEMENT}</Label>
+      </div>
+    </div>
+  );
+}
+
+function SendStatus({
+  observedAt,
+  send,
+  station,
+}: {
+  observedAt: string;
+  send: SendController;
+  station: string;
+}) {
   const summary = describeSends(send.history);
   let confirmLabel = send.repeat ? "Send again" : "Confirm";
   if (send.pending !== null) confirmLabel = "Sending…";
@@ -153,8 +199,17 @@ function SendStatus({ send }: { send: SendController }) {
               ? "This observation was already sent to this target. Send it again?"
               : CONFIRM_TEXT[send.confirming]}
           </p>
+          {send.needsStatement && (
+            <StatementCheck
+              observedAt={observedAt}
+              send={send}
+              station={station}
+            />
+          )}
           <Button
-            disabled={send.pending !== null}
+            disabled={
+              send.pending !== null || (send.needsStatement && !send.stated)
+            }
             onClick={send.confirm}
             size="sm"
             type="button"
@@ -242,11 +297,11 @@ export function ERegisterWorkbook({
   approval,
   canEmail = true,
   canPublish = true,
-  emailBlocked = null,
   issues,
   validationStatus,
   saveStatus,
   send,
+  sendBlocked = null,
   metarPreview,
   expectedMetar,
   onBack,
@@ -510,7 +565,10 @@ export function ERegisterWorkbook({
               </Button>
               {canPublish ? (
                 <Button
-                  disabled={send.pending !== null}
+                  aria-describedby={
+                    sendBlocked ? "eregister-send-reason" : undefined
+                  }
+                  disabled={send.pending !== null || sendBlocked !== null}
                   onClick={() => send.request("wis2")}
                   type="button"
                   variant="ghost"
@@ -522,9 +580,9 @@ export function ERegisterWorkbook({
               {canEmail ? (
                 <Button
                   aria-describedby={
-                    emailBlocked ? "eregister-email-reason" : undefined
+                    sendBlocked ? "eregister-send-reason" : undefined
                   }
-                  disabled={send.pending !== null || emailBlocked !== null}
+                  disabled={send.pending !== null || sendBlocked !== null}
                   onClick={() => send.request("email")}
                   type="button"
                   variant="ghost"
@@ -575,15 +633,19 @@ export function ERegisterWorkbook({
               {approval.message ?? "The observation could not be approved."}
             </p>
           )}
-          {canEmail && emailBlocked ? (
+          {(canEmail || canPublish) && sendBlocked ? (
             <p
               className="text-muted-foreground text-xs"
-              id="eregister-email-reason"
+              id="eregister-send-reason"
             >
-              {emailBlocked}
+              {sendBlocked}
             </p>
           ) : null}
-          <SendStatus send={send} />
+          <SendStatus
+            observedAt={observedAt}
+            send={send}
+            station={station.number}
+          />
           {saveStatus === "saved" && approval?.status !== "approved" && (
             <p className="text-muted-foreground text-xs" role="status">
               Draft saved. Approve it to send it to WIS2 and email.

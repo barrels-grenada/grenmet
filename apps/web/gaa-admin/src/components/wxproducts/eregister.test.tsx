@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   sends: vi.fn(),
   list: vi.fn(),
   settings: vi.fn(),
+  publish: vi.fn(),
   putSending: vi.fn(),
   validate: vi.fn(),
 }));
@@ -26,7 +27,7 @@ vi.mock("@barrelsgd/api-client", () => ({
   eregisterCreateRegisterObservation: mocks.create,
   eregisterValidateSynopObservation: mocks.validate,
   eregisterEmailRegisterObservation: vi.fn(),
-  eregisterPublishRegisterObservation: vi.fn(),
+  eregisterPublishRegisterObservation: mocks.publish,
   eregisterListObservationSends: mocks.sends,
   eregisterAcceptRegisterObservation: mocks.accept,
   eregisterRejectRegisterObservation: vi.fn(),
@@ -71,6 +72,7 @@ beforeEach(() => {
   mocks.create.mockReset();
   mocks.accept.mockReset();
   mocks.correct.mockReset();
+  mocks.publish.mockReset();
   mocks.sends.mockReset();
   mocks.sends.mockResolvedValue({ data: { sends: [QUEUED] } });
   mocks.settings.mockReturnValue(new Promise(() => undefined));
@@ -225,7 +227,7 @@ it.each([
     const banner = await screen.findByTestId("sends-unknown-banner");
     expect(banner.getAttribute("role")).toBe("alert");
     expect(screen.getByTestId("sending-state").textContent).toContain(
-      "could not be read"
+      "is not known"
     );
     expect(screen.queryByTestId("sends-off-banner")).toBeNull();
   }
@@ -237,6 +239,15 @@ it("says the switch is not known when the saved observations fail too (#3041)", 
   render(<ERegister />);
 
   expect(await screen.findByTestId("sends-unknown-banner")).toBeTruthy();
+});
+
+it("says nothing about the switch to an account without register access", async () => {
+  mocks.list.mockResolvedValue({ error: {}, response: { status: 403 } });
+  mocks.settings.mockResolvedValue({ error: {}, response: { status: 403 } });
+  render(<ERegister />);
+
+  await waitFor(() => expect(screen.getByText(NO_ACCESS_NOTE)).toBeTruthy());
+  expect(screen.queryByTestId("sends-unknown-banner")).toBeNull();
 });
 
 const SWITCH_SETTINGS = {
@@ -252,7 +263,7 @@ it.each([
   ["refused", () => mocks.putSending.mockResolvedValue({ error: {} })],
   ["cut off", () => mocks.putSending.mockRejectedValue(new Error("offline"))],
 ])(
-  "reads the switch again when a change is %s, because it can have been saved (#3041)",
+  "says the switch is not known when a change is %s, and lets sending be turned off again (#3041)",
   async (_, setUp) => {
     mocks.list.mockResolvedValue({
       data: { observations: [] },
@@ -264,13 +275,9 @@ it.each([
         permission_keys: ["eregister.observe", "eregister.stations.sending"],
       },
     });
-    mocks.settings
-      .mockResolvedValueOnce({
-        data: { ...SWITCH_SETTINGS, sends_enabled: true },
-      })
-      .mockResolvedValueOnce({
-        data: { ...SWITCH_SETTINGS, sends_enabled: false },
-      });
+    mocks.settings.mockResolvedValue({
+      data: { ...SWITCH_SETTINGS, sends_enabled: true },
+    });
     setUp();
     render(<ERegister />);
 
@@ -279,11 +286,16 @@ it.each([
     );
     fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
 
-    expect(await screen.findByTestId("sends-off-banner")).toBeTruthy();
-    expect(screen.getByTestId("sending-state").textContent).toContain("off");
-    expect((await screen.findByTestId("sending-result")).textContent).toContain(
-      "Check the state above"
+    expect(await screen.findByTestId("sends-unknown-banner")).toBeTruthy();
+    expect(screen.getByTestId("sending-state").textContent).toContain(
+      "is not known"
     );
+    expect((await screen.findByTestId("sending-result")).textContent).toContain(
+      "Turn it off again"
+    );
+    expect(
+      await screen.findByRole("button", { name: "Turn sending off" })
+    ).toBeTruthy();
   }
 );
 
@@ -706,7 +718,7 @@ const EARLIER_APPROVED =
   /The earlier values were approved\. Your changes are not saved/u;
 const SEND_HISTORY_UNREADABLE =
   /Approved\. Check the send history for WIS2 and email\./u;
-const EMAIL_REASON = /Email needs an accepted observation/u;
+const SEND_REASON = /Sending needs an approved observation/u;
 
 function editAirTemperature() {
   fireEvent.change(screen.getByLabelText("Air Temperature (TTT)"), {
@@ -874,22 +886,45 @@ it("still says approved when the send history call returns no data", async () =>
   );
 });
 
-it("Email waits for an accepted observation and is disabled with the reason until then", async () => {
+it("both sends wait for an approved observation and say so until then", async () => {
   checked([]);
   mocks.create.mockResolvedValue({ data: SAVED });
   mocks.accept.mockResolvedValue({ data: ACCEPTED });
   await openEntryForm();
 
   expect(isEnabled("Email observation")).toBe(false);
-  expect(screen.getByText(EMAIL_REASON)).toBeTruthy();
+  expect(isEnabled("Send last obs")).toBe(false);
+  expect(screen.getByText(SEND_REASON)).toBeTruthy();
 
   approve();
   await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
   expect(isEnabled("Email observation")).toBe(true);
-  expect(screen.queryByText(EMAIL_REASON)).toBeNull();
+  expect(isEnabled("Send last obs")).toBe(true);
+  expect(screen.queryByText(SEND_REASON)).toBeNull();
 
   editAirTemperature();
   expect(isEnabled("Email observation")).toBe(false);
+  expect(isEnabled("Send last obs")).toBe(false);
+});
+
+it("a send of an approved hour saves and corrects nothing", async () => {
+  checked([]);
+  mocks.create.mockResolvedValue({ data: SAVED });
+  mocks.accept.mockResolvedValue({ data: ACCEPTED });
+  mocks.publish.mockResolvedValue({ data: QUEUED });
+  await openEntryForm();
+  approve();
+  await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
+  const saves = mocks.create.mock.calls.length;
+
+  fireEvent.click(screen.getByRole("button", { name: "Send last obs" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+  await waitFor(() => expect(mocks.publish).toHaveBeenCalledTimes(1));
+  expect(mocks.publish.mock.calls[0]?.[0]).toMatchObject({
+    path: { observation_id: ACCEPTED.id },
+  });
+  expect(mocks.create).toHaveBeenCalledTimes(saves);
+  expect(mocks.correct).not.toHaveBeenCalled();
 });
 
 it("hides approve and the hand sends from an observer without their keys (#3424)", async () => {
@@ -904,7 +939,7 @@ it("hides approve and the hand sends from an observer without their keys (#3424)
     screen.queryByRole("button", { name: "Email observation" })
   ).toBeNull();
   expect(screen.queryByRole("button", { name: "Send last obs" })).toBeNull();
-  expect(screen.queryByText(EMAIL_REASON)).toBeNull();
+  expect(screen.queryByText(SEND_REASON)).toBeNull();
   expect(screen.getByRole("button", { name: "Save draft" })).toBeTruthy();
 });
 

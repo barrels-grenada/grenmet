@@ -185,6 +185,10 @@ async def off_periods(
             elif change.get("new") is True and off_at is not None:
                 periods.append((off_at, when))
                 off_at = None
+            elif change.get("new") is True and change.get("old") is False and periods:
+                # The entry is written before the switch: the earlier "on" did not
+                # take effect, so the station was still off until this one.
+                periods[-1] = (periods[-1][0], when)
     if off_at is not None:
         periods.append((off_at, None))
     return periods

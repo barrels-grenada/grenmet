@@ -144,7 +144,11 @@ async def test_a_hand_email_send_is_refused_with_the_switch_off(
     ).all()
     assert len(rows) == 1
     await client.put(URL, json={"enabled": True})
-    again = await client.post(f"/api/v1/eregister/observations/{observation}/email")
+    # The hour was recorded while sending was off, so a person has to state this.
+    again = await client.post(
+        f"/api/v1/eregister/observations/{observation}/email",
+        json={"old_system_did_not_send": True},
+    )
     assert again.status_code in (200, 201, 202), again.text
 
 
@@ -157,7 +161,9 @@ async def test_a_hand_wis2_send_works_again_when_the_switch_is_back_on(
     observation = await send_tests.save(client, accepted=True)
     assert (await client.post(send_tests.publish_url(observation))).status_code == 409
     await client.put(URL, json={"enabled": True})
-    queued = await client.post(send_tests.publish_url(observation))
+    queued = await client.post(
+        send_tests.publish_url(observation), json={"old_system_did_not_send": True}
+    )
     assert queued.status_code in (200, 201, 202), queued.text
 
 
@@ -343,6 +349,32 @@ async def test_an_outbox_email_is_not_delivered_after_the_switch_goes_off(
     row = (await db_async.scalars(select(ERegisterSend))).one()
     await db_async.refresh(row)
     assert (row.status, row.refused_by_policy) == ("failed", True)
+
+
+@pytest.mark.usefixtures("recipients")
+async def test_turning_off_again_cancels_mail_the_first_time_left_waiting(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def cut_off(*_args: object, **_kwargs: object) -> int:
+        return 0
+
+    client, _ = send_client
+    observation = await send_tests.save(client, accepted=True)
+    url = f"/api/v1/eregister/observations/{observation}/email"
+    assert (await client.post(url)).status_code == 202
+    with monkeypatch.context() as patch:
+        patch.setattr(sends, "retire_for_switch_off", cut_off)
+        assert (await client.put(URL, json={"enabled": False})).status_code == 200
+    mail = (await db_async.scalars(select(OutboundEmail))).first()
+    assert mail is not None
+    await db_async.refresh(mail)
+    assert mail.status != "skipped"
+
+    assert (await client.put(URL, json={"enabled": False})).status_code == 200
+    await db_async.refresh(mail)
+    assert mail.status == "skipped"
 
 
 @pytest.mark.usefixtures("recipients")

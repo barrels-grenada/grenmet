@@ -291,7 +291,28 @@ for i, a in enumerate(args):
         record("env", {args[i + 1]: os.environ.get(args[i + 1], "")})
 head = args[0]
 joined = " ".join(args)
-if head == "image" and "inspect" in args:
+def signal_drill():
+    if os.environ.get("FAKE_SIGNAL"):
+        os.kill(os.getppid(), int(os.environ["FAKE_SIGNAL"]))
+def flood(command, out):
+    if os.environ.get("FAKE_FLOOD") == command:
+        for _ in range(64):
+            out.write("hunter2\\n" * (1 << 17))
+if head == "rm" or args[:2] == ["network", "rm"]:
+    signal_drill()
+    if os.environ.get("FAKE_REMOVAL") == "hangs":
+        time.sleep(10)
+    sys.exit(1 if os.environ.get("FAKE_REMOVAL") else 0)
+elif head == "ps" or args[:2] == ["network", "ls"]:
+    # What is still there: nothing, or with FAKE_REMOVAL everything ("stuck") or
+    # everything until it was removed twice ("late").
+    name = args[-1].removeprefix("name=")
+    asked = sum(chr(34) + "rm" + chr(34) in line and name in line for line in open(log))
+    late = os.environ.get("FAKE_REMOVAL") == "late" and asked < 2
+    if late or os.environ.get("FAKE_REMOVAL") == "stuck":
+        print("0123456789ab")
+    sys.exit(1 if os.environ.get("FAKE_REMOVAL") == "unknown" else 0)
+elif head == "image" and "inspect" in args:
     print(os.environ.get("FAKE_IMAGE_VOLUMES", '{"/var/lib/postgresql/data":{}}'))
 elif head == "inspect" and ".Mounts" in joined:
     print(os.environ.get("FAKE_MOUNTS", "[]"))
@@ -309,6 +330,8 @@ elif head == "exec" and "pg_isready" in args:
         sys.exit(2)
 elif head == "exec" and "pg_restore" in args:
     sys.stdin.buffer.read()
+    signal_drill()
+    flood("pg_restore", sys.stderr)
     if os.environ.get("FAKE_RESTORE_ERROR"):
         print(os.environ["FAKE_RESTORE_ERROR"], file=sys.stderr)
         sys.exit(1)
@@ -321,6 +344,7 @@ elif head == "exec" and "psql" in args:
     elif "information_schema.tables" in sql:
         print("alembic_version")
     elif "pg_stat_user_tables" in sql:
+        flood("psql", sys.stdout)
         print("public.staff|5")
     elif "version_num" in sql:
         print(os.environ.get("FAKE_REVISION", "h1"))
@@ -494,6 +518,7 @@ function drillRun({
     writeFileSync(join(work, "heads.json"), JSON.stringify(heads));
     const result = join(work, "result.json");
     const log = join(work, "docker.log");
+    writeFileSync(log, "");
     const run = spawnSync(
       "python3",
       [
@@ -567,6 +592,9 @@ const removedNetwork = (run) =>
       a[1] === "rm" &&
       a[2].startsWith("restore-drill-net-")
   );
+const DATABASE_NAME = /^restore-drill-[0-9a-f]{8}$/u;
+const removedDatabase = (run) =>
+  run.argv.some((a) => a[0] === "rm" && a.some((x) => DATABASE_NAME.test(x)));
 const fail = (message) => {
   throw new Error(message);
 };
@@ -1044,6 +1072,27 @@ test("choosing and downloading the backup stops at a time limit", () => {
   python("assert drill.DOWNLOAD_SECONDS == 15 * 60");
 });
 
+test("restoring and checking the databases stops at a time limit", () => {
+  for (const options of [
+    { env: { FAKE_SLOW_RESTORE: "10" } },
+    { env: { FAKE_HEALTH: "never" }, flags: API },
+  ]) {
+    const started = Date.now();
+    const run = drillRun({ ...options, limits: { RESTORE_SECONDS: 4 } });
+    if (
+      run.code === 0 ||
+      !run.stdout.includes(
+        "Restoring and checking the databases took longer"
+      ) ||
+      !removedDatabase(run) ||
+      Date.now() - started > 9000
+    ) {
+      fail(run.stdout + run.stderr);
+    }
+  }
+  python("assert drill.RESTORE_SECONDS == 30 * 60");
+});
+
 test("the time limit ends with the download", () => {
   const run = drillRun({
     aws: true,
@@ -1256,11 +1305,11 @@ os.environ |= {"DO_SPACES_BUCKET": "b", "DO_SPACES_ENDPOINT": "https://example.i
 source = drill.Source("production")
 key = "production/core/latest-success.json"
 def answer(code, stdout):
-    def fake(args, check=False, **kwargs):
+    def fake(args, check=True, **kwargs):
         if code and check:
             raise subprocess.CalledProcessError(code, args)
         return subprocess.CompletedProcess(args, code, stdout, "")
-    drill.subprocess.run = fake
+    drill.run = fake
 answer(0, '["production/core/latest-success.json"]')
 assert source.exists(key)
 for listing in ("null", "", '["production/core/latest-success.json.bak"]'):
@@ -1560,6 +1609,23 @@ test("the throwaway database is bounded: no network, memory, CPU, processes", ()
   }
 });
 
+test("the database container ends and removes itself when the drill was killed", () => {
+  const start = databaseRun(drillRun());
+  const image = start.findIndex((x) => x.startsWith("postgres:18@"));
+  const [kill, seconds, script, server] = start.slice(image + 1);
+  if (
+    !start.includes("--rm") ||
+    valuesOf(start, "--entrypoint")[0] !== "timeout" ||
+    start.indexOf("--entrypoint") > image ||
+    kill !== "--kill-after=30" ||
+    `${script} ${server}` !== "docker-entrypoint.sh postgres"
+  ) {
+    fail(start.join(" "));
+  }
+  // Later than the drill's own limit, which says what happened.
+  python(`assert drill.RESTORE_SECONDS < ${seconds} <= 60 * 60`);
+});
+
 test("the drill waits for the real server, not the image's setup server", () => {
   const run = drillRun();
   const asked = run.argv.filter((a) => a.includes("pg_isready"));
@@ -1633,6 +1699,98 @@ test("a restore that outgrows its disk says so and never quotes the error", () =
     if ((run.stdout + run.stderr).includes("hunter2")) {
       fail("the error text reached the output");
     }
+  }
+});
+
+test("a command that writes far more than any real one is stopped, not kept in memory", () => {
+  for (const FAKE_FLOOD of ["pg_restore", "psql"]) {
+    const run = drillRun({ env: { FAKE_FLOOD } });
+    if (
+      run.code === 0 ||
+      !run.stdout.includes("docker wrote more than 4 MiB of output") ||
+      (run.stdout + run.stderr).includes("hunter2") ||
+      !removedDatabase(run)
+    ) {
+      fail(run.stdout.slice(0, 2000) + run.stderr.slice(0, 2000));
+    }
+  }
+});
+
+test("captured output is whole up to its limit, from both pipes together", () => {
+  python(`
+import sys
+def write(out, err, code=0):
+    script = f"import sys; sys.stdout.write('o' * {out}); sys.stderr.write('e' * {err}); sys.exit({code})"
+    return drill.run([sys.executable, "-c", script], capture_output=True, text=True, check=False)
+half = drill.MAX_OUTPUT_BYTES // 2
+result = write(half, half, code=3)
+assert (result.stdout, result.stderr, result.returncode) == ("o" * half, "e" * half, 3)
+for sizes in ((half, half + 1), (2 * half + 1, 0), (0, 2 * half + 1)):
+    try:
+        write(*sizes)
+    except RuntimeError as error:
+        assert "wrote more than 4 MiB" in str(error)
+    else:
+        raise AssertionError(sizes)
+try:
+    drill.run([sys.executable, "-c", "raise SystemExit(3)"], capture_output=True)
+except drill.subprocess.CalledProcessError as error:
+    assert error.returncode == 3
+else:
+    raise AssertionError("a failed command passed")
+`);
+});
+
+test("a drill that is told to stop still removes everything and says why", () => {
+  for (const [name, number] of [
+    ["SIGINT", "2"],
+    ["SIGTERM", "15"],
+  ]) {
+    // The fake sends the signal while restoring, and again during every removal.
+    const run = drillRun({
+      flags: API,
+      env: { FAKE_SIGNAL: number, FAKE_SLOW_RESTORE: "5" },
+    });
+    if (
+      run.code !== 1 ||
+      !run.stdout.includes(`stopped by ${name}`) ||
+      !(removedDatabase(run) && removedNetwork(run))
+    ) {
+      fail(`${name}: ${run.code} ${run.stdout}${run.stderr}`);
+    }
+  }
+});
+
+const NOT_REMOVED = [
+  /restore-drill-[0-9a-f]{8} was not removed.*docker rm -f -v/u,
+  /restore-drill-api-[0-9a-f]{8} was not removed.*docker rm -f -v/u,
+  /restore-drill-net-[0-9a-f]{8} was not removed.*docker network rm/u,
+];
+
+test("a container or network that stays behind fails the drill and is named", () => {
+  for (const FAKE_REMOVAL of ["stuck", "hangs", "unknown"]) {
+    const run = drillRun({
+      flags: API,
+      env: { FAKE_REMOVAL },
+      limits: { CLEANUP_SECONDS: 1 },
+    });
+    // "hangs" shows an empty list, but a removal that never ends proves nothing.
+    if (
+      run.code === 0 ||
+      run.result.passed ||
+      NOT_REMOVED.some(
+        (text) => !(text.test(run.stdout) && text.test(run.stderr))
+      )
+    ) {
+      fail(`${FAKE_REMOVAL}: ${run.stdout}${run.stderr}`);
+    }
+  }
+});
+
+test("a removal that Docker finishes a little later is no failure", () => {
+  const run = drillRun({ flags: API, env: { FAKE_REMOVAL: "late" } });
+  if (run.code !== 0 || !run.result.passed) {
+    fail(run.stdout + run.stderr);
   }
 });
 

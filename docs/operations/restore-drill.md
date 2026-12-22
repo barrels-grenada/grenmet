@@ -32,9 +32,10 @@ workflow is `.github/workflows/restore-drill.yml`; the logic is
 3. Compares each database's Alembic revision with the head in the code of the latest
    release (the oldest set only needs a recorded revision), and checks that every
    database restored with data and meets the row floors.
-4. Records time per phase and fails if the total exceeds 2 hours.
-5. Always removes the container and the downloaded dumps. The log and the result file
-   hold table names, row counts and timings only, never row contents.
+4. Records time per phase and fails if the total exceeds 2 hours. A drill that hangs is
+   stopped much earlier (see "Time limits and cleanup").
+5. Always removes the container and the downloaded dumps, and fails if it cannot. The log
+   and the result file hold table names, row counts and timings only, never row contents.
 
 ## Encrypted backups
 
@@ -249,6 +250,25 @@ really grew, then:
   in `scripts/production/restore-drill.py` in a pull request, which the owner merges. Keep
   the memory at least 256 MB above the data, and compare it with the
   [memory baseline](../infrastructure.md#memory-baseline-and-limits) of the host first.
+
+## Time limits and cleanup
+
+| Limit | Value | Why |
+| --- | --- | --- |
+| Choosing and downloading the backup | 15 minutes | It takes seconds |
+| Restoring and checking, with the API check | 30 minutes | It takes a minute or two, and a drill holds up deploys and backups |
+| Output of one command | 4 MiB | The drill keeps it in memory; the longest real one is about 30 KB |
+
+At a limit the drill stops, cleans up and says which limit it was. The time limits are
+`DOWNLOAD_SECONDS` and `RESTORE_SECONDS` in `scripts/production/restore-drill.py`.
+
+It also cleans up when it is told to stop (Ctrl+C, or SIGTERM). A drill that is killed
+outright cannot, so the database container ends and removes itself after 35 minutes, and
+the restored data goes with it.
+
+"**… was not removed**" means a container or network is still there after a minute of
+trying, and the line ends with the command that removes it. Run it on the host that ran the
+drill. If it was the database container, it still holds restored data and up to 1 GB of memory.
 
 ## How it relates to the manual restore
 

@@ -1242,10 +1242,13 @@ def _taf_header(
     start, end = calendar.hours(d1, h1), calendar.hours(d2, h2)
     if start is not None and end is not None:
         length = end - start
-        if not MIN_TAF_HOURS <= length <= MAX_TAF_HOURS:
+        # An amendment covers what is left of the TAF it replaces.
+        least = 1 if "AMD" in tokens[:4] else MIN_TAF_HOURS
+        if not least <= length <= MAX_TAF_HOURS:
             r.error(
                 "validity_length",
-                f"A TAF is valid for 6 to 30 hours; this one covers {length} h.",
+                f"{'An amendment' if least == 1 else 'A TAF'} is valid for {least} to "
+                f"{MAX_TAF_HOURS} hours; this one covers {length} h.",
                 token,
             )
         if calendar.days_from_start(int(clock[0])) * 24 + int(

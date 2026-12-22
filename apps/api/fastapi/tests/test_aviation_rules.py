@@ -288,6 +288,35 @@ def test_taf_month_rollover_is_not_a_false_error() -> None:
     assert found == set()
 
 
+def test_an_amendment_may_cover_the_last_hours_of_a_taf() -> None:
+    late = "TAF AMD TGPY 182000Z {} 08012KT 9999 FEW020="
+    assert codes(late.format("1820/1824"), "TAF") == {}
+    assert codes(late.format("1823/1900"), "TAF") == {}
+    assert errors(late.format("1820/1820"), "TAF") == {"validity_length"}
+    assert errors(late.format("1820/2024"), "TAF") == {"validity_length"}
+    routine = late.format("1820/1824").replace(" AMD", "")
+    assert errors(routine, "TAF") == {"validity_length"}
+
+
+@pytest.mark.parametrize(
+    ("period", "group"),
+    [
+        ("3118/3124", "3120/3124"),
+        ("3118/0100", "3120/0100"),
+        ("3118/0118", "3120/3124"),
+        ("3118/0118", "3120/0100"),
+    ],
+)
+def test_both_ways_to_write_midnight_are_one_time(period: str, group: str) -> None:
+    """Also across a month end: hour 24 is hour 00 of the first."""
+    message = (
+        f"TAF TGPY 311600Z {period} 08012KT 9999 FEW020 TEMPO {group} 4000 SHRA BKN014="
+    )
+    issued = datetime(2026, 12, 31, 16, tzinfo=UTC)
+    assert codes(message, "TAF") == {}
+    assert codes(message, "TAF", issued_at=issued) == {}
+
+
 def test_taf_that_ends_at_midnight_matches_the_entered_validity() -> None:
     message = "TAF TGPY 172200Z 1800/1824 08012KT 9999 FEW020="
     start = datetime(2026, 9, 18, tzinfo=UTC)

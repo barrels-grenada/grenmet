@@ -93,11 +93,37 @@ def test_what_is_shown(
     assert member.chip.display_name == (shown[1] or "Member")
 
 
-def test_a_first_name_is_shown_when_it_also_starts_the_email_address():
+@pytest.mark.parametrize(
+    ("handle", "saved", "email", "shown"),
+    [
+        # The first name also starts the email address.
+        ("asha", "Asha", "asha", ("asha", "Asha")),
+        ("asha", "Asha Example", "asha", ("asha", "Asha Example")),
+        ("asha-3f9a", "Asha Example", "asha", ("asha-3f9a", "Asha Example")),
+        # Saved with no name: a name added to the account since changes nothing, with
+        # the email address the profile was made from or with another one.
+        ("asha", "asha", "asha", (NEUTRAL, None)),
+        ("asha", "asha", "new.address", (NEUTRAL, None)),
+        ("asha-1987", "asha.1987", "asha.1987", (NEUTRAL, None)),
+        ("asha-1987", "asha.1987", "new.address", (NEUTRAL, None)),
+        ("asha-1987", "Asha.1987", "asha.1987", (NEUTRAL, None)),
+        # A year from the email address is not the ending that keeps an address unique.
+        ("asha-1987", "Asha Example", "asha.1987", (NEUTRAL, "Asha Example")),
+        ("asha-1987", "Asha Example", "new.address", ("asha-1987", "Asha Example")),
+    ],
+)
+def test_a_first_name_that_is_also_in_the_address(
+    handle: str, saved: str, email: str, shown: tuple[str, str | None]
+):
     member = member_names.shown_member(
-        ID, "asha", "Asha", first="Asha", last="Example", email="asha@example.test"
+        ID,
+        handle,
+        saved,
+        first="Asha",
+        last="Example",
+        email=f"{email}@example.test",
     )
-    assert (member.handle, member.name) == ("asha", "Asha")
+    assert (member.handle, member.name) == shown
 
 
 def test_long_names_are_compared_as_they_were_shortened():
@@ -305,20 +331,52 @@ async def test_a_chosen_name_is_shown_or_refused_never_swapped(events_db):
 
 
 @pytest.mark.asyncio
-async def test_a_new_name_does_not_bring_back_the_saved_address(events_db):
+async def test_a_new_name_needs_a_new_address_when_the_saved_one_is_not_shown(
+    events_db,
+):
     asha = _person("Asha", "Example", "new.address@example.test")
     await _older_member(events_db, asha, handle="old-name", display_name="old.name")
     neutral = member_names.neutral_handle(asha.id)
+    url = f"{BASE}/me/profile"
+    async with client_as(asha) as client:
+        # Alone, or with the address the form was given, it changes nothing.
+        for body in (
+            {"display_name": "Asha E."},
+            {"display_name": "Asha E.", "handle": neutral},
+        ):
+            refused = await client.patch(url, json=body)
+            assert refused.status_code == 422
+            assert "handle" in refused.json()["detail"]
+            assert await _saved(events_db, asha) == ("old-name", "old.name")
+        for handle in ("old-name", neutral):
+            person = await client.get(f"{BASE}/people/{handle}")
+            assert person.status_code == 200, person.text
+            assert person.json()["handle"] == neutral
+
+        chosen = {"display_name": "Asha E.", "handle": "asha"}
+        changed = await client.patch(url, json=chosen)
+        assert changed.status_code == 200, changed.text
+        assert {key: changed.json()[key] for key in chosen} == chosen
+        # From here the name can change by itself.
+        renamed = await client.patch(url, json={"display_name": "Spice Runner"})
+        assert renamed.json()["handle"] == "asha"
+
+
+@pytest.mark.asyncio
+async def test_a_new_address_alone_keeps_the_name_as_it_is_shown(events_db):
+    asha = _nameless()
+    await _older_member(
+        events_db, asha, handle="asha-example", display_name="asha.example"
+    )
     async with client_as(asha) as client:
         changed = await client.patch(
-            f"{BASE}/me/profile", json={"display_name": "Asha E."}
+            f"{BASE}/me/profile", json={"handle": "spice-runner"}
         )
-        assert changed.status_code == 200, changed.text
-        assert (changed.json()["handle"], changed.json()["display_name"]) == (
-            neutral,
-            "Asha E.",
-        )
-        assert (await client.get(f"{BASE}/people/{neutral}")).status_code == 200
+    assert changed.status_code == 200, changed.text
+    assert (changed.json()["handle"], changed.json()["display_name"]) == (
+        "spice-runner",
+        "Member",
+    )
 
 
 @pytest.mark.asyncio

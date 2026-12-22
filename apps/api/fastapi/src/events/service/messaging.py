@@ -1,6 +1,7 @@
 """Direct and group message threads."""
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Literal
 
@@ -38,22 +39,32 @@ def _direct_key(a: uuid.UUID, b: uuid.UUID) -> str:
     return f"{low}:{high}"
 
 
-async def _thread_title(
-    db: AsyncSession, thread: Thread, viewer_id: uuid.UUID
-) -> tuple[str, str | None]:
-    if thread.kind == "group" and thread.group_id:
-        group = await db.get(Group, thread.group_id)
-        return (group.name if group else "Group chat"), (group.slug if group else None)
-    others = (
-        await db.scalars(
-            select(ThreadParticipant.user_id).where(
-                ThreadParticipant.thread_id == thread.id,
+async def _direct_partners(
+    db: AsyncSession, threads: Sequence[Thread], viewer_id: uuid.UUID
+) -> dict[uuid.UUID, schemas.PersonChip]:
+    """Who the viewer is talking to in each direct conversation."""
+    direct = [thread.id for thread in threads if thread.kind == "direct"]
+    if not direct:
+        return {}
+    rows = (
+        await db.execute(
+            select(ThreadParticipant.thread_id, ThreadParticipant.user_id).where(
+                ThreadParticipant.thread_id.in_(direct),
                 ThreadParticipant.user_id != viewer_id,
             )
         )
     ).all()
-    chip = next(iter((await _chips(db, others)).values()), None)
-    return chip.display_name if chip else "Conversation", None
+    chips = await _chips(db, [row.user_id for row in rows])
+    return {row.thread_id: chips[row.user_id] for row in rows if row.user_id in chips}
+
+
+async def _thread_title(
+    db: AsyncSession, thread: Thread, partner: schemas.PersonChip | None
+) -> tuple[str, str | None]:
+    if thread.kind == "group" and thread.group_id:
+        group = await db.get(Group, thread.group_id)
+        return (group.name if group else "Group chat"), (group.slug if group else None)
+    return partner.display_name if partner else "Conversation", None
 
 
 async def list_threads(db: AsyncSession, user: User) -> list[schemas.ThreadSummary]:
@@ -64,6 +75,7 @@ async def list_threads(db: AsyncSession, user: User) -> list[schemas.ThreadSumma
             .where(ThreadParticipant.user_id == user.id)
         )
     ).all()
+    partners = await _direct_partners(db, threads, user.id)
     summaries = []
     for thread in threads:
         last = await db.scalar(
@@ -72,7 +84,7 @@ async def list_threads(db: AsyncSession, user: User) -> list[schemas.ThreadSumma
             .order_by(Message.sent_at.desc())
             .limit(1)
         )
-        title, group_slug = await _thread_title(db, thread, user.id)
+        title, group_slug = await _thread_title(db, thread, partners.get(thread.id))
         summaries.append(
             schemas.ThreadSummary(
                 id=thread.id,
@@ -132,7 +144,8 @@ async def get_thread(
         )
     ).all()
     chips = await _chips(db, [*participant_ids, *(m.author_id for m in messages)])
-    title, group_slug = await _thread_title(db, thread, user.id)
+    partners = await _direct_partners(db, [thread], user.id)
+    title, group_slug = await _thread_title(db, thread, partners.get(thread.id))
     return schemas.ThreadDetail(
         id=thread.id,
         kind=_THREAD_KIND.validate_python(thread.kind),

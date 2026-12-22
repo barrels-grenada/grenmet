@@ -8,7 +8,8 @@ one is replaced by a neutral one. Nothing stored is changed, and the saved addre
 keeps working (``people._profile_by_handle`` accepts both).
 
 What a member chooses is shown as chosen; ``people.update_profile`` refuses a name or
-address that would not be. A name added to the account later is not published here.
+address that would not be. A name added to the account later is not published here,
+and does not bring a saved address back.
 """
 
 import base64
@@ -103,6 +104,16 @@ def _made_from(handle: str, text: str) -> bool:
     return handle == base or _TAKEN_SUFFIX.sub("", handle) == base
 
 
+def _made_from_first(handle: str, first: str, start_of_email: str) -> bool:
+    """Whether an address was made from the account's first name, which is fine when the
+    email address starts with that name too."""
+    if not first:
+        return False
+    return handle == handle_base(first) or (
+        _made_from(handle, first) and handle != handle_base(start_of_email)
+    )
+
+
 def _plain(text: str) -> str:
     return " ".join(text.split()).lower()
 
@@ -135,18 +146,23 @@ def shown_member(
     own_first = _first_name(first, last, email)
     start_of_email = email.split("@", 1)[0]
     name = shown_names.stored_name(saved)
-    not_names = [start_of_email, first or ""]
+    not_names = [start_of_email]
+    if not own_first:
+        not_names.append(first or "")
     if name is None:
         not_names += [saved, saved.split(" ", 1)[0]]
-    elif name != own_first and _plain(name) in {
+    # A profile saved with no name keeps its neutral address, whatever the account's
+    # first name is now.
+    readable = name is not None and _made_from_first(handle, own_first, start_of_email)
+    if not readable and any(
+        _made_from(handle, text) for text in not_names if text.strip()
+    ):
+        handle = neutral_handle(user_id)
+    if name != own_first and _plain(name or "") in {
         _plain(NO_NAME),
         _plain(start_of_email),
     }:
         name = None
-    if not (own_first and _made_from(handle, own_first)) and any(
-        _made_from(handle, text) for text in not_names if text.strip()
-    ):
-        handle = neutral_handle(user_id)
     return ShownMember(handle, name)
 
 

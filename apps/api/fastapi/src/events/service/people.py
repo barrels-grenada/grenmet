@@ -173,9 +173,13 @@ async def update_profile(
         )
     if "handle" in changes:
         await _require_free_handle(db, changes["handle"], shown=after.handle)
-    elif after.handle != before.handle:
-        # A new name must not bring back a saved address that others don't see.
-        changes["handle"] = before.handle
+    elif "display_name" in changes and before.handle != profile.handle:
+        # The saved name says why the saved address isn't shown, so the two change
+        # together. Links to the old address stop working then, as the member asked.
+        raise EventsInvalid(
+            "Choose a handle for your page as well. Links to your old one will stop "
+            "working"
+        )
     for key, value in changes.items():
         setattr(profile, key, value)
     profile.updated_at = utc_now()
@@ -193,7 +197,9 @@ async def _require_free_handle(db: AsyncSession, handle: str, *, shown: str) -> 
     if taken is not None:
         raise EventsConflict("That handle is taken")
     if shown != handle:
-        raise EventsInvalid("Choose a handle that isn't part of your email address")
+        raise EventsInvalid(
+            "Choose a handle that isn't taken from your email address or sign-in name"
+        )
 
 
 async def my_profile(db: AsyncSession, profile: MemberProfile) -> schemas.MyProfile:

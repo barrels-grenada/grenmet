@@ -34,7 +34,7 @@ async def reports_between(
 
 async def _read(aerodrome: str, start: datetime, stop: datetime) -> list[ReportText]:
     kinds: tuple[ObservationKind, ...] = ("METAR", "SPECI")
-    found: list[tuple[datetime, datetime, str]] = []
+    found: list[tuple[datetime, datetime, bool, str]] = []
     async with alert_sources.open_weather_session() as session:
         for kind in kinds:
             rows = await list_observations(
@@ -55,9 +55,16 @@ async def _read(aerodrome: str, start: datetime, stop: datetime) -> list[ReportT
                     continue
                 observed = row.observed_at.astimezone(UTC)
                 issued = observed if row.issued_at is None else row.issued_at
-                found.append((observed, issued, text.strip()[:MAX_REPORT_CHARS]))
-    # A correction repeats the time of its report and is issued after it.
-    return [ReportText(observed, text) for observed, _, text in sorted(found)]
+                text = text.strip()[:MAX_REPORT_CHARS]
+                found.append((observed, issued, _is_correction(text), text))
+    # A correction repeats the time of its report and is issued after it, or in the
+    # same minute: of two reports of one time the last one counts.
+    return [ReportText(observed, text) for observed, _, _, text in sorted(found)]
+
+
+def _is_correction(text: str) -> bool:
+    """``COR`` stands before the aerodrome, or after its time in some reports."""
+    return "COR" in text.upper().split()[:4]
 
 
 def register() -> None:

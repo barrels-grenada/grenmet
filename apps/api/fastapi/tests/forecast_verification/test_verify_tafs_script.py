@@ -54,6 +54,10 @@ def test_the_script_prints_a_table_and_json(
     assert "2026-12-01 to 2026-12-01" in shown
     assert "TAFs scored 1 (expected 4)" in shown
     assert "all" in shown
+    assert "ICAO accuracy" in shown
+    assert "last report" in shown
+    # The original and its amendment, neither with a finding.
+    assert "No coding findings in 2 TAFs" in shown
     assert verify_tafs.main([*files, "--json"]) == 0
     body = json.loads(capsys.readouterr().out)
     # The needless TEMPO shower: four of twenty-four hours in the wrong category.
@@ -77,6 +81,21 @@ def test_a_taf_that_cannot_be_read_is_named_with_the_reason(
     assert "unreadable 1" in shown.out
     assert "needs the letter Z" in shown.err
     assert "TAF TGPY 302200 0100/0124" in shown.err
+
+
+def test_a_damaged_header_and_a_coding_finding_are_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tafs, metars = tmp_path / "taf.txt", tmp_path / "metar.txt"
+    damaged = "TAF TGPY O10400Z 0106/0206 09010KT 9999 FEW018="
+    weak = "TAF TGPY 010400Z 0106/0206 09010KT 9999 FEW018 TEMPO 0110/0114 SCT017="
+    tafs.write_text(f"{TAFS}{damaged}\n{weak}", "utf-8")
+    metars.write_text(_metars(), encoding="utf-8")
+    files = ["--tafs", str(tafs), "--metars", str(metars), "--month", "2026-11"]
+    assert verify_tafs.main(files) == 0
+    shown = capsys.readouterr()
+    assert "header not readable: TAF TGPY O10400Z" in shown.err
+    assert "1 warning: taf change criteria" in shown.out
 
 
 def test_nothing_to_score_and_a_missing_file(

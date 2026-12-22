@@ -136,6 +136,28 @@ async def test_the_route_scores_the_organisations_tafs(
     assert tempo["weather"]["hit_rate"] == 0.5
     assert tempo["weather"]["hurt_rate"] == 0.5
     assert tempo["gust"]["justified_rate"] is None
+    assert overall["moderate_rain"]["hours_observed"] == 1.0
+    accuracy = {row["element"]: row for row in body["icao_accuracy"]}
+    assert accuracy["wind_speed"] == {
+        "element": "wind_speed",
+        "hours": 24.0,
+        "within_rate": 1.0,
+        "minimum_rate": 0.8,
+    }
+    assert set(accuracy) == {
+        "wind_direction",
+        "wind_speed",
+        "visibility",
+        "precipitation",
+        "cloud_amount",
+        "cloud_height",
+    }
+    assert [row["element"] for row in body["skill"]] == [
+        "ceiling",
+        "visibility",
+        "flight_category",
+        "wind",
+    ]
     assert [(p["from_hour"], p["to_hour"]) for p in body["projections"]] == [
         (0, 3),
         (3, 6),
@@ -452,6 +474,9 @@ async def test_the_report_source_gives_metars_and_specis_in_time_order(
         ("TGPY", "METAR", "12:00", "12:09", " METAR COR second "),
         ("TGPY", "SPECI", "11:40", "11:41", "SPECI"),
         ("TGPY", "METAR", "13:00", "13:01", None),
+        # Entered in the same minute: the correction is still the one that counts.
+        ("TGPY", "METAR", "13:30", "13:31", "METAR COR TGPY"),
+        ("TGPY", "METAR", "13:30", "13:31", "METAR TGPY"),
         ("TGPY", "METAR", "14:00", "14:01", "METAR at the end"),
         ("TBPB", "METAR", "12:00", "12:01", "METAR elsewhere"),
     ]
@@ -475,7 +500,13 @@ async def test_the_report_source_gives_metars_and_specis_in_time_order(
     found = await report_source.reports_between(
         "TGPY", DAY + timedelta(hours=11), DAY + timedelta(hours=14)
     )
-    assert [r.text for r in found] == ["SPECI", "METAR first", "METAR COR second"]
+    assert [r.text for r in found] == [
+        "SPECI",
+        "METAR first",
+        "METAR COR second",
+        "METAR TGPY",
+        "METAR COR TGPY",
+    ]
     assert found[0].observed_at == DAY + timedelta(hours=11, minutes=40)
     monkeypatch.setattr(report_source, "MAX_REPORTS", 2)
     with pytest.raises(AppValidationError):

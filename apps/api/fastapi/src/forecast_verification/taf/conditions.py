@@ -8,7 +8,7 @@ sends as slashes is ``None``: unknown, never fair weather.
 
 import re
 from bisect import bisect_left, bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 from src.iwxxm import taf as taf_reader
@@ -72,6 +72,19 @@ class Wind:
 
 
 @dataclass(frozen=True)
+class Exact:
+    """The values behind the categories, for scores that use limits of their own.
+    ``None`` is an element that is not known (a report) or not stated (a TAF group)."""
+
+    #: 10,000 for 10 km or more.
+    visibility_m: int | None = None
+    #: Moderate or heavy precipitation, or a thunderstorm.
+    precipitation: bool | None = None
+    #: ``(amount, feet)``, the amount from 1 FEW to 4 OVC or vertical visibility.
+    layers: tuple[tuple[int, int], ...] | None = None
+
+
+@dataclass(frozen=True)
 class Conditions:
     """A full set of conditions; ``None`` is an element that is not known."""
 
@@ -79,6 +92,8 @@ class Conditions:
     visibility: int | None = None
     ceiling: int | None = None
     weather: frozenset[TafPhenomenon] | None = None
+    #: Not part of what makes two sets of conditions equal.
+    exact: Exact = field(default=Exact(), compare=False)
 
 
 #: A report that says nothing, such as one of slashes only.
@@ -94,6 +109,7 @@ class Group:
     ceiling: int | None = None
     #: Empty for NSW or CAVOK: the group says there is no weather.
     weather: frozenset[TafPhenomenon] | None = None
+    exact: Exact = field(default=Exact(), compare=False)
 
 
 def ceiling_category(feet: int | None) -> int:
@@ -137,8 +153,28 @@ _WEATHER = re.compile(
 )
 
 
-def _phenomena(token: str) -> frozenset[TafPhenomenon]:
-    """What a weather token names. Weather in the vicinity is not at the aerodrome."""
+_PRECIPITATION = frozenset({"DZ", "RA", "SN", "SG", "PL", "GR", "GS", "UP"})
+_AMOUNTS = {"FEW": 1, "SCT": 2, "BKN": 3, "OVC": 4}
+UNLIMITED_VISIBILITY_M = 10_000
+
+
+def _exact_visibility(metres: int) -> int:
+    return UNLIMITED_VISIBILITY_M if metres >= CAVOK_VISIBILITY_M else metres
+
+
+def _matters(token: str) -> bool:
+    """Moderate or heavy precipitation, or a thunderstorm, at the aerodrome."""
+    code = token.lstrip("+-")
+    if code.startswith("VC"):
+        return False
+    pairs = {code[i : i + 2] for i in range(0, len(code), 2)}
+    return "TS" in pairs or (not token.startswith("-") and bool(pairs & _PRECIPITATION))
+
+
+def _phenomena(token: str, *, light_rain: bool = True) -> frozenset[TafPhenomenon]:
+    """What a weather token names. Weather in the vicinity is not at the aerodrome.
+
+    ``light_rain`` off leaves out rain of light intensity."""
     code = token.lstrip("+-")
     if code.startswith("VC"):
         return NO_WEATHER
@@ -147,7 +183,7 @@ def _phenomena(token: str) -> frozenset[TafPhenomenon]:
         found.add(TafPhenomenon.THUNDERSTORM)
         code = code[2:]
     pairs = {code[i : i + 2] for i in range(0, len(code), 2)}
-    if "RA" in pairs:
+    if "RA" in pairs and (light_rain or not token.startswith("-")):
         found.add(TafPhenomenon.RAIN)
     if pairs & {"FG", "BR", "HZ"}:
         found.add(TafPhenomenon.OBSCURATION)
@@ -170,20 +206,27 @@ _CLEAR = ("NSC", "NCD", "SKC", "CLR")
 _UNKNOWN_CEILING = re.compile(r"^(?:(?:BKN|OVC)///|VV///|/{6})")
 
 
-def read_report(text: str) -> Conditions | None:
+def _ceiling_ft(layers: list[tuple[int, int]]) -> int | None:
+    """The lowest BKN or OVC, or the vertical visibility."""
+    return min((feet for amount, feet in layers if amount >= 3), default=None)
+
+
+def read_report(text: str, *, light_rain: bool = True) -> Conditions | None:
     """The conditions a METAR or SPECI reports; ``None`` for NIL, an empty text or one
     in which nothing could be read.
 
     Weather stands before the cloud in a report, so its absence means fair weather
-    only when the report goes on to the cloud. A text cut short says nothing."""
+    only when the report goes on to the cloud. A text cut short says nothing.
+    ``light_rain`` off reads light rain as no rain."""
     tokens = [t for t in re.split(r"[\s=]+", text.strip().upper()) if t]
     end = next((i for i, t in enumerate(tokens) if t in _TREND), len(tokens))
     body = tokens[:end]
     if not body or "NIL" in body:
         return None
     wind: Wind | None = None
-    visibility: int | None = None
-    heights: list[int] = []
+    metres: int | None = None
+    layers: list[tuple[int, int]] = []
+    matters = False
     sky_stated = ceiling_unknown = weather_stated = False
     weather_unknown = "//" in body
     weather: frozenset[TafPhenomenon] = NO_WEATHER
@@ -196,28 +239,28 @@ def read_report(text: str) -> Conditions | None:
                 _gust(int(gust) if gust else None),
             )
         elif token == "CAVOK":
-            visibility = visibility_category(CAVOK_VISIBILITY_M)
+            metres = CAVOK_VISIBILITY_M
             sky_stated = True
-        elif visibility is None and (match := _VISIBILITY.match(token)):
-            visibility = visibility_category(int(match.group(1)))
+        elif metres is None and (match := _VISIBILITY.match(token)):
+            metres = int(match.group(1))
         elif match := _CLOUD.match(token):
             sky_stated = True
-            if match.group(1) in ("BKN", "OVC"):
-                heights.append(int(match.group(2)) * 100)
+            layers.append((_AMOUNTS[match.group(1)], int(match.group(2)) * 100))
         elif match := _VERTICAL.match(token):
             sky_stated = True
-            heights.append(int(match.group(1)) * 100)
+            layers.append((_AMOUNTS["OVC"], int(match.group(1)) * 100))
         elif token in _CLEAR:
             sky_stated = True
         elif _UNKNOWN_CEILING.match(token):
             ceiling_unknown = True
         elif _WEATHER.match(token):
             weather_stated = True
-            weather |= _phenomena(token)
+            weather |= _phenomena(token, light_rain=light_rain)
+            matters = matters or _matters(token)
     past_weather = sky_stated or ceiling_unknown
     if (
         wind is None
-        and visibility is None
+        and metres is None
         and not (past_weather or weather_stated or weather_unknown)
     ):
         return None
@@ -226,9 +269,19 @@ def read_report(text: str) -> Conditions | None:
     ceiling = (
         None
         if ceiling_unknown or not sky_stated
-        else ceiling_category(min(heights, default=None))
+        else ceiling_category(_ceiling_ft(layers))
     )
-    return Conditions(wind, visibility, ceiling, None if weather_unknown else weather)
+    return Conditions(
+        wind,
+        None if metres is None else visibility_category(metres),
+        ceiling,
+        None if weather_unknown else weather,
+        Exact(
+            None if metres is None else _exact_visibility(metres),
+            None if weather_unknown else matters,
+            None if ceiling_unknown or not sky_stated else tuple(layers),
+        ),
+    )
 
 
 # --- TAF ----------------------------------------------------------------------------
@@ -242,7 +295,9 @@ def _taf_wind(forecast: taf_reader.Forecast) -> Wind | None:
     )
 
 
-def taf_group(forecast: taf_reader.Forecast, *, temporary: bool = False) -> Group:
+def taf_group(
+    forecast: taf_reader.Forecast, *, temporary: bool = False, light_rain: bool = True
+) -> Group:
     """The elements one group of a TAF states.
 
     A ``temporary`` group (TEMPO, PROB) that names only weather in the vicinity says
@@ -253,25 +308,31 @@ def taf_group(forecast: taf_reader.Forecast, *, temporary: bool = False) -> Grou
             visibility=visibility_category(CAVOK_VISIBILITY_M),
             ceiling=NO_CEILING,
             weather=NO_WEATHER,
+            exact=Exact(UNLIMITED_VISIBILITY_M, precipitation=False, layers=()),
         )
     ceiling: int | None = None
+    layers: list[tuple[int, int]] | None = None
     if (
         forecast.layers
         or forecast.vertical_visibility_ft is not None
         or forecast.no_significant_cloud
     ):
-        heights = [h for amount, h, _ in forecast.layers if amount in ("BKN", "OVC")]
+        layers = [(_AMOUNTS[amount], feet) for amount, feet, _ in forecast.layers]
         if forecast.vertical_visibility_ft is not None:
-            heights.append(forecast.vertical_visibility_ft)
-        ceiling = ceiling_category(min(heights, default=None))
+            layers.append((_AMOUNTS["OVC"], forecast.vertical_visibility_ft))
+        ceiling = ceiling_category(_ceiling_ft(layers))
     weather: frozenset[TafPhenomenon] | None = None
+    precipitation: bool | None = None
     only_near = bool(forecast.weather) and all(
         token.startswith("VC") for token in forecast.weather
     )
     if forecast.no_significant_weather or (
         forecast.weather and not (temporary and only_near)
     ):
-        weather = NO_WEATHER.union(*(_phenomena(token) for token in forecast.weather))
+        weather = NO_WEATHER.union(
+            *(_phenomena(token, light_rain=light_rain) for token in forecast.weather)
+        )
+        precipitation = any(_matters(token) for token in forecast.weather)
     return Group(
         wind=_taf_wind(forecast),
         visibility=(
@@ -281,6 +342,13 @@ def taf_group(forecast: taf_reader.Forecast, *, temporary: bool = False) -> Grou
         ),
         ceiling=ceiling,
         weather=weather,
+        exact=Exact(
+            None
+            if forecast.visibility_m is None
+            else _exact_visibility(forecast.visibility_m),
+            precipitation,
+            None if layers is None else tuple(layers),
+        ),
     )
 
 
@@ -291,6 +359,11 @@ def stated_in_full(group: Group) -> Conditions:
         visibility=group.visibility,
         ceiling=NO_CEILING if group.ceiling is None else group.ceiling,
         weather=NO_WEATHER if group.weather is None else group.weather,
+        exact=Exact(
+            group.exact.visibility_m,
+            bool(group.exact.precipitation),
+            group.exact.layers or (),
+        ),
     )
 
 
@@ -301,4 +374,13 @@ def changed_by(before: Conditions, group: Group) -> Conditions:
         visibility=before.visibility if group.visibility is None else group.visibility,
         ceiling=before.ceiling if group.ceiling is None else group.ceiling,
         weather=before.weather if group.weather is None else group.weather,
+        exact=_changed_exact(before.exact, group.exact),
+    )
+
+
+def _changed_exact(before: Exact, new: Exact) -> Exact:
+    return Exact(
+        before.visibility_m if new.visibility_m is None else new.visibility_m,
+        before.precipitation if new.precipitation is None else new.precipitation,
+        before.layers if new.layers is None else new.layers,
     )

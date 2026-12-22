@@ -111433,6 +111433,18 @@
         ],
         "title": "AccountSessionRequest"
       },
+      "AccuracyElement": {
+        "type": "string",
+        "enum": [
+          "wind_direction",
+          "wind_speed",
+          "visibility",
+          "precipitation",
+          "cloud_amount",
+          "cloud_height"
+        ],
+        "title": "AccuracyElement"
+      },
       "AchievementRule": {
         "type": "string",
         "enum": [
@@ -176552,6 +176564,41 @@
         ],
         "title": "TableStateUpdate"
       },
+      "TafAccuracy": {
+        "properties": {
+          "element": {
+            "$ref": "#/components/schemas/AccuracyElement"
+          },
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          },
+          "within_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Within Rate"
+          },
+          "minimum_rate": {
+            "type": "number",
+            "title": "Minimum Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element",
+          "hours",
+          "within_rate",
+          "minimum_rate"
+        ],
+        "title": "TafAccuracy",
+        "description": "One element against ICAO's operationally desirable accuracy."
+      },
       "TafAmend": {
         "properties": {
           "reason": {
@@ -177642,6 +177689,9 @@
             },
             "type": "array",
             "title": "Weather"
+          },
+          "moderate_rain": {
+            "$ref": "#/components/schemas/TafEventScore"
           }
         },
         "type": "object",
@@ -177654,9 +177704,64 @@
           "wind",
           "light_wind",
           "gusts",
-          "weather"
+          "weather",
+          "moderate_rain"
         ],
         "title": "TafScore"
+      },
+      "TafSkill": {
+        "properties": {
+          "element": {
+            "$ref": "#/components/schemas/TafSkillPropertiesElementEnum"
+          },
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          },
+          "taf_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taf Rate"
+          },
+          "persistence_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persistence Rate"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element",
+          "hours",
+          "taf_rate",
+          "persistence_rate",
+          "skill"
+        ],
+        "title": "TafSkill",
+        "description": "Hours in the right category, against keeping the last report as the forecast."
       },
       "TafStartHour": {
         "type": "integer",
@@ -177852,6 +177957,20 @@
             "type": "array",
             "title": "Projections"
           },
+          "icao_accuracy": {
+            "items": {
+              "$ref": "#/components/schemas/TafAccuracy"
+            },
+            "type": "array",
+            "title": "Icao Accuracy"
+          },
+          "skill": {
+            "items": {
+              "$ref": "#/components/schemas/TafSkill"
+            },
+            "type": "array",
+            "title": "Skill"
+          },
           "tempo": {
             "items": {
               "$ref": "#/components/schemas/TafTempoScore"
@@ -177885,6 +178004,8 @@
           "coverage",
           "overall",
           "projections",
+          "icao_accuracy",
+          "skill",
           "tempo",
           "prob",
           "prob_weather"
@@ -190247,6 +190368,15 @@
         "enum": [
           "cleaner",
           "public"
+        ]
+      },
+      "TafSkillPropertiesElementEnum": {
+        "type": "string",
+        "enum": [
+          "ceiling",
+          "visibility",
+          "flight_category",
+          "wind"
         ]
       },
       "ThreadDetailPropertiesKindEnum": {

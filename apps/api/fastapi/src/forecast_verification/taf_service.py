@@ -6,7 +6,7 @@ a month takes well under a second.
 
 import asyncio
 from collections import Counter
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Iterable, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, time, timedelta
 
@@ -21,6 +21,8 @@ from src.verification_sources import IssuedTaf, ReportText
 
 from .exceptions import ScoringBusy
 from .schemas_taf import (
+    SkillElement,
+    TafAccuracy,
     TafCategoryScore,
     TafCategoryScores,
     TafCoverage,
@@ -31,11 +33,12 @@ from .schemas_taf import (
     TafProbWeatherScore,
     TafProjectionScore,
     TafScore,
+    TafSkill,
     TafTempoScore,
     TafVerification,
     TafWeatherScore,
 )
-from .taf import conditions, score, timeline
+from .taf import accuracy, conditions, score, timeline
 
 DEFAULT_DAYS = 30
 MAX_DAYS = 92
@@ -57,6 +60,9 @@ BASIS = (
     "conditions varied enough to justify the TEMPO. Hours are forecast hours: each hour "
     "of weather counts once for every TAF that covers it."
 )
+
+
+_Read = tuple[datetime, conditions.Conditions | None]
 
 
 def _hours(slots: int) -> float:
@@ -113,7 +119,52 @@ def _event(events: score.Events) -> TafEventScore:
     )
 
 
-def _score(tally: score.Tally) -> TafScore:
+def _accuracy(found: accuracy.Accuracy) -> list[TafAccuracy]:
+    return [
+        TafAccuracy(
+            element=element,
+            hours=_hours(within.slots),
+            within_rate=(
+                None if within.slots == 0 else round(within.right / within.slots, 3)
+            ),
+            minimum_rate=accuracy.MINIMUM[element],
+        )
+        for element, within in found.elements.items()
+    ]
+
+
+def _right(tally: score.Tally) -> dict[SkillElement, tuple[int, int]]:
+    """Slots in the right category, and all slots, of what the skill compares."""
+    tables: dict[SkillElement, Counter[tuple[int, int]]] = {
+        "ceiling": tally.ceiling,
+        "visibility": tally.visibility,
+        "flight_category": tally.flight,
+    }
+    found = {
+        name: (sum(n for (a, b), n in table.items() if a == b), table.total())
+        for name, table in tables.items()
+    }
+    return {**found, "wind": (tally.wind.hits, tally.wind.total)}
+
+
+def _skill(result: score.Result) -> list[TafSkill]:
+    ours, theirs = _right(result.against_persistence), _right(result.persistence)
+    rows = []
+    for element, (right, total) in ours.items():
+        kept, _ = theirs[element]
+        rows.append(
+            TafSkill(
+                element=element,
+                hours=_hours(total),
+                taf_rate=_rate(right, total),
+                persistence_rate=_rate(kept, total),
+                skill=_rate(right - kept, total - kept),
+            )
+        )
+    return rows
+
+
+def _score(tally: score.Tally, moderate_rain: score.Events) -> TafScore:
     return TafScore(
         ceiling=_categories(tally.ceiling, conditions.CEILING_LABELS, ceiling=True),
         visibility=_categories(tally.visibility, conditions.VISIBILITY_LABELS),
@@ -130,7 +181,17 @@ def _score(tally: score.Tally) -> TafScore:
             TafWeatherScore(phenomenon=phenomenon, **_event(events).model_dump())
             for phenomenon, events in tally.weather.items()
         ],
+        moderate_rain=_event(moderate_rain),
     )
+
+
+def _total(events: Iterable[score.Events]) -> score.Events:
+    total = score.Events()
+    for more in events:
+        total.hits += more.hits
+        total.misses += more.misses
+        total.false_alarms += more.false_alarms
+    return total
 
 
 def summarise(
@@ -158,11 +219,17 @@ def summarise(
             reports_unreadable=result.reports_unreadable,
             observed_rate=_rate(result.slots_observed, result.slots),
         ),
-        overall=_score(result.overall()),
+        overall=_score(result.overall(), _total(result.moderate_rain.values())),
         projections=[
-            TafProjectionScore(from_hour=first, to_hour=last, score=_score(tally))
-            for (first, last), tally in result.projections.items()
+            TafProjectionScore(
+                from_hour=span[0],
+                to_hour=span[1],
+                score=_score(tally, result.moderate_rain.get(span, score.Events())),
+            )
+            for span, tally in result.projections.items()
         ],
+        icao_accuracy=_accuracy(result.accuracy),
+        skill=_skill(result),
         tempo=[
             TafTempoScore(
                 element=element,
@@ -208,16 +275,33 @@ def score_texts(
     start_hour: int | None = None,
     use_groups: bool = True,
 ) -> score.Result:
-    """Score TAF texts against report texts. Pure; the script uses it on files."""
-    read = [(r.observed_at, conditions.read_report(r.text)) for r in reports]
-    usable = [(at, seen) for at, seen in read if seen is not None]
-    result = score.score(
-        tafs,
-        timeline.build(usable),
-        until=until,
-        start_hour=start_hour,
-        use_groups=use_groups,
-    )
+    """Score TAF texts against report texts. Pure; the script uses it on files.
+
+    Twice: the second time light rain counts as no rain, on both sides, which leaves
+    the first score, and its TEMPO and PROB results, as they are."""
+
+    def run(*, light_rain: bool) -> tuple[score.Result, list[_Read]]:
+        read = [
+            (r.observed_at, conditions.read_report(r.text, light_rain=light_rain))
+            for r in reports
+        ]
+        usable = [(at, seen) for at, seen in read if seen is not None]
+        scored = score.score(
+            tafs,
+            timeline.build(usable),
+            until=until,
+            start_hour=start_hour,
+            use_groups=use_groups,
+            light_rain=light_rain,
+        )
+        return scored, read
+
+    result, read = run(light_rain=True)
+    heavier, _ = run(light_rain=False)
+    result.moderate_rain = {
+        span: tally.weather[conditions.TafPhenomenon.RAIN]
+        for span, tally in heavier.projections.items()
+    }
     result.reports_unreadable = sum(
         seen is None or seen == conditions.NOTHING for _, seen in read
     )

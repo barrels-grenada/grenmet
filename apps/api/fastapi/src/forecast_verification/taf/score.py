@@ -9,6 +9,7 @@ from src.iwxxm import taf as taf_reader
 from src.verification_sources import IssuedTaf
 
 from . import conditions, groups
+from .accuracy import Accuracy, measure
 from .conditions import Conditions, TafPhenomenon, scored_weather
 from .groups import GroupTallies, Overlay
 from .timeline import (
@@ -33,6 +34,8 @@ LIGHT_FORECAST_KT = 5
 LIGHT_OBSERVED_KT = 6
 #: Direction is verified when the observed wind is stronger than this.
 DIRECTION_ABOVE_KT = 5
+#: How old the report behind the persistence forecast may be when a TAF is issued.
+PERSISTENCE_REACH = 3 * SLOTS_PER_HOUR
 
 
 @dataclass
@@ -102,6 +105,13 @@ class Result:
         default_factory=lambda: {p: Tally() for p in PROJECTIONS}
     )
     groups: GroupTallies = field(default_factory=GroupTallies)
+    accuracy: Accuracy = field(default_factory=Accuracy)
+    #: The report known when each TAF was issued, kept as the forecast for all of it,
+    #: and the TAFs over the same slots.
+    persistence: Tally = field(default_factory=Tally)
+    against_persistence: Tally = field(default_factory=Tally)
+    #: Rain that is not light, counted by the same rules as all rain.
+    moderate_rain: dict[tuple[int, int], Events] = field(default_factory=dict)
     tafs_scored: int = 0
     #: Texts the TAF reader refuses. They are counted, never guessed at.
     tafs_unreadable: int = 0
@@ -126,23 +136,30 @@ class _Plan:
     #: ``(first slot, conditions)`` in time order; each holds until the next.
     prevailing: tuple[tuple[int, Conditions], ...]
     overlays: tuple[Overlay, ...]
+    #: The BECMG groups while their change is under way.
+    transitions: tuple[Overlay, ...]
 
 
-def _plan(taf: taf_reader.Taf) -> _Plan | None:
+def _plan(taf: taf_reader.Taf, *, light_rain: bool) -> _Plan | None:
     if taf.base is None or taf.valid_from is None or taf.valid_to is None:
         return None
     start, end = slot_of(taf.valid_from), slot_of(taf.valid_to)
     steps: list[tuple[int, bool, conditions.Group]] = []
     overlays: list[Overlay] = []
+    transitions: list[Overlay] = []
     for change in taf.changes:
         group = conditions.taf_group(
-            change, temporary=change.indicator not in ("FROM", "BECOMING")
+            change,
+            temporary=change.indicator not in ("FROM", "BECOMING"),
+            light_rain=light_rain,
         )
         if change.indicator == "FROM":
             steps.append((slot_of(change.start), True, group))
         elif change.indicator == "BECOMING":
             # The change is certain only once its period has ended.
-            steps.append((slot_of(change.end), False, group))
+            begin, done = slot_of(change.start), slot_of(change.end)
+            steps.append((done, False, group))
+            transitions.append(Overlay(begin, done, probability=False, group=group))
         else:
             overlays.append(
                 Overlay(
@@ -152,7 +169,9 @@ def _plan(taf: taf_reader.Taf) -> _Plan | None:
                     group=group,
                 )
             )
-    current = conditions.stated_in_full(conditions.taf_group(taf.base))
+    current = conditions.stated_in_full(
+        conditions.taf_group(taf.base, light_rain=light_rain)
+    )
     prevailing = [(start, current)]
     for slot, complete, group in sorted(steps, key=lambda step: step[0]):
         current = (
@@ -161,7 +180,7 @@ def _plan(taf: taf_reader.Taf) -> _Plan | None:
             else conditions.changed_by(current, group)
         )
         prevailing.append((slot, current))
-    return _Plan(start, end, tuple(prevailing), tuple(overlays))
+    return _Plan(start, end, tuple(prevailing), tuple(overlays), tuple(transitions))
 
 
 def _compare(tally: Tally, seen: Conditions, forecast: Conditions) -> None:
@@ -214,6 +233,20 @@ def _projection(slots_in: int) -> tuple[int, int] | None:
     return next((p for p in PROJECTIONS if p[0] <= hour < p[1]), None)
 
 
+def _known_at(issue: int, timeline: Timeline) -> Conditions | None:
+    """The last complete report before a TAF was issued."""
+    for slot in range(issue - 1, issue - 1 - PERSISTENCE_REACH, -1):
+        seen = timeline.observed.get(slot)
+        if seen is not None and None not in (
+            seen.wind,
+            seen.visibility,
+            seen.ceiling,
+            seen.weather,
+        ):
+            return seen
+    return None
+
+
 def _score_one(
     result: Result,
     plan: _Plan,
@@ -222,6 +255,7 @@ def _score_one(
     first: int,
     last: int,
     use_groups: bool,
+    known: Conditions | None,
 ) -> None:
     step = 0
     for slot in range(plan.start, min(plan.end, last)):
@@ -243,6 +277,9 @@ def _score_one(
                         slot, overlay, forecast, seen, timeline, result.groups
                     )
         _compare(result.projections[projection], seen, forecast)
+        if known is not None:
+            _compare(result.against_persistence, seen, forecast)
+            _compare(result.persistence, seen, known)
 
 
 def read_tafs(
@@ -278,16 +315,19 @@ def score(
     until: datetime,
     start_hour: int | None = None,
     use_groups: bool = True,
+    light_rain: bool = True,
 ) -> Result:
     """Score TAFs of one aerodrome against its reports, up to ``until``.
 
     A slot before the TAF was issued is not scored: hindsight is not skill.
     ``use_groups`` off scores the prevailing forecast alone, to show whether the
-    TEMPO and PROB groups helped."""
+    TEMPO and PROB groups helped. ``light_rain`` off reads light rain in a TAF as no
+    rain, for the rain score alone: give it a timeline of reports read the same way,
+    and take neither the accuracy nor the comparison with persistence from it."""
     result = Result()
     tafs, result.tafs_unreadable = read_tafs(issued, start_hour=start_hour)
     for issued_at, taf in tafs:
-        plan = _plan(taf)
+        plan = _plan(taf, light_rain=light_rain)
         if plan is None:
             continue
         # The first whole slot after the issue time.
@@ -300,7 +340,17 @@ def score(
             first=first,
             last=slot_of(until),
             use_groups=use_groups,
+            known=_known_at(slot_of(issued_at), timeline) if light_rain else None,
         )
+        if light_rain:
+            measure(
+                result.accuracy,
+                plan.prevailing,
+                (*plan.transitions, *(plan.overlays if use_groups else ())),
+                timeline.observed,
+                first=first,
+                last=min(plan.end, slot_of(until)),
+            )
         result.tafs_scored += result.slots_observed > before
     return result
 

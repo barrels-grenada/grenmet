@@ -9,7 +9,8 @@ name the month of the first one; the files must be in time order.
         --tafs /home/<you>/private/taf-2026-11.txt \
         --metars /home/<you>/private/metar-2026-11.txt --month 2026-11
 
-Prints a short table, and each TAF that could not be read with the reason;
+Prints the scores, what the coding rules say about the TAFs, and each TAF that could
+not be read with the reason;
 ``--json`` prints everything the API route returns. Keep real files outside the
 repository. Method: ``docs/operations/taf-verification.md``.
 """
@@ -17,6 +18,7 @@ repository. Method: ``docs/operations/taf-verification.md``.
 import argparse
 import re
 import sys
+from collections import Counter
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -27,6 +29,7 @@ from src.forecast_verification import taf_service
 from src.forecast_verification.schemas_taf import TafCategoryScores, TafVerification
 from src.forecast_verification.taf import score as taf_score
 from src.iwxxm import taf as taf_reader
+from src.iwxxm.aviation_rules import validate_aviation
 from src.verification_sources import IssuedTaf, ReportText
 
 _START = re.compile(r"(?=\b(?:TAF|METAR|SPECI)\b)")
@@ -47,7 +50,12 @@ def messages(
     for chunk in _START.split(text.upper()):
         message = " ".join(chunk.split("=")[0].split())
         head = _HEAD.match(message)
-        if head is None or head.group(1) not in kinds or head.group(2) != aerodrome:
+        if head is None:
+            # A damaged header would otherwise vanish without a word.
+            if message.split(" ")[0] in kinds and aerodrome in message.split()[:4]:
+                print(f"Skipped, header not readable: {message[:60]}", file=sys.stderr)
+            continue
+        if head.group(1) not in kinds or head.group(2) != aerodrome:
             continue
         day, hour, minute = (int(v) for v in head.groups()[2:])
         if day < last_day - _NEW_MONTH_DROP:
@@ -70,8 +78,28 @@ def unreadable(issued: list[IssuedTaf]) -> Iterator[str]:
             yield f"Not scored, {exc}: {item.text[:60]}"
 
 
+def coding(issued: list[IssuedTaf], aerodrome: str) -> Counter[tuple[str, str]]:
+    """How many TAFs each coding finding is in, by severity and code."""
+    found: Counter[tuple[str, str]] = Counter()
+    for item in issued:
+        issues = validate_aviation(
+            "TAF", aerodrome, f"{item.text}=", issued_at=item.issued_at
+        )
+        found.update({(issue.severity, issue.code) for issue in issues})
+    return found
+
+
+def taf_texts(text: str, *, aerodrome: str, month: date) -> list[IssuedTaf]:
+    return [
+        IssuedTaf(at, message)
+        for at, message in messages(
+            text, kinds=("TAF",), aerodrome=aerodrome, month=month
+        )
+    ]
+
+
 def verify(
-    tafs: str,
+    issued: list[IssuedTaf],
     metars: str,
     *,
     aerodrome: str,
@@ -79,11 +107,7 @@ def verify(
     start_hour: int | None = None,
     use_groups: bool = True,
 ) -> TafVerification | None:
-    """The scores of two texts; ``None`` when there is no TAF to score."""
-    issued = [
-        IssuedTaf(at, text)
-        for at, text in messages(tafs, kinds=("TAF",), aerodrome=aerodrome, month=month)
-    ]
+    """The scores of TAFs against a text of reports; ``None`` without a TAF."""
     reports = [
         ReportText(at, text)
         for at, text in messages(
@@ -122,6 +146,10 @@ def _percent(rate: float | None) -> str:
     return "-" if rate is None else f"{rate * 100:.0f}%"
 
 
+def _tenths(rate: float | None) -> str:
+    return "-" if rate is None else f"{rate * 100:.1f}%"
+
+
 def table(found: TafVerification) -> str:
     """The scores a forecaster looks at first."""
     cover = found.coverage
@@ -133,7 +161,7 @@ def table(found: TafVerification) -> str:
         f"hours with a report {_percent(cover.observed_rate)}",
         "",
         f"{'hours':>7} {'ceiling':>8} {'vis':>6} {'flight':>7} {'wind':>6} "
-        f"{'rain found':>11} {'rain false':>11}",
+        f"{'rain found':>11} {'rain false':>11} {'mod. found':>11} {'mod. false':>11}",
     ]
     spans = [("all", found.overall)]
     spans += [(f"{p.from_hour}-{p.to_hour}", p.score) for p in found.projections]
@@ -150,9 +178,31 @@ def table(found: TafVerification) -> str:
         lines.append(
             f"{name:>7} {ceiling:>8} {visibility:>6} {flight:>7} "
             f"{_percent(score.wind.hit_rate):>6} {_percent(rain.pod):>11} "
-            f"{_percent(rain.far):>11}"
+            f"{_percent(rain.far):>11} {_percent(score.moderate_rain.pod):>11} "
+            f"{_percent(score.moderate_rain.far):>11}"
         )
+    lines += ["", f"{'ICAO accuracy':<16} {'hours':>7} {'in range':>9} {'asked':>6}"]
+    lines += [
+        f"{row.element.value.replace('_', ' '):<16} {row.hours:>7.0f} "
+        f"{_tenths(row.within_rate):>9} {_percent(row.minimum_rate):>6}"
+        for row in found.icao_accuracy
+    ]
+    lines += ["", f"{'Right category':<16} {'TAF':>7} {'last report':>12}"]
+    lines += [
+        f"{row.element.replace('_', ' '):<16} {_tenths(row.taf_rate):>7} "
+        f"{_tenths(row.persistence_rate):>12}"
+        for row in found.skill
+    ]
     return "\n".join(lines)
+
+
+def coding_table(found: Counter[tuple[str, str]], tafs: int) -> str:
+    lines = [f"Coding findings in {tafs} TAFs, by the number of TAFs"]
+    lines += [
+        f"{count:>7} {severity}: {code.replace('_', ' ')}"
+        for (severity, code), count in found.most_common()
+    ]
+    return "\n".join(lines if found else [f"No coding findings in {tafs} TAFs"])
 
 
 def _month(value: str) -> date:
@@ -182,8 +232,9 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as exc:
         print(f"Cannot read {exc.filename}: {exc.strerror}", file=sys.stderr)
         return 2
+    issued = taf_texts(tafs, aerodrome=args.aerodrome, month=args.month)
     found = verify(
-        tafs,
+        issued,
         metars,
         aerodrome=args.aerodrome,
         month=args.month,
@@ -193,7 +244,14 @@ def main(argv: list[str] | None = None) -> int:
     if found is None:
         print(f"No TAF for {args.aerodrome} in {args.tafs}", file=sys.stderr)
         return 2
-    print(found.model_dump_json(indent=2) if args.json else table(found))
+    if args.json:
+        print(found.model_dump_json(indent=2))
+        return 0
+    print(
+        table(found),
+        coding_table(coding(issued, args.aerodrome), len(issued)),
+        sep="\n\n",
+    )
     return 0
 
 

@@ -143,6 +143,12 @@ sets the risk label itself in the meantime (#3522). Checks are judged by their
 newest run per check name: a rerun or a run cancelled by a later edit does not
 count against the head.
 
+If **Build Web Apps** reports a cancelled job, wait for any active **CI — Web Apps**
+run on the PR to finish. Starting a rerun can cancel that run. If cancellation
+still blocks the latest run for the PR head, choose **Re-run all jobs** on that
+run. `gh run rerun --failed` repeats the failed gate but leaves its cancelled
+dependency unchecked (#2023).
+
 Every PR, in this order:
 
 0. The PR is not a draft: run `gh pr ready <num>` after creating it (it exits 0

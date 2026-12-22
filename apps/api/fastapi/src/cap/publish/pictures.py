@@ -78,13 +78,19 @@ async def state_of(
     return "current", f"current:{over}" if over else "current"
 
 
-def shown_key(jobs: Sequence[CapJobEvent]) -> str | None:
-    """The key the stored picture was drawn under, or None when none was stored."""
+def shown_key(
+    jobs: Sequence[CapJobEvent], *, unrecorded: str | None = None
+) -> str | None:
+    """The key the stored picture was drawn under, or None when none was stored.
+
+    A picture drawn before the key was recorded is ``unrecorded``: unknown.
+    """
     done = [job for job in jobs if job.status == CapJobStatus.SUCCEEDED]
     if not done:
         return None
     result = max(done, key=lambda job: job.updated_at).result or {}
-    return str(result.get("standing", "current"))
+    key = result.get("standing", unrecorded)
+    return None if key is None else str(key)
 
 
 async def queue_stale_pictures(
@@ -177,7 +183,8 @@ async def _queue_redraws(
         mine = [job for job in jobs if job.kind == kind]
         if queued >= limit or not mine or mine[-1].status in _LEFT_ALONE:
             continue
-        if shown_key(mine) in (None, key):
+        # With no key kept, the check takes it for current and draws it again.
+        if shown_key(mine, unrecorded="current") in (None, key):
             continue
         session.add(
             CapJobEvent(

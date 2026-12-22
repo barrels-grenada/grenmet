@@ -581,3 +581,65 @@ async def test_stale_check_says_when_it_hits_its_limit(
     await pictures.queue_stale_pictures(session=db_async)
 
     assert "CAP stale picture check hit its limit" in caplog.messages
+
+
+@pytest.mark.parametrize("ending", ["cancelled", "replaced"])
+@pytest.mark.usefixtures("both")
+async def test_picture_drawn_before_the_state_was_kept_is_not_marked(
+    db_async: AsyncSession, ending: str
+) -> None:
+    alert, user = await _published(db_async)
+    await _draw_all(db_async, alert.id)
+    if ending == "cancelled":
+        await cap_service.cancel_alert(
+            session=db_async,
+            current_user=user,
+            alert_id=alert.id,
+            payload=CapAlertAction(note="Issued in error"),
+        )
+    else:
+        draft, _ = await cap_service.issue_update(
+            session=db_async, current_user=user, alert_id=alert.id
+        )
+        await cap_service.update_alert(
+            session=db_async,
+            current_user=user,
+            alert_id=draft.id,
+            payload=CapAlertUpdate(note="Raised"),
+        )
+        await _publish_approved(
+            session=db_async,
+            current_user=user,
+            alert_id=draft.id,
+            payload=CapPublishAction(),
+        )
+    # As an older warning has it: one stored picture, no state recorded, no redraw.
+    for kind in _PICTURE_JOBS:
+        first, redraw = await _jobs(db_async, alert.id, kind)
+        first.result = {
+            key: value
+            for key, value in (first.result or {}).items()
+            if key != "standing"
+        }
+        await db_async.delete(redraw)
+    await db_async.commit()
+
+    view = await delivery.get_delivery(
+        session=db_async, current_user=user, alert_id=alert.id
+    )
+
+    labels = {row.key: row.label for row in view.channels}
+    assert (labels["social"], labels["map"]) == ("Social image", "Map image")
+
+
+@pytest.mark.usefixtures("both")
+async def test_stale_check_still_redraws_a_recent_picture_with_no_state_kept(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _ended_but_still_shown(db_async)
+    for kind in _PICTURE_JOBS:
+        (first,) = await _jobs(db_async, alert.id, kind)
+        first.result = {"bytes": 3}
+    await db_async.commit()
+
+    assert await pictures.queue_stale_pictures(session=db_async) == 2

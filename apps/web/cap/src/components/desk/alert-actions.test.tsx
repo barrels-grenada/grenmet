@@ -906,19 +906,24 @@ describe("emergency publish", () => {
   ])(
     "goes out with a warning when the read before it %s",
     async (_how, read) => {
-      api.capEmergencyPublishAlert.mockReturnValue(ok(snapshot()));
-      show(deskAlert());
-      api.capGetAlert.mockReset();
-      api.capGetAlert.mockReturnValue(read());
-      fireEvent.click(screen.getByText("Emergency publish"));
-      fireEvent.change(await screen.findByLabelText(REASON), {
-        target: { value: "Storm surge now" },
-      });
-      await confirm("Confirm emergency publish");
-      expect(
-        await screen.findByText(COULD_NOT_CHECK, {}, { timeout: 4500 })
-      ).toBeVisible();
-      expect(api.capEmergencyPublishAlert).toHaveBeenCalledTimes(1);
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        api.capEmergencyPublishAlert.mockReturnValue(ok(snapshot()));
+        show(deskAlert());
+        api.capGetAlert.mockReset();
+        api.capGetAlert.mockReturnValue(read());
+        fireEvent.click(screen.getByText("Emergency publish"));
+        fireEvent.change(await screen.findByLabelText(REASON), {
+          target: { value: "Storm surge now" },
+        });
+        await confirm("Confirm emergency publish");
+        // The page waits 3 seconds for the read, then publishes without it.
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(await screen.findByText(COULD_NOT_CHECK)).toBeVisible();
+        expect(api.capEmergencyPublishAlert).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
     }
   );
 

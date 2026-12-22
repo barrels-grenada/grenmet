@@ -3,12 +3,14 @@ import "server-only";
 import type {
   IncidentDetail,
   IncidentPage,
+  OpsLogCreate,
   OpsLogEntryDetail,
   OpsLogEntryPage,
 } from "@barrelsgd/api-client";
 import {
   closeIncident,
   createIncident,
+  createLog,
   createLogComment,
   createLogEntry,
   createTimelineEntry,
@@ -22,10 +24,11 @@ import {
   OpsApiError,
   openIncident,
 } from "@/lib/api";
-import { findMembership } from "@/lib/organisations";
+import { LOG_NAME_TAKEN } from "@/lib/notice";
+import { accessMessage, findMembership } from "@/lib/organisations";
 
 export type ActionResult =
-  | { kind: "ok"; message: string }
+  | { kind: "ok"; message: string; search?: URLSearchParams }
   | { kind: "partial"; message: string }
   | { kind: "signed-out" }
   | { kind: "not-found" }
@@ -151,31 +154,39 @@ export async function reportIncident(
   return { kind: "ok", message: `${reference} is open.` };
 }
 
-export type IncidentListLoad =
-  | { kind: "ok"; organisationName: string; page: IncidentPage }
+export type LoadFailure =
   | { kind: "signed-out" }
   | { kind: "not-found" }
-  | { kind: "no-access" }
+  | { kind: "no-access"; message: string }
   | { kind: "unavailable" };
+
+export type IncidentListLoad =
+  | { kind: "ok"; organisationName: string; page: IncidentPage }
+  | LoadFailure;
 
 export type IncidentLoad =
   | { kind: "ok"; organisationName: string; incident: IncidentDetail }
-  | { kind: "signed-out" }
-  | { kind: "not-found" }
-  | { kind: "no-access" }
-  | { kind: "unavailable" };
+  | LoadFailure;
 
 export async function membershipFor(accessToken: string, slug: string) {
   return findMembership(await listMyMemberships(accessToken), slug);
 }
 
-export function loadFailure(error: unknown) {
+export function loadFailure(
+  error: unknown,
+  subject: "The ops log" | "Incidents"
+): LoadFailure {
   if (error instanceof OpsApiError) {
-    if (error.status === 401) return { kind: "signed-out" } as const;
-    if (error.status === 403) return { kind: "no-access" } as const;
-    if (error.status === 404) return { kind: "not-found" } as const;
+    if (error.status === 401) return { kind: "signed-out" };
+    if (error.status === 403) {
+      return {
+        kind: "no-access",
+        message: accessMessage(subject, error.detail),
+      };
+    }
+    if (error.status === 404) return { kind: "not-found" };
   }
-  return { kind: "unavailable" } as const;
+  return { kind: "unavailable" };
 }
 
 /** The incident list for the organisation at `/<slug>`; a slug the person is not in is "not-found". */
@@ -194,7 +205,7 @@ export async function loadIncidentList(
     );
     return { kind: "ok", organisationName: membership.organisation.name, page };
   } catch (error) {
-    return loadFailure(error);
+    return loadFailure(error, "Incidents");
   }
 }
 
@@ -218,7 +229,7 @@ export async function loadIncident(
       incident,
     };
   } catch (error) {
-    return loadFailure(error);
+    return loadFailure(error, "Incidents");
   }
 }
 
@@ -255,25 +266,43 @@ export async function closeIncidentById(
   }
 }
 
+/** FastAPI checks opslog.settings.manage, including delegated supervisors. */
+export async function startLog(
+  accessToken: string,
+  slug: string,
+  input: OpsLogCreate
+): Promise<ActionResult> {
+  try {
+    const orgId = await organisationId(accessToken, slug);
+    if (!orgId) return { kind: "not-found" };
+    const log = await createLog(accessToken, orgId, input);
+    return {
+      kind: "ok",
+      message: "Log started.",
+      search: new URLSearchParams({ log: log.id }),
+    };
+  } catch (error) {
+    if (error instanceof OpsApiError && error.status === 409) {
+      return { kind: "conflict", message: LOG_NAME_TAKEN };
+    }
+    return failure(error);
+  }
+}
+
 export type LogLoad =
   | {
       kind: "ok";
       organisationName: string;
+      isAdminOrOwner: boolean;
       logs: { id: string; name: string }[];
       logId: string | null;
       page: OpsLogEntryPage | null;
     }
-  | { kind: "signed-out" }
-  | { kind: "not-found" }
-  | { kind: "no-access" }
-  | { kind: "unavailable" };
+  | LoadFailure;
 
 export type LogEntryLoad =
   | { kind: "ok"; organisationName: string; entry: OpsLogEntryDetail }
-  | { kind: "signed-out" }
-  | { kind: "not-found" }
-  | { kind: "no-access" }
-  | { kind: "unavailable" };
+  | LoadFailure;
 
 /**
  * The open logs and one log's entries for a day window. `logId` picks a log
@@ -298,12 +327,14 @@ export async function loadLogScreen(
     return {
       kind: "ok",
       organisationName: membership.organisation.name,
+      isAdminOrOwner:
+        membership.role === "admin" || membership.role === "owner",
       logs,
       logId: log?.id ?? null,
       page,
     };
   } catch (error) {
-    return loadFailure(error);
+    return loadFailure(error, "The ops log");
   }
 }
 
@@ -327,7 +358,7 @@ export async function loadLogEntry(
       entry,
     };
   } catch (error) {
-    return loadFailure(error);
+    return loadFailure(error, "The ops log");
   }
 }
 

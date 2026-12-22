@@ -1,5 +1,5 @@
 import "server-only";
-
+import type { OpsLogCreate } from "@barrelsgd/api-client";
 import {
   incidentCategoryListSchema,
   incidentDetailSchema,
@@ -13,6 +13,8 @@ import {
   opsLogHandoverListSchema,
   opsLogHandoverPublicSchema,
   opsLogListSchema,
+  opsLogPublicSchema,
+  opslogCreateLog,
   opsPictureSchema,
 } from "@barrelsgd/api-client";
 import { z } from "zod";
@@ -135,6 +137,25 @@ export async function listLogs(
       organisationId
     )
   ).data;
+}
+
+/** Start a log with the caller's token and the selected membership. */
+export async function createLog(
+  accessToken: string,
+  organisationId: string,
+  body: OpsLogCreate
+) {
+  const result = await opslogCreateLog({
+    auth: accessToken,
+    baseURL: getAuthConfig().authApiBaseUrl,
+    body,
+    headers: { "X-Barrels-Organisation": organisationId },
+    options: { cache: "no-store" },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    throwOnError: false,
+  });
+  if (result.status !== 201) throw new OpsApiError(result.status);
+  return opsLogPublicSchema.parse(result.data);
 }
 
 /** Write an entry (`POST /opslog/org/logs/{id}/entries`). */

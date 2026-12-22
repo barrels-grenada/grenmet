@@ -2,12 +2,29 @@
 
 **Status:** Active runbook (deployed on Cloudflare Workers, no public address yet; checklist reflects the code today).  
 **Owner:** Barrels Grenada engineering. **Client:** GAA (operations).
-**Last updated:** 2026-12-16. **Issues:** #3785, #1887, #2872.
+**Last updated:** 2026-12-22. **Issues:** #3785, #1887, #2872.
 
 The app is `apps/web/ops` (`ops.barrels.gd/<org>`, GAA at `/gaa`). Context:
 `apps/web/ops/AGENTS.md`, lane spec `docs/design/ops.md`. It is **deployed on
 Cloudflare Workers, with no public address yet**, so the checklist below says what the code does today and what is still
 open.
+
+## Start an operations log
+
+1. Open **Ops log** at `/<org>/log`. An organisation owner or administrator
+   sees the form when there is no open log, or **Start another log** when
+   one exists. A delegated log supervisor follows the supervisor link.
+2. Enter a name of up to 80 characters. Names must be unique within the
+   organisation, including archived logs. Changing capitalisation alone
+   does not make a new name.
+3. Choose whether the author may edit an entry or everyone must add updates
+   instead. Select **Start a log**. The new log opens for today. To write
+   the first entry, return to **Now** and select the log if there are several.
+
+The log needs the `opslog` module and `opslog.entries.read` to view.
+Starting one requires `opslog.settings.manage`. The supervisor link is
+visible to other readers too. If access is refused, ask a log supervisor
+or organisation administrator to start the log.
 
 ## Wall-screen mode
 
@@ -23,7 +40,7 @@ back to the desk view.
 This hides entry text from the wall page and its poll, but the wall account's session can still call the API: a real boundary needs a wall-only account without `opslog.entries.read` (below).
 
 Setting up a wall screen: run it under a **dedicated account that holds only
-the organisation's `opspicture.read`** and no write key (`opslog.entries.write`,
+the organisation's `opspicture.read`** and no write key (`opslog.settings.manage`, `opslog.entries.write`,
 `incidents.incidents.write`), never a controller's own account: the screen is
 unattended and visible, so it must not be able to write or inherit a person's
 access. Sign that account in open the wall address in a full-screen
@@ -37,9 +54,10 @@ login). Check from 3 m on the real screen before the pilot.
 | --- | --- | --- |
 | "Could not refresh, showing the picture from HH:MM" | API or network down; the screen keeps the last picture | Check status.barrels.gd and the screen's network. Do not rely on the picture until it clears |
 | Sign-in page on the wall screen | Session ended | Sign in again |
-| "Not switched on" on a card | The organisation lacks that module | Entitlements in admin |
-| Forms say "Your role does not allow this" | Missing `opslog.entries.write` or `incidents.incidents.write` | Grant the role in admin |
-| "no ops log yet" | The organisation has no open log | Create one in the ops log module |
+| "Not switched on" on a Now card | The module is off or the viewer lacks read access | Open the module page to check the reason |
+| Forms say "Your role does not allow this" | Missing `opslog.settings.manage`, `opslog.entries.write` or `incidents.incidents.write` | Ask an administrator to check the role for that action |
+| "There is no open ops log" | No log exists or all logs are archived | Follow **Start an operations log** above |
+| "A log already has that name" | An open or archived log uses the name | Check the log picker or choose a different name |
 
 ## The 12-point checklist (#2872) for the ops app, 16 Dec 2026
 
@@ -52,8 +70,8 @@ must act.
 | 2 | Status component on status.barrels.gd | N | App has no public address yet; add a component fed by `/api/health` when it does (owner: Better Stack) |
 | 3 | Errors reach Sentry, someone alerted | N | No Sentry in the app yet (follow-up with deployment) |
 | 4 | Backup and restore | Y (n/a) | The app holds no data; every record lives in the API database, covered by the nightly encrypted backup |
-| 5 | End-to-end tests on the top 3 journeys | P | Unit and route tests cover the picture, the two forms and wall mode. Staging journeys (see the picture, add an entry, open an incident) need the deployment |
-| 6 | No placeholder in the navigation | Y | No navigation beyond the home list, Now view and wall screen |
+| 5 | End-to-end tests on the top 3 journeys | P | Unit and route tests cover the picture, starting a log, the Now forms and wall mode. Staging journeys (see the picture, add an entry, open an incident) need the deployment |
+| 6 | No placeholder in the navigation | Y | The sidebar links to the organisation list, Now, Incidents and Ops log |
 | 7 | Security headers, CSP enforced, permissions on every action, access reviewed | P | Nonce CSP enforced (#2348); same-origin check, FastAPI permission on every call, body capped at 64 KB. Access review is an owner step |
 | 8 | Phone width, slow connection, offline | P | Layout is responsive and a failed refresh keeps the picture. No offline support (controllers are at a desk or wall) |
 | 9 | Accessibility: contrast, keyboard, labels | P | Labelled controls, text severity, semantic tokens, keyboard exit from wall mode. Axe journey comes with the staging journeys |

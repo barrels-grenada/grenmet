@@ -4,7 +4,7 @@ import type {
   OpsLogHandoverPublic,
   OpsLogHandoverSummary,
 } from "@barrelsgd/api-client";
-import type { ActionResult } from "@/lib/actions";
+import type { ActionResult, LoadFailure } from "@/lib/actions";
 import {
   failure,
   loadFailure,
@@ -121,12 +121,6 @@ export function takeBack(
   );
 }
 
-type Refusal =
-  | { kind: "signed-out" }
-  | { kind: "not-found" }
-  | { kind: "no-access" }
-  | { kind: "unavailable" };
-
 export type HandoverListLoad =
   | {
       kind: "ok";
@@ -139,7 +133,7 @@ export type HandoverListLoad =
       hasMore: boolean;
       nextFrom: string | null;
     }
-  | Refusal;
+  | LoadFailure;
 
 export type HandoverLoad =
   | {
@@ -147,7 +141,7 @@ export type HandoverLoad =
       organisationName: string;
       handover: OpsLogHandoverPublic;
     }
-  | Refusal;
+  | LoadFailure;
 
 const PAGE_SIZE = 20;
 
@@ -184,7 +178,7 @@ export async function loadHandoverList(
       nextFrom: list?.next_period_from ?? null,
     };
   } catch (error) {
-    return loadFailure(error);
+    return loadFailure(error, "The ops log");
   }
 }
 
@@ -206,7 +200,7 @@ export async function loadHandover(
       ),
     };
   } catch (error) {
-    return loadFailure(error);
+    return loadFailure(error, "The ops log");
   }
 }
 

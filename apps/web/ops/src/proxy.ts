@@ -12,7 +12,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { env } from "@/lib/env";
-import { FLASH_COOKIE, HANDOVER_LIST_PATH } from "@/lib/notice";
+import { FLASH_COOKIE, HANDOVER_LIST_PATH, LOG_PATH } from "@/lib/notice";
 
 const PUBLIC_PATHS = [
   "/signin",
@@ -94,7 +94,10 @@ export function proxy(request: NextRequest) {
 function spendFlash(request: NextRequest, response: NextResponse) {
   const { pathname } = request.nextUrl;
   if (
-    !(HANDOVER_LIST_PATH.test(pathname) && request.cookies.has(FLASH_COOKIE))
+    !(
+      request.cookies.has(FLASH_COOKIE) &&
+      (HANDOVER_LIST_PATH.test(pathname) || LOG_PATH.test(pathname))
+    )
   ) {
     return;
   }

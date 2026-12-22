@@ -1,5 +1,9 @@
-/** The handover list's path: the one page that keeps a draft. Slug characters only. */
+/** Pages that keep drafts. Slug characters only. */
+export const LOG_PATH = /^\/[A-Za-z0-9%._~-]+\/log$/u;
 export const HANDOVER_LIST_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
+
+export const LOG_NAME_TAKEN =
+  "A log already has that name. Choose another name.";
 
 /** Name of the flash cookie a write route sets after a real form post. */
 export const FLASH_COOKIE = "ops_flash";
@@ -22,6 +26,7 @@ const WORDS: Record<string, string> = {
 };
 
 const SUBJECT: Record<string, string> = {
+  log: "Log started.",
   entry: "Entry added.",
   incident: "Incident opened.",
   action: "Action recorded.",
@@ -55,11 +60,16 @@ export function noticeFrom(
   };
 }
 
+export type FormKind =
+  | "entry"
+  | "incident"
+  | "action"
+  | "close"
+  | "comment"
+  | "log";
+
 /** The cookie value for an outcome: two fixed codes, never free text. */
-export function flashValue(
-  result: string,
-  form: "entry" | "incident" | "action" | "close" | "comment"
-) {
+export function flashValue(result: string, form: FormKind) {
   return `${result}.${form}`;
 }
 

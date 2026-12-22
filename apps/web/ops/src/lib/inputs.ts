@@ -1,3 +1,7 @@
+import {
+  opsLogCreateSchema,
+  opsLogEditRuleSchema,
+} from "@barrelsgd/api-client";
 import { z } from "zod";
 
 const optional = (max: number) =>
@@ -7,6 +11,11 @@ const optional = (max: number) =>
     .max(max)
     .optional()
     .transform((value) => (value ? value : undefined));
+
+export const logFormSchema = z.object({
+  name: z.string().trim().pipe(opsLogCreateSchema.shape.name),
+  edit_rule: opsLogEditRuleSchema.extract(["open", "append_only"]),
+});
 
 /** What the two forms post. Limits mirror `OpsLogEntryCreate` and `IncidentCreate`. */
 export const entryFormSchema = z.object({

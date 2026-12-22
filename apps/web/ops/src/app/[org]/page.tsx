@@ -55,7 +55,7 @@ export default async function NowPage({
       ) : (
         <p role="alert">
           {result.kind === "no-access"
-            ? "The operations picture is not switched on for this organisation, or your role does not include it."
+            ? result.message
             : "The operations picture could not be loaded. Try again in a moment."}
         </p>
       )}

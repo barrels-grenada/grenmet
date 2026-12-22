@@ -298,7 +298,7 @@ export default async function HandoverListPage({
       ) : (
         <p role="alert">
           {result.kind === "no-access"
-            ? "The ops log is not switched on for this organisation, or your role does not include it."
+            ? result.message
             : "Handovers could not be loaded. Try again in a moment."}
         </p>
       )}

@@ -81,7 +81,7 @@ describe("proxy content security policy", () => {
   );
 });
 
-describe("the handover notice", () => {
+describe("the log and handover notices", () => {
   const cookies = "ops_session=abc; ops_flash=conflict.entry";
 
   it("is spent as the handover list is served, so a reload has none", () => {
@@ -91,8 +91,17 @@ describe("the handover notice", () => {
     );
   });
 
+  it("spends the log notice on the log page", () => {
+    const response = proxy(
+      request("/gaa/log", "ops_session=abc; ops_flash=ok.log")
+    );
+    expect(response.headers.get("set-cookie")).toContain(
+      "ops_flash=; Path=/gaa/log; Max-Age=0"
+    );
+  });
+
   it("is left alone on other pages", () => {
-    for (const path of ["/gaa/log", "/a;Domain=x/log/handovers"]) {
+    for (const path of ["/gaa", "/a;Domain=x/log/handovers"]) {
       const response = proxy(request(path, cookies));
       expect(response.headers.get("set-cookie")).toBeNull();
     }

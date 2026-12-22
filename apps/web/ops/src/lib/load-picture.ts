@@ -2,13 +2,13 @@ import "server-only";
 
 import type { OpsPicture } from "@barrelsgd/api-client";
 import { getPicture, listMyMemberships, OpsApiError } from "@/lib/api";
-import { findMembership } from "@/lib/organisations";
+import { accessMessage, findMembership } from "@/lib/organisations";
 
 export type PictureLoad =
   | { kind: "ok"; picture: OpsPicture; organisationName: string }
   | { kind: "signed-out" }
   | { kind: "not-found" }
-  | { kind: "no-access" }
+  | { kind: "no-access"; message: string }
   | { kind: "unavailable" };
 
 /**
@@ -37,7 +37,12 @@ export async function loadPicture(
   } catch (error) {
     if (error instanceof OpsApiError) {
       if (error.status === 401) return { kind: "signed-out" };
-      if (error.status === 403) return { kind: "no-access" };
+      if (error.status === 403) {
+        return {
+          kind: "no-access",
+          message: accessMessage("The operations picture", error.detail),
+        };
+      }
     }
     return { kind: "unavailable" };
   }

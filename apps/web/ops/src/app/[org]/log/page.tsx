@@ -1,9 +1,11 @@
 import type { OpsLogEntryPage } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { Shell } from "@/components/shell";
 import { loadLogScreen } from "@/lib/actions";
 import { dayWindow, grenadaToday } from "@/lib/log-day";
+import { FLASH_COOKIE, LOG_NAME_TAKEN, noticeFromFlash } from "@/lib/notice";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +13,44 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ops log" };
 
 const FIELD = "bg-background rounded-md border px-2 py-1.5 text-sm";
+
+function StartLog({ base }: { base: string }) {
+  return (
+    <form
+      action={`/api/org${base}/log`}
+      aria-label="Start a log"
+      className="bg-card flex flex-wrap items-end gap-3 rounded-md border p-3"
+      method="post"
+    >
+      <label className="block text-sm">
+        Log name
+        <input
+          className={`${FIELD} block`}
+          maxLength={80}
+          name="name"
+          required
+        />
+      </label>
+      <label className="block min-w-0 text-sm">
+        Who may change an entry?
+        <select
+          className={`${FIELD} block w-full`}
+          defaultValue="open"
+          name="edit_rule"
+        >
+          <option value="open">The author may edit it</option>
+          <option value="append_only">No one. Add updates only</option>
+        </select>
+      </label>
+      <button
+        className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium"
+        type="submit"
+      >
+        Start a log
+      </button>
+    </form>
+  );
+}
 
 function time(iso: string) {
   return new Date(iso).toLocaleTimeString("en-GB", {
@@ -58,12 +98,150 @@ function Entries({ base, page }: { base: string; page: OpsLogEntryPage }) {
   );
 }
 
+/** The empty state, and the way to start a log. */
+function LogSetup({
+  base,
+  hasLog,
+  open,
+  showForm,
+}: {
+  base: string;
+  hasLog: boolean;
+  open: boolean;
+  showForm: boolean;
+}) {
+  return (
+    <>
+      {hasLog ? null : (
+        <div className="text-muted-foreground">
+          <p>There is no open ops log.</p>
+          {showForm ? null : (
+            <p>Ask a log supervisor or an administrator to start one.</p>
+          )}
+        </div>
+      )}
+      {showForm ? null : (
+        <a className="text-sm underline" href={`${base}/log?start=1`}>
+          Log supervisors can start a log here
+        </a>
+      )}
+      {showForm && hasLog ? (
+        <details open={open}>
+          <summary className="mb-2 cursor-pointer text-sm font-medium">
+            Start another log
+          </summary>
+          <StartLog base={base} />
+        </details>
+      ) : null}
+      {showForm && !hasLog ? <StartLog base={base} /> : null}
+    </>
+  );
+}
+
+/** One log's day: which log, which day, a search, and the entries. */
+function LogDay({
+  base,
+  date,
+  logId,
+  logs,
+  page,
+  q,
+}: {
+  base: string;
+  date: string;
+  logId: string | null;
+  logs: { id: string; name: string }[];
+  page: OpsLogEntryPage;
+  q: string;
+}) {
+  return (
+    <>
+      <form
+        action={`${base}/log`}
+        className="flex flex-wrap items-end gap-3"
+        method="get"
+      >
+        {logs.length === 1 ? (
+          <span className="self-center font-medium">{logs[0]?.name}</span>
+        ) : null}
+        {logs.length > 1 ? (
+          <label className="block text-sm">
+            Log
+            <select
+              className={`${FIELD} block`}
+              defaultValue={logId ?? ""}
+              name="log"
+            >
+              {logs.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <label className="block text-sm">
+          Day
+          <input
+            className={`${FIELD} block`}
+            defaultValue={date}
+            name="date"
+            type="date"
+          />
+        </label>
+        <label className="block text-sm">
+          Search
+          <input
+            className={`${FIELD} block`}
+            defaultValue={q}
+            maxLength={200}
+            name="q"
+          />
+        </label>
+        <button
+          className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium"
+          type="submit"
+        >
+          Show
+        </button>
+      </form>
+      <Entries base={base} page={page} />
+      {page.next_cursor ? (
+        <p className="text-muted-foreground text-sm">
+          Showing the newest {page.data.length}. Narrow the day or search to see
+          older ones.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** What the last "start a log" post came to. */
+function LogNotice({ flash }: { flash: string | undefined }) {
+  const notice = flash?.endsWith(".log")
+    ? noticeFromFlash(flash, { log: { conflict: LOG_NAME_TAKEN } })
+    : null;
+  return notice ? (
+    <p
+      className={`rounded-md border px-4 py-2 text-sm ${notice.good ? "border-primary" : "border-destructive"}`}
+      role={notice.good ? "status" : "alert"}
+    >
+      {notice.text}
+    </p>
+  ) : null;
+}
+
 export default async function LogPage({
   params,
   searchParams,
 }: {
   params: Promise<{ org: string }>;
-  searchParams: Promise<{ date?: string; log?: string; q?: string }>;
+  searchParams: Promise<{
+    date?: string;
+    log?: string;
+    q?: string;
+    start?: string;
+  }>;
 }) {
   const { org } = await params;
   const query = await searchParams;
@@ -84,6 +262,12 @@ export default async function LogPage({
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
   const base = `/${encodeURIComponent(org)}`;
+  const flash = (await cookies()).get(FLASH_COOKIE)?.value;
+  // Membership omits delegated log roles. Opening the form grants no access.
+  const showForm =
+    result.kind === "ok" &&
+    (result.isAdminOrOwner ||
+      (query.start === "1" && flash !== "forbidden.log"));
 
   return (
     <Shell
@@ -108,72 +292,31 @@ export default async function LogPage({
           Shift handover
         </a>
       </div>
+      <LogNotice flash={flash} />
       {result.kind === "ok" ? (
         <>
-          <form
-            action={`${base}/log`}
-            className="flex flex-wrap items-end gap-3"
-            method="get"
-          >
-            {result.logs.length > 1 ? (
-              <label className="block text-sm">
-                Log
-                <select
-                  className={`${FIELD} block`}
-                  defaultValue={result.logId ?? ""}
-                  name="log"
-                >
-                  {result.logs.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            <label className="block text-sm">
-              Day
-              <input
-                className={`${FIELD} block`}
-                defaultValue={date}
-                name="date"
-                type="date"
-              />
-            </label>
-            <label className="block text-sm">
-              Search
-              <input
-                className={`${FIELD} block`}
-                defaultValue={q}
-                maxLength={200}
-                name="q"
-              />
-            </label>
-            <button
-              className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium"
-              type="submit"
-            >
-              Show
-            </button>
-          </form>
+          <LogSetup
+            base={base}
+            hasLog={result.page !== null}
+            open={query.start === "1"}
+            showForm={showForm}
+          />
           {result.page ? (
-            <Entries base={base} page={result.page} />
-          ) : (
-            <p className="text-muted-foreground">
-              There is no ops log yet. Ask an administrator.
-            </p>
-          )}
-          {result.page?.next_cursor ? (
-            <p className="text-muted-foreground text-sm">
-              Showing the newest {result.page.data.length}. Narrow the day or
-              search to see older ones.
-            </p>
+            <LogDay
+              base={base}
+              date={date}
+              logId={result.logId}
+              logs={result.logs}
+              page={result.page}
+              q={q}
+            />
           ) : null}
         </>
-      ) : (
+      ) : null}
+      {result.kind === "ok" ? null : (
         <p role="alert">
           {result.kind === "no-access"
-            ? "The ops log is not switched on for this organisation, or your role does not include it."
+            ? result.message
             : "The ops log could not be loaded. Try again in a moment."}
         </p>
       )}

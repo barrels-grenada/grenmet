@@ -118,7 +118,7 @@ export default async function IncidentsPage({
       ) : (
         <p role="alert">
           {result.kind === "no-access"
-            ? "Incidents are not switched on for this organisation, or your role does not include them."
+            ? result.message
             : "The incidents could not be loaded. Try again in a moment."}
         </p>
       )}

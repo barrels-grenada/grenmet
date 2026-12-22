@@ -50,7 +50,7 @@ export default async function LogEntryPage({
       >
         <p role="alert">
           {result.kind === "no-access"
-            ? "The ops log is not switched on for this organisation, or your role does not include it."
+            ? result.message
             : "The entry could not be loaded. Try again in a moment."}
         </p>
       </Shell>

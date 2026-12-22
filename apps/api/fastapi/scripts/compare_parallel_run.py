@@ -13,9 +13,11 @@ Reads two files and writes nothing to any database:
         --report /home/<you>/private/78958/differences.csv \
         --start 2027-01-04T00:00:00Z --end 2027-01-05T00:00:00Z
 
-Every difference is one line: hour, element, both values, reason. Exit status 1 when
-there is any difference or an unreadable old row, so a daily run can be checked at a
-glance. Keep real sheets and exports outside the repository, never inside it.
+Every difference is one line: hour, element, both values, reason. An hour of the
+period that is in neither file is a difference. Exit status 0 only when every hour of
+the period is in both records and matches; 1 when there is any difference or an
+unreadable old row; 2 when the files or the period cannot be used. Keep real sheets
+and exports outside the repository, never inside it.
 """
 
 import argparse
@@ -23,7 +25,7 @@ import csv
 import json
 import re
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -31,6 +33,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.eregister import cl1_import, parallel_compare
 
 PLAIN_NUMBER = re.compile(r"[+-]?\d+(\.\d+)?")
+#: The longest period the export gives in one file.
+MAX_PERIOD = timedelta(days=366)
 
 
 def _safe(cell: str) -> str:
@@ -42,7 +46,9 @@ def _safe(cell: str) -> str:
 
 def _moment(value: str) -> datetime:
     moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+    if moment.tzinfo is None:
+        return moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -50,12 +56,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--old", required=True, type=Path, help="hourly sheet (CSV)")
     parser.add_argument("--export", required=True, type=Path, help="export (JSON)")
     parser.add_argument("--report", type=Path, help="write the differences as CSV")
-    parser.add_argument("--start", type=_moment, help="first hour, UTC (inclusive)")
-    parser.add_argument("--end", type=_moment, help="end, UTC (exclusive)")
+    parser.add_argument(
+        "--start", required=True, type=_moment, help="first hour, UTC (inclusive)"
+    )
+    parser.add_argument(
+        "--end", required=True, type=_moment, help="end, UTC (exclusive)"
+    )
     parser.add_argument(
         "--utc-offset-hours", type=int, default=cl1_import.UTC_OFFSET_HOURS
     )
     args = parser.parse_args(argv)
+    for name, moment in (("--start", args.start), ("--end", args.end)):
+        if (moment.minute, moment.second, moment.microsecond) != (0, 0, 0):
+            parser.error(f"{name} must be on the hour (UTC)")
+    if args.start >= args.end:
+        parser.error("--end must be after --start")
+    if args.end - args.start > MAX_PERIOD:
+        parser.error(f"the period is longer than {MAX_PERIOD.days} days")
 
     try:
         old_dup: list[datetime] = []
@@ -71,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
             print("Every item in the export must be an object (a register row).")
             return 2
         new = parallel_compare.new_hours(rows, new_dup)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, OverflowError, csv.Error) as exc:
         print(f"Cannot read the files: {exc}")
         return 2
     result = parallel_compare.compare(
@@ -83,7 +100,8 @@ def main(argv: list[str] | None = None) -> int:
         new_duplicates=new_dup,
     )
     print(
-        f"Hours compared: {result.hours_compared}; identical: {result.hours_matching}; "
+        f"Hours in both records: {result.hours_compared} of {result.hours_expected}; "
+        f"identical: {result.hours_matching}; "
         f"differences: {len(result.differences)}; old rows unreadable: {len(unreadable)}"
     )
     for item in unreadable:

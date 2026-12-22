@@ -31,7 +31,7 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 **Write-fuzz input limits (#4156 to #4161).** Bad input answers 4xx, never 500. `POST /api/v1/auth/roles` and `/auth/admin/roles` (also `PATCH`) bound `name` to 100 and `description` to 500 characters; `POST /api/v1/auth/permissions` bounds `key` to 120, `action`, `entity` and `access` to 50 and `description` to 500; `POST`/`PUT /api/v1/hr/rosters/public-holidays` bound `name` to 150, `country_code` to 3 and `source` to 200. NUL is refused in all of them. Over the limit is 422. The limits are enforced by a validator (`bounded_text`), not published as `maxLength`, so the OpenAPI request schema is unchanged and the oasdiff check sees no break. `PATCH /api/v1/auth/users/me`, `PATCH /api/v1/auth/admin/roles/{role_id}` and the `roster_preferences` of `PATCH /api/v1/hr/profile/me` treat an explicit `null` for a required field as "unchanged". `PUT /api/v1/hr/rosters/organisations/{organisation_id}/rule-set` answers 404 for an unknown organisation.
 
-`GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. On `/auth/roles`, role definition reads by ID and all definition mutations remain superuser-only. `GET /api/v1/auth/permissions` and `/{permission_id}` need `auth.permissions.read` (elevated global key, same rules as below, #3424 slice 3). `POST /api/v1/auth/permissions` needs `auth.permissions.create` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3) and an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
+`GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. On `/auth/roles`, role definition reads by ID and all definition mutations remain superuser-only, and the mutations need a recent step-up on the admin console or GMS portal session that sends them (403 `step_up_required`, see Step-up below). `GET /api/v1/auth/permissions` and `/{permission_id}` need `auth.permissions.read` (elevated global key, same rules as below, #3424 slice 3). `POST /api/v1/auth/permissions` needs `auth.permissions.create` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3) and an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
 
 **Confirm it's you (#3083).** `POST /api/v1/auth/users/me/confirm` takes `{password?, email_code?, code?}` and stamps the request's own session (`identity_confirmed_at`, the confirm stamp the account checks read, valid for `AUTH_STEP_UP_MAX_AGE_MINUTES` and answered as `expires_at`; it also writes the ADR-0070 `step_up_verified_at` with no passkey named, which never satisfies an admin step-up on an account with no authenticator) without signing anyone out. Turning two-step on clears every confirm stamp of the account, and the step-up stamp a confirmation wrote, so a proof made without the new factor no longer counts (#3679). A password account sends its password; an account with none sends `email_code` from `POST /auth/users/me/confirm/code` (single use, sign-in mailbox cooldown and hourly cap); an account with two-step on also sends an authenticator `code` (recovery codes are refused). Wrong proofs count on the sign-in and factor lockouts (429 when locked, 5 a minute per account). `DELETE /auth/users/me` accepts a fresh stamp in place of a sign-in under ten minutes old; the 403 `recent_sign_in_required` body is unchanged. A fresh sign-in or stamp (same 403) is also required by `PATCH /auth/users/me` when it changes the email, `PATCH /auth/users/me/password`, `POST /auth/users/me/security/2fa/setup` and `POST /auth/users/me/email-change/code`. `POST .../2fa/disable` and `POST /auth/users/me/security/recovery-codes` need the confirm stamp itself (a recent sign-in alone gets the same 403; a passkey stamp does not count) or, instead of it, the full proof in the body: the password and an authenticator or recovery code (`code` sent; an account with no password also sends `email_code`, the code from `POST /auth/users/me/security/2fa/code`, on both routes), so someone who signed in with a recovery code after losing the app can still turn two-step off or replace the codes. Their old proofs are optional and still checked when sent: `password`, `code` and `email_code` (disable answers 422 for a password or emailed code with no authenticator code), `current_password` (password change). A password or email change keeps the requesting session signed in and ends every other one; `PATCH /auth/users/me/password` answers 400 for an account with no password. **New email:** `POST /auth/users/me/email-change/code` takes `{email}` and mails a 6-digit code to that NEW address (the reply is the same for an address another account uses; nothing is sent then). `PATCH /auth/users/me` with a different `email` needs that code as `email_code` (400 `email_change_proof_required` without it, 400 for a wrong, expired or used code, 409 if the address was taken meanwhile); the old address stays the sign-in and reset address until then, the proven address is marked verified and the old address is told. Sends and changes share 10 attempts an hour per account (429). The per-mailbox code cooldown and hourly cap answer the same 200 as a sent code and send nothing, so they say nothing about a mailbox. A completed change deletes the account's other pending email-change codes. `current_password` is no longer read for an email change. Studio sessions (#3618): an `app="bookings"` token may call `GET /auth/users/me/security`, `POST /auth/users/me/confirm/code` and `POST /auth/users/me/confirm` (`CONFIRM_IDENTITY_APPS`) and no other own-account route; `GET /auth/users/me/security` then returns only `has_password`, `totp_enabled` and `email_verified` (empty `sessions`, zero counts, no google or role flags).
 
@@ -866,7 +866,7 @@ department or employee it acts on), and anything else gets 404, while a missing
 organisation gets 403 (the OpenAPI 403 and 404 descriptions on these operations say the same).
 Superusers keep every organisation. Role bundles
 (`/hr/setup/roles`) stay superuser-only because they are shared across organisations
-(issue #1080); product-access policies need `wxproducts.access.manage` (#3424).
+(issue #1080), and changing one needs a recent step-up (#4203); product-access policies need `wxproducts.access.manage` (#3424).
 `POST /auth/token` (machine clients) still requires staff approval.
 `POST /auth/email-code/start` and `/verify` sign in to the account with a
 6-digit emailed code (the first verified code creates the account when sign-up is
@@ -2854,7 +2854,7 @@ ADR-0025; the same station 78958 data as `/public/month-summary`), rate limited
 indices for the year and each month: TXx and TNn (highest section 3 Tx, lowest Tn;
 spot air temperatures are not used), Rx1day (highest 24 h rainfall), R10mm (days of
 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day with no total
-or a calendar gap ends a run), R20mm (days of 20 mm or more), PRCPTOT (rain total on
+or a calendar gap ends a run; the annual value counts the runs ending in the year, so one may start the year before, and a month looks only inside itself), R20mm (days of 20 mm or more), PRCPTOT (rain total on
 wet days, 1 mm or more), SDII (PRCPTOT over the number of wet days; `null` with none),
 Rx5day (highest total over 5-day windows ENDING in the period, ETCCDI RR_kj: a window
 ending on days 1 to 4 counts for that month and may start in the previous month or
@@ -2872,8 +2872,15 @@ The current, unfinished year therefore reads incomplete, not low. This changed t
 first six indices too (TXx, TNn, Rx1day, R10mm, CDD, CWD): a sparse month or year that
 used to publish a value now returns `null` with the variable in `incomplete`.
 `provisional` is true unless every contributing
-reading is `accepted` or `historical`; `climate` is `null` with no readings. No
-1991-2020 baseline or percentile indices yet (#992).
+reading is `accepted` or `historical`; `climate` is `null` with no readings for the
+year. `years` (added for the yearly chart) lists every year with readings, oldest
+first, as `{year, annual, provisional, to_date}` under the same rules, whichever
+`year` was asked for; `to_date` (also on `climate`) is true until the year is over.
+`years` is `null` when it cannot be calculated within the wait (2.5 s; a failure is
+remembered for 15 s), and the answer is then cached `public, max-age=15`. The API
+skips a reading it can't parse. The API caches the yearly values for up to 15 minutes, so `years` can lag
+a newly accepted or corrected reading by that long (plus the page's own cache).
+Readings dated before 1900 are not read. No 1991-2020 baseline or percentile indices yet (#992).
 
 `GET /api/v1/eregister/public/month-summary[?month=YYYY-MM]` is anonymous, rate
 limited (60/minute per IP) and cached (`public, max-age=300,
@@ -3241,7 +3248,8 @@ back WIS2 or email. `GET /observations` takes `state=` (comma separated, for
 example `draft,qc_pending`), `reviewed=true|false` (the review queue is
 `state=accepted&reviewed=false`), `limit` and `offset`, and returns `total`.
 SYNOP rows carry `coded` (the FM 12 row), `issues` (validation findings,
-warnings included) and `actor_name` (who recorded it).
+warnings included) and `actor_name` (who recorded it: first and last
+name, or null when the account has none to show; never an email address).
 
 `POST /observations` validates a SYNOP: errors (including a keyed day or hour that
 differs from `observed_at` in UTC) are `422` with `detail.message` and

@@ -5,20 +5,22 @@ import {
   isCurrentProduct,
   isForecastKind,
   isProductKind,
+  LAND_FORECAST_KINDS,
   nextClimateIssue,
   productTitle,
   withForecastSchedule,
 } from "@barrelsgd/gms/products";
 import { postedLabel } from "@/lib/clock";
-import type { PublishedContent } from "@/lib/cms";
+import type { CardPictures, PublishedContent } from "@/lib/cms";
 import { photoCredit } from "@/lib/photo-credit";
 import { STOCK_PICTURES } from "@/lib/stock-pictures";
 import type { WarningLevel } from "@/lib/warning-level";
 
 /**
  * A picture on an official card: the image of the pinned desk post that is
- * based on that product (owner, 5 Nov 2026), else the card type's standard
- * photo (owner, 10 Nov 2026), so no official card shows an empty picture.
+ * based on that product (owner, 5 Nov 2026), else the CMS "Card pictures"
+ * picture for that kind of card (#1149), else the card type's standard photo
+ * (owner, 10 Nov 2026), so no official card shows an empty picture.
  */
 export interface CardPicture {
   alt: string;
@@ -62,7 +64,7 @@ export interface DeskFeed {
 const MAX_POSTS = 8;
 /** Only the newest three pinned posts lead; any further pins sort by date. */
 const MAX_PINNED_POSTS = 3;
-const FORECAST_KINDS: readonly ProductKind[] = ["morning", "midday", "evening"];
+const FORECAST_KINDS: readonly ProductKind[] = LAND_FORECAST_KINDS;
 
 /** A product's local "YYYY-MM-DDTHH:mm" (Grenada) as a posted-style label. */
 function localLabel(value: string | undefined, now: Date): string | null {
@@ -150,7 +152,8 @@ function postTime(post: PublishedContent): number {
 function pictureFor(
   productId: string,
   posts: PublishedContent[],
-  kind: OfficialCard["kind"]
+  kind: OfficialCard["kind"],
+  cardPictures: CardPictures
 ): CardPicture {
   const post = posts
     .filter(
@@ -161,7 +164,7 @@ function pictureFor(
         item.imageUrl
     )
     .sort((a, b) => postTime(b) - postTime(a))[0];
-  if (!post?.imageUrl) return STOCK_PICTURES[kind];
+  if (!post?.imageUrl) return cardPictures[kind] ?? STOCK_PICTURES[kind];
   return {
     alt: post.imageAlt ?? "",
     credit: photoCredit(post.imageCredit),
@@ -265,6 +268,7 @@ export function nextIssueLabel(issuedAt: string | undefined): string {
  * ones stay in the row. With the issue time unknown, every desk post waits.
  */
 export function buildDeskFeed({
+  cardPictures = {},
   level,
   now = new Date(),
   posts,
@@ -272,6 +276,8 @@ export function buildDeskFeed({
   productsAvailable = true,
   warningIssuedAt = null,
 }: {
+  /** The CMS pictures by kind of card; none when the CMS cannot be read. */
+  cardPictures?: CardPictures;
   level: WarningLevel;
   now?: Date;
   posts: PublishedContent[];
@@ -299,28 +305,28 @@ export function buildDeskFeed({
         briefing,
         "briefing",
         now,
-        pictureFor(briefing.id, posts, "briefing")
+        pictureFor(briefing.id, posts, "briefing", cardPictures)
       ),
     marine &&
       officialCard(
         marine,
         "marine",
         now,
-        pictureFor(marine.id, posts, "marine")
+        pictureFor(marine.id, posts, "marine", cardPictures)
       ),
     outlook &&
       officialCard(
         outlook,
         "outlook",
         now,
-        pictureFor(outlook.id, posts, "outlook")
+        pictureFor(outlook.id, posts, "outlook", cardPictures)
       ),
     climate &&
       officialCard(
         climate,
         "climate",
         now,
-        pictureFor(climate.id, posts, "climate")
+        pictureFor(climate.id, posts, "climate", cardPictures)
       ),
   ].filter((card): card is OfficialCard => Boolean(card));
   // Up to three pinned posts lead the desk posts (owner, 1 Nov 2026), newest

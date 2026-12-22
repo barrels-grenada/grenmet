@@ -1,5 +1,6 @@
 """Roster rule API (#380): rule sets, 409 warnings with override, coverage."""
 
+import uuid
 from datetime import date, timedelta
 
 import httpx
@@ -16,7 +17,7 @@ from src.hr.roster.schemas import (
     RosterPeriodCreate,
 )
 from src.hr.roster.service import bulk_upsert_roster_assignments, create_roster_period
-from tests.factories import make_employee, make_user
+from tests.factories import drop_name, make_employee, make_user
 
 API = f"{settings.API_V1_STR}/hr/rosters"
 DEPT = "dept_rules_api"
@@ -103,6 +104,19 @@ async def test_publish_returns_warnings_then_accepts_a_reason(
     assert override["reason"] == "Short-staffed during the audit"
     assert "MAX_CONSECUTIVE_DAYS" in override["rule_codes"]
     assert override["overridden_by_name"]
+
+    manager = await db_async.get(User, uuid.UUID(override["overridden_by_user_id"]))
+    assert manager is not None
+    named = (manager.first_name, manager.last_name)
+    start = await drop_name(db_async, manager)
+    unnamed = await async_client.get(
+        f"{API}/departments/{DEPT}/rule-overrides",
+        headers=superuser_token_headers_async,
+    )
+    manager.first_name, manager.last_name = named
+    await db_async.commit()
+    assert unnamed.json()["data"][0]["overridden_by_name"] == ""
+    assert start not in unnamed.text
 
 
 async def test_rule_check_reports_the_effective_rule_set(

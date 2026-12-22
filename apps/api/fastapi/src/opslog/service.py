@@ -17,6 +17,7 @@ import sqlalchemy as sa
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import shown_names
 from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.utils.datetime import utc_now
@@ -345,10 +346,7 @@ class EntryFilters:
 async def user_names(
     session: AsyncSession, user_ids: set[uuid.UUID]
 ) -> dict[uuid.UUID, str | None]:
-    if not user_ids:
-        return {}
-    users = await session.scalars(select(User).where(User.id.in_(user_ids)))
-    return {user.id: (user.full_name or None) for user in users}
+    return await shown_names.names_of(session, user_ids)
 
 
 async def _comment_counts(
@@ -561,7 +559,9 @@ async def create_entry(
     session.add(entry)
     await session.flush()
     await publish_entry_posted(session, entry)
-    return EntryView(entry=entry, author_name=author.full_name or None, comment_count=0)
+    return EntryView(
+        entry=entry, author_name=shown_names.name_of(author), comment_count=0
+    )
 
 
 async def update_entry(
@@ -644,7 +644,7 @@ async def add_comment(
     )
     session.add(comment)
     await session.flush()
-    return CommentView(comment=comment, author_name=author.full_name or None)
+    return CommentView(comment=comment, author_name=shown_names.name_of(author))
 
 
 # --- automatic entries ------------------------------------------------------------

@@ -25,8 +25,17 @@ const pushBody = {
   keys: { p256dh: "BPubKeyAAAAAAAAAA", auth: "authsecretAAAA" },
 };
 
+const SITE_HEADERS = {
+  "content-type": "application/json",
+  origin: "http://localhost:3000",
+};
+
 function post(url: string, body: unknown) {
-  return new Request(url, { method: "POST", body: JSON.stringify(body) });
+  return new Request(url, {
+    method: "POST",
+    headers: SITE_HEADERS,
+    body: JSON.stringify(body),
+  });
 }
 
 let sent: Request | undefined;

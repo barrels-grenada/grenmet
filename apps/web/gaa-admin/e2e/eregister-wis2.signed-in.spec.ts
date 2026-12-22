@@ -9,10 +9,11 @@ import { isJourneyStack } from "./journey-stack";
 
 // An observer keys a SYNOP for station 78958 in the eRegister (gaa-admin
 // /wxproducts/hourly) and approves it. Approval queues the WIS2 file; the worker
-// then moves it to wis2box. The journeys stack has no worker and no wis2box, so
-// the worker's transfer job runs once through scripts/verification/e2e-api.sh
-// (scripts/e2e_wis2.py) and the "broker" is a drop directory that records what
-// would have gone to wis2box (WIS2BOX_INCOMING_DIR). Nothing is ever published to
+// then moves it to wis2box. The journeys stack has no wis2box, and its worker
+// leaves that one job out (scripts/e2e_worker.py, #4632), so nothing moves the file
+// until this journey runs the transfer through scripts/verification/e2e-api.sh
+// (scripts/e2e_wis2.py). The "broker" is a drop directory that records what would
+// have gone to wis2box (WIS2BOX_INCOMING_DIR). Nothing is ever published to
 // a real wis2box or MQTT broker. The journey reads the file that landed there and
 // asserts the topic, the station and the keyed values, not only that a page loads.
 

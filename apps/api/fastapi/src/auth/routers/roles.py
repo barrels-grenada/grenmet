@@ -84,7 +84,7 @@ async def read_role(session: SessionDep, role_id: uuid.UUID) -> Any:
     response_model=RolePublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create role",
-    description="Create a role (superuser only; the admin console also needs a recent step-up).",
+    description="Create a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).",
     responses={
         **AUTHENTICATED,
         status.HTTP_201_CREATED: {"description": "Role created"},
@@ -118,7 +118,7 @@ async def create_role(
     ],
     response_model=RolePublic,
     summary="Update role",
-    description="Update a role's name or description (superuser only; the admin console also needs a recent step-up).",
+    description="Update a role's name or description (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).",
     responses={
         status.HTTP_200_OK: {"description": "Role updated"},
         status.HTTP_400_BAD_REQUEST: {
@@ -157,7 +157,7 @@ async def update_role(
     ],
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete role",
-    description="Delete a role (superuser only; the admin console also needs a recent step-up). Fails while any user still holds the role.",
+    description="Delete a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console). Fails while any user still holds the role.",
     responses={
         status.HTTP_204_NO_CONTENT: {"description": "Role deleted"},
         status.HTTP_400_BAD_REQUEST: {

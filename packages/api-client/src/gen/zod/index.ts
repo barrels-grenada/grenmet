@@ -4868,6 +4868,7 @@ export { clientErrorReportSchema } from "./clientErrorReportSchema.js";
 export { climateDailyResponseSchema } from "./climateDailyResponseSchema.js";
 export { climateDaySchema } from "./climateDaySchema.js";
 export { climateIndicesPropertiesIncompleteItemsEnumSchema } from "./climateIndicesPropertiesIncompleteItemsEnumSchema.js";
+export { climateIndicesRecordYearSchema } from "./climateIndicesRecordYearSchema.js";
 export { climateIndicesResponseSchema } from "./climateIndicesResponseSchema.js";
 export { climateIndicesSchema } from "./climateIndicesSchema.js";
 export { climateIndicesYearSchema } from "./climateIndicesYearSchema.js";
@@ -15046,6 +15047,7 @@ export {
   utilsTestEmailStatus403Schema,
   utilsTestEmailStatus422Schema,
   utilsTestEmailStatus429Schema,
+  utilsTestEmailStatus502Schema,
 } from "./utilsTestEmailSchema.js";
 export { validationErrorItemSchema } from "./validationErrorItemSchema.js";
 export { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";

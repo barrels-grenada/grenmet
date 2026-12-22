@@ -532,6 +532,7 @@ export type { ClimateDay } from "./ClimateDay.js";
 export type { ClimateIndices } from "./ClimateIndices.js";
 export type { ClimateIndicesPropertiesIncompleteItemsEnum } from "./ClimateIndicesPropertiesIncompleteItemsEnum.js";
 export { climateIndicesPropertiesIncompleteItemsEnum } from "./ClimateIndicesPropertiesIncompleteItemsEnum.js";
+export type { ClimateIndicesRecordYear } from "./ClimateIndicesRecordYear.js";
 export type { ClimateIndicesResponse } from "./ClimateIndicesResponse.js";
 export type { ClimateIndicesYear } from "./ClimateIndicesYear.js";
 export type { ClockConflictBody } from "./ClockConflictBody.js";

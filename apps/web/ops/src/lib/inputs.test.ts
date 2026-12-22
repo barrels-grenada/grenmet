@@ -63,9 +63,11 @@ describe("readBody size cap", () => {
 
 describe("framework body buffer", () => {
   it("is bounded just above the route handler cap (#4148)", () => {
-    // next.config.ts runs outside the app, so read its source (vitest runs from the app folder).
+    // next.config.ts runs outside the app, so read sources (vitest runs from the app folder).
     const source = readFileSync(join(process.cwd(), "next.config.ts"), "utf8");
-    const limit = LIMIT_PATTERN.exec(source);
+    const limit = LIMIT_PATTERN.exec(
+      readFileSync(join(process.cwd(), "src/lib/proxy-body-limit.ts"), "utf8")
+    );
     expect(limit).not.toBeNull();
     const bytes = Number(limit?.[1]) * 1024;
     expect(bytes).toBeGreaterThan(MAX_BODY_BYTES);
@@ -73,5 +75,14 @@ describe("framework body buffer", () => {
     expect(source).toContain(
       "experimental: { proxyClientMaxBodySize: PROXY_BODY_LIMIT_BYTES }"
     );
+    // The Worker entry bounds bodies with the same constant (#2351).
+    const entry = readFileSync(
+      join(process.cwd(), "body-limit-worker.mjs"),
+      "utf8"
+    );
+    expect(entry).toContain("PROXY_BODY_LIMIT_BYTES");
+    expect(
+      readFileSync(join(process.cwd(), "wrangler.jsonc"), "utf8")
+    ).toContain('"main": "body-limit-worker.mjs"');
   });
 });

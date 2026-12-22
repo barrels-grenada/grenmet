@@ -10,6 +10,7 @@ export function GET(request: NextRequest) {
   if (!secret) {
     return new NextResponse("Single sign-on is not configured", {
       status: 503,
+      headers: { "Cache-Control": "private, no-store" },
     });
   }
   return completeAppSignIn(getAuthConfig(), request, {

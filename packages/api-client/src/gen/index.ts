@@ -7825,6 +7825,7 @@ export type { ClimateDay } from "./models/ClimateDay.js";
 export type { ClimateIndices } from "./models/ClimateIndices.js";
 export type { ClimateIndicesPropertiesIncompleteItemsEnum } from "./models/ClimateIndicesPropertiesIncompleteItemsEnum.js";
 export { climateIndicesPropertiesIncompleteItemsEnum } from "./models/ClimateIndicesPropertiesIncompleteItemsEnum.js";
+export type { ClimateIndicesRecordYear } from "./models/ClimateIndicesRecordYear.js";
 export type { ClimateIndicesResponse } from "./models/ClimateIndicesResponse.js";
 export type { ClimateIndicesYear } from "./models/ClimateIndicesYear.js";
 export type { ClockConflictBody } from "./models/ClockConflictBody.js";
@@ -14253,6 +14254,7 @@ export { clientErrorReportSchema } from "./zod/clientErrorReportSchema.js";
 export { climateDailyResponseSchema } from "./zod/climateDailyResponseSchema.js";
 export { climateDaySchema } from "./zod/climateDaySchema.js";
 export { climateIndicesPropertiesIncompleteItemsEnumSchema } from "./zod/climateIndicesPropertiesIncompleteItemsEnumSchema.js";
+export { climateIndicesRecordYearSchema } from "./zod/climateIndicesRecordYearSchema.js";
 export { climateIndicesResponseSchema } from "./zod/climateIndicesResponseSchema.js";
 export { climateIndicesSchema } from "./zod/climateIndicesSchema.js";
 export { climateIndicesYearSchema } from "./zod/climateIndicesYearSchema.js";
@@ -24431,6 +24433,7 @@ export {
   utilsTestEmailStatus403Schema,
   utilsTestEmailStatus422Schema,
   utilsTestEmailStatus429Schema,
+  utilsTestEmailStatus502Schema,
 } from "./zod/utilsTestEmailSchema.js";
 export { validationErrorItemSchema } from "./zod/validationErrorItemSchema.js";
 export { validationErrorResponseSchema } from "./zod/validationErrorResponseSchema.js";

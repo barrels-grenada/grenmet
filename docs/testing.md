@@ -210,21 +210,19 @@ Where each floor is enforced:
   `coverage/coverage-summary.json` reports with the baseline. Apps without a report
   are skipped.
 - **Web, in CI.** `ci-web.yml` runs the `web-coverage` job: one matrix entry per
-  app in `coverageApps` (`scripts/ci/select-images.mjs`: `admin`, `auth`, `bookings`, `cap`, `events`, `gms`, `gmsdash`, `mbia`,
-  `signal`), each running `pnpm -C <app> run test:coverage` and then
+  app in `coverageApps` (`scripts/ci/select-images.mjs`: `admin`, `auth`, `bookings`, `cap`, `events`, `gms`, `gmsadmin` (gaa-admin),
+  `gmsdash`, `mbia`, `signal`), each running `pnpm -C <app> run test:coverage` and then
   `node scripts/guardrails/check-coverage.mjs --only web`. It runs beside the
   TypeScript Tests job, which excludes these apps: `web-coverage` is their only
-  vitest run (#3267). It is part of the `build` aggregate gate. Dev PRs and dev
+  vitest run (#3267), except gaa-admin, which also runs in the sharded
+  `gaa-admin Tests` jobs. It is part of the `build` aggregate gate. Dev PRs and dev
   pushes run only the apps whose files changed (shared packages and root files
   select all, as in image selection); promotion PRs and pushes run all of them. A
   skipped matrix leaves the gate green only when selection succeeded.
-- **gaa-admin is not in CI coverage.** Its full run takes about 40 minutes locally
-  and hit a 30 s test timeout under instrumentation, so its floor is enforced only
-  by `pnpm -C apps/web/gaa-admin run test:coverage` on a developer machine. Add it
-  to `coverageApps` only after a measured CI run fits the job timeout. If that
-  happens, shard it with `vitest run --coverage --shard=i/n --reporter=blob` and
-  merge in a final job with `vitest --mergeReports --coverage`; do not check a
-  floor per shard.
+- **gaa-admin's coverage run** took about 6 minutes on a 4-core Claude Code cloud
+  container (22 Dec 2026). If it outgrows the job timeout, shard it with
+  `vitest run --coverage --shard=i/n --reporter=blob` and merge in a final job with
+  `vitest --mergeReports --coverage`; do not check a floor per shard.
 
 ## Endpoint ledger
 
@@ -369,10 +367,8 @@ reason, because `coverage-baseline.json` is a high-risk path in `risk-tier.mjs`)
 Thresholds are only as honest as the measurement. The web figures on 2026-10-18
 were measured on the default coverage scope of each app (files the suite loads),
 except mbia and signal, which use `src/**` as configured. Keep the scope
-unchanged when raising a floor; changing it moves the number. gaa-admin's floor was
-not re-measured on 2026-10-18 because a full coverage run there took about 41
-minutes locally and hit a 30 s test timeout under instrumentation, so its floor
-stays at the committed value.
+unchanged when raising a floor; changing it moves the number. gaa-admin's floor
+(`src/**`) was measured on 2026-12-22: 80.02 lines, 75.15 branches.
 
 `cms`, `elections`, `docs`, `account` and `hr` have no coverage provider yet (`docs` has
 Vitest and `node --test` suites but no coverage report); adding one is a separate change.

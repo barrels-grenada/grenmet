@@ -210,14 +210,16 @@ export function selectSurface(paths, mode = "affected") {
 }
 
 // Web apps whose Vitest coverage floors CI enforces (scripts/guardrails/
-// coverage-baseline.json). gaa-admin is left out: its full coverage run takes
-// about 40 minutes locally (docs/testing.md, Coverage floors).
+// coverage-baseline.json). gaa-admin's full coverage run took about 6 minutes on
+// a 4-core Claude Code cloud container (22 Dec 2026).
 export const coverageApps = [
   "admin",
   "auth",
   "bookings",
   "cap",
   "events",
+  // The app key of apps/web/gaa-admin (release-scope.mjs).
+  "gmsadmin",
   "gms",
   "gmsdash",
   "mbia",

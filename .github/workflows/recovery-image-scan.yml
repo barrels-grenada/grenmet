@@ -2,15 +2,20 @@ name: Recovery image scan
 
 # The database image for point-in-time recovery (infra/postgres/pitr/Dockerfile, #2195,
 # docs/operations/pitr.md) is published by the owner, not by a release, so the daily image
-# scan does not know it. The same policy, in two places:
-# - a pull request that changes the image builds and scans it. Nothing is pushed.
-# - every day, the approved image that deploys use: scripts/production/recovery-image.txt on
-#   main. No line there means none is approved yet. A red run alerts the owner's phone.
-# The fix is a new image: raise DEBIAN_PATCH_DATE or the WAL-G version, then publish it.
+# scan does not know it. The same policy, applied to:
+# - the image as a pull request changes it: built and scanned, never pushed.
+# - the approved image that deploys use, scripts/production/recovery-image.txt: on the pull
+#   request that approves it, then every day on main. No line there means none is approved
+#   yet. A red daily run alerts the owner's phone.
+# The fix is a new image: raise DEBIAN_PATCH_DATE, the WAL-G version or the base image,
+# then publish it.
 on:
+  # Into dev only: a promotion to staging or main carries the same files again.
   pull_request:
+    branches: [dev]
     paths:
       - infra/postgres/pitr/**
+      - scripts/production/recovery-image.txt
       - .github/workflows/recovery-image-scan.yml
   schedule:
     - cron: "23 5 * * *"
@@ -59,7 +64,6 @@ jobs:
 
   published:
     name: Scan the approved image
-    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -69,11 +73,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # a pull request's merge commit and its first parent, the base
       - name: Read the approved image
         id: approved
         run: |
           file=scripts/production/recovery-image.txt
-          image=$([ ! -f "$file" ] || grep -vE '^(#|$)' "$file" || true)
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet HEAD^1 -- "$file"; then
+            echo "This pull request approves no other image." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          image=$(grep -vE '^(#|$)' "$file") || [ $? -eq 1 ] # 1: no line; a missing file is 2
           if [ -z "$image" ]; then
             echo "No recovery image is approved yet, so there is nothing to scan." >> "$GITHUB_STEP_SUMMARY"
           elif ! [[ "$image" =~ ^ghcr\.io/barrels-grenada/postgres-walg@sha256:[0-9a-f]{64}$ ]]; then
@@ -101,7 +110,7 @@ jobs:
   alert:
     name: Alert the owner
     needs: published
-    if: ${{ always() && needs.published.result != 'success' && needs.published.result != 'skipped' }}
+    if: ${{ always() && github.event_name != 'pull_request' && needs.published.result != 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -112,7 +121,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          printf 'The point-in-time recovery database image has a finding to fix, or its scan failed: %s\nPublish a new image (docs/operations/pitr.md, "Step 0: image").\n' "$RUN_URL" > "$RUNNER_TEMP/alert.md"
+          printf 'The daily scan of the point-in-time recovery database image failed: %s\nRead the run. If the image has findings, publish a new one (docs/operations/pitr.md, "Step 0: image").\n' "$RUN_URL" > "$RUNNER_TEMP/alert.md"
           issue=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label factory-landed --limit 1 --json number --jq '.[0].number // ""')
           if [ -z "$issue" ]; then
             echo "::warning::No open factory-landed issue, so no phone alert was sent for ${RUN_URL}."

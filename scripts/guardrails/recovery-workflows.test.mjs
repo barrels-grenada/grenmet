@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -47,9 +48,23 @@ const job = (name) =>
     .split(LINE_START)
     .find((block) => block.startsWith(`${name}:`));
 
-test("the recovery image is scanned when it changes and every day once published", () => {
-  assert.ok(scan.includes("- infra/postgres/pitr/**"));
-  assert.ok(scan.includes("  schedule:\n"));
+const PULL_REQUEST_PATHS =
+  /^ {2}pull_request:\n {4}branches: \[dev\]\n {4}paths:\n((?: {6}- .*\n)+)/mu;
+const DAILY = /^ {2}schedule:\n {4}- cron: "\d+ \d+ \* \* \*"\n/mu;
+const CONDITION = /^ {4}if: (.*)$/mu;
+const condition = (name) => CONDITION.exec(job(name))?.[1];
+
+test("the recovery image is scanned when it changes, when it is approved and every day", () => {
+  const [, paths] = PULL_REQUEST_PATHS.exec(scan);
+  assert.ok(paths.includes("- infra/postgres/pitr/**\n"));
+  assert.ok(paths.includes("- scripts/production/recovery-image.txt\n"));
+  assert.match(scan, DAILY);
+  assert.equal(
+    condition("build"),
+    expression("github.event_name == 'pull_request'")
+  );
+  // Every trigger: the pull request that approves an image, the schedule and by hand.
+  assert.equal(condition("published"), undefined);
   for (const name of ["build", "published"]) {
     assert.ok(job(name).includes("uses: ./.github/actions/scan-image"), name);
     assert.equal(job(name).includes("continue-on-error"), false, name);
@@ -62,43 +77,90 @@ test("the recovery image is scanned when it changes and every day once published
   assert.ok(job("published").includes("source: remote"));
 });
 
+test("a failed daily scan of the approved image alerts the owner", () => {
+  assert.ok(job("alert").includes("    needs: published\n"));
+  assert.equal(
+    condition("alert"),
+    expression(
+      "always() && github.event_name != 'pull_request' && needs.published.result != 'success'"
+    )
+  );
+  assert.ok(job("alert").includes("gh issue comment"));
+});
+
 test("the recovery image scan never publishes an image", () => {
   assert.ok(job("build").includes("push: false"));
   assert.equal(scan.includes("push: true"), false);
   assert.equal(scan.includes("packages: write"), false);
 });
 
-/** Runs the step that reads the approved image, on a file with this text. */
-function approved(text) {
+const git = (cwd, ...words) =>
+  assert.equal(
+    spawnSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@t.invalid", ...words],
+      {
+        cwd,
+      }
+    ).status,
+    0,
+    words.join(" ")
+  );
+
+/**
+ * Runs the step that reads the approved image, on a file with this text. With `base`, as
+ * on a pull request: the last commit is a merge, and its first parent holds that text.
+ */
+function approved(text, base) {
   const directory = mkdtempSync(join(tmpdir(), "recovery-image-"));
   try {
     mkdirSync(join(directory, "scripts/production"), { recursive: true });
-    if (text !== null)
-      writeFileSync(
-        join(directory, "scripts/production/recovery-image.txt"),
-        text
-      );
+    const file = join(directory, "scripts/production/recovery-image.txt");
+    if (base !== undefined) {
+      git(directory, "init", "-q");
+      writeFileSync(file, base);
+      git(directory, "add", "-A");
+      git(directory, "commit", "-qm", "base");
+    }
+    if (text !== null) writeFileSync(file, text);
+    if (base !== undefined)
+      git(directory, "commit", "-qam", "merge", "--allow-empty");
     const [, body] = RUN_STEP.exec(job("published"));
     const { status } = spawnSync("bash", ["-eo", "pipefail", "-c", body], {
       cwd: directory,
       env: {
         PATH: process.env.PATH,
+        GITHUB_EVENT_NAME: base === undefined ? "schedule" : "pull_request",
         GITHUB_OUTPUT: join(directory, "output"),
         GITHUB_STEP_SUMMARY: join(directory, "summary"),
       },
     });
-    return status === 0
-      ? readFileSync(join(directory, "output"), "utf8")
-      : "refused";
+    if (status !== 0) return "refused";
+    const output = join(directory, "output");
+    return existsSync(output) ? readFileSync(output, "utf8") : "not asked";
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
 }
 
+const APPROVED = `ghcr.io/barrels-grenada/postgres-walg@sha256:${"c".repeat(64)}`;
+
+test("a pull request scans the image it approves, not the one already in use", () => {
+  const next = `${APPROVED.replace("ccc", "ddd")}\n`;
+  for (const [base, text, expected] of [
+    ["# none yet\n", next, `image=${next}`],
+    [`${APPROVED}\n`, next, `image=${next}`],
+    [`${APPROVED}\n`, `${APPROVED}\n`, "not asked"],
+    [`${APPROVED}\n`, "# none yet\n", "image=\n"],
+    ["# none yet\n", "postgres:18\n", "refused"],
+  ])
+    assert.equal(approved(text, base), expected, text);
+});
+
 test("the daily scan takes the approved digest, and only that", () => {
-  const image = `ghcr.io/barrels-grenada/postgres-walg@sha256:${"c".repeat(64)}`;
+  const image = APPROVED;
   for (const [text, expected] of [
-    [null, "image=\n"],
+    [null, "refused"],
     ["# none yet\n", "image=\n"],
     [`# approved\n\n${image}\n`, `image=${image}\n`],
     [`${image}\n${image}\n`, "refused"],
@@ -108,9 +170,9 @@ test("the daily scan takes the approved digest, and only that", () => {
     assert.equal(approved(text), expected, String(text));
 });
 
-test("the scan reads the file that deploys read", () => {
+test("the scan reads the file that deploys read", (t) => {
   const settings = read("scripts/production/render-env.py");
-  if (!settings.includes("PITR_ENABLED")) return;
+  if (!settings.includes("PITR_ENABLED"))
+    return t.skip("the deploy scripts do not support recovery yet");
   assert.ok(settings.includes('"recovery-image.txt"'));
-  assert.ok(read("scripts/production/recovery-image.txt"));
 });

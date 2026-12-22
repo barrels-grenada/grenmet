@@ -46,8 +46,8 @@ Decisions this runbook relies on:
 - Sending is a per-station switch, `sends_enabled`, on by default (PR #4261). It is
   turned off for 78958 before the run and on at cutover.
 - With sending off, approving an hour attempts no send, so the WIS2 and email settings
-  (`WIS2BOX_*`, `EREGISTER_OBS_RECIPIENTS`) are not needed for the run. They are needed
-  before sending goes on (section 5).
+  are not needed for the run. They are needed before sending goes on (section 5, step 2,
+  names them).
 - Observers are trained in sessions on staging, before 4 January.
 
 ## 1. Roles used here
@@ -213,11 +213,14 @@ daily checks 1 to 3 go on.
    route stops sending for 78958. Write both in the issue. The GMS lead tells every observer,
    reviewer and switch holder this hour before the flip. **Observers record both ways up to
    it**, and on paper until the week in step 7 ends.
-2. **Preconditions** (plan, section 1.2): production `WIS2BOX_*` set and a test file reaches
-   wis2box, `EREGISTER_OBS_RECIPIENTS` set, `EREGISTER_SEND_REQUIRE_ACCEPTED` true, worker
-   job `send_wis2_publications` running, the `eregister-sends` and `wis2-sends` monitors
-   configured. Do not switch on without them: every approval would then store refused sends
-   and alert duty, and no report would go out.
+2. **Preconditions** (plan, section 1.2): in production, `WIS2BOX_S3_ENDPOINT_URL`,
+   `WIS2BOX_S3_BUCKET`, `WIS2BOX_TOPIC_HIERARCHY`, `WIS2BOX_S3_ACCESS_KEY_ID` and
+   `WIS2BOX_S3_SECRET_ACCESS_KEY` set and a test file reaches wis2box.
+   **`WIS2BOX_CAP_TOPIC_HIERARCHY` stays unset**: with those five in place, it alone would
+   start sending CAP warnings to wis2box. Also `EREGISTER_OBS_RECIPIENTS` set,
+   `EREGISTER_SEND_REQUIRE_ACCEPTED` true, worker job `send_wis2_publications` running, the
+   `eregister-sends` and `wis2-sends` monitors configured. Do not switch on without them:
+   every approval would then store refused sends and alert duty, and no report would go out.
 3. **Close the earlier hours first.** Every hour before the agreed one is approved, from the
    run and from the days after it: check 2 shows no missing, draft or waiting hour. **After
    the flip, approving any earlier hour sends it**, also a leftover draft or an hour keyed

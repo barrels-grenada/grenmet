@@ -62,17 +62,59 @@ To restore for real, or to run the full drill (owner, on a machine that holds th
 
 ```bash
 # Decrypt one object (never leave the plaintext on a shared disk)
-age -d -i ~/path/to/age-key.txt -o app_prod.dump app_prod_20261210_020000.dump.age
+age -d -i /path/on/the/medium/age-key.txt -o app_prod.dump app_prod_20261210_020000.dump.age
 # Then restore as before (isolated host only)
 RESTORE_CONTAINER=grenmet-restore-1 scripts/production/restore-core.sh app_prod.dump
 # Or run the whole drill: it decrypts with the key file and restores in the throwaway database
-python3 scripts/production/restore-drill.py production --heads heads.json --age-identity ~/path/to/age-key.txt
+python3 scripts/production/restore-drill.py production --heads heads.json --age-identity /path/on/the/medium/age-key.txt
 ```
 
-**Monthly manual decrypt test (owner):** after the scheduled drill on the 1st or the 15th, download
-the newest `.age` object of `app_prod`, decrypt it with `age -d -i`, and run
-`pg_restore --list` on the result (or the full drill command above). Delete the plaintext
-afterwards. If this ever fails, the backups are unreadable: stop and raise it at once.
+**Monthly manual decrypt test (owner):** after the scheduled drill on the 1st or the 15th. It
+takes about 10 minutes, and no file is written.
+
+**The key file stays on its offline medium.** Use it only from there: never save it on the laptop
+or in a synced folder (OneDrive, iCloud and the like), and never open it or copy its text. Never
+send the key file, its text or the backup to anyone, an AI agent included.
+
+1. Open <https://cloud.digitalocean.com/spaces>, **Buckets**, `grenmet-backups`, **Files**, then the folders `production`, year, month and the highest day.
+2. Find the file `app_prod_<date>_<time>.dump.age` with the highest number, click **…** beside it, then **Download** (into the Windows Downloads folder).
+3. Only what is needed runs while the key is connected, so open these steps on your phone. Close every agent session and every other program of this account, in Windows and in Ubuntu (WSL). Timers, background services and background agents count: `systemctl --user stop '*.timer'` stops the timers, `systemctl --user list-units --type=service` names the services, and `ps -u "$USER" -o pid,etime,args` shows what is left. `systemd`, `dbus` and the shell itself may stay. A user account nothing else runs under is better still, or a computer you can wipe afterwards.
+4. In Ubuntu, fetch the published branch and run the script as it is there, not the one in the working copy:
+
+   ```bash
+   git -C ~/grenmet fetch origin dev && bash <(git -C ~/grenmet show origin/dev:scripts/production/test-backup-key.sh)
+   ```
+
+   If your Downloads folder is somewhere else, for example in OneDrive, use the same line with the path of the backup in quotes at its end:
+
+   ```bash
+   git -C ~/grenmet fetch origin dev && bash <(git -C ~/grenmet show origin/dev:scripts/production/test-backup-key.sh) 'C:\Users\<name>\OneDrive\Downloads\<file>'
+   ```
+
+5. When it asks for the key file, connect the medium, drag the file from there into the window and press Enter. Nothing shows while you do. If the key file has a passphrase, type it when it asks.
+6. `PASSED: <n> tables, <n> rows`: put the line that it prints in the [practice record](run-it-alone.md#practice-record), in place of the row with the same name. If a number is much lower than the last time, raise it. The first time, run it once with each copy of the key.
+7. No `PASSED` line, whatever else you see, means it did not pass. `FAILED: ...`: do what that line says. The script takes the newest backup in Downloads, so delete that one before you try the backup of the day before; after a change of key, a backup from before the change needs the old key. If you ask for help, share only the `FAILED` line. If the other copy of the key, a new download and the backup of the day before all fail, the backups are unreadable: stop and raise it at once.
+8. At the end, also after `FAILED`: take the medium out and delete the download. Then run `wsl --shutdown` in PowerShell: the next start of Ubuntu brings the timers back.
+
+`PASSED` proves that this copy of the key opens this file, that nothing of the file is missing, that
+it is a dump of `app_prod`, and that every table and row in it can be read. It does not prove that
+the other copy of the key works, that the data is right, who made the file, or that a database can
+be built from it: the nightly backup job tries that before it encrypts the file. The date comes from
+the file's name.
+
+**If the text of the key was shown or pasted anywhere by mistake,** treat the key as exposed and act
+at once:
+
+1. Clear it everywhere it was. That limits who can still find it; it does not make the key safe again.
+   - **Ubuntu window:** run `history -c && history -w`, then close it.
+   - **PowerShell window:** run `Remove-Item (Get-PSReadLineOption).HistorySavePath`, then close it.
+   - **Clipboard:** **Windows+V**, then **Clear all**. Pinned items stay, so delete those one by one.
+   - **Chat or agent session:** delete the conversation, and the copy that an agent keeps on the computer (`~/.claude/projects`, `~/.codex/sessions`).
+   - **Document, e-mail or message:** delete it, also from the bin, and its older versions.
+2. Make a new key pair and replace the old line in `infra/backups/age-recipients.txt` at once, not after 30 days: [After a leak of the backup key](secret-rotation.md#after-a-leak-of-the-backup-key).
+3. The new line counts only once it is on `main`; the same list has the fast way there. Look at the file on `main` first. Only then run the nightly backup by hand and test the new file with the new key, by the steps above. A backup from before that opens only with the old key, so `FAILED` with the new one does not mean that the backups are lost. If the new key fails on the new file, correct the new line; never bring the old one back.
+4. The exposed key still opens every older backup. When the new one has passed, limit who can reach the older ones or delete them sooner than after 30 days. Keep the old key offline only as long as they are needed.
+
 Losing the private key loses every encrypted backup, so keep two offline copies.
 
 ### File, Sutron and weather archives (#3486)
@@ -89,7 +131,7 @@ afterwards, on the key holder's machine:
 
 ```bash
 python3 scripts/production/restore-files.py success.json ./restored-batch   # verifies size and SHA-256
-age -d -i ~/path/to/age-key.txt -o handoff.tar.gz restored-batch/handoff.tar.gz.age
+age -d -i /path/on/the/medium/age-key.txt -o handoff.tar.gz restored-batch/handoff.tar.gz.age
 ```
 
 The freshness check (`check-backup-age.py`) now fails a marker that lists any plaintext
@@ -108,7 +150,7 @@ Since #3678 the weather batch's Elasticsearch snapshot and MinIO object copies a
 archived and encrypted (`elasticsearch.tar.gz.age`, `minio.tar.gz.age`). Decrypt, then untar:
 
 ```bash
-age -d -i ~/path/to/age-key.txt -o minio.tar.gz restored-batch/minio.tar.gz.age && tar -xzf minio.tar.gz
+age -d -i /path/on/the/medium/age-key.txt -o minio.tar.gz restored-batch/minio.tar.gz.age && tar -xzf minio.tar.gz
 ```
 
 An environment with no MinIO objects ships an empty `minio.tar.gz.age`, so the file is always present.
@@ -127,7 +169,7 @@ from the `grenmet-files-backup@cms-media` timer on the app droplet, with `/etc/g
 
 ```bash
 python3 scripts/production/restore-files.py success.json ./restored-media   # verifies size and SHA-256
-age -d -i ~/path/to/age-key.txt -o media.tar.gz restored-media/media.tar.gz.age
+age -d -i /path/on/the/medium/age-key.txt -o media.tar.gz restored-media/media.tar.gz.age
 mkdir media-check && tar -xzf media.tar.gz -C media-check   # inspect first
 # Stop the web-cms container first (a copy into a running CMS can corrupt uploads),
 # run this, then start web-cms again:
@@ -139,7 +181,8 @@ do the download and `tar -t` check above after setting the timer up and after an
 
 Rotating the key: add the new recipient line to `infra/backups/age-recipients.txt`
 (age encrypts to every line), keep the old key until the last backup made only for it has
-expired (30 days), then remove the old line.
+expired (30 days), then remove the old line. After an exposure do not wait: see "If the text of the
+key was shown" above.
 
 ## Newest and oldest backup
 

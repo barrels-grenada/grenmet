@@ -15,8 +15,9 @@ from typing import Any
 import pyotp
 import pytest
 from cryptography.fernet import Fernet
+from httpx import AsyncClient, Response
 from pydantic import SecretStr
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, event, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import admin_service, app_service, apps, service, totp
@@ -26,6 +27,7 @@ from src.auth.models import Role, User, UserRoleLink
 from src.auth.models import Session as LoginSession
 from src.auth.permissions import seed_permissions_and_roles_async
 from src.auth.utils import create_access_token, decode_access_token
+from src.database import async_engine
 from src.feature_flags import service as flag_service
 from src.feature_flags.keys import ADMIN_CONSOLE_ROLES
 from src.feature_flags.models import FeatureFlag
@@ -34,6 +36,7 @@ from src.utils.datetime import utc_now
 from tests.factories import make_user
 
 CONTROL = "/api/v1/auth/apps/barrels-admin"
+STAFF_ME = "/api/v1/auth/staff/me"
 CLIENT_SECRET = "barrels-admin-test-client-secret"
 CONSOLE_ROLES = ("console-staff", "console-developer", "console-admin")
 
@@ -404,27 +407,31 @@ async def _console_token(db: AsyncSession, user: User, *, mfa: bool) -> dict[str
         expires_delta=service.get_session_access_token_expires_delta(),
         db_session=row,
     )
+    assert "app" not in claims_of(token)
     return {"Authorization": f"Bearer {token}"}
 
 
+@pytest.mark.parametrize("role", ["console-admin", None])
 async def test_privileged_mfa_applies_to_every_console_request_in_enforce_mode(
-    async_client: Any, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    async_client: Any,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    role: str | None,
 ) -> None:
+    """Even without a privileged role, the console session itself requires MFA."""
     monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
     await flag_on(db_async)
-    holder = await person(db_async, role="console-admin")
+    user = await person(db_async, role=role)
     without = await async_client.get(
-        "/api/v1/auth/staff/me",
-        headers=await _console_token(db_async, holder, mfa=False),
+        STAFF_ME, headers=await _console_token(db_async, user, mfa=False)
     )
     assert without.status_code == 403
     assert "Sign in again with your authenticator" in without.text
     passed = await async_client.get(
-        "/api/v1/auth/staff/me",
-        headers=await _console_token(db_async, holder, mfa=True),
+        STAFF_ME, headers=await _console_token(db_async, user, mfa=True)
     )
     assert passed.status_code == 200, passed.text
-    assert passed.json()["email"] == holder.email
+    assert passed.json()["email"] == user.email
 
 
 async def _bearer(
@@ -447,6 +454,82 @@ async def _bearer(
         user=user, expires_delta=timedelta(minutes=5), db_session=row
     )
     return {"Authorization": f"Bearer {token}"}
+
+
+async def _staff_me_with_session_reads(
+    client: AsyncClient, headers: dict[str, str]
+) -> tuple[Response, int]:
+    """Count only the request's session SELECTs. get_db opens a fresh AsyncSession."""
+    reads = 0
+    engine = async_engine.sync_engine
+
+    def record(_conn: object, _cursor: object, statement: str, *_rest: object) -> None:
+        nonlocal reads
+        sql = " ".join(statement.lower().replace('"', "").split())
+        if sql.startswith("select ") and " from session " in sql:
+            reads += 1
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        response = await client.get(STAFF_ME, headers=headers)
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    return response, reads
+
+
+@pytest.mark.parametrize(
+    ("kind", "role"), [("account", None), ("barrels-admin", "console-admin")]
+)
+async def test_authenticated_request_loads_session_once(
+    async_client: AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+    role: str | None,
+) -> None:
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
+    user = await person(db_async, role=role)
+    headers = await _bearer(db_async, user, kind=kind, mfa=True)
+
+    response, reads = await _staff_me_with_session_reads(async_client, headers)
+
+    assert response.status_code == 200, response.text
+    assert reads == 1
+
+
+async def test_revoked_session_still_refused(
+    async_client: AsyncClient, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
+    holder = await person(db_async, role="console-admin")
+    headers = await _console_token(db_async, holder, mfa=True)
+    assert (await async_client.get(STAFF_ME, headers=headers)).status_code == 200
+    assert await service.revoke_user_sessions(session=db_async, user_id=holder.id) == 1
+
+    refused = await async_client.get(STAFF_ME, headers=headers)
+
+    assert refused.status_code == 401, refused.text
+    assert "Your session has ended" in refused.text
+
+
+@pytest.mark.parametrize(("role", "status"), [(None, 200), ("console-admin", 403)])
+async def test_sidless_token_preserves_existing_rules(
+    async_client: AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    role: str | None,
+    status: int,
+) -> None:
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
+    user = await person(db_async, role=role)
+    headers = await _bearer(db_async, user, kind="sid-less")
+
+    response, reads = await _staff_me_with_session_reads(async_client, headers)
+
+    assert response.status_code == status, response.text
+    assert reads == 0
+    if status == 403:
+        assert "Sign in again with your authenticator" in response.text
 
 
 @pytest.mark.parametrize("role", CONSOLE_ROLES)
@@ -728,9 +811,6 @@ async def test_admission_reads_roles_through_user_role_assignment(
     await db_async.commit()
     assert await admin.admits(session=db_async, user=live)
     assert not await admin.admits(session=db_async, user=ended)
-
-
-STAFF_ME = "/api/v1/auth/staff/me"
 
 
 async def test_staff_me_lists_the_keys_of_a_holder(

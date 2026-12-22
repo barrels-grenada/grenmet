@@ -29,7 +29,7 @@ removes data. The focus was the warning desk acceptance cycle on staging.
 <Entry app="gms">Added review notes to expired and cancelled warnings on the desk. #4594</Entry>
 <Entry app="api" status="coming-soon">Added HR notification links to the matching pages of the HR app; they stay off until switched on at go-live. #4503 #4598</Entry>
 <Entry app="api">Added a PostgreSQL 18 image for point-in-time recovery and a local recovery drill; nothing is published or switched on. #4587</Entry>
-<Entry app="api">Added a scheduled health check for SURFACE (the climate data management system) and wis2box (the WIS2 data node) on the weather server; installing it is a separate owner step. #4607</Entry>
+<Entry app="api">Added a scheduled health check for SURFACE (the climate data management system) and wis2box (the node for WIS2, the WMO weather data exchange) on the weather server; installing it is a separate owner step. #4607</Entry>
 <Entry app="api">Added a Staging Smoke journey that checks the HR and Operations request size limits after each staging deploy. #4637</Entry>
 <Entry app="api">Added a schema health test over the main test database and five modules' databases, with a list of accepted exceptions. #4609</Entry>
 </New>
@@ -59,7 +59,7 @@ removes data. The focus was the warning desk acceptance cycle on staging.
 <Entry app="api">Recorded the HR and Operations go-live steps. #4580</Entry>
 <Entry app="api">Added a second daily release window at 13:30 Grenada. #4541</Entry>
 <Entry app="api">Refused strong-copyleft licences in dependency review and updated the Ruff pre-commit hook. #4571 #4559</Entry>
-<Entry app="api">Made each web app's Cloudflare Workers build refuse a request body above that app's limit before the app runs it. This covers the staging Workers today; production hosts still on Docker keep their in-app limits until they move. #4633 #4634</Entry>
+<Entry app="api">Made each web app's Cloudflare Workers build refuse a request body above that app's limit before the app runs it. This covers the staging Workers today; production hosts still on Docker are unchanged until they move. #4633 #4634</Entry>
 <Entry app="gms">Enforced the content security policy on the public weather site, as on the warning hub and events sites. #4606</Entry>
 <Entry app="gms">Added the Cloudflare Turnstile check to the weather site's alert sign-up form, shown once the site key is set. #4628</Entry>
 <Entry app="gms">Sent only accepted readings from the station register to WIS2, and held a corrected reading until its correction is settled. #4625</Entry>

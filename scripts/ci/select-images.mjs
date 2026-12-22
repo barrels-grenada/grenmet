@@ -210,8 +210,9 @@ export function selectSurface(paths, mode = "affected") {
 }
 
 // Web apps whose Vitest coverage floors CI enforces (scripts/guardrails/
-// coverage-baseline.json). gaa-admin's full coverage run took about 6 minutes on
-// a 4-core Claude Code cloud container (22 Dec 2026).
+// coverage-baseline.json). gaa-admin is the slowest: 7 min 33 s of tests in a
+// CI job of 8 min 32 s on 22 Dec 2026, against the job's 20-minute timeout
+// (docs/testing.md, Coverage floors).
 export const coverageApps = [
   "admin",
   "auth",

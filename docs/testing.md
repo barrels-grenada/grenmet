@@ -219,8 +219,9 @@ Where each floor is enforced:
   pushes run only the apps whose files changed (shared packages and root files
   select all, as in image selection); promotion PRs and pushes run all of them. A
   skipped matrix leaves the gate green only when selection succeeded.
-- **gaa-admin's coverage run** took about 6 minutes on a 4-core Claude Code cloud
-  container (22 Dec 2026). If it outgrows the job timeout, shard it with
+- **gaa-admin's coverage run** is the slowest: 281 test files, 7 min 33 s of tests
+  in a CI job of 8 min 32 s on 22 Dec 2026, against the job's 20-minute timeout.
+  If it outgrows the job timeout, shard it with
   `vitest run --coverage --shard=i/n --reporter=blob` and merge in a final job with
   `vitest --mergeReports --coverage`; do not check a floor per shard.
 

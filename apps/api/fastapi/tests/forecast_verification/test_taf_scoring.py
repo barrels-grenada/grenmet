@@ -222,6 +222,18 @@ def test_a_correction_replaces_the_report_of_the_same_time() -> None:
     assert all(seen is right for seen in line.observed.values())
 
 
+def test_a_report_of_slashes_ends_the_one_before_and_is_not_an_observation() -> None:
+    fair = conditions.Conditions(ceiling=8)
+    slashes = read_report("METAR TGPY 100100Z AUTO /////KT //// // ////// 30/25 Q1012")
+    assert slashes == conditions.NOTHING
+    line = timeline.build([(_at(0), fair), (_at(60), slashes), (_at(120), fair)])
+    first = timeline.slot_of(START)
+    assert first + 11 in line.observed
+    assert not {*range(first + 12, first + 24)} & line.observed.keys()
+    assert first + 24 in line.observed
+    assert all(not slots for slots in line.varied.values())
+
+
 def test_a_gap_is_shared_by_its_sides_and_a_long_one_leaves_a_hole() -> None:
     a, b = conditions.Conditions(ceiling=8), conditions.Conditions(ceiling=4)
     first = timeline.slot_of(START)
@@ -466,6 +478,24 @@ def test_a_tempo_that_names_only_the_rain_pauses_the_thunder() -> None:
     assert weather[TafPhenomenon.THUNDERSTORM].false_alarms == 0
     assert weather[TafPhenomenon.THUNDERSTORM].misses == 0
     assert weather[TafPhenomenon.RAIN].hits == 24 * HOUR
+
+
+@pytest.mark.parametrize("group", ["TEMPO", "PROB30", "PROB40 TEMPO"])
+@pytest.mark.parametrize("near", ["VCSH", "VCTS"])
+def test_showers_near_by_do_not_stop_the_prevailing_rain(group: str, near: str) -> None:
+    taf = f"09010KT 9999 RA FEW018 {group} 1005/1011 {near}"
+    wet = _run(taf, [(-1, "09010KT 9999 RA FEW018")])
+    dry = _run(taf, [])
+    for result in (wet, dry):
+        assert _tempo(result, TafGroupElement.WEATHER).slots == 0
+        assert all(w.slots == 0 for w in result.groups.prob_weather.values())
+    assert wet.overall().weather[TafPhenomenon.RAIN].hits == 24 * HOUR
+    assert dry.overall().weather[TafPhenomenon.RAIN].false_alarms == 24 * HOUR
+
+
+def test_becoming_showers_near_by_ends_the_rain() -> None:
+    result = _run("09010KT 9999 RA FEW018 BECMG 1004/1006 VCSH", [])
+    assert result.overall().weather[TafPhenomenon.RAIN].false_alarms == 6 * HOUR
 
 
 def test_mist_hidden_by_the_rain_goes_with_it() -> None:

@@ -96,7 +96,8 @@ class TafStartHour(IntEnum):
         "wind, gusts and weather, over the whole TAF and by hours after validity "
         "began, with how the TEMPO and PROB groups fared. Days are UTC days on which "
         "validity began, by default the last 30 that are over, at most 92. Amendments "
-        "are not scored. A rate is null when there was nothing to count."
+        "are not scored. A rate is null when there was nothing to count. A period with "
+        "more than 1000 TAFs, or with 20,000 METARs or 20,000 SPECIs, is refused (422)."
     ),
     operation_id="forecastVerificationOrgTafs",
     responses={
@@ -105,7 +106,11 @@ class TafStartHour(IntEnum):
             "model": RateLimitedBody,
             "description": "Too many requests; try again later",
         },
-        503: {"model": ApiError, "description": "The weather database is unavailable"},
+        503: {
+            "model": ApiError,
+            "description": "The weather database is unavailable, or other scores are "
+            "still being worked out (with `Retry-After`)",
+        },
     },
 )
 @limiter.limit(TAF_LIMIT, key_func=account_address)

@@ -7,7 +7,9 @@ import type { TafGroupElement } from "./TafGroupElement.js";
 
 /**
  * @description How TEMPO groups fared for one element, over the hours they were in force.
- * The justified, should-be-prevailing, benign and hurt rates add up to 1.
+ * Weather is counted once for each phenomenon, so its hours can be up to three times
+ * those of the groups. The justified, should-be-prevailing, benign and hurt rates add
+ * up to 1, apart from rounding.
  */
 export type TafTempoScore = {
   element: TafGroupElement;

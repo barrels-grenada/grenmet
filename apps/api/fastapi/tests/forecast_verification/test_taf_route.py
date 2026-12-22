@@ -99,7 +99,13 @@ async def test_the_route_scores_the_organisations_tafs(
         IssuedTaf(DAY - timedelta(hours=2), TAF),
         IssuedTaf(DAY - timedelta(hours=1), "TAF TGPY NONSENSE"),
     ]
-    sources.reports.append(ReportText(DAY + timedelta(hours=3), "METAR TGPY ????"))
+    outside = DAY - timedelta(hours=2)
+    sources.reports += [
+        ReportText(outside, "METAR TGPY ????"),
+        ReportText(
+            outside, "METAR TGPY 092200Z AUTO /////KT //// // ////// //// Q////"
+        ),
+    ]
     response = await async_client.get(
         URL, params=PERIOD, headers=headers_for(owner, org.id)
     )
@@ -114,7 +120,7 @@ async def test_the_route_scores_the_organisations_tafs(
         "tafs_expected": 4,
         "tafs_scored": 1,
         "tafs_unreadable": 1,
-        "reports_unreadable": 1,
+        "reports_unreadable": 2,
         "observed_rate": 1.0,
     }
     overall = body["overall"]
@@ -218,7 +224,7 @@ async def test_access_needs_the_entitlement_and_the_key(
         )
         assert refused.status_code == 403
     outsider = await async_client.get(URL, headers=headers_for(owner, bare.id))
-    assert outsider.status_code in {403, 404}
+    assert outsider.status_code == 404
     assert sources.asked == []
 
 
@@ -231,11 +237,37 @@ async def test_a_missing_weather_database_is_an_error_not_an_empty_sky(
     org, owner, _ = await _org(db_async)
     sources.tafs[org.id] = [IssuedTaf(DAY - timedelta(hours=2), TAF)]
     monkeypatch.setattr(verification_sources, "_reports", report_source.reports_between)
-    monkeypatch.setattr(alert_sources, "_session", None)
+
+    async def refused() -> AsyncGenerator[AsyncSession]:
+        raise ConnectionRefusedError
+        yield  # makes it a generator, like the real provider
+
+    for provider in (None, refused):
+        monkeypatch.setattr(alert_sources, "_session", provider)
+        response = await async_client.get(
+            URL, params=PERIOD, headers=headers_for(owner, org.id)
+        )
+        assert response.status_code == 503
+        # A failure gives the turn back.
+        assert not taf_service._SCORING.locked()
+
+
+async def test_a_request_that_waits_too_long_is_told_to_come_back(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    sources: Sources,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    org, owner, _ = await _org(db_async)
+    sources.tafs[org.id] = [IssuedTaf(DAY - timedelta(hours=2), TAF)]
+    monkeypatch.setattr(taf_service, "_SCORING", asyncio.Semaphore(0))
+    monkeypatch.setattr(taf_service, "SCORING_WAIT_SECONDS", 0)
     response = await async_client.get(
         URL, params=PERIOD, headers=headers_for(owner, org.id)
     )
     assert response.status_code == 503
+    assert response.headers["retry-after"] == "0"
+    assert len(sources.asked) == 1  # the TAFs; no report was read
 
 
 async def test_ten_requests_a_minute_for_each_account(
@@ -274,7 +306,7 @@ async def test_scores_are_worked_out_one_at_a_time_without_a_connection(
         nonlocal running, most
         running += 1
         most = max(most, running)
-        await asyncio.sleep(0.01)
+        await asyncio.sleep(0)  # lets the others in, if nothing holds them back
         running -= 1
         return sources.reports
 
@@ -283,6 +315,7 @@ async def test_scores_are_worked_out_one_at_a_time_without_a_connection(
 
     monkeypatch.setattr(verification_sources, "_reports", slow_reports)
     monkeypatch.setattr(taf_service, "end_transaction", end)
+    monkeypatch.setattr(taf_service, "_SCORING", asyncio.Semaphore(1))
 
     async def ask() -> int:
         found = await taf_service.taf_verification(

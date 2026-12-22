@@ -8,6 +8,8 @@ database that is not there raises (503): a missing store is not an unobserved da
 
 from datetime import UTC, datetime
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from src import alert_sources, verification_sources
 from src.exceptions import AppValidationError
 from src.verification_sources import ReportText
@@ -24,6 +26,13 @@ MAX_REPORT_CHARS = 1000
 async def reports_between(
     aerodrome: str, start: datetime, stop: datetime
 ) -> list[ReportText]:
+    try:
+        return await _read(aerodrome, start, stop)
+    except (SQLAlchemyError, OSError) as exc:  # a timeout is an OSError
+        raise alert_sources.WeatherUnavailable from exc
+
+
+async def _read(aerodrome: str, start: datetime, stop: datetime) -> list[ReportText]:
     kinds: tuple[ObservationKind, ...] = ("METAR", "SPECI")
     found: list[tuple[datetime, datetime, str]] = []
     async with alert_sources.open_weather_session() as session:

@@ -109154,7 +109154,7 @@
           "forecast-verification"
         ],
         "summary": "TAF scores at an aerodrome",
-        "description": "The organisation's issued TAFs scored against the METARs and SPECIs that followed, in five minute steps: ceiling, visibility and flight category, wind, gusts and weather, over the whole TAF and by hours after validity began, with how the TEMPO and PROB groups fared. Days are UTC days on which validity began, by default the last 30 that are over, at most 92. Amendments are not scored. A rate is null when there was nothing to count.",
+        "description": "The organisation's issued TAFs scored against the METARs and SPECIs that followed, in five minute steps: ceiling, visibility and flight category, wind, gusts and weather, over the whole TAF and by hours after validity began, with how the TEMPO and PROB groups fared. Days are UTC days on which validity began, by default the last 30 that are over, at most 92. Amendments are not scored. A rate is null when there was nothing to count. A period with more than 1000 TAFs, or with 20,000 METARs or 20,000 SPECIs, is refused (422).",
         "operationId": "forecastVerificationOrgTafs",
         "security": [
           {
@@ -109322,7 +109322,7 @@
             }
           },
           "503": {
-            "description": "The weather database is unavailable",
+            "description": "The weather database is unavailable, or other scores are still being worked out (with `Retry-After`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -177744,7 +177744,7 @@
           "hurt_rate"
         ],
         "title": "TafTempoScore",
-        "description": "How TEMPO groups fared for one element, over the hours they were in force.\n\nThe justified, should-be-prevailing, benign and hurt rates add up to 1."
+        "description": "How TEMPO groups fared for one element, over the hours they were in force.\n\nWeather is counted once for each phenomenon, so its hours can be up to three times\nthose of the groups. The justified, should-be-prevailing, benign and hurt rates add\nup to 1, apart from rounding."
       },
       "TafUpdate": {
         "properties": {

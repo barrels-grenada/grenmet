@@ -6,7 +6,8 @@ a month takes well under a second.
 
 import asyncio
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, time, timedelta
 
 from fastapi.concurrency import run_in_threadpool
@@ -18,6 +19,7 @@ from src.exceptions import AppValidationError
 from src.utils.datetime import utc_now
 from src.verification_sources import IssuedTaf, ReportText
 
+from .exceptions import ScoringBusy
 from .schemas_taf import (
     TafCategoryScore,
     TafCategoryScores,
@@ -43,8 +45,11 @@ START_HOURS = (0, 6, 12, 18)
 LONGEST_TAF = timedelta(hours=30)
 MARGIN = timedelta(hours=3)
 #: One score at a time per API process: it is pure Python and competes with every
-#: other request for the processor.
+#: other request for the processor. It belongs to the first event loop that waits for
+#: it (the API has one), so a test that waits installs its own.
 _SCORING = asyncio.Semaphore(1)
+#: How long a request waits for its turn before it is told to come back.
+SCORING_WAIT_SECONDS = 15
 BASIS = (
     "Original TAFs as issued, compared every five minutes with the METAR or SPECI in "
     "force (NWS Aviation Verify, as adopted by CIMH in 2007). Amendments are not "
@@ -213,7 +218,9 @@ def score_texts(
         start_hour=start_hour,
         use_groups=use_groups,
     )
-    result.reports_unreadable = len(read) - len(usable)
+    result.reports_unreadable = sum(
+        seen is None or seen == conditions.NOTHING for _, seen in read
+    )
     return result
 
 
@@ -228,6 +235,20 @@ def period(
     if (last - first).days >= MAX_DAYS:
         raise AppValidationError(f"The period may cover at most {MAX_DAYS} days")
     return first, last
+
+
+@asynccontextmanager
+async def _turn() -> AsyncGenerator[None]:
+    """Wait for the one place to score; ``ScoringBusy`` when it takes too long."""
+    try:
+        async with asyncio.timeout(SCORING_WAIT_SECONDS):
+            await _SCORING.acquire()
+    except TimeoutError as exc:
+        raise ScoringBusy(SCORING_WAIT_SECONDS) from exc
+    try:
+        yield
+    finally:
+        _SCORING.release()
 
 
 async def taf_verification(
@@ -248,7 +269,7 @@ async def taf_verification(
     )
     # The main database has nothing more to give: hold no connection while waiting.
     await end_transaction(session)
-    async with _SCORING:
+    async with _turn():
         reports = (
             await verification_sources.reports(
                 aerodrome, first - MARGIN, stop + LONGEST_TAF + MARGIN

@@ -25,8 +25,11 @@ The route takes `aerodrome` (default TGPY), `start` and `end` (UTC days on which
 began; the last 30 that are over by default, at most 92), `start_hour` (0, 6, 12 or 18)
 and `include_groups` (off leaves out TEMPO and PROB). Results are computed on request and
 not stored. They name no forecaster, by design. An account may ask 10 times a minute, and
-each API process works out one score at a time. A period with more than 1000 TAFs or 20,000
-METARs is refused, never cut short.
+each API process works out one score at a time; a request that waits 15 seconds for its turn
+gets a 503 with `Retry-After`. A period with more than 1000 TAFs, or with 20,000 METARs or
+20,000 SPECIs, is refused, never cut short. A score of one day and one start hour is the
+score of a single TAF, which a roster could link to a forecaster: decide who may see that
+before a screen is built.
 
 For reports kept outside the platform, save the TAFs and the METARs of a month as two text
 files outside the repository, then from `apps/api/fastapi`:
@@ -63,7 +66,8 @@ overall and by hours after validity began: 0-3, 3-6, 6-12, 12-18, 18-24 and 24-3
   is 5 kt or less forecast and 6 kt or less observed.
 - **Gusts** count from 16 kt; the speed is right when less than 10 kt out.
 - **Weather:** rain or showers, thunderstorms, and fog, mist or haze. The last counts only
-  below 3 miles, or from 3 to 5 miles without rain. Weather in the vicinity does not count.
+  below 3 miles, or from 3 to 5 miles without rain. Weather in the vicinity does not count,
+  and a TEMPO or PROB group that names only that (VCSH, VCTS) says nothing about the weather.
 
 **Which TAFs.** Original TAFs only. An amendment is not scored and does not remove the
 original. A TAF issued late is scored from its time of issue. Of several for one period,
@@ -107,7 +111,8 @@ GMS should confirm the three-hour rule: it decides how often a TEMPO is called j
 It is one constant, `VARIABILITY_WINDOW` in `timeline.py`.
 
 Left out: the comparison with model guidance (MOS, not produced for Grenada), snow and
-freezing weather, drizzle, and results by forecaster.
+freezing weather as elements of their own (freezing rain counts as rain), drizzle, and
+results by forecaster.
 
 ## How it was checked
 

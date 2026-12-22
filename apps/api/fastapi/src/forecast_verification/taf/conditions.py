@@ -81,6 +81,10 @@ class Conditions:
     weather: frozenset[TafPhenomenon] | None = None
 
 
+#: A report that says nothing, such as one of slashes only.
+NOTHING = Conditions()
+
+
 @dataclass(frozen=True)
 class Group:
     """What one TAF group states; ``None`` is an element it does not mention."""
@@ -238,8 +242,11 @@ def _taf_wind(forecast: taf_reader.Forecast) -> Wind | None:
     )
 
 
-def taf_group(forecast: taf_reader.Forecast) -> Group:
-    """The elements one group of a TAF states."""
+def taf_group(forecast: taf_reader.Forecast, *, temporary: bool = False) -> Group:
+    """The elements one group of a TAF states.
+
+    A ``temporary`` group (TEMPO, PROB) that names only weather in the vicinity says
+    nothing about the aerodrome: showers near by do not stop the prevailing rain."""
     if forecast.cavok:
         return Group(
             wind=_taf_wind(forecast),
@@ -258,7 +265,12 @@ def taf_group(forecast: taf_reader.Forecast) -> Group:
             heights.append(forecast.vertical_visibility_ft)
         ceiling = ceiling_category(min(heights, default=None))
     weather: frozenset[TafPhenomenon] | None = None
-    if forecast.weather or forecast.no_significant_weather:
+    only_near = bool(forecast.weather) and all(
+        token.startswith("VC") for token in forecast.weather
+    )
+    if forecast.no_significant_weather or (
+        forecast.weather and not (temporary and only_near)
+    ):
         weather = NO_WEATHER.union(*(_phenomena(token) for token in forecast.weather))
     return Group(
         wind=_taf_wind(forecast),

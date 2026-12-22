@@ -89,7 +89,9 @@ class TafProjectionScore(BaseModel):
 class TafTempoScore(BaseModel):
     """How TEMPO groups fared for one element, over the hours they were in force.
 
-    The justified, should-be-prevailing, benign and hurt rates add up to 1."""
+    Weather is counted once for each phenomenon, so its hours can be up to three times
+    those of the groups. The justified, should-be-prevailing, benign and hurt rates add
+    up to 1, apart from rounding."""
 
     element: TafGroupElement
     hours: float
@@ -131,7 +133,7 @@ class TafCoverage(BaseModel):
     tafs_scored: int
     #: TAFs whose text could not be read; they are left out, never guessed at.
     tafs_unreadable: int
-    #: METARs and SPECIs left out: NIL, or nothing in them could be read.
+    #: METARs and SPECIs that say nothing: NIL, slashes only, or no part could be read.
     reports_unreadable: int
     #: Share of the forecast hours that a METAR or SPECI covers.
     observed_rate: float | None

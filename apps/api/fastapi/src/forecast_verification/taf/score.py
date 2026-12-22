@@ -105,7 +105,7 @@ class Result:
     tafs_scored: int = 0
     #: Texts the TAF reader refuses. They are counted, never guessed at.
     tafs_unreadable: int = 0
-    #: Reports left out: NIL, or nothing in them could be read.
+    #: Reports that say nothing: NIL, slashes only, or no part could be read.
     reports_unreadable: int = 0
     slots: int = 0
     slots_observed: int = 0
@@ -135,7 +135,9 @@ def _plan(taf: taf_reader.Taf) -> _Plan | None:
     steps: list[tuple[int, bool, conditions.Group]] = []
     overlays: list[Overlay] = []
     for change in taf.changes:
-        group = conditions.taf_group(change)
+        group = conditions.taf_group(
+            change, temporary=change.indicator not in ("FROM", "BECOMING")
+        )
         if change.indicator == "FROM":
             steps.append((slot_of(change.start), True, group))
         elif change.indicator == "BECOMING":

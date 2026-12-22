@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 
-from .conditions import Conditions, TafPhenomenon, scored_weather
+from .conditions import NOTHING, Conditions, TafPhenomenon, scored_weather
 
 SLOT_SECONDS = 300
 SLOTS_PER_HOUR = 12
@@ -125,7 +125,9 @@ def _varied(changes: list[int]) -> frozenset[int]:
 
 
 def build(reports: Iterable[tuple[datetime, Conditions]]) -> Timeline:
-    """The timeline of a series of reports. Of two in one slot the later given wins."""
+    """The timeline of a series of reports. Of two in one slot the later given wins.
+
+    A report that says nothing ends the one before it and leaves its time unobserved."""
     at = {slot_of(moment): conditions for moment, conditions in reports}
     slots = sorted(at)
     observed: dict[int, Conditions] = {}
@@ -142,6 +144,7 @@ def build(reports: Iterable[tuple[datetime, Conditions]]) -> Timeline:
         observed.update(
             dict.fromkeys(range(following - behind, following), at[following])
         )
+    observed = {slot: seen for slot, seen in observed.items() if seen != NOTHING}
     changes: dict[Element, list[int]] = {element: [] for element in Element}
     for slot in sorted(observed):
         before = observed.get(slot - 1)

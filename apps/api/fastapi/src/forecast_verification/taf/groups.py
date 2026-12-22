@@ -198,7 +198,9 @@ class _Slot:
         self.timeline = timeline
         self.tallies = tallies
         named = self.group.weather or frozenset()
-        self.weather_seen = bool(named & (seen.weather or frozenset()))
+        self.weather_seen = bool(
+            named & scored_weather(seen.weather or frozenset(), seen.visibility)
+        )
 
     def _varied(self, element: Element) -> bool:
         return self.slot in self.timeline.varied[element]

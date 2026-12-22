@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import worker, {
+  promotionAlert,
+} from "../../infra/workers/promote-trigger/src/index.ts";
 import {
   assertStagingOnly,
   buildBody,
@@ -138,10 +141,154 @@ test("promotion is off by default and the hold switch stops it", () => {
   assert.equal(promote.match(CRON_LINE).length, 1);
   assert.ok(
     read("infra/workers/promote-trigger/wrangler.jsonc").includes(
-      '"crons": ["17 12-21 * * MON-FRI"]'
+      '"crons": ["17,48 12-21 * * MON-FRI"]'
     )
   );
   assert.match(promote, SERIAL_CONCURRENCY);
+});
+
+const workerCron = read("infra/workers/promote-trigger/wrangler.jsonc").match(
+  /"crons": \["([^"]+)"\]/u
+)[1];
+const missed = "2026-12-22T15:17:00.000Z";
+const alertAt = (now, overrides = {}) =>
+  promotionAlert({
+    cron: workerCron,
+    now: Date.parse(now),
+    enabled: "true",
+    lastStart: "2026-12-22T14:17:05Z",
+    ...overrides,
+  });
+
+test("a promotion has 30 full minutes to start, including the last weekday slot", () => {
+  assert.equal(alertAt("2026-12-22T15:47:00Z"), null);
+  assert.deepEqual(alertAt("2026-12-22T15:47:01Z"), { open: missed });
+  assert.equal(alertAt("2026-12-22T15:48Z", { lastStart: missed }), null);
+  assert.deepEqual(alertAt("2026-12-25T21:48Z", { lastStart: null }), {
+    open: "2026-12-25T21:17:00.000Z",
+  });
+});
+
+test("no promotion alert during a hold or with automation off or unset", () => {
+  for (const flags of [
+    { hold: "true" },
+    { enabled: "false" },
+    { enabled: undefined },
+  ]) {
+    assert.equal(alertAt("2026-12-22T15:48Z", flags), null);
+  }
+});
+
+test("Monday starts with a fresh grace period after the weekend", () => {
+  const friday = { lastStart: "2026-12-18T21:18Z" };
+  for (const now of [
+    "2026-12-19T15:48Z",
+    "2026-12-20T15:48Z",
+    "2026-12-21T11:48Z",
+    "2026-12-21T12:47Z",
+  ]) {
+    assert.equal(alertAt(now, friday), null);
+  }
+  assert.deepEqual(alertAt("2026-12-21T12:48Z", friday), {
+    open: "2026-12-21T12:17:00.000Z",
+  });
+});
+
+test("report a slot once and close the outstanding issue on recovery", () => {
+  const issue = { slot: missed, number: 7, state: "open" };
+  assert.equal(alertAt("2026-12-22T15:49Z", { issue }), null);
+  assert.equal(alertAt("2026-12-22T16:48Z", { issue }), null);
+  // A late recovery followed by another miss still needs an open warning.
+  assert.equal(
+    alertAt("2026-12-22T16:48Z", { issue, lastStart: "2026-12-22T15:50Z" }),
+    null
+  );
+  assert.equal(
+    alertAt("2026-12-22T15:49Z", { issue: { ...issue, state: "closed" } }),
+    null
+  );
+  assert.deepEqual(
+    alertAt("2026-12-22T16:48Z", { issue, lastStart: "2026-12-22T16:19Z" }),
+    { close: 7 }
+  );
+});
+
+test("the check cron never dispatches and only closes its own issue", async (t) => {
+  const writes = [];
+  let start = "2026-12-22T14:18Z";
+  const issues = [{ title: "Unrelated", state: "open", number: 2 }];
+  t.mock.method(globalThis, "fetch", (url, init) => {
+    assert.equal(init.redirect, "manual");
+    const { pathname, searchParams } = new URL(url);
+    if (init.method === "POST" || init.method === "PATCH") {
+      const body = JSON.parse(init.body);
+      writes.push([init.method, pathname.split("/").at(-1), body]);
+      if (pathname.endsWith("/dispatches")) {
+        return new Response(null, { status: 204 });
+      }
+      issues.push({ ...body, state: "open", number: 7 });
+      return Response.json({}, { status: init.method === "POST" ? 201 : 200 });
+    }
+    if (pathname.endsWith("/promote-staging.yml/runs")) {
+      assert.equal(searchParams.get("branch"), "main");
+      return Response.json({ workflow_runs: [{ run_started_at: start }] });
+    }
+    if (pathname.endsWith("/actions/variables")) {
+      return Response.json({
+        total_count: 1,
+        variables: [{ name: "PROMOTE_STAGING_ENABLED", value: "true" }],
+      });
+    }
+    if (pathname === "/user") {
+      return Response.json({ login: "test-bot" });
+    }
+    assert.ok(pathname.endsWith("/issues"));
+    assert.equal(searchParams.get("labels"), "staging-promotion-missed");
+    assert.equal(searchParams.get("creator"), "test-bot");
+    assert.equal(searchParams.get("state"), "all");
+    return Response.json(issues);
+  });
+  const tick = (time) =>
+    worker.scheduled(
+      { cron: workerCron, scheduledTime: Date.parse(time) },
+      { GITHUB_DISPATCH_TOKEN: "test-token" }
+    );
+  await tick("2026-12-22T15:17Z");
+  await tick("2026-12-22T15:48Z");
+  await tick("2026-12-22T15:48Z");
+  start = "2026-12-22T16:18Z";
+  await tick("2026-12-22T16:48Z");
+  assert.deepEqual(writes[0], ["POST", "dispatches", { ref: "main" }]);
+  assert.deepEqual(writes[1].slice(0, 2), ["POST", "issues"]);
+  assert.ok(writes[1][2].title.includes(missed));
+  assert.deepEqual(writes[1][2].labels, ["staging-promotion-missed"]);
+  assert.deepEqual(writes[2], ["PATCH", "7", { state: "closed" }]);
+  assert.equal(writes.length, 3);
+});
+
+test("without the extra token rights the check is quiet and dispatch works", async (t) => {
+  const writes = [];
+  let status = 403;
+  t.mock.method(globalThis, "fetch", (url, init) => {
+    if (init.method === "POST") {
+      writes.push(new URL(url).pathname.split("/").at(-1));
+      return new Response(null, { status: 204 });
+    }
+    if (new URL(url).pathname.endsWith("/runs")) {
+      return Response.json({ workflow_runs: [] });
+    }
+    return new Response(null, { status });
+  });
+  const tick = (time) =>
+    worker.scheduled(
+      { cron: workerCron, scheduledTime: Date.parse(time) },
+      { GITHUB_DISPATCH_TOKEN: "test-token" }
+    );
+  await tick("2026-12-22T15:17Z");
+  await tick("2026-12-22T15:48Z");
+  assert.deepEqual(writes, ["dispatches"]);
+  status = 500;
+  await assert.rejects(tick("2026-12-22T15:48Z"));
 });
 
 test("workflows keep minimal permissions", () => {

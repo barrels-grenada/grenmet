@@ -105,25 +105,46 @@ enough there.
 GitHub's scheduler drops or delays `promote-staging.yml` runs by hours (10 Dec
 2026). The Worker `infra/workers/promote-trigger/` dispatches the workflow
 (`POST .../actions/workflows/promote-staging.yml/dispatches`, `{"ref":"main"}`)
-at the same hourly weekday slots (`17 12-21 * * MON-FRI` UTC, 08:17 to 17:17 in Grenada; named days because Cloudflare numbers weekdays differently from GitHub). The GitHub schedule stays
+at the same hourly weekday slots. The first minute in the Worker cron
+(`17,48 12-21 * * MON-FRI` UTC) dispatches and the second checks for a start.
+The GitHub schedule stays
 as a fallback; the workflow is idempotent, so a double run is harmless. The
 Worker has no fetch handler, never logs the token (the status code is in the error), and a non-204 answer
 fails the cron invocation so it shows in Cloudflare. Nothing deploys it from CI.
 
-Owner steps (once):
+At :48 the Worker checks starts of `promote-staging.yml` on `main`. If the
+planned start is more than 30 minutes overdue, it opens one issue labelled
+`staging-promotion-missed`. Further misses leave that issue open. The next
+check that sees a start at or after the missed time closes it. This checks
+workflow starts only. A successful deployment is a separate check. The
+monitor stays quiet while held or disabled. Until the token has the two
+extra rights below, GitHub answers 403 and the check does nothing, without
+failing. Any other API error fails the check in Cloudflare. Dispatch is a
+separate invocation and is not affected.
+
+**Every change to `wrangler.jsonc` requires the owner to redeploy.** From
+`infra/workers/promote-trigger/` run `pnpm exec wrangler deploy`, then compare
+Triggers with the file. A stale or stopped Worker can miss both events.
+
+Owner setup:
 
 0. Do not create the token until #3426 is merged.
 1. Create a dedicated fine-grained token on GitHub (not one shared with
    anything else): repository `barrels-grenada/grenmet` only, permission
-   Actions read and write, nothing else (Metadata read is automatic). Set a
+   Actions read and write for dispatch and run history. The monitor also needs
+   Variables read for the switches and Issues read and write for alerts.
+   Grant these on the existing token when upgrading and create the repository
+   label `staging-promotion-missed` before enabling checks. Keep the same token
+   account on renewal so it can find its own issues. Set a
    90-day expiry and diarise the renewal.
 2. From `infra/workers/promote-trigger/`, store it:
    `pnpm exec wrangler secret put GITHUB_DISPATCH_TOKEN` (paste at the prompt).
 3. Deploy: `pnpm exec wrangler deploy`.
-4. Check: Cloudflare, Workers, `promote-trigger`, Triggers shows both crons.
+4. Check: Cloudflare, Workers, `promote-trigger`, Triggers shows the combined cron.
    The Worker writes no success log line: after the next slot, a successful
    cron invocation in Cloudflare and a `workflow_dispatch` run of
-   `promote-staging.yml` in the Actions tab mean it worked. A failure shows as
+   `promote-staging.yml` in the Actions tab mean dispatch worked. Check the
+   separate :48 invocation too. A failure shows as
    a failed invocation with the status code in the error.
 
 What the token can do. Actions write is wider than "promote staging": the
@@ -136,7 +157,8 @@ required reviewers, with these branch policies: `build` (dev), `staging`
 (staging), and `cloudflare-preview`, `production-backup`,
 `production-monitoring`, `staging-backup`, `staging-monitoring` and
 `staging-promotion` (main)). The restore-drill dispatch input risk is tracked in
-#3426. The Worker only ever sends `{"ref":"main"}` to
+#3426. The additional permissions allow reading repository variables and
+editing repository issues. The Worker dispatches only `{"ref":"main"}` to
 `promote-staging.yml`, but anyone with Workers edit rights on the Cloudflare
 account can redeploy the Worker or read the secret's use, so treat that
 permission as equal to this token. Keep the token dedicated, expiry at 90 days,

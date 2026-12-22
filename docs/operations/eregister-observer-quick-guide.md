@@ -12,21 +12,29 @@
 | First hour of the run | **20:00, Sunday 3 January 2027** | 00:00, Monday 4 January |
 | Last hour of the run | 19:00, Sunday 17 January 2027 | 23:00, Sunday 17 January |
 
-One page for the observer on duty. For the two weeks of the run you record every
-hour of station 78958 twice: the old way, and here. **Do not stop after the last hour:**
-keep recording both ways, every hour, up to the first hour that the eRegister sends. Your
-GMS lead tells you beforehand which hour that is. From that hour on, keep recording here,
-and also keep the old record until your GMS lead says to stop. Until then the old method
-stays the record and the fallback. This guide names no person and no contact: your GMS lead
-gives you those.
+One page for the observer on duty. **What you do today goes on unchanged:** the paper register,
+the Excel sheet, the email through EDIS, and any other form or website where you enter the hour
+today. For the run you also record every hour of station 78958 here, in the new eRegister in GMS
+Admin. That is the only addition, and it comes last: **send the report you send today first, then key
+eRegister,** so that the extra work never delays it.
+
+**Do not stop after the last hour.** Keep all of it going, every hour, until your GMS lead tells you
+otherwise in writing.
+
+**The SYNOP email through EDIS stops only when your GMS lead tells you in writing: "Stop the email
+from hour X."** Until you have that in writing, send it every hour. If you are not sure, call your
+GMS lead, and send the hour if you cannot reach them. METAR, SPECI and TAF stay on EDIS. The Excel
+sheet stops after the email, and the paper register last of all.
+
+This guide names no person and no contact: your GMS lead gives you those.
 
 ## Before your first hour
 
 - Sign in with your own Barrels account (no shared logins; every entry is
   recorded against you). Your GMS lead has given you the observer role.
-- Open GMS Admin, then **wxRegister** in the sidebar. It opens the hourly entry
-  (`/wxproducts/hourly`) directly. The page shows the station and the observation hour in
-  UTC.
+- Open GMS Admin, then **wxRegister** in the sidebar (`/wxproducts/hourly`). The first screen is the
+  **Observation archive**; **New observation** opens the form for the hour. The page shows the station
+  and the observation hour in UTC.
 - Check the hour shown at the top is the hour you are observing. Times are UTC.
 
 ## Entering an hour
@@ -38,15 +46,20 @@ gives you those.
 2. Keying a value in the upper cell of a column (for example gust, over wind
    speed) is part of the same column; fill it only when the paper register would.
 3. Fill the time marks and the METAR/SPECI box only when you have them for that
-   hour.
+   hour. A wind or temperature in the METAR that is not possible is an error, like one in the
+   coded groups. An hour saved earlier with such a METAR is refused when it is approved or
+   sent, until you correct it.
 4. The page checks as you go. A red **Error · fix before saving** list blocks the
    save: fix each line, then continue. Yellow notes are advice: read them, and
    confirm only if the value really is what you observed.
 
 ## Save and approve
 
-- **Save draft** keeps what you typed without approving it. A draft is not
-  published and is not counted as the hour being recorded.
+- **Save draft** keeps what you typed without approving it. A draft is not counted as the
+  hour being recorded.
+- **The public weather pages show each hour as soon as you save it, also a draft,** marked
+  provisional until it is approved. So enter only real values, never a trial, and correct a wrong
+  one at once.
 - **Save and approve** checks, saves and approves in one step. If there are
   notes it asks you to confirm them first. When it says **Approved** the hour is
   recorded.
@@ -55,9 +68,18 @@ gives you those.
 - **Save and approve also queues the WIS2 and email sends** for that hour, for
   every observer, without pressing anything else. **During the record-only parallel
   run, sending is switched off for station 78958, so approving records the hour and
-  nothing is sent.** The GMS Admin banner says so (#4263), and any send that is
-  refused is logged. Do not press the send buttons until your GMS lead says
-  that sending is on.
+  nothing is sent to WMO.** The page says so in a yellow banner (#4263), and any send that is
+  refused is logged.
+- **Never press the send buttons,** also not once sending is on: approving is enough. A send
+  button first saves what the form holds, and that can replace the approved hour with a
+  correction.
+- **Before you start each hour, look for the yellow banner that says "Sending is switched off".** It
+  is on the first screen only, not in the form: look before you press **New observation**. Until
+  your GMS lead says that sending is on, it has to be there. An open page does not notice a change,
+  so reload it first and wait a few seconds. If the banner is missing, or a yellow banner
+  says that the switch **could not be read**, approve nothing: save the hour as a draft, go on with
+  everything else you do for the hour today, and call your GMS lead at once, also at night. Do the
+  same if you see that eRegister has sent something. Approve the draft when your GMS lead says so.
 - The **Send last obs** and **Email observation** buttons are hidden if your role
   does not allow them. Only the email button explains why it is blocked, and only
   before the hour is approved.
@@ -69,6 +91,9 @@ gives you those.
   register does not overwrite: it keeps the old observation struck out and saves
   your new values as a correction, which you then approve. A corrected report
   carries a correction label.
+- **During the run a correction here changes the public weather pages, but it does not reach WMO.** If
+  the same mistake is in the paper register, the Excel sheet or the report you sent, correct it
+  there too, the way you do today.
 - If the hour was recorded by someone else, the same rule applies: your save is a
   correction, the original stays listed.
 - Observers can also **Reject** and **Reopen** entries. Reject (with a reason)
@@ -79,19 +104,19 @@ gives you those.
 
 ## If something does not work
 
-- **Cannot sign in or no register access:** use the old method for the hour, and
-  tell your GMS lead. Do not use someone else's account.
+- **Cannot sign in or no register access:** go on with everything else you do for the hour today,
+  and tell your GMS lead. Do not use someone else's account.
 - **"Draft could not be saved" or "could not be approved":** try once more. If it
-  fails again, write the hour on paper (the old method is always the record) and
-  tell your GMS lead.
-- **The page or the whole app is down:** keep observing and recording the old way.
-  Do not wait for the app. Note each missed hour with its UTC time and the reason.
-- **When it is back:** key the missed hours in order from your paper record, with
-  the right observation hour, then Save and approve each. Tell your GMS lead which
-  hours were entered late so the daily check can explain them.
+  fails again, tell your GMS lead. The hour is safe in the paper register, which is always
+  the record.
+- **The page or the whole app is down:** keep observing, and go on with everything else you do for
+  the hour today: the paper register, the Excel sheet, the EDIS email and any other form. Do not wait
+  for the app. Note each missed hour with its UTC time and the reason.
+- **When it is back:** key the missed hours in order from the paper register, with the right
+  observation hour, then Save and approve each. Tell your GMS lead which hours were entered late so
+  the daily check can explain them.
 - **Once your GMS lead says that sending is on:** ask them before you enter or change any
-  earlier hour, and never press a send button for one. Approving it would send a second
-  report.
+  earlier hour. Approving it would send a second report.
 - **Something looks wrong in the numbers** (a derived value, a warning that makes
   no sense): do not change the entry to make it go away. Note the hour and the
   warning and tell your GMS lead.
@@ -100,6 +125,6 @@ gives you those.
 
 - Every hour of the UTC day has an approved entry (nothing left as a draft). The UTC day
   ends with the 19:00 hour in Grenada.
-- Any difference between the old record and eRegister is written down with the
-  hour, the element, both values and the reason. The daily comparison is
-  described in the cutover plan.
+- The Excel sheet is complete up to the 19:00 hour too, that evening or as soon as you fill it in
+  from paper: a day is compared with eRegister when its sheet is complete. The paper register
+  settles any difference.

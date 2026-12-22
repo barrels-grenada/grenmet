@@ -446,7 +446,8 @@ that holds the observations and sends them to WIS2. **How long.** Not measured.
 **Good looks like.** `GET /api/v1/eregister/stations/<id>` returns the station
 with the right kind, hours and `active: true`, and a change-history entry exists.
 For the model case read the 78958 checks in
-[the 78958 cutover](eregister-78958-cutover.md).
+[the 78958 cutover](eregister-78958-cutover.md). What that page says about the cutover
+itself is an earlier draft: do not follow it.
 
 **Detail.** [eRegister 78958 cutover](eregister-78958-cutover.md),
 [observation network inventory](observation-network-inventory.md),

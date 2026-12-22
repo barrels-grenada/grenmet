@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-391 variables.
+395 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -407,9 +407,13 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `WIS2BOX_THERMOMETER_HEIGHT_M` | api: eregister | no | no | `1.7` |
 | `WIS2BOX_TOPIC_HIERARCHY` | api: eregister | no | no | `"origin/a/wis2/gd-metservice/data/core/weather/surface-based-observations/synop"` |
 | `WIS2BOX_WIGOS_ID` | api: eregister | no | no | `"0-20000-0-78958"` |
+| `WXPRODUCTS_DATABASE_MAX_OVERFLOW` | api: wxproducts | no | no | `10` |
+| `WXPRODUCTS_DATABASE_POOL_SIZE` | api: wxproducts | no | no | `5` |
 | `WXPRODUCTS_DATABASE_URL` | api: wxproducts | yes | no | hidden (secret) |
 | `WXPRODUCTS_DB_NAME` | api: wxproducts/migrations/env | no | no | computed |
 | `WXWATCH_ALERT_ORGANISATION_ID` | api: wxwatch | no | no | `"gaa"` |
+| `WXWATCH_DATABASE_MAX_OVERFLOW` | api: wxwatch | no | no | `10` |
+| `WXWATCH_DATABASE_POOL_SIZE` | api: wxwatch | no | no | `5` |
 | `WXWATCH_DATABASE_URL` | api: wxwatch | yes | no | hidden (secret) |
 | `WXWATCH_DB_NAME` | api: wxwatch/migrations/env | no | no | computed |
 | `WXWATCH_FEED_IGNORED_SOURCES` | api: wxwatch | no | no | `""` |

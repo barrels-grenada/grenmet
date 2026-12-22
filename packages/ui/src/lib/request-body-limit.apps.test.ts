@@ -160,8 +160,9 @@ describe("Worker entries cap request bodies", () => {
       "const a = 'x // y'; \n"
     );
     expect(stripJsonc("const b = `p /* q */`;")).toBe("const b = `p /* q */`;");
-    expect(stripJsonc("const c = 'it\\'s'; /* gone */ d")).toBe(
-      "const c = 'it\\'s';  d"
+    // The // after the escaped quote is still inside the string.
+    expect(stripJsonc("const c = 'it\\'s // x'; /* gone */ d")).toBe(
+      "const c = 'it\\'s // x';  d"
     );
   });
 

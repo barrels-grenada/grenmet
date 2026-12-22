@@ -97,6 +97,8 @@ export const INVITE = /invite/iu;
 export const FORECASTS_HEADING = /^forecasts$/iu;
 
 // CAP warning desk and public hub (apps/web/cap).
+// The desk has an error page of its own, with its own words.
+export const DESK_ERROR = /this desk page failed/iu;
 export const BOARD_HEADING = /^warning board$/iu;
 export const NEW_WARNING = /^new warning$/iu;
 export const EXERCISE_NOTICE =
@@ -557,6 +559,18 @@ export const APP_WORDS: AppWord[] = [
       },
     ],
     shown: ["Forecasts"],
+  },
+  {
+    name: "DESK_ERROR",
+    pattern: DESK_ERROR,
+    journeys: ["cap-warning-cycle.signed-in"],
+    sources: [
+      {
+        file: "apps/web/cap/src/app/desk/error.tsx",
+        text: "This desk page failed",
+      },
+    ],
+    shown: ["This desk page failed"],
   },
   {
     name: "BOARD_HEADING",

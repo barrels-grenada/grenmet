@@ -3,7 +3,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { APP_WORDS } from "./app-words.ts";
+import * as words from "./app-words.ts";
+
+const { APP_WORDS } = words;
 
 // The words the staging journeys look for are tied to the app source that
 // writes them (#1634). The table is tests/staging/app-words.ts.
@@ -27,6 +29,17 @@ test("every word a staging journey looks for is still written in its app source"
     }
   }
   assert.deepEqual(missing, []);
+});
+
+test("every exported pattern is tied to its app source", () => {
+  const tied = new Set(APP_WORDS.map((word) => word.pattern));
+  const untied = Object.entries(words)
+    .filter(([, value]) => value instanceof RegExp && !tied.has(value))
+    .map(
+      ([name]) =>
+        `${name} has no entry in APP_WORDS (tests/staging/app-words.ts); add its app source file and the text there.`
+    );
+  assert.deepEqual(untied, []);
 });
 
 test("every pattern matches what its example page shows", () => {

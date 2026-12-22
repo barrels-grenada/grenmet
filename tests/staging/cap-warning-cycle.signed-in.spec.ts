@@ -3,7 +3,7 @@ import { newRunId } from "../kit";
 import { processEnv } from "../kit/env";
 import {
   BOARD_HEADING,
-  ERROR_BOUNDARY,
+  DESK_ERROR,
   EXERCISE_NOTICE,
   NEW_WARNING,
 } from "./app-words";
@@ -187,7 +187,7 @@ test.describe("CAP desk, warning cycle", {
     await expect(
       page.getByRole("heading", { level: 1, name: BOARD_HEADING })
     ).toBeVisible();
-    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+    await expect(page.getByText(DESK_ERROR)).toHaveCount(0);
     const newLink = page.getByRole("link", { name: NEW_WARNING }).first();
     const canDraft = await newLink
       .waitFor({ state: "visible", timeout: 15_000 })
@@ -288,7 +288,7 @@ test.describe("CAP desk, warning cycle", {
       ).toBeVisible();
       expectNoPageErrors(errors);
     }
-    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+    await expect(page.getByText(DESK_ERROR)).toHaveCount(0);
   });
 });
 

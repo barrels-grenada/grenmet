@@ -284,7 +284,13 @@ def test_an_empty_cell_that_hides_nothing_is_a_match(
         ({"c9": "", "c10": 61, "c11": 0}, ["present_wx"]),
         ({"c36": 30}, ["s3_group_909"]),
         ({"c22": 0, "c23": 8, "c24": 48}, ["s3_layer1_form", "s3_layer1_height"]),
-        ({"c22": "", "c23": 0, "c24": 48}, ["s3_layer1_height"]),
+        ({"c22": "", "c23": 0, "c24": 48}, ["s3_layer1_form", "s3_layer1_height"]),
+        # Weather of significance beside an indicator that says "omitted" (12.2.6.2).
+        ({"c9": 2, "c10": 4, "c11": 0}, ["present_wx"]),
+        ({"c9": 2, "c10": 0, "c11": 32}, ["past_wx_1", "past_wx_2"]),
+        ({"c9": 2, "c10": 0, "c11": 23}, ["past_wx_1", "past_wx_2"]),
+        # The indicator says "included", so also codes without significance count.
+        ({"c9": 4, "c10": 2, "c11": 22}, ["present_wx", "past_wx_1", "past_wx_2"]),
     ],
 )
 def test_what_only_the_sheet_holds_is_a_difference(
@@ -318,6 +324,28 @@ def test_the_weather_indicator_and_the_909_group_are_compared(
     assert (diff.element, diff.reason) == (element, parallel_compare.DIFFERENT)
 
 
+@pytest.mark.parametrize("indicator", [2, 3, 5, 6, "", 0])
+@pytest.mark.parametrize(("present", "past"), [(0, 22), (3, 0), (2, 11), (0, 2)])
+def test_weather_without_significance_that_the_sheet_notes_is_no_false_alarm(
+    indicator: object, present: int, past: int
+) -> None:
+    """FM-12 leaves it out (12.2.6.2), and eRegister refuses it there."""
+    changes: dict[str, object] = {"c9": indicator, "c10": present, "c11": past}
+    old, _ = parallel_compare.old_hours(sheet(row(**changes)))
+    fields = dict(old[HOUR]) | dict.fromkeys(parallel_compare.PLAIN_WEATHER, "")
+    new = parallel_compare.new_hours([export_row(fields)])
+    result = parallel_compare.compare(old, new)
+    assert result.differences == []
+    assert result.hours_matching == 1
+    noted = [d for d in result.passed if d.element in parallel_compare.PLAIN_WEATHER]
+    assert noted
+    assert {d.reason for d in noted} == {parallel_compare.PASSED_PLAIN_WEATHER}
+    # What eRegister does hold is still compared.
+    other = parallel_compare.new_hours([export_row(fields | {"present_wx": "61"})])
+    (diff,) = parallel_compare.compare(old, other).differences
+    assert diff.element == "present_wx"
+
+
 @pytest.mark.parametrize("indicator", ["", 0])
 def test_a_sheet_without_a_weather_indicator_is_no_false_alarm(
     indicator: object,
@@ -329,16 +357,79 @@ def test_a_sheet_without_a_weather_indicator_is_no_false_alarm(
     assert parallel_compare.compare(old, new).differences == []
 
 
-@pytest.mark.parametrize(
-    "changes", [{"state": "draft"}, {"observed_at": "2027-01-04T16:59:00Z"}]
-)
-def test_a_row_that_is_not_the_accepted_hour_does_not_count(
-    changes: dict[str, str],
-) -> None:
+def test_a_row_that_is_not_accepted_does_not_count() -> None:
     old, _ = parallel_compare.old_hours(sheet(row()))
-    new = parallel_compare.new_hours([export_row(matching_fields()) | changes])
+    draft = export_row(matching_fields()) | {"state": "draft"}
+    new = parallel_compare.new_hours([draft])
     (diff,) = parallel_compare.compare(old, new).differences
     assert diff.reason == parallel_compare.ONLY_OLD
+
+
+def test_what_a_rule_let_pass_is_shown_and_reported(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A pass by a rule is never silent: a reviewer can see it and object."""
+    plain = sheet(row(c9=2, c10=0, c11=22))
+    old, _ = parallel_compare.old_hours(plain)
+    dew = str(int(old[HOUR]["dew_point"]) + 2)
+    fields = dict(old[HOUR]) | {"past_wx_1": "", "past_wx_2": "", "dew_point": dew}
+    files = _files(tmp_path, plain, [export_row(fields)])
+    report = tmp_path / "report.csv"
+    assert compare_parallel_run.main([*files, *ONE_HOUR, "--report", str(report)]) == 0
+    printed = capsys.readouterr().out
+    assert "identical: 1; differences: 0" in printed
+    assert (
+        "past_wx_1: old='2' eregister='' "
+        f"({parallel_compare.PASSED_PLAIN_WEATHER}); hours: 1" in printed
+    )
+    assert f"dew_point ({parallel_compare.PASSED_TOLERANCE}); hours: 1" in printed
+    written = report.read_text(encoding="utf-8")
+    assert written.count(parallel_compare.PASSED_PLAIN_WEATHER) == 2
+    assert written.count(parallel_compare.PASSED_TOLERANCE) == 1
+    # A sheet without an indicator is named too.
+    bare = sheet(row(c9="", c10=0, c11=0))
+    old, _ = parallel_compare.old_hours(bare)
+    fields = dict(old[HOUR]) | {"station_wx_indicator": "2"}
+    files = _files(tmp_path, bare, [export_row(fields)])
+    assert compare_parallel_run.main([*files, *ONE_HOUR]) == 0
+    assert parallel_compare.PASSED_NO_INDICATOR in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("beside_the_hour", [True, False])
+def test_an_accepted_row_that_is_not_on_the_hour_is_listed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], beside_the_hour: bool
+) -> None:
+    off = export_row(matching_fields() | {"air_temp": "0999"}, "2027-01-04T16:59:00Z")
+    rows = [export_row(matching_fields())] if beside_the_hour else []
+    files = _files(tmp_path, sheet(row()), [*rows, off])
+    period = _period("2027-01-04T16:00:00Z", "2027-01-04T17:00:00Z")
+    assert compare_parallel_run.main([*files, *period]) == 1
+    printed = capsys.readouterr().out
+    assert parallel_compare.OFF_HOUR in printed
+    assert "16:59:00Z" in printed
+    assert "identical: 0" in printed
+    assert (parallel_compare.ONLY_OLD in printed) is not beside_the_hour
+    # Outside the period it is another day's business.
+    later = _period("2027-01-04T17:00:00Z", "2027-01-04T18:00:00Z")
+    compare_parallel_run.main([*files, *later])
+    assert parallel_compare.OFF_HOUR not in capsys.readouterr().out
+
+
+def test_an_export_row_without_a_readable_time_exits_with_2(tmp_path: Path) -> None:
+    files = _files(tmp_path, sheet(row()), [export_row(matching_fields(), "soon")])
+    period = _period("2027-01-04T16:00:00Z", "2027-01-04T17:00:00Z")
+    assert compare_parallel_run.main([*files, *period]) == 2
+
+
+def test_the_report_never_overwrites_a_record(tmp_path: Path) -> None:
+    files = _files(tmp_path, sheet(row()), [export_row(matching_fields())])
+    period = _period("2027-01-04T16:00:00Z", "2027-01-04T17:00:00Z")
+    for name in (files[1], files[3]):
+        before = Path(name).read_bytes()
+        with pytest.raises(SystemExit) as stop:
+            compare_parallel_run.main([*files, *period, "--report", name])
+        assert stop.value.code == 2
+        assert Path(name).read_bytes() == before
 
 
 def test_unreadable_old_row_is_reported() -> None:

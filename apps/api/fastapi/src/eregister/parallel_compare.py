@@ -16,7 +16,7 @@ register's formula by the same tolerance the importer uses.
 
 import math
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
@@ -57,6 +57,9 @@ EXACT_ELEMENTS = (
 )
 #: Weather indicators that say the weather group is in the report (Code table 1860).
 WEATHER_INCLUDED = (1, 4, 7)
+#: The highest code of each weather element that is "without significance" (WMO-No. 306
+#: Vol. I.1, 12.2.6.2). When nothing is above them the weather group is left out.
+PLAIN_WEATHER = {"present_wx": 3, "past_wx_1": 2, "past_wx_2": 2}
 #: The highest layer height code is 21 000 m; the sheet keeps metres / 10.
 MAX_SHEET_HEIGHT = 2100
 #: Calculated elements with the largest gap still counted as the same observation
@@ -72,8 +75,16 @@ ONLY_NEW = "accepted in eRegister, not recorded in the old system"
 NEITHER = "not recorded in the old system, not accepted in eRegister"
 DIFFERENT = "values differ"
 DUPLICATE = "more than one record for this hour (first one used)"
+OFF_HOUR = "accepted in eRegister at a time that is not on the hour"
 BLANK_OLD = "old record has no value"
 BLANK_NEW = "eRegister has no value"
+#: Why two values that are not the same are no difference. Listed beside the
+#: differences, so that a reviewer sees each one and can object.
+PASSED_PLAIN_WEATHER = (
+    "not counted: weather without significance (WMO-No. 306, 12.2.6.2)"
+)
+PASSED_NO_INDICATOR = "not counted: the old record has no weather indicator"
+PASSED_TOLERANCE = "not counted: calculated value within the tolerance"
 #: Stands for a sheet cell that holds something else than a value, so it never reads
 #: as blank.
 UNREADABLE = "(cannot be read)"
@@ -108,6 +119,8 @@ class Comparison:
     hours_matching: int
     #: Every hour of the period, recorded or not.
     hours_expected: int
+    #: What a rule let pass: both values, and the rule as the reason.
+    passed: list[Difference]
 
 
 def _clean(value: object) -> str:
@@ -141,20 +154,22 @@ def _finite(cell: str) -> float | None:
     return value if value is not None and math.isfinite(value) else None
 
 
-def _hour(value: object) -> datetime | None:
-    """The UTC hour, or none for a time that is not on the hour."""
+def _moment(value: object) -> datetime:
+    """The UTC time of an export row; an unreadable one raises ``ValueError``."""
     if isinstance(value, datetime):
         moment = value
     else:
         try:
             moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
         except ValueError:
-            return None
+            raise ValueError("An export row has no readable observed_at.") from None
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
-    moment = moment.astimezone(UTC)
-    on_the_hour = (moment.minute, moment.second, moment.microsecond) == (0, 0, 0)
-    return moment if on_the_hour else None
+    return moment.astimezone(UTC)
+
+
+def _floor(moment: datetime) -> datetime:
+    return moment.replace(minute=0, second=0, microsecond=0)
 
 
 def _left_out(cells: Sequence[str], coded: Mapping[str, str]) -> dict[str, str]:
@@ -162,7 +177,8 @@ def _left_out(cells: Sequence[str], coded: Mapping[str, str]) -> dict[str, str]:
 
     That is the weather beside an indicator other than 1, and the form and height of a
     cloud layer without an amount. A zero there means nothing was recorded, except for
-    weather that the indicator says is included.
+    weather that the indicator says is included, and for a layer's form 0 (cirrus)
+    beside a height.
     """
     found: dict[str, str] = {}
     included = _finite(cells[cl1_import.WEATHER_INDICATOR]) in WEATHER_INCLUDED
@@ -176,11 +192,27 @@ def _left_out(cells: Sequence[str], coded: Mapping[str, str]) -> dict[str, str]:
     for n, (_, form_column, height_column) in enumerate(
         cl1_import.LAYER_COLUMNS, start=1
     ):
-        if form := _finite(cells[form_column]):
+        form, height = _finite(cells[form_column]), _finite(cells[height_column])
+        if form or (form is not None and height):
             found[f"s3_layer{n}_form"] = str(round(form))
-        if height := _finite(cells[height_column]):
+        if height:
             found[f"s3_layer{n}_height"] = cl1_import.height_code(height)
     return {name: value for name, value in found.items() if not coded.get(name)}
+
+
+def _rightly_omitted(old: Mapping[str, str]) -> bool:
+    """The sheet notes weather that a report leaves out, so eRegister has none.
+
+    That is so when the indicator does not say the group is included and no code is of
+    significance (12.2.6.1 to 12.2.6.3). A sheet can still note such codes (W1W2 22
+    beside ix 2), and eRegister refuses them beside an indicator that says "omitted".
+    """
+    if _number(old.get("station_wx_indicator", "")) in WEATHER_INCLUDED:
+        return False
+    codes = {name: _number(old.get(name) or "0") for name in PLAIN_WEATHER}
+    return all(
+        code is not None and code <= PLAIN_WEATHER[name] for name, code in codes.items()
+    )
 
 
 def _unreadable(
@@ -249,12 +281,14 @@ def new_hours(
     rows: Sequence[Mapping[str, Any]],
     duplicates: list[datetime] | None = None,
     station: str = cl1_import.STATION_ID,
+    off_hour: list[datetime] | None = None,
 ) -> dict[datetime, dict[str, str]]:
     """eRegister's accepted SYNOP rows (the export) by UTC hour.
 
     A row of another station raises ``ValueError``. An hour with two rows keeps the
-    first and is appended to ``duplicates``. A row that is not accepted, or not on the
-    hour, does not count, so its hour is listed as missing.
+    first and is appended to ``duplicates``. A row that is not accepted does not count.
+    An accepted row that is not on the hour is no hour's record either; its time is
+    appended to ``off_hour`` so that it is still listed.
     """
     hours: dict[datetime, dict[str, str]] = {}
     for row in rows:
@@ -267,12 +301,29 @@ def new_hours(
             continue
         if row.get("state", "accepted") != "accepted":
             continue
-        hour = _hour(row.get("observed_at"))
-        if hour in hours and duplicates is not None:
-            duplicates.append(hour)
-        elif hour is not None:
-            hours[hour] = {k: _clean(v) for k, v in _fields(row).items()}
+        moment = _moment(row.get("observed_at"))
+        if moment != _floor(moment):
+            if off_hour is not None:
+                off_hour.append(moment)
+        elif moment in hours:
+            if duplicates is not None:
+                duplicates.append(moment)
+        else:
+            hours[moment] = {k: _clean(v) for k, v in _fields(row).items()}
     return hours
+
+
+def _passed_by(old: Mapping[str, str], element: str, found: Difference) -> str | None:
+    """The rule that makes this no difference, or none."""
+    if found.reason == PASSED_TOLERANCE:
+        return PASSED_TOLERANCE
+    # A sheet without an indicator says nothing about it; its weather, if any, is
+    # compared.
+    if element == "station_wx_indicator" and old.get(element, "") in ("", "0"):
+        return PASSED_NO_INDICATOR
+    if element in PLAIN_WEATHER and not found.eregister and _rightly_omitted(old):
+        return PASSED_PLAIN_WEATHER
+    return None
 
 
 def _element_difference(
@@ -284,13 +335,13 @@ def _element_difference(
         return Difference(hour, element, old, new, BLANK_OLD)
     if not new:
         return Difference(hour, element, old, new, BLANK_NEW)
+    if _normal(old) == _normal(new):
+        return None
     tolerance = TOLERANCES.get(element)
     if tolerance is not None:
         a, b = _number(old), _number(new)
         if a is not None and b is not None and abs(a - b) <= tolerance:
-            return None
-    elif _normal(old) == _normal(new):
-        return None
+            return Difference(hour, element, old, new, PASSED_TOLERANCE)
     return Difference(hour, element, old, new, DIFFERENT)
 
 
@@ -326,12 +377,13 @@ def compare(
     end: datetime | None = None,
     old_duplicates: Sequence[datetime] = (),
     new_duplicates: Sequence[datetime] = (),
+    off_hour: Sequence[datetime] = (),
 ) -> Comparison:
     """Differences for every hour of the period, oldest first.
 
     ``start`` and ``end`` (UTC, end exclusive) limit both sides, so a sheet that holds
     the whole month can be compared with one day's export. An hour of the period in
-    neither record is listed as ``NEITHER``.
+    neither record is listed as ``NEITHER``. What a rule let pass is in ``passed``.
     """
 
     def inside(hour: datetime) -> bool:
@@ -349,7 +401,13 @@ def compare(
         for hour in sorted(set(found))
         if inside(hour)
     ]
+    differences += [
+        Difference(_floor(moment), "-", "", f"{moment:%H:%M:%SZ}", OFF_HOUR)
+        for moment in sorted(off_hour)
+        if inside(_floor(moment))
+    ]
     hours = _period(set(old) | set(new), start, end)
+    passed: list[Difference] = []
     compared = matching = 0
     flagged = {d.hour for d in differences}
     for hour in hours:
@@ -366,21 +424,18 @@ def compare(
             # Also a field that is not compared: what it hides may be one that is.
             unreadable = {k for k, v in old[hour].items() if v == UNREADABLE}
             for element in (*ELEMENTS, *sorted(unreadable.difference(ELEMENTS))):
-                # A sheet without an indicator says nothing about it; its weather, if
-                # any, is compared.
-                if element == "station_wx_indicator" and old[hour].get(element, "") in (
-                    "",
-                    "0",
-                ):
-                    continue
                 found = _element_difference(
                     hour,
                     element,
                     old[hour].get(element, ""),
                     new[hour].get(element, ""),
                 )
-                if found is not None:
+                if found is None:
+                    continue
+                if rule := _passed_by(old[hour], element, found):
+                    passed.append(replace(found, reason=rule))
+                else:
                     differences.append(found)
         if len(differences) == before and hour not in flagged:
             matching += 1
-    return Comparison(differences, compared, matching, len(hours))
+    return Comparison(differences, compared, matching, len(hours), passed)

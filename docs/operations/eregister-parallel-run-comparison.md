@@ -48,8 +48,18 @@ An old cell that cannot be read shows as `(cannot be read)` and is always listed
 height that no cloud can have. An element that is empty in both records is not listed. What the
 sheet holds is compared even where it is incomplete: weather beside any weather indicator, and
 the type or height of a cloud layer without an amount. A sheet without a weather indicator is
-not a difference by itself. An eRegister row that is not accepted, or not on the hour, does not
-count. Reasons:
+not a difference by itself. An eRegister row that is not accepted does not count.
+
+Weather without significance (ww 00 to 03, W 0 to 2, for example past weather 22) is left out
+of a report when the indicator is 2, 3, 5 or 6 (WMO-No. 306, 12.2.6.2), and eRegister does not
+accept it there. So it is not a difference when only the sheet shows it. Weather of
+significance beside such an indicator is one: correct the record that is wrong.
+
+What a rule let pass is never hidden. It is printed after the differences with the rule, the
+values and how often, and each one is a line in the report with a reason that starts with
+`not counted`: weather without significance, no weather indicator in the old record, or a
+calculated value within the tolerance. It does not change the exit status. Read these lines
+too, and raise one that looks wrong with the GMS lead. Reasons for a difference:
 
 | Reason | Meaning |
 | --- | --- |
@@ -58,6 +68,7 @@ count. Reasons:
 | `not recorded in the old system, not accepted in eRegister` | Neither record holds this hour: the observation was missed, or both files leave it out. Check `missing-hours` and the paper register the same day. |
 | `values differ` | Both recorded the element and the values differ. Coded elements match exactly (leading zeros ignored); dew point (0.3 degrees) and humidity (3 percent) are calculated by each system and allowed the importer's tolerance. |
 | `more than one record for this hour (first one used)` | Two sheet rows or two accepted eRegister rows share one UTC hour; fix the source. |
+| `accepted in eRegister at a time that is not on the hour` | An accepted row between two hours, with its time. It is not used for the hour: reopen and reject it, then enter the hour itself. |
 | `old record has no value` / `eRegister has no value` | One side left the element empty. |
 
 Compared: wind indicator, direction and speed, visibility, total cloud, dry and wet bulb,

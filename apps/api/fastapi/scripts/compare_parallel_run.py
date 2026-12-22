@@ -14,7 +14,8 @@ Reads two files and writes nothing to any database:
         --start 2027-01-04T00:00:00Z --end 2027-01-05T00:00:00Z
 
 Every difference is one line: hour, element, both values, reason. An hour of the
-period that is in neither file is a difference. Exit status 0 only when every hour of
+period that is in neither file is a difference. What a rule let pass (for example
+weather without significance) is listed after them with the rule. Exit status 0 only when every hour of
 the period is in both records and matches; 1 when there is any difference or an
 unreadable old row; 2 when the files or the period cannot be used. Keep real sheets
 and exports outside the repository, never inside it.
@@ -25,6 +26,7 @@ import csv
 import json
 import re
 import sys
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -73,10 +75,16 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--end must be after --start")
     if args.end - args.start > MAX_PERIOD:
         parser.error(f"the period is longer than {MAX_PERIOD.days} days")
+    if args.report and args.report.resolve() in (
+        args.old.resolve(),
+        args.export.resolve(),
+    ):
+        parser.error("--report would overwrite one of the two records")
 
     try:
         old_dup: list[datetime] = []
         new_dup: list[datetime] = []
+        off_hour: list[datetime] = []
         old, unreadable = parallel_compare.old_hours(
             args.old.read_text(encoding="utf-8"), args.utc_offset_hours, old_dup
         )
@@ -87,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
         if not all(isinstance(item, dict) for item in rows):
             print("Every item in the export must be an object (a register row).")
             return 2
-        new = parallel_compare.new_hours(rows, new_dup)
+        new = parallel_compare.new_hours(rows, new_dup, off_hour=off_hour)
     except OSError as exc:
         # The name only: a full path holds a user name, and this output is shared.
         print(
@@ -104,6 +112,7 @@ def main(argv: list[str] | None = None) -> int:
         end=args.end,
         old_duplicates=old_dup,
         new_duplicates=new_dup,
+        off_hour=off_hour,
     )
     print(
         f"Hours in both records: {result.hours_compared} of {result.hours_expected}; "
@@ -116,13 +125,26 @@ def main(argv: list[str] | None = None) -> int:
     for diff in result.differences:
         hour, element, before, after, reason = diff.as_row()
         print(f"  {hour} {element}: old={before!r} eregister={after!r} ({reason})")
+    # Never silent: what a rule let pass is named, with the values it was about.
+    allowed = Counter(
+        (diff.reason, diff.element, diff.old, diff.eregister)
+        if diff.reason != parallel_compare.PASSED_TOLERANCE
+        else (diff.reason, diff.element, "", "")
+        for diff in result.passed
+    )
+    for (rule, element, before, after), count in sorted(allowed.items()):
+        values = f": old={before!r} eregister={after!r}" if before or after else ""
+        print(f"  {element}{values} ({rule}); hours: {count}")
     if args.report:
         try:
-            with args.report.open("w", newline="", encoding="utf-8") as handle:
+            with args.report.open(
+                "w", newline="", encoding="utf-8", errors="backslashreplace"
+            ) as handle:
                 writer = csv.writer(handle)
                 writer.writerow(parallel_compare.REPORT_HEADER)
                 writer.writerows(
-                    [_safe(cell) for cell in d.as_row()] for d in result.differences
+                    [_safe(cell) for cell in d.as_row()]
+                    for d in (*result.differences, *result.passed)
                 )
         except OSError as exc:
             print(f"Cannot write {args.report.name}: {exc.strerror}")

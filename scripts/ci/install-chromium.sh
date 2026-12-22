@@ -6,8 +6,11 @@
 set -euo pipefail
 
 playwright=${PLAYWRIGHT_BIN:-$PWD/node_modules/.bin/playwright}
-limit=${CHROMIUM_ATTEMPT_SECONDS:-180}
+limit=${CHROMIUM_ATTEMPT_SECONDS:-110}
 attempts=2
+# Worst case: both phases use both attempts, 4 x (limit + 10s to kill) plus 70s of
+# package repair. That must end before the calling step's timeout-minutes, or the
+# step is cut off without the message below (shared-caches.test.mjs checks it).
 
 # install-deps runs apt as root. timeout has to be root too: an unprivileged one
 # cannot stop apt-get, which would keep the package lock and fail the retry.

@@ -185,16 +185,20 @@ skip.
 
 ## Shared dependency caches
 
-The pnpm store and Playwright's Chromium have one shared copy each, saved only
-by a push to `dev` (`.github/actions/setup-node`,
+The pnpm store and Playwright's Chromium are shared copies, saved only by a push
+to `dev` or `main` (`.github/actions/setup-node`,
 `.github/workflows/ci-shared-caches.yml`;
-`scripts/guardrails/shared-caches.test.mjs` fails on any other writer). A pull
-request restores them and never saves them. Every push to `dev` re-creates a
-missing copy, so deleting one is safe. GitHub lets a run read only its own ref,
-the default branch (`main`) and, for a pull request, its base branch: merge-queue
-runs and pull requests into `staging` or `main` cannot read `dev`'s copies and
-download fresh. `scripts/ci/install-chromium.sh` gives each browser install
-phase two attempts of three minutes.
+`scripts/guardrails/shared-caches.test.mjs` fails on any other writer). Pull
+requests, merge-queue runs and other events only restore them. Every push to
+either branch re-creates a missing copy, so deleting one is safe.
+
+GitHub lets a run read its own ref, the default branch (`main`) and, for a pull
+request, its base branch. So a pull request into `dev` reads `dev`'s or `main`'s
+copy, while merge-queue runs, staging and releases read `main`'s only; it
+appears after the first push to `main` that carries these workflows, and after a
+lockfile change on `dev` it is the older store until the next release.
+`scripts/ci/install-chromium.sh` gives each browser install phase two bounded
+attempts.
 
 ## 1. Pre-flight on dev
 

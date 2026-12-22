@@ -47,10 +47,10 @@ runs:
       run: bash "${{ github.action_path }}/bootstrap-pnpm.sh"
 
     # One shared pnpm store (not setup-node's cache, which saves on every miss).
-    # Only a push to dev saves it: a pull request can read dev's caches, so one
-    # copy serves them all, and nothing unmerged can write what dev restores.
-    # A reader may start from the store of an older lockfile; the saver takes an
-    # exact match only, so the saved store never accumulates old packages.
+    # Only a push to dev or main saves it, so nothing unmerged can write what
+    # they restore. A pull request into dev reads dev's copy; every ref can read
+    # main's. Runs on dev or main take an exact match only, so the saved store
+    # never accumulates old packages; other refs may start from an older one.
     - name: Find the pnpm store
       id: pnpm-store
       shell: bash
@@ -61,7 +61,7 @@ runs:
       with:
         path: ${{ steps.pnpm-store.outputs.path }}
         key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-        restore-keys: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/dev') && format('pnpm-store-{0}-{1}-', runner.os, runner.arch) || '' }}
+        restore-keys: ${{ github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main' && format('pnpm-store-{0}-{1}-', runner.os, runner.arch) || '' }}
 
     - env:
         STRICT_PEERS: ${{ inputs.strict-peer-dependencies }}
@@ -72,7 +72,7 @@ runs:
       shell: bash
 
     - name: Save the shared pnpm store
-      if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && steps.pnpm-cache.outputs.cache-hit != 'true'
+      if: steps.pnpm-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.pnpm-store.outputs.path }}

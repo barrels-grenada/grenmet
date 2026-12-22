@@ -203,7 +203,8 @@ jobs:
           corepack enable
           pnpm install --frozen-lockfile --filter barrelsgd-monorepo
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 10
+        run: bash scripts/ci/install-chromium.sh
       - name: Require the staging secrets
         # Fail closed (#3436): empty secrets would skip the signed-in journeys
         # and still go green, and `verify` would tag the tree.
@@ -303,7 +304,10 @@ jobs:
           corepack enable
           pnpm install --frozen-lockfile --filter barrelsgd-monorepo
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 8
+        env:
+          CHROMIUM_ATTEMPT_SECONDS: "75"
+        run: bash scripts/ci/install-chromium.sh
       - name: Check the production sites
         env:
           SITE_SMOKE: production

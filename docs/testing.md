@@ -312,9 +312,10 @@ suite was not needed.
   selected targets and a successful `test-shard`; any other skip fails. Shared modules,
   `conftest`, migrations, non-API code or a `ci:full` label run the whole suite on the
   pull request too. A selection holding more than 2,000 test functions
-  (`MAX_SELECTED_TESTS`) is too much for one job and also runs the whole suite, in the eight shards. Adding the `ci:full` label
-  does not re-trigger CI, and a re-run does not see it either (it reuses the
-  original event): push a commit afterwards, for example a merge of `dev`.
+  (`MAX_SELECTED_TESTS`) is too much for one job and also runs the whole suite,
+  in the eight shards. Adding the `ci:full` label does not re-trigger CI, and a
+  re-run does not see it either (it reuses the original event): push a commit
+  afterwards, for example a merge of `dev`.
 - **gaa-admin (`ci-web.yml`).** `gaa-admin-tests` runs
   `turbo run test --filter=@barrelsgd/web-gaa-admin -- --shard=i/3` for i = 1..3 (Vitest
   splits across its `node` and `dom` projects). The `tests` job runs every other

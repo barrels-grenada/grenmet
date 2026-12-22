@@ -146,7 +146,8 @@ function scanTests({ testsDir, domains, affected, targets, covered }) {
 // (six dev runs, 22 Dec 2026), under a 20 minute job limit (#3915). A selection
 // with more functions than this runs as the full eight shards instead, so the
 // one job stays near 10 minutes. Counting files did not hold: a third of the
-// files was about 7,000 tests and timed out (#4686).
+// files was about 7,000 tests and timed out (#4686). A parametrised function
+// counts as one test here, however many cases it has.
 export const MAX_SELECTED_TESTS = 2000;
 
 const TEST_FUNCTION = /^\s*(?:async )?def test_/gmu;

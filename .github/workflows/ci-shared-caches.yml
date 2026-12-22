@@ -1,19 +1,20 @@
-# The one writer of the shared Playwright browser cache, and a standing writer of
-# the shared pnpm store (./.github/actions/setup-node). A pull request can read a
-# cache saved on dev, never one saved by another pull request, so both are saved
-# from dev pushes only. Every push to dev runs this, which also brings back an
-# evicted copy and picks up a new lockfile or Playwright version
-# (docs/operations/release-runbook.md, "Shared dependency caches").
+# The writer of the shared Playwright browser cache, and a standing writer of
+# the shared pnpm store (./.github/actions/setup-node). Saved from pushes to dev
+# and main only: a pull request into dev reads dev's copy, and every ref can read
+# main's (the merge queue, staging and releases). Each push to either runs this,
+# which also brings back an evicted copy and picks up a new lockfile or
+# Playwright version (docs/operations/release-runbook.md, "Shared dependency
+# caches").
 
 name: Shared caches
 
 on:
   push:
-    branches: [dev]
+    branches: [dev, main]
 
-# One run at a time; a newer push replaces a waiting one.
+# One run per branch at a time; a newer push replaces a waiting one.
 concurrency:
-  group: ci-shared-caches
+  group: ci-shared-caches-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -26,6 +27,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js with pnpm
         uses: ./.github/actions/setup-node
@@ -50,7 +53,7 @@ jobs:
         run: bash scripts/ci/install-chromium.sh
 
       - name: Save the Playwright browser
-        if: steps.browser-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        if: steps.browser-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright

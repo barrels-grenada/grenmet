@@ -1,5 +1,5 @@
-// The pnpm store and the Playwright browser each have one shared copy, saved only
-// by a push to dev (docs/operations/release-runbook.md, "Shared dependency
+// The pnpm store and the Playwright browser are shared copies, saved only by a
+// push to dev or main (docs/operations/release-runbook.md, "Shared dependency
 // caches"), and the browser install is bounded and retried.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -20,64 +20,160 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const script = join(root, "scripts/ci/install-chromium.sh");
 
-const sources = [
-  ...readdirSync(join(root, ".github/workflows")).map(
-    (name) => `.github/workflows/${name}`
-  ),
-  ...readdirSync(join(root, ".github/actions")).map(
-    (name) => `.github/actions/${name}/action.yml`
-  ),
-];
+const ACTION_FILE = /^action\.ya?ml$/u;
+
+/** Every workflow and composite action under `base`, in either extension. */
+function sourcesIn(base) {
+  const workflows = join(base, ".github/workflows");
+  const actions = join(base, ".github/actions");
+  return [
+    ...readdirSync(workflows).map((name) => join(workflows, name)),
+    ...readdirSync(actions).flatMap((name) =>
+      readdirSync(join(actions, name))
+        .filter((file) => ACTION_FILE.test(file))
+        .map((file) => join(actions, name, file))
+    ),
+  ];
+}
+
 const STEP_START = /^\s*- /mu;
 const BUILT_IN_PNPM_CACHE = /^\s*cache:\s*["']?pnpm/mu;
-const SAVES = /uses:\s*actions\/cache(?:\/save)?@/u;
+const SAVES = /\buses["']?:\s*["']?actions\/cache(?:\/save)?@/iu;
 const SHARED = /ms-playwright|pnpm-store/u;
-const DEV_PUSH_ONLY =
-  /^\s*if: .*github\.event_name == 'push' && github\.ref == 'refs\/heads\/dev'/u;
-const EITHER = /\|\|/u;
+// A path built from a variable could be either shared directory.
+const VARIABLE_PATH = /^\s*path:.*\$\{\{/mu;
+// The whole condition, so nothing can negate or widen it.
+const TRUSTED_SAVE =
+  /^\s*if: steps\.[a-z-]+\.outputs\.cache-hit != 'true' && github\.event_name == 'push' && \(github\.ref == 'refs\/heads\/dev' \|\| github\.ref == 'refs\/heads\/main'\)$/u;
+const NEXT_KEY = /^\s*[a-z-]+:(?:\s|$)/u;
+const IGNORED_LINE = /^\s*(?:#.*)?$/u;
 const BARE_INSTALL = /playwright install/u;
+
+function hasTrustedCondition(step) {
+  const lines = step.split("\n").filter((line) => !IGNORED_LINE.test(line));
+  const at = lines.findIndex((line) => TRUSTED_SAVE.test(line));
+  // A following line that is not a key would continue the expression.
+  return at >= 0 && (at + 1 === lines.length || NEXT_KEY.test(lines[at + 1]));
+}
 
 /** Steps that would write one of the shared caches from somewhere else. */
 function badWriters(source) {
   if (BUILT_IN_PNPM_CACHE.test(source)) {
     return ["setup-node's cache: pnpm saves on every miss"];
   }
-  return source.split(STEP_START).filter((step) => {
-    if (!(SAVES.test(step) && SHARED.test(step))) {
-      return false;
-    }
-    const condition = step.split("\n").find((line) => DEV_PUSH_ONLY.test(line));
-    return !condition || EITHER.test(condition);
-  });
+  return source
+    .split(STEP_START)
+    .filter(
+      (step) =>
+        SAVES.test(step) &&
+        (SHARED.test(step) || VARIABLE_PATH.test(step)) &&
+        !hasTrustedCondition(step)
+    );
 }
 
-test("only a push to dev saves the shared pnpm store and browser", () => {
-  for (const name of sources) {
-    assert.deepEqual(
-      badWriters(readFileSync(join(root, name), "utf8")),
-      [],
-      name
-    );
+test("only a push to dev or main saves the shared pnpm store and browser", () => {
+  for (const path of sourcesIn(root)) {
+    assert.deepEqual(badWriters(readFileSync(path, "utf8")), [], path);
   }
 });
 
-test("the writer check catches the forms it replaced", () => {
-  const combined = [
-    "      - uses: actions/cache@abc",
+const CONDITION =
+  "steps.a.outputs.cache-hit != 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')";
+const save = ({
+  condition = CONDITION,
+  after = [],
+  uses = "actions/cache/save@abc",
+  path = "~/.cache/ms-playwright",
+  key = "browser",
+} = {}) =>
+  [
+    `      - if: ${condition}`,
+    ...after,
+    `        uses: ${uses}`,
     "        with:",
-    "          path: ~/.cache/ms-playwright",
+    `          path: ${path}`,
+    `          key: ${key}`,
   ].join("\n");
-  assert.equal(badWriters(combined).length, 1);
-  assert.equal(badWriters("        cache: pnpm").length, 1);
+
+const expression = (name) => `\${{ env.${name} }}`;
+
+test("the writer check accepts the trusted condition and nothing looser", () => {
+  assert.deepEqual(badWriters(save()), []);
+  const broken = {
+    "no condition": save({ condition: "always()" }),
+    negation: save({ condition: `\${{ !(${CONDITION}) }}` }),
+    "|| on the next line": save({ after: ["          || always()"] }),
+    "path and key from variables": save({
+      condition: "always()",
+      path: expression("DIR"),
+      key: expression("KEY"),
+    }),
+    "quoted uses": save({
+      condition: "always()",
+      uses: '"actions/cache/save@abc"',
+    }),
+    "combined action": save({
+      condition: "always()",
+      uses: "actions/cache@abc",
+    }),
+    "setup-node cache": "        cache: pnpm",
+  };
+  for (const [name, source] of Object.entries(broken)) {
+    assert.equal(badWriters(source).length, 1, name);
+  }
 });
 
-test("browser journeys install Chromium only through the bounded script", () => {
-  const workflow = readFileSync(
-    join(root, ".github/workflows/e2e.yml"),
-    "utf8"
+test("an action.yaml is read like an action.yml", (t) => {
+  const base = mkdtempSync(join(tmpdir(), "shared-caches-"));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  mkdirSync(join(base, ".github/workflows"), { recursive: true });
+  mkdirSync(join(base, ".github/actions/x"), { recursive: true });
+  const action = join(base, ".github/actions/x/action.yaml");
+  writeFileSync(action, save({ condition: "always()" }));
+  assert.deepEqual(sourcesIn(base), [action]);
+  assert.equal(badWriters(readFileSync(action, "utf8")).length, 1);
+});
+
+const INSTALLERS = [
+  "e2e.yml",
+  "ci-shared-caches.yml",
+  "pages-preview-deploy.yml",
+  "staging-smoke.yml",
+];
+const workflow = (name) =>
+  readFileSync(join(root, ".github/workflows", name), "utf8");
+
+test("workflows install Chromium only through the bounded script", () => {
+  for (const name of INSTALLERS) {
+    const source = workflow(name);
+    assert.ok(
+      source.includes("run: bash scripts/ci/install-chromium.sh"),
+      name
+    );
+    assert.ok(!BARE_INSTALL.test(source), name);
+  }
+});
+
+const DEFAULT_SECONDS = /CHROMIUM_ATTEMPT_SECONDS:-(\d+)\}/u;
+const STEP_SECONDS = /CHROMIUM_ATTEMPT_SECONDS: "(\d+)"/u;
+const STEP_MINUTES = /timeout-minutes: (\d+)/u;
+
+test("the worst case ends before the calling step is cut off", () => {
+  const fallback = Number(
+    DEFAULT_SECONDS.exec(readFileSync(script, "utf8"))[1]
   );
-  assert.ok(workflow.includes("run: bash scripts/ci/install-chromium.sh"));
-  assert.ok(!BARE_INSTALL.test(workflow));
+  for (const name of INSTALLERS) {
+    const steps = workflow(name)
+      .split(STEP_START)
+      .filter((step) => step.includes("scripts/ci/install-chromium.sh\n"));
+    assert.ok(steps.length > 0, name);
+    for (const step of steps) {
+      const limit = Number(STEP_SECONDS.exec(step)?.[1] ?? fallback);
+      // Two phases of two attempts, 10s to kill each, 70s of package repair.
+      const worst = 4 * (limit + 10) + 70;
+      assert.ok(worst + 30 <= Number(STEP_MINUTES.exec(step)?.[1]) * 60, name);
+    }
+  }
 });
 
 /** Runs the script against a fake Playwright whose body is `body`. */

@@ -2,13 +2,15 @@
 
 **Status:** Active runbook (built for the run from 4 January 2027)
 **Owner:** GMS (operational content); maintained by Barrels Grenada
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-22
 **Issue:** #4227 (plan: `eregister-78958-cutover.md`, section 3 step 5)
 
 Each hour of station 78958 is recorded twice during the run: the old way (the monthly
-hourly sheet, saved as CSV) and in eRegister. The reviewer runs this once a day. It
-reads two files, writes to no database and lists every difference as one line: hour,
-element, both values and the reason.
+hourly sheet, saved as CSV) and in eRegister. The platform runtime runs this once a day,
+with the sheet and the export that a GMS lead gives it, and the reviewer explains the
+differences. The files are handed over privately, never through an issue or a pull request.
+The script reads two files, writes to no database and lists every difference as one
+line: hour, element, both values and the reason.
 
 ## Steps
 

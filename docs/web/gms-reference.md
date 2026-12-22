@@ -193,7 +193,9 @@ src/app/
   The table and the homepage use `sunTimes` for Point Salines. The table starts
   on today's Grenada date at request time. The homepage sky card says
   "Moon phases coming soon" and the table page keeps a compact notice. Neither
-  shows a calculated moon phase (owner, 5 Nov 2026). No other hero tabs
+  shows a calculated moon phase (owner, 5 Nov 2026). The card said "Moon and
+  tides" until 22 Dec 2026; that was a correction of the words, because the site
+  has a tide page, and no new decision. No other hero tabs
   (marine lives at `/marine`). The website has no bottom tab bar;
   `MobileTabBar` is kept for the app.
 - **Units:** every hero measurement is metric or imperial,

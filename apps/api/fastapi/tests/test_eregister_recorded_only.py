@@ -88,6 +88,13 @@ async def correct(client: httpx.AsyncClient, observation: str) -> str:
     return str(response.json()["id"])
 
 
+async def mark_sent() -> None:
+    """Everything queued went out, so a switch-off has nothing left to cancel."""
+    async with async_session_factory() as session:
+        await session.execute(update(ERegisterSend).values(status="sent"))
+        await session.commit()
+
+
 async def statements() -> list[AuditEntry]:
     async with async_session_factory() as reader:
         rows = await reader.scalars(
@@ -250,9 +257,7 @@ async def test_a_correction_approved_while_off_needs_the_statement(
     for sent in ("publish", "email"):
         response = await client.post(url(observation, sent))
         assert response.status_code == 202, response.text
-    async with async_session_factory() as session:
-        await session.execute(update(ERegisterSend).values(status="sent"))
-        await session.commit()
+    await mark_sent()
     await switch(client, enabled=False)
     correction = await correct(client, observation)
     await accept(client, correction)
@@ -260,6 +265,21 @@ async def test_a_correction_approved_while_off_needs_the_statement(
     refused = await client.post(url(correction, target))
     assert refused.status_code == 409, refused.text
     assert refused.json()["before_sending_on"] is True
+
+
+async def test_an_hour_emailed_from_here_can_be_emailed_again_without_it(
+    send_client: Client,
+) -> None:
+    client, _ = send_client
+    observation = await send_tests.save(client, accepted=True)
+    first = await client.post(url(observation, "email"))
+    assert first.status_code == 202, first.text
+    await mark_sent()
+    await switch(client, enabled=False)
+    await switch(client, enabled=True)
+    again = await client.post(url(observation, "email"), json={"resend": True})
+    assert again.status_code == 202, again.text
+    assert await statements() == []
 
 
 async def test_recover_refuses_such_an_hour(

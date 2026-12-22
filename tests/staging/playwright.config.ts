@@ -4,6 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { accountPool } from "../kit/accounts";
 import {
   isStagingDomain,
+  quarantinedJourneys,
   SIGNED_IN_ARTIFACTS,
   signedInSpecMatchers,
 } from "./journey-policy";
@@ -117,14 +118,18 @@ if (!(localTarget || isStagingDomain(stagingDomain))) {
  */
 const SPEC_DIR = join(process.cwd(), "tests/staging");
 const SPEC_FILE = /\.spec\.(?:ts|mts|js|mjs)$/u;
-const signedInSpecs = signedInSpecMatchers(
-  readdirSync(SPEC_DIR, { recursive: true, encoding: "utf8" })
-    .filter((name) => SPEC_FILE.test(name))
-    .map((name) => ({
-      name,
-      source: readFileSync(join(SPEC_DIR, name), "utf8"),
-    }))
-);
+const specs = readdirSync(SPEC_DIR, { recursive: true, encoding: "utf8" })
+  .filter((name) => SPEC_FILE.test(name))
+  .map((name) => ({
+    name,
+    source: readFileSync(join(SPEC_DIR, name), "utf8"),
+  }));
+const signedInSpecs = signedInSpecMatchers(specs);
+// Reported as skipped wherever grepInvert leaves the quarantine out.
+const quarantined =
+  (process.env.CI || localTarget) && !productionOnly
+    ? quarantinedJourneys(specs)
+    : [];
 
 const PUBLIC_AND_SITES_SPEC = /(?:public|sites)\.spec\.ts/u;
 const PUBLIC_SPEC = /public\.spec\.ts/u;
@@ -227,7 +232,11 @@ export default defineConfig<StagingOptions>({
   grepInvert: process.env.CI ? SKIP_IN_CI : SKIP_LOCALLY,
   workers: 2,
   // The commit under test; read by global-setup.mjs and global-teardown.mjs.
-  metadata: { stagingSha: process.env.STAGING_SHA },
+  // And the quarantined journeys safe-list-reporter.ts counts as skipped.
+  metadata: {
+    stagingSha: process.env.STAGING_SHA,
+    quarantinedJourneys: quarantined,
+  },
   reporter: process.env.CI
     ? [
         // Not `list`: that prints every failure's full message, which for a

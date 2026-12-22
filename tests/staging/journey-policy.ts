@@ -230,3 +230,28 @@ function unsafeThrowMessages(source: string): string[] {
   }
   return found;
 }
+
+const QUARANTINE_TAG =
+  /(?<=["'`\s])@quarantine-issue-\d+-until-\d{4}-\d{2}-\d{2}(?=["'`\s])/gu;
+const COMMENT_LINE = /^\s*(?:\/\/|\/?\*)/u;
+
+/**
+ * The quarantine tags in the specs, as `<file> > <tag>`. The config leaves
+ * quarantined tests out of the run, so no reporter ever sees them; this is how
+ * they are still reported as skipped.
+ */
+export function quarantinedJourneys(
+  specs: readonly { name: string; source: string }[]
+): string[] {
+  const found = new Set<string>();
+  for (const spec of specs) {
+    for (const line of spec.source.split("\n")) {
+      if (!COMMENT_LINE.test(line)) {
+        for (const [tag] of line.matchAll(QUARANTINE_TAG)) {
+          found.add(`${spec.name} > ${tag}`);
+        }
+      }
+    }
+  }
+  return [...found];
+}

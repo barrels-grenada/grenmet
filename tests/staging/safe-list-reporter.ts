@@ -22,6 +22,9 @@ import type {
  * project keeps the full message, stack and code snippet, and the failures are
  * listed again at the end of the run. A run-level error (not tied to a test)
  * is cut to its first line whenever a signed-in test is in the run.
+ *
+ * Before the verdict it prints one `journey counts` line. Release readiness
+ * reads it and refuses a log whose listed skips do not match the count.
  */
 
 /** The projects whose failure detail is withheld: those that sign in. */
@@ -96,13 +99,19 @@ export default class SafeListReporter implements Reporter {
   private listed = "";
   private ended = 0;
   private readonly failures: Attempt[] = [];
+  /** The last result of each test that ran or was skipped. */
+  private readonly finals = new Map<string, "other" | "passed" | "skipped">();
+  private quarantined: readonly string[] = [];
+  private planned = 0;
 
   printsToStdio(): boolean {
     return this.prints;
   }
 
-  onBegin(_config: FullConfig, suite: Suite): void {
+  onBegin(config: FullConfig, suite: Suite): void {
     const tests = suite.allTests();
+    this.planned = tests.length;
+    this.quarantined = config.metadata?.quarantinedJourneys ?? [];
     this.withholdsAny = tests.some((test) =>
       WITHHELD_PROJECTS.has(projectOf(test))
     );
@@ -128,6 +137,14 @@ export default class SafeListReporter implements Reporter {
       this.failures.push(attempt);
     }
     this.out.write(`${formatHead(attempt)}\n`);
+    if (result.status === "skipped") {
+      this.finals.set(test.id, "skipped");
+    } else {
+      this.finals.set(
+        test.id,
+        result.status === test.expectedStatus ? "passed" : "other"
+      );
+    }
   }
 
   onStdOut(chunk: string | Buffer, test?: TestCase): void {
@@ -161,6 +178,25 @@ export default class SafeListReporter implements Reporter {
         this.out.write(`\n${formatResult(attempt)}\n`);
       }
     }
+    if (this.ended > 0 || !this.listed) {
+      this.writeCounts();
+    }
     this.out.write(`\nrun ${result.status}\n`);
+  }
+
+  /** Quarantined journeys never run, so they are listed and counted here. */
+  private writeCounts(): void {
+    for (const name of this.quarantined) {
+      this.out.write(`\nskipped [quarantine] quarantine > ${name}`);
+    }
+    const finals = [...this.finals.values()];
+    const passed = finals.filter((final) => final === "passed").length;
+    const skipped =
+      finals.filter((final) => final === "skipped").length +
+      this.quarantined.length;
+    const total = this.planned + this.quarantined.length;
+    this.out.write(
+      `\njourney counts: passed ${passed}, skipped ${skipped}, total ${total}\n`
+    );
   }
 }

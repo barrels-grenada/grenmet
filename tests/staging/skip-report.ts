@@ -132,21 +132,58 @@ function readAccepted(file: string | undefined): AcceptedSkip[] {
   }
 }
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/u;
+
+const MAX_REVIEW_DAYS = 120;
+const DAY_MS = 86_400_000;
+
+function grenadaDate(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Grenada",
+  }).format(now);
+}
+
+function isRealDate(text: string | undefined): boolean {
+  if (!DATE.test(text ?? "")) {
+    return false;
+  }
+  const at = Date.parse(`${text}T00:00:00Z`);
+  return !Number.isNaN(at) && new Date(at).toISOString().startsWith(`${text}`);
+}
+
+/** The same rules as release-readiness.mjs, so the two never disagree. */
 function acceptedLabel(
   title: string,
-  accepted: readonly AcceptedSkip[]
+  accepted: readonly AcceptedSkip[],
+  today: string
 ): string {
-  const entry = accepted.find((item) => item?.journey === title);
-  return entry
-    ? `[accepted skip: #${entry.issue}, review by ${entry.reviewBy}]`
-    : "[NOT an accepted skip: release readiness will say NOT READY]";
+  const valid = accepted.every(
+    (item) =>
+      typeof item?.journey === "string" &&
+      Number.isInteger(item.issue) &&
+      isRealDate(item.reviewBy)
+  );
+  const entry = valid
+    ? accepted.find((item) => item.journey === title)
+    : undefined;
+  if (!entry) {
+    return "[NOT an accepted skip: release readiness will say NOT READY]";
+  }
+  const ahead = (Date.parse(entry.reviewBy) - Date.parse(today)) / DAY_MS;
+  if (ahead < 0) {
+    return `[NOT an accepted skip: review date ${entry.reviewBy} passed, #${entry.issue}]`;
+  }
+  return ahead > MAX_REVIEW_DAYS
+    ? `[NOT an accepted skip: review date ${entry.reviewBy} is more than ${MAX_REVIEW_DAYS} days ahead, #${entry.issue}]`
+    : `[accepted skip: #${entry.issue}, review by ${entry.reviewBy}]`;
 }
 
 /** The report text: skips grouped by secret, then the verdict. Empty when none skipped. */
 export function formatSkipReport(
   skips: readonly SkippedJourney[],
   flags: GateFlags,
-  accepted?: readonly AcceptedSkip[]
+  accepted?: readonly AcceptedSkip[],
+  today: string = grenadaDate()
 ): string {
   if (skips.length === 0) {
     return "";
@@ -163,7 +200,9 @@ export function formatSkipReport(
       `  ${kind === "account" ? "STAGING_E2E_EMAIL / STAGING_E2E_PASSWORD" : "STAGING_ADMIN_EMAIL / STAGING_ADMIN_PASSWORD"} (${group.length}, ${required ? "REQUIRED in this run: the run fails" : "not required in this run"}):`
     );
     for (const skip of group) {
-      const label = accepted ? ` ${acceptedLabel(skip.title, accepted)}` : "";
+      const label = accepted
+        ? ` ${acceptedLabel(skip.title, accepted, today)}`
+        : "";
       lines.push(`    - ${skip.title}${label}`);
     }
   }

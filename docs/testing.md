@@ -402,7 +402,13 @@ reason. Run `pytest -rs` or Playwright's list reporter to see what skipped.
 `Staging journeys` log of the commit and says NOT READY when any journey skipped,
 whatever the reason, unless it is listed in
 `scripts/ops/accepted-journey-skips.json` with an issue number and a `reviewBy`
-date that has not passed. It names every skipped journey, and the job summary
+date that has not passed. A quarantined journey counts as skipped
+(`quarantine > <file> > <tag>`), and a log whose listed skips do not match the
+reporter's `journey counts` line is NOT READY, as is a run made before the
+reporter printed that line. A deleted spec is not a skip: nothing here reports
+it, so removing a journey is for review to catch. The list is read at the judged
+commit, a `reviewBy` date lasts to the end of that day in Grenada and may be at
+most 120 days ahead. It names every skipped journey, and the job summary
 labels each missing-account skip as accepted or not. Adding or extending an entry
 is owner-merge. Listed today (#4343, review by 2027-01-31): the three admin
 console journeys and the Printix rehearsal.

@@ -14,9 +14,9 @@
 //   6. no `incident` issue is open,
 // and prints a one-screen report. Exit 0 only when every check passes. The
 // release request message must quote the report and the Staging Smoke run link.
+// The list in 5 is read at the judged commit, not from this checkout.
 // Read-only: it only calls `gh api` and `gh run`.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { latestReleaseTag } from "../ci/next-release-tag.mjs";
@@ -25,18 +25,19 @@ import { GRENMET_REPO } from "../lib/repo.mjs";
 const VERSION = /^v\d+\.\d+\.\d+$/u;
 const SHA = /^[0-9a-f]{40}$/u;
 const JOURNEYS_JOB = "Staging journeys";
-const ACCEPTED_SKIPS = new URL(
-  "./accepted-journey-skips.json",
-  import.meta.url
-);
+const ACCEPTED_SKIPS = "scripts/ops/accepted-journey-skips.json";
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
+const MAX_REVIEW_DAYS = 120;
+const DAY_MS = 86_400_000;
 // A log line: optional "job<TAB>step<TAB>" (gh run view) and timestamp.
 const LOG_PREFIX =
   /^(?:[^\t]*\t[^\t]*\t)?\uFEFF?(?:\d{4}-\d{2}-\d{2}T[\d:.]+Z )?/u;
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "gu");
 const SKIPPED_LINE = /^skipped \[[\w-]+\] (.+?)(?: \(retry #\d+\))?$/u;
 const MISSING_HEADER = /^Journeys skipped for a missing secret: (\d+)$/u;
-const MISSING_TITLE = /^ {4}- (.+?)(?: \[[^\]]*accepted skip[^\]]*\])?$/u;
+const BLOCK_ITEM = "    - ";
+const COUNTS_LINE =
+  /^journey counts: passed (\d+), skipped (\d+), total (\d+)$/u;
 const SMOKE_JOBS = [
   "Smoke test staging",
   "Staging journeys",
@@ -135,42 +136,88 @@ export function checkSmoke(sha, runs, jobsOf) {
   return result(name, ok, detail, newest.url);
 }
 
+// The title of a block line without the label skip-report.ts adds. Plain string
+// work: a pattern for this slows badly on a long line.
+function blockTitle(line) {
+  const text = line.slice(BLOCK_ITEM.length);
+  if (!text.endsWith("]")) return text;
+  const at = text.lastIndexOf(" [");
+  return at > 0 && text.slice(at).includes("accepted skip")
+    ? text.slice(0, at)
+    : text;
+}
+
+/** Passed plus skipped is every journey, and every skip was read by name. */
+function countsAgree(counts, journeys) {
+  if (counts.length !== 1) return false;
+  const [passed, skipped, total] = counts[0];
+  return passed + skipped === total && skipped === journeys.size;
+}
+
+// Reads one log line into `seen`: a block header, a line of that block, or a
+// line outside it.
+function readLine(seen, line) {
+  const header = MISSING_HEADER.exec(line);
+  if (header) {
+    seen.announced += Number(header[1]);
+    seen.inBlock = true;
+    return;
+  }
+  if (seen.inBlock && line.startsWith("  ")) {
+    if (line.startsWith(BLOCK_ITEM)) seen.missing.add(blockTitle(line));
+    return;
+  }
+  seen.inBlock = false;
+  const skip = SKIPPED_LINE.exec(line);
+  const count = COUNTS_LINE.exec(line);
+  if (skip) seen.skipped.add(skip[1]);
+  if (count) seen.counts.push(count.slice(1).map(Number));
+  if (line === "run passed") seen.passed = true;
+}
+
 /**
  * The skipped journeys in a journeys job log: every per-test `skipped` line of
  * safe-list-reporter.ts plus the missing-account block of skip-report.ts, so a
- * skip counts whatever its reason says. `complete` is false when the log does
- * not show a finished, passing report or the block does not add up.
+ * skip counts whatever its reason says. `complete` is false unless the report
+ * finished and passed, the block adds up, and the skips read here are as many
+ * as the reporter's one counts line says, so a line that cannot be read is
+ * never dropped quietly.
  */
 export function parseJourneysLog(log) {
-  const skipped = new Set();
-  const missing = new Set();
-  let passed = false;
-  let announced = 0;
-  let inBlock = false;
-  for (const raw of String(log ?? "").split("\n")) {
-    const line = raw.replace(ANSI, "").replace(LOG_PREFIX, "").trimEnd();
-    const skip = SKIPPED_LINE.exec(line);
-    const header = MISSING_HEADER.exec(line);
-    if (header) {
-      announced += Number(header[1]);
-      inBlock = true;
-    } else if (inBlock && line.startsWith("  ")) {
-      const title = MISSING_TITLE.exec(line);
-      if (title) missing.add(title[1]);
-    } else {
-      inBlock = false;
-      if (skip) skipped.add(skip[1]);
-      if (line === "run passed") passed = true;
-    }
-  }
+  const seen = {
+    skipped: new Set(),
+    missing: new Set(),
+    counts: [],
+    passed: false,
+    announced: 0,
+    inBlock: false,
+  };
+  for (const raw of String(log ?? "").split("\n"))
+    readLine(seen, raw.replace(ANSI, "").replace(LOG_PREFIX, "").trimEnd());
+  const { skipped, missing, counts, passed, announced } = seen;
   const journeys = new Set([...skipped, ...missing]);
   return {
-    complete: passed && missing.size === announced,
+    complete:
+      passed && missing.size === announced && countsAgree(counts, journeys),
     skips: [...journeys].map((journey) => ({
       journey,
       missingAccount: missing.has(journey),
     })),
   };
+}
+
+/** The calendar date in Grenada, where a review date ends. */
+export function grenadaDate(now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Grenada",
+  }).format(now);
+}
+
+// A date that exists: 2027-02-31 and 9999-99-99 do not.
+function isRealDate(text) {
+  if (!DATE.test(text ?? "")) return false;
+  const at = Date.parse(`${text}T00:00:00Z`);
+  return !Number.isNaN(at) && new Date(at).toISOString().startsWith(text);
 }
 
 function validAccepted(list) {
@@ -180,7 +227,7 @@ function validAccepted(list) {
       (item) =>
         typeof item?.journey === "string" &&
         Number.isInteger(item.issue) &&
-        DATE.test(item.reviewBy ?? "")
+        isRealDate(item.reviewBy)
     )
   );
 }
@@ -191,27 +238,32 @@ function judgeSkip(skip, accepted, today) {
   let verdict = "NOT ACCEPTED";
   let ok = false;
   if (entry) {
-    ok = today <= entry.reviewBy;
+    const ahead = (Date.parse(entry.reviewBy) - Date.parse(today)) / DAY_MS;
+    let refused = "";
+    if (ahead < 0) refused = `review date ${entry.reviewBy} passed`;
+    else if (ahead > MAX_REVIEW_DAYS)
+      refused = `review date ${entry.reviewBy} is more than ${MAX_REVIEW_DAYS} days ahead`;
+    ok = refused === "";
     verdict = ok
       ? `accepted, #${entry.issue}, review by ${entry.reviewBy}`
-      : `NOT ACCEPTED: review date ${entry.reviewBy} passed, #${entry.issue}`;
+      : `NOT ACCEPTED: ${refused}, #${entry.issue}`;
   }
   return { ok, line: `- ${skip.journey} (${cause}; ${verdict})` };
 }
 
 const JOURNEYS_CHECK = "No required journey skipped";
 
-/** `accepted` is the parsed accepted-journey-skips.json; `today` is YYYY-MM-DD. */
+/** `accepted` is the parsed accepted-journey-skips.json; `today` is the Grenada date. */
 export function checkJourneySkips(log, accepted, today, link = "") {
   const fail = (detail) => result(JOURNEYS_CHECK, false, detail, link);
   if (!validAccepted(accepted))
     return fail(
-      "accepted-journey-skips.json is invalid: each entry needs journey, issue and reviewBy"
+      "accepted-journey-skips.json is invalid: each entry needs journey, issue and a real reviewBy date"
     );
   const { complete, skips } = parseJourneysLog(log);
   if (!complete)
     return fail(
-      "could not read a complete, passing journeys report in the Staging journeys log"
+      "could not read a complete, passing journeys report in the Staging journeys log: the run must pass and its one counts line must match the skips listed (a run of a commit whose reporter prints no counts line reads this way)"
     );
   if (skips.length === 0)
     return result(JOURNEYS_CHECK, true, "no journey skipped", link);
@@ -229,6 +281,19 @@ export function checkJourneySkips(log, accepted, today, link = "") {
   );
 }
 
+// The list on the judged commit, so a journey renamed or accepted there is
+// judged by its own list. The file is owner-merge.
+function acceptedAt(api, repo, sha) {
+  try {
+    const file = api(`repos/${repo}/contents/${ACCEPTED_SKIPS}?ref=${sha}`);
+    return JSON.parse(Buffer.from(file.content, "base64").toString("utf8"));
+  } catch (error) {
+    throw new Error(
+      `${ACCEPTED_SKIPS} could not be read at ${sha}: ${error?.message}`
+    );
+  }
+}
+
 // Any failure to read the run, its log or the list is NOT READY, never a pass.
 function journeySkips({ sha, runs, jobsOf, gh, accepted, today }) {
   try {
@@ -238,8 +303,7 @@ function journeySkips({ sha, runs, jobsOf, gh, accepted, today }) {
     if (!job)
       return result(JOURNEYS_CHECK, false, "no Staging journeys job to read");
     const log = gh(["run", "view", "--job", String(job.id), "--log"]);
-    const list = accepted ?? JSON.parse(readFileSync(ACCEPTED_SKIPS, "utf8"));
-    return checkJourneySkips(log, list, today, smoke.url);
+    return checkJourneySkips(log, accepted(), today, smoke.url);
   } catch (error) {
     return result(
       JOURNEYS_CHECK,
@@ -284,8 +348,7 @@ export function run({
   sha,
   gh,
   repo = GRENMET_REPO,
-  accepted,
-  today = new Date().toISOString().slice(0, 10),
+  today = grenadaDate(),
 }) {
   if (!VERSION.test(version)) throw new Error("version must look like v1.27.0");
   if (!SHA.test(sha)) throw new Error("sha must be a full 40-character commit");
@@ -350,7 +413,14 @@ export function run({
     checkFiles(version, present),
     checkCi(checkRuns),
     checkSmoke(sha, smokeRuns, jobsOf),
-    journeySkips({ sha, runs: smokeRuns, jobsOf, gh, accepted, today }),
+    journeySkips({
+      sha,
+      runs: smokeRuns,
+      jobsOf,
+      gh,
+      accepted: () => acceptedAt(api, repo, sha),
+      today,
+    }),
     checkIncidents(incidents),
   ];
   return { checks, report: renderReport({ version, sha, tag, checks }) };

@@ -12,15 +12,21 @@ Open **Board** to see drafts, warnings awaiting approval, approved warnings, war
 
 Practise only on the staging desk (`cap.staging.barrels.gd/desk`; check for `staging` in the address bar) and keep **Status** on Exercise. An Actual warning reaches real subscribers from either desk. A new warning on the live desk starts as Actual.
 
-## Validate and request review
-On the saved alert's page, choose **Validate** and resolve reported problems. Tick the box to confirm you have reviewed the saved alert and its validation results, then choose **Request review**.
+## Check and request review
+The desk checks a saved warning by itself when you open it and after every change of state. Fix any problem it lists. **Check again** appears when the check failed or is more than ten minutes old.
+
+The buttons you see depend on your permissions. A button that is off says why. To hand the warning to a colleague, choose **Request review**, tick **I have checked this warning**, then choose **Send for review**.
 
 ## Approve and publish
-With the warning awaiting approval, validate and tick the box again, then choose **Approve**. Whether you may approve your own warning depends on the organisation's approval policy. A colleague reviews a self-approved warning afterwards; publishing does not wait for that review.
+Choose **Approve and publish**. The desk shows one summary: where the warning goes, its status, level, areas and expiry, and who will get it. Check that **Status** is what you intend, tick **I have checked this warning**, then choose **Approve and publish now**.
 
-Before you publish a real warning, check that **Status** is what you intend.
+**This goes to the public now** appears only for an Actual warning with scope Public. An Exercise or a Test says **Practice: nobody is notified**.
 
-Validate and tick the box once more, choose **Publish** and confirm with **Publish now**. Saving or approving alone does not publish a warning.
+Whether you may approve your own warning depends on the organisation's approval policy. A colleague reviews a self-approved warning afterwards; publishing does not wait for that review. If the policy does not allow it, or you may not approve or may not publish, you see only your own step: **Approve** for one person, then **Publish** for the other. Saving or approving alone does not publish a warning.
+
+If a step fails, the desk stops, names the step and says what state the warning is in. You can go on from there.
+
+**Emergency publish** is in its own closed section. It skips the approval. Use it only when a warning must go out now and nobody can approve it, and write the reason: it is kept in the audit history.
 
 After publication, verify the message identifier, status, area, validity and text in the intended feed. Public website display and external dissemination are separate checks.
 
@@ -35,6 +41,6 @@ GMS's CAP focal-point role covers a national all-hazards platform. It does not a
 ## Desk settings and records
 The desk menu also holds **Areas** (predefined areas), **Audit**, **Feeds** (external feeds), **Integrations**, **Settings** (sender details) and **Import**. Each appears only when your account has the permission for it. These screens have automated checks; operational verification in the launch environment is still required.
 
-Integrations does not prove that a recipient received a message. **Import** saves a draft for review; validate it before publication.
+Integrations does not prove that a recipient received a message. **Import** saves a draft for review; the desk checks it when you open it.
 
 An import keeps the **Status** of its source, so check it: an imported draft can be Actual. An imported warning needs an extra tick before it is published.

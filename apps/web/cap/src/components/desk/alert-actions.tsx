@@ -31,6 +31,7 @@ import { DeskErrorNotice } from "@/components/desk/error-notice";
 import type { FinalFocus } from "@/components/desk/publish-dialog";
 import { EmergencyDialog, StepDialog } from "@/components/desk/publish-dialog";
 import { can, canAny, isEditable } from "@/lib/desk/allowed-actions";
+import { checkWords } from "@/lib/desk/check-words";
 import type { DeskError } from "@/lib/desk/errors";
 import { describeDeskError } from "@/lib/desk/errors";
 import type { DeskPermissions } from "@/lib/desk/permissions";
@@ -760,7 +761,7 @@ export function AlertActions({
       <StepDialog
         alert={alert}
         finalFocus={finalFocus}
-        notes={check.result?.warnings ?? []}
+        notes={checkWords(check.result?.warnings ?? [])}
         onClose={() => setChosen(null)}
         onConfirm={runSteps}
         selfApproving={isAuthor}
@@ -773,7 +774,7 @@ export function AlertActions({
         onConfirm={(importConfirmed) => run("emergency", importConfirmed)}
         onReason={setEmergencyReason}
         open={dialog === "emergency"}
-        problems={check.result?.errors ?? []}
+        problems={checkWords(check.result?.errors ?? [])}
         reason={emergencyReason}
       />
       <Confirm

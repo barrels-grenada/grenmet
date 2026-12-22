@@ -163,6 +163,22 @@ describe("the check", () => {
     expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
   });
 
+  it("speaks a forecaster's words on the page and in the dialog", async () => {
+    const words = "No product chosen: Outlook, Watch or Warning.";
+    api.capValidateAlert.mockReturnValue(
+      ok({
+        errors: [],
+        is_valid: true,
+        warnings: ["info[1] has no GMS product (Outlook, Watch, Warning)"],
+      })
+    );
+    show(own(), ALL, AUTHOR);
+    expect(await screen.findByText(`Warning: ${words}`)).toBeVisible();
+    const dialog = await open("Approve and publish");
+    expect(dialog.getByText(words)).toBeVisible();
+    expect(document.body).not.toHaveTextContent("info[");
+  });
+
   it("runs again after the state changes", async () => {
     const { rerender } = show(deskAlert());
     await screen.findByText("Validation passed.");

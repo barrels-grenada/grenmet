@@ -5,6 +5,7 @@ import { capValidateAlert } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useEffect, useState } from "react";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
+import { checkWords } from "@/lib/desk/check-words";
 import type { DeskError } from "@/lib/desk/errors";
 import { describeDeskError } from "@/lib/desk/errors";
 
@@ -105,12 +106,12 @@ export function AlertCheckResult({ check }: { readonly check: AlertCheck }) {
               {result.is_valid ? "Validation passed." : "Validation failed."}
             </p>
             <ul className="list-disc pl-5">
-              {[...new Set(result.errors ?? [])].map((text) => (
+              {checkWords(result.errors ?? []).map((text) => (
                 <li className="text-destructive" key={`e-${text}`}>
                   Error: {text}
                 </li>
               ))}
-              {[...new Set(result.warnings ?? [])].map((text) => (
+              {checkWords(result.warnings ?? []).map((text) => (
                 <li key={`w-${text}`}>Warning: {text}</li>
               ))}
             </ul>

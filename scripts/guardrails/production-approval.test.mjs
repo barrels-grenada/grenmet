@@ -3,12 +3,39 @@
 // waiting on the environment together. A job that only starts waiting after
 // another approved job would ask again, so no gated job may depend on another.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 const WORKFLOWS = new URL("../../.github/workflows/", import.meta.url);
 const PIPELINE = "pipeline-prod.yml";
 const WORKER_FILE = /^deploy-[a-z-]+-workers\.yml$/u;
+const WORKFLOW_FILE = /\.ya?ml$/u;
+const RELEASE_LIST = /^on:[ \t]*\n(?:[ \t]*- .*\n)*?[ \t]*- ['"]?release\b/mu;
+const PUSH_SHORTHAND =
+  /^on:[ \t]*(?:push\b|\[[^\]]*\bpush\b)|^on:[ \t]*\n(?:[ \t]*- .*\n)*?[ \t]*- ['"]?push\b/mu;
+const PUSH_BLOCK = /^ {2}push:.*\n((?: {3,}.*\n|[ \t]*\n)*)/mu;
+const BRANCH_FILTER = /^ {4}branches:/mu;
+const TAG_FILTER = /^ {4}tags(?:-ignore)?:/mu;
+const REFERENCE_SCRIPT =
+  /^ +run: bash scripts\/production\/validate-ref\.sh$/mu;
+const REFERENCE_CONDITION =
+  /^ {4}if: >-\n {6}\$\{\{ github\.event_name != 'pull_request' && github\.event_name != 'pull_request_target'\n {6}&& \(github\.ref == 'refs\/heads\/staging' \|\| startsWith\(github\.ref, 'refs\/tags\/v'\)\) \}\}$/mu;
+const CHECKOUT_REF = /^[ \t]+(?:- )?(?:with: *\{.*\b)?ref:/mu;
+const CLOUDFLARE_TOKEN = /secrets\.CLOUDFLARE_API_TOKEN\b/u;
+const PAGES_PREVIEW = "pages-preview-deploy.yml";
+const SERVER_ROLLED_BACK =
+  /Rolled back the server \(API and Docker web apps\)/u;
+const WHOLE_RELEASE_GONE = /v2\.0\.1 is not live/u;
 const JOB_HEADER = /^ {2}([A-Za-z0-9_-]+):[ \t]*\n/gmu;
 const RELEASE_TRIGGER =
   /^ {2}release:|^on:[ \t]*(?:release\b|\[[^\]]*\brelease\b)/mu;
@@ -30,7 +57,7 @@ const WORKFLOW_DISPATCH = /^ {2}workflow_dispatch:/mu;
 const WORKER_CONCURRENCY =
   /^concurrency:\n {2}group: ([a-z-]+)-workers-\$\{\{ [^\n]+ \}\}\n {2}cancel-in-progress: false$/mu;
 
-const names = readdirSync(WORKFLOWS).filter((name) => name.endsWith(".yml"));
+const names = readdirSync(WORKFLOWS).filter((name) => WORKFLOW_FILE.test(name));
 const read = (name) => readFileSync(new URL(name, WORKFLOWS), "utf8");
 const workers = names.filter((name) => WORKER_FILE.test(name)).sort();
 
@@ -60,6 +87,20 @@ function reachesProduction(body) {
   if (!match) return false;
   const value = match[1].trim() || match[2].split("name:")[1]?.split("\n")[0];
   return !NON_PRODUCTION.test(value.trim());
+}
+
+const triggersOf = (name) => read(name).split("\njobs:\n")[0];
+
+const releaseTriggered = (triggers) =>
+  RELEASE_TRIGGER.test(triggers) || RELEASE_LIST.test(triggers);
+
+/** True when pushing a tag starts the workflow: a push without a branch filter. */
+function startsOnTagPush(triggers) {
+  if (PUSH_SHORTHAND.test(triggers)) return true;
+  const push = `${triggers}\n`.match(PUSH_BLOCK)?.[1];
+  return (
+    push !== undefined && (TAG_FILTER.test(push) || !BRANCH_FILTER.test(push))
+  );
 }
 
 /** Every job a workflow runs, with local reusable workflows expanded. */
@@ -94,10 +135,21 @@ function ancestors(job, all, seen = new Set()) {
 test("only the Production Pipeline reaches production on a published release", () => {
   const gated = names.filter(
     (name) =>
-      RELEASE_TRIGGER.test(read(name).split("\njobs:\n")[0]) &&
+      releaseTriggered(triggersOf(name)) &&
       expand(name).some((job) => reachesProduction(job.body))
   );
   assert.deepEqual(gated, [PIPELINE]);
+});
+
+test("no tag push starts a job that can reach production", () => {
+  assert.deepEqual(
+    names.filter(
+      (name) =>
+        startsOnTagPush(triggersOf(name)) &&
+        expand(name).some((job) => reachesProduction(job.body))
+    ),
+    []
+  );
 });
 
 test("the droplet and every Worker wait on production together: one approval", () => {
@@ -167,6 +219,16 @@ test("no Worker can be deployed without the environment gate", () => {
   assert.equal(deploys, workers.length);
 });
 
+test("only a gated Worker job or the Pages preview reads the Cloudflare deploy token", () => {
+  for (const name of names)
+    for (const [id, body] of jobsOf(name)) {
+      if (!CLOUDFLARE_TOKEN.test(body) || name === PAGES_PREVIEW) continue;
+      assert.ok(WORKER_FILE.test(name), `${name} ${id}`);
+      assert.match(body, TAG_GATE, `${name} ${id}`);
+      assert.match(body, WORKER_DEPLOY, `${name} ${id}`);
+    }
+});
+
 test("a Worker workflow is called by releases, can be redeployed alone and keeps its lock", () => {
   const groups = new Set();
   for (const name of workers) {
@@ -174,14 +236,93 @@ test("a Worker workflow is called by releases, can be redeployed alone and keeps
     const triggers = source.split("\njobs:\n")[0];
     assert.match(triggers, WORKFLOW_CALL, name);
     assert.match(triggers, WORKFLOW_DISPATCH, name);
-    assert.doesNotMatch(triggers, RELEASE_TRIGGER, name);
+    assert.equal(releaseTriggered(triggers), false, name);
     assert.match(triggers, WORKER_CONCURRENCY, name);
     groups.add(triggers.match(WORKER_CONCURRENCY)[1]);
     // Environment secrets are read only by the gated job.
     const before = jobsOf(name).get("validate-ref");
     assert.ok(before, name);
+    // The reference check is what ties a deploy to a released commit, and each
+    // checkout takes the commit of the run.
+    assert.match(before, REFERENCE_SCRIPT, name);
+    assert.match(before, REFERENCE_CONDITION, name);
+    assert.doesNotMatch(source, CHECKOUT_REF, name);
     assert.deepEqual([...before.matchAll(SECRET_REFERENCE)], [], name);
     assert.equal(reachesProduction(before), false, name);
   }
   assert.equal(groups.size, workers.length);
+});
+
+/** The script of the rollback job's last step, as the runner would run it. */
+function reportScript() {
+  const step = jobsOf(PIPELINE)
+    .get("rollback")
+    .split("- name: Report the outcome\n")[1];
+  return step
+    .split("        run: |\n")[1]
+    .split("\n")
+    .map((line) => line.slice(10))
+    .join("\n");
+}
+
+/** Runs the report with a `gh` that only records what it was asked to post. */
+function report(outcome) {
+  const dir = mkdtempSync(join(tmpdir(), "rollback-report-"));
+  const posted = join(dir, "posted");
+  writeFileSync(
+    join(dir, "gh"),
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> '${posted}'\n`
+  );
+  chmodSync(join(dir, "gh"), 0o755);
+  writeFileSync(posted, "");
+  spawnSync("bash", ["-c", reportScript()], {
+    env: {
+      PATH: `${dir}:${process.env.PATH}`,
+      GITHUB_SERVER_URL: "https://github.example",
+      GITHUB_REPOSITORY: "owner/repo",
+      GITHUB_STEP_SUMMARY: join(dir, "summary"),
+      FAILED_TAG: "v2.0.1",
+      RUN_URL: "https://github.example/owner/repo/actions/runs/1",
+      INCIDENT: "7",
+      // The runner defines every name in `env:`, empty when a step was skipped.
+      TITLE: "",
+      DECISION: "",
+      REASON: "",
+      PREVIOUS_TAG: "",
+      ROLLBACK_RUN: "",
+      ROLLBACK_RUN_STATE: "",
+      ...outcome,
+    },
+  });
+  const text = readFileSync(posted, "utf8");
+  rmSync(dir, { recursive: true, force: true });
+  return text;
+}
+
+test("the rollback report says the Workers were not rolled back and how to put them back (#1634)", () => {
+  const rolledBack = report({
+    JOB_STATUS: "success",
+    DECISION: "rollback",
+    PREVIOUS_TAG: "v2.0.0",
+  });
+  assert.match(rolledBack, SERVER_ROLLED_BACK);
+  // The whole release is never described as gone while its Workers may run.
+  assert.doesNotMatch(rolledBack, WHOLE_RELEASE_GONE);
+  assert.ok(
+    rolledBack.includes(
+      "gh workflow run deploy-<app>-workers.yml --ref v2.0.0"
+    ),
+    rolledBack
+  );
+  for (const outcome of [
+    { JOB_STATUS: "success", DECISION: "stop", REASON: "contract migration" },
+    { JOB_STATUS: "failure", DECISION: "rollback", PREVIOUS_TAG: "v2.0.0" },
+    { JOB_STATUS: "failure" },
+  ]) {
+    const text = report(outcome);
+    assert.ok(text.includes("Workers are not rolled back"), text);
+    assert.ok(text.includes("`Worker <app>`"), text);
+    assert.ok(text.includes("deploy-<app>-workers.yml --ref"), text);
+    assert.ok(text.includes("actions/runs/1"), text);
+  }
 });

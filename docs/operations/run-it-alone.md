@@ -73,7 +73,7 @@ take a while; the production deploy then waits for your click.
    (`release-runbook.md`, section 4).
 5. If the deploy fails, read the red phase name in the run summary
    (`deployment.md`, "Reading a failed deploy"). A failure in the `smoke` phase
-   rolls back by itself (see section 2).
+   rolls back the server by itself, not the Workers (see section 2).
 
 **Good looks like.** Readiness answers `{"status":"ready"}`:
 

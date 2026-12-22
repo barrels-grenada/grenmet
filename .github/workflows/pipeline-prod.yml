@@ -257,7 +257,7 @@ jobs:
           gh label create incident --repo "$GITHUB_REPOSITORY" --color B60205 \
             --description "Production incident: a release failed or was rolled back" 2>/dev/null || true
           if [[ "$DECISION" == rollback ]]; then
-            note="Automatic rollback to $PREVIOUS_TAG is starting: $REASON. <!-- auto-rollback-dispatched:$FAILED_TAG -->"
+            note="Automatic rollback of the server (not the Cloudflare Workers) to $PREVIOUS_TAG is starting: $REASON. <!-- auto-rollback-dispatched:$FAILED_TAG -->"
           else
             note="No automatic rollback: $REASON."
           fi
@@ -368,7 +368,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$JOB_STATUS" == success && "$DECISION" == rollback ]]; then
-            message="Rolled back: $PREVIOUS_TAG passed acceptance again and is serving production. $FAILED_TAG is not live. Fix forward in a new release."
+            message="Rolled back the server (API and Docker web apps): $PREVIOUS_TAG passed acceptance again and is serving it. Fix forward in a new release."
           elif [[ "$JOB_STATUS" == success && "$DECISION" == stop ]]; then
             message="Stopped without an automatic rollback: $REASON. $FAILED_TAG may still be serving. A person must decide: roll forward, or roll back by hand (release runbook)."
           else
@@ -380,6 +380,9 @@ jobs:
             cancel-failed) message+=" Cancelling the unapproved rollback deploy run $rollback_url FAILED: cancel it by hand before anyone approves it." ;;
             still-running) message+=" The rollback deploy run $rollback_url is still running (already approved), so it was not cancelled: check it and production now." ;;
           esac
+          # The rollback deploys the server only. The Workers of this run are
+          # independent of it, so say what they still serve and how to undo it.
+          message+=" The Cloudflare Workers are not rolled back: each \`Worker <app>\` job of $RUN_URL that succeeded or is still running puts that app on $FAILED_TAG; reject any still waiting. Put each back with \`gh workflow run deploy-<app>-workers.yml --ref ${PREVIOUS_TAG:-<previous tag>}\` (or Actions, \"Deploy <app> to Cloudflare Workers\", Run workflow on that tag); each asks for its own approval."
           if [[ -z "$INCIDENT" ]]; then
             gh label create incident --repo "$GITHUB_REPOSITORY" --color B60205 \
               --description "Production incident: a release failed or was rolled back" 2>/dev/null || true

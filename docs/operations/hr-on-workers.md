@@ -150,8 +150,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 2. **Sentry.** Set `SENTRY_DSN_HR` in the `production` GitHub environment so HR reports
    errors. Ops has no Sentry (`apps/web/ops/AGENTS.md`): the owner decides whether to accept
    that for day one or defer ops by a day.
-3. **Release.** Cut `v1.28.1` (or the next tag), approve `production` once on the `Production Pipeline`
-   run (the Docker deploy and every Worker), and wait for
+3. **Release.** Cut the next tag after the change that lets one approval release everything, approve
+   `production` once on the `Production Pipeline` run (the Docker deploy and every Worker), and wait for
    all to finish ([Actions](https://github.com/barrels-grenada/grenmet/actions)). Check: the
    `Worker hr` and `Worker ops` jobs green; `hr-web` and `ops-web` appear in
    [Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages).

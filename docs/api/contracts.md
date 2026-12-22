@@ -3496,7 +3496,10 @@ confirmation of all personnel entries and operational answers. This report does
 not create or approve the employee's attendance record.
 
 Staffing also returns the linked actual attendance ID, arrival/departure and
-workflow review status. M/E coverage references the same D attendance. These
+workflow review status, to readers of the department's attendance
+(`timesheet.read.department` over it) and to each person for their own shift;
+for anyone else who files the report these four fields are null and they write down
+what they observed. M/E coverage references the same D attendance. Where shown, the
 times prefill report observations in Grenada local time; the reporter still
 confirms personnel status. Report edits never change actual attendance. The
 staffing feed omits employee attendance notes and correction reasons.
@@ -3602,7 +3605,7 @@ as a new application. Issuance does not rewrite the original signed evidence.
 
 Roster writes and CSV/grid imports enforce the filing department scope and employee membership. They preserve assignment IDs and protect actual attendance and legacy recorded/submitted/approved timesheets. Catalogue and assignment locks serialize timing edits with first punches. Attendance history reads use the recorded filing department after transfers; unchanged terminal reviews reopen as a fresh cycle, retaining prior steps. Generic workflow submission cannot bypass the attendance submit route.
 
-Signed document history also uses the original filing department after an employee transfer. Department read/manage grants do not expose the former department's documents to the new department; SELF-only and expired grants cannot read another employee's history. Existing owner and named counterpart access remains available.
+Signed document history also uses the original filing department after an employee transfer. Department read/manage grants do not expose the former department's documents to the new department; SELF-only and expired grants cannot read another employee's history. Existing owner access remains available. The colleague of a shift exchange reads the signed copies that name them, whoever a later version names.
 
 ### Explicit CMS access
 

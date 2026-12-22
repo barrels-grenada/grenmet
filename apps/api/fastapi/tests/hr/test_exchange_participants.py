@@ -1,0 +1,207 @@
+"""Who reads a shift exchange: its author while it is being written, and the colleague
+named on it once it is sent. Each signed copy belongs to the people named on that copy."""
+
+import uuid
+from typing import Any
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.audit import service as audit_service
+from src.auth.models import User
+from src.exceptions import AppException, AuthorizationError
+from src.hr.exchange import service
+from src.hr.exchange.models import ShiftSwapRequest
+from src.hr.exchange.schemas import ShiftSwapRequestCreate, ShiftSwapSubmit
+from src.hr.models import RequestStatus
+from src.hr.roster.models import RosterAssignment
+from src.hr.signatures import service as signatures
+from src.hr.signatures.models import SignedDocument
+from src.hr.workflow.models import WorkflowAction
+from tests.factories import (
+    assign_role,
+    make_ready_staff,
+    make_role_with_permission,
+    make_user,
+)
+from tests.hr.test_exchange_service import _payload
+from tests.hr.test_exchange_workflow import action, setup_exchange
+from tests.hr.test_signatures import signature_data
+
+
+async def _listed(db: AsyncSession, user: User) -> list[uuid.UUID]:
+    rows, total = await service.list_my_shift_swap_requests(
+        session=db, current_user=user
+    )
+    assert total == len(rows)
+    return [row.id for row in rows]
+
+
+async def _may_read_history(
+    db: AsyncSession, user: User, request_id: uuid.UUID
+) -> bool:
+    try:
+        history = await audit_service.list_history(
+            session=db,
+            actor=user,
+            entity_type="shift_swap",
+            entity_id=str(request_id),
+        )
+    except AuthorizationError:
+        return False
+    assert history.data
+    return True
+
+
+async def _draft(
+    db: AsyncSession, requester: User, payload: ShiftSwapRequestCreate
+) -> ShiftSwapRequest:
+    return await service.create_shift_swap_request(
+        session=db,
+        current_user=requester,
+        payload=payload.model_copy(update={"as_draft": True}),
+    )
+
+
+async def _submit(
+    db: AsyncSession, requester: User, request_id: uuid.UUID, **sent: Any
+) -> ShiftSwapRequest:
+    return await service.submit_shift_swap_request(
+        session=db,
+        current_user=requester,
+        shift_swap_id=request_id,
+        payload=ShiftSwapSubmit(**sent),
+    )
+
+
+async def _other_colleague(
+    db: AsyncSession, department_id: str, like: list[RosterAssignment]
+) -> User:
+    """A second colleague with the same shifts as the first."""
+    user = await make_user(db)
+    await make_ready_staff(db, user, department_id)
+    for key in ["workflow.instance.action", "workflow.instance.view"]:
+        role, _ = await make_role_with_permission(db, key)
+        await assign_role(db, user=user, role=role)
+    db.add_all(
+        [
+            RosterAssignment(
+                roster_period_id=row.roster_period_id,
+                user_id=user.id,
+                assignment_date=row.assignment_date,
+                shift_code=row.shift_code,
+            )
+            for row in like
+        ]
+    )
+    await db.commit()
+    return user
+
+
+async def test_a_draft_reaches_the_colleague_only_when_it_is_sent(
+    db_async: AsyncSession,
+) -> None:
+    requester, colleague, _, dept, _ = await setup_exchange(db_async)
+    request = await _draft(db_async, requester, _payload(colleague.id, dept.id))
+    request_id = request.id
+
+    assert await _listed(db_async, requester) == [request_id]
+    assert await _may_read_history(db_async, requester, request_id)
+    assert await _listed(db_async, colleague) == []
+    assert not await _may_read_history(db_async, colleague, request_id)
+
+    await _submit(db_async, requester, request_id)
+
+    assert await _listed(db_async, colleague) == [request_id]
+    assert await _may_read_history(db_async, colleague, request_id)
+
+
+async def test_a_returned_form_is_the_authors_until_it_is_sent_again(
+    db_async: AsyncSession,
+) -> None:
+    requester, colleague, _, dept, _ = await setup_exchange(db_async)
+    payload = _payload(colleague.id, dept.id)
+    request = await service.create_shift_swap_request(
+        session=db_async, current_user=requester, payload=payload
+    )
+    request_id = request.id
+    await action(db_async, colleague, request, WorkflowAction.RETURN)
+    await db_async.refresh(request)
+    assert request.status == RequestStatus.RETURNED
+    await service.update_shift_swap_request(
+        session=db_async,
+        current_user=requester,
+        shift_swap_id=request_id,
+        payload=payload.model_copy(update={"reason": "Being rewritten"}),
+    )
+
+    assert await _listed(db_async, requester) == [request_id]
+    assert await _listed(db_async, colleague) == []
+    assert not await _may_read_history(db_async, colleague, request_id)
+
+    await _submit(db_async, requester, request_id)
+
+    assert await _listed(db_async, colleague) == [request_id]
+
+
+@pytest.mark.parametrize("final", [WorkflowAction.REJECT, WorkflowAction.CANCEL])
+async def test_a_decided_form_stays_with_the_colleague_it_was_sent_to(
+    db_async: AsyncSession, final: WorkflowAction
+) -> None:
+    requester, colleague, _, dept, _ = await setup_exchange(db_async)
+    request = await service.create_shift_swap_request(
+        session=db_async,
+        current_user=requester,
+        payload=_payload(colleague.id, dept.id),
+    )
+    await action(db_async, colleague, request, final)
+
+    assert await _listed(db_async, colleague) == [request.id]
+
+
+async def test_each_signed_copy_is_read_by_the_people_named_on_it(
+    db_async: AsyncSession,
+) -> None:
+    requester, first, _, dept, rows = await setup_exchange(db_async)
+    second = await _other_colleague(db_async, dept.id, [rows[1], rows[3]])
+    saved = await signatures.save_signature(db_async, requester, signature_data())
+    version = saved.version
+    payload = _payload(first.id, dept.id)
+    request = await _draft(db_async, requester, payload)
+    request_id = request.id
+    await _submit(db_async, requester, request_id, signature_version=version)
+    await action(db_async, first, request, WorkflowAction.RETURN)
+    await service.update_shift_swap_request(
+        session=db_async,
+        current_user=requester,
+        shift_swap_id=request_id,
+        payload=payload.model_copy(update={"counterpart_user_id": second.id}),
+    )
+
+    async def answers() -> list[list[int]]:
+        documents = await db_async.scalars(
+            select(SignedDocument)
+            .where(SignedDocument.entity_id == request_id)
+            .order_by(SignedDocument.revision)
+        )
+        table = []
+        for document in documents.all():
+            row = []
+            for person in (requester, first, second):
+                try:
+                    await signatures.get_document(db_async, person, document.id)
+                    row.append(200)
+                except AppException as refused:
+                    row.append(refused.status_code)
+            table.append(row)
+        return table
+
+    assert await answers() == [[200, 200, 403]]
+
+    await _submit(db_async, requester, request_id, signature_version=version)
+
+    assert await answers() == [[200, 200, 403], [200, 403, 200]]
+    assert await _listed(db_async, first) == []
+    assert not await _may_read_history(db_async, first, request_id)
+    assert await _listed(db_async, second) == [request_id]

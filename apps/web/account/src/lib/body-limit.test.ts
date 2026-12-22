@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { ACCOUNT_BODY_LIMIT_BYTES } from "./body-limit";
+
+const API_LIMIT = /^MAX_BYTES = (\d+) \* (\d+) \* (\d+)$/mu;
+const PROXY_LIMIT = /^const MAX_REQUEST_BYTES = (\d+) \* (\d+) \* (\d+);$/mu;
+
+function bytes(match: RegExpExecArray | null): number {
+  expect(match).not.toBeNull();
+  return Number(match?.[1]) * Number(match?.[2]) * Number(match?.[3]);
+}
+
+describe("Account request body cap", () => {
+  it("is above the API's profile photo limit", () => {
+    // The API source lives outside the app (vitest runs from the app folder).
+    const source = readFileSync(
+      join(process.cwd(), "../../api/fastapi/src/profile_images/images.py"),
+      "utf8"
+    );
+    expect(ACCOUNT_BODY_LIMIT_BYTES).toBeGreaterThan(
+      bytes(API_LIMIT.exec(source))
+    );
+  });
+
+  it("equals the proxy route's own limit", () => {
+    const source = readFileSync(
+      join(process.cwd(), "src/app/api/[...path]/route.ts"),
+      "utf8"
+    );
+    expect(ACCOUNT_BODY_LIMIT_BYTES).toBe(bytes(PROXY_LIMIT.exec(source)));
+  });
+
+  it("is what the Worker entry applies", () => {
+    const entry = readFileSync(
+      join(process.cwd(), "body-limit-worker.mjs"),
+      "utf8"
+    );
+    expect(entry).toContain("ACCOUNT_BODY_LIMIT_BYTES");
+    const config = readFileSync(join(process.cwd(), "wrangler.jsonc"), "utf8");
+    expect(config).toContain('"main": "body-limit-worker.mjs"');
+  });
+});

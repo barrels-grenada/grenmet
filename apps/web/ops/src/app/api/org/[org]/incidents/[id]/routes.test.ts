@@ -83,7 +83,13 @@ describe.each([
     expect(location.pathname).toBe("/signin");
     expect(location.searchParams.get("returnTo")).toBe("/gaa/incidents/inc_1");
     expect(request.bodyUsed).toBe(false);
-    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(response.cookies.get("ops_lost.gaa.incidents.inc_1")).toMatchObject({
+      value: "signed-out.post",
+      path: "/gaa/incidents/inc_1",
+      maxAge: 600,
+      httpOnly: true,
+      secure: true,
+    });
   });
 });
 

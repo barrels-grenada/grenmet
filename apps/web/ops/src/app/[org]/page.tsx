@@ -5,7 +5,7 @@ import { NowView } from "@/components/now-view";
 import { Shell } from "@/components/shell";
 import { loadFormChoices } from "@/lib/actions";
 import { loadPicture } from "@/lib/load-picture";
-import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
+import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { redactForWall } from "@/lib/picture";
 import { requireSession } from "@/lib/session";
 
@@ -23,8 +23,8 @@ export default async function NowPage({
   const { org } = await params;
   const { wall: wallParam } = await searchParams;
   const wall = wallParam === "1";
-  // The notice comes only from the flash cookie a real form post just set.
-  const flash = (await cookies()).get(FLASH_COOKIE)?.value;
+  // The notice comes only from a cookie a real form post just set.
+  const flash = flashOn(await cookies(), `/${org}`);
   const session = await requireSession(`/${org}`);
   const result = await loadPicture(session.accessToken, org);
 

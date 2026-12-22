@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
+import { noticeFromFlash } from "@/lib/notice";
 import { proxy } from "@/proxy";
 
 const mode = vi.hoisted(() => ({ nodeEnv: "test" }));
@@ -85,17 +86,38 @@ describe("posts without a session cookie", () => {
       expect(location.origin).toBe(origin);
       expect(location.pathname).toBe("/signin");
       expect(location.searchParams.get("returnTo")).toBe(page);
+      const name = `ops_lost${page.replaceAll("/", ".")}`;
+      const flash = response.cookies.get(name);
+      expect(flash).toMatchObject({
+        httpOnly: true,
+        maxAge: 600,
+        path: page,
+        sameSite: "lax",
+        value: "signed-out.post",
+      });
+      expect(noticeFromFlash(flash?.value)).toEqual({
+        good: false,
+        text: "Your session ended. This was not saved. Please enter it again.",
+      });
+      const cookies = `ops_session=abc; ${name}=${flash?.value}`;
+      const returned = proxy(request(page, cookies));
+      expect(returned.headers.get("set-cookie")).toContain(
+        `${name}=; Path=${page}; Max-Age=0`
+      );
+      expect(returned.headers.get("x-middleware-set-cookie")).toBeNull();
     });
 
     it("keeps JSON responses for JSON posts", async () => {
       const response = post(path, { "content-type": "application/json" });
       expect(response.status).toBe(401);
+      expect(response.cookies.getAll()).toEqual([]);
       expect(await response.json()).toEqual({ error: "signed-out" });
     });
 
     it("refuses a cross-origin form before redirecting", () => {
       const response = post(path, { origin: otherOrigin });
       expect(response.status).toBe(403);
+      expect(response.cookies.getAll()).toEqual([]);
       expect(response.headers.get("location")).toBeNull();
     });
   });
@@ -106,6 +128,7 @@ describe("posts without a session cookie", () => {
       const response = post(path, { referer: `${otherOrigin}/x` });
       const location = new URL(response.headers.get("location") ?? "");
       expect(location.searchParams.get("returnTo")).toBe("/");
+      expect(response.cookies.getAll()).toEqual([]);
     }
   );
 });

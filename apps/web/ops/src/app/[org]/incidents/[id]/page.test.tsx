@@ -1,5 +1,11 @@
 import type { IncidentDetail } from "@barrelsgd/api-client";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,6 +27,7 @@ import { POST as check } from "@/app/api/org/[org]/incidents/[id]/check/route";
 import { POST as close } from "@/app/api/org/[org]/incidents/[id]/close/route";
 import { POST as note } from "@/app/api/org/[org]/incidents/[id]/note/route";
 import { POST as reopen } from "@/app/api/org/[org]/incidents/[id]/reopen/route";
+import { signInAfterPost } from "@/lib/request-guards";
 import IncidentPage from "./page";
 
 const at = "2026-12-22T12:00:00Z";
@@ -85,6 +92,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -120,6 +128,82 @@ async function post(name: string, route: typeof check, code: string) {
 }
 
 describe("the incident page", () => {
+  it.each([
+    { name: "Mark done Inspect apron", field: "check_id", value: item.id },
+    { name: "Add note", field: "text", value: "Apron clear" },
+  ])("allows only one post while $name is pending", async (postForm) => {
+    const second = { ...item, id: "chk_2", label: "Check lighting" };
+    read.mockReturnValueOnce(
+      Response.json({ ...incident, checks: [item, second] })
+    );
+    await show();
+    fireEvent.change(screen.getByLabelText("Note"), {
+      target: { value: "Apron clear" },
+    });
+    const button = screen.getByRole<HTMLButtonElement>("button", {
+      name: postForm.name,
+    });
+    const form = button.form;
+    if (!form) throw new Error("Missing form");
+    expect(fireEvent.submit(form)).toBe(true);
+    for (const submit of screen.getAllByRole("button")) {
+      expect(submit).toBeDisabled();
+    }
+    expect(new FormData(form).get(postForm.field)).toBe(postForm.value);
+    expect(fireEvent.submit(form)).toBe(false);
+    fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
+    expect(button).toBeEnabled();
+  });
+
+  it("releases the buttons when a post is stopped and the page stays", async () => {
+    await show();
+    vi.useFakeTimers();
+    const button = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Mark done Inspect apron",
+    });
+    if (!button.form) throw new Error("Missing form");
+    fireEvent.submit(button.form);
+    expect(button).toBeDisabled();
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(button).toBeEnabled();
+  });
+
+  it("does not show another page's lost post here", async () => {
+    // A cookie set for "/gaa" is also sent to every page under it.
+    const lost = signInAfterPost(
+      new Request("https://ops.barrels.gd/api/org/gaa/incident", {
+        method: "POST",
+      })
+    );
+    flash.mockImplementation((name: string) => lost.cookies.get(name));
+    await show();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("disables reopening while the reason is being posted", async () => {
+    read.mockReturnValueOnce(Response.json({ ...incident, status: "closed" }));
+    await show();
+    const button = screen.getByRole<HTMLButtonElement>("button");
+    if (!button.form) throw new Error("Missing form");
+    fireEvent.change(screen.getByLabelText("Reason for reopening"), {
+      target: { value: "More debris" },
+    });
+    fireEvent.submit(button.form);
+    expect(button).toBeDisabled();
+  });
+
+  it("says a later success, not an older lost post", async () => {
+    const cookies: Record<string, string> = {
+      ops_flash: "ok.note",
+      "ops_lost.gaa.incidents.inc_1": "signed-out.post",
+    };
+    flash.mockImplementation((name: string) => ({ value: cookies[name] }));
+    await show();
+    expect(screen.getByRole("status")).toHaveTextContent("Note added.");
+  });
+
   it("ticks a checklist item and shows it done", async () => {
     await show();
     expect(screen.getByText("To do (required)")).toBeVisible();
@@ -181,6 +265,28 @@ describe("the incident page", () => {
     await post(form.button, form.route, form.code);
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Check the list below before you try again."
+    );
+  });
+
+  it("asks for a check when a checklist update is unconfirmed", async () => {
+    await show();
+    write.mockRejectedValueOnce(new TypeError("Connection lost"));
+    await post("Mark done Inspect apron", check, "failed.check");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "We could not confirm the change. Check the list below."
+    );
+  });
+
+  it("asks for a check when reopening is unconfirmed", async () => {
+    read.mockReturnValueOnce(Response.json({ ...incident, status: "closed" }));
+    await show();
+    fireEvent.change(screen.getByLabelText("Reason for reopening"), {
+      target: { value: "More debris" },
+    });
+    write.mockRejectedValueOnce(new TypeError("Connection lost"));
+    await post("Reopen incident", reopen, "failed.reopen");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "We could not confirm whether the incident was reopened. Check the timeline below."
     );
   });
 

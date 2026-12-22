@@ -5,6 +5,24 @@ export const HANDOVER_LIST_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
 export const FLASH_COOKIE = "ops_flash";
 /** Seconds the flash cookie lives: long enough for the redirect, short enough to never linger. */
 export const FLASH_MAX_AGE = 20;
+/** A dropped post has the same wording on every return page. */
+export const SIGNED_OUT_FLASH = "signed-out.post";
+
+/**
+ * The lost-post notice outlives a sign-in, and a cookie's path also covers
+ * every page under it, so each page gets a name of its own.
+ */
+export function lostCookie(page: string): string {
+  return `ops_lost${page.replaceAll("/", ".")}`;
+}
+
+/** The notice value for one page: a fresh outcome first, then a lost post. */
+export function flashOn(
+  jar: { get: (name: string) => { value: string } | undefined },
+  page: string
+): string | undefined {
+  return (jar.get(FLASH_COOKIE) ?? jar.get(lostCookie(page)))?.value;
+}
 
 /** The outcome of a no-script form post, worded here so the cookie carries only codes. */
 const WORDS: Record<string, string> = {
@@ -74,6 +92,12 @@ export function noticeFromFlash(
   own?: NoticeWords
 ): Notice | null {
   if (!value) return null;
+  if (value === SIGNED_OUT_FLASH) {
+    return {
+      good: false,
+      text: "Your session ended. This was not saved. Please enter it again.",
+    };
+  }
   const [result, form, ...rest] = value.split(".");
   if (rest.length > 0) return null;
   return noticeFrom(result, form, own);

@@ -12,7 +12,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { env } from "@/lib/env";
-import { FLASH_COOKIE, HANDOVER_LIST_PATH } from "@/lib/notice";
+import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
 import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
 
 const PUBLIC_PATHS = [
@@ -87,7 +87,8 @@ export function proxy(request: NextRequest) {
   return route(request, next, withCsp);
 }
 
-const INCIDENT_PATH = /^\/[A-Za-z0-9-]+\/incidents\/[A-Za-z0-9_-]{1,100}$/u;
+const FORM_PAGE =
+  /^\/[A-Za-z0-9-]{1,100}(?:\/(?:incidents|log\/entries|log\/handovers)\/[A-Za-z0-9_-]{1,100})?$/u;
 
 /**
  * A notice shows once: this request still carries the flash cookie, the next
@@ -96,14 +97,16 @@ const INCIDENT_PATH = /^\/[A-Za-z0-9-]+\/incidents\/[A-Za-z0-9_-]{1,100}$/u;
  */
 function spendFlash(request: NextRequest, response: NextResponse) {
   const { pathname } = request.nextUrl;
-  if (!request.cookies.has(FLASH_COOKIE)) return;
-  if (!(HANDOVER_LIST_PATH.test(pathname) || INCIDENT_PATH.test(pathname))) {
+  if (!(HANDOVER_LIST_PATH.test(pathname) || FORM_PAGE.test(pathname))) {
     return;
   }
-  response.headers.append(
-    "set-cookie",
-    `${FLASH_COOKIE}=; Path=${pathname}; Max-Age=0; HttpOnly; SameSite=Lax`
-  );
+  for (const name of [FLASH_COOKIE, lostCookie(pathname)]) {
+    if (!request.cookies.has(name)) continue;
+    response.headers.append(
+      "set-cookie",
+      `${name}=; Path=${pathname}; Max-Age=0; HttpOnly; SameSite=Lax`
+    );
+  }
 }
 
 function signedOutApi(request: NextRequest) {

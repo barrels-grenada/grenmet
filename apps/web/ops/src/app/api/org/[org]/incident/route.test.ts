@@ -51,7 +51,11 @@ describe("POST /api/org/<org>/incident", () => {
     const location = new URL(response.headers.get("location") ?? "");
     expect(location.pathname).toBe("/signin");
     expect(location.searchParams.get("returnTo")).toBe("/gaa");
-    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(response.cookies.get("ops_lost.gaa")).toMatchObject({
+      value: "signed-out.post",
+      path: "/gaa",
+      maxAge: 600,
+    });
   });
 
   it("rejects a missing title with 422 and calls nothing", async () => {

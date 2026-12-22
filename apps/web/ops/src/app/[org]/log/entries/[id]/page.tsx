@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Shell } from "@/components/shell";
 import { loadLogEntry } from "@/lib/actions";
 import { HANDOVER_CONFLICTS } from "@/lib/handover";
-import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
+import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ export default async function LogEntryPage({
 }) {
   const { org, id } = await params;
   const here = `/${org}/log/entries/${id}`;
-  const flash = (await cookies()).get(FLASH_COOKIE)?.value;
+  const flash = flashOn(await cookies(), here);
   const session = await requireSession(here);
   const result = await loadLogEntry(session.accessToken, org, id);
   if (result.kind === "signed-out")

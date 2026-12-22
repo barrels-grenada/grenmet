@@ -1,5 +1,17 @@
 import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
+import { env } from "@/lib/env";
+import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
+
+/** Match the sign-in state lifetime so a slow sign-in still shows the notice. */
+const SIGN_IN_MAX_AGE = 10 * 60;
+
+/** Only plain-http development gets a non-Secure cookie. Never trust forwarded protocol headers. */
+export function isSecure(request: Request): boolean {
+  return (
+    env.NODE_ENV === "production" || new URL(request.url).protocol === "https:"
+  );
+}
 
 /**
  * Cookies are SameSite=Lax and host-only, but other *.barrels.gd hosts are the
@@ -42,10 +54,21 @@ function formPage(pathname: string): string {
 }
 
 export function signInAfterPost(request: Request) {
+  const page = formPage(new URL(request.url).pathname);
   const url = new URL("/signin", getRequestOrigin(request.headers));
-  url.searchParams.set("returnTo", formPage(new URL(request.url).pathname));
-  return NextResponse.redirect(url, {
+  url.searchParams.set("returnTo", page);
+  const response = NextResponse.redirect(url, {
     headers: { "Cache-Control": "no-store" },
     status: 303,
   });
+  if (page !== "/") {
+    response.cookies.set(lostCookie(page), SIGNED_OUT_FLASH, {
+      httpOnly: true,
+      maxAge: SIGN_IN_MAX_AGE,
+      path: page,
+      sameSite: "lax",
+      secure: isSecure(request),
+    });
+  }
+  return response;
 }

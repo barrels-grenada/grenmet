@@ -2,15 +2,15 @@ import type {
   IncidentCheckPublic,
   IncidentNotePublic,
 } from "@barrelsgd/api-client";
-import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { Shell } from "@/components/shell";
 import { loadIncident } from "@/lib/actions";
-import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
+import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { requireSession } from "@/lib/session";
+import { IncidentForms, IncidentSubmit } from "./incident-forms";
 
 export const dynamic = "force-dynamic";
 
@@ -70,10 +70,10 @@ function Checklist({
                     type="hidden"
                     value={String(!check.done_at)}
                   />
-                  <Button className="min-h-11" type="submit" variant="outline">
+                  <IncidentSubmit outline>
                     {check.done_at ? "Undo" : "Mark done"}{" "}
                     <span className="sr-only">{check.label}</span>
-                  </Button>
+                  </IncidentSubmit>
                 </form>
               ) : null}
             </li>
@@ -123,9 +123,7 @@ function OpenForms({ api }: { api: string }) {
             rows={3}
           />
         </label>
-        <Button className="min-h-11" type="submit">
-          Record action
-        </Button>
+        <IncidentSubmit>Record action</IncidentSubmit>
       </form>
       <form action={`${api}/note`} className={CARD} method="post">
         <h2 className="font-semibold">Add a note</h2>
@@ -154,9 +152,7 @@ function OpenForms({ api }: { api: string }) {
             rows={3}
           />
         </label>
-        <Button className="min-h-11" type="submit">
-          Add note
-        </Button>
+        <IncidentSubmit>Add note</IncidentSubmit>
       </form>
       <form
         action={`${api}/close`}
@@ -170,9 +166,7 @@ function OpenForms({ api }: { api: string }) {
             first.
           </p>
         </div>
-        <Button className="min-h-11" type="submit" variant="outline">
-          Close incident
-        </Button>
+        <IncidentSubmit outline>Close incident</IncidentSubmit>
       </form>
     </div>
   );
@@ -185,7 +179,7 @@ export default async function IncidentPage({
 }) {
   const { org, id } = await params;
   const here = `/${org}/incidents/${id}`;
-  const flash = (await cookies()).get(FLASH_COOKIE)?.value;
+  const flash = flashOn(await cookies(), here);
   const session = await requireSession(here);
   const result = await loadIncident(session.accessToken, org, id);
   if (result.kind === "signed-out")
@@ -201,6 +195,7 @@ export default async function IncidentPage({
     },
     check: {
       conflict: "Only an open incident can have its checklist changed.",
+      failed: "We could not confirm the change. Check the list below.",
     },
     note: {
       invalid: "Enter a note of up to 5,000 characters.",
@@ -212,6 +207,8 @@ export default async function IncidentPage({
     reopen: {
       invalid: "Enter a reason for reopening in 1,000 characters or fewer.",
       conflict: "Only a closed incident can be reopened.",
+      failed:
+        "We could not confirm whether the incident was reopened. Check the timeline below.",
     },
   });
 
@@ -271,33 +268,33 @@ export default async function IncidentPage({
         {incident.summary ? <p>{incident.summary}</p> : null}
       </section>
 
-      <Checklist
-        action={writable ? `${api}/check` : undefined}
-        checks={incident.checks}
-      />
-      {writable ? <OpenForms api={api} /> : null}
-      {incident.status === "closed" ? (
-        <form action={`${api}/reopen`} className={CARD} method="post">
-          <h2 className="font-semibold">Reopen the incident</h2>
-          <p className="text-muted-foreground text-sm">
-            This incident is locked. Reopening records your reason on the
-            timeline and in the ops log.
-          </p>
-          <label className="block text-sm">
-            Reason for reopening
-            <Textarea
-              className={FIELD}
-              maxLength={1000}
-              name="reason"
-              required
-              rows={3}
-            />
-          </label>
-          <Button className="min-h-11" type="submit">
-            Reopen incident
-          </Button>
-        </form>
-      ) : null}
+      <IncidentForms>
+        <Checklist
+          action={writable ? `${api}/check` : undefined}
+          checks={incident.checks}
+        />
+        {writable ? <OpenForms api={api} /> : null}
+        {incident.status === "closed" ? (
+          <form action={`${api}/reopen`} className={CARD} method="post">
+            <h2 className="font-semibold">Reopen the incident</h2>
+            <p className="text-muted-foreground text-sm">
+              This incident is locked. Reopening records your reason on the
+              timeline and in the ops log.
+            </p>
+            <label className="block text-sm">
+              Reason for reopening
+              <Textarea
+                className={FIELD}
+                maxLength={1000}
+                name="reason"
+                required
+                rows={3}
+              />
+            </label>
+            <IncidentSubmit>Reopen incident</IncidentSubmit>
+          </form>
+        ) : null}
+      </IncidentForms>
       {incident.status === "draft" ? (
         <p className="text-muted-foreground text-sm">
           This incident is a draft and is read only here.

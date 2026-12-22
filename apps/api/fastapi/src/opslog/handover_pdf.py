@@ -42,7 +42,8 @@ def _para(text: str, css: str = "") -> str:
 
 
 def _item(item: OpsLogHandoverItem) -> str:
-    facts = [_when(item.occurred_at), item.author_name or "Automatic entry"]
+    author = "Automatic entry" if item.automatic else item.author_name or "Unknown"
+    facts = [_when(item.occurred_at), author]
     facts += [f for f in (item.category, item.location) if f]
     if item.private:
         facts.append("Private")

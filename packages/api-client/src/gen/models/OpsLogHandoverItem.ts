@@ -13,6 +13,7 @@ export type OpsLogHandoverItem = {
   occurred_at: string;
   text: string;
   author_name: string | null;
+  automatic: boolean;
   category: string | null;
   location: string | null;
   private: boolean;

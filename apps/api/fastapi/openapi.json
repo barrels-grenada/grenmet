@@ -149322,6 +149322,10 @@
             ],
             "title": "Author Name"
           },
+          "automatic": {
+            "type": "boolean",
+            "title": "Automatic"
+          },
           "category": {
             "anyOf": [
               {
@@ -149398,6 +149402,7 @@
           "occurred_at",
           "text",
           "author_name",
+          "automatic",
           "category",
           "location",
           "private",

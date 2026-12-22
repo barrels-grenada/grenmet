@@ -27,6 +27,10 @@ export const opsLogHandoverItemSchema = z.object({
    */
   author_name: z.union([z.string(), z.null().nullable()]),
   /**
+   * Automatic
+   */
+  automatic: z.boolean(),
+  /**
    * Category
    */
   category: z.union([z.string(), z.null().nullable()]),

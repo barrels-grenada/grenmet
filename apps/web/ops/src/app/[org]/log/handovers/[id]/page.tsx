@@ -62,7 +62,9 @@ function Items({
               <p className="text-muted-foreground text-xs">
                 {[
                   when(item.occurred_at),
-                  item.author_name ?? "Automatic entry",
+                  item.automatic
+                    ? "Automatic entry"
+                    : (item.author_name ?? "Unknown"),
                   item.category,
                   item.location,
                   item.private ? "Private" : null,

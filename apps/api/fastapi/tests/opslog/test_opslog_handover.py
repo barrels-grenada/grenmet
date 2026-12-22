@@ -14,6 +14,7 @@ from src.opslog import handover, handover_pdf
 from src.opslog.models import OpsLog, OpsLogHandover
 from src.opslog.schemas import OpsLogHandoverPublic
 from src.utils.datetime import utc_now
+from tests.factories import drop_name
 from tests.opslog.test_opslog_routes import API, World, _entry, _grant, _log, _world
 from tests.utils.lock_waits import wait_until_blocked
 
@@ -457,3 +458,41 @@ async def test_the_pdf_says_what_the_handover_says(
     assert response.status_code == 200, response.text
     assert response.headers["content-type"] == "application/pdf"
     assert response.content.startswith(b"%PDF")
+
+
+async def test_a_person_without_a_name_never_shows_part_of_their_email(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    maker = await drop_name(db_async, world.writer)
+    taker = await drop_name(db_async, world.owner)
+    log_id = (await _log(async_client, world))["id"]
+    kept = await _item(async_client, world, log_id, "Gate 2 lock stiff")
+    done = await _item(async_client, world, log_id, "Cone stack restocked")
+    await async_client.post(
+        f"{API}/entries/{kept}/comments",
+        headers=world.h(world.writer),
+        json={"text": "Locksmith called"},
+    )
+    await _follow_up(async_client, world, done, world.writer, False)
+
+    made = await _hand_over(async_client, world, log_id)
+    url = f"{API}/handovers/{made.json()['id']}"
+    taken = await async_client.post(f"{url}/acknowledge", headers=world.h(world.owner))
+    assert taken.status_code == 200, taken.text
+    listed = await async_client.get(
+        f"{API}/logs/{log_id}/handovers", headers=world.h(world.owner)
+    )
+
+    body = taken.json()
+    assert body["created_by_name"] is None
+    assert body["acknowledged_by_name"] is None
+    assert body["open_items"][0]["author_name"] is None
+    assert body["open_items"][0]["automatic"] is False
+    assert body["open_items"][0]["updates"][0]["author_name"] is None
+    assert body["closed_items"][0]["closed_by_name"] is None
+    html = _html(body)
+    assert "Automatic entry" not in html
+    for shown in (made.text, taken.text, listed.text, html):
+        assert maker not in shown
+        assert taker not in shown

@@ -200,6 +200,9 @@ class OpsLogHandoverItem(BaseModel):
     occurred_at: UtcDateTime
     text: str
     author_name: str | None
+    #: Written by the system, not a person. A person with no name to show also
+    #: has no ``author_name``.
+    automatic: bool
     category: str | None
     location: str | None
     private: bool

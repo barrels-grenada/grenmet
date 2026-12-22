@@ -391,6 +391,7 @@ async def _public(
             occurred_at=i.occurred_at,
             text=i.text,
             author_name=names.get(i.author_id) if i.author_id else None,
+            automatic=i.author_id is None,
             category=i.category,
             location=i.location,
             private=i.private,

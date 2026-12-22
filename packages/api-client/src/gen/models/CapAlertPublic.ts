@@ -50,6 +50,10 @@ export type CapAlertPublic = {
   /**
    * @default false
    */
+  self_approval_allowed?: boolean;
+  /**
+   * @default false
+   */
   self_approved?: boolean;
   /**
    * @default false

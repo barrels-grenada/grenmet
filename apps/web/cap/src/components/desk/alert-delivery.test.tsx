@@ -7,8 +7,10 @@ vi.mock("@/app/desk/alerts/[id]/delivery-actions", () => ({
   retryDelivery: vi.fn(),
 }));
 
+import { deskAlert } from "@/test/desk-alert.fixture";
 import { AlertDelivery } from "./alert-delivery";
 
+const PUBLIC_FEED_ROW = /Public feed/u;
 const PUSH_ROW = /Browser push/u;
 const NOT_LOADED = /could not be loaded/u;
 const RETRY_NAME = /^Retry /u;
@@ -42,6 +44,70 @@ describe("AlertDelivery", () => {
     render(<AlertDelivery alertId={ALERT} channels={null} />);
     expect(screen.getByRole("status").textContent).toMatch(NOT_LOADED);
     expect(screen.queryByRole("table")).toBeNull();
+  });
+});
+
+describe("the public feed row", () => {
+  const feed: CapDeliveryChannelPublic[] = [
+    {
+      attempts: 0,
+      key: "public_feed",
+      label: "Public feed",
+      status: "succeeded",
+    },
+    { ...base, status: "succeeded" },
+  ];
+  const drill = deskAlert({ lifecycle_state: "PUBLISHED", status: "Exercise" });
+
+  it("never says Delivered for a published drill", () => {
+    render(<AlertDelivery alert={drill} alertId={ALERT} channels={feed} />);
+    const row = screen.getByRole("row", { name: PUBLIC_FEED_ROW });
+    expect(
+      within(row).getByText("On the website, marked as a drill")
+    ).toBeTruthy();
+    expect(within(row).queryByText("Delivered")).toBeNull();
+    // Only the public feed row changes.
+    expect(screen.getByText("Delivered")).toBeTruthy();
+  });
+
+  it("does not claim a drill is on the website once it has ended, or when it is not public", () => {
+    const { rerender } = render(
+      <AlertDelivery
+        alert={{ ...drill, lifecycle_state: "CANCELLED" }}
+        alertId={ALERT}
+        channels={feed}
+      />
+    );
+    expect(screen.getByText("No longer on the website")).toBeTruthy();
+    for (const hidden of [
+      { ...drill, scope: "Restricted" as const },
+      { ...drill, status: "Draft" as const },
+      { ...drill, msg_type: "Cancel" as const },
+    ]) {
+      rerender(
+        <AlertDelivery alert={hidden} alertId={ALERT} channels={feed} />
+      );
+      expect(screen.getByText("Not on the website")).toBeTruthy();
+    }
+  });
+
+  it("keeps Not sent for an unpublished drill and Delivered for an Actual warning", () => {
+    const { rerender } = render(
+      <AlertDelivery
+        alert={{ ...drill, lifecycle_state: "DRAFT" }}
+        alertId={ALERT}
+        channels={[{ ...feed[0], status: "not_queued" } as (typeof feed)[0]]}
+      />
+    );
+    expect(screen.getByText("Not sent")).toBeTruthy();
+    rerender(
+      <AlertDelivery
+        alert={{ ...drill, status: "Actual" }}
+        alertId={ALERT}
+        channels={feed}
+      />
+    );
+    expect(screen.getAllByText("Delivered")).toHaveLength(2);
   });
 });
 

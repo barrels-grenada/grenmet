@@ -10,12 +10,10 @@ import {
   DRAFT_COOKIES_SECURE,
   DRAFT_PATH_COOKIE,
 } from "@/lib/draft";
+import { HANDOVER_LIST_PATH } from "@/lib/notice";
 import { isSameOrigin } from "@/lib/request-guards";
 
 const CLEARED = { maxAge: 0, secure: DRAFT_COOKIES_SECURE };
-
-/** The only page that keeps a draft. */
-const DRAFT_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
 
 /** Ends this app's session only; the account and other apps stay signed in. */
 export async function POST(request: Request): Promise<NextResponse> {
@@ -58,7 +56,7 @@ function clearDraft(request: Request, response: NextResponse) {
     .find((part) => part.startsWith(`${DRAFT_PATH_COOKIE}=`));
   if (!found) return;
   const path = decodeURIComponent(found.slice(DRAFT_PATH_COOKIE.length + 1));
-  if (!DRAFT_PATH.test(path)) return;
+  if (!HANDOVER_LIST_PATH.test(path)) return;
   for (const name of DRAFT_COOKIES) {
     response.cookies.set(name, "", { ...CLEARED, path });
   }

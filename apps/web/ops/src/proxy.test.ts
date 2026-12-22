@@ -83,7 +83,9 @@ describe("the handover notice", () => {
   });
 
   it("is left alone on other pages", () => {
-    const response = proxy(request("/gaa/log", cookies));
-    expect(response.headers.get("set-cookie")).toBeNull();
+    for (const path of ["/gaa/log", "/a;Domain=x/log/handovers"]) {
+      const response = proxy(request(path, cookies));
+      expect(response.headers.get("set-cookie")).toBeNull();
+    }
   });
 });

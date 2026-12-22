@@ -2,10 +2,11 @@
 
 import asyncio
 from datetime import timedelta
+from pathlib import Path
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
@@ -566,3 +567,33 @@ async def test_taking_back_while_someone_acknowledges_lets_only_one_through(
     assert sorted(r.status_code for r in both) == [200, 409]
     read = await _read(async_client, world, made["id"], world.writer)
     assert (read["withdrawn_at"] is None) != (read["acknowledged_at"] is None)
+
+
+async def test_the_ops_app_knows_every_refusal_of_a_new_handover(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The app keeps only reasons on its list, so a new wording must go there."""
+    listed = (Path(__file__).parents[5] / "apps/web/ops/src/lib/draft.ts").read_text()
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    assert (await _hand_over(async_client, world, log_id)).status_code == 201
+
+    async def hand_over(**ago: float) -> httpx.Response:
+        return await _hand_over(async_client, world, log_id, **ago)
+
+    refused = [
+        await hand_over(),
+        await hand_over(started_ago=5, ended_ago=-1),
+        await hand_over(started_ago=1, ended_ago=2),
+        await hand_over(started_ago=24 * 32),
+    ]
+    await db_async.execute(
+        update(OpsLog).where(OpsLog.id == log_id).values(archived_at=utc_now())
+    )
+    await db_async.commit()
+    refused.append(await hand_over(started_ago=4))
+
+    reasons = [r.json()["detail"] for r in refused]
+    assert len(set(reasons)) == 5, reasons
+    for reason in reasons:
+        assert f'"{reason}"' in listed

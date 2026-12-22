@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
 
 /**
@@ -18,10 +19,11 @@ export interface Draft {
 }
 
 /**
- * Deployed, the names carry browser-enforced prefixes, so another barrels.gd
- * host or a plain-http page cannot set them. Both need `Secure` on every write,
- * including a clearing one. `__Host-` also needs `Path=/`, so only the path
- * marker can have it.
+ * Deployed, the names carry browser-enforced prefixes. `__Secure-` (the field
+ * cookies) stops only plain-http pages from setting them; `__Host-` also stops
+ * other hosts, and only the path marker can have it, since it needs `Path=/`.
+ * Both need `Secure` on every write, including a clearing one. The draft is
+ * signed, so a value this server did not write is not shown.
  */
 export const DRAFT_COOKIES_SECURE = env.NODE_ENV === "production";
 const CHUNK_PREFIX = DRAFT_COOKIES_SECURE ? "__Secure-" : "";
@@ -52,6 +54,35 @@ export const DRAFT_REASONS: readonly string[] = [
 /** The only typed fields worth keeping; anything else posted is dropped. */
 const KEPT = ["from", "to", "note"];
 const CHUNK = 3500;
+/** A base64 SHA-256 and the dot before it. */
+const SEAL_LENGTH = 45;
+
+/**
+ * Signs a draft with a key of its own, derived from the sign-in secret. With
+ * no secret nobody can be signed in, so there is no draft to keep or read.
+ */
+function signature(text: string): string | null {
+  const secret = env.OPS_SSO_CLIENT_SECRET;
+  if (!secret) return null;
+  const key = createHmac("sha256", secret).update("ops-draft-cookie").digest();
+  return createHmac("sha256", key).update(text).digest("base64");
+}
+
+/** The cookie text with its signature; "" when it cannot be signed. */
+export function seal(text: string): string {
+  const signed = signature(text);
+  return signed ? `${text}.${signed}` : "";
+}
+
+/** The signed text, or "" when the signature is not this server's. */
+function unseal(value: string): string {
+  const text = value.slice(0, value.lastIndexOf("."));
+  const expected = Buffer.from(seal(text));
+  const given = Buffer.from(value);
+  const same =
+    given.length === expected.length && timingSafeEqual(given, expected);
+  return same ? text : "";
+}
 
 function encode(draft: Draft): string {
   const bytes = new TextEncoder().encode(JSON.stringify(draft));
@@ -64,13 +95,14 @@ export function draftCookies(draft: Draft): [string, string][] {
     Object.entries(draft.fields).filter(([name]) => KEPT.includes(name))
   );
   let text = encode({ ...draft, fields });
-  if (text.length > CHUNK * DRAFT_COOKIES.length) {
+  if (text.length + SEAL_LENGTH > CHUNK * DRAFT_COOKIES.length) {
     // Far over any field's limit: keep the reason, not the text.
     text = encode({ ...draft, fields: {} });
   }
+  const sealed = seal(text);
   return DRAFT_COOKIES.map((name, i) => [
     name,
-    text.slice(i * CHUNK, (i + 1) * CHUNK),
+    sealed.slice(i * CHUNK, (i + 1) * CHUNK),
   ]);
 }
 
@@ -87,7 +119,7 @@ export function draftFor(
   read: (name: string) => string | undefined,
   { about, by }: { about: string; by: string }
 ): Draft | null {
-  const text = DRAFT_COOKIES.map((name) => read(name) ?? "").join("");
+  const text = unseal(DRAFT_COOKIES.map((name) => read(name) ?? "").join(""));
   if (!text) return null;
   try {
     const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));

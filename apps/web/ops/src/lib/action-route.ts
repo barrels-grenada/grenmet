@@ -32,7 +32,7 @@ const STATUS: Record<ActionResult["kind"], number> = {
   failed: 502,
 };
 
-function messageOf(result: ActionResult): string {
+export function messageOf(result: ActionResult): string {
   if ("message" in result) return result.message;
   if (result.kind === "not-found") return "Organisation not found.";
   return "Your session ended. Sign in again.";

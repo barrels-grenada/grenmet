@@ -12,7 +12,7 @@ age-encrypted dumps stay: they are the logical, per-database fallback.
 
 ## Owner steps, in order
 
-1. **Switch recovery off in writing**: set the variable `PITR_ENABLED` to `false` on both the `staging` and the `production` [environment](https://github.com/barrels-grenada/grenmet/settings/environments). Unset is off too, but an unset name takes the value of the repository or the organisation if there is one, and a written `false` does not. So do this before the first image is approved.
+1. **Switch recovery off in writing**: set the variable `PITR_ENABLED` to `false` on both the `staging` and the `production` [environment](https://github.com/barrels-grenada/grenmet/settings/environments). Unset is off too, but an unset name takes the value of the repository or the organisation if there is one, and a written `false` does not. So do this before the first image is approved, and once [`environment-settings.json`](../../scripts/ci/environment-settings.json) on `main` has the name: before that, the daily settings check reports it as unknown.
 2. **Review and publish the image** ([step 0](#step-0-image)) once [what it waits for](#what-the-image-waits-for) is there, run the drill on it, then merge the pull request that puts its digest in [`recovery-image.txt`](../../scripts/production/recovery-image.txt). Recovery cannot be switched on before that.
 3. **Create the R2 buckets, locks and tokens** ([Cloudflare details](#cloudflare-details), points 1 to 3; [R2 overview](https://dash.cloudflare.com/?to=/:account/r2/overview), [R2 API tokens](https://dash.cloudflare.com/?to=/:account/r2/api-tokens)).
 4. **Make one PGP key pair per environment**, offline ([Cloudflare details](#cloudflare-details), point 5). Engineering gets only the public keys.
@@ -47,8 +47,8 @@ the PostgreSQL 18 image staging already runs, pinned by the same digest:
   without an error ([wal-g#2550](https://github.com/wal-g/wal-g/issues/2550)).
 - **Debian security fixes**, with PostgreSQL's own packages held at 18.7.
 - **[`gosu.sh`](../../infra/postgres/pitr/gosu.sh)** in place of the base image's `gosu`, which its
-  start script uses once to go from root to the `postgres` user. Ours calls `setpriv`, which gets
-  Debian's fixes. The build stops if a new base calls `gosu` in another way.
+  start scripts use only to go from root to the `postgres` user. Ours calls `setpriv`, which gets
+  Debian's fixes. The build stops if a new base's `docker-*.sh` scripts call `gosu` in another way.
 - **The three scripts below**, at `/opt/grenmet/pitr/`. They are not mounted from the server: a
   copy that is empty or cut short, as a full disk leaves it, would tell PostgreSQL that a segment
   is stored when it is not. A change to a script needs a new image.
@@ -60,7 +60,8 @@ Publish it only when both are true, because the image scan has to be green to ap
 - **A full WAL-G release built with Go 1.27.5 or newer and `golang.org/x/net` 0.64.0 or newer.** None
   exists on 22 December 2026: v3.0.10 has Go 1.27.4 and 0.62.0, the pre-release v3.0.11 has Go
   1.27.4 and 0.63.0, and WAL-G's main branch has Go 1.27.5 and 0.65.0. The
-  [releases page](https://github.com/wal-g/wal-g/releases) and `go.mod` at the release's tag tell.
+  [releases page](https://github.com/wal-g/wal-g/releases) and `go.mod` at the release's tag show
+  what to expect; the scan decides.
   Then change the version, the checksum and the version check in the Dockerfile and the tag in
   the commands below, and run the [local drill](#local-drill).
 - **The scan itself is on `dev`**: the workflow `recovery-image-scan.yml`. It builds and scans the
@@ -193,14 +194,15 @@ Rules:
   (`git show <release tag>:scripts/production/recovery-image.txt`). A rollback brings back that
   release's file, and with it the image approved then; the switch and the other values stay
   today's. When no image was approved yet, or it was built on another base than today's
-  `CORE_POSTGRES_IMAGE`, the rollback stops before it touches a running service. Then either set
-  `CORE_POSTGRES_IMAGE` back to that image's base, or set `PITR_ENABLED` to `false` and switch on
-  again later, with a new generation.
+  `CORE_POSTGRES_IMAGE`, the rollback stops before it touches a running service. Then set
+  `PITR_ENABLED` to `false`, roll back, and switch on again later with a new generation. Setting
+  `CORE_POSTGRES_IMAGE` back to that image's base keeps recovery on, but do that only when both
+  bases have the same PostgreSQL version and the same C library.
 - **Rolling back to a release from before the switch existed turns recovery off.** Treat it
   like switching off.
 - **The database does not start with recovery on:** set `PITR_ENABLED` to `false` and deploy.
-  An automatic rollback brings back the previous release's image but reads the same variables, so
-  it helps only when the new image was the cause.
+  No automatic rollback runs for this failure: that needs a deploy that failed only in the checks
+  after the start.
 - **Switch recovery off before a PostgreSQL major upgrade.** The
   [upgrade script](../../scripts/production/postgres-major-upgrade.sh) starts the database
   without the overlay, so it refuses to run while recovery is on.

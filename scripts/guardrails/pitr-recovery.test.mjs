@@ -555,7 +555,7 @@ test("image: the start script's gosu is ours, which hands over to setpriv", (t) 
     getent:
       '[ "$1 $2" = "passwd postgres" ] || exit 2; echo "postgres:x:999:998::/home/pg:/bin/sh"',
     id: '[ "$1 $2" = "-g postgres" ] || exit 1; echo 998',
-    setpriv: 'printf "%s|" "$HOME" "$@"',
+    setpriv: 'printf "%s|" "$PPID" "$HOME" "$@"',
   };
   for (const [name, body] of Object.entries(stubs)) {
     writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
@@ -567,9 +567,10 @@ test("image: the start script's gosu is ours, which hands over to setpriv", (t) 
     });
   const run = gosu("postgres", "docker-entrypoint.sh", "-c", "a b");
   assert.equal(run.status, 0, run.stderr);
+  // Our own process id first: it replaced itself, so PostgreSQL gets Docker's signals.
   assert.equal(
     run.stdout,
-    "/home/pg|--reuid|postgres|--regid|998|--init-groups|--|docker-entrypoint.sh|-c|a b|"
+    `${process.pid}|/home/pg|--reuid|postgres|--regid|998|--init-groups|--|docker-entrypoint.sh|-c|a b|`
   );
   // Never the command as root: no such user, or no command at all.
   for (const args of [["nobody-here", "id"], ["postgres"], []]) {

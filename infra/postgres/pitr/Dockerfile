@@ -27,7 +27,7 @@ RUN echo "Debian patch date ${DEBIAN_PATCH_DATE}" \
 ADD --checksum=sha256:481204eec9ca4418be345eea39da8dc6ff9cbcb16c7c259294b50477dc62f377 --chmod=0755 \
   https://github.com/wal-g/wal-g/releases/download/v3.0.10/wal-g-pg-24.04-amd64 /usr/local/bin/wal-g
 
-# Over the base's gosu, a Go program its start script uses once to go from root to the
+# Over the base's gosu, a Go program its start scripts use only to go from root to the
 # postgres user. Ours does that with Debian's setpriv, so there is one Go program fewer to
 # keep current.
 COPY --chmod=0755 gosu.sh /usr/local/bin/gosu
@@ -44,11 +44,11 @@ LABEL org.opencontainers.image.source=https://github.com/barrels-grenada/grenmet
 
 # Stop the build, not the database, if the binary cannot run on this base. Text indexes
 # depend on the C library's sort order, so a base with another version must not slip in.
-# The start script must still call gosu the one way ours understands.
+# The start scripts must still call gosu the one way ours understands.
 RUN wal-g --version | grep -F 'v3.0.10' \
   && postgres --version | grep -F ' 18.7 ' \
   && getconf GNU_LIBC_VERSION | grep -Fx 'glibc 2.41' \
   && test -s /etc/ssl/certs/ca-certificates.crt \
-  && test "$(grep -c gosu /usr/local/bin/docker-entrypoint.sh)" = 1 \
-  && grep -qF 'exec gosu postgres "$BASH_SOURCE" "$@"' /usr/local/bin/docker-entrypoint.sh \
-  && test "$(gosu postgres sh -c 'echo "$(id -un):$(id -gn) $HOME"')" = 'postgres:postgres /var/lib/postgresql'
+  && test "$(grep -h gosu /usr/local/bin/docker-*.sh | sed 's/^[[:space:]]*//' | sort -u)" = 'exec gosu postgres "$BASH_SOURCE" "$@"' \
+  && test "$(gosu postgres sh -c 'echo "$(id -un):$(id -gn) $HOME"')" = 'postgres:postgres /var/lib/postgresql' \
+  && gosu postgres grep -Eq '^CapEff:[[:space:]]+0+$' /proc/self/status

@@ -97,11 +97,18 @@ async def referenced_alert(session: AsyncSession, alert: CapAlert) -> CapAlert |
 async def load_content(
     *, session: AsyncSession, alert: CapAlert
 ) -> AlertContent | None:
-    """Content for an alert; a Cancel borrows the text of the alert it cancels."""
+    """Content for an alert; a Cancel borrows the text of the alert it cancels.
+
+    The link of every Cancel, also of one with a text of its own, opens the page of
+    the cancelled warning: that page says that it was cancelled and why.
+    """
     info = await _info_for(session, alert.id)
-    if info is None:
+    page = alert.identifier
+    if info is None or alert.msg_type == CapMessageType.CANCEL:
         referenced = await referenced_alert(session, alert)
-        info = await _info_for(session, referenced.id) if referenced else None
+        if referenced is not None:
+            info = info or await _info_for(session, referenced.id)
+            page = referenced.identifier
     if info is None:
         return None
     areas = (
@@ -123,6 +130,6 @@ async def load_content(
         effective=None if cancelled else format_time(info.effective or alert.sent),
         expires=None if cancelled else format_time(info.expires),
         instruction=(alert.note if cancelled else info.instruction),
-        alert_link=alert_link(alert.identifier),
+        alert_link=alert_link(page),
         cap_link=cap_link(alert.identifier),
     )

@@ -241,17 +241,25 @@ async def _attach_public_replacements(
         alert.cancellation_reason = cancellations.get(key)
 
 
-# Existing public-site display groups, not authoritative CAP event codes.
+# Existing public-site display groups, not authoritative CAP event codes. An event
+# is typed freely, so the first group whose words it holds is taken; a hyphen counts
+# as a space. Short words match whole: "Surface Water Flood" is no surf and "Heatwave"
+# no wave at sea. A test names the group of every event of the GMS catalogue.
 PUBLIC_HAZARD_GROUPS = (
-    ("Tropical Cyclone", r"cyclone|hurricane|tropical storm|depression"),
-    ("Marine / Small Craft", r"marine|small craft|sea|swell|surf|wave"),
-    ("Flood / Heavy Rain", r"flood|rain|flash"),
-    ("Thunderstorm", r"thunder|lightning|storm(?! surge)"),
-    ("Wind", r"wind|gale|gust"),
-    ("Heat", r"heat|high temperature"),
-    ("Dust / Haze", r"dust|haze|saharan|smoke"),
-    ("Coastal Hazard", r"coastal|storm surge|rip current|inundation"),
+    # First, because its warnings also speak of waves, the sea, the coast and floods.
     ("Tsunami", r"tsunami|seismic sea wave"),
+    ("Tropical Cyclone", r"cyclone|hurricane|tropical storm|depression"),
+    (
+        "Marine / Small Craft",
+        r"\bmarin(?:e|ers?)\b|small craft|\bsea(?:s|water)?\b|swells?\b"
+        r"|\bsurf(?:ing)?\b|(?<!heat )(?<!tropical )\bwaves?\b|^storm warning\b",
+    ),
+    ("Flood / Heavy Rain", r"flood|\brain|\bflash"),
+    ("Thunderstorm", r"thunder|lightning|storm(?! surge)"),
+    ("Wind", r"wind(?!ow|ing|ward)|\bgales?\b|\bgust"),
+    ("Heat", r"\bheat|high temperature"),
+    ("Dust / Haze", r"\bdust|\bhaz[ey]\b|saharan|smoke"),
+    ("Coastal Hazard", r"coastal|storm surge|rip current|inundation"),
 )
 
 
@@ -321,11 +329,12 @@ def select_public_warnings(
             product=product.value if product else None,
             colour=colour.value if colour else None,
         )
+        words = re.sub(r"[\s\u2010-\u2013-]+", " ", info.event.strip())
         group = next(
             (
                 groups[index]
                 for index, (_, pattern) in enumerate(PUBLIC_HAZARD_GROUPS)
-                if re.search(pattern, info.event, re.IGNORECASE)
+                if re.search(pattern, words, re.IGNORECASE)
             ),
             other,
         )

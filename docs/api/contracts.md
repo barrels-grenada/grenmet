@@ -3000,7 +3000,11 @@ published, also when it takes effect later, because publishing it ended the
 warning it replaces. An active English block is preferred, then
 sequence/ID order, with one displayed warning per alert. Existing display
 hazard groups are retained, with unmatched events under Other warnings.
-These event-name groups are presentation categories, not CAP event codes.
+These event-name groups are presentation categories, not CAP event codes. The first
+group whose words the event holds is taken, Tsunami first. Short words such as "sea",
+"surf" and "rain" match as words, not inside another word, and a hyphen counts as a
+space. `tests/cap/test_public_warnings.py` names the group of every event of the GMS
+catalogue.
 
 CAP status is preserved, including exercise/test messages, which GMS labels
 using its existing banners. Missing/invalid response status is a contract

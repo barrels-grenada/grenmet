@@ -9,6 +9,7 @@ from pydantic import (
     model_validator,
 )
 
+from src.iwxxm.aviation_rules import AviationIssue
 from src.models import BaseModel, UtcDateTime
 
 AviationKind = Literal["METAR", "SPECI", "TAF"]
@@ -58,16 +59,6 @@ class AviationValidationRequest(BaseModel):
         if self.valid_from and self.valid_to and self.valid_to <= self.valid_from:
             raise ValueError("Validity end must be after validity start")
         return self
-
-
-class AviationIssue(BaseModel):
-    """One coded-message finding. `error` is a code violation; `warning` is practice."""
-
-    severity: Literal["error", "warning"]
-    code: str
-    group: str | None = None
-    message: str
-    rule: str
 
 
 class AviationValidationResponse(BaseModel):

@@ -177556,6 +177556,20 @@
             "type": "string",
             "title": "Text"
           },
+          "findings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AviationIssue"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Findings"
+          },
           "drafted_by": {
             "type": "string",
             "format": "uuid",
@@ -177640,6 +177654,7 @@
           "delta",
           "revision",
           "text",
+          "findings",
           "drafted_by",
           "checked_by",
           "checked_at",

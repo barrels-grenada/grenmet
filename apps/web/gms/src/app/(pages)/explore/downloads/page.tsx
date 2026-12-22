@@ -17,7 +17,7 @@ export default function DownloadsPage() {
         description="Forms, posters and guides to keep."
         title="Downloads"
       />
-      <PlaceholderNotice product="The downloadable files on this page" />
+      <PlaceholderNotice product="The downloadable files" />
       <PageSection heading="Preparedness">
         <LinkList
           links={[
@@ -36,7 +36,7 @@ export default function DownloadsPage() {
             {
               name: "Warning levels poster",
               href: "/alerts/levels",
-              description: "The advisory, watch and warning scale",
+              description: "Outlook, watch and warning, and the four colours",
               meta: "Read online — printable version to follow",
             },
           ]}

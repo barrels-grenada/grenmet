@@ -23,10 +23,13 @@ const APPS = [
 
 const PROBE_PATH = "/api/health";
 // The Workers deploy runs beside the staging pipeline, so the smoke can start
-// before the new Worker is live: wait up to two minutes for the 413, asking
-// every 30 s (at most five large bodies per app). A missing cap still fails.
-const WAIT_FOR_CAP_MS = 120_000;
+// before the new Worker is live: ask for the 413 every 30 s, at 0 to 120 s (at
+// most five over-cap bodies per app). expect.poll makes no call that would land
+// within one interval of its deadline, hence 150 s. A missing cap still fails.
 const ASK_EVERY_MS = 30_000;
+const WAIT_FOR_CAP_MS = 150_000;
+/** The status the poll sees when the request itself failed, for example mid-deploy. */
+const REQUEST_FAILED = -1;
 const AUTH_HOST_URL = appUrl("auth");
 // The auth page names the app, or uses the plain heading when it cannot (apps/web/auth/src/app/page.tsx).
 const SIGN_IN_HEADING = /^sign in or create an account(?: for .+)?$/iu;
@@ -84,9 +87,14 @@ test.describe("Workers request body cap, HR and Ops", {
       await expect
         .poll(
           async () => {
-            const answer = await post(page, PROBE_PATH, cap + 1);
-            answers.push(answer);
-            return answer.status;
+            try {
+              const answer = await post(page, PROBE_PATH, cap + 1);
+              answers.push(answer);
+              return answer.status;
+            } catch {
+              // Ask again next round; a cap that never answers 413 still fails.
+              return REQUEST_FAILED;
+            }
           },
           {
             intervals: [ASK_EVERY_MS],

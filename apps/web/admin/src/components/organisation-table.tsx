@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@barrelsgd/ui/components/ui/table";
+import type { Route } from "next";
 import Link from "next/link";
 import { ConsolePager } from "@/components/console-pager";
 import type { OrganisationFilters } from "@/lib/api";
@@ -75,7 +76,7 @@ export async function OrganisationResults({
     return (
       <p role="status">
         This page is empty.{" "}
-        <Link className="underline" href={linkTo(1)}>
+        <Link className="underline" href={linkTo(1) as Route}>
           Return to the first page
         </Link>
       </p>

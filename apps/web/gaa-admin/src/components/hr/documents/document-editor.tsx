@@ -13,6 +13,7 @@ import {
   documentCategory,
   documentError,
 } from "@/components/hr/documents/document-fields";
+import { hrDocumentSizeProblem } from "@/lib/hr-document-limits";
 
 export function DocumentEditor({
   userId,
@@ -66,11 +67,11 @@ export function DocumentEditor({
       } else {
         const file = selectedFile;
         const category = documentCategory(value("category"));
-        if (
-          !(file instanceof File && file.size) ||
-          file.size > 25 * 1024 * 1024
-        ) {
-          setError("Choose a non-empty file of 25 MB or less.");
+        const sizeProblem = hrDocumentSizeProblem(
+          file instanceof File ? file.size : 0
+        );
+        if (!(file instanceof File) || sizeProblem) {
+          setError(sizeProblem ?? "Choose a file to upload.");
           return;
         }
         if (!category) {

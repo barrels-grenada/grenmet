@@ -5,6 +5,16 @@ const readSessionCookie = vi.fn();
 const exchangeSessionForAccessToken = vi.fn();
 
 vi.mock("server-only", () => ({}));
+const mode = vi.hoisted(() => ({ nodeEnv: "test" }));
+vi.mock("@/lib/env", () => ({
+  env: {
+    get NODE_ENV() {
+      return mode.nodeEnv;
+    },
+    NEXT_PUBLIC_SENTRY_DSN: undefined,
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT: undefined,
+  },
+}));
 vi.mock("@/lib/auth-config", () => ({
   getAuthApiBaseUrl: () => "http://fastapi.test",
 }));
@@ -18,6 +28,9 @@ vi.mock("@/lib/server-session", () => ({
 }));
 
 import { DELETE, GET, PATCH, POST } from "./route";
+
+const POLICY = "content-security-policy-report-only";
+const NONCE = /'nonce-([A-Za-z0-9+/=]+)'/u;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -431,5 +444,61 @@ describe("API proxy route: response caching", () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe("https://storage.test/p.jpg");
+  });
+});
+
+describe("API proxy route: policy on files the API sends (#2351)", () => {
+  async function answer(body: string, contentType: string, upstream = {}) {
+    mode.nodeEnv = "production";
+    signedIn(
+      vi.fn().mockResolvedValue(
+        new Response(body, {
+          headers: { "content-type": contentType, ...upstream },
+        })
+      )
+    );
+    return await GET(request("/api/v1/hr/files/x"));
+  }
+
+  afterEach(() => {
+    mode.nodeEnv = "test";
+  });
+
+  it.each([
+    ["HTML", "<script>alert(1)</script>", "text/html"],
+    [
+      "SVG",
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>',
+      "image/svg+xml",
+    ],
+  ])(
+    "puts the app's nonce policy on an %s answer",
+    async (_name, body, type) => {
+      const response = await answer(body, type);
+      const policy = response.headers.get(POLICY) ?? "";
+      expect(policy).toContain("frame-ancestors 'self'");
+      expect(policy).toContain("object-src 'none'");
+      expect(NONCE.exec(policy)?.[1]).toBeTruthy();
+      expect(await response.text()).toBe(body);
+    }
+  );
+
+  it("uses a fresh nonce for each answer", async () => {
+    const a = NONCE.exec(
+      (await answer("<p/>", "text/html")).headers.get(POLICY) ?? ""
+    );
+    const b = NONCE.exec(
+      (await answer("<p/>", "text/html")).headers.get(POLICY) ?? ""
+    );
+    expect(a?.[1]).not.toBe(b?.[1]);
+  });
+
+  it("keeps a policy the API sent, next to the app's", async () => {
+    const response = await answer("<p/>", "text/html", {
+      "content-security-policy-report-only": "default-src 'none'",
+    });
+    const policy = response.headers.get(POLICY) ?? "";
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain("frame-ancestors 'self'");
   });
 });

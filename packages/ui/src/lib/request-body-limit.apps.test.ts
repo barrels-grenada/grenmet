@@ -1,15 +1,22 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 // Every web app that deploys as a Worker must start from an entry that caps
 // request bodies (#2351), in every environment. Reads each app's
 // wrangler.jsonc from the repository root.
-const ROOT = resolve(import.meta.dirname, "../../../..");
+const ROOT = resolve(
+  fileURLToPath(new URL(".", import.meta.url)),
+  "../../../.."
+);
 const WEB = join(ROOT, "apps/web");
 const OPENNEXT_WORKER = ".open-next/worker.js";
 const LEADING_DOT_SLASH = /^\.\//u;
-const USES_LIMIT = /withRequestBodyLimit|body-limit-worker/u;
+const SHARED_ENTRY_IMPORT =
+  /^\s*import\s[^;]*["']\.\/body-limit-worker\.mjs["']/mu;
+const CONSTANT_OVERRIDES: Record<string, { constant: string; module: string }> =
+  { ops: { constant: "PROXY_BODY_LIMIT_BYTES", module: "proxy-body-limit" } };
 
 /** Removes // and block comments outside strings, then trailing commas. */
 function stripJsonc(source: string): string {
@@ -61,6 +68,26 @@ function entries(): Entry[] {
   return found;
 }
 
+/** True when the entry source calls the limiter with the app's own cap. */
+function appliesCap(rawSource: string, app: string): boolean {
+  const source = stripJsonc(rawSource);
+  if (SHARED_ENTRY_IMPORT.test(source)) return true;
+  const { constant, module } = CONSTANT_OVERRIDES[app] ?? {
+    constant: `${app.toUpperCase().replaceAll("-", "_")}_BODY_LIMIT_BYTES`,
+    module: "body-limit",
+  };
+  const imported = new RegExp(
+    `import\\s*\\{[^}]*\\b${constant}(?:\\s+as\\s+(\\w+))?[^}]*\\}\\s*from\\s*["']\\./src/lib/${module}(?:\\.ts)?["']`,
+    "u"
+  ).exec(source);
+  if (!imported) return false;
+  const alias = imported[1] ?? constant;
+  return new RegExp(
+    `withRequestBodyLimit\\([\\s\\S]*?\\b${alias}\\b`,
+    "u"
+  ).test(source);
+}
+
 const normalise = (main: string) => main.replace(LEADING_DOT_SLASH, "");
 
 describe("Worker entries cap request bodies", () => {
@@ -94,7 +121,27 @@ describe("Worker entries cap request bodies", () => {
   it.each(all)("$app $environment entry applies the cap", ({ app, main }) => {
     const path = join(WEB, app, normalise(main ?? ""));
     expect(existsSync(path)).toBe(true);
-    expect(readFileSync(path, "utf8")).toMatch(USES_LIMIT);
+    expect(appliesCap(readFileSync(path, "utf8"), app)).toBe(true);
+  });
+
+  it("does not count a comment-only mention of the cap", () => {
+    const source = [
+      "// uses body-limit-worker and withRequestBodyLimit(handler, LIMIT)",
+      '/* import { GMS_BODY_LIMIT_BYTES } from "./src/lib/body-limit.ts"; */',
+      'import worker from "./.open-next/worker.js";',
+      "export default { fetch: (r, e, c) => worker.fetch(r, e, c) };",
+    ].join("\n");
+    expect(appliesCap(source, "gms")).toBe(false);
+  });
+
+  it("counts the app's own constant passed to the limiter", () => {
+    const source = [
+      'import { withRequestBodyLimit } from "@barrelsgd/ui/lib/request-body-limit";',
+      'import { GMS_BODY_LIMIT_BYTES as LIMIT } from "./src/lib/body-limit.ts";',
+      "export default { fetch: withRequestBodyLimit(h, LIMIT) };",
+    ].join("\n");
+    expect(appliesCap(source, "gms")).toBe(true);
+    expect(appliesCap(source, "hr")).toBe(false);
   });
 
   it("strips comments but keeps // inside strings", () => {

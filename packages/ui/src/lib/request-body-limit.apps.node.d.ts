@@ -1,5 +1,5 @@
-// Types for the few Node calls in request-body-limit.apps.test.ts; this
-// package does not depend on @types/node.
+// Types for the few Node calls in request-body-limit.apps.test.ts. Delete this
+// file if @types/node is added to this package.
 declare module "node:fs" {
   export function existsSync(path: string): boolean;
   export function readdirSync(path: string): string[];
@@ -11,6 +11,6 @@ declare module "node:path" {
   export function resolve(...parts: string[]): string;
 }
 
-interface ImportMeta {
-  readonly dirname: string;
+declare module "node:url" {
+  export function fileURLToPath(url: string | URL): string;
 }

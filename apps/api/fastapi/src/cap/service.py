@@ -1496,6 +1496,9 @@ async def expire_alert(
         note=payload.note,
         timestamp_field="expired_at",
     )
+    # A redraw lost between the two commits is queued by the stale-picture check.
+    enqueue_picture_redraws(session=session, alert=alert)
+    await session.commit()
     # Expiring removes the alert from the active feeds; invalidate the public
     # caches so latest-active/past reflect it immediately (matches publish/cancel).
     await invalidate(*PUBLIC_FEED_KEYS, public_xml_key(identifier))

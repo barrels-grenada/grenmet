@@ -8,6 +8,10 @@ name, never the provider's message, a URL or a recipient address.
 ``retry_channel`` makes one FAILED job due again at once, with its attempts
 reset so a job that ran out of attempts runs again. It never queues a second
 job and never touches a queued, running, succeeded or skipped one.
+
+The two picture channels send nothing. They need the publish permission, can be
+retried after the warning is cancelled or has ended, and are labelled "out of
+date" while the stored picture shows an older state.
 """
 
 import re
@@ -32,12 +36,13 @@ from src.cap.models import (
     CapJobStatus,
     CapLifecycleState,
 )
+from src.cap.publish.pictures import shown_key, state_of
 from src.cap.schemas import (
     CapDeliveryChannelPublic,
     CapDeliveryStatus,
     CapDeliveryViewPublic,
 )
-from src.cap.tasks import NOT_CONFIGURED_CHANNELS
+from src.cap.tasks import NOT_CONFIGURED_CHANNELS, PICTURE_KINDS
 from src.utils.datetime import utc_now
 
 # (channel key, label, job kind). The public feed has no job: the alert row is
@@ -47,6 +52,7 @@ JOB_CHANNELS: tuple[tuple[str, str, str], ...] = (
     ("push", "Browser push", "publish.push"),
     ("webhooks", "Webhooks", "publish.webhooks"),
     ("social", "Social image", "publish.social_image"),
+    ("map", "Map image", "publish.static_map"),
 )
 _LIVE_STATES = frozenset(
     {
@@ -128,10 +134,15 @@ async def get_delivery(
             updated_at=alert.published_at if live else None,
         )
     ]
-    channels.extend(
-        _from_job(key=key, label=label, job=latest.get(kind))
-        for key, label, kind in JOB_CHANNELS
-    )
+    key_now = "current"
+    if live:
+        _, key_now = await state_of(session=session, alert=alert, now=utc_now())
+    for key, label, kind in JOB_CHANNELS:
+        if kind in PICTURE_KINDS:
+            shown = shown_key([job for job in jobs if job.kind == kind])
+            if shown not in (None, key_now):
+                label = f"{label} (out of date)"
+        channels.append(_from_job(key=key, label=label, job=latest.get(kind)))
     channels.extend(
         CapDeliveryChannelPublic(
             key=item["kind"].removeprefix("publish."),
@@ -175,8 +186,16 @@ async def retry_channel(
     channel: str,
 ) -> CapDeliveryChannelPublic:
     """Make the newest FAILED job of one channel due now. 409 for any other state."""
-    require_permission(current_user=current_user, permission_key="cap.delivery.retry")
     spec = next((c for c in JOB_CHANNELS if c[0] == channel), None)
+    picture = spec is not None and spec[2] in PICTURE_KINDS
+    if picture:
+        require_permission(
+            current_user=current_user, permission_key="cap.alert.publish"
+        )
+    else:
+        require_permission(
+            current_user=current_user, permission_key="cap.delivery.retry"
+        )
     if spec is None:
         raise CapDeliveryChannelNotFoundError()
     key, label, kind = spec
@@ -187,7 +206,8 @@ async def retry_channel(
     ).scalar_one_or_none()
     if alert is None:
         raise CapAlertNotFoundError()
-    if alert.lifecycle_state != CapLifecycleState.PUBLISHED:
+    retryable = _LIVE_STATES if picture else {CapLifecycleState.PUBLISHED}
+    if alert.lifecycle_state not in retryable:
         # A retry re-sends the original Alert to subscribers and webhooks: never
         # for a warning that has been cancelled, expired or not yet published.
         raise CapStateError(

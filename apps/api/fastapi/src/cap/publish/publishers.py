@@ -17,6 +17,7 @@ import logging
 import time
 import uuid
 from collections.abc import Callable
+from datetime import datetime
 from itertools import zip_longest
 from typing import Any
 
@@ -38,16 +39,13 @@ from src.cap.models import (
     CapInfo,
     CapIntegrationStatus,
     CapJobEvent,
-    CapLifecycleState,
     CapMessageType,
-    CapReference,
-    CapScope,
-    CapStatus,
     CapWebhook,
 )
 from src.cap.pdf import render_alert_pdf
 from src.cap.picture import Part, Standing
 from src.cap.publish.content import referenced_alert
+from src.cap.publish.pictures import state_of
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
 from src.utils.datetime import utc_now
@@ -460,28 +458,6 @@ _PICTURED = frozenset(
 )
 
 
-async def standing(*, session: AsyncSession, alert: CapAlert) -> Standing:
-    """What has happened to a warning, as stored now."""
-    later = set(
-        await session.scalars(
-            select(CapAlert.msg_type)
-            .join(CapReference, CapReference.alert_id == CapAlert.id)
-            .where(
-                CapReference.identifier == alert.identifier,
-                CapAlert.published_at.is_not(None),
-                CapAlert.status == CapStatus.ACTUAL,
-                CapAlert.scope == CapScope.PUBLIC,
-            )
-        )
-    )
-    state = await session.scalar(
-        select(CapAlert.lifecycle_state).where(CapAlert.id == alert.id)
-    )
-    if CapMessageType.CANCEL in later or state == CapLifecycleState.CANCELLED:
-        return "cancelled"
-    return "replaced" if CapMessageType.UPDATE in later else "current"
-
-
 async def _picture_source(
     *, session: AsyncSession, alert: CapAlert
 ) -> tuple[list[CapInfo], list[CapArea]]:
@@ -511,14 +487,15 @@ async def _draw_and_store(
     job: CapJobEvent,
     alert: CapAlert,
     kind: attachments.AttachmentKind,
-    draw: Callable[[Standing], bytes | None],
+    draw: Callable[[Standing, datetime], bytes | None],
 ) -> dict[str, Any]:
     """Draw a picture from what has happened to the warning, and keep it."""
     key = f"cap/{alert.identifier}-{kind}.png"
-    stands = await standing(session=session, alert=alert)
+    now = utc_now()
+    stands, shown = await state_of(session=session, alert=alert, now=now)
     size = 0
     for _attempt in range(2):
-        png = await run_in_threadpool(draw, stands)
+        png = await run_in_threadpool(draw, stands, now)
         if png is None:
             return {"skipped": True, "reason": "no area", "kind": job.kind}
         try:
@@ -532,13 +509,16 @@ async def _draw_and_store(
                 "kind": job.kind,
             }
         size = len(png)
-        # Cancelled or replaced while drawing: draw it again, not over the top.
-        drawn, stands = stands, await standing(session=session, alert=alert)
-        if stands == drawn:
+        # Changed while drawing: draw it again, not over the top.
+        drawn = shown
+        now = utc_now()
+        stands, shown = await state_of(session=session, alert=alert, now=now)
+        if shown == drawn:
             break
     return {
         "image_url": attachments.public_url(alert.identifier, kind),
         "bytes": size,
+        "standing": drawn,
     }
 
 
@@ -569,12 +549,13 @@ async def publish_social_image(
         for info in infos
     ]
 
-    def draw(stands: Standing) -> bytes:
+    def draw(stands: Standing, now: datetime) -> bytes:
         return render_social_image(
             identifier=alert.identifier,
             message_type=alert.msg_type.value,
             parts=parts,
             standing=stands,
+            now=now,
         )
 
     return await _draw_and_store(
@@ -592,13 +573,14 @@ async def publish_static_map(
         return {"skipped": True, "reason": "no picture for this message type"}
     blocks = map_blocks(*await _picture_source(session=session, alert=alert))
 
-    def draw(stands: Standing) -> bytes | None:
+    def draw(stands: Standing, now: datetime) -> bytes | None:
         return render_area_map(
             identifier=alert.identifier,
             sent=alert.sent,
             message_type=alert.msg_type.value,
             blocks=blocks,
             standing=stands,
+            now=now,
         )
 
     return await _draw_and_store(

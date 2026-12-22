@@ -1,22 +1,48 @@
 """Warning pictures through the real publish, cancel and update steps."""
 
+import asyncio
+import io
+from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 import httpx
 import pytest
+from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.cap import delivery, images
 from src.cap import service as cap_service
-from src.cap.models import CapAlert, CapJobEvent, CapJobStatus, CapMessageType
-from src.cap.publish import publishers
+from src.cap.models import (
+    CapAlert,
+    CapInfo,
+    CapJobEvent,
+    CapJobStatus,
+    CapLifecycleState,
+    CapMessageType,
+    CapStatus,
+)
+from src.cap.publish import pictures, publishers
 from src.cap.publish.dispatch import dispatch_job
-from src.cap.schemas import CapAlertAction, CapAlertUpdate, CapPublishAction
+from src.cap.schemas import (
+    CapAlertAction,
+    CapAlertCreate,
+    CapAlertUpdate,
+    CapPublishAction,
+)
+from src.database import async_session_factory
+from src.exceptions import AppException
 from src.storage.service import storage_service
-from tests.factories import make_user
+from src.utils.datetime import utc_now
+from tests.factories import assign_role, make_role_with_permission, make_user
 
-from .test_cap_state_machine import _create_alert_for_test, _publish_approved
+from .test_cap_state_machine import (
+    _VALID_PAYLOAD_DICT,
+    _create_alert_for_test,
+    _publish_approved,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -140,12 +166,13 @@ async def test_cancelled_while_drawing_is_drawn_again(
 ) -> None:
     alert, _ = await _published(db_async)
     (job,) = await _jobs(db_async, alert.id, "publish.social_image")
-    answers = iter(["current", "current", "cancelled", "cancelled"])
+    answers = iter(["current"])
 
-    async def standing(**_: object) -> str:
-        return next(answers, "cancelled")
+    async def state_of(**_: object) -> tuple[str, str]:
+        answer = next(answers, "cancelled")
+        return answer, answer
 
-    monkeypatch.setattr(publishers, "standing", standing)
+    monkeypatch.setattr(publishers, "state_of", state_of)
     await _run(db_async, job)
     assert [c["standing"] for c in drawn] == ["current", "cancelled"]
 
@@ -180,3 +207,272 @@ async def test_cancel_redraws_the_map_and_a_late_job_keeps_it(
     for job in (redraw, first):
         assert (await _run(db_async, job)).status == CapJobStatus.SUCCEEDED
     assert [c["standing"] for c in drawn] == ["cancelled", "cancelled"]
+
+
+_PICTURE_JOBS = ("publish.social_image", "publish.static_map")
+
+
+@pytest.fixture
+def both(
+    drawn: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> list[dict[str, Any]]:
+    monkeypatch.setattr(publishers, "render_area_map", publishers.render_social_image)
+    return drawn
+
+
+async def _draw_all(db: AsyncSession, alert_id: object) -> None:
+    for kind in _PICTURE_JOBS:
+        for job in await _jobs(db, alert_id, kind):
+            if job.status == CapJobStatus.QUEUED:
+                await _run(db, job)
+
+
+async def _time_is_over(db: AsyncSession, alert: CapAlert) -> None:
+    for info in await db.scalars(select(CapInfo).where(CapInfo.alert_id == alert.id)):
+        info.expires = utc_now() - timedelta(minutes=1)
+    await db.commit()
+
+
+async def test_expiring_by_hand_redraws_both_pictures_as_ended(
+    db_async: AsyncSession, both: list[dict[str, Any]]
+) -> None:
+    alert, user = await _published(db_async)
+    await _draw_all(db_async, alert.id)
+    await cap_service.expire_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert.id,
+        payload=CapAlertAction(),
+    )
+    await _draw_all(db_async, alert.id)
+    assert [c["standing"] for c in both] == ["current", "current", "ended", "ended"]
+
+
+async def test_a_job_run_after_the_time_is_over_says_ended(
+    db_async: AsyncSession, both: list[dict[str, Any]]
+) -> None:
+    alert, _ = await _published(db_async)
+    await _time_is_over(db_async, alert)
+    await _draw_all(db_async, alert.id)
+    assert [c["standing"] for c in both] == ["ended", "ended"]
+
+
+async def _ended_but_still_shown(db: AsyncSession) -> CapAlert:
+    """Drawn while in force, then expired by the system, which queues nothing."""
+    alert, _ = await _published(db)
+    await _draw_all(db, alert.id)
+    await _time_is_over(db, alert)
+    row = await db.get(CapAlert, alert.id)
+    assert row is not None
+    row.lifecycle_state = CapLifecycleState.EXPIRED
+    row.updated_at = utc_now()
+    await db.commit()
+    return row
+
+
+async def test_stale_pictures_are_queued_once_even_by_two_checks_at_once(
+    db_async: AsyncSession, both: list[dict[str, Any]]
+) -> None:
+    alert = await _ended_but_still_shown(db_async)
+
+    async def check() -> int:
+        async with async_session_factory() as session:
+            return await pictures.queue_stale_pictures(session=session)
+
+    await asyncio.gather(check(), check())
+    await check()
+    for kind in _PICTURE_JOBS:
+        assert len(await _jobs(db_async, alert.id, kind)) == 2
+    await _draw_all(db_async, alert.id)
+    assert [c["standing"] for c in both][2:] == ["ended", "ended"]
+    assert await check() == 0
+
+
+@pytest.mark.usefixtures("both")
+async def test_stale_check_is_bounded_and_leaves_failed_redraws(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _ended_but_still_shown(db_async)
+    assert await pictures.queue_stale_pictures(session=db_async, limit=1) == 1
+    (_, redraw) = await _jobs(db_async, alert.id, "publish.social_image")
+    redraw.status = CapJobStatus.FAILED
+    await db_async.commit()
+    await pictures.queue_stale_pictures(session=db_async)
+    assert len(await _jobs(db_async, alert.id, "publish.social_image")) == 2
+
+
+async def test_publisher_retries_a_failed_redraw_of_a_cancelled_warning(
+    db_async: AsyncSession, both: list[dict[str, Any]]
+) -> None:
+    alert, user = await _published(db_async)
+    await _draw_all(db_async, alert.id)
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert.id,
+        payload=CapAlertAction(note="Issued in error"),
+    )
+    (_, redraw) = await _jobs(db_async, alert.id, "publish.static_map")
+    redraw.status = CapJobStatus.FAILED
+    redraw.attempts = 5
+    await db_async.commit()
+
+    view = await delivery.get_delivery(
+        session=db_async, current_user=user, alert_id=alert.id
+    )
+    rows = {row.key: row for row in view.channels}
+    assert rows["map"].label == "Map image (out of date)"
+    assert rows["map"].status == "failed"
+
+    async def user_with(key: str) -> User:
+        other = await make_user(db_async)
+        role, _ = await make_role_with_permission(db_async, key)
+        await assign_role(db_async, user=other, role=role)
+        return other
+
+    async def retry(who: User) -> object:
+        return await delivery.retry_channel(
+            session=db_async, current_user=who, alert_id=alert.id, channel="map"
+        )
+
+    with pytest.raises(AppException):
+        await retry(await user_with("cap.delivery.retry"))
+    await retry(await user_with("cap.alert.publish"))
+    await db_async.refresh(redraw)
+    assert (await _run(db_async, redraw)).status == CapJobStatus.SUCCEEDED
+    assert both[-1]["standing"] == "cancelled"
+    view = await delivery.get_delivery(
+        session=db_async, current_user=user, alert_id=alert.id
+    )
+    assert {row.key: row.label for row in view.channels}["map"] == "Map image"
+
+
+async def test_cancelled_while_its_picture_is_drawn(
+    db_async: AsyncSession,
+    drawn: list[dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    alert, user = await _published(db_async)
+    (job,) = await _jobs(db_async, alert.id, "publish.social_image")
+    real = publishers.run_in_threadpool
+
+    async def cancel_after_drawing(
+        function: Callable[..., Any], *args: Any, **kwargs: Any
+    ) -> Any:
+        result = await real(function, *args, **kwargs)
+        if len(drawn) == 1 and result == b"png":
+            async with async_session_factory() as other:
+                await cap_service.cancel_alert(
+                    session=other,
+                    current_user=user,
+                    alert_id=alert.id,
+                    payload=CapAlertAction(note="Issued in error"),
+                )
+        return result
+
+    monkeypatch.setattr(publishers, "run_in_threadpool", cancel_after_drawing)
+    await _run(db_async, job)
+    assert [c["standing"] for c in drawn] == ["current", "cancelled"]
+
+
+async def test_a_cancel_published_as_a_draft_redraws_the_original(
+    db_async: AsyncSession, drawn: list[dict[str, Any]]
+) -> None:
+    alert, user = await _published(db_async)
+    draft = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=CapAlertCreate(
+            **{
+                **_VALID_PAYLOAD_DICT,
+                "sender": alert.sender,
+                "msg_type": "Cancel",
+                "note": "Issued in error",
+                "references": [
+                    {
+                        "sender": alert.sender,
+                        "identifier": alert.identifier,
+                        "sent": alert.sent.isoformat() + "Z",
+                    }
+                ],
+            }
+        ),
+    )
+    await _publish_approved(
+        session=db_async,
+        current_user=user,
+        alert_id=draft.id,
+        payload=CapPublishAction(),
+    )
+    _, redraw = await _jobs(db_async, alert.id, "publish.social_image")
+    await _run(db_async, redraw)
+    assert drawn[-1]["standing"] == "cancelled"
+
+
+async def test_no_redraw_for_a_warning_that_is_only_an_exercise(
+    db_async: AsyncSession,
+) -> None:
+    alert, user = await _published(db_async)
+    alert.status = CapStatus.EXERCISE
+    await db_async.commit()
+    before = len(await _jobs(db_async, alert.id, "publish.social_image"))
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert.id,
+        payload=CapAlertAction(note="Drill over"),
+    )
+    assert len(await _jobs(db_async, alert.id, "publish.social_image")) == before
+
+
+async def test_map_stored_after_a_failed_draw_is_a_whole_png(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stored: list[bytes] = []
+
+    def keep(_key: str, data: bytes, **_: object) -> None:
+        stored.append(data)
+
+    def broken(*_: object, **__: object) -> None:
+        raise OSError("invented")
+
+    monkeypatch.setattr(storage_service, "put_object", keep)
+    monkeypatch.setattr(images, "_render_on_map", broken)
+    alert, _ = await _published(db_async)
+    (job,) = await _jobs(db_async, alert.id, "publish.static_map")
+    assert (await _run(db_async, job)).status == CapJobStatus.SUCCEEDED
+    (png,) = stored
+    picture = Image.open(io.BytesIO(png))
+    assert (picture.format, picture.size) == ("PNG", (1000, 1000))
+
+
+async def test_pictures_are_redrawn_when_one_part_ends(
+    db_async: AsyncSession, both: list[dict[str, Any]]
+) -> None:
+    alert, _ = await _published(db_async)
+    first = await db_async.scalar(select(CapInfo).where(CapInfo.alert_id == alert.id))
+    assert first is not None
+    db_async.add(
+        CapInfo(
+            alert_id=alert.id,
+            sequence=1,
+            event="Flood",
+            urgency=first.urgency,
+            severity=first.severity,
+            certainty=first.certainty,
+            headline="The part that stays",
+            description="Invented.",
+        )
+    )
+    await db_async.commit()
+    await _draw_all(db_async, alert.id)
+    first.expires = utc_now() - timedelta(minutes=1)
+    await db_async.commit()
+
+    assert await pictures.queue_stale_pictures(session=db_async) == 2
+    await _draw_all(db_async, alert.id)
+    assert await pictures.queue_stale_pictures(session=db_async) == 0
+    assert [c["standing"] for c in both] == ["current"] * 4
+    newest = (await _jobs(db_async, alert.id, "publish.social_image"))[-1]
+    assert newest.result is not None
+    assert newest.result["standing"] == "current:1"

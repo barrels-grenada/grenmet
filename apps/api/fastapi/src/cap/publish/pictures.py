@@ -1,0 +1,154 @@
+"""Whether a warning's pictures still say what has happened to it (#4665)."""
+
+from collections.abc import Sequence
+from datetime import datetime, timedelta
+
+from sqlalchemy import and_, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.cap.models import (
+    CapAlert,
+    CapInfo,
+    CapJobEvent,
+    CapJobStatus,
+    CapLifecycleState,
+    CapMessageType,
+    CapReference,
+    CapScope,
+    CapStatus,
+)
+from src.cap.picture import Standing, in_force
+from src.cap.tasks import PICTURE_KINDS
+from src.utils.datetime import utc_now
+
+MAX_REDRAWS_PER_RUN = 20
+# The check looks at warnings or parts withdrawn or ended this recently.
+_SWEEP_WINDOW = timedelta(days=7)
+_MAX_SWEPT = 500
+_BUSY = (CapJobStatus.QUEUED, CapJobStatus.RUNNING, CapJobStatus.FAILED)
+
+
+async def state_of(
+    *, session: AsyncSession, alert: CapAlert, now: datetime
+) -> tuple[Standing, str]:
+    """What has happened to a warning, and the key of what a picture shows.
+
+    The key is the standing, or for a warning still in force with parts that have
+    ended, how many: a picture stored under another key is out of date.
+    """
+    later = set(
+        await session.scalars(
+            select(CapAlert.msg_type)
+            .join(CapReference, CapReference.alert_id == CapAlert.id)
+            .where(
+                CapReference.identifier == alert.identifier,
+                CapAlert.published_at.is_not(None),
+                CapAlert.status == CapStatus.ACTUAL,
+                CapAlert.scope == CapScope.PUBLIC,
+            )
+        )
+    )
+    state = await session.scalar(
+        select(CapAlert.lifecycle_state).where(CapAlert.id == alert.id)
+    )
+    if CapMessageType.CANCEL in later or state == CapLifecycleState.CANCELLED:
+        return "cancelled", "cancelled"
+    if CapMessageType.UPDATE in later:
+        return "replaced", "replaced"
+    if state == CapLifecycleState.EXPIRED:
+        return "ended", "ended"
+    ends = list(
+        await session.scalars(
+            select(CapInfo.expires).where(CapInfo.alert_id == alert.id)
+        )
+    )
+    over = sum(not in_force(end, now) for end in ends)
+    if ends and over == len(ends):
+        return "ended", "ended"
+    return "current", f"current:{over}" if over else "current"
+
+
+def shown_key(jobs: Sequence[CapJobEvent]) -> str | None:
+    """The key the stored picture was drawn under, or None when none was stored."""
+    done = [job for job in jobs if job.status == CapJobStatus.SUCCEEDED]
+    if not done:
+        return None
+    result = max(done, key=lambda job: job.updated_at).result or {}
+    return str(result.get("standing", "current"))
+
+
+async def queue_stale_pictures(
+    *, session: AsyncSession, limit: int = MAX_REDRAWS_PER_RUN
+) -> int:
+    """Queue a redraw for each picture that shows an old state, ``limit`` at most.
+
+    A picture already waiting is left alone, and so is one whose redraw failed:
+    a person retries that from the delivery view. The warning's row is locked, so
+    two runs at once never queue the same redraw twice. Commits.
+    """
+    now = utc_now()
+    since = now - _SWEEP_WINDOW
+    part_ended = (
+        select(CapInfo.id)
+        .where(
+            CapInfo.alert_id == CapAlert.id,
+            CapInfo.expires <= now,
+            CapInfo.expires >= since,
+        )
+        .exists()
+    )
+    alerts = await session.scalars(
+        select(CapAlert)
+        .where(
+            CapAlert.status == CapStatus.ACTUAL,
+            CapAlert.scope == CapScope.PUBLIC,
+            or_(
+                and_(
+                    CapAlert.lifecycle_state.in_(
+                        (CapLifecycleState.CANCELLED, CapLifecycleState.EXPIRED)
+                    ),
+                    CapAlert.updated_at >= since,
+                ),
+                and_(
+                    CapAlert.lifecycle_state == CapLifecycleState.PUBLISHED,
+                    part_ended,
+                ),
+            ),
+        )
+        .order_by(CapAlert.updated_at.desc())
+        .limit(_MAX_SWEPT)
+        .with_for_update(skip_locked=True)
+    )
+    queued = 0
+    for alert in alerts.all():
+        if queued >= limit:
+            break
+        rows = await session.scalars(
+            select(CapJobEvent)
+            .where(
+                CapJobEvent.alert_id == alert.id,
+                CapJobEvent.kind.in_(PICTURE_KINDS),
+            )
+            .order_by(CapJobEvent.created_at)
+            .execution_options(populate_existing=True)
+        )
+        jobs = list(rows.all())
+        if not jobs:
+            continue
+        _, key = await state_of(session=session, alert=alert, now=now)
+        for kind in PICTURE_KINDS:
+            mine = [job for job in jobs if job.kind == kind]
+            if queued >= limit or not mine or mine[-1].status in _BUSY:
+                continue
+            if shown_key(mine) in (None, key):
+                continue
+            session.add(
+                CapJobEvent(
+                    alert_id=alert.id,
+                    kind=kind,
+                    payload={"alert_id": str(alert.id)},
+                )
+            )
+            queued += 1
+    await session.commit()
+    return queued

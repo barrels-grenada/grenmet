@@ -8,7 +8,7 @@ green and gold. Desktop columns become a single reading sequence on phones.
 
 The owner requested the reader first and the dedicated Signal CMS last.
 This version uses the existing seven MDX documents as clearly labelled design
-samples. Pages are indexed by search engines (owner decision, 16 Nov 2026); only the subscription status page is `noindex`. There is no
+samples. Pages are indexed by search engines (owner decision, 16 Nov 2026); only the subscription status page is `noindex`. Every page says above the header that it is a preview from October 2026, not current news. There is no
 CMS, sign-in or database; the only data the site collects is the newsletter
 sign-up (below). Hosting: `AGENTS.md` and `docs/deployment.md`, "Signal static
 export".

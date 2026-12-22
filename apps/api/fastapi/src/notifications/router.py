@@ -1,16 +1,20 @@
 import uuid
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from src.dependencies import CurrentUser, OwnAccountUser, SessionDep
 from src.models import ApiError
+from src.openapi_responses import RateLimitedBody
 from src.pagination import PaginatedResponse, PaginationDep
+from src.rate_limit import account_address, limiter
 
 from . import notices, service
+from .dependencies import NoticeOptionsReader
 from .schemas import (
     NoticeCreate,
     NoticeSentPublic,
+    NoticeTargetsPublic,
     NotificationPreferencePublic,
     NotificationPreferenceUpdateList,
     NotificationPublic,
@@ -282,6 +286,41 @@ async def delete_notification_snooze(
     )
 
 
+@router.get(
+    "/notices/options",
+    response_model=NoticeTargetsPublic,
+    status_code=200,
+    summary="List who a notice can be sent to",
+    description="The organisation's departments, and the roles held in it, with how many people a notice to each would reach now (the sender and people with both channels off are not counted). Requires notifications.notice.send in the organisation.",
+    responses={
+        400: {
+            "model": ApiError,
+            "description": "No organisation_id from someone in none or several organisations",
+        },
+        403: {
+            "model": ApiError,
+            "description": "Insufficient scope for this organisation",
+        },
+        429: {
+            "model": RateLimitedBody,
+            "description": "More than 30 reads a minute by one account",
+        },
+    },
+)
+@limiter.limit("30/minute", key_func=account_address, scope="notice-options")
+async def list_notification_notice_options(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: NoticeOptionsReader,
+    organisation_id: str | None = None,
+) -> Any:
+    _ = request
+    return await notices.list_targets(
+        session=session, actor=current_user, organisation_id=organisation_id
+    )
+
+
 @router.post(
     "/notices",
     response_model=NoticeSentPublic,
@@ -289,13 +328,19 @@ async def delete_notification_snooze(
     summary="Send a notice to a department or role",
     description="Sends at most ten notices an hour per sender. Puts a short notice in the inbox of everyone in a department, holding a role, or both. Each person's own bell and email choice applies; the sender is not told. Requires notifications.notice.send in the organisation.",
     responses={
-        400: {"model": ApiError, "description": "No department or role named"},
+        400: {
+            "model": ApiError,
+            "description": "No department or role named, or no organisation_id from someone in none or several organisations",
+        },
         403: {
             "model": ApiError,
             "description": "Insufficient scope for this organisation",
         },
         404: {"model": ApiError, "description": "Unknown department or role"},
-        429: {"model": ApiError, "description": "Ten notices an hour per sender"},
+        429: {
+            "model": ApiError,
+            "description": "Ten notices an hour per sender; the wait in seconds is in Retry-After and in `retry_after`",
+        },
     },
 )
 async def send_notification_notice(

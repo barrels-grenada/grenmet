@@ -64,7 +64,9 @@ database the Database Backup workflow dumps (`app_prod`, `wxwatch`,
 `wxproducts`, `janitorial`, `transport`, `eregister`, `gms_cms`) must have a
 dump under `production/YYYY/MM/DD/` no older than 24 hours and of at least 10 KB (the
 smallest real one was 40 KB on 21 December 2026). An unencrypted file in those folders, or
-a dump dated more than 5 minutes ahead by its name or its folder, fails the check too. Use `dumps` until
+a dump dated more than 5 minutes ahead by its name or its folder, fails the check too. So
+does a dump that the storage received more than 5 minutes before the time in its name, or
+more than an hour after it: the backup job uploads within 30 minutes. Use `dumps` until
 production maintenance writes the `core` marker on a schedule. The steps are
 [below](#change-production-from-core-to-dumps-3403).
 
@@ -124,11 +126,11 @@ because the daily run uses the collector on `main`:
    | `backups` row | Meaning |
    | --- | --- |
    | Complete, 0 failures | The alert is fixed. The next scheduled run closes the issue by itself |
-   | Complete, 1 failure | A database has no dump from the last 24 hours, its newest one is under 10 KB, a file is not encrypted, or a dump is dated ahead: open the latest [Database Backup run](https://github.com/barrels-grenada/grenmet/actions/workflows/backup-database.yml) |
+   | Complete, 1 failure | A database has no dump from the last 24 hours, its newest one is under 10 KB, a file is not encrypted, a dump is dated ahead, or one was uploaded at another time than its name says (replaced or put back by hand; it counts until its day folder is 3 days old): open the latest [Database Backup run](https://github.com/barrels-grenada/grenmet/actions/workflows/backup-database.yml) |
    | `backup marker unavailable` | The bucket listing failed. The likely reason is that the read-only Spaces key cannot list: `core` only fetched one object, `dumps` lists four day folders. Replace it with a Limited Access key, Read, for the backup bucket only (the owner checklist's "Step 3: create a read-only Spaces key"); never use the backup job's own key |
    | Any other reason | Fix that input before the next daily run, which otherwise reopens #648 |
 
-   `dumps` reads file names and sizes only. It proves that all seven databases have a
+   `dumps` reads file names, sizes and upload times only. It proves that all seven databases have a
    recent dump, not that a dump is good. The Database Backup run test-restores each dump before it
    encrypts and uploads it. The scheduled [restore drill](restore-drill.md) cannot decrypt
    the uploaded copies: only the full drill, run by the owner with the offline key, proves

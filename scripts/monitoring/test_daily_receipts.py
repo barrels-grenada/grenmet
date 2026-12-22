@@ -2,6 +2,7 @@ import ast
 import contextlib
 import io
 import json
+import re
 import stat
 import subprocess
 import tempfile
@@ -106,11 +107,21 @@ def dump_key(name, age, suffix=".dump.age"):
     return f"production/{taken:%Y/%m/%d}/{name}_{taken:%Y%m%d_%H%M%S}{suffix}"
 
 
+def received(key, after=timedelta(minutes=2)):
+    """The storage's time for a dump: some time after the one in its name."""
+    stamp = re.search(r"_(\d{8}_\d{6})\.", key)
+    if not stamp:
+        return NOW.isoformat()
+    taken = datetime.strptime(stamp[1], "%Y%m%d_%H%M%S").replace(tzinfo=UTC)
+    return (taken + after).isoformat()
+
+
 class DumpRunner(FakeRunner):
     """Answers `aws s3api list-objects-v2` with the nightly dump keys (#3403).
 
-    `ages` and `sizes` give single databases an age or size of their own, `extra` adds
-    [key, size] pairs, and `listing` replaces the answer (an exception is raised).
+    `ages`, `sizes` and `uploads` (after the time in the name) give single databases
+    values of their own, `extra` adds [key, size] pairs, and `listing` replaces the
+    answer (an exception is raised).
     """
 
     def __init__(
@@ -119,6 +130,7 @@ class DumpRunner(FakeRunner):
         skip=(),
         ages=None,
         sizes=None,
+        uploads=None,
         extra=(),
         listing=None,
         **kwargs,
@@ -128,8 +140,13 @@ class DumpRunner(FakeRunner):
         self.skip = set(skip)
         self.ages = ages or {}
         self.sizes = sizes or {}
+        self.uploads = uploads or {}
         self.extra = list(extra)
         self.listing = listing
+
+    def received(self, key):
+        name = re.split(r"_\d{8}_", key.rsplit("/", 1)[-1])[0]
+        return received(key, self.uploads.get(name, timedelta(minutes=2)))
 
     def __call__(self, args, **kwargs):
         if args[:3] != ["aws", "s3api", "list-objects-v2"]:
@@ -141,15 +158,19 @@ class DumpRunner(FakeRunner):
             raise self.listing
         if self.listing is not None:
             return subprocess.CompletedProcess(args, 0, self.listing, "")
-        if args[args.index("--query") + 1] != "Contents[].[Key,Size]":
-            raise AssertionError("the listing must ask for names and sizes")
+        if args[args.index("--query") + 1] != "Contents[].[Key,Size,LastModified]":
+            raise AssertionError("the listing must ask for names, sizes and times")
         prefix = args[args.index("--prefix") + 1]
         dumps = [
             [dump_key(name, self.ages.get(name, self.age)), self.sizes.get(name, 40960)]
             for name in DUMP_DATABASES
             if name not in self.skip
         ]
-        dumps = [d for d in [*dumps, *self.extra] if d[0].startswith(prefix)]
+        dumps = [
+            [key, size, self.received(key)]
+            for key, size in [*dumps, *self.extra]
+            if key.startswith(prefix)
+        ]
         return subprocess.CompletedProcess(args, 0, json.dumps(dumps or None), "")
 
 
@@ -352,6 +373,42 @@ class DailyReceiptTests(unittest.TestCase):
             {"complete": True, "failures": 0},
         )
 
+    def test_a_dump_must_be_uploaded_when_its_name_says(self):
+        for after, failures in (
+            (timedelta(minutes=-5), 0),
+            (timedelta(minutes=-5, seconds=-1), 1),  # named ahead of its upload
+            (timedelta(days=-3), 1),
+            (timedelta(0), 0),
+            (timedelta(hours=1), 0),
+            (timedelta(hours=1, seconds=1), 1),  # replaced since
+        ):
+            for name in DUMP_DATABASES:
+                with self.subTest(name, after=after):
+                    self.assertEqual(
+                        self.dumps(DumpRunner(uploads={name: after})),
+                        {"complete": True, "failures": failures},
+                    )
+        # An older dump that was replaced, next to a good new one.
+        extra = [[dump_key("scratch", timedelta(hours=40)), 40960]]
+        for after, failures in ((timedelta(hours=1), 0), (timedelta(hours=30), 1)):
+            with self.subTest(older=after):
+                runner = DumpRunner(extra=extra, uploads={"scratch": after})
+                self.assertEqual(
+                    self.dumps(runner), {"complete": True, "failures": failures}
+                )
+
+    def test_upload_times_are_read_in_every_form_the_aws_command_prints(self):
+        for text in (
+            "2026-10-31T02:00:00+00:00",
+            "2026-10-31T02:00:00.000Z",
+            "2026-10-30T22:00:00-04:00",
+        ):
+            with self.subTest(text):
+                self.assertEqual(
+                    daily_receipts.upload_time(text),
+                    datetime(2026, 10, 31, 2, tzinfo=UTC),
+                )
+
     def test_an_unencrypted_file_is_a_failure_even_next_to_encrypted_dumps(self):
         for age in (timedelta(hours=1), timedelta(hours=40)):
             for suffix in (".dump", ".DUMP", ".dump.gz", ".sql", ".dump.age.txt"):
@@ -403,9 +460,14 @@ class DailyReceiptTests(unittest.TestCase):
             '{"key": 1}',
             json.dumps([key]),
             json.dumps([[key]]),
-            json.dumps([[key, "40960"]]),
-            json.dumps([[key, True]]),
-            json.dumps([[None, 40960]]),
+            json.dumps([[key, 40960]]),
+            json.dumps([[key, "40960", received(key)]]),
+            json.dumps([[key, True, received(key)]]),
+            json.dumps([[None, 40960, received(key)]]),
+            json.dumps([[key, 40960, None]]),
+            json.dumps([[key, 40960, 5]]),
+            json.dumps([[key, 40960, "yesterday"]]),
+            json.dumps([[key, 40960, "2026-10-31T02:00:00"]]),
         ):
             with self.subTest(listing):
                 self.assertEqual(

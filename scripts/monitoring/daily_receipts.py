@@ -63,6 +63,9 @@ DUMP_DATABASES = (*restore_drill.DAILY_REQUIRED, "gms_cms")
 DUMP_MAX_AGE_HOURS = 24
 # The backup job and this check use the same clock, so no real dump is further ahead.
 DUMP_MAX_AHEAD = timedelta(minutes=5)
+# The storage's own upload time, after the time in the name: the backup job ends within
+# 30 minutes (backup-database.yml). A later one means that the file was replaced.
+DUMP_UPLOADED_WITHIN = timedelta(hours=1)
 # The smallest real dump was 40 KB on 21 December 2026; an empty database makes about 1 KB.
 DUMP_MIN_BYTES = 10_000
 # `pitr` asks the database container whether point-in-time recovery works (#2195).
@@ -271,15 +274,23 @@ def backup_storage(env: dict[str, str]) -> tuple[str, str, dict[str, str]]:
     return bucket, endpoint, aws_env
 
 
-def dump_sizes(
+def upload_time(text: str) -> datetime:
+    """The storage's time for an object; ValueError without a time zone."""
+    received = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    if received.tzinfo is None:
+        raise ValueError("no time zone")
+    return received
+
+
+def dump_files(
     environment: str, env: dict[str, str], runner: Runner, now: datetime
-) -> dict[str, int]:
-    """{object key: bytes} of the day folders `<environment>/YYYY/MM/DD/`.
+) -> dict[str, tuple[int, datetime]]:
+    """{object key: (bytes, upload time)} of the day folders `<environment>/YYYY/MM/DD/`.
 
     An unreadable listing is a gap (Unavailable), never a pass or a failure.
     """
     bucket, endpoint, aws_env = backup_storage(env)
-    sizes: dict[str, int] = {}
+    files: dict[str, tuple[int, datetime]] = {}
     # Tomorrow's folder too: a dump put there would count as fresh once its day comes.
     for offset in range(-1, 3):
         day = (now - timedelta(days=offset)).strftime("%Y/%m/%d")
@@ -293,7 +304,7 @@ def dump_sizes(
                 "--prefix",
                 f"{environment}/{day}/",
                 "--query",
-                "Contents[].[Key,Size]",
+                "Contents[].[Key,Size,LastModified]",
                 "--output",
                 "json",
                 "--endpoint-url",
@@ -307,13 +318,13 @@ def dump_sizes(
             found = json.loads(result.stdout or "null")
             if found is not None and not isinstance(found, list):
                 raise ValueError("not a list")
-            for key, size in found or []:
+            for key, size, received in found or []:
                 if not isinstance(key, str) or type(size) is not int:
                     raise ValueError("not a file name and a size")
-                sizes[key] = size
-        except (TypeError, ValueError) as exc:
+                files[key] = (size, upload_time(received))
+        except (AttributeError, TypeError, ValueError) as exc:
             raise Unavailable("backup marker invalid") from exc
-    return sizes
+    return files
 
 
 def dump_failures(
@@ -321,19 +332,23 @@ def dump_failures(
 ) -> int:
     """0 when every database has a recent, encrypted dump of a believable size, else 1.
 
-    Any unencrypted file, or a dump dated in the future, is a failure as well.
+    Any unencrypted file is a failure as well, and any dump that is dated in the future or
+    that the storage did not receive when its name says.
     """
-    sizes = dump_sizes(environment, env, runner, now)
+    files = dump_files(environment, env, runner, now)
     # Only the nightly job writes to these folders. A storage console can add an empty
     # object for the folder itself, with a name that ends in a slash.
-    files = [key for key, size in sizes.items() if size or not key.endswith("/")]
-    if not all(key.endswith(".age") for key in files):
+    if any(
+        not key.endswith(".age")
+        for key, (size, _) in files.items()
+        if size or not key.endswith("/")
+    ):
         return 1
     latest = now + DUMP_MAX_AHEAD
     try:
         dumps = [
             (parsed, key)
-            for key in sizes
+            for key in files
             if (parsed := restore_drill.parse_daily_key(key))
         ]
         # Dated by its name or by its folder: the job files a dump under the day it
@@ -343,14 +358,19 @@ def dump_failures(
             for (_, taken), key in dumps
         ):
             return 1
+        if not all(
+            -DUMP_MAX_AHEAD <= files[key][1] - taken <= DUMP_UPLOADED_WITHIN
+            for (_, taken), key in dumps
+        ):
+            return 1
         newest = restore_drill.discover_daily(
-            sizes, now, required=DUMP_DATABASES, max_age_hours=DUMP_MAX_AGE_HOURS
+            files, now, required=DUMP_DATABASES, max_age_hours=DUMP_MAX_AGE_HOURS
         )
     except ValueError:
         return 1
     return int(
         any(
-            sizes[key] < DUMP_MIN_BYTES
+            files[key][0] < DUMP_MIN_BYTES
             for name, key in newest
             if name in DUMP_DATABASES
         )

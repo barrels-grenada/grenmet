@@ -29,7 +29,9 @@ ADD --checksum=sha256:481204eec9ca4418be345eea39da8dc6ff9cbcb16c7c259294b50477dc
 
 # Over the base's gosu, a Go program its start scripts use only to go from root to the
 # postgres user. Ours does that with Debian's setpriv, so there is one Go program fewer to
-# keep current.
+# keep current. Deleted first: the image scan reads layer by layer, and a file that is only
+# replaced stays in its result, with every finding of the old program.
+RUN rm /usr/local/bin/gosu
 COPY --chmod=0755 gosu.sh /usr/local/bin/gosu
 
 # In the image, not mounted from the server: PostgreSQL drops a segment once the archive

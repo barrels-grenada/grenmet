@@ -1,6 +1,6 @@
 # Point-in-time recovery (PITR)
 
-**Status:** Not enabled anywhere. The image definition, the config and the deploy switch are in the repository and passed a local drill on 21 Dec 2026 (4.8 s to restore an 83 MB database on a laptop, 9 to 11 s when it was busy; **not** the staging recovery time). The image is not published and Cloudflare R2 has not been tried. Issue [#2195](https://github.com/barrels-grenada/grenmet/issues/2195).  
+**Status:** Runs only where the variable `PITR_ENABLED` of the GitHub environment is `true` ([the switch](#the-switch)). That needs an approved image in [`recovery-image.txt`](../../scripts/production/recovery-image.txt), and for production the [preconditions](#preconditions-for-enabling-production) and the owner's approval. The image, the config and the switch passed a local drill on 21 Dec 2026 (4.8 s to restore an 83 MB database on a laptop, 9 to 11 s when it was busy; **not** the staging recovery time). The local drill does not cover Cloudflare R2. Issue [#2195](https://github.com/barrels-grenada/grenmet/issues/2195).  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-22  
 
@@ -55,7 +55,7 @@ the PostgreSQL 18 image staging already runs, pinned by the same digest:
 
 ### What the image waits for
 
-Publish it only when both are true, because the image scan has to be green to approve it:
+Publish it only when all of these are true, because the image scan has to be green to approve it:
 
 - **A full WAL-G release built with Go 1.27.5 or newer and `golang.org/x/net` 0.64.0 or newer.** None
   exists on 22 December 2026: v3.0.10 has Go 1.27.4 and 0.62.0, the pre-release v3.0.11 has Go
@@ -64,9 +64,19 @@ Publish it only when both are true, because the image scan has to be green to ap
   what to expect; the scan decides.
   Then change the version, the checksum and the version check in the Dockerfile and the tag in
   the commands below, and run the [local drill](#local-drill).
+- **An exception for one old advisory.** The scan reports
+  [CVE-2021-38599](https://github.com/advisories/GHSA-vrmr-f2qh-3hhf), which WAL-G fixed in version
+  1.1. WAL-G's release files do not carry a version number that the scan can read, so it takes
+  v3.0.10 and v3.0.11 for older ones, and probably the next release too. Then it needs a
+  [dated exception](../security.md#exceptions) for exactly this finding, which the owner merges.
+  Add it only when nothing else is red: it lasts at most 14 days, and an expired one fails the
+  scan of every other image too.
 - **The scan itself is on `dev`**: the workflow `recovery-image-scan.yml`. It builds and scans the
   image on a pull request that changes it, scans the published one on the pull request that approves
   it, and then every day.
+
+Until then the scan is red on every pull request that changes the image. That is expected: it does
+not stop the merge of a script into `dev`, and it does stop the approval of an image.
 
 ### Publish it
 

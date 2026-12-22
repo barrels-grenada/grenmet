@@ -1119,11 +1119,11 @@ test("image: holds all the scripts, and the overlay mounts nothing over them", (
 });
 
 test("image: the start script's gosu is ours, which hands over to setpriv", (t) => {
-  assert.ok(
-    dockerfile().some(
-      (line) => line.trim() === "COPY --chmod=0755 gosu.sh /usr/local/bin/gosu"
-    )
-  );
+  const lines = dockerfile().map((line) => line.trim());
+  const copied = lines.indexOf("COPY --chmod=0755 gosu.sh /usr/local/bin/gosu");
+  // The image scan still counts a program that is replaced but was never deleted.
+  const deleted = lines.indexOf("RUN rm /usr/local/bin/gosu");
+  assert.ok(deleted !== -1 && deleted < copied);
   const bin = mkdtempSync(join(tmpdir(), "pitr-gosu-"));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
   const stubs = {

@@ -1,11 +1,13 @@
 """Core climate indices (#992): pure definitions and the public year route."""
 
+import asyncio
 from datetime import UTC, date, datetime, timedelta
 
 import httpx
+import pytest
 
+from src.eregister import climate_cache, climate_public
 from src.eregister import climate_indices as ci
-from src.eregister import climate_public
 from src.eregister.dependencies import get_public_session
 from src.main import app
 from tests import test_eregister_public as public_tests
@@ -21,6 +23,14 @@ def series(rains, **kw):
         ci.DailyValue(D0 + timedelta(days=i), rain_mm=r, **kw)
         for i, r in enumerate(rains)
     ]
+
+
+@pytest.fixture(autouse=True)
+def fresh_cache(monkeypatch):
+    """No Redis and nothing cached: each test sees only its own readings."""
+    monkeypatch.setattr(climate_cache, "_get_client", lambda: None)
+    monkeypatch.setattr(climate_cache, "_local", None)
+    monkeypatch.setattr(climate_cache, "_lock", asyncio.Lock())
 
 
 def period(days, start=None, end=None, *, max_missing=3, withheld=frozenset()):
@@ -328,7 +338,7 @@ async def test_future_timed_reading_is_excluded(register_db):
     await public_tests.put(
         register_db, datetime(2026, 6, 20, 12, tzinfo=UTC), s3_max_temp="499"
     )
-    result, _ = await climate_public.climate_record(register_db, 2026, now)
+    result = await climate_public.climate_year(register_db, 2026, now)
     assert result is not None
     assert result.annual.tx_days == 1  # the 20 Jun typo is not counted
 
@@ -432,7 +442,7 @@ async def test_complete_year_publishes_with_window_from_previous_december(regist
             state="accepted",
             s3_rainfall_24h="0300",
         )
-    result, _ = await climate_public.climate_record(
+    result = await climate_public.climate_year(
         register_db, 2025, datetime(2026, 6, 1, tzinfo=UTC)
     )
     assert result is not None
@@ -451,21 +461,114 @@ async def test_complete_year_publishes_with_window_from_previous_december(regist
     assert months[0].prcptot == 60.0
 
 
-async def test_record_keeps_provisional_and_rx5day_per_year(register_db):
-    for day, group, state in (
-        (datetime(2024, 12, 31, 12, tzinfo=UTC), "0100", "draft"),
-        (datetime(2023, 6, 1, 12, tzinfo=UTC), "0100", "accepted"),
-        (datetime(2025, 1, 1, 12, tzinfo=UTC), "0100", "accepted"),
+async def test_years_keep_provisional_and_rx5day_per_year(register_db):
+    for day, state in (
+        (datetime(2024, 12, 31, 12, tzinfo=UTC), "draft"),
+        (datetime(2023, 6, 1, 12, tzinfo=UTC), "accepted"),
+        (datetime(2025, 1, 1, 12, tzinfo=UTC), "accepted"),
     ):
-        await public_tests.put(register_db, day, state=state, s3_rainfall_24h=group)
-    asked, years = await climate_public.climate_record(
-        register_db, 2023, datetime(2026, 1, 1, tzinfo=UTC)
+        await public_tests.put(register_db, day, state=state, s3_rainfall_24h="0100")
+    years = await climate_public.climate_years(
+        register_db, datetime(2026, 1, 1, tzinfo=UTC)
     )
-    assert asked is not None
-    assert asked.year == 2023
     assert [(y.year, y.provisional) for y in years] == [
         (2023, False),
         (2024, True),
         (2025, True),  # a draft in the Rx5day window reaching into 2025
     ]
     assert [y.annual.rain_days_reported for y in years] == [1, 1, 1]
+
+
+async def test_readings_before_1900_are_left_out(register_db):
+    for day in (
+        datetime(1, 1, 1, 12, tzinfo=UTC),
+        datetime(1899, 12, 31, 12, tzinfo=UTC),
+        datetime(1900, 1, 1, 12, tzinfo=UTC),
+    ):
+        await public_tests.put(register_db, day, s3_rainfall_24h="0100")
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    years = await climate_public.climate_years(register_db, now)
+    assert [y.year for y in years] == [1900]
+    first = await climate_public.climate_year(register_db, 1900, now)
+    assert first is not None
+    assert first.annual.rain_days_reported == 1
+    assert await climate_public.climate_year(register_db, 1899, now) is None
+
+
+# --- shared cache of the yearly values ----------------------------------------
+
+
+def counted():
+    calls: list[int] = []
+
+    async def build():
+        calls.append(1)
+        await asyncio.sleep(0.01)
+        return []
+
+    return calls, build
+
+
+class FakeRedis:
+    def __init__(self):
+        self.data: dict[str, str] = {}
+        self.expiry: dict[str, int] = {}
+
+    async def get(self, key):
+        return self.data.get(key)
+
+    async def set(self, key, value, *, ex, nx=False):
+        if nx and key in self.data:
+            return None
+        self.data[key] = value
+        self.expiry[key] = ex
+        return True
+
+    async def delete(self, key):
+        self.data.pop(key, None)
+
+
+async def test_concurrent_requests_calculate_once_without_redis():
+    calls, build = counted()
+    await asyncio.gather(*(climate_cache.cached_years(build) for _ in range(5)))
+    assert len(calls) == 1
+
+
+async def test_redis_entry_is_shared_and_the_lock_released(monkeypatch):
+    redis = FakeRedis()
+    monkeypatch.setattr(climate_cache, "_get_client", lambda: redis)
+    calls, build = counted()
+    await climate_cache.cached_years(build)
+    monkeypatch.setattr(climate_cache, "_local", None)  # another process
+    await climate_cache.cached_years(build)
+    assert len(calls) == 1
+    assert list(redis.data) == [climate_cache.KEY]
+    assert redis.expiry[climate_cache.KEY] == climate_cache.TTL_SECONDS
+
+
+async def test_another_process_calculating_is_waited_for(monkeypatch):
+    redis = FakeRedis()
+    redis.data[climate_cache.LOCK_KEY] = "1"
+    monkeypatch.setattr(climate_cache, "_get_client", lambda: redis)
+    calls, build = counted()
+
+    async def finish():
+        await asyncio.sleep(0.05)
+        redis.data[climate_cache.KEY] = "[]"
+
+    await asyncio.gather(climate_cache.cached_years(build), finish())
+    assert calls == []
+
+
+async def test_redis_fault_still_answers(monkeypatch):
+    class Broken:
+        async def get(self, *_args, **_kwargs):
+            raise TimeoutError
+
+        set = delete = get
+
+    monkeypatch.setattr(climate_cache, "_get_client", Broken)
+    calls, build = counted()
+    assert await climate_cache.cached_years(build) == []
+    assert await climate_cache.cached_years(build) == []
+    assert len(calls) == 1

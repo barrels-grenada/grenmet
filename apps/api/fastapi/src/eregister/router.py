@@ -1533,9 +1533,10 @@ async def public_climate_indices(
     if session is None:
         return unavailable
     try:
-        climate, years = await climate_public.climate_record(
-            session, year, datetime.now(UTC)
-        )
+        now = datetime.now(UTC)
+        # First: a request waiting on the shared calculation holds no connection.
+        years = await climate_public.climate_years(session, now)
+        climate = await climate_public.climate_year(session, year, now)
     except SQLAlchemyError, OSError, TimeoutError:
         return unavailable
     response.headers["Cache-Control"] = (

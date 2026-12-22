@@ -3,6 +3,9 @@ import type {
   ClimateIndicesRecordYear,
   ClimateIndicesYear,
 } from "@barrelsgd/api-client";
+import type { ReactNode } from "react";
+import { Measure } from "@/components/measure";
+import { MetricFigure, MetricTitle } from "@/components/pages/climate-values";
 import { YearlyValues } from "@/components/pages/climate-yearly";
 import { InfoTable } from "@/components/pages/info-table";
 import type { ClimateIndicesResult } from "@/lib/climate-indices";
@@ -10,8 +13,6 @@ import type { Metric, Variable } from "@/lib/climate-metrics";
 import {
   daysReported,
   isWithheld,
-  metricText,
-  metricTitle,
   RAIN_METRICS,
   TEMPERATURE_METRICS,
 } from "@/lib/climate-metrics";
@@ -104,7 +105,7 @@ export function incompleteNotes(data: ClimateIndicesYear): string[] {
 export function climateIndexRows(
   data: ClimateIndicesYear,
   { days, metrics }: Group
-): string[][] {
+): ReactNode[][] {
   const periods: [string, ClimateIndices][] = [
     ...data.months.map((month): [string, ClimateIndices] => [
       periodLabel(month.period),
@@ -114,8 +115,12 @@ export function climateIndexRows(
   ];
   return periods.map(([label, indices]) => [
     label,
-    ...metrics.map((metric) => metricText(metric, indices)),
-    days(indices),
+    ...metrics.map((metric) => (
+      <MetricFigure indices={indices} key={metric.key} metric={metric} />
+    )),
+    <span className="sm:whitespace-nowrap" key="days">
+      {days(indices)}
+    </span>,
   ]);
 }
 
@@ -214,16 +219,6 @@ function Yearly({ years }: { years: readonly ClimateIndicesRecordYear[] }) {
       <h3 className="text-gm-heading text-body leading-body font-bold">
         Yearly values
       </h3>
-      {years.some((row) => row.provisional) && (
-        <p className="text-body-sm leading-body-sm text-gm-text-secondary">
-          Provisional years:{" "}
-          {years
-            .filter((row) => row.provisional)
-            .map((row) => row.year)
-            .join(", ")}
-          . These figures may change.
-        </p>
-      )}
       {GROUPS.map((group) => (
         <YearlyValues
           group={group.name}
@@ -247,15 +242,17 @@ function Body({
     <>
       <p className="text-body leading-body text-gm-text-secondary">
         Calculated from the daily register at the airport station, using the
-        Climpact definitions. A wet day has 1 mm of rain or more. A dash means
-        the figure was not reported, not zero. A total or count made from fewer
-        days than the period has says how many days it is from. Incomplete means
-        too many days are missing to publish the figure: following the WMO
-        ETCCDI rule, a month needs at most 3 missing days and a year at most 15,
-        with no incomplete month. The current year therefore reads incomplete
-        until it is nearly over. The wettest five days in a row may start in the
-        previous month; a run with a missing day is skipped and the largest
-        complete run is shown.
+        Climpact definitions. Readings are counted by UTC date, and rain read at
+        8 AM counts for that day. A wet day has{" "}
+        <Measure measure={{ low: 1, quantity: "rain" }} /> of rain or more. A
+        dash means the figure was not reported, not zero. A total or count made
+        from fewer days than the period has says how many days it is from.
+        Incomplete means too many days are missing to publish the figure:
+        following the WMO ETCCDI rule, a month needs at most 3 missing days and
+        a year at most 15, with no incomplete month. The current year therefore
+        reads incomplete until it is nearly over. The wettest five days in a row
+        may start in the previous month; a run with a missing day is skipped and
+        the largest complete run is shown.
       </p>
       {data.provisional && (
         <p
@@ -273,7 +270,13 @@ function Body({
           </h3>
           <InfoTable
             caption={`${group.name} by month, ${data.year}, with the year as the last row`}
-            headers={["Period", ...group.metrics.map(metricTitle), "Days read"]}
+            headers={[
+              "Period",
+              ...group.metrics.map((metric) => (
+                <MetricTitle key={metric.key} metric={metric} />
+              )),
+              "Days read",
+            ]}
             rows={climateIndexRows(data, group)}
           />
         </div>

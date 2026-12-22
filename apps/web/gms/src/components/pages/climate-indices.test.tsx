@@ -1,5 +1,6 @@
 import type { ClimateIndices, ClimateIndicesYear } from "@barrelsgd/api-client";
 import { render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import {
   ClimateIndicesSection,
@@ -10,8 +11,10 @@ import {
   TEMPERATURE_GROUP,
   yearOptions,
 } from "@/components/pages/climate-indices";
+import { yearSlots } from "@/components/pages/climate-yearly";
 
-const WET_DAY_NOTE = /A wet day has 1 mm of rain or more/u;
+const WET_DAY_NOTE = /A wet day has/u;
+const DAY_NOTE = /counted by UTC date, and rain read at 8 AM/u;
 const YEAR_NOTE = /Year 2026: not enough days reported: rainfall 212 of 365/u;
 const RULE_NOTE = /at most 3 missing days/u;
 const WINDOW_NOTE = /largest complete run/u;
@@ -71,42 +74,62 @@ const ui = (
 ) =>
   render(<ClimateIndicesSection currentYear={2026} result={result} year={y} />);
 
+/** The words a visitor reads in one unit system. */
+function shown(node: ReactNode, system = "metric"): string {
+  const { container, unmount } = render(<div>{node}</div>);
+  for (const hidden of container.querySelectorAll(
+    `[data-units-only]:not([data-units-only="${system}"])`
+  )) {
+    hidden.remove();
+  }
+  const text = container.textContent ?? "";
+  unmount();
+  return text;
+}
+
+const texts = (row: ReactNode[] | undefined, system?: string) =>
+  (row ?? []).map((cell) => shown(cell, system));
+
 describe("climateIndexRows", () => {
   it("groups rain, shows a dash for null and keeps a real zero", () => {
     const rows = climateIndexRows(year(), RAIN_GROUP);
-    expect(rows[0]).toEqual([
+    expect(texts(rows[0])).toEqual([
       "March",
-      "123.5 (from 30 of 31 days)",
+      "123.5 mm (from 30 of 31 days)",
       "2 (from 30 of 31 days)",
       "1 (from 30 of 31 days)",
-      "0.0 (2 Mar)",
-      "60.2",
+      "0 mm (2 Mar)",
+      "60.2 mm",
       "—",
       "—",
       "0 (from 30 of 31 days)",
       "30 of 31",
     ]);
     expect(rows.at(-1)?.[0]).toBe("Year 2026");
+    expect(texts(rows[0], "imperial").slice(1, 2)).toEqual([
+      "4.86 in (from 30 of 31 days)",
+    ]);
   });
 
   it("groups temperature with the days of each reading", () => {
     const rows = climateIndexRows(year(), TEMPERATURE_GROUP);
-    expect(rows[0]).toEqual([
+    expect(texts(rows[0])).toEqual([
       "March",
-      "33.1 (9 Mar)",
+      "33.1°C (9 Mar)",
       "—",
-      "27.8",
+      "27.8°C",
       "4 (from 30 of 31 days)",
       "0 (from 30 of 31 days)",
       "Maximum 30, minimum 0, both 0, of 31",
     ]);
-    expect(rows[1]?.[1]).toBe("—");
+    expect(texts(rows[1])[1]).toBe("—");
+    expect(texts(rows[0], "imperial")[1]).toBe("91.7°F (9 Mar)");
   });
 
   it("adds no days note to a total from every day of the period", () => {
     const full = indices("2026", { rain_days_reported: 31 });
     const rows = climateIndexRows(year({ annual: full }), RAIN_GROUP);
-    expect(rows.at(-1)?.[1]).toBe("123.5");
+    expect(texts(rows.at(-1))[1]).toBe("123.5 mm");
   });
 });
 
@@ -139,8 +162,8 @@ const withheld = (over: Partial<ClimateIndices> = {}) =>
 describe("incomplete periods", () => {
   it("shows words, not a number or a dash, when days are missing", () => {
     const data = year({ annual: withheld() });
-    const rain = climateIndexRows(data, RAIN_GROUP).at(-1) ?? [];
-    const temperature = climateIndexRows(data, TEMPERATURE_GROUP).at(-1) ?? [];
+    const rain = texts(climateIndexRows(data, RAIN_GROUP).at(-1));
+    const temperature = texts(climateIndexRows(data, TEMPERATURE_GROUP).at(-1));
     expect(rain[1]).toBe("Incomplete"); // PRCPTOT: 212 of 365
     expect(temperature[1]).toBe("Incomplete"); // TXx: 200 of 365
     expect(temperature[2]).toBe("—"); // TNn: nothing reported at all
@@ -203,17 +226,27 @@ describe("ClimateIndicesSection", () => {
 
   it("names each index in plain language with its unit", () => {
     ui(ok(year()));
+    const headers = screen.getAllByRole("columnheader").map((cell) => {
+      const copy = cell.cloneNode(true) as HTMLElement;
+      for (const hidden of copy.querySelectorAll(
+        '[data-units-only="imperial"]'
+      )) {
+        hidden.remove();
+      }
+      return copy.textContent;
+    });
     for (const header of [
-      "Total rain on wet days, PRCPTOT (mm)",
+      "Total rain on wet days, PRCPTOT",
       "Days with 20 mm or more, R20mm (days)",
-      "Average rain on a wet day, SDII (mm)",
-      "Wettest five days in a row, Rx5day (mm)",
-      "Days reaching 30 °C, TXge30 (days)",
-      "Days reaching 35 °C, TXge35 (days)",
-      "Average temperature, TMm (°C)",
+      "Average rain on a wet day, SDII",
+      "Wettest five days in a row, Rx5day",
+      "Days reaching 30°C, TXge30 (days)",
+      "Days reaching 35°C, TXge35 (days)",
+      "Average temperature, TMm",
     ]) {
-      expect(screen.getByRole("columnheader", { name: header })).toBeVisible();
+      expect(headers).toContain(header);
     }
+    expect(screen.getByText(DAY_NOTE)).toBeVisible();
     expect(screen.getByText(WET_DAY_NOTE)).toBeVisible();
   });
 
@@ -258,7 +291,8 @@ describe("yearly values", () => {
       bar.getAttribute("width")
     );
     expect(widths).toEqual(["100.0%", "50.0%"]);
-    expect(chart).toHaveTextContent("1000.0 (from 355 of 365 days)");
+    // Both unit systems are in the page; CSS shows one of them.
+    expect(chart).toHaveTextContent("39.37 in1000 mm (from 355 of 365 days)");
     expect(chart).toHaveAttribute("aria-hidden", "true");
     // No published value in either year, so nothing to draw.
     expect(screen.queryByTestId("chart-txge35")).toBeNull();
@@ -274,7 +308,7 @@ describe("yearly values", () => {
         .getAllByRole("columnheader")
         .map((cell) => cell.textContent)
     ).toEqual(["Measure", "2025", "2026"]);
-    expect(within(table).getByText("2000.0")).toBeVisible();
+    expect(within(table).getByText("2000 mm")).toBeInTheDocument();
     expect(within(table).getByText("355 of 365")).toBeVisible();
   });
 
@@ -288,7 +322,42 @@ describe("yearly values", () => {
   });
 
   it("still shows the years on record when the picked year is empty", () => {
-    ui({ status: "no-data", years }, 2020);
+    const emptyYear = 2020;
+    ui({ status: "no-data", years }, emptyYear);
     expect(screen.getByTestId("chart-prcptot")).toBeVisible();
+  });
+});
+
+describe("gaps and provisional years", () => {
+  const years = [
+    record(2021, { prcptot: 1500, rain_days_reported: 365 }),
+    { ...record(2026, { prcptot: 500 }), provisional: true },
+  ];
+
+  it("keeps the missing years visible as one gap", () => {
+    expect(yearSlots(years).map((slot) => slot.label)).toEqual([
+      "2021",
+      "2022 to 2025",
+      "2026",
+    ]);
+    ui(ok(year(), years));
+    expect(screen.getByTestId("chart-prcptot")).toHaveTextContent(
+      "2022 to 2025: no readings"
+    );
+  });
+
+  it("says which year is provisional in the chart and the table", () => {
+    ui(ok(year(), years));
+    expect(screen.getByTestId("chart-prcptot")).toHaveTextContent(
+      ", provisional"
+    );
+    const table = screen.getByRole("table", {
+      name: "Rain for each year on record",
+    });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent)
+    ).toEqual(["Measure", "2021", "2022 to 2025", "2026 (provisional)"]);
   });
 });

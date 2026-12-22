@@ -2875,7 +2875,9 @@ used to publish a value now returns `null` with the variable in `incomplete`.
 reading is `accepted` or `historical`; `climate` is `null` with no readings for the
 year. `years` (added for the yearly chart) lists every year with readings, oldest
 first, as `{year, annual, provisional}` under the same rules, whichever `year` was
-asked for. No 1991-2020 baseline or percentile indices yet (#992).
+asked for. The API caches the yearly values for up to 15 minutes, so `years` can lag
+a newly accepted or corrected reading by that long (plus the page's own cache).
+Readings dated before 1900 are not read. No 1991-2020 baseline or percentile indices yet (#992).
 
 `GET /api/v1/eregister/public/month-summary[?month=YYYY-MM]` is anonymous, rate
 limited (60/minute per IP) and cached (`public, max-age=300,

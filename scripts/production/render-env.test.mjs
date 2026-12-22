@@ -2930,6 +2930,10 @@ const NOT_APPROVED = {
   "an image of another owner": `ghcr.io/someone/postgres-walg@sha256:${"c".repeat(64)}\n`,
   "another image": `postgres:18@sha256:${"c".repeat(64)}\n`,
   "text after the digest": `${RECOVERY_IMAGE} # note\n`,
+  "a Windows line end": `${RECOVERY_IMAGE}\r\n`,
+  "an image after a carriage return": `# note\r${RECOVERY_IMAGE}\n`,
+  "an image after a form feed": `# note\f${RECOVERY_IMAGE}\n`,
+  "an image after a Unicode line break": `# note\u2028${RECOVERY_IMAGE}\n`,
 };
 for (const [label, approved] of Object.entries(NOT_APPROVED)) {
   test(`recovery on is refused while the reviewed file holds ${label}`, () => {

@@ -226,7 +226,9 @@ PITR_PUBLIC_KEY = re.compile(
 
 def approved_recovery_image():
     """The one image recovery may run: from the reviewed file, never from a setting."""
-    lines = Path(__file__).resolve().with_name("recovery-image.txt").read_text().splitlines()
+    text = Path(__file__).resolve().with_name("recovery-image.txt").read_bytes()
+    # Only a line feed ends a line, as for recovery-image-scan.yml, which scans this image.
+    lines = text.decode("ascii", "replace").split("\n")
     images = [line for line in lines if line and not line.startswith("#")]
     if len(images) != 1 or not RECOVERY_IMAGE.fullmatch(images[0]):
         raise ValueError(

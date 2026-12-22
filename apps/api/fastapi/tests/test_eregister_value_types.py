@@ -281,6 +281,26 @@ def test_wind_and_pressure_change_outside_the_possible_range_are_left_out() -> N
     ).pressure_change_hpa == pytest.approx(2.1)
 
 
+@pytest.mark.parametrize("unit", [1, 4, 0, True, ["1"], {"value": "1"}])
+def test_a_wind_in_a_unit_that_is_not_known_is_left_out(unit: object) -> None:
+    """Metres per second read as knots would be half the wind."""
+    keyed = {"wind_dir": "09", "wind_speed": "10", "wind_gust": "20"}
+    found = public.decode(public_tests.row(**keyed, wind_indicator=unit))
+    assert (found.wind_speed_kt, found.wind_gust_kt) == (None, None)
+    assert found.wind_direction_deg == 90
+    at = datetime(2026, 10, 18, 12, tzinfo=UTC)
+    month = public.wind_month([(at, {**keyed, "wind_indicator": unit})])
+    assert (month[0], month[2]) == (None, None)
+    # No wind is no wind in every unit.
+    calm = public.decode(
+        public_tests.row(wind_dir="00", wind_speed="00", wind_indicator=unit)
+    )
+    assert (calm.wind_calm, calm.wind_speed_kt) == (True, 0)
+    # An empty unit still means knots, as before.
+    empty = public.decode(public_tests.row(**keyed, wind_indicator=None))
+    assert (empty.wind_speed_kt, empty.wind_gust_kt) == (10, 20)
+
+
 def test_three_digits_of_24_hour_rain_read_the_same_everywhere() -> None:
     for raw, expected in (("990", 0.0), ("995", 0.5), ("012", 12.0), ("0125", 12.5)):
         assert public.rain_24h_mm(raw) == expected
@@ -337,9 +357,11 @@ async def test_the_month_leaves_out_an_impossible_maximum_and_minimum(
         await public_tests.put(
             register_db, at.replace(hour=hour), s3_max_temp=high, s3_min_temp=low
         )
+    # A plain temperature with more decimals still counts.
+    await public_tests.put(register_db, at.replace(hour=15), air_temp="32.40000")
     month = await public.month_summary(register_db, None, now)
     assert month is not None
-    assert (month.max_temperature_c, month.min_temperature_c) == (31.0, 24.0)
+    assert (month.max_temperature_c, month.min_temperature_c) == (32.4, 24.0)
 
 
 async def test_the_current_reading_and_the_month_leave_odd_values_out(

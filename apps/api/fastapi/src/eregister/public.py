@@ -116,6 +116,12 @@ def _value(workbook: dict[str, Any], key: str) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def _other_type(workbook: dict[str, Any], key: str) -> bool:
+    """The field holds something that is not text, so what it says is not known."""
+    value = workbook.get(key)
+    return value is not None and not isinstance(value, str)
+
+
 def _number(text_value: str) -> float | None:
     if not _PLAIN_NUMBER.fullmatch(text_value):
         return None
@@ -194,11 +200,9 @@ def wind(workbook: dict[str, Any]) -> tuple[bool, int | None, int | None]:
     """(calm, direction in degrees, speed in knots)."""
     raw_dir, raw_speed = _value(workbook, "wind_dir"), _value(workbook, "wind_speed")
     direction = _code(raw_dir)
-    speed = _knots(raw_speed, _value(workbook, "wind_indicator"))
+    speed = _knots(workbook, "wind_speed")
     # A speed that was keyed but left out is not a calm.
-    no_speed_keyed = not raw_speed and isinstance(
-        workbook.get("wind_speed"), str | None
-    )
+    no_speed_keyed = not raw_speed and not _other_type(workbook, "wind_speed")
     if direction == 0 and (speed == 0 or no_speed_keyed):
         return True, None, 0
     if direction is not None:
@@ -210,21 +214,24 @@ def wind(workbook: dict[str, Any]) -> tuple[bool, int | None, int | None]:
     return False, direction, speed
 
 
-def _knots(raw: str, wind_indicator: str) -> int | None:
+def _knots(workbook: dict[str, Any], key: str) -> int | None:
     """A wind group value in knots; the register keys it in m/s or knots (iw).
 
-    None for a value stronger than any wind can be.
+    None for a value stronger than any wind can be, or in a unit that is not known.
     """
-    value = _code(raw)
-    if value is None:
+    value = _code(_value(workbook, key))
+    if not value:
+        return value
+    if _other_type(workbook, "wind_indicator"):
         return None
-    knots = round(value * 1.943844) if wind_indicator in {"0", "1"} else value
+    metres_per_second = _value(workbook, "wind_indicator") in {"0", "1"}
+    knots = round(value * 1.943844) if metres_per_second else value
     return knots if knots <= MAX_WIND_KT else None
 
 
 def gust(workbook: dict[str, Any]) -> tuple[int | None, int | None]:
     """(knots, mph) for the gust cell; none when it is empty or not a number."""
-    kt = _knots(_value(workbook, "wind_gust"), _value(workbook, "wind_indicator"))
+    kt = _knots(workbook, "wind_gust")
     return kt, None if kt is None else round(kt * 1.150779)
 
 
@@ -290,8 +297,8 @@ def rain(text_value: str) -> tuple[float | None, bool]:
 def rain_24h_mm(text_value: str) -> float | None:
     """Group 7R24R24R24R24: four digits in tenths of a millimetre, 9999 trace.
 
-    Three digits are an older entry keyed as RRR; anything else is plain millimetres.
-    The month summary SQL reads the same three forms.
+    Three digits are an older entry keyed as RRR, as in the month summary SQL; anything
+    else is plain millimetres, of which that SQL reads the usual forms (``12`` and ``12.4``).
     """
     if _digits(text_value) and len(text_value) == FOUR_DIGIT_GROUP:
         return 0.0 if text_value == "9999" else int(text_value) / 10

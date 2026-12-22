@@ -60,16 +60,21 @@ FORMER_STAFF = "Former staff member"
 
 
 def _recorder_name(user: User) -> str | None:
-    """The name shown for a recorder: the wxproducts byline rule (#3423).
+    """First and last name, as on a weather product byline (#3423), never an email.
 
-    Never part of an email: an account made without a name keeps the start of its
-    email address as the first name, so it counts as having no name.
+    A sign-up with no first name stores the start of its email address there, in
+    lower case, and keeps it when the address changes or a last name is added. So a
+    first name without a capital letter is left out, and so is a typed-in address.
     """
     if placeholders.is_placeholder_email(user.email):
         return FORMER_STAFF
     if auth_service.name_is_placeholder(user):
         return None
-    return user.full_name.strip() or None
+    first, last = user.first_name.strip(), user.last_name.strip()
+    if first == first.lower():
+        first = ""
+    name = f"{first} {last}".strip()
+    return None if "@" in name else name or None
 
 
 async def _recorder_names(
@@ -103,15 +108,15 @@ def _review_public(
 def _check_time(*, when: datetime, published_at: datetime | None) -> None:
     """Refuse a time that cannot be right; an entry cannot be corrected later.
 
-    Both times are naive UTC. The desk's time field has no seconds, so the whole
-    minute of publication counts. Rows from before ``published_at`` was stored have
-    nothing to compare with.
+    The desk's time field has no seconds, so the whole minute of publication counts.
+    Rows from before ``published_at`` was stored have nothing to compare with.
+    ``when`` keeps its own offset: near year 1 or 9999 it has no UTC form.
     """
-    if when > utc_now() + CLOCK_SLACK:
+    if when > utc_now().replace(tzinfo=UTC) + CLOCK_SLACK:
         raise CapDisseminationTimeError("in the future")
     if published_at is None:
         return
-    if when < published_at.replace(second=0, microsecond=0):
+    if when < published_at.replace(second=0, microsecond=0, tzinfo=UTC):
         local = utc_to_local(published_at, GRENADA).strftime("%d %b %Y, %H:%M")
         raise CapDisseminationTimeError(
             f"before this warning was published ({local} Grenada time)"
@@ -187,12 +192,11 @@ async def record_dissemination(
     alert = await _alert_or_404(session=session, alert_id=alert_id, for_update=True)
     if alert.lifecycle_state not in DISSEMINATED_STATES:
         raise CapStateError("Only a published warning can have a dissemination log.")
-    when = payload.disseminated_at.astimezone(UTC).replace(tzinfo=None)
-    _check_time(when=when, published_at=alert.published_at)
+    _check_time(when=payload.disseminated_at, published_at=alert.published_at)
     entry = CapDisseminationEntry(
         alert_id=alert.id,
         channel=payload.channel,
-        disseminated_at=when,
+        disseminated_at=payload.disseminated_at.astimezone(UTC).replace(tzinfo=None),
         recipient=payload.recipient,
         note=payload.note,
         recorded_by_user_id=current_user.id,

@@ -420,6 +420,60 @@ async def test_an_account_without_a_name_never_shows_part_of_its_email(
     assert log.entries[0].recorded_by_name is None
 
 
+@pytest.mark.parametrize(
+    ("first_name", "last_name", "shown"),
+    [
+        ("Asha", "Example", "Asha Example"),
+        ("Asha", "", "Asha"),
+        # Stored at sign-up from an address the account has since changed.
+        ("aexample84", "", None),
+        # A sign-up that gave only a last name.
+        ("aexample84", "Example", "Example"),
+        # An address typed as the name.
+        ("Asha.Example@example.com", "", None),
+        ("Asha", "asha@example.com", None),
+    ],
+)
+async def test_no_part_of_an_email_is_shown_whatever_happened_to_the_account(
+    db_async: AsyncSession, first_name: str, last_name: str, shown: str | None
+) -> None:
+    alert = await _published(db_async)
+    recorder = await _user_with(db_async, "cap.dissemination.record", "cap.alert.read")
+    recorder.first_name, recorder.last_name = first_name, last_name
+    await db_async.commit()
+    saved = await dissemination.record_dissemination(
+        session=db_async, current_user=recorder, alert_id=alert.id, payload=_entry()
+    )
+    log = await dissemination.get_log(
+        session=db_async, current_user=recorder, alert_id=alert.id
+    )
+    assert saved.recorded_by_name == log.entries[0].recorded_by_name == shown
+
+
+@pytest.mark.parametrize(
+    ("when", "reason"),
+    [
+        ("9999-12-31T23:59:00-04:00", "in the future"),
+        ("0001-01-01T00:00:00+04:00", "before this warning was published"),
+    ],
+)
+async def test_a_time_at_the_edge_of_the_calendar_is_refused_not_a_crash(
+    db_async: AsyncSession, when: str, reason: str
+) -> None:
+    """In UTC these fall outside the years a date can hold."""
+    alert = await _published(db_async)
+    user = await _user_with(db_async, "cap.dissemination.record")
+    with pytest.raises(AppException) as refused:
+        await dissemination.record_dissemination(
+            session=db_async,
+            current_user=user,
+            alert_id=alert.id,
+            payload=_entry(disseminated_at=datetime.fromisoformat(when)),
+        )
+    assert refused.value.status_code == 422
+    assert reason in refused.value.message
+
+
 async def test_a_deleted_account_reads_as_former_staff(
     db_async: AsyncSession,
 ) -> None:

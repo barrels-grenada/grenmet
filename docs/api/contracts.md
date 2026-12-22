@@ -3241,7 +3241,8 @@ back WIS2 or email. `GET /observations` takes `state=` (comma separated, for
 example `draft,qc_pending`), `reviewed=true|false` (the review queue is
 `state=accepted&reviewed=false`), `limit` and `offset`, and returns `total`.
 SYNOP rows carry `coded` (the FM 12 row), `issues` (validation findings,
-warnings included) and `actor_name` (who recorded it).
+warnings included) and `actor_name` (who recorded it: first and last
+name, or null when the account has none to show; never an email address).
 
 `POST /observations` validates a SYNOP: errors (including a keyed day or hour that
 differs from `observed_at` in UTC) are `422` with `detail.message` and

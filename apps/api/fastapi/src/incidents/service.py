@@ -18,6 +18,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
+from src.auth import shown_names
 from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.notifications import service as notification_service
@@ -82,10 +83,7 @@ def _escaped(term: str) -> str:
 async def names(
     session: AsyncSession, user_ids: set[uuid.UUID]
 ) -> dict[uuid.UUID, str | None]:
-    if not user_ids:
-        return {}
-    users = await session.scalars(select(User).where(User.id.in_(user_ids)))
-    return {user.id: (user.full_name or None) for user in users}
+    return await shown_names.names_of(session, user_ids)
 
 
 # --- categories and checklists ----------------------------------------------------

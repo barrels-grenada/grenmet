@@ -335,9 +335,8 @@ unless the table says otherwise. Use `gh variable set <name> --env <environment>
   ```
 - [ ] Wait one full UTC day. The worker-jobs check reads the previous, fully
       elapsed UTC day of job counters, and needs every tracked job
-      (`process_cap_jobs`, `ingest_cap_feeds`, `send_notification_emails`,
-      `run_notification_sweeps`, which runs once a day at 10:00 UTC, and
-      `purge_scan_log`, which runs nightly at 03:40 UTC) to have run.
+      (`process_cap_jobs`, `ingest_cap_feeds`, `send_notification_emails` and
+      `run_notification_sweeps`, which runs once a day at 10:00 UTC) to have run.
       The first complete receipt is the morning after the first full day.
 
 ### Step 7: switch the WSL auditor to runner mode
@@ -409,7 +408,7 @@ The issue covers `worker-jobs` and `notification-sweeps`.
 | Field           | Detail                                                                                                                                                                                                                     |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Inputs          | `TELEMETRY_ENABLED=true` in the deploy environments (step 6). No Redis credential: the runner reads one key, `telemetry:v1:<environment>:jobs:<previous UTC day>`, from the Redis container with a single `HGETALL`.       |
-| What is counted | Failed runs of the four tracked jobs on the previous full UTC day. The report is complete only when all four recorded an outcome. Counters are best effort (a dropped increment is possible), so a count is a lower bound. |
+| What is counted | Failed runs of the four tracked jobs on the previous full UTC day. The report is complete only when all four recorded an outcome; rows for the other jobs the worker counts are ignored. Counters are best effort (a dropped increment is possible), so a count is a lower bound. |
 | Alert to owner  | Better Stack worker heartbeat (1 minute period, 2 minute grace) by email; Sentry cron monitors if `SENTRY_CRONS_ENABLED=true` reaches the worker; #646 as a GitHub issue.                                                  |
 
 ### #647 secrets

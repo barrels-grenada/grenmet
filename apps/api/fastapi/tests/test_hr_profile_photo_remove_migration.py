@@ -149,11 +149,11 @@ async def holders(
         assert left == 0
 
 
-def test_the_revision_follows_the_opslog_handover_head() -> None:
+def test_the_revision_follows_the_foreign_key_index_head() -> None:
     script = ScriptDirectory.from_config(Config("alembic.ini"))
     target = script.get_revision(REVISION)
     assert target is not None
-    assert target.down_revision == "opsloghandover20270111"
+    assert target.down_revision == "fkindexescapaviationmet20270112"
 
 
 def test_every_old_key_holder_gains_exactly_the_split_keys(

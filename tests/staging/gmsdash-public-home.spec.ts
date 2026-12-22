@@ -1,3 +1,4 @@
+import { ACCESS_EXPLAINED, DASHBOARD_HEADING } from "./app-words";
 import { expectNoPageErrors } from "./signed-in-safe";
 import { expect, host, test, watchPageErrors } from "./staging";
 
@@ -6,9 +7,6 @@ import { expect, host, test, watchPageErrors } from "./staging";
  * account. It shows the dashboard heading and the access explanation, and throws
  * no page error. Nothing is submitted.
  */
-
-const DASHBOARD_HEADING = /^gms pro$/iu;
-const ACCESS_EXPLAINED = /^how access works$/iu;
 
 test.describe("GMS Pro, home", {
   // @staging-only: gmsdash (3013) is a Cloudflare Worker behind Access on staging, not in the journeys stack.

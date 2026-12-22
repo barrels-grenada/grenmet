@@ -1,3 +1,4 @@
+import { ERROR_BOUNDARY } from "./app-words";
 import { expectNoPageErrors, expectUrl } from "./signed-in-safe";
 import {
   appUrl,
@@ -10,7 +11,6 @@ import {
 
 const AUTH_HOST = appUrl("auth", { loose: true });
 const PORTAL_HOST = appUrl("gms", { loose: true });
-const ERROR_BOUNDARY = /something went wrong/iu;
 
 /**
  * Read-only journeys as the staging test account (#933). Skipped, with a

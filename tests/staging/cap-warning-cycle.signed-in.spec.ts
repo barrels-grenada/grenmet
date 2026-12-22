@@ -1,6 +1,12 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { newRunId } from "../kit";
 import { processEnv } from "../kit/env";
+import {
+  BOARD_HEADING,
+  ERROR_BOUNDARY,
+  EXERCISE_NOTICE,
+  NEW_WARNING,
+} from "./app-words";
 import { expectNoPageErrors, expectUrl } from "./signed-in-safe";
 import {
   appUrl,
@@ -17,10 +23,6 @@ const AUTH_HOST = appUrl("auth", { loose: true });
 const CAP_HOST = appUrl("cap", { loose: true });
 const ALERT_PAGE = /\/desk\/alerts\/[0-9a-f-]{36}$/u;
 const NEW_PAGE = /\/desk\/new$/u;
-const NEW_WARNING = /^new warning$/iu;
-const EXERCISE_NOTICE = /status: exercise\. this is not a live warning/iu;
-const BOARD_HEADING = /^warning board$/iu;
-const ERROR_BOUNDARY = /something went wrong/iu;
 const HEADLINE_PREFIX = "E2E exercise";
 const HOURS = 3_600_000;
 /** Sign-in, three desk steps, two page loads and the cancel: well over the 60 s default. */

@@ -1,3 +1,4 @@
+import { ERROR_BOUNDARY, FORECASTS_HEADING } from "./app-words";
 import { expectNoPageErrors, expectUrl } from "./signed-in-safe";
 import {
   appUrl,
@@ -10,8 +11,6 @@ import {
 
 const AUTH_HOST = appUrl("auth", { loose: true });
 const PORTAL_HOST = appUrl("gms", { loose: true });
-const FORECASTS_HEADING = /^forecasts$/iu;
-const ERROR_BOUNDARY = /something went wrong/iu;
 
 /**
  * Read-only journey (#2902): a staff member signs in to the GMS portal and

@@ -227,8 +227,8 @@ export const coverageApps = [
   "signal",
 ];
 
-// Coverage runs follow the same scope as the image checks: dev PRs and dev
-// pushes run the affected apps, every other event runs all of them.
+// Coverage apps by image scope: "affected" gives the apps the paths touch, "full"
+// all of them. narrowCoverage decides which runs use which (see below).
 export function selectCoverage(paths, mode = "affected") {
   return selectImages(paths, mode).web.filter((image) =>
     coverageApps.includes(image.app)

@@ -609,7 +609,49 @@ const withNew = (listing) =>
     ...JSON.parse(listing),
     { backup_name: NEW, time: hoursAgo(0), wal_file_name: SEGMENT },
   ]);
-const GOOD_FILES = '{"Files":{"/base/1/2":{"IsSkipped":false}}}';
+// What the bucket answers about the new one's folder.
+const PARTS = "tar_partitions/";
+const FOLDER = {
+  "files_metadata.json": [229_437, "13:22:07.4"],
+  "metadata.json": [374, "13:22:07.31"],
+  [`${PARTS}backup_label.tar.zst`]: [434, "13:22:07"],
+  [`${PARTS}part_001.tar.zst`]: [5_629_718, "13:22:06"],
+  [`${PARTS}pg_control.tar.zst`]: [439, "13:22:06.9"],
+};
+const FINISHED = [503, "13:22:07.45"];
+const MARKER_NAME = `${NEW}_backup_stop_sentinel.json`;
+const LISTED = "2026-12-21T13:22:08Z";
+const DATA_BYTES = 434 + 5_629_718 + 439;
+
+/** `wal-g st ls`: a header, then one line per file, padded with spaces. */
+const listed = (files) =>
+  [
+    "type size    last modified                 name",
+    ...files.map(
+      ([name, [size, time]]) =>
+        `obj  ${String(size).padEnd(7)} 2026-12-21 ${time} +0000 UTC ${name}  `
+    ),
+    "",
+  ].join("\n");
+const folder = (changes = {}) =>
+  listed(Object.entries({ ...FOLDER, ...changes }).filter(([, file]) => file));
+const record = (...parts) =>
+  JSON.stringify({
+    Files: { "/PG_VERSION": {} },
+    TarFileSets: Object.fromEntries(parts.map((part) => [part, ["/x"]])),
+  });
+
+/** The answers about a base backup whose folder is as the backup left it. */
+const AS_LEFT = {
+  STUB_NEW: NEW,
+  STUB_MARKERS: listed([
+    [`base_${"0".repeat(24)}_backup_stop_sentinel.json`, [503, "14:00:00"]],
+    [MARKER_NAME, FINISHED],
+  ]),
+  STUB_FOLDER: folder(),
+  STUB_MARKER: `{"ChkpNum":null,"CompressedSize":${DATA_BYTES}}`,
+  STUB_FILES: record("part_001.tar.zst", "backup_label.tar.zst"),
+};
 
 const PUSH_LIMIT = "timeout -k 30 1080 wal-g backup-push";
 
@@ -639,8 +681,7 @@ function baseBackup(
       STUB_ARCHIVE_MODE: "on",
       STUB_BACKUPS: listing,
       STUB_BACKUPS_AFTER: withNew(listing),
-      STUB_NEW: NEW,
-      STUB_FILES: GOOD_FILES,
+      ...AS_LEFT,
       ...overrides,
     }
   );
@@ -832,6 +873,18 @@ const BASE_FAILURES = {
     },
   ],
   "the file list cannot be read": ["pages", { STUB_FILES: "" }],
+  "a restore would refuse its folder": [
+    "folder",
+    { STUB_FOLDER: folder({ "metadata.json": null }) },
+  ],
+  "the server's clock is behind the store's": [
+    "folder",
+    { STUB_MARKERS: listed([[MARKER_NAME, FINISHED]]).replace("2026", "2999") },
+  ],
+  "the bucket does not answer about its folder": [
+    "folder",
+    { STUB_LS_EXIT: "1" },
+  ],
   "old ones cannot be removed": ["retention", { STUB_DELETE_EXIT: "1" }],
 };
 
@@ -849,7 +902,9 @@ for (const [label, [step, overrides]] of Object.entries(BASE_FAILURES)) {
     assert.ok(run.result.endsWith(` ${step}\n`), run.result);
     assert.equal(run.deletes.length, step === "retention" ? 1 : 0);
     // Known as this server's own from the moment it exists, and good only when checked.
-    if (step === "pages") assert.match(run.added, LIST_MADE);
+    if (step === "pages" || step === "folder") {
+      assert.match(run.added, LIST_MADE);
+    }
     if (step === "push") {
       const taken = overrides.STUB_BASE_SAYS?.includes("already exists");
       if (taken) assert.equal(run.added, "");
@@ -865,6 +920,9 @@ const COMMENT_LINE = /^\s*#.*$/gmu;
 const CORE_LOCK = /^flock -w (\d+) 9 /mu;
 const LIMITED = /timeout -k (\d+) (\d+) (?:wal-g|psql) /gu;
 const ASKED = /(?:wal-g|psql) /gu;
+const FOLDER_LIMIT = /[=] --check \]; then\n\s+limit=(\d+)\n/u;
+const FOLDER_ASK = /^ask\(\) \{ TZ=UTC timeout -k (\d+) "\$limit" wal-g st /mu;
+const FOLDER_ASKED = /^\s+ask /gmu;
 
 test("base backup: ends before a waiting deploy gives up on the lock", () => {
   const script = readFileSync(
@@ -877,6 +935,14 @@ test("base backup: ends before a waiting deploy gives up on the lock", () => {
     ([, grace, limit]) => Number(grace) + Number(limit)
   );
   assert.equal(limits.length, [...script.matchAll(ASKED)].length);
+  // The folder check, which the script runs once, has limits of its own.
+  const check = readFileSync(
+    repoFile("infra/postgres/pitr/pitr-fetch.sh"),
+    "utf8"
+  );
+  const each =
+    Number(FOLDER_LIMIT.exec(check)[1]) + Number(FOLDER_ASK.exec(check)[1]);
+  limits.push(each * check.match(FOLDER_ASKED).length);
   const core = readFileSync(repoFile("scripts/production/core.sh"), "utf8");
   const [, wait] = CORE_LOCK.exec(core);
   assert.ok(limits.reduce((sum, limit) => sum + limit, 0) < Number(wait));
@@ -941,37 +1007,6 @@ test("timer: every week, also after the server was off, and never by itself", ()
 
 // pitr-fetch.sh: a restore reads a base backup only when its folder is as the backup left it.
 
-const PARTS = "tar_partitions/";
-const FOLDER = {
-  "files_metadata.json": [229_437, "13:22:07.4"],
-  "metadata.json": [374, "13:22:07.31"],
-  [`${PARTS}backup_label.tar.zst`]: [434, "13:22:07"],
-  [`${PARTS}part_001.tar.zst`]: [5_629_718, "13:22:06"],
-  [`${PARTS}pg_control.tar.zst`]: [439, "13:22:06.9"],
-};
-const FINISHED = [503, "13:22:07.45"];
-const MARKER_NAME = `${NEW}_backup_stop_sentinel.json`;
-const LISTED = "2026-12-22T13:22:08Z";
-const DATA_BYTES = 434 + 5_629_718 + 439;
-
-/** `wal-g st ls`: a header, then one line per file, padded with spaces. */
-const listed = (files) =>
-  [
-    "type size    last modified                 name",
-    ...files.map(
-      ([name, [size, time]]) =>
-        `obj  ${String(size).padEnd(7)} 2026-12-22 ${time} +0000 UTC ${name}  `
-    ),
-    "",
-  ].join("\n");
-const folder = (changes = {}) =>
-  listed(Object.entries({ ...FOLDER, ...changes }).filter(([, file]) => file));
-const record = (...parts) =>
-  JSON.stringify({
-    Files: { "/PG_VERSION": {} },
-    TarFileSets: Object.fromEntries(parts.map((part) => [part, ["/x"]])),
-  });
-
 function fetchBase(
   t,
   { name = NEW, time = LISTED, args, prepare, ...overrides } = {}
@@ -983,14 +1018,7 @@ function fetchBase(
     join(box.scripts, "pitr-fetch.sh"),
     args ?? [target, name, time],
     {
-      STUB_NEW: NEW,
-      STUB_MARKERS: listed([
-        [`base_${"0".repeat(24)}_backup_stop_sentinel.json`, [503, "14:00:00"]],
-        [MARKER_NAME, FINISHED],
-      ]),
-      STUB_FOLDER: folder(),
-      STUB_MARKER: `{"ChkpNum":null,"CompressedSize":${DATA_BYTES}}`,
-      STUB_FILES: record("part_001.tar.zst", "backup_label.tar.zst"),
+      ...AS_LEFT,
       ...overrides,
     }
   );
@@ -1003,23 +1031,36 @@ function fetchBase(
   };
 }
 
+test("fetch: accepts a recorded size without the two files that WAL-G does not wait for", (t) => {
+  for (const missing of [434, 439, 434 + 439]) {
+    const run = fetchBase(t, {
+      STUB_MARKER: `{"CompressedSize":${DATA_BYTES - missing}}`,
+    });
+    assert.equal(run.status, 0, run.said);
+    assert.ok(run.restored);
+  }
+});
+
 test("fetch: restores a base backup whose folder is as the backup left it", (t) => {
-  for (const time of [LISTED, "2026-12-22T13:21:20Z"]) {
+  for (const time of [LISTED, "2026-12-21T13:21:20Z"]) {
     const run = fetchBase(t, { time });
     assert.equal(run.status, 0, run.said);
     assert.ok(run.restored);
     assert.equal(run.unchecked, false);
     assert.equal(run.said.split("as the backup left them").length, 3);
-    assert.equal(run.said.includes("not compared"), false);
+    assert.equal(run.said.includes("NOT compared"), false);
   }
   const lost = fetchBase(t, { time: "unknown" });
   assert.equal(lost.status, 0, lost.said);
-  assert.ok(lost.said.includes("not compared with the server's list"));
+  assert.ok(lost.said.includes("NOT compared with the server's list"));
+  assert.equal(lost.said.includes("as the backup left them"), false);
 });
 
 const part = (name, file) => ({
   STUB_FOLDER: folder({ [`${PARTS}${name}`]: file }),
 });
+const DIFFERS = `STOPPED: the folder of ${NEW} is not as the backup left it.`;
+const UNCLEAR = "STOPPED by the error above.";
 const CHANGED = {
   "a file was added": [
     part("part_002.tar.zst", [0, "13:22:06"]),
@@ -1045,9 +1086,13 @@ const CHANGED = {
     { STUB_FOLDER: folder({ "files_metadata.json": [229_437, "15:00:00"] }) },
     "files_metadata.json is newer than the finish marker",
   ],
-  "a file has another size": [
-    part("part_001.tar.zst", [5_629_719, "13:22:06"]),
-    `the data files hold ${DATA_BYTES + 1} bytes, the backup recorded ${DATA_BYTES}`,
+  "a file is larger": [
+    part("part_001.tar.zst", [5_629_718 + 434 + 439 + 1, "13:22:06"]),
+    `the data files hold ${DATA_BYTES + 434 + 439 + 1} bytes, the backup recorded ${DATA_BYTES}`,
+  ],
+  "a file is smaller": [
+    part("part_001.tar.zst", [5_629_717, "13:22:06"]),
+    `the data files hold ${DATA_BYTES - 1} bytes, the backup recorded ${DATA_BYTES}`,
   ],
   "a file is missing": [
     { STUB_FOLDER: folder({ "metadata.json": null }) },
@@ -1063,7 +1108,7 @@ const CHANGED = {
     "metadata.json is there twice",
   ],
   "the finish marker is later than the server's list": [
-    { time: "2026-12-22T13:21:07Z" },
+    { time: "2026-12-21T13:21:07Z" },
     "later than the server's list says",
   ],
   "there is no finish marker": [
@@ -1081,11 +1126,15 @@ const CHANGED = {
   ],
   "the backup builds on another one": [
     {
-      STUB_MARKER: `{"DeltaFrom":"base_0","CompressedSize":${DATA_BYTES}}`,
+      STUB_MARKER: `{"deltaFrom":"base_0","CompressedSize":${DATA_BYTES}}`,
     },
     "builds on another one",
   ],
   "the backup recorded no size": [{ STUB_MARKER: "{}" }, "recorded no size"],
+  "the recorded size is not a number": [
+    { STUB_MARKER: `{"CompressedSize":"${DATA_BYTES}\\n"}` },
+    "recorded no size",
+  ],
   "the backup recorded no data files": [
     { STUB_FILES: "{}" },
     "recorded no data files",
@@ -1094,8 +1143,10 @@ const CHANGED = {
     { STUB_FILES: "<html>" },
     "cannot read record.json",
   ],
+};
+const NOT_CHECKED = {
   "the store lists nothing": [{ STUB_FOLDER: "" }, "gave no listing"],
-  "the store does not answer": [{ STUB_LS_EXIT: "1" }, "STOPPED"],
+  "the store does not answer": [{ STUB_LS_EXIT: "1" }, UNCLEAR],
   "the name is not one of a base backup": [
     { name: "LATEST" },
     "not the name of a base backup",
@@ -1106,31 +1157,42 @@ const CHANGED = {
   ],
 };
 
-for (const [label, [overrides, expected]] of Object.entries(CHANGED)) {
+const STOPS = [
+  ...Object.entries(CHANGED).map(([label, stop]) => [label, ...stop, DIFFERS]),
+  ...Object.entries(NOT_CHECKED).map(([label, stop]) => [
+    label,
+    ...stop,
+    UNCLEAR,
+  ]),
+];
+for (const [label, overrides, expected, last] of STOPS) {
   test(`fetch: stops before the download when ${label}`, (t) => {
     const run = fetchBase(t, overrides);
     assert.notEqual(run.status, 0, run.said);
     assert.ok(run.said.includes(expected), run.said);
-    assert.ok(run.said.includes("STOPPED, nothing was restored"), run.said);
+    assert.ok(run.said.includes(last), run.said);
     assert.equal(run.fetched, false);
     assert.equal(run.restored || run.unchecked, false);
   });
 }
 
 test("fetch: leaves no data directory when the folder changes during the download, or that fails", (t) => {
-  for (const overrides of [
-    {
-      STUB_FOLDER_AFTER: folder({
-        [`${PARTS}part_002.tar.zst`]: [9, "13:30:00"],
-      }),
-    },
-    { STUB_FETCH_EXIT: "1" },
+  for (const [last, overrides] of [
+    [
+      DIFFERS,
+      {
+        STUB_FOLDER_AFTER: folder({
+          [`${PARTS}part_002.tar.zst`]: [9, "13:30:00"],
+        }),
+      },
+    ],
+    [UNCLEAR, { STUB_FETCH_EXIT: "1" }],
   ]) {
     const run = fetchBase(t, overrides);
     assert.notEqual(run.status, 0, run.said);
     assert.ok(run.fetched);
     assert.equal(run.restored, false);
-    assert.ok(run.said.includes("STOPPED, nothing was restored"), run.said);
+    assert.ok(run.said.includes(last), run.said);
   }
 });
 

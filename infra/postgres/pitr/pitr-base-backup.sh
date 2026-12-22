@@ -118,7 +118,8 @@ timeout -k 30 1080 wal-g backup-push "$PGDATA" --verify >"$log" 2>&1 || pushed=$
 # On the list before anything else can fail. Only the name that WAL-G says it wrote: it
 # also says one when it starts, before it knows whether that name is already taken.
 new=$(sed -n 's/.*Wrote backup with name \(base_[0-9A-F]\{24\}\).*/\1/p' "$log" | tail -n 1)
-[ -z "$new" ] || echo "$(now) $new made" >>"$PITR_BASE_BACKUPS"
+made=$(now)
+[ -z "$new" ] || echo "$made $new made" >>"$PITR_BASE_BACKUPS"
 cat "$log"
 [ "$pushed" = 0 ] || exit "$pushed"
 
@@ -135,6 +136,10 @@ case "$files" in
   *'"Files":{'*) ;;
   *) refuse "cannot read the file list of $new" ;;
 esac
+
+step=folder
+# What a restore asks of it, asked now, while there is time to take another one.
+sh /opt/grenmet/pitr/pitr-fetch.sh --check "$new" "$made"
 echo "$(now) $new good" >>"$PITR_BASE_BACKUPS"
 
 step=unknown

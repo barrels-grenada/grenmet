@@ -35,7 +35,7 @@ export WALG_S3_PREFIX
 # the data volume, so it outlives the container, and beside PGDATA, so no backup holds it.
 PITR_ALREADY_ARCHIVED=/var/lib/postgresql/pitr-already-archived
 # The result of the last base backup, and the list of all that this server made, as
-# "<time> <name> made" and, once its pages are checked, "<time> <name> good". For the
+# "<time> <name> made" and, once it is checked, "<time> <name> good". For the
 # same reasons in the same place.
 PITR_BASE_BACKUP=/var/lib/postgresql/pitr-base-backup
 PITR_BASE_BACKUPS=/var/lib/postgresql/pitr-base-backups

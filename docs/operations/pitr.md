@@ -276,8 +276,9 @@ back up and remove, and changes nothing. With `--confirm` it:
 1. takes a base backup, which counts as finished only once the WAL it needs is archived too
    (PostgreSQL waits for that), and has WAL-G compare every page with its checksum (`--verify`),
    so PostgreSQL's `data_checksums` must be on;
-2. stops if the bucket does not list the new base backup, if a page is damaged, or if the
-   bucket lists one that this server did not make;
+2. stops if the bucket does not list the new base backup, if a page is damaged, if a restore
+   would refuse its [folder](#when-the-folder-check-stops), or if the bucket lists one that
+   this server did not make;
 3. removes what no restore to the last 35 days needs. It keeps the newest good base backup from
    before those 35 days, because a restore to the first of them starts there. Extra backups on
    one day push nothing out, and a damaged or unchecked one never counts;
@@ -287,7 +288,7 @@ back up and remove, and changes nothing. With `--confirm` it:
    never started shows after 8 days.
 
 It also keeps a list of the base backups it made in `/var/lib/postgresql/pitr-base-backups`:
-`made` once one exists, `good` once its pages are checked. Before a restore, compare: start only
+`made` once one exists, `good` once its pages and its folder are checked. Before a restore, compare: start only
 from one that is marked `good` there. If the server is gone, its list is too: keep a copy of it
 with the private key.
 
@@ -361,6 +362,7 @@ to finish, and a deploy waits for it. Before recovery is switched off, stop the 
 | `bucket`, `listing` | The bucket refused or did not answer: run the connection check of [Enable, step 3](#enable-staging-first) |
 | `push` | The same check first. If the journal says that the name was already taken, go on as in the last sentence of `unknown`. Otherwise look at the archive: a base backup also fails when its WAL is not archived within 5 minutes ([stuck archive](#stuck-archive-wal-growing-health-check-failing)) |
 | `pages` | Run it again first: a page that was being written during the copy can look damaged. If it fails again, look for `invalid page` in the database's log and check with [`pg_amcheck`](https://www.postgresql.org/docs/18/app-pgamcheck.html); restore to before the damage if it is real. Nothing older was removed, and this backup never replaces a good one. WAL-G also counts the pages of an unlogged table as damaged; the platform has none |
+| `folder` | A restore would refuse this base backup, so it is not `good`, and nothing older was removed. If the line above says `later than the server's list says`, the server's clock is behind the store's: correct it. Then run it again. If the next one fails here too, tell the owner |
 | `unknown` | The bucket lists a base backup that this server did not make. The new one is good, and nothing was removed. First check whether it is [one of ours](#one-of-ours-that-is-not-on-the-list). If not, treat the bucket's token as leaked: replace it, raise `PITR_WALG_GENERATION` and take a new base backup ([stuck archive](#stuck-archive-wal-growing-health-check-failing), point 5) |
 | `retention` | The new backup is good, but old ones could not be removed. If the bucket answers `ObjectLockedByBucketPolicy`, compare the lock rule with [28 days](#cloudflare-details) |
 | No step | The lock was not free for 30 minutes, or the container was not running. The alert shows this only after 8 days, because the script never ran |
@@ -468,7 +470,7 @@ export WALG_S3_PREFIX='s3://<bucket>/<env>/pitr/<generation>/<source sysid>'
 T='2026-12-20 14:30:00+00'                       # target time, UTC
 docker run --rm -e WALG_S3_PREFIX --env-file <(grep -v "^WALG_PGP_KEY" ~/pitr-restore-secrets) "$PITR_POSTGRES_IMAGE" wal-g backup-list   # needs no key
 BASE=base_...                                    # the newest one BEFORE T that is "good" on the server's list, not LATEST
-LISTED='2026-12-20T03:04:05Z'                    # its time on that list; unknown if the list is lost
+LISTED='2026-12-20T03:04:05Z'                    # the time on its "good" line there; unknown if the list and its copy are lost
 docker volume create pitr-test
 docker run --rm -e WALG_S3_PREFIX -v pitr-test:/var/lib/postgresql --env-file ~/pitr-restore-secrets \
   "$PITR_POSTGRES_IMAGE" sh -c '
@@ -492,6 +494,11 @@ docker logs -f pitr-test    # wait for "recovery stopping before/at ... " then "
 things. The base backup is newer than the target: choose an older one. Or the archive ends
 before the target: choose an earlier time, or wait for the next segment (at most 5
 minutes). Restore again into a new volume.
+
+With `LISTED=unknown` the backup is compared only with its own record. Then compare by hand
+the finish time that the script prints: it must be that of a run in the server's journal (by the
+timer: Sunday, soon after 03:00 UTC), and in `wal-g backup-list` the times must rise in the
+order of the names.
 
 Pass criteria, all on staging:
 
@@ -517,12 +524,27 @@ runs readiness checks and reopens only after the smoke checks.
 ### When the folder check stops
 
 `pitr-fetch.sh` compares the backup's folder with what the backup recorded, before the download
-and after it. When it ends with `STOPPED`, start nothing from that volume and delete it. If the
-lines above are errors of the connection (`context deadline`, `no such host`, `AccessDenied`),
-correct that and run it again. Otherwise the folder is not as the backup left it: do not fetch
-this backup in another way. Keep the output, tell the owner, and restore from the next older one
-that is `good` on the server's list. It reaches the same time and only replays more WAL. Then
-replace the bucket's token, raise `PITR_WALG_GENERATION` and take a new base backup.
+and after it. When it stops, start nothing from that volume and delete it. Its last line says
+which of two cases it is.
+
+**`STOPPED by the error above`**: it could not tell. The connection failed, a time limit passed,
+the disk is full, a value was mistyped or the volume was used before. Correct that and run it
+again.
+
+**`the folder of base_... is not as the backup left it`**: do not fetch this backup in another
+way.
+
+1. If the only line above says `later than the server's list says`, compare `LISTED` with the
+   list first, and run it again if it was mistyped.
+2. Keep the output, tell the owner, and replace the bucket's token.
+3. Restore from the next older base backup that is `good` on the server's list. It reaches the
+   same time and only replays more WAL.
+4. If no older one passes either, look at one whose lines all say `is not in the backup's record`.
+   With the token replaced, the owner lifts the bucket's lock rule, deletes only the files that
+   those lines name, puts the rule back and [tests it](#restore-to-a-timestamp-staging-test-procedure)
+   (pass criterion 5). Then run the check again. No other line can be repaired: restore from the
+   [nightly dumps](restore-drill.md).
+5. Afterwards raise `PITR_WALG_GENERATION` and take a new base backup.
 
 ## Stuck archive (WAL growing, health check failing)
 

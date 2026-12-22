@@ -148,7 +148,7 @@ def dew_point_and_humidity(
     over 100 per cent is left out.
     """
     if not (
-        text_value.isdigit()
+        _digits(text_value)
         and len(text_value) == FOUR_DIGIT_GROUP
         and text_value[0] == HUMIDITY_SIGN
     ):
@@ -217,7 +217,7 @@ def compass(degrees: int | None) -> str | None:
 def pressure(text_value: str) -> float | None:
     """MSL pressure in hPa; accepts ``1014.9`` or the coded PPPP ``0149``."""
     value: float | None
-    if "." not in text_value and len(text_value) == 4 and text_value.isdigit():
+    if _digits(text_value) and len(text_value) == FOUR_DIGIT_GROUP:
         tenths = int(text_value) / 10
         value = tenths + 1000 if tenths < 100 else tenths
     else:

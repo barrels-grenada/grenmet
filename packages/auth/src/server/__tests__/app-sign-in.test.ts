@@ -112,6 +112,7 @@ describe("completeAppSignIn", () => {
       "app-session-secret"
     );
     expect(response.cookies.get(STATE_COOKIE)?.value).toBe("");
+    expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe("http://api.test/api/v1/auth/apps/events/handoff/redeem");
@@ -120,6 +121,17 @@ describe("completeAppSignIn", () => {
       state,
       client_secret: "events-secret",
     });
+  });
+
+  it("is not stored when it sends a failure back", async () => {
+    const response = await completeAppSignIn(
+      config,
+      callback("code=c&state=s"),
+      {
+        clientSecret: "test-only-client-secret",
+      }
+    );
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
   it("rejects a callback whose state doesn't match this browser", async () => {

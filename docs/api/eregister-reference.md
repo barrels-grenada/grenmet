@@ -141,14 +141,12 @@ invariants and says which section to read. Paths without a folder are files in
 
 `rules.py` is far larger than a module should be and is deliberately not split on its own (`docs/agents/advisory-audit.md`). The next task that changes one of the groups below moves that group into its own module first, in a commit with no behaviour change. `validate_synop`, `check_observation_time`, `layer_height_metres`, `past_weather_hours`, `once_per_row` and the constants other modules import stay importable from `rules`:
 
-- **Constants and code tables,** with the `Severity` enum.
-- **The `_Checker` framework** and the unit helpers.
 - **Section 1 checks:** identification, wind, visibility, barometer, clouds and layers, precipitation.
 - **Section 3 and supplementary checks:** temperature extremes, 24-hour pressure change, sunshine and ground, supplementary groups.
 - **Weather, pressure and cross-field checks:** tendency, weather indicator, dew point, fog and visibility, weather links.
 - **Entry points:** `validate_synop`, `check_observation_time`, `once_per_row`.
 
-Every check group depends on the constants and the framework, so move those two first.
+The constants and the `_Checker` framework, which every check group depends on, are in `synop_checker.py`.
 
 ## Aviation Weather Center cross-check (#2424)
 

@@ -135,7 +135,8 @@ Craft Advisory, as a warning product.
 - The API refuses Advisory when staff create or edit a warning. Existing records,
   their public pages, feeds and XML, cancellation, imported warnings and stored
   hazard profile templates are unchanged, so the value stays in the stored types.
-- A copy or Issue Update of an old Advisory warning starts with no product.
+- A copy or Issue Update of an old Advisory warning starts with no product. An
+  Update can go out that way: that is on purpose, so it is never held back.
 - "Small Craft Advisory" is no longer a suggested event; "Rough Seas" and
   "Hazardous Swell" stay.
 - Whether a marine hazard is tied to a colour is not decided.

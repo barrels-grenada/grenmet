@@ -772,6 +772,18 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       expect(bulk.status).toBe(403);
     });
 
+    it("lets staff renew their session and sign out in the admin", async () => {
+      const renewed = await rest("POST", "/users/refresh-token", writer);
+      expect(renewed.status).toBe(200);
+      expect((await renewed.json()).user.id).toBe(writer.id);
+      const left = await rest("POST", "/users/logout", writer);
+      expect(left.status).toBe(200);
+      expect(left.headers.get("set-cookie")).toContain("Expires=");
+      // Without a session there is nothing to renew or to end.
+      for (const path of ["/users/refresh-token", "/users/logout"])
+        expect((await rest("POST", path)).status).toBe(401);
+    });
+
     it("keeps a file with no recorded uploader for managers", async () => {
       const file = await payload.create({
         collection: "media",

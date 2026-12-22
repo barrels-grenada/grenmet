@@ -406,7 +406,7 @@ def _wis2_hour_key(station_id: str, observed_at: datetime) -> Any:
 async def lock_wis2_hour(
     session: AsyncSession, station_id: str, observed_at: datetime
 ) -> None:
-    """One at a time for a station-hour: queue, correct, hold, release or deliver.
+    """One at a time for a station-hour: queue, correct, reopen, hold or deliver.
 
     An original and its correction write one filename, so they must not interleave:
     without this an original paused after claiming the gate could commit its send row
@@ -436,12 +436,12 @@ async def try_lock_wis2_hour(
 async def lock_hour_of(
     session: AsyncSession, register: AsyncSession, observation_id: UUID
 ) -> None:
-    """Take the WIS2 hour lock of an observation about to be corrected.
+    """Take the WIS2 hour lock of an observation about to be corrected or reopened.
 
-    A file being delivered finishes first, so a reading is never replaced in the
-    register while its own file is on the way. The station and time of a saved row
-    never change, so they are read without a register lock. An unknown observation
-    locks nothing; the caller answers the 404.
+    A file being queued or delivered finishes first, so a reading never stops being
+    accepted in the register while its own file is on the way. The station and time of
+    a saved row never change, so they are read without a register lock. An unknown
+    observation locks nothing; the caller answers the 404.
     """
     row = (
         await register.execute(
@@ -556,7 +556,8 @@ async def release_lost_holds(session: AsyncSession, register: AsyncSession) -> i
     publisher calls this before each run. The state is read without the hour lock:
     a file released just as a new correction arrives is held again by the publisher,
     which reads the state under the lock. A busy hour is left for the next run, and an
-    hour past the 31-day window stays held, because it is no longer published (#4291).
+    hour past the 31-day window stays held: like recover and publish, a late release
+    does not reach back further (#4291).
     """
     held = (
         await session.execute(
@@ -774,14 +775,21 @@ async def queue_wis2(
         # A configured sink publishes its own station only.
         raise SendRefusedByPolicyError(reason)
     await lock_wis2_hour(session, item.station_id, item.observed_at)
-    # Recheck under the lock: this observation may have been replaced or reopened
-    # while this request waited.
-    current = await register.scalar(
-        text("SELECT state FROM register_observations WHERE id = :id"),
-        {"id": str(observation_id)},
-    )
-    if current not in SENDABLE_ACCEPTED_STATES:
-        raise SendRefusedByPolicyError(f"A {current} observation cannot be sent")
+    # Recheck under the lock: this observation may have been replaced, reopened or
+    # edited while this request waited, and ``item`` was loaded before.
+    current = (
+        await register.execute(
+            text("SELECT state, body FROM register_observations WHERE id = :id"),
+            {"id": str(observation_id)},
+        )
+    ).first()
+    state = current.state if current else "missing"
+    if current is None or state not in SENDABLE_ACCEPTED_STATES:
+        raise SendRefusedByPolicyError(f"A {state} observation cannot be sent")
+    if current.body != item.row["body"]:
+        raise SendRefusedByPolicyError(
+            "The observation changed while it was being queued"
+        )
     # The gate comes first: an hour owned by the automatic source is never
     # queued, and a station-hour is claimed by one observation only. A WIS2
     # file is never queued twice, so `resend` does not apply here.

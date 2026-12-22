@@ -109,12 +109,38 @@ async def test_a_slow_store_of_an_original_does_not_overwrite_its_correction(
     assert (await _stored())["air_temperature"] == CORRECTED_C
 
 
-async def test_a_slow_store_of_a_correction_does_not_outlive_its_rejection(
-    send_client: Client, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+async def test_a_store_that_waited_reads_the_state_again(
+    send_client: Client,
 ) -> None:
+    """Accepted when it started to wait, replaced when its turn comes."""
     client, _ = send_client
     original = await send_tests.save(client)
     await _accept(client, original)
+    async with _register() as correcting:
+        await ingest._lock_hour(correcting, "78958", send_tests.OBSERVED)
+        waiting = asyncio.create_task(_store_again(original))
+        await wait_until_blocked(session_factory=_register)
+        correction = await send_tests._correction_of(client, original)
+        await send_tests.set_state(correction, "accepted")
+        assert await ingest._store_accepted(correcting, UUID(correction)) > 0
+        await correcting.commit()
+
+    assert await asyncio.wait_for(waiting, 20) == 0
+    assert (await _stored())["air_temperature"] == CORRECTED_C
+
+
+@pytest.mark.parametrize("original_accepted", [True, False])
+async def test_a_slow_store_of_a_correction_does_not_outlive_its_rejection(
+    send_client: Client,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    original_accepted: bool,
+) -> None:
+    """The original's values come back; an original never accepted has none."""
+    client, _ = send_client
+    original = await send_tests.save(client)
+    if original_accepted:
+        await _accept(client, original)
     correction = await send_tests._correction_of(client, original)
     await _accept(client, correction)
     assert (await _stored())["air_temperature"] == CORRECTED_C
@@ -134,7 +160,8 @@ async def test_a_slow_store_of_a_correction_does_not_outlive_its_rejection(
     await asyncio.wait_for(asyncio.gather(slow, rejecting), 20)
 
     assert rejecting.result().status_code == 200
-    assert (await _stored())["air_temperature"] == ORIGINAL_C
+    left = (await _stored()).get("air_temperature")
+    assert left == (ORIGINAL_C if original_accepted else None)
 
 
 async def test_two_stores_of_one_hour_cannot_lock_each_other_out(

@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.database import async_session_factory
-from src.eregister import missing_hours, publisher, sends, transitions
+from src.eregister import gate, missing_hours, publisher, sends, transitions
 from src.eregister.exceptions import SendRefusedByPolicyError
 from src.eregister.models import (
     STATUS_FAILED,
@@ -174,6 +174,76 @@ async def test_an_observation_reopened_while_it_waits_for_the_hour_is_not_queued
             )
     await db_async.rollback()
     assert (await db_async.scalars(select(ERegisterSend))).all() == []
+
+
+@pytest.mark.usefixtures("incoming")
+async def test_values_edited_while_a_send_waits_for_the_hour_are_not_sent_as_they_were(
+    send_client: Client, db_async: AsyncSession
+) -> None:
+    """Reopened, edited and accepted again while the first request waited."""
+    client, user = send_client
+    observation = UUID(await send_tests.save(client, accepted=True))
+    db_async.add(user)
+    register = publisher.register_database.create_session()
+    assert register is not None
+    async with register:
+        item = await sends.load_sendable(register, observation, require_accepted=True)
+        await register.rollback()
+        await send_tests.set_body(
+            str(observation), {**item.row["body"], "air_temp": "0290"}
+        )
+        with pytest.raises(SendRefusedByPolicyError, match="changed"):
+            await sends.queue_wis2(
+                session=db_async,
+                register=register,
+                item=item,
+                observation_id=observation,
+                user=user,
+                resend=False,
+            )
+    await db_async.rollback()
+    assert (await db_async.scalars(select(ERegisterSend))).all() == []
+
+
+async def test_a_reopen_sees_the_file_that_is_being_queued(
+    send_client: Client,
+    db_async: AsyncSession,
+    incoming: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Otherwise the observation leaves accepted with its file still in the queue."""
+    client, _ = send_client
+    observation = await send_tests.save(client)
+    await send_tests.as_staff(db_async)
+    queueing, proceed = asyncio.Event(), asyncio.Event()
+    real_claim = gate.claim_manual_hour
+
+    async def paused_claim(*args: Any, **kwargs: Any) -> Any:
+        queueing.set()
+        await proceed.wait()
+        return await real_claim(*args, **kwargs)
+
+    monkeypatch.setattr(gate, "claim_manual_hour", paused_claim)
+    accepting = asyncio.create_task(
+        client.post(send_tests.qc_url(observation, "accept"))
+    )
+    await asyncio.wait_for(queueing.wait(), 10)
+    reopening = asyncio.create_task(
+        client.post(
+            send_tests.qc_url(observation, "reopen"), json={"reason": "Check the wind"}
+        )
+    )
+    blocked = asyncio.create_task(wait_until_blocked())
+    await asyncio.wait({reopening, blocked}, return_when=asyncio.FIRST_COMPLETED)
+    blocked.cancel()
+    proceed.set()
+    accepted = await asyncio.wait_for(accepting, 20)
+    reopened = await asyncio.wait_for(reopening, 20)
+
+    assert (accepted.status_code, reopened.status_code) == (200, 409)
+    assert (await send_tests._state_and_notes(observation))["state"] == "accepted"
+    await superseded._publish(db_async)
+    assert len(superseded._delivered(incoming)) == 1
 
 
 # --- an observation the register does not have ----------------------------------
@@ -506,6 +576,29 @@ async def test_a_busy_hour_does_not_hold_up_the_other_hours(
     assert (await superseded._wis2_row(db_async, other)).status == STATUS_SENT
     held = await superseded._wis2_row(db_async, corrected)
     assert (held.status, held.next_retry_at) == (STATUS_QUEUED, sends.HELD_UNTIL)
+
+
+async def test_a_run_past_its_time_starts_no_other_file(
+    send_client: Client,
+    db_async: AsyncSession,
+    incoming: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The worker would stop a long run mid-transfer, which frees the hour's lock."""
+    client, _ = send_client
+    await superseded._accepted_with_queued_file(client)
+    later = (send_tests.OBSERVED + timedelta(hours=1)).isoformat()
+    other = await send_tests.save(
+        client, {**send_tests.FULL_ROW, "time_utc": "13"}, observed_at=later
+    )
+    accepted = await client.post(send_tests.qc_url(other, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    monkeypatch.setattr(publisher, "RUN_SECONDS", 0)
+
+    assert (await superseded._publish(db_async)).handled == 1
+    assert len(superseded._delivered(incoming)) == 1
+    assert (await superseded._publish(db_async)).handled == 1
+    assert len(superseded._delivered(incoming)) == 2
 
 
 @pytest.mark.usefixtures("incoming")

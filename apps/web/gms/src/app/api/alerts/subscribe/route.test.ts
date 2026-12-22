@@ -50,6 +50,38 @@ describe("POST /api/alerts/subscribe", () => {
     });
   });
 
+  it("passes the Turnstile token through to FastAPI", async () => {
+    subscriptionsSubscribe.mockReturnValue({
+      unwrap: () => Promise.resolve({ message: "Check your email" }),
+    });
+    const response = await POST(
+      request({ email: "ada@example.test", turnstileToken: "tok-test-1" })
+    );
+    expect(response.status).toBe(202);
+    expect(subscriptionsSubscribe).toHaveBeenCalledWith({
+      client: "visitor-client",
+      body: {
+        list_key: "gms-alerts",
+        email: "ada@example.test",
+        turnstile_token: "tok-test-1",
+      },
+    });
+  });
+
+  it("maps a FastAPI 400 to a clear 400 the form can show", async () => {
+    subscriptionsSubscribe.mockReturnValue({
+      unwrap: () => Promise.reject(responseError(400)),
+    });
+    const response = await POST(
+      request({ email: "ada@example.test", turnstileToken: "tok-test-1" })
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error:
+        "We could not verify the security check. Please complete it and try again.",
+    });
+  });
+
   it("rejects an invalid address without calling FastAPI", async () => {
     const response = await POST(request({ email: "nope" }));
     expect(response.status).toBe(400);

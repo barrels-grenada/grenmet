@@ -68,6 +68,14 @@ describe("proxy matcher", () => {
     expect(runsProxyOn("/wxwatch/2026/02/06/12/wg8conv.GIF")).toBe(false);
   });
 
+  it("keeps the API proxy route out of the proxy, so its body is not copied first (#2351)", () => {
+    expect(runsProxyOn("/api/v1/x")).toBe(false);
+    expect(runsProxyOn("/api/v1/hr/documents")).toBe(false);
+    // The lookahead needs the slash: only the real prefix is exempt.
+    expect(runsProxyOn("/api")).toBe(true);
+    expect(runsProxyOn("/apiary")).toBe(true);
+  });
+
   it("still lets the framework and app assets through", () => {
     expect(runsProxyOn("/_next/static/chunk.js")).toBe(false);
     expect(runsProxyOn("/favicon.ico")).toBe(false);

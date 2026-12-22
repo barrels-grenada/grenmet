@@ -35,7 +35,7 @@ describe("getSafeLocalReturnTo", () => {
 });
 
 describe("getRequestOrigin", () => {
-  it("prefers x-forwarded-host over host", () => {
+  it("prefers x-forwarded-host over host in development", () => {
     const h = new Headers({
       "x-forwarded-host": "app.example.com",
       "x-forwarded-proto": "https",
@@ -56,6 +56,39 @@ describe("getRequestOrigin", () => {
 
   it("returns localhost default when no host header present", () => {
     expect(getRequestOrigin(new Headers())).toBe("http://localhost:3000");
+  });
+});
+
+describe("getRequestOrigin in a deployed app behind our proxy", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const headers = (extra: Record<string, string>) =>
+    new Headers({ host: "account.example.com", ...extra });
+
+  it("names only the host the request was routed to", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const h = headers({
+      "x-forwarded-host": "elsewhere.example.net",
+      "x-forwarded-proto": "https",
+    });
+    expect(getRequestOrigin(h)).toBe("https://account.example.com");
+    expect(
+      isSameOrigin(
+        headers({
+          "x-forwarded-host": "elsewhere.example.net",
+          origin: "https://elsewhere.example.net",
+        })
+      )
+    ).toBe(false);
+  });
+
+  it("ignores a forwarded scheme that is not http or https", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(
+      getRequestOrigin(headers({ "x-forwarded-proto": "javascript" }))
+    ).toBe("https://account.example.com");
   });
 });
 

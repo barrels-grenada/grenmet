@@ -116,6 +116,11 @@ export function ProfileSubtypeEditor({
                     {level.key}
                   </option>
                 ))}
+                {catalogue.products.some(
+                  (level) => level.key === (rule.level ?? "Warning")
+                ) ? null : (
+                  <option value={rule.level}>{rule.level} (retired)</option>
+                )}
               </NativeSelect>
             </div>
             <ProfileField

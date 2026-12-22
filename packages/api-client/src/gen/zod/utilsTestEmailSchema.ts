@@ -45,6 +45,12 @@ export const utilsTestEmailStatus429Schema = z.union([
   errorMessageSchema,
 ]);
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const utilsTestEmailStatus502Schema = apiErrorSchema;
+
 export const utilsTestEmailResponseSchema = utilsTestEmailStatus201Schema;
 
 export const utilsTestEmailErrorSchema = z.union([
@@ -52,6 +58,7 @@ export const utilsTestEmailErrorSchema = z.union([
   utilsTestEmailStatus403Schema,
   utilsTestEmailStatus422Schema,
   utilsTestEmailStatus429Schema,
+  utilsTestEmailStatus502Schema,
 ]);
 
 export const utilsTestEmailQuerySchema = z.object({

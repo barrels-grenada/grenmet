@@ -361,6 +361,7 @@ export async function ForecastDesk() {
   const showNotes = !settings.hiddenSections.includes("reports");
   const level = alertsLevel(alerts);
   const feed = buildDeskFeed({
+    cardPictures: content.cardPictures,
     level,
     posts: [...updates.articles, ...(showNotes ? notes.articles : [])],
     products: products.products,

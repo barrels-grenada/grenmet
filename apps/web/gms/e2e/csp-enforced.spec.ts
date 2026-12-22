@@ -253,6 +253,8 @@ test.describe("enforced content security policy with analytics accepted", {
   // test ends; drop the routes so a late one cannot fail the test (#2348).
   test.afterEach(async ({ page }) => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
+    // Nothing may reach a real host between unrouteAll and the page closing.
+    await page.route("**", (route) => route.abort());
   });
 
   for (const path of ["/", "/about"]) {

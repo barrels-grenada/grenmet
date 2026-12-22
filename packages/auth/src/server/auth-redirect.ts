@@ -1,5 +1,6 @@
 import type { AuthConfig } from "../types";
 import { isCloudflareWorker } from "./cloudflare-worker";
+import { isProductionRuntime } from "./env";
 
 export function getSafeLocalReturnTo(
   returnTo: string | null | undefined
@@ -21,17 +22,27 @@ export function getSafeLocalReturnTo(
   }
 }
 
+/**
+ * This request's own origin. A deployed app takes the name only from `Host`,
+ * which is the name our proxy or Cloudflare routed to it; `x-forwarded-host`
+ * can carry the visitor's value. Development keeps it, for port forwarding.
+ */
 export function getRequestOrigin(requestHeaders: Headers): string {
-  // On Cloudflare Workers the forwarded-host and forwarded-proto headers come
-  // straight from the visitor. Cloudflare sets the Host to the name it routed,
-  // and a Worker is only reached over https.
-  const forwarded = !isCloudflareWorker();
+  // On Cloudflare Workers the forwarded-proto header comes straight from the
+  // visitor, and a Worker is only reached over https.
+  const worker = isCloudflareWorker();
   const host =
-    (forwarded ? requestHeaders.get("x-forwarded-host") : null) ??
-    requestHeaders.get("host");
+    (worker || isProductionRuntime()
+      ? null
+      : requestHeaders.get("x-forwarded-host")) ?? requestHeaders.get("host");
+  const forwardedProto = worker
+    ? null
+    : requestHeaders.get("x-forwarded-proto");
+  const defaultProtocol = host?.startsWith("localhost") ? "http" : "https";
   const protocol =
-    (forwarded ? requestHeaders.get("x-forwarded-proto") : null) ??
-    (host?.startsWith("localhost") ? "http" : "https");
+    forwardedProto === "http" || forwardedProto === "https"
+      ? forwardedProto
+      : defaultProtocol;
 
   return host ? `${protocol}://${host}` : "http://localhost:3000";
 }

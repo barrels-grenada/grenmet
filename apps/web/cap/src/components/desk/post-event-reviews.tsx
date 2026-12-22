@@ -46,14 +46,14 @@ export function PostEventReviews({
       {reviews !== null && reviews.length > 0 ? (
         <ol className="space-y-3">
           {reviews.map((review) => (
-            // The API gives only the recorder's user id, so the label is neutral.
+            // The label is neutral when the API knows no name.
             <li
               className="border-border min-w-0 space-y-1 border-t pt-3 first:border-t-0 first:pt-0"
               key={review.id}
             >
-              <p className="text-body-sm">
+              <p className="text-body-sm [overflow-wrap:anywhere]">
                 {grenadaTime(review.created_at)} · Recorded by:{" "}
-                {STAFF_ACTOR_LABEL}
+                {review.recorded_by_name ?? STAFF_ACTOR_LABEL}
               </p>
               <p className="text-body-sm [overflow-wrap:anywhere] whitespace-pre-wrap">
                 {review.body}

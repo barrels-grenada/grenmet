@@ -26,7 +26,7 @@ type CapRecordAlertPostEventReviewResponses = {
 
 /**
  * `POST /api/v1/cap/alerts/{alert_id}/post-event-reviews`
- * @description Adds a review note once the warning has expired or been cancelled. Nobody else has to sign it off. Requires `cap.postevent.record`. Audited.
+ * @description Adds a review note once the warning has expired or been cancelled. A blank note is refused. Nobody else has to sign it off. Requires `cap.postevent.record`. Audited.
  * @summary Add a post-event review note to a closed warning
  */
 export function capRecordAlertPostEventReview<

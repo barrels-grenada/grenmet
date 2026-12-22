@@ -12,6 +12,10 @@ replaces the stored value (and recomputes its flags).
 
 One commit: an observation's values are upserted, and the elements it lacks are
 removed, in one transaction, so they are saved together or not at all.
+
+One store at a time for a station-hour (``_lock_hour``, #2597): an observation and its
+correction write the same rows, so the state that decides what to store is read under
+the lock.
 """
 
 import logging
@@ -20,12 +24,12 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import rules, store
 from .encoders import encode
-from .gate import SOURCE_MANUAL
+from .gate import SOURCE_MANUAL, valid_hour
 from .schemas import SynopDecoded
 
 logger = logging.getLogger(__name__)
@@ -77,6 +81,21 @@ async def _rollback(register: AsyncSession) -> None:
         logger.exception("Rollback after a failed observation store also failed")
 
 
+async def _lock_hour(
+    register: AsyncSession, station_id: str, observed_at: datetime
+) -> None:
+    """One store at a time for a station-hour, held to the end of the transaction.
+
+    Taken before any stored value is touched, so two stores cannot lock those rows in
+    opposite order. A reject already holds its ``register_observations`` rows when it
+    waits here; that is safe, because a store holding this lock only reads that table.
+    """
+    key = f"eregister-store:{station_id}:{valid_hour(observed_at).isoformat()}"
+    await register.execute(
+        select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0)))
+    )
+
+
 async def _drop_other_elements(
     register: AsyncSession,
     station_id: str,
@@ -102,8 +121,22 @@ async def _drop_other_elements(
 async def _store_accepted(register: AsyncSession, observation_id: UUID) -> int:
     """Upsert the accepted SYNOP's values and drop the other elements; may raise.
 
-    Never commits: every write stays in the caller's transaction.
+    Never commits: every write stays in the caller's transaction. The state and the
+    body are read under the hour's lock, so a store that waited for a correction (or a
+    rejection) sees that decision. The station and time of a saved row never change.
     """
+    hour = (
+        await register.execute(
+            text(
+                "SELECT station_id, observed_at FROM register_observations"
+                " WHERE id = :id"
+            ),
+            {"id": str(observation_id)},
+        )
+    ).first()
+    if hour is None:
+        return 0
+    await _lock_hour(register, hour.station_id, hour.observed_at)
     row: Any = (
         (
             await register.execute(
@@ -187,6 +220,7 @@ async def restore_after_reject(register: AsyncSession, rejected_id: UUID) -> int
             )
             if row is None or row["kind"] != "SYNOP" or row["supersedes_id"] is None:
                 return 0
+            await _lock_hour(register, row["station_id"], row["observed_at"])
             original_id = UUID(str(row["supersedes_id"]))
             state = (
                 await register.execute(

@@ -1,3 +1,4 @@
+import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { getEventBySlug } from "@/data/events-api";
 import { buildIcs } from "@/lib/ics";
 
@@ -12,9 +13,14 @@ export async function GET(
     return new Response("Not found", { status: 404 });
   }
 
-  const url = new URL(`/events/${event.slug}`, request.url).toString();
+  const url = new URL(
+    `/events/${event.slug}`,
+    getRequestOrigin(request.headers)
+  ).toString();
   return new Response(buildIcs(event, url, new Date()), {
     headers: {
+      // The link inside depends on the host asked for: never shared.
+      "Cache-Control": "private, no-store",
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": `attachment; filename="${event.slug}.ics"`,
     },

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
@@ -128,7 +129,7 @@ function redirectBack(
   code: string,
   back: string
 ) {
-  const target = new URL(back, request.url);
+  const target = new URL(back, getRequestOrigin(request.headers));
   const response = NextResponse.redirect(target, 303);
   response.cookies.set(FLASH_COOKIE, flashValue(code, form), {
     httpOnly: true,

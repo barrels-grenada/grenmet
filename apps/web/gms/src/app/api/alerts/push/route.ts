@@ -11,6 +11,7 @@ import {
   pushUnsubscribeSchema,
 } from "@/lib/alert-signup";
 import { env } from "@/lib/env";
+import { readJsonBody, rejectCrossOrigin } from "@/lib/read-json-body";
 import { redactRequest } from "@/lib/redact-request";
 import { visitorClient } from "@/lib/visitor-client";
 
@@ -58,7 +59,15 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const body: unknown = await request.json().catch(() => null);
+  const refused = rejectCrossOrigin(request);
+  if (refused) {
+    return refused;
+  }
+  const read = await readJsonBody(request);
+  if (!read.ok) {
+    return read.response;
+  }
+  const body = read.body;
   const parsed = pushSubscriptionSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -80,7 +89,15 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const body: unknown = await request.json().catch(() => null);
+  const refused = rejectCrossOrigin(request);
+  if (refused) {
+    return refused;
+  }
+  const read = await readJsonBody(request);
+  if (!read.ok) {
+    return read.response;
+  }
+  const body = read.body;
   const parsed = pushUnsubscribeSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid input." }, { status: 400 });

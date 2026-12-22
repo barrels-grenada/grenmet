@@ -118,9 +118,13 @@ describe("signOutResponse", () => {
       .mockResolvedValue(Response.json({ message: "ok" }));
     const response = await signOutResponse(
       config,
-      request("", {
+      // In a container the request's URL is the server's bind address.
+      new NextRequest("https://0.0.0.0:3000/auth/logout", {
         method: "POST",
-        headers: { origin: "https://weather.barrels.test" },
+        headers: {
+          host: "weather.barrels.test",
+          origin: "https://weather.barrels.test",
+        },
       })
     );
     expect(response.status).toBe(200);

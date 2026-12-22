@@ -36,6 +36,7 @@ from . import (
     ingest,
     metar,
     missing_hours,
+    observation_date,
     public,
     qc,
     qc_limits,
@@ -275,17 +276,28 @@ async def validate_synop_observation(
     # The station's pressure amounts (78958: owner confirmed); none if unknown.
     station = await stations.pressure_for(register, body.workbook.station_id)
     workbook = derive.apply_to_workbook(body.workbook, station)
+    impossible = (
+        []
+        if body.observed_at is None
+        # A correction keeps its date, which may be an archive one (``entries.correct``).
+        else observation_date.check(
+            body.observed_at, now=datetime.now(UTC), archive=body.is_correction
+        )
+    )
     # The saved observations of the previous hours, for the hour-to-hour warnings.
     history = (
         {}
-        if body.observed_at is None
+        if body.observed_at is None or impossible
         else await entries.history_for(
             register, body.workbook.station_id, body.observed_at
         )
     )
     issues, decoded, want = rules.validate_synop_expected(workbook, station, history)
     if body.observed_at is not None:
-        issues = [*issues, *rules.check_observation_time(workbook, body.observed_at)]
+        issues = [
+            *issues,
+            *(impossible or rules.check_observation_time(workbook, body.observed_at)),
+        ]
     valid = all(issue.severity != "error" for issue in issues)
     return SynopValidationResponse(
         valid=valid,
@@ -397,6 +409,9 @@ async def correct_register_observation(
         current_user=user, permission_key="eregister.observations.correct"
     )
     response.headers["Cache-Control"] = "no-store"
+    # Before the register changes: a file already on its way to WIS2 finishes first,
+    # and the publisher leaves the hour alone until the replaced file is held (#2597).
+    await sends.lock_hour_of(app_session, session, observation_id)
     saved = await entries.correct(
         register=session, observation_id=observation_id, data=body, user=user
     )

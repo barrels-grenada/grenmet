@@ -3,7 +3,7 @@
   // off until the owner deploys it and attaches a domain. HR has no Docker service; rollback is the Worker version (runbook).
   // Runbook: docs/operations/hr-on-workers.md
   "$schema": "node_modules/wrangler/config-schema.json",
-  "main": ".open-next/worker.js",
+  "main": "body-limit-worker.mjs",
   "name": "hr-web",
   "compatibility_date": "2026-11-01",
   // nodejs_compat also fills process.env from vars and secrets, which env.ts and

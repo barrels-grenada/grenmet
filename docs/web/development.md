@@ -221,8 +221,9 @@ suite's setup project signs them in through the API. It needs a placeholder
 The eRegister journey needs two more things from the stack, both set up by
 `e2e-api.sh` itself: the separate register database (`barrels_e2e_eregister` on the same
 local server, created and migrated by `prepare`) and `WIS2BOX_INCOMING_DIR`, a
-drop directory that stands in for wis2box. There is no worker or broker in the
-stack, so the journey runs the worker's transfer once (`e2e-api.sh drain-wis2`,
+drop directory that stands in for wis2box. There is no broker in the stack, and its
+worker leaves out the WIS2 transfer job (`apps/api/fastapi/scripts/e2e_worker.py`), so
+the journey runs that transfer once itself (`e2e-api.sh drain-wis2`,
 `apps/api/fastapi/scripts/e2e_wis2.py`) and reads the file from the drop; nothing
 is published to a real wis2box or MQTT broker. `reset-wis2` empties the register
 and the send log so a retry starts clean. These commands refuse any database that

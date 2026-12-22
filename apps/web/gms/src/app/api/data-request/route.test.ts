@@ -47,6 +47,7 @@ const valid = {
 function request(body: unknown) {
   return new Request("https://gms.example.test/api/data-request", {
     method: "POST",
+    headers: { "content-type": "application/json" },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
@@ -138,7 +139,10 @@ describe("POST /api/data-request", () => {
     await POST(
       new Request("https://gms.example.test/api/data-request", {
         method: "POST",
-        headers: { "x-forwarded-for": "203.0.113.7" },
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": "203.0.113.7",
+        },
         body: JSON.stringify(valid),
       })
     );
@@ -187,5 +191,33 @@ describe("POST /api/data-request", () => {
     });
     expect((await POST(request(valid))).status).toBe(502);
     expect(reportError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("POST /api/data-request body guards", () => {
+  const url = "https://gms.example.test/api/data-request";
+
+  it("refuses a body over the cap with 413 and sends nothing", async () => {
+    const response = await POST(
+      new Request(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...valid, filler: "x".repeat(40_000) }),
+      })
+    );
+    expect(response.status).toBe(413);
+    expect(contactSendMyDataRequest).not.toHaveBeenCalled();
+  });
+
+  it("refuses a content type that is not JSON with 415", async () => {
+    const response = await POST(
+      new Request(url, {
+        method: "POST",
+        headers: { "content-type": "text/plain" },
+        body: JSON.stringify(valid),
+      })
+    );
+    expect(response.status).toBe(415);
+    expect(contactSendMyDataRequest).not.toHaveBeenCalled();
   });
 });

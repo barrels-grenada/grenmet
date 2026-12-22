@@ -2959,7 +2959,7 @@
           "roles"
         ],
         "summary": "Create role",
-        "description": "Create a role (superuser only; the admin console also needs a recent step-up).",
+        "description": "Create a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).",
         "operationId": "authCreateRole",
         "security": [
           {
@@ -3113,7 +3113,7 @@
           "roles"
         ],
         "summary": "Update role",
-        "description": "Update a role's name or description (superuser only; the admin console also needs a recent step-up).",
+        "description": "Update a role's name or description (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).",
         "operationId": "authUpdateRole",
         "security": [
           {
@@ -3210,7 +3210,7 @@
           "roles"
         ],
         "summary": "Delete role",
-        "description": "Delete a role (superuser only; the admin console also needs a recent step-up). Fails while any user still holds the role.",
+        "description": "Delete a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console). Fails while any user still holds the role.",
         "operationId": "authDeleteRole",
         "security": [
           {
@@ -51699,7 +51699,7 @@
           "cap"
         ],
         "summary": "Read a warning's dissemination log and review notes",
-        "description": "The channels, times and people recorded for one warning, and the post-event review notes. Requires `cap.alert.read`.",
+        "description": "The channels, times and people recorded for one warning, and the post-event review notes, each with the name of the person who recorded it. Requires `cap.alert.read`.",
         "operationId": "capGetAlertDissemination",
         "security": [
           {
@@ -51776,7 +51776,7 @@
           "cap"
         ],
         "summary": "Record a channel a warning was disseminated on",
-        "description": "Appends one line to the warning's dissemination log: channel, time and recipient. The recorder is the signed-in user. Needs a published, expired or cancelled warning. Requires `cap.dissemination.record`. Audited.",
+        "description": "Appends one line to the warning's dissemination log: channel, time and recipient. The recorder is the signed-in user. Needs a published, expired or cancelled warning. The time may be at most five minutes ahead and not before the minute the warning was published. Requires `cap.dissemination.record`. Audited.",
         "operationId": "capRecordAlertDissemination",
         "security": [
           {
@@ -51817,14 +51817,14 @@
             }
           },
           "422": {
+            "description": "The time is in the future or before the warning was published (`errors` says which), or the request is malformed",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
                 }
               }
-            },
-            "description": "Unprocessable Content"
+            }
           },
           "401": {
             "description": "Missing or invalid credentials",
@@ -51875,7 +51875,7 @@
           "cap"
         ],
         "summary": "Add a post-event review note to a closed warning",
-        "description": "Adds a review note once the warning has expired or been cancelled. Nobody else has to sign it off. Requires `cap.postevent.record`. Audited.",
+        "description": "Adds a review note once the warning has expired or been cancelled. A blank note is refused. Nobody else has to sign it off. Requires `cap.postevent.record`. Audited.",
         "operationId": "capRecordAlertPostEventReview",
         "security": [
           {
@@ -54345,7 +54345,7 @@
           "utils"
         ],
         "summary": "Send a test email",
-        "description": "Sends a fixed test email to the requested address, at most five a minute for each account. Needs operations.test_email.send (a superuser holds it, no default role does).",
+        "description": "Sends a fixed test email to the requested address, at most five a minute for each account and five an hour to each mailbox (failed attempts count). Needs operations.test_email.send (a superuser holds it, no default role does).",
         "operationId": "utilsTestEmail",
         "security": [
           {
@@ -54406,7 +54406,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded",
+            "description": "Rate limit exceeded, or five were tried for the mailbox this hour",
             "content": {
               "application/json": {
                 "schema": {
@@ -54419,6 +54419,16 @@
                     }
                   ],
                   "title": "Response 429 Utilstestemail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The email could not be sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -88808,7 +88818,7 @@
           "staff-setup"
         ],
         "summary": "Edit a role permission bundle",
-        "description": "Edit a role permission bundle.",
+        "description": "Replace the permission keys of a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console). 403 `step_up_required` without it.",
         "operationId": "hrUpdateRoleConfiguration",
         "security": [
           {
@@ -124608,6 +124618,18 @@
             ],
             "title": "Recorded By User Id"
           },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Name",
+            "description": "Name of the person who recorded it, never an email address or username. \"Former staff member\" for a deleted account; null when no name is known."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -125568,7 +125590,8 @@
             "type": "string",
             "maxLength": 4000,
             "minLength": 1,
-            "title": "Body"
+            "title": "Body",
+            "description": "A blank note is refused."
           }
         },
         "type": "object",
@@ -125599,6 +125622,18 @@
               }
             ],
             "title": "Recorded By User Id"
+          },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Name",
+            "description": "Name of the person who wrote it, never an email address or username. \"Former staff member\" for a deleted account; null when no name is known."
           },
           "created_at": {
             "type": "string",

@@ -153,7 +153,7 @@ src/app/
   Desk row after the official cards, `SectorDeskCard`, shaped like a desk post:
   GMS byline and update time, a bold line and short text written by
   `weekSummary`, the picture area, one row of six sector icons coloured by level
-  and "See the whole week"; hidden with the `explore-today` switch; with the desk
+  and "See the whole week"; its picture, like an official card's when no desk post has one, is the CMS "Card pictures" one for that kind (`cardPictures`, #1149), else the standard photo in `lib/stock-pictures.ts`; hidden with the `explore-today` switch; with the desk
   hidden it stands alone under that heading without its byline; the full view is
   the `/plan-your-week` page, `SectorWeek`, with each item's "What to do") shows, per
   sector, the GMS alerts and CAP warnings that apply over the next seven days
@@ -289,6 +289,8 @@ src/app/
 `/climate/data-request` renders `DataRequestForm` (`components/pages/data-request-form.tsx`), which posts to `src/app/api/data-request/route.ts`, a validate-and-proxy handler for FastAPI `POST /api/v1/contact/data-requests` (stored, emailed to `GMS_DATA_REQUEST_RECIPIENT`, confirmation to the requester). Schema in `src/lib/data-request.ts`; hidden honeypot field `website`; consent is required.
 
 `/climate/newsletter` has the GMS Weather Brief sign-up (the daily newsletter; name decided 5 Dec 2026, #1240) (`NewsletterSignup` -> `src/app/api/newsletter/subscribe/route.ts` -> FastAPI list `gms-newsletter`, double opt-in, Turnstile when enabled; the consent wording is `NEWSLETTER_CONSENT` in `src/lib/newsletter-signup.ts`; accepted sign-ups count as `newsletter_signup_submitted`). `/alerts/get-alerts` has email sign-up (`AlertEmailSignup` -> `src/app/api/alerts/subscribe/route.ts` -> FastAPI list `gms-alerts`, double opt-in) and a "Get browser notifications" button (`BrowserNotifications` -> `src/app/api/alerts/push/route.ts`, service worker `public/sw.js`). The service worker is registered and permission asked only on the button click. The confirm and unsubscribe links redirect to `/subscribe/status?result=`, which `ROUTE_MOVES` sends to `/alerts/get-alerts` (query kept) where `AlertSignupResult` shows the outcome. CAP stays the source; WhatsApp and SMS are not offered.
+
+Every form route reads its body through `src/lib/read-json-body.ts` (`application/json` only, 415 otherwise; 16 KB cap, 32 KB for the data request, 413 over it) and, for the anonymous writes, refuses a request whose `Origin` is not the site's own (403). A new write route there does the same.
 
 ## Key dependencies (unique to this app)
 

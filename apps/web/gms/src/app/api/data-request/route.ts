@@ -13,8 +13,12 @@ import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { dataRequestSchema } from "@/lib/data-request";
 import { env } from "@/lib/env";
+import { readJsonBody } from "@/lib/read-json-body";
 import { reportError } from "@/lib/report-error";
 import { visitorHeaders } from "@/lib/visitor-headers";
+
+/** Longest text fields add up to about 2.7k characters; escapes can widen that. */
+const MAX_BODY_BYTES = 32 * 1024;
 
 const SIGN_IN_REQUIRED = "Sign in with your Barrels account to request data.";
 
@@ -77,7 +81,11 @@ export async function POST(request: Request) {
     return signInRequired();
   }
 
-  const body: unknown = await request.json().catch(() => null);
+  const read = await readJsonBody(request, MAX_BODY_BYTES);
+  if (!read.ok) {
+    return read.response;
+  }
+  const body = read.body;
   const parsed = dataRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(

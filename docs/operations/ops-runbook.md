@@ -1,12 +1,12 @@
 # Ops picture desk: runbook and pilot checklist
 
-**Status:** Active runbook (app not deployed yet; checklist reflects the code today).  
+**Status:** Active runbook (deployed on Cloudflare Workers, no public address yet; checklist reflects the code today).  
 **Owner:** Barrels Grenada engineering. **Client:** GAA (operations).
 **Last updated:** 2026-12-16. **Issues:** #3785, #1887, #2872.
 
 The app is `apps/web/ops` (`ops.barrels.gd/<org>`, GAA at `/gaa`). Context:
-`apps/web/ops/AGENTS.md`, lane spec `docs/design/ops.md`. It is **not deployed
-yet**, so the checklist below says what the code does today and what is still
+`apps/web/ops/AGENTS.md`, lane spec `docs/design/ops.md`. It is **deployed on
+Cloudflare Workers, with no public address yet**, so the checklist below says what the code does today and what is still
 open.
 
 ## Wall-screen mode
@@ -49,7 +49,7 @@ must act.
 | # | Item | State | Evidence or next step |
 | --- | --- | --- | --- |
 | 1 | Owner, one-page brief, client signer | N | Needs a GAA signer (owner action, #2910). This page is the brief's runbook half |
-| 2 | Status component on status.barrels.gd | N | App is not deployed; add a component fed by `/api/health` when it is (owner: Better Stack) |
+| 2 | Status component on status.barrels.gd | N | App has no public address yet; add a component fed by `/api/health` when it does (owner: Better Stack) |
 | 3 | Errors reach Sentry, someone alerted | N | No Sentry in the app yet (follow-up with deployment) |
 | 4 | Backup and restore | Y (n/a) | The app holds no data; every record lives in the API database, covered by the nightly encrypted backup |
 | 5 | End-to-end tests on the top 3 journeys | P | Unit and route tests cover the picture, the two forms and wall mode. Staging journeys (see the picture, add an entry, open an incident) need the deployment |

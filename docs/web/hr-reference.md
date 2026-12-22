@@ -6,7 +6,7 @@
 
 How the HR app works, moved unchanged out of `apps/web/hr/AGENTS.md` so agents load it only when they work on that area. The AGENTS.md file keeps the rules in short form and says which section to read. Paths without a folder are under `apps/web/hr/`. Keep this file current in the PR that changes the behaviour.
 
-Port **3016**. Host `hr.barrels.gd`, planned and not deployed (S1 scaffold). Barrels
+Port **3016**. Host `hr.barrels.gd`: deployed on Cloudflare Workers, no public address yet. Barrels
 HR is a separate multi-organisation app: the organisation is in the path
 (`hr.barrels.gd/<orgSlug>/...`). HR screens still live in `apps/web/gaa-admin`
 (`/hr`) until a later slice moves them here; the portal's HR dashboard links here when `HR_APP_URL` is set (#2273). Redirects of old portal paths wait until each screen is live in production. Backend and contract:

@@ -1,8 +1,8 @@
 # Ops on Cloudflare Workers: runbook
 
-**Status:** Staging Worker `ops-web-staging` is deployed and `ops.staging.barrels.gd` is attached (behind Access). No production Worker exists yet; production go-live is planned for Wed 23 Dec 2026 (section below). No Docker service exists for ops.  
+**Status:** Staging Worker `ops-web-staging` is deployed and `ops.staging.barrels.gd` is attached (behind Access). The production Worker `ops-web` exists since 22 December 2026, with no public address yet; go-live is planned for Mon 28 Dec 2026 (section below). No Docker service exists for ops.  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-21  
+**Last updated:** 2026-12-22  
 **Issue:** #4265 slice O1 (ADR-0073 phase 3, #2653)
 
 `apps/web/ops` (the operations picture desk, `ops.barrels.gd/<org>`) builds for
@@ -83,12 +83,12 @@ put them in a file, a chat or a shell history line.
    attach `ops.barrels.gd` to `ops-web` the same way. Keep the Docker service
    (none yet) out of this until a later slice decides.
 
-## Production go-live (planned Wed 23 Dec 2026, #4265)
+## Production go-live (planned Mon 28 Dec 2026, #4265)
 
-Why `ops.barrels.gd` redirects to the homepage today (checked 21 Dec 2026): the zone's
+Why `ops.barrels.gd` redirects to the homepage today (checked 22 Dec 2026): the zone's
 "Unbuilt and unknown hosts to the Barrels homepage" rule (302 to `https://barrels.gd/`)
-does not exempt the host, and no production Worker `ops-web` exists (the staging
-Worker `ops-web-staging` and its staging host do). On `dev` the allowlist in
+does not exempt the host. The production Worker `ops-web` exists since 22 December
+2026 but has no public address yet. On `dev` the allowlist in
 `scripts/production/cloudflare-hosts.json` lists `hr` and `ops`, but **`main` and `v1.28.0`
 do not**: commit 2b117c1fd (the allowlist entries and `deploy-hr-workers.yml` /
 `deploy-ops-workers.yml`) is in neither. The compose lines (`HR_APP_URL`, `OPS_APP_URL`,

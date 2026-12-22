@@ -20,8 +20,8 @@ const nextConfig: NextConfig = {
   // issue). A request with a Content-Length over the cap still gets the 413.
   experimental: { proxyClientMaxBodySize: PROXY_BODY_LIMIT_BYTES },
   outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
-  // The CSP is set per request by src/proxy.ts (nonce, Report-Only until a
-  // clean report window, docs/security.md). The second rule keeps only the
+  // The CSP is set and enforced per request by src/proxy.ts (nonce,
+  // docs/security.md). The second rule keeps only the
   // Reporting-Endpoints header; outside production the helper returns none,
   // and Next rejects an empty rule.
   headers() {

@@ -189,7 +189,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      `curl -sI https://<host>/` answers 307 to `/signin`.
    - Full sign-in through `https://auth.barrels.gd`; an organisation page loads (HR staff page,
      ops Now view); an ops non-member gets 404.
-   - Security headers and the CSP Report-Only header are present (`curl -sI`).
+   - Security headers and the enforcing `Content-Security-Policy` header are present
+     (`curl -sI`), and the browser console shows no policy violation.
    - The body limit holds on the live hosts: the 4a checks against `https://hr.barrels.gd/signin` and `https://ops.barrels.gd/api/picture/gaa` (no Access token) answer 413.
    - `wrangler tail` shows no 403 from the API.
    - A Sentry test event from HR arrives (no personal data).

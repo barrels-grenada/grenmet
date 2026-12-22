@@ -17,7 +17,7 @@ vi.mock("@/env", () => ({
 
 import { proxy } from "./proxy";
 
-const POLICY_HEADER = "content-security-policy-report-only";
+const POLICY_HEADER = "content-security-policy";
 const SCRIPT_NONCE = /'nonce-([A-Za-z0-9+/=]+)'/u;
 
 function call(
@@ -51,7 +51,7 @@ function scriptSrc(value: string | null): string {
   );
 }
 
-describe("hr proxy content security policy (nonce, Report-Only, #2348)", () => {
+describe("hr proxy content security policy (nonce, enforced, #2348)", () => {
   it("sends a fresh nonce per request, strict-dynamic, no unsafe-inline", () => {
     const a = scriptSrc(
       call("/acme", { cookie: "hr_session=abc" }).headers.get(POLICY_HEADER)
@@ -65,14 +65,6 @@ describe("hr proxy content security policy (nonce, Report-Only, #2348)", () => {
     expect(a).toContain("'strict-dynamic'");
     expect(a).not.toContain("unsafe-inline");
     expect(a).not.toContain("unsafe-eval");
-  });
-
-  it("never sends an enforcing Content-Security-Policy", () => {
-    expect(
-      call("/acme", { cookie: "hr_session=abc" }).headers.get(
-        "content-security-policy"
-      )
-    ).toBeNull();
   });
 
   it("puts the policy on the sign-in redirect for a signed-out visitor", () => {
@@ -94,13 +86,18 @@ describe("hr proxy content security policy (nonce, Report-Only, #2348)", () => {
     const spoofed = "script-src 'nonce-c3Bvb2ZlZA==' 'unsafe-inline'";
     const response = call("/acme", {
       cookie: "hr_session=abc",
-      extra: { "content-security-policy": spoofed, [POLICY_HEADER]: spoofed },
+      extra: {
+        [POLICY_HEADER]: spoofed,
+        "content-security-policy-report-only": spoofed,
+      },
     });
     const forwarded =
       response.headers.get(`x-middleware-request-${POLICY_HEADER}`) ?? "";
     expect(forwarded).not.toContain("c3Bvb2ZlZA==");
     expect(
-      response.headers.get("x-middleware-request-content-security-policy")
+      response.headers.get(
+        "x-middleware-request-content-security-policy-report-only"
+      )
     ).toBeNull();
     const nonce = SCRIPT_NONCE.exec(forwarded)?.[1];
     expect(nonce).toBeTruthy();
@@ -116,6 +113,19 @@ describe("hr proxy content security policy (nonce, Report-Only, #2348)", () => {
     expect(report.headers.get("cache-control")).toBeNull();
     expect(call("/api/health").headers.get("cache-control")).toBeNull();
   });
+
+  it.each([
+    ["/signin?returnTo=%2Facme&_rsc=abc12", {}],
+    ["/auth/start", { rsc: "1", "next-router-prefetch": "1" }],
+  ])(
+    "answers a client fetch of %s without a cross-origin redirect",
+    (path, extra) => {
+      const response = call(path, { extra });
+      expect(response.status).toBe(200);
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.get(POLICY_HEADER)).toContain("'nonce-");
+    }
+  );
 
   it("sends no policy outside production", () => {
     expect(

@@ -12,8 +12,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   reactCompiler: true,
-  // The CSP is set per request by src/proxy.ts (nonce, Report-Only until a
-  // clean report window, docs/security.md). The first rule sends the baseline
+  // The CSP is set and enforced per request by src/proxy.ts (nonce,
+  // docs/security.md). The first rule sends the baseline
   // security headers on pages; the second keeps only the Reporting-Endpoints header; outside production the helper returns none,
   // and Next rejects an empty rule.
   headers() {

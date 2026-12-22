@@ -335,6 +335,11 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   // The public weather site: static policy, no production CSP report for 14
   // days with public traffic, checked 21 Dec 2026 (#2348).
   "gms",
+  // Staff apps with no third-party origin, enforced before their first
+  // production traffic: the evidence is a browser walk of a production build,
+  // not a report window (#2348).
+  "hr",
+  "ops",
 ]);
 
 /**
@@ -344,8 +349,8 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
  * sends no CSP header for them, because a static header could not carry the
  * nonce. Nonces make every page of the app dynamically rendered (#2348):
  * admin from slice 2, account and auth from slice 3, bookings from slice 4,
- * gmsdash from slice 5, gaa-admin and hr from slice 6 (Report-Only first: gmsdash,
- * gaa-admin and hr are not yet in `ENFORCED_APPS`). An inline `<script>` the app renders itself
+ * gmsdash from slice 5, gaa-admin and hr from slice 6 (gmsdash and gaa-admin
+ * are not yet in `ENFORCED_APPS`). An inline `<script>` the app renders itself
  * (next-themes' or the theme boot script) must carry the nonce, read with
  * `scriptNonceFromHeaders`.
  */
@@ -369,14 +374,18 @@ export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
 export const CSP_REPORT_PATH = "/csp-report";
 
 /**
- * Apps whose browser reports to their own `/csp-report` route. The nonce apps,
- * plus `gms`: it keeps its static policy (a nonce would make the cached
- * `/alerts` pages dynamic) but its page addresses carry tokens
- * (`/climate/newsletter/preferences?token=`, `/preview?token=`), which must
- * never reach Sentry (ADR-0037).
+ * Apps whose browser reports to their own `/csp-report` route: every app with a
+ * server to run one. A report sent straight to Sentry carries the page's full
+ * address (tokens in a query string, `/preview?token=`) and reaches it from the
+ * visitor's own connection; neither may happen (ADR-0037). The static exports
+ * (docs, signal, mbia, elections, babydoll) have no route handler and still
+ * report directly (#2348).
  */
 export const SAME_ORIGIN_REPORT_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   ...NONCE_APPS,
+  "cap",
+  "cms",
+  "events",
   "gms",
 ]);
 

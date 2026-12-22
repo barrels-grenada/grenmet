@@ -35,7 +35,7 @@ lists what differs.
 - **No Sentry and no `RESEND_API_KEY`.** Ops does not send mail, so the build and
   the Worker need no placeholder key (gaa-admin needs one).
 - **The nonce CSP runs on workerd as on Node.** `src/proxy.ts` sets a per-request
-  nonce CSP (Report-Only, reports to `/csp-report`) and turns off Cloudflare's HTML
+  nonce CSP (enforced, `ENFORCED_APPS`) and turns off Cloudflare's HTML
   rewrites with `Cache-Control: ... no-transform`, so the rewrites do not add
   scripts without the nonce. Nothing ops-specific is needed for workerd.
 
@@ -189,7 +189,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      `curl -sI https://<host>/` answers 307 to `/signin`.
    - Full sign-in through `https://auth.barrels.gd`; an organisation page loads (HR staff page,
      ops Now view); an ops non-member gets 404.
-   - Security headers and the CSP Report-Only header are present (`curl -sI`).
+   - Security headers and the enforcing `Content-Security-Policy` header are present
+     (`curl -sI`), and the browser console shows no policy violation.
    - The body limit holds on the live hosts: the 4a checks against `https://hr.barrels.gd/signin` and `https://ops.barrels.gd/api/picture/gaa` (no Access token) answer 413.
    - `wrangler tail` shows no 403 from the API.
    - A Sentry test event from HR arrives (no personal data).
@@ -235,7 +236,7 @@ stay signed in after a rollback.
 **Not verified:** a real deploy, custom domains, the R2 cache under load, sign-in
 through auth.barrels.gd on workerd, a signed-in picture (needs a staff session),
 `/csp-report` reached on the Worker, and the Worker bundle size against the plan
-limit. Enforcing CSP is not on; it waits for a clean Report-Only window.
+limit. CSP enforcement came after this check (`docs/security.md`).
 
 ## Deploy workflow and edge (#1887)
 

@@ -56,7 +56,7 @@ describe("proxy content security policy", () => {
     try {
       const policy = () =>
         proxy(request("/", "ops_session=abc")).headers.get(
-          "content-security-policy-report-only"
+          "content-security-policy"
         ) ?? "";
       const a = policy();
       const b = policy();
@@ -70,4 +70,13 @@ describe("proxy content security policy", () => {
       mode.nodeEnv = "test";
     }
   });
+
+  it.each(["/signin?returnTo=%2Fgaa&_rsc=abc12", "/auth/start?_rsc=abc12"])(
+    "answers a client fetch of %s without a cross-origin redirect",
+    (path) => {
+      const response = proxy(request(path));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("location")).toBeNull();
+    }
+  );
 });

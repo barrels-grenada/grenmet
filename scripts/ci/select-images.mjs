@@ -219,9 +219,9 @@ export const coverageApps = [
   "bookings",
   "cap",
   "events",
+  "gms",
   // The app key of apps/web/gaa-admin (release-scope.mjs).
   "gmsadmin",
-  "gms",
   "gmsdash",
   "mbia",
   "signal",

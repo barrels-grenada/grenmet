@@ -3,7 +3,7 @@
   // off until the owner deploys it and attaches a domain. Docker stays live.
   // Runbook: docs/operations/gaa-admin-on-workers.md
   "$schema": "node_modules/wrangler/config-schema.json",
-  "main": ".open-next/worker.js",
+  "main": "body-limit-worker.mjs",
   "name": "gaa-admin-web",
   "compatibility_date": "2026-11-01",
   // nodejs_compat also fills process.env from vars and secrets, which env.ts and

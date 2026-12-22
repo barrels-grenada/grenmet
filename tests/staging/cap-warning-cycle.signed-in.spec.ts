@@ -128,18 +128,30 @@ function deskCall(
 /**
  * Where the warning stands once no call from the closed page can still be
  * running: a call that had already left may publish some seconds later, so an
- * unpublished answer is read again until the time is up.
+ * unpublished answer is read again until the time is up. The poll only waits: a
+ * read that fails there is tried again. The answer is the read after it, which
+ * must succeed and name a state, so an unread warning never passes as a draft.
  */
 async function settledState(page: Page, alertId: string): Promise<string> {
-  const until = Date.now() + SETTLE_MS;
-  while (true) {
-    const read = await deskCall(page, "GET", `/cap/alerts/${alertId}`);
-    if (FINAL_STATES.has(read.state) || Date.now() >= until) {
-      expect(read.ok, "the exercise warning could not be read").toBe(true);
-      return read.state;
-    }
-    await page.waitForTimeout(SETTLE_STEP_MS);
-  }
+  const read = () => deskCall(page, "GET", `/cap/alerts/${alertId}`);
+  await expect
+    .poll(
+      () =>
+        read().then(
+          ({ state }) => FINAL_STATES.has(state),
+          () => false
+        ),
+      { intervals: [SETTLE_STEP_MS], timeout: SETTLE_MS }
+    )
+    .toBe(true)
+    // Not final when the time is up: the read below decides.
+    .catch(() => undefined);
+  const last = await read();
+  expect(
+    last.ok && last.state !== "",
+    "the exercise warning could not be read"
+  ).toBe(true);
+  return last.state;
 }
 
 test.describe("CAP desk, warning cycle", {

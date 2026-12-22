@@ -48,7 +48,9 @@ its `_comment`); only `staging.barrels.gd` hosts are allowed.
 GitHub fires a schedule, and a `workflow_run` trigger, only from the workflow
 files on the **default branch** (`main`). The workflow is on `main` (checked
 3 Dec 2026), so the schedule and the smoke workflow fire on their own. To run
-a cut out of schedule the owner dispatches it:
+a cut out of schedule the owner dispatches it, or the lead session does when
+`dev` is green and the last Staging Smoke passed, and tells the owner afterwards
+(owner, 21 December 2026, staging only; `docs/scrum.md` → Release, rule 2):
 `gh workflow run promote-staging.yml --ref main`. The smoke script also runs by
 hand: `node scripts/ops/staging-smoke.mjs`. The promote job refuses to run from
 any other branch.

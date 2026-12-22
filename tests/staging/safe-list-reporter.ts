@@ -1,3 +1,5 @@
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type {
   FullConfig,
   FullResult,
@@ -7,6 +9,11 @@ import type {
   TestError,
   TestResult,
 } from "@playwright/test/reporter";
+import {
+  judgeRun,
+  PARKED_WARNING,
+  parkedSpecs,
+} from "../../scripts/ops/parked-journeys.mjs";
 
 /**
  * The line reporter of the staging journeys: Playwright's `list` with the
@@ -25,6 +32,11 @@ import type {
  *
  * Before the verdict it prints one `journey counts` line. Release readiness
  * reads it and refuses a log whose listed skips do not match the count.
+ *
+ * Journeys of parked products (scripts/ops/parked-journeys.json, #1634) warn
+ * and do not stop a release: when they are the only thing wrong, this reporter
+ * turns the failed run into a passed one. Each failure is printed by name as
+ * "warning, parked product" and every parked journey is in the job summary.
  */
 
 /** The projects whose failure detail is withheld: those that sign in. */
@@ -91,6 +103,37 @@ function projectOf(test: TestCase): string {
   return test.parent.project()?.name ?? "";
 }
 
+/** The list's parked specs; a missing option or file parks nothing. */
+function readParked(
+  file: string | undefined,
+  specDir: string
+): ReadonlySet<string> {
+  if (!file) {
+    return new Set();
+  }
+  try {
+    const parked = parkedSpecs(readFileSync(file, "utf8"), (spec: string) =>
+      existsSync(join(specDir, spec))
+    );
+    if (parked.size === 0) {
+      process.stdout.write(
+        "::warning::The parked journeys list is not valid: every journey blocks.\n"
+      );
+    }
+    return parked;
+  } catch {
+    process.stdout.write(
+      "::warning::The parked journeys list could not be read: every journey blocks.\n"
+    );
+    return new Set();
+  }
+}
+
+/** A test's spec file: the third part of its title path, after root and project. */
+const specOf = (test: TestCase): string => test.titlePath()[2] ?? "";
+const titleOf = (test: TestCase): string =>
+  test.titlePath().slice(1).join(" > ");
+
 export default class SafeListReporter implements Reporter {
   private withholdsAny = false;
   private readonly out = process.stdout;
@@ -103,6 +146,18 @@ export default class SafeListReporter implements Reporter {
   private readonly finals = new Map<string, "other" | "passed" | "skipped">();
   private quarantined: readonly string[] = [];
   private planned = 0;
+  private tests: readonly TestCase[] = [];
+  private parked: ReadonlySet<string> = new Set();
+  private warned: readonly string[] = [];
+  private failOnFlaky = false;
+  private runError = false;
+  private readonly parkedFile: string | undefined;
+  private readonly summaryFile: string | undefined;
+
+  constructor(options: { parkedFile?: string; summaryFile?: string } = {}) {
+    this.parkedFile = options.parkedFile;
+    this.summaryFile = options.summaryFile || undefined;
+  }
 
   printsToStdio(): boolean {
     return this.prints;
@@ -111,6 +166,9 @@ export default class SafeListReporter implements Reporter {
   onBegin(config: FullConfig, suite: Suite): void {
     const tests = suite.allTests();
     this.planned = tests.length;
+    this.tests = tests;
+    this.parked = readParked(this.parkedFile, config.rootDir);
+    this.failOnFlaky = Boolean(config.failOnFlakyTests);
     this.quarantined = config.metadata?.quarantinedJourneys ?? [];
     this.withholdsAny = tests.some((test) =>
       WITHHELD_PROJECTS.has(projectOf(test))
@@ -164,10 +222,18 @@ export default class SafeListReporter implements Reporter {
   onError(error: TestError): void {
     // An error tied to no test (setup, teardown, a worker crash) could still
     // carry page text when signed-in journeys are in the run.
+    this.runError = true;
     this.err.write(`${formatError(error, this.withholdsAny)}\n`);
   }
 
-  onEnd(result: FullResult): void {
+  onEnd(result: FullResult): { status: FullResult["status"] } {
+    // Nothing parked: the run's own verdict stands.
+    const verdict =
+      this.parked.size === 0
+        ? { status: result.status, warned: [] }
+        : this.judge(result.status);
+    const status = verdict.status as FullResult["status"];
+    this.warned = verdict.warned;
     if (this.ended === 0 && this.listed) {
       this.out.write(`${this.listed}\n`);
     }
@@ -181,7 +247,48 @@ export default class SafeListReporter implements Reporter {
     if (this.ended > 0 || !this.listed) {
       this.writeCounts();
     }
-    this.out.write(`\nrun ${result.status}\n`);
+    this.writeParked();
+    this.out.write(`\nrun ${status}\n`);
+    return { status };
+  }
+
+  private judge(status: FullResult["status"]) {
+    return judgeRun({
+      status,
+      runError: this.runError,
+      failOnFlaky: this.failOnFlaky,
+      parked: this.parked,
+      tests: this.tests.map((test) => ({
+        title: titleOf(test),
+        spec: specOf(test),
+        ran: test.results.length > 0,
+        outcome: test.outcome(),
+      })),
+    });
+  }
+
+  /** Names each warning in the log, and every parked journey in the summary. */
+  private writeParked(): void {
+    for (const title of this.warned) {
+      this.out.write(`\n${PARKED_WARNING}: ${title}`);
+      this.out.write(`\n::warning::${PARKED_WARNING}: ${title}`);
+    }
+    const parked = this.tests.filter((test) => this.parked.has(specOf(test)));
+    if (!(this.summaryFile && parked.length > 0)) {
+      return;
+    }
+    const lines = parked.map((test) => {
+      const title = titleOf(test);
+      if (this.warned.includes(title)) {
+        return `- ${PARKED_WARNING}: ${title}`;
+      }
+      const final = this.finals.get(test.id) ?? "did not run";
+      return `- ${final}, parked product: ${title}`;
+    });
+    appendFileSync(
+      this.summaryFile,
+      `### Parked-product journeys (report only)\n\n${lines.join("\n")}\n`
+    );
   }
 
   /** Quarantined journeys never run, so they are listed and counted here. */
@@ -189,14 +296,18 @@ export default class SafeListReporter implements Reporter {
     for (const name of this.quarantined) {
       this.out.write(`\nskipped [quarantine] quarantine > ${name}`);
     }
-    const finals = [...this.finals.values()];
+    const warned = new Set(this.warned);
+    const finals = this.tests
+      .filter((test) => !warned.has(titleOf(test)))
+      .map((test) => this.finals.get(test.id));
     const passed = finals.filter((final) => final === "passed").length;
     const skipped =
       finals.filter((final) => final === "skipped").length +
       this.quarantined.length;
     const total = this.planned + this.quarantined.length;
+    const warnings = warned.size > 0 ? `, warned ${warned.size}` : "";
     this.out.write(
-      `\njourney counts: passed ${passed}, skipped ${skipped}, total ${total}\n`
+      `\njourney counts: passed ${passed}, skipped ${skipped}${warnings}, total ${total}\n`
     );
   }
 }

@@ -210,7 +210,9 @@ is how to recover from a bad one.
   `pnpm check:ci` or `pnpm type-check` locally (promotion reuses dev's results when
   the tree matches; a local full run is killed by the memory cap, use
   `turbo run <task> --concurrency=2` if one is ever needed).
-- Merges into `dev` carry on at any time; the automatic cuts take whatever is on
+- Merges into `dev` carry on at any time, except while Staging Smoke has been
+  red for more than two hours, when only what rule 2 allows is queued
+  (`docs/scrum.md` → Release); the automatic cuts take whatever is on
   `dev` at each hourly cut (`docs/scrum.md` → Release). In a manual promotion,
   land the last PRs back to back before opening the promotion PR.
 - Run the `land` skill's pre-merge checklist (types, lint, Docker names, env drift, API-client
@@ -387,6 +389,16 @@ The draft's generated notes only list pull request titles. Before publishing, ad
 
 - API readiness: `curl -fsS https://api.barrels.gd/api/v1/utils/ready/` (the liveness `health-check/` always answers `true`, so it proves only that the process runs)
 - Spot-check app domains: `auth` / `admin` / `account` / `gms` / `weather` / `cap` / `gmsdash` / `cms` / `docs` / `signal` / `mbia` / `events` / `bookings` `.barrels.gd`.
+
+## 6. Review after the release
+
+Within two days of a production release the lead re-reads the actions of the
+previous review first and says for each whether it was done, and why. Then the
+lead has the repository, the agent rules and the measured delivery numbers read
+afresh, and gives the owner one plan with at most five actions, each with one
+owner, a date and a check. At least one is something only a person can do. An
+action not started twice in a row is dropped. Private notes are never quoted in
+this repository.
 
 ## Irreversible data migrations need a verified backup first
 

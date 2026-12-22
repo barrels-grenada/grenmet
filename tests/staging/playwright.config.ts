@@ -194,6 +194,16 @@ function projects(): NonNullable<
       ];
 }
 
+// Parked-product journeys warn and do not stop a release (#1634). Staging runs
+// only: the local target gates pull requests and every journey blocks there.
+const LIST_OPTIONS = {
+  parkedFile:
+    localTarget || productionOnly
+      ? undefined
+      : join(process.cwd(), "scripts/ops/parked-journeys.json"),
+  summaryFile: process.env.GITHUB_STEP_SUMMARY,
+};
+
 /**
  * Journeys against the deployed staging stack (owner decision, 11 Nov 2026):
  * run after each staging deploy by .github/workflows/staging-smoke.yml, or by
@@ -244,13 +254,16 @@ export default defineConfig<StagingOptions>({
     ? [
         // Not `list`: that prints every failure's full message, which for a
         // signed-in journey can hold staff names (#3535). See the file.
-        ["./safe-list-reporter.ts"],
+        ["./safe-list-reporter.ts", LIST_OPTIONS],
         ["html", { open: "never", outputFolder: "playwright-report" }],
         // Names the journeys skipped for a missing secret; fails the run when
         // that secret is required (#4343).
         ["./skip-report.ts", REQUIRE_FLAGS],
       ]
-    : [["./safe-list-reporter.ts"], ["./skip-report.ts", REQUIRE_FLAGS]],
+    : [
+        ["./safe-list-reporter.ts", LIST_OPTIONS],
+        ["./skip-report.ts", REQUIRE_FLAGS],
+      ],
   // A committed .only must fail the CI run, not skip the other tests.
   forbidOnly: Boolean(process.env.CI),
   use: {

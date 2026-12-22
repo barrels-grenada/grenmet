@@ -11,6 +11,7 @@ import * as z from "zod";
 export const capPostEventReviewCreateSchema = z.object({
   /**
    * Body
+   * A blank note is refused.
    */
   body: z.string().min(1).max(4000),
 });

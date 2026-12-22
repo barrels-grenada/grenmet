@@ -1,6 +1,6 @@
 # Restore drill
 
-**Status:** Passed against the production backup. Run 41789991594 (2026-11-04) succeeded: the restore step took about 1.5 minutes and the whole run 1 minute 57 seconds. Run 42679143332 (2026-11-09) passed end to end and closed [#926](https://github.com/barrels-grenada/grenmet/issues/926). Runs monthly (see Schedule below); the application check (`api_check`) has not been run.  
+**Status:** Passed against the production backup. Run 41789991594 (2026-11-04) succeeded: the restore step took about 1.5 minutes and the whole run 1 minute 57 seconds. Run 42679143332 (2026-11-09) passed end to end and closed [#926](https://github.com/barrels-grenada/grenmet/issues/926). Runs twice a month, the 1st (newest set) and the 15th (oldest kept set) (see Schedule below); the scheduled runs of 1 and 15 December 2026 succeeded; the application check (`api_check`) has not been run.  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-22  
 
@@ -69,7 +69,7 @@ RESTORE_CONTAINER=grenmet-restore-1 scripts/production/restore-core.sh app_prod.
 python3 scripts/production/restore-drill.py production --heads heads.json --age-identity ~/path/to/age-key.txt
 ```
 
-**Monthly manual decrypt test (owner):** after the scheduled drill on the 1st, download
+**Monthly manual decrypt test (owner):** after the scheduled drill on the 1st or the 15th, download
 the newest `.age` object of `app_prod`, decrypt it with `age -d -i`, and run
 `pg_restore --list` on the result (or the full drill command above). Delete the plaintext
 afterwards. If this ever fails, the backups are unreadable: stop and raise it at once.
@@ -129,7 +129,8 @@ from the `grenmet-files-backup@cms-media` timer on the app droplet, with `/etc/g
 python3 scripts/production/restore-files.py success.json ./restored-media   # verifies size and SHA-256
 age -d -i ~/path/to/age-key.txt -o media.tar.gz restored-media/media.tar.gz.age
 mkdir media-check && tar -xzf media.tar.gz -C media-check   # inspect first
-# Into the live volume only with web-cms stopped, then start it again:
+# Stop the web-cms container first (a copy into a running CMS can corrupt uploads),
+# run this, then start web-cms again:
 docker run --rm -v <project>_cms-media:/target -v "$PWD/media-check:/src:ro" <tar image> sh -c 'cp -a /src/. /target/'
 ```
 
@@ -387,8 +388,8 @@ fewer rows than today's.
 
 ## Schedule
 
-The drill runs on the 1st of each month at 05:30 UTC against the newest production
-backup set and the latest release, with no API check. GitHub can start it many hours late:
+The drill runs on the 1st and the 15th of each month at 05:30 UTC: the 1st against the newest production
+backup set and the latest release (no API check), the 15th against the oldest kept set (below). GitHub can start it many hours late:
 the runs of 1 and 15 December 2026 started 18 h 38 min and 19 h 57 min after their time.
 A scheduled run uses the drill script on `main`, so a fix counts once it is merged there. On the 15th at 05:30 UTC it
 restores the oldest kept production set instead. Two dates rather than two restores in

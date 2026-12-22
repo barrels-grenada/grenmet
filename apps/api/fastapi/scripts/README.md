@@ -30,7 +30,7 @@ preview by default and write only with `--apply`.
 | `seed_public_holidays.py` | Seed a year of Grenada public holidays into `hr.public_holiday` |
 | `seed_staging_demo.py` | Staging-only demo data for Barrels Bookings and Barrels Events (see below) |
 | `seed_events_demo.py`, `seed_hr_leave_demo.py` | Local demo data for Events and HR leave approval |
-| `seed_e2e_cap.py`, `seed_e2e_hr.py`, `e2e_wis2.py` | Browser-journey fixtures (ADR-0081 step 5) |
+| `seed_e2e_cap.py`, `seed_e2e_hr.py`, `e2e_wis2.py`, `e2e_worker.py` | Browser-journey fixtures (ADR-0081 step 5) |
 | `check_onboarding.py` | Read-only onboarding preflight; `--require-complete` for acceptance gates |
 | `leave_reconciliation.py` | Read-only CSV comparing the leave ledger with legacy balance and carry-over tables; `--require-reconciled` exits 1 on findings. Output contains staff emails: HR only |
 | `import_roster.py`, `import_roster_json.py` | Import a monthly duty roster from a CSV grid or the converter's JSON file |

@@ -13,6 +13,7 @@ export interface OpsSession {
   accessToken: string;
   email: string;
   name: string;
+  userId: string;
 }
 
 /**
@@ -34,6 +35,7 @@ export const getSession = cache(async (): Promise<OpsSession | null> => {
       accessToken: access_token,
       email: user.email,
       name: user.full_name || user.email,
+      userId: user.id,
     };
   } catch (error) {
     // 401/403: the session ended or was revoked; signing in again explains why.

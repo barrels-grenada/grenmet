@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import suppress
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import Annotated, Any
@@ -23,6 +25,7 @@ from src.utils import export_stream
 from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
+    climate_cache,
     climate_public,
     crosscheck,
     deliveries,
@@ -33,6 +36,7 @@ from . import (
     ingest,
     metar,
     missing_hours,
+    observation_date,
     public,
     qc,
     qc_limits,
@@ -272,17 +276,28 @@ async def validate_synop_observation(
     # The station's pressure amounts (78958: owner confirmed); none if unknown.
     station = await stations.pressure_for(register, body.workbook.station_id)
     workbook = derive.apply_to_workbook(body.workbook, station)
+    impossible = (
+        []
+        if body.observed_at is None
+        # A correction keeps its date, which may be an archive one (``entries.correct``).
+        else observation_date.check(
+            body.observed_at, now=datetime.now(UTC), archive=body.is_correction
+        )
+    )
     # The saved observations of the previous hours, for the hour-to-hour warnings.
     history = (
         {}
-        if body.observed_at is None
+        if body.observed_at is None or impossible
         else await entries.history_for(
             register, body.workbook.station_id, body.observed_at
         )
     )
     issues, decoded, want = rules.validate_synop_expected(workbook, station, history)
     if body.observed_at is not None:
-        issues = [*issues, *rules.check_observation_time(workbook, body.observed_at)]
+        issues = [
+            *issues,
+            *(impossible or rules.check_observation_time(workbook, body.observed_at)),
+        ]
     valid = all(issue.severity != "error" for issue in issues)
     return SynopValidationResponse(
         valid=valid,
@@ -1503,7 +1518,8 @@ async def public_month_summary(
         "non-rejected SYNOPs, for one UTC year, per month and for the year: TXx "
         "and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h "
         "rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under "
-        "and from 1 mm; a day without a total ends a run), R20mm, PRCPTOT, SDII, "
+        "and from 1 mm; a day without a total ends a run; the year counts the runs "
+        "ending in it), R20mm, PRCPTOT, SDII, "
         "Rx5day (5-day windows ending in the period, so a window may start in the "
         "previous month or year), TXge30, TXge35 and TMm. Days are UTC dates. "
         "Figures are null when not reported, never zero. The ETCCDI missing-data "
@@ -1512,7 +1528,9 @@ async def public_month_summary(
         "variable is listed in `incomplete`; `*_days` and `expected_days` give "
         "coverage, so the current year reads incomplete, not low. "
         "Provisional until every contributing reading is accepted. `climate` is "
-        "null with no readings. Returns 503 when the register is unavailable."
+        "null with no readings for the year; `years` holds the whole-year values "
+        "of every year with readings, or is null when they cannot be calculated. "
+        "Returns 503 when the register is unavailable."
     ),
     responses={
         429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
@@ -1534,14 +1552,27 @@ async def public_climate_indices(
     )
     if session is None:
         return unavailable
+    if climate_cache.register_down():
+        return unavailable
+    years = None
     try:
-        climate = await climate_public.climate_year(session, year, datetime.now(UTC))
+        # The whole answer is in time for the public site's 5 s limit.
+        async with asyncio.timeout(climate_cache.REQUEST_SECONDS):
+            now = datetime.now(UTC)
+            # First: a request waiting on the shared calculation holds no connection.
+            with suppress(climate_cache.YearsUnavailableError):
+                years = await climate_public.climate_years(now)
+            climate = await climate_public.climate_year(session, year, now)
     except SQLAlchemyError, OSError, TimeoutError:
+        if years is None:
+            climate_cache.remember_register_down()
         return unavailable
     response.headers["Cache-Control"] = (
         "public, max-age=900, stale-while-revalidate=3600"
+        if years is not None
+        else "public, max-age=15"
     )
-    return ClimateIndicesResponse(climate=climate)
+    return ClimateIndicesResponse(climate=climate, years=years)
 
 
 @router.get(

@@ -1,17 +1,14 @@
 import { linkablePage } from "@barrelsgd/gms/linkable-pages";
-import { isProductKind, productTitle } from "@barrelsgd/gms/products";
+import {
+  isForecastKind,
+  isProductKind,
+  productTitle,
+} from "@barrelsgd/gms/products";
 import type { EditorialLink, LinkCategory } from "./editorial-links";
 
 type Fetcher = typeof fetch;
 
 const TIMEOUT_MS = 3000;
-const FORECAST_KINDS = new Set([
-  "morning",
-  "midday",
-  "evening",
-  "outlook",
-  "marine-forecast",
-]);
 /** An issued product's id: a UUID, the only form the product feed uses. */
 const PRODUCT_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -88,7 +85,10 @@ async function productCheck(
       title: issued
         ? `${productTitle(body.kind)} · issued ${issued}`
         : productTitle(body.kind),
-      category: FORECAST_KINDS.has(body.kind) ? "forecast" : "bulletin",
+      category:
+        isForecastKind(body.kind) || body.kind === "outlook"
+          ? "forecast"
+          : "bulletin",
     },
     state: "ok",
   };

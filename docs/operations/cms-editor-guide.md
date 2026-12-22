@@ -34,6 +34,34 @@ and tick **Main link** so the site shows the live details.
 **Based on:** when the first related link is an issued product, the card shows a
 "Based on the ..." line automatically (`basedOn`). You do not type it.
 
+## Card pictures
+
+**GMS Content → Card pictures** holds one standing picture for each kind of card
+on the weather homepage: Forecast, Marine Forecast, Tropical Weather Outlook,
+Climate Bulletin and Plan your week. It stays when a new issue goes out.
+
+1. Upload the picture to the media library and give it **Alt text** (what a
+   screen reader says).
+2. Choose it under the card's kind and type the **Credit**. It will not save
+   without a credit and Alt text.
+3. Optionally set **Show from** and **Show until**.
+
+A pinned desk post about one issue still shows its own picture on that card.
+Outside the dates, or with nothing chosen, the site shows its standard photo.
+You need the homepage permission to change these.
+
+- Each card has one slot. A new picture with a later **Show from** replaces the
+  current one as soon as you save; the standard photo shows until that time.
+- The dates are Grenada time.
+- A change shows on the next page load.
+- Use a 16:9 picture, at least 1200 x 675 pixels.
+
+Media edits follow the same rule as content edits.
+
+**Show from** and **Show until** decide only when a picture appears on the
+homepage. The file is public as soon as you upload it to the media library, so
+do not upload a picture that must stay private until a date.
+
 ## Social media sharing
 
 Open **Social media sharing** on the post.

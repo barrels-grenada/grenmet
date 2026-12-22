@@ -54,11 +54,13 @@ export function checkTakeOff(
     : "Take it off after the time it shows from.";
 }
 
-/** The signed-in name shown on a post: their username, or the part of an address before the @. */
-export function displayName(user: { username?: unknown } | null | undefined) {
-  const username = typeof user?.username === "string" ? user.username : "";
-  const name = username.includes("@") ? username.split("@")[0] : username;
-  return name?.trim() ? name.trim() : null;
+/**
+ * The name saved on a post: the one the API gives for the signed-in person, or null
+ * when they have none to show. Never their username or email address.
+ */
+export function authorNameOf(user: unknown): string | null {
+  const name = (user as { shownName?: unknown } | null | undefined)?.shownName;
+  return typeof name === "string" && name.trim() ? name.trim() : null;
 }
 
 export const stampPublication: CollectionBeforeValidateHook = ({
@@ -71,9 +73,9 @@ export const stampPublication: CollectionBeforeValidateHook = ({
   if (!data.publishedAt && data.status === PUBLISHED)
     data.publishedAt = firstPublishedAt(data.publishAt);
   data.author = operation === "create" ? req.user?.id : originalDoc?.author;
-  // Public on the site (the author relation itself is staff-only): who wrote it.
+  // Who wrote it. Staff-only here, like the author; the public feed shows it.
   data.authorName =
-    operation === "create" ? displayName(req.user) : originalDoc?.authorName;
+    operation === "create" ? authorNameOf(req.user) : originalDoc?.authorName;
   return data;
 };
 
@@ -137,8 +139,10 @@ export const workflowFields: Field[] = [
     admin: {
       readOnly: true,
       position: "sidebar",
-      description: "The name of whoever created the post, shown on the site.",
+      description:
+        "The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.",
     },
+    // Readers get it through the public feed only, which checks it (lib/author-name.ts).
   },
   {
     name: "author",
@@ -147,5 +151,14 @@ export const workflowFields: Field[] = [
     required: true,
     admin: { readOnly: true, position: "sidebar" },
     access: { read: staffField },
+  },
+  // Payload adds this field when it is missing. It is listed so that who reads it follows
+  // the same rule as the other fields (lib/reader-fields.ts).
+  {
+    name: "createdAt",
+    type: "date",
+    index: true,
+    label: ({ t }) => t("general:createdAt"),
+    admin: { disableBulkEdit: true, hidden: true },
   },
 ];

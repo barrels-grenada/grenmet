@@ -105,10 +105,12 @@ export interface Config {
   globals: {
     'weather-now': WeatherNow;
     homepage: Homepage;
+    'card-pictures': CardPicture;
   };
   globalsSelect: {
     'weather-now': WeatherNowSelect<false> | WeatherNowSelect<true>;
     homepage: HomepageSelect<false> | HomepageSelect<true>;
+    'card-pictures': CardPicturesSelect<false> | CardPicturesSelect<true>;
   };
   locale: null;
   widgets: {
@@ -215,12 +217,12 @@ export interface LivePost {
    */
   unpublishAt?: string | null;
   /**
-   * The name of whoever created the post, shown on the site.
+   * The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.
    */
   authorName?: string | null;
   author: number | User;
-  updatedAt: string;
   createdAt: string;
+  updatedAt: string;
 }
 /**
  * CMS access is managed by system administrators in GMS Admin → Users.
@@ -396,12 +398,12 @@ export interface DeskUpdate {
    */
   unpublishAt?: string | null;
   /**
-   * The name of whoever created the post, shown on the site.
+   * The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.
    */
   authorName?: string | null;
   author: number | User;
-  updatedAt: string;
   createdAt: string;
+  updatedAt: string;
 }
 /**
  * Images and documents for GMS website content.
@@ -419,6 +421,7 @@ export interface Media {
    * Who made or supplied it, e.g. "GMS / A. Example" or "NOAA".
    */
   credit?: string | null;
+  uploadedBy?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -551,12 +554,12 @@ export interface ReportNote {
    */
   unpublishAt?: string | null;
   /**
-   * The name of whoever created the post, shown on the site.
+   * The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.
    */
   authorName?: string | null;
   author: number | User;
-  updatedAt: string;
   createdAt: string;
+  updatedAt: string;
 }
 /**
  * Stories from our atmosphere and ocean: features that explain the weather, the sea and the climate around us.
@@ -690,12 +693,12 @@ export interface Story {
    */
   unpublishAt?: string | null;
   /**
-   * The name of whoever created the post, shown on the site.
+   * The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.
    */
   authorName?: string | null;
   author: number | User;
-  updatedAt: string;
   createdAt: string;
+  updatedAt: string;
 }
 /**
  * Questions about the weather: the questions people ask, each with a short answer and a full explainer.
@@ -818,12 +821,12 @@ export interface Question {
    */
   unpublishAt?: string | null;
   /**
-   * The name of whoever created the post, shown on the site.
+   * The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.
    */
   authorName?: string | null;
   author: number | User;
-  updatedAt: string;
   createdAt: string;
+  updatedAt: string;
 }
 /**
  * Discover: On this day, quizzes, Did you know facts and sky notes. Tonight's sun and moon times are calculated automatically.
@@ -905,12 +908,12 @@ export interface Discover {
    */
   unpublishAt?: string | null;
   /**
-   * The name of whoever created the post, shown on the site.
+   * The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.
    */
   authorName?: string | null;
   author: number | User;
-  updatedAt: string;
   createdAt: string;
+  updatedAt: string;
 }
 /**
  * Written automatically each time an item is published, taken down or scheduled. Editors can read it; nobody can change it.
@@ -1058,8 +1061,8 @@ export interface LivePostsSelect<T extends boolean = true> {
   unpublishAt?: T;
   authorName?: T;
   author?: T;
-  updatedAt?: T;
   createdAt?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1110,8 +1113,8 @@ export interface DeskUpdatesSelect<T extends boolean = true> {
   unpublishAt?: T;
   authorName?: T;
   author?: T;
-  updatedAt?: T;
   createdAt?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1162,8 +1165,8 @@ export interface ReportNotesSelect<T extends boolean = true> {
   unpublishAt?: T;
   authorName?: T;
   author?: T;
-  updatedAt?: T;
   createdAt?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1217,8 +1220,8 @@ export interface StoriesSelect<T extends boolean = true> {
   unpublishAt?: T;
   authorName?: T;
   author?: T;
-  updatedAt?: T;
   createdAt?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1262,8 +1265,8 @@ export interface QuestionsSelect<T extends boolean = true> {
   unpublishAt?: T;
   authorName?: T;
   author?: T;
-  updatedAt?: T;
   createdAt?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1308,8 +1311,8 @@ export interface DiscoverSelect<T extends boolean = true> {
   unpublishAt?: T;
   authorName?: T;
   author?: T;
-  updatedAt?: T;
   createdAt?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1318,6 +1321,7 @@ export interface DiscoverSelect<T extends boolean = true> {
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
   credit?: T;
+  uploadedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -1434,6 +1438,117 @@ export interface Homepage {
   createdAt?: string | null;
 }
 /**
+ * One picture for each kind of card on the weather homepage. It stays when a new issue goes out. A pinned desk post about an issue still shows its own picture.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "card-pictures".
+ */
+export interface CardPicture {
+  id: number;
+  briefing?: {
+    /**
+     * Best as 16:9, at least 1200 x 675 pixels. Its Alt text in the media library is the description read to screen readers.
+     */
+    image?: (number | null) | Media;
+    /**
+     * Printed under the picture, e.g. "Photo: GMS / A. Example". Needed with a picture.
+     */
+    credit?: string | null;
+    /**
+     * Optional, Grenada time. Empty: from now. A later time takes the current picture down at once; the standard photo shows until then.
+     */
+    showFrom?: string | null;
+    showFrom_tz?: 'America/Grenada' | null;
+    /**
+     * Optional, Grenada time. Empty: until you change it. A change shows on the next page load.
+     */
+    showUntil?: string | null;
+    showUntil_tz?: 'America/Grenada' | null;
+  };
+  marine?: {
+    /**
+     * Best as 16:9, at least 1200 x 675 pixels. Its Alt text in the media library is the description read to screen readers.
+     */
+    image?: (number | null) | Media;
+    /**
+     * Printed under the picture, e.g. "Photo: GMS / A. Example". Needed with a picture.
+     */
+    credit?: string | null;
+    /**
+     * Optional, Grenada time. Empty: from now. A later time takes the current picture down at once; the standard photo shows until then.
+     */
+    showFrom?: string | null;
+    showFrom_tz?: 'America/Grenada' | null;
+    /**
+     * Optional, Grenada time. Empty: until you change it. A change shows on the next page load.
+     */
+    showUntil?: string | null;
+    showUntil_tz?: 'America/Grenada' | null;
+  };
+  outlook?: {
+    /**
+     * Best as 16:9, at least 1200 x 675 pixels. Its Alt text in the media library is the description read to screen readers.
+     */
+    image?: (number | null) | Media;
+    /**
+     * Printed under the picture, e.g. "Photo: GMS / A. Example". Needed with a picture.
+     */
+    credit?: string | null;
+    /**
+     * Optional, Grenada time. Empty: from now. A later time takes the current picture down at once; the standard photo shows until then.
+     */
+    showFrom?: string | null;
+    showFrom_tz?: 'America/Grenada' | null;
+    /**
+     * Optional, Grenada time. Empty: until you change it. A change shows on the next page load.
+     */
+    showUntil?: string | null;
+    showUntil_tz?: 'America/Grenada' | null;
+  };
+  climate?: {
+    /**
+     * Best as 16:9, at least 1200 x 675 pixels. Its Alt text in the media library is the description read to screen readers.
+     */
+    image?: (number | null) | Media;
+    /**
+     * Printed under the picture, e.g. "Photo: GMS / A. Example". Needed with a picture.
+     */
+    credit?: string | null;
+    /**
+     * Optional, Grenada time. Empty: from now. A later time takes the current picture down at once; the standard photo shows until then.
+     */
+    showFrom?: string | null;
+    showFrom_tz?: 'America/Grenada' | null;
+    /**
+     * Optional, Grenada time. Empty: until you change it. A change shows on the next page load.
+     */
+    showUntil?: string | null;
+    showUntil_tz?: 'America/Grenada' | null;
+  };
+  week?: {
+    /**
+     * Best as 16:9, at least 1200 x 675 pixels. Its Alt text in the media library is the description read to screen readers.
+     */
+    image?: (number | null) | Media;
+    /**
+     * Printed under the picture, e.g. "Photo: GMS / A. Example". Needed with a picture.
+     */
+    credit?: string | null;
+    /**
+     * Optional, Grenada time. Empty: from now. A later time takes the current picture down at once; the standard photo shows until then.
+     */
+    showFrom?: string | null;
+    showFrom_tz?: 'America/Grenada' | null;
+    /**
+     * Optional, Grenada time. Empty: until you change it. A change shows on the next page load.
+     */
+    showUntil?: string | null;
+    showUntil_tz?: 'America/Grenada' | null;
+  };
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "weather-now_select".
  */
@@ -1457,6 +1572,65 @@ export interface WeatherNowSelect<T extends boolean = true> {
  */
 export interface HomepageSelect<T extends boolean = true> {
   hiddenSections?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "card-pictures_select".
+ */
+export interface CardPicturesSelect<T extends boolean = true> {
+  briefing?:
+    | T
+    | {
+        image?: T;
+        credit?: T;
+        showFrom?: T;
+        showFrom_tz?: T;
+        showUntil?: T;
+        showUntil_tz?: T;
+      };
+  marine?:
+    | T
+    | {
+        image?: T;
+        credit?: T;
+        showFrom?: T;
+        showFrom_tz?: T;
+        showUntil?: T;
+        showUntil_tz?: T;
+      };
+  outlook?:
+    | T
+    | {
+        image?: T;
+        credit?: T;
+        showFrom?: T;
+        showFrom_tz?: T;
+        showUntil?: T;
+        showUntil_tz?: T;
+      };
+  climate?:
+    | T
+    | {
+        image?: T;
+        credit?: T;
+        showFrom?: T;
+        showFrom_tz?: T;
+        showUntil?: T;
+        showUntil_tz?: T;
+      };
+  week?:
+    | T
+    | {
+        image?: T;
+        credit?: T;
+        showFrom?: T;
+        showFrom_tz?: T;
+        showUntil?: T;
+        showUntil_tz?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

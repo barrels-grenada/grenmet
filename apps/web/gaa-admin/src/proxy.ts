@@ -1,9 +1,17 @@
-import { startAppSignIn } from "@barrelsgd/auth/server";
+import {
+  addressHeaders,
+  isCloudflareWorker,
+  startAppSignIn,
+} from "@barrelsgd/auth/server";
 import {
   contentSecurityPolicyNonceHeaders,
   generateNonce,
   noTransformCacheControl,
 } from "@barrelsgd/ui/lib/content-security-policy";
+import {
+  fullPageOnlyResponse,
+  isClientFetch,
+} from "@barrelsgd/ui/lib/full-page-only";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import {
@@ -93,39 +101,40 @@ export function proxy(request: NextRequest) {
 }
 
 /**
- * True when Next's router (not a browser navigation) is asking: the `RSC`
- * header (soft navigation, prefetch) or the `_rsc` query parameter.
- */
-function isClientFetch(request: NextRequest): boolean {
-  return request.headers.has("rsc") || request.nextUrl.searchParams.has("_rsc");
-}
-
-/**
  * A client fetch of an address that ends in a redirect to another origin
  * (auth.barrels.gd, or the CAP desk for the retired /cap pages) gets a plain, non-RSC
  * answer. Next's router then loads the address as a full page, so the
  * cross-origin hop is a navigation and connect-src never sees it. Same fix as
  * bookings (#2611); GRENMET-PRODUCTION-1S, #2348.
  */
-function fullPageOnly(request: NextRequest, path: string): NextResponse | null {
+function fullPageOnly(request: NextRequest, path: string): Response | null {
   const crossOrigin =
     (path === "/signin" &&
       request.nextUrl.searchParams.get("sign_in") !== "expired") ||
     path === "/auth/start" ||
     capDeskDestination(path, getCapDeskUrl()) !== null;
-  if (!(crossOrigin && isClientFetch(request))) {
-    return null;
-  }
-  return new NextResponse("Load this address as a full page.", {
-    status: 200,
-    headers: {
-      "Cache-Control": "no-store",
-      "Content-Type": "text/plain; charset=utf-8",
-    },
-  });
+  return crossOrigin && isClientFetch(request) ? fullPageOnlyResponse() : null;
 }
 
-function route(request: NextRequest, requestHeaders: Headers): NextResponse {
+/**
+ * A rewrite to the API relays the incoming request headers. Behind our own proxy
+ * they are passed on as they are. On Cloudflare Workers the address headers are
+ * replaced by the ones `authApiFetch` sends (#4265).
+ */
+function rewriteToApi(request: NextRequest, target: URL): NextResponse {
+  if (!isCloudflareWorker()) {
+    return NextResponse.rewrite(target);
+  }
+  const headers = new Headers(request.headers);
+  headers.delete("x-forwarded-for");
+  headers.delete("x-real-ip");
+  for (const [name, value] of Object.entries(addressHeaders(request.headers))) {
+    headers.set(name, value);
+  }
+  return NextResponse.rewrite(target, { request: { headers } });
+}
+
+function route(request: NextRequest, requestHeaders: Headers): Response {
   const { pathname, search } = request.nextUrl;
   const path = pathname === "" ? "/" : pathname;
   const fullPage = fullPageOnly(request, path);
@@ -166,7 +175,7 @@ function route(request: NextRequest, requestHeaders: Headers): NextResponse {
       getAuthApiBaseUrl()
     );
     target.search = search;
-    return NextResponse.rewrite(target);
+    return rewriteToApi(request, target);
   }
   const sessionToken = request.cookies.get(getSessionCookieName())?.value;
 

@@ -125,7 +125,7 @@ from src.cap.sign import (
     sign_and_verify,
     signing_key_ref,
 )
-from src.cap.tasks import enqueue_publish_side_effects
+from src.cap.tasks import enqueue_picture_redraws, enqueue_publish_side_effects
 from src.cap.transitions import (
     CANCELLATION_STATE,
     EVER_PUBLISHED_STATES,
@@ -1221,7 +1221,13 @@ async def _publish(
         scope=alert.scope,
         signed=alert.signed,
         signing_failed=alert.signing_failed,
+        msg_type=alert.msg_type,
+        # Another sender's warning, or an update of one, is not handed to wis2box.
+        imported=alert.import_source is not None
+        or any(item.import_source is not None for item in replaced),
     )
+    for predecessor in replaced:
+        enqueue_picture_redraws(session=session, alert=predecessor)
     await notify_warning_changed(session=session, alert=alert, actor=current_user)
     await publish_alert_step(session, public)
     audit_payload: dict[str, object] = {"snapshot_id": str(snapshot.id)}
@@ -1373,7 +1379,11 @@ async def cancel_alert(
         scope=cancellation.scope,
         signed=cancellation.signed,
         signing_failed=cancellation.signing_failed,
+        msg_type=cancellation.msg_type,
+        imported=alert.import_source is not None
+        or cancellation.import_source is not None,
     )
+    enqueue_picture_redraws(session=session, alert=alert)
     _record_audit(
         session=session,
         alert_id=alert.id,

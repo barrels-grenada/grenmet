@@ -35,7 +35,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
 
-from . import cl1_import, derive, public, rules
+from . import cl1_import, derive, public, rules, value_limits
 from .schemas import SynopValidationIssue
 
 RowStatus = Literal["ready", "blocked", "empty", "unreadable"]
@@ -236,14 +236,9 @@ def _temperature(
             f"{cell!r} has more than one decimal; the register keeps tenths of a degree.",
         )
         return None
-    if not rules.TEMPERATURE_MIN_C <= value <= rules.TEMPERATURE_MAX_C:
-        _issue(
-            report,
-            name,
-            "out_of_range",
-            f"{cell!r} °C is outside what the register accepts "
-            f"({rules.TEMPERATURE_MIN_C} to {rules.TEMPERATURE_MAX_C}).",
-        )
+    problem = value_limits.temperature_problem(column, float(value))
+    if problem:
+        _issue(report, name, "out_of_range", problem)
         return None
     low, high = USUAL_TEMPERATURE_C
     if not low <= value <= high:
@@ -314,6 +309,10 @@ def _gust(report: RowReport, cells: Mapping[str, str], offset_hours: int) -> Non
         )
         return
     knots = int(value)
+    problem = value_limits.wind_problem("The gust", knots, "")
+    if problem:
+        _issue(report, "wind_gust", "out_of_range", problem)
+        return
     when = cells.get("gust_time_local", "").strip()
     gust_local = _local(when) if when else None
     if gust_local is None:

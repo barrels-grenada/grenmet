@@ -45,12 +45,18 @@ describe("visitorAddress", () => {
     expect(visitorAddress(headers, 1, false)).toBe("203.0.113.7");
   });
 
-  it("falls back to x-forwarded-for when cf-connecting-ip is not an address", () => {
-    const headers = from({
-      "cf-connecting-ip": "nonsense",
-      "x-forwarded-for": "203.0.113.7",
-    });
-    expect(visitorAddress(headers, 1, true)).toBe("203.0.113.7");
+  it("reads nothing else on a Worker without one valid cf-connecting-ip", () => {
+    for (const connecting of [
+      undefined,
+      "nonsense",
+      "198.51.100.9, 192.0.2.1",
+    ]) {
+      const headers = from({
+        ...(connecting ? { "cf-connecting-ip": connecting } : {}),
+        "x-forwarded-for": "203.0.113.7",
+      });
+      expect(visitorAddress(headers, 1, true)).toBeNull();
+    }
   });
 
   it("never reads x-real-ip", () => {

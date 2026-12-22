@@ -621,7 +621,8 @@ const FOLDER = {
   [`${PARTS}pg_control.tar.zst`]: [439, "13:22:06.9"],
 };
 const FINISHED = [503, "13:22:07.45"];
-const MARKER_NAME = `${NEW}_backup_stop_sentinel.json`;
+const markerName = (name) => `${name}_backup_stop_sentinel.json`;
+const MARKER_NAME = markerName(NEW);
 const LISTED = "2026-12-21T13:22:08Z";
 const DATA_BYTES = 434 + 5_629_718 + 439;
 
@@ -829,6 +830,7 @@ test("base backup: never removes the newest good one, whatever the names are", (
       listing: JSON.stringify(all.slice(0, 4)),
       STUB_BACKUPS_AFTER: JSON.stringify(all),
       STUB_NEW: names[4],
+      STUB_MARKERS: listed([[markerName(names[4]), FINISHED]]),
     });
     assert.equal(run.status, 0, run.said);
     assert.equal(run.deletes.length, 1, order);

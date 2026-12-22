@@ -27,20 +27,25 @@ uv run --frozen --package fast-back python scripts/compare_parallel_run.py \
   --start 2027-01-04T00:00:00Z --end 2027-01-05T00:00:00Z
 ```
 
-`--start` (inclusive) and `--end` (exclusive) are UTC and limit both records, so the
-whole month's sheet can be checked against one day's export. The sheet's hours are local
+Always give `--start` (inclusive) and `--end` (exclusive). They are UTC, on the hour, and
+limit both records, so the whole month's sheet can be checked against one day's export.
+Every hour between them must be in the records: an hour that is in neither is listed too.
+Run a day only after it has ended, or the hours still to come are listed as well. The sheet's hours are local
 standard time (UTC-4); `--utc-offset-hours` changes that.
 
 ## Reading the result
 
-The first line counts hours compared, identical hours and differences. The exit status
-is 0 when everything matches, 1 when any hour differs or an old row cannot be read, and
-2 when a file cannot be read, a sheet row is short or the export holds another station (export `station_id=78958` only). Reasons:
+The first line counts the hours compared out of the hours in the period (24 for a day),
+identical hours and differences. The exit status is 0 only when every hour of the period is
+in both records and matches, 1 when any hour differs or is missing or an old row cannot be
+read, and 2 when a file or the period cannot be used, a sheet row is short, the export holds
+another station (export `station_id=78958` only) or nothing was compared. Reasons:
 
 | Reason | Meaning |
 | --- | --- |
 | `recorded in the old system, not accepted in eRegister` | The hour is missing in eRegister, or is not accepted yet (drafts, awaiting, rejected rows are not in the export). Cross-check `missing-hours`. |
 | `accepted in eRegister, not recorded in the old system` | The old sheet has no row for this hour, or the row is all zeros (hour not observed). |
+| `not recorded in the old system, not accepted in eRegister` | Neither record holds this hour: the observation was missed, or both files leave it out. Check `missing-hours` and the paper register the same day. |
 | `values differ` | Both recorded the element and the values differ. Coded elements match exactly (leading zeros ignored); dew point (0.3 degrees) and humidity (3 percent) are calculated by each system and allowed the importer's tolerance. |
 | `more than one record for this hour (first one used)` | Two sheet rows or two accepted eRegister rows share one UTC hour; fix the source. |
 | `old record has no value` / `eRegister has no value` | One side left the element empty. |

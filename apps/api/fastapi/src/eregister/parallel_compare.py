@@ -3,7 +3,9 @@
 During the two-week run each hour is recorded twice: the old way (the monthly hourly
 sheet, "CL1", saved as CSV) and in eRegister (``GET /api/v1/eregister/export``, JSON).
 This module lines the two up per UTC hour and lists every difference as one line:
-hour, element, both values and a reason. Pure functions: no I/O and no database;
+hour, element, both values and a reason. An hour of the period that neither record
+holds is a difference too, so a missed observation never reads as a match (#3041).
+Pure functions: no I/O and no database;
 ``scripts/compare_parallel_run.py`` reads the files and writes the report.
 
 Only elements both records hold are compared (the sheet has no rainfall, gust,
@@ -12,7 +14,7 @@ ignored; the sheet's own calculated dew point and humidity may differ from the
 register's formula by the same tolerance the importer uses.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
@@ -59,6 +61,7 @@ ELEMENTS = (*EXACT_ELEMENTS, *TOLERANCES)
 
 ONLY_OLD = "recorded in the old system, not accepted in eRegister"
 ONLY_NEW = "accepted in eRegister, not recorded in the old system"
+NEITHER = "not recorded in the old system, not accepted in eRegister"
 DIFFERENT = "values differ"
 DUPLICATE = "more than one record for this hour (first one used)"
 BLANK_OLD = "old record has no value"
@@ -89,8 +92,11 @@ REPORT_HEADER = ["hour_utc", "element", "old_system", "eregister", "reason"]
 @dataclass(frozen=True)
 class Comparison:
     differences: list[Difference]
+    #: Hours at least one record holds.
     hours_compared: int
     hours_matching: int
+    #: Every hour of the period, recorded or not.
+    hours_expected: int
 
 
 def _clean(value: object) -> str:
@@ -211,6 +217,30 @@ def _element_difference(
     return Difference(hour, element, old, new, DIFFERENT)
 
 
+def _period(
+    recorded: Collection[datetime], start: datetime | None, end: datetime | None
+) -> list[datetime]:
+    """Every UTC hour from ``start`` up to ``end``, whether or not it is recorded.
+
+    78958 reports every hour. Without ``start`` or ``end`` that side stops at the first
+    or last recorded hour, so a gap between two records is still found.
+    """
+    if start is None:
+        start = min(recorded, default=None)
+    if end is None and recorded:
+        end = max(recorded) + timedelta(hours=1)
+    if start is None or end is None:
+        return []
+    hour = start.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+    if hour < start:
+        hour += timedelta(hours=1)
+    hours: list[datetime] = []
+    while hour < end:
+        hours.append(hour)
+        hour += timedelta(hours=1)
+    return hours
+
+
 def compare(
     old: Mapping[datetime, Mapping[str, str]],
     new: Mapping[datetime, Mapping[str, str]],
@@ -220,10 +250,11 @@ def compare(
     old_duplicates: Sequence[datetime] = (),
     new_duplicates: Sequence[datetime] = (),
 ) -> Comparison:
-    """Differences for every hour in either record, oldest first.
+    """Differences for every hour of the period, oldest first.
 
     ``start`` and ``end`` (UTC, end exclusive) limit both sides, so a sheet that holds
-    the whole month can be compared with one day's export.
+    the whole month can be compared with one day's export. An hour of the period in
+    neither record is listed as ``NEITHER``.
     """
 
     def inside(hour: datetime) -> bool:
@@ -241,11 +272,15 @@ def compare(
         for hour in sorted(set(found))
         if inside(hour)
     ]
-    hours = sorted(h for h in set(old) | set(new) if inside(h))
-    matching = 0
+    hours = _period(set(old) | set(new), start, end)
+    compared = matching = 0
     flagged = {d.hour for d in differences}
     for hour in hours:
         before = len(differences)
+        if hour not in old and hour not in new:
+            differences.append(Difference(hour, "-", "", "", NEITHER))
+            continue
+        compared += 1
         if hour not in new:
             differences.append(Difference(hour, "-", "recorded", "", ONLY_OLD))
         elif hour not in old:
@@ -262,4 +297,4 @@ def compare(
                     differences.append(found)
         if len(differences) == before and hour not in flagged:
             matching += 1
-    return Comparison(differences, len(hours), matching)
+    return Comparison(differences, compared, matching, len(hours))

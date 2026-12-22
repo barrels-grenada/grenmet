@@ -3,7 +3,8 @@
 import csv
 import io
 import json
-from datetime import UTC, datetime
+from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -95,6 +96,116 @@ def test_window_limits_both_sides_and_unobserved_rows_are_skipped() -> None:
     later = datetime(2027, 1, 5, tzinfo=UTC)
     assert parallel_compare.compare(old, {}, start=later).hours_compared == 0
     assert parallel_compare.compare(old, {}, end=HOUR).hours_compared == 0
+
+
+DAY_START = datetime(2027, 1, 4, tzinfo=UTC)
+DAY_END = datetime(2027, 1, 5, tzinfo=UTC)
+
+
+def _records(hours: Iterable[int]) -> dict[datetime, dict[str, str]]:
+    return {DAY_START + timedelta(hours=hour): matching_fields() for hour in hours}
+
+
+def test_an_hour_in_neither_record_is_a_difference() -> None:
+    """A missed observation is missed in both, so it must not read as a match."""
+    records = _records(hour for hour in range(24) if hour != 6)
+    result = parallel_compare.compare(records, records, start=DAY_START, end=DAY_END)
+    (diff,) = result.differences
+    assert diff.as_row() == [
+        "2027-01-04T06:00Z",
+        "-",
+        "",
+        "",
+        parallel_compare.NEITHER,
+    ]
+    assert (result.hours_compared, result.hours_expected) == (23, 24)
+    assert result.hours_matching == 23
+
+
+def test_a_day_in_neither_record_lists_every_hour() -> None:
+    result = parallel_compare.compare({}, {}, start=DAY_START, end=DAY_END)
+    assert [d.reason for d in result.differences] == [parallel_compare.NEITHER] * 24
+    assert (result.hours_compared, result.hours_expected) == (0, 24)
+
+
+def test_a_full_day_has_no_difference_and_the_end_is_not_included() -> None:
+    records = _records(range(24))
+    result = parallel_compare.compare(records, records, start=DAY_START, end=DAY_END)
+    assert result.differences == []
+    assert (result.hours_compared, result.hours_expected) == (24, 24)
+
+
+def test_without_a_period_a_gap_between_two_records_is_found() -> None:
+    records = _records([3, 5])
+    result = parallel_compare.compare(records, records)
+    assert [(d.hour.hour, d.reason) for d in result.differences] == [
+        (4, parallel_compare.NEITHER)
+    ]
+
+
+def test_a_period_in_another_zone_is_the_same_hours() -> None:
+    """00 to 24 UTC written with the Grenada offset."""
+    local = timezone(timedelta(hours=-4))
+    records = _records(range(24))
+    result = parallel_compare.compare(
+        records,
+        records,
+        start=DAY_START.astimezone(local),
+        end=DAY_END.astimezone(local),
+    )
+    assert result.differences == []
+    assert result.hours_expected == 24
+
+
+def _files(tmp_path: Path, old: str, rows: list[dict]) -> list[str]:
+    old_file = tmp_path / "old.csv"
+    old_file.write_text(old, encoding="utf-8")
+    export = tmp_path / "export.json"
+    export.write_text(json.dumps(rows), encoding="utf-8")
+    return ["--old", str(old_file), "--export", str(export)]
+
+
+def test_script_fails_a_period_with_an_hour_in_neither_record(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = _files(tmp_path, sheet(row()), [export_row(matching_fields())])
+    period = ["--start", "2027-01-04T16:00:00Z", "--end", "2027-01-04T18:00:00Z"]
+    assert compare_parallel_run.main([*args, *period]) == 1
+    printed = capsys.readouterr().out
+    assert "Hours compared: 1 of 2; identical: 1; differences: 1" in printed
+    assert "2027-01-04T17:00Z -: old='' eregister=''" in printed
+    assert parallel_compare.NEITHER in printed
+    assert "Give --start and --end" not in printed
+    period[-1] = "2027-01-04T17:00:00Z"
+    assert compare_parallel_run.main([*args, *period]) == 0
+
+
+def test_script_never_passes_when_nothing_was_compared(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = _files(tmp_path, sheet(), [])
+    assert compare_parallel_run.main(args) == 2
+    printed = capsys.readouterr().out
+    assert "Nothing was compared" in printed
+    assert "Give --start and --end" in printed
+
+
+@pytest.mark.parametrize(
+    "period",
+    [
+        ["--start", "2027-01-04T00:30:00Z"],
+        ["--end", "2027-01-05T00:00:01Z"],
+        ["--start", "2027-01-05T00:00:00Z", "--end", "2027-01-04T00:00:00Z"],
+        ["--start", "2027-01-04T00:00:00Z", "--end", "2027-01-04T00:00:00Z"],
+    ],
+)
+def test_script_refuses_a_period_that_cannot_be_checked(
+    tmp_path: Path, period: list[str]
+) -> None:
+    args = _files(tmp_path, sheet(row()), [export_row(matching_fields())])
+    with pytest.raises(SystemExit) as refused:
+        compare_parallel_run.main([*args, *period])
+    assert refused.value.code == 2
 
 
 def test_unreadable_old_row_is_reported() -> None:

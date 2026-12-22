@@ -10,7 +10,7 @@ migration. One ``MIGRATION_GRANT`` audit row is written per role granted; the
 downgrade keeps those rows (audit is append-only). Additive; re-running is harmless.
 
 Revision ID: hrprofilephotoremove20270112
-Revises: opsloghandover20270111
+Revises: fkindexescapaviationmet20270112
 """
 
 import uuid
@@ -20,7 +20,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "hrprofilephotoremove20270112"
-down_revision = "opsloghandover20270111"
+down_revision = "fkindexescapaviationmet20270112"
 branch_labels = None
 depends_on = None
 

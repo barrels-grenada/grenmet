@@ -12,13 +12,15 @@
 | First hour of the run | **20:00, Sunday 3 January 2027** | 00:00, Monday 4 January |
 | Last hour of the run | 19:00, Sunday 17 January 2027 | 23:00, Sunday 17 January |
 
-One page for the observer on duty. For the two weeks of the run you record every
-hour of station 78958 twice: the old way, and here. **Do not stop after the last hour:**
-keep recording both ways, every hour, up to the first hour that the eRegister sends. Your
-GMS lead tells you beforehand which hour that is. From that hour on, keep recording here,
-and also keep the old record until your GMS lead says to stop. Until then the old method
-stays the record and the fallback. This guide names no person and no contact: your GMS lead
-gives you those.
+One page for the observer on duty. **What you do today goes on unchanged:** the paper register,
+the Excel sheet and the email through EDIS. For the run you also record every hour of station
+78958 here, in the new eRegister in GMS Admin. That is the only addition.
+
+**Do not stop after the last hour.** Keep all of it going, every hour. Your GMS lead tells you
+when the Excel sheet may stop, and which is the first hour that the new eRegister sends itself.
+From that hour on, no SYNOP goes through EDIS any more; METAR, SPECI and TAF still do. Keep the
+paper register until your GMS lead says to stop: it stays the record and the fallback. This
+guide names no person and no contact: your GMS lead gives you those.
 
 ## Before your first hour
 
@@ -38,7 +40,9 @@ gives you those.
 2. Keying a value in the upper cell of a column (for example gust, over wind
    speed) is part of the same column; fill it only when the paper register would.
 3. Fill the time marks and the METAR/SPECI box only when you have them for that
-   hour.
+   hour. A wind or temperature in the METAR that is not possible is an error, like one in the
+   coded groups. An hour saved earlier with such a METAR is refused when it is approved or
+   sent, until you correct it.
 4. The page checks as you go. A red **Error · fix before saving** list blocks the
    save: fix each line, then continue. Yellow notes are advice: read them, and
    confirm only if the value really is what you observed.
@@ -79,14 +83,14 @@ gives you those.
 
 ## If something does not work
 
-- **Cannot sign in or no register access:** use the old method for the hour, and
-  tell your GMS lead. Do not use someone else's account.
+- **Cannot sign in or no register access:** go on with the paper register, the Excel sheet and
+  the EDIS email for the hour, and tell your GMS lead. Do not use someone else's account.
 - **"Draft could not be saved" or "could not be approved":** try once more. If it
-  fails again, write the hour on paper (the old method is always the record) and
-  tell your GMS lead.
-- **The page or the whole app is down:** keep observing and recording the old way.
-  Do not wait for the app. Note each missed hour with its UTC time and the reason.
-- **When it is back:** key the missed hours in order from your paper record, with
+  fails again, tell your GMS lead. The hour is safe in the paper register, which is always
+  the record.
+- **The page or the whole app is down:** keep observing, with the paper register, the Excel
+  sheet and the EDIS email as always. Do not wait for the app. Note each missed hour with its UTC time and the reason.
+- **When it is back:** key the missed hours in order from the paper register, with
   the right observation hour, then Save and approve each. Tell your GMS lead which
   hours were entered late so the daily check can explain them.
 - **Once your GMS lead says that sending is on:** ask them before you enter or change any
@@ -100,6 +104,5 @@ gives you those.
 
 - Every hour of the UTC day has an approved entry (nothing left as a draft). The UTC day
   ends with the 19:00 hour in Grenada.
-- Any difference between the old record and eRegister is written down with the
-  hour, the element, both values and the reason. The daily comparison is
-  described in the cutover plan.
+- The Excel sheet is filled in up to the 19:00 hour too: the daily comparison sets it against
+  eRegister, and the paper register settles any difference.

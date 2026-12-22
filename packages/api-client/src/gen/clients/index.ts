@@ -854,6 +854,7 @@ export { opslogListHandovers } from "./opslogListHandovers.js";
 export { opslogListLogs } from "./opslogListLogs.js";
 export { opslogSetEntryFollowUp } from "./opslogSetEntryFollowUp.js";
 export { opslogSetSummarySubscription } from "./opslogSetSummarySubscription.js";
+export { opslogTakeBackHandover } from "./opslogTakeBackHandover.js";
 export { opslogUpdateCategory } from "./opslogUpdateCategory.js";
 export { opslogUpdateEntry } from "./opslogUpdateEntry.js";
 export { opslogUpdateLog } from "./opslogUpdateLog.js";

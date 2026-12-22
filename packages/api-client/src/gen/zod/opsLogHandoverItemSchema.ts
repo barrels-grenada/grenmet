@@ -54,4 +54,12 @@ export const opsLogHandoverItemSchema = z.object({
    * Updates
    */
   updates: z.array(opsLogHandoverUpdateLineSchema),
+  /**
+   * Updates Omitted
+   */
+  updates_omitted: z.int(),
+  /**
+   * Edited Since
+   */
+  edited_since: z.boolean(),
 });

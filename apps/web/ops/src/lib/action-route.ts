@@ -3,6 +3,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
+import { DRAFT_MAX_AGE, draftCookies } from "@/lib/draft";
 import { env } from "@/lib/env";
 import { BodyTooLargeError, readBody, wantsJson } from "@/lib/inputs";
 import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
@@ -47,7 +48,9 @@ export async function handleAction<S extends z.ZodType>(
     input: z.output<S>
   ) => Promise<ActionResult>,
   /** Where a plain form post returns to (already encoded); the Now view by default. */
-  back?: string
+  back?: string,
+  /** Set to what the form is about to keep a refused plain post's fields. */
+  keep?: string
 ) {
   if (!isSameOrigin(request.headers)) {
     return NextResponse.json(
@@ -85,12 +88,48 @@ export async function handleAction<S extends z.ZodType>(
       { headers: NO_STORE, status: invalid ? 422 : STATUS[result.kind] }
     );
   }
-  return redirectBack(
+  const response = redirectBack(
     request,
     form,
     invalid ? "invalid" : result.kind,
     back ?? `/${encodeURIComponent(org)}`
   );
+  if (keep !== undefined) {
+    keepDraft(response, request, raw, {
+      about: keep,
+      path: new URL(back ?? "/", request.url).pathname,
+      reason: result.kind === "ok" ? null : messageOf(result),
+    });
+  }
+  return response;
+}
+
+/** Keeps what was typed when the post was refused; clears it once it went in. */
+function keepDraft(
+  response: NextResponse,
+  request: Request,
+  raw: unknown,
+  draft: { about: string; path: string; reason: string | null }
+) {
+  const fields = Object.fromEntries(
+    Object.entries((raw ?? {}) as Record<string, unknown>).filter(
+      (field): field is [string, string] => typeof field[1] === "string"
+    )
+  );
+  for (const [name, value] of draftCookies({
+    about: draft.about,
+    fields,
+    reason: draft.reason ?? "",
+  })) {
+    const kept = draft.reason === null ? "" : value;
+    response.cookies.set(name, kept, {
+      httpOnly: true,
+      maxAge: kept ? DRAFT_MAX_AGE : 0,
+      path: draft.path,
+      sameSite: "lax",
+      secure: isSecure(request),
+    });
+  }
 }
 
 function tooLarge(

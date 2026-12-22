@@ -24,6 +24,10 @@ export type OpsLogHandoverSummary = {
   created_at: string;
   acknowledged_by_name: string | null;
   acknowledged_at: string | null;
+  withdrawn_at: string | null;
+  previous_period_to: string | null;
   open_count: number;
   closed_count: number;
+  private_item_count: number;
+  acknowledger_missed_private: number;
 };

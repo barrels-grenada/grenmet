@@ -25,7 +25,7 @@ type OpslogListHandoversResponses = {
 
 /**
  * `GET /api/v1/opslog/org/logs/{log_id}/handovers`
- * @description Newest first. Counts leave out what you may not see.
+ * @description Newest first, withdrawn ones included; archived logs too. Counts leave out what you may not see.
  * @summary List a log's shift handovers
  */
 export function opslogListHandovers<ThrowOnError extends boolean = true>(
@@ -36,6 +36,7 @@ export function opslogListHandovers<ThrowOnError extends boolean = true>(
         log_id: string;
       };
       query?: {
+        skip?: number;
         limit?: number;
       };
       headers?: {

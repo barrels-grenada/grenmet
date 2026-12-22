@@ -28,6 +28,7 @@ p {{ margin: 0 0 1.5mm; overflow-wrap: anywhere; white-space: pre-wrap; }}
 .meta {{ font-size: 9pt; color: #4b5563; }}
 .item {{ border-top: 1px solid #bbb; padding-top: 2mm; margin-bottom: 3mm; }}
 .update {{ margin-left: 6mm; }}
+.warn {{ border: 1px solid #111827; padding: 2mm; }}
 """
 
 
@@ -46,6 +47,12 @@ def _item(item: OpsLogHandoverItem) -> str:
     if item.private:
         facts.append("Private")
     parts = [_para(" | ".join(facts), "meta"), _para(item.text)]
+    if item.edited_since:
+        parts.append(_para("Edited since this handover was made.", "meta"))
+    if item.updates_omitted:
+        parts.append(
+            _para(f"{item.updates_omitted} earlier updates are in the log.", "meta")
+        )
     for update in item.updates:
         parts.append(
             _para(
@@ -60,13 +67,56 @@ def _item(item: OpsLogHandoverItem) -> str:
     return f'<div class="item">{"".join(parts)}</div>'
 
 
-def _section(title: str, items: list[OpsLogHandoverItem], empty: str) -> str:
+def _section(
+    title: str,
+    items: list[OpsLogHandoverItem],
+    total: int,
+    omitted: int,
+    empty: str,
+) -> str:
+    cut = (
+        _para(f"Too many to list: {omitted} more are in the log, not here.", "warn")
+        if omitted
+        else ""
+    )
     body = "".join(_item(i) for i in items) or _para(empty)
-    return f"<h2>{escape(title)} ({len(items)})</h2>{body}"
+    return f"<h2>{escape(title)} ({total})</h2>{cut}{body}"
+
+
+def _warnings(handover: OpsLogHandoverPublic) -> list[str]:
+    lines = []
+    previous = handover.previous_period_to
+    if previous is not None:
+        gap = handover.period_from - previous
+        if gap > timedelta(minutes=1):
+            lines.append(
+                f"Gap: the shift before ended {_when(previous)}; nothing covers "
+                "the time between."
+            )
+        elif -gap > timedelta(minutes=1):
+            lines.append(f"Overlap: the shift before ended {_when(previous)}.")
+    missed = handover.acknowledger_missed_private
+    if missed:
+        lines.append(
+            f"The person who acknowledged did not see {missed} private item(s)."
+        )
+    elif handover.created_by_me and not handover.acknowledged_at:
+        private = handover.private_item_count
+        if private:
+            lines.append(
+                f"{private} private item(s) won't be shown to people without "
+                "access. Tell them in person."
+            )
+    return lines
 
 
 def render_handover_html(handover: OpsLogHandoverPublic) -> str:
-    acknowledged = (
+    withdrawn = (
+        f"WITHDRAWN on {_when(handover.withdrawn_at)}"
+        if handover.withdrawn_at is not None
+        else None
+    )
+    acknowledged = withdrawn or (
         f"Acknowledged by {handover.acknowledged_by_name or 'Unknown'} "
         f"on {_when(handover.acknowledged_at)}"
         if handover.acknowledged_at is not None
@@ -83,13 +133,26 @@ def render_handover_html(handover: OpsLogHandoverPublic) -> str:
         )
     )
     note = f"<h2>Note</h2>{_para(handover.note)}" if handover.note else ""
+    note = "".join(_para(w, "warn") for w in _warnings(handover)) + note
     return (
         '<!doctype html><html><head><meta charset="utf-8">'
         f"<style>{_STYLE}</style></head><body>"
         f"<h1>Shift handover: {escape(handover.log_name)}</h1>{meta}{note}"
-        f"{_section('Open items', handover.open_items, 'No open items.')}"
-        f"{_section('Closed in this shift', handover.closed_items, 'Nothing was closed.')}"
-        "</body></html>"
+        + _section(
+            "Open items",
+            handover.open_items,
+            handover.open_count,
+            handover.open_omitted,
+            "No open items.",
+        )
+        + _section(
+            "Closed in this shift",
+            handover.closed_items,
+            handover.closed_count,
+            handover.closed_omitted,
+            "Nothing was closed.",
+        )
+        + "</body></html>"
     )
 
 

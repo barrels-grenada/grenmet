@@ -11450,6 +11450,7 @@ export {
   opslogListHandoversPathSchema,
   opslogListHandoversQueryLimitSchema,
   opslogListHandoversQuerySchema,
+  opslogListHandoversQuerySkipSchema,
   opslogListHandoversResponseSchema,
   opslogListHandoversStatus200Schema,
   opslogListHandoversStatus400Schema,
@@ -11504,6 +11505,21 @@ export {
   opslogSetSummarySubscriptionStatus409Schema,
   opslogSetSummarySubscriptionStatus422Schema,
 } from "./opslogSetSummarySubscriptionSchema.js";
+export {
+  opslogTakeBackHandoverErrorSchema,
+  opslogTakeBackHandoverHeadersSchema,
+  opslogTakeBackHandoverHeaderXBarrelsOrganisationSchema,
+  opslogTakeBackHandoverPathHandoverIdSchema,
+  opslogTakeBackHandoverPathSchema,
+  opslogTakeBackHandoverResponseSchema,
+  opslogTakeBackHandoverStatus200Schema,
+  opslogTakeBackHandoverStatus400Schema,
+  opslogTakeBackHandoverStatus401Schema,
+  opslogTakeBackHandoverStatus403Schema,
+  opslogTakeBackHandoverStatus404Schema,
+  opslogTakeBackHandoverStatus409Schema,
+  opslogTakeBackHandoverStatus422Schema,
+} from "./opslogTakeBackHandoverSchema.js";
 export {
   opslogUpdateCategoryBodySchema,
   opslogUpdateCategoryErrorSchema,

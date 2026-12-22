@@ -867,6 +867,7 @@ export { opslogListHandovers } from "./clients/opslogListHandovers.js";
 export { opslogListLogs } from "./clients/opslogListLogs.js";
 export { opslogSetEntryFollowUp } from "./clients/opslogSetEntryFollowUp.js";
 export { opslogSetSummarySubscription } from "./clients/opslogSetSummarySubscription.js";
+export { opslogTakeBackHandover } from "./clients/opslogTakeBackHandover.js";
 export { opslogUpdateCategory } from "./clients/opslogUpdateCategory.js";
 export { opslogUpdateEntry } from "./clients/opslogUpdateEntry.js";
 export { opslogUpdateLog } from "./clients/opslogUpdateLog.js";
@@ -5768,6 +5769,11 @@ export {
   opslogSetSummarySubscriptionMutationOptions,
   useOpslogSetSummarySubscription,
 } from "./hooks/useOpslogSetSummarySubscription.js";
+export {
+  opslogTakeBackHandoverMutationKey,
+  opslogTakeBackHandoverMutationOptions,
+  useOpslogTakeBackHandover,
+} from "./hooks/useOpslogTakeBackHandover.js";
 export {
   opslogUpdateCategoryMutationKey,
   opslogUpdateCategoryMutationOptions,
@@ -20829,6 +20835,7 @@ export {
   opslogListHandoversPathSchema,
   opslogListHandoversQueryLimitSchema,
   opslogListHandoversQuerySchema,
+  opslogListHandoversQuerySkipSchema,
   opslogListHandoversResponseSchema,
   opslogListHandoversStatus200Schema,
   opslogListHandoversStatus400Schema,
@@ -20883,6 +20890,21 @@ export {
   opslogSetSummarySubscriptionStatus409Schema,
   opslogSetSummarySubscriptionStatus422Schema,
 } from "./zod/opslogSetSummarySubscriptionSchema.js";
+export {
+  opslogTakeBackHandoverErrorSchema,
+  opslogTakeBackHandoverHeadersSchema,
+  opslogTakeBackHandoverHeaderXBarrelsOrganisationSchema,
+  opslogTakeBackHandoverPathHandoverIdSchema,
+  opslogTakeBackHandoverPathSchema,
+  opslogTakeBackHandoverResponseSchema,
+  opslogTakeBackHandoverStatus200Schema,
+  opslogTakeBackHandoverStatus400Schema,
+  opslogTakeBackHandoverStatus401Schema,
+  opslogTakeBackHandoverStatus403Schema,
+  opslogTakeBackHandoverStatus404Schema,
+  opslogTakeBackHandoverStatus409Schema,
+  opslogTakeBackHandoverStatus422Schema,
+} from "./zod/opslogTakeBackHandoverSchema.js";
 export {
   opslogUpdateCategoryBodySchema,
   opslogUpdateCategoryErrorSchema,

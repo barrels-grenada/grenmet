@@ -23,4 +23,6 @@ export type OpsLogHandoverItem = {
   closed_at: string | null;
   closed_by_name: string | null;
   updates: OpsLogHandoverUpdateLine[];
+  updates_omitted: number;
+  edited_since: boolean;
 };

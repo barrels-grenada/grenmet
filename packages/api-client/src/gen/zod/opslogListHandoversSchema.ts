@@ -14,6 +14,16 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const opslogListHandoversPathLogIdSchema = z.string();
 
 /**
+ * Skip
+ */
+export const opslogListHandoversQuerySkipSchema = z
+  .int()
+  .min(0)
+  .max(10000)
+  .optional()
+  .default(0);
+
+/**
  * Limit
  */
 export const opslogListHandoversQueryLimitSchema = z
@@ -83,6 +93,7 @@ export const opslogListHandoversPathSchema = z.object({
 });
 
 export const opslogListHandoversQuerySchema = z.object({
+  skip: opslogListHandoversQuerySkipSchema,
   limit: opslogListHandoversQueryLimitSchema,
 });
 

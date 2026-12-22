@@ -5,6 +5,7 @@ import type {
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { HandoverWarnings } from "@/components/handover-warnings";
 import { Shell } from "@/components/shell";
 import { HANDOVER_CONFLICTS, loadHandover } from "@/lib/handover";
 import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
@@ -31,18 +32,27 @@ function Items({
   base,
   empty,
   items,
+  omitted,
   title,
+  total,
 }: {
   base: string;
   empty: string;
   items: OpsLogHandoverItem[];
+  omitted: number;
   title: string;
+  total: number;
 }) {
   return (
     <section aria-label={title} className="space-y-2">
       <h2 className="font-semibold">
-        {title} ({items.length})
+        {title} ({total})
       </h2>
+      {omitted > 0 ? (
+        <p className="border-destructive rounded-md border px-4 py-2 text-sm">
+          Too many to list: {omitted} more are in the log, not here.
+        </p>
+      ) : null}
       {items.length === 0 ? (
         <p className="text-muted-foreground text-sm">{empty}</p>
       ) : (
@@ -66,6 +76,16 @@ function Items({
               >
                 {item.text}
               </a>
+              {item.edited_since ? (
+                <p className="text-destructive text-sm">
+                  Edited since this handover was made. Open the entry.
+                </p>
+              ) : null}
+              {item.updates_omitted > 0 ? (
+                <p className="text-muted-foreground text-xs">
+                  {item.updates_omitted} earlier updates are in the log.
+                </p>
+              ) : null}
               {item.updates.length > 0 ? (
                 <ul
                   aria-label="Updates"
@@ -97,12 +117,19 @@ function Items({
 }
 
 function Acknowledgement({
-  action,
+  api,
   handover,
 }: {
-  action: string;
+  api: string;
   handover: OpsLogHandoverPublic;
 }) {
+  if (handover.withdrawn_at) {
+    return (
+      <p className="border-destructive rounded-md border px-4 py-2 text-sm">
+        Withdrawn {when(handover.withdrawn_at)}. It cannot be acknowledged.
+      </p>
+    );
+  }
   if (handover.acknowledged_at) {
     return (
       <p className="border-primary rounded-md border px-4 py-2 text-sm">
@@ -113,13 +140,19 @@ function Acknowledgement({
   }
   if (handover.created_by_me) {
     return (
-      <p className="text-muted-foreground text-sm">
-        Waiting for the next shift to acknowledge. Someone else has to do it.
-      </p>
+      <form action={`${api}/take-back`} className="space-y-2" method="post">
+        <p className="text-muted-foreground text-sm">
+          Waiting for the next shift to acknowledge. Someone else has to do it.
+          Made a mistake? Withdraw it and make another; it stays on record.
+        </p>
+        <button className={LINK} type="submit">
+          Withdraw this handover
+        </button>
+      </form>
     );
   }
   return (
-    <form action={action} className="space-y-2" method="post">
+    <form action={`${api}/acknowledge`} className="space-y-2" method="post">
       <p className="text-sm">
         Acknowledging records your name and the time. It cannot be undone.
       </p>
@@ -149,6 +182,10 @@ export default async function HandoverPage({
     close: {
       ok: "Handover acknowledged.",
       conflict: HANDOVER_CONFLICTS.acknowledge,
+    },
+    action: {
+      ok: "Handover withdrawn.",
+      conflict: HANDOVER_CONFLICTS.takeBack,
     },
   });
 
@@ -204,9 +241,13 @@ export default async function HandoverPage({
           {when(handover.created_at)}.
         </p>
       </div>
+      {handover.withdrawn_at ? null : <HandoverWarnings handover={handover} />}
       {handover.note ? (
         <section aria-label="Note" className="bg-card rounded-md border p-3">
           <h2 className="font-semibold">Note</h2>
+          <p className="text-muted-foreground text-xs">
+            Every reader of this handover sees the note.
+          </p>
           <p className="text-sm break-words whitespace-pre-wrap">
             {handover.note}
           </p>
@@ -218,8 +259,8 @@ export default async function HandoverPage({
           role="alert"
         >
           {handover.open_items_since === 1
-            ? "1 item was opened after this handover was made and is not listed."
-            : `${handover.open_items_since} items were opened after this handover was made and are not listed.`}{" "}
+            ? "1 item was opened or reopened after this handover was made and is not listed as open."
+            : `${handover.open_items_since} items were opened or reopened after this handover was made and are not listed as open.`}{" "}
           Check the log, or ask for a new handover.
         </p>
       ) : null}
@@ -227,15 +268,19 @@ export default async function HandoverPage({
         base={base}
         empty="No open items."
         items={handover.open_items}
+        omitted={handover.open_omitted}
         title="Open items"
+        total={handover.open_count}
       />
       <Items
         base={base}
         empty="Nothing was closed."
         items={handover.closed_items}
+        omitted={handover.closed_omitted}
         title="Closed in this shift"
+        total={handover.closed_count}
       />
-      <Acknowledgement action={`${api}/acknowledge`} handover={handover} />
+      <Acknowledgement api={api} handover={handover} />
     </Shell>
   );
 }

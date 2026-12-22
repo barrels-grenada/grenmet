@@ -47,7 +47,17 @@ const MAX_SHIFT_MS = 31 * 24 * 60 * 60 * 1000;
 
 /** The hand-over form. Limits mirror `OpsLogHandoverCreate` and its period rules. */
 export const handoverFormSchema = z
-  .object({ from: localTime, to: localTime, note: optional(2000) })
+  .object({
+    from: localTime,
+    to: localTime,
+    // A form posts a line break as two characters; the API counts one.
+    note: z
+      .string()
+      .transform((v) => v.replace(/\r\n?/gu, "\n").trim())
+      .pipe(z.string().max(2000, "Keep the note to 2000 characters"))
+      .optional()
+      .transform((v) => (v ? v : undefined)),
+  })
   .refine((v) => Date.parse(v.to) > Date.parse(v.from), {
     message: "The shift must end after it starts",
   })

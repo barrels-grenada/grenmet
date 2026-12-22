@@ -205,8 +205,8 @@ def new_handover_id() -> str:
 
 class OpsLogHandover(Base):
     """A shift handover of one log: a copy of the open and closed items as they
-    stood when it was made. Only the acknowledgement is ever written afterwards,
-    once."""
+    stood when it was made. Afterwards it is only acknowledged or withdrawn,
+    once. People are stored as ids, so their names leave with their accounts."""
 
     __tablename__ = "handover"
     __table_args__ = (
@@ -217,6 +217,9 @@ class OpsLogHandover(Base):
         sa.CheckConstraint(
             "(acknowledged_at IS NULL) = (acknowledged_by IS NULL)",
             name="acknowledgement",
+        ),
+        sa.CheckConstraint(
+            "acknowledged_at IS NULL OR withdrawn_at IS NULL", name="withdrawal"
         ),
         sa.Index("handover_log_created_idx", "log_id", "created_at"),
         {"schema": SCHEMA},
@@ -234,16 +237,22 @@ class OpsLogHandover(Base):
     log_name: Mapped[str] = mapped_column(String(80))
     period_from: Mapped[datetime]
     period_to: Mapped[datetime]
+    #: Where the shift before this one ended, as known when this was made.
+    previous_period_to: Mapped[datetime | None]
     note: Mapped[str | None] = mapped_column(Text)
-    #: ``schemas.OpsLogHandoverItem`` rows, private ones included; readers
-    #: without ``opslog.entries.private`` are given the others only.
+    #: ``handover.StoredItem`` rows, private ones included; readers without
+    #: ``opslog.entries.private`` are given the others only.
     items: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    #: ``handover.Counts``: how many items there were, so a list needs no items.
+    counts: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_by: Mapped[uuid.UUID]
-    created_by_name: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     acknowledged_by: Mapped[uuid.UUID | None]
-    acknowledged_by_name: Mapped[str | None] = mapped_column(String(255))
     acknowledged_at: Mapped[datetime | None]
+    #: Whether the person who acknowledged could see private items.
+    acknowledger_saw_private: Mapped[bool | None]
+    withdrawn_by: Mapped[uuid.UUID | None]
+    withdrawn_at: Mapped[datetime | None]
 
 
 def new_attachment_id() -> str:

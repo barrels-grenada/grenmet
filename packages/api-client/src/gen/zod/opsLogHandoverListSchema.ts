@@ -19,4 +19,16 @@ export const opsLogHandoverListSchema = z.object({
    * Limit
    */
   limit: z.int(),
+  /**
+   * Skip
+   */
+  skip: z.int(),
+  /**
+   * Has More
+   */
+  has_more: z.boolean(),
+  /**
+   * Next Period From
+   */
+  next_period_from: z.union([z.iso.datetime(), z.null().nullable()]),
 });

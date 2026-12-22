@@ -96269,7 +96269,7 @@
           "opslog"
         ],
         "summary": "List a log's shift handovers",
-        "description": "Newest first. Counts leave out what you may not see.",
+        "description": "Newest first, withdrawn ones included; archived logs too. Counts leave out what you may not see.",
         "operationId": "opslogListHandovers",
         "security": [
           {
@@ -96284,6 +96284,18 @@
             "schema": {
               "type": "string",
               "title": "Log Id"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Skip"
             }
           },
           {
@@ -96385,7 +96397,7 @@
           "opslog"
         ],
         "summary": "Hand over a shift",
-        "description": "Copies every open item of the log, and the items closed inside the period you state (at most 31 days, not in the future), with your note. Someone else acknowledges it.",
+        "description": "Copies the log's open items, and the items closed inside the period you state (at most 31 days, not in the future), with your note. A log takes one handover for each shift start. Someone else acknowledges it.",
         "operationId": "opslogCreateHandover",
         "security": [
           {
@@ -96617,8 +96629,124 @@
           "opslog"
         ],
         "summary": "Acknowledge a shift handover",
-        "description": "Records your name and the time, once. Not the person who made it. Nothing about the handover changes afterwards.",
+        "description": "Records you and the time, once. Not the person who made it, and not a withdrawn one. Nothing about the handover changes afterwards.",
         "operationId": "opslogAcknowledgeHandover",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "handover_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Handover Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLogHandoverPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opslog/org/handovers/{handover_id}/take-back": {
+      "post": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "Withdraw my mistaken shift handover",
+        "description": "Only the person who made it, and only until someone acknowledges it. It stays on record, marked as withdrawn.",
+        "operationId": "opslogTakeBackHandover",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -149170,6 +149298,14 @@
             },
             "type": "array",
             "title": "Updates"
+          },
+          "updates_omitted": {
+            "type": "integer",
+            "title": "Updates Omitted"
+          },
+          "edited_since": {
+            "type": "boolean",
+            "title": "Edited Since"
           }
         },
         "type": "object",
@@ -149184,7 +149320,9 @@
           "marked_at",
           "closed_at",
           "closed_by_name",
-          "updates"
+          "updates",
+          "updates_omitted",
+          "edited_since"
         ],
         "title": "OpsLogHandoverItem"
       },
@@ -149200,12 +149338,35 @@
           "limit": {
             "type": "integer",
             "title": "Limit"
+          },
+          "skip": {
+            "type": "integer",
+            "title": "Skip"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "next_period_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Period From"
           }
         },
         "type": "object",
         "required": [
           "data",
-          "limit"
+          "limit",
+          "skip",
+          "has_more",
+          "next_period_from"
         ],
         "title": "OpsLogHandoverList",
         "description": "Newest first."
@@ -149288,6 +149449,30 @@
             ],
             "title": "Acknowledged At"
           },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          },
+          "previous_period_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Period To"
+          },
           "open_count": {
             "type": "integer",
             "title": "Open Count"
@@ -149295,6 +149480,14 @@
           "closed_count": {
             "type": "integer",
             "title": "Closed Count"
+          },
+          "private_item_count": {
+            "type": "integer",
+            "title": "Private Item Count"
+          },
+          "acknowledger_missed_private": {
+            "type": "integer",
+            "title": "Acknowledger Missed Private"
           },
           "open_items": {
             "items": {
@@ -149309,6 +149502,14 @@
             },
             "type": "array",
             "title": "Closed Items"
+          },
+          "open_omitted": {
+            "type": "integer",
+            "title": "Open Omitted"
+          },
+          "closed_omitted": {
+            "type": "integer",
+            "title": "Closed Omitted"
           },
           "open_items_since": {
             "type": "integer",
@@ -149328,10 +149529,16 @@
           "created_at",
           "acknowledged_by_name",
           "acknowledged_at",
+          "withdrawn_at",
+          "previous_period_to",
           "open_count",
           "closed_count",
+          "private_item_count",
+          "acknowledger_missed_private",
           "open_items",
           "closed_items",
+          "open_omitted",
+          "closed_omitted",
           "open_items_since"
         ],
         "title": "OpsLogHandoverPublic"
@@ -149414,6 +149621,30 @@
             ],
             "title": "Acknowledged At"
           },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          },
+          "previous_period_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Period To"
+          },
           "open_count": {
             "type": "integer",
             "title": "Open Count"
@@ -149421,6 +149652,14 @@
           "closed_count": {
             "type": "integer",
             "title": "Closed Count"
+          },
+          "private_item_count": {
+            "type": "integer",
+            "title": "Private Item Count"
+          },
+          "acknowledger_missed_private": {
+            "type": "integer",
+            "title": "Acknowledger Missed Private"
           }
         },
         "type": "object",
@@ -149436,8 +149675,12 @@
           "created_at",
           "acknowledged_by_name",
           "acknowledged_at",
+          "withdrawn_at",
+          "previous_period_to",
           "open_count",
-          "closed_count"
+          "closed_count",
+          "private_item_count",
+          "acknowledger_missed_private"
         ],
         "title": "OpsLogHandoverSummary"
       },

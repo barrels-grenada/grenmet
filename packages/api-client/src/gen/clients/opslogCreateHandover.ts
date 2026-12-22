@@ -27,7 +27,7 @@ type OpslogCreateHandoverResponses = {
 
 /**
  * `POST /api/v1/opslog/org/logs/{log_id}/handovers`
- * @description Copies every open item of the log, and the items closed inside the period you state (at most 31 days, not in the future), with your note. Someone else acknowledges it.
+ * @description Copies the log's open items, and the items closed inside the period you state (at most 31 days, not in the future), with your note. A log takes one handover for each shift start. Someone else acknowledges it.
  * @summary Hand over a shift
  */
 export function opslogCreateHandover<ThrowOnError extends boolean = true>(

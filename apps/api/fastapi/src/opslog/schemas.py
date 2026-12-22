@@ -206,7 +206,11 @@ class OpsLogHandoverItem(BaseModel):
     marked_at: UtcDateTime
     closed_at: UtcDateTime | None
     closed_by_name: str | None
+    #: The latest updates only; ``updates_omitted`` says how many are older.
     updates: list[OpsLogHandoverUpdateLine]
+    updates_omitted: int
+    #: The entry was corrected after the handover was made.
+    edited_since: bool
 
 
 class OpsLogHandoverSummary(BaseModel):
@@ -222,8 +226,18 @@ class OpsLogHandoverSummary(BaseModel):
     created_at: UtcDateTime
     acknowledged_by_name: str | None
     acknowledged_at: UtcDateTime | None
+    #: Set when the maker took it back; it can no longer be acknowledged.
+    withdrawn_at: UtcDateTime | None
+    #: Where the shift before this one ended; differs from ``period_from`` when
+    #: there is a gap or an overlap.
+    previous_period_to: UtcDateTime | None
     open_count: int
     closed_count: int
+    #: Private items on it. Always 0 without ``opslog.entries.private``.
+    private_item_count: int
+    #: Private items the person who acknowledged could not see. Always 0
+    #: without ``opslog.entries.private``.
+    acknowledger_missed_private: int
 
 
 class OpsLogHandoverList(BaseModel):
@@ -231,11 +245,17 @@ class OpsLogHandoverList(BaseModel):
 
     data: list[OpsLogHandoverSummary]
     limit: int
+    skip: int
+    has_more: bool
+    #: Where the next shift starts: the latest end of any handover that stands.
+    next_period_from: UtcDateTime | None
 
 
 class OpsLogHandoverPublic(OpsLogHandoverSummary):
     open_items: list[OpsLogHandoverItem]
     closed_items: list[OpsLogHandoverItem]
-    #: Items open now that this handover does not list. Always 0 once
-    #: acknowledged.
+    #: Items over the cap, not listed here.
+    open_omitted: int
+    closed_omitted: int
+    #: Items opened or reopened after it was made. Always 0 once acknowledged.
     open_items_since: int

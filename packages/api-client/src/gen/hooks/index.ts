@@ -4624,6 +4624,11 @@ export {
   useOpslogSetSummarySubscription,
 } from "./useOpslogSetSummarySubscription.js";
 export {
+  opslogTakeBackHandoverMutationKey,
+  opslogTakeBackHandoverMutationOptions,
+  useOpslogTakeBackHandover,
+} from "./useOpslogTakeBackHandover.js";
+export {
   opslogUpdateCategoryMutationKey,
   opslogUpdateCategoryMutationOptions,
   useOpslogUpdateCategory,

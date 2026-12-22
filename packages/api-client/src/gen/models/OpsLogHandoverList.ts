@@ -11,4 +11,7 @@ import type { OpsLogHandoverSummary } from "./OpsLogHandoverSummary.js";
 export type OpsLogHandoverList = {
   data: OpsLogHandoverSummary[];
   limit: number;
+  skip: number;
+  has_more: boolean;
+  next_period_from: string | null;
 };

@@ -26,7 +26,7 @@ type OpslogAcknowledgeHandoverResponses = {
 
 /**
  * `POST /api/v1/opslog/org/handovers/{handover_id}/acknowledge`
- * @description Records your name and the time, once. Not the person who made it. Nothing about the handover changes afterwards.
+ * @description Records you and the time, once. Not the person who made it, and not a withdrawn one. Nothing about the handover changes afterwards.
  * @summary Acknowledge a shift handover
  */
 export function opslogAcknowledgeHandover<ThrowOnError extends boolean = true>(

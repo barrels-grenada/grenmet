@@ -23,10 +23,14 @@ const TIMEOUT_MS = 10_000;
 export class OpsApiError extends Error {
   readonly status: number;
 
-  constructor(status: number) {
+  /** The API's own words for a refusal, when it sent a sentence. */
+  readonly detail?: string;
+
+  constructor(status: number, detail?: string) {
     super(`Request failed (${status})`);
     this.name = "OpsApiError";
     this.status = status;
+    this.detail = detail;
   }
 }
 
@@ -41,6 +45,15 @@ const ID_SHAPE = /^[A-Za-z0-9_-]{1,100}$/u;
 function safeId(id: string): string {
   if (!ID_SHAPE.test(id)) throw new OpsApiError(404);
   return encodeURIComponent(id);
+}
+
+async function detailOf(response: Response): Promise<string | undefined> {
+  const body = (await response.json().catch(() => null)) as {
+    detail?: unknown;
+  } | null;
+  return typeof body?.detail === "string"
+    ? body.detail.slice(0, 300)
+    : undefined;
 }
 
 /**
@@ -73,7 +86,9 @@ async function request<T>(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }
   );
-  if (!response.ok) throw new OpsApiError(response.status);
+  if (!response.ok) {
+    throw new OpsApiError(response.status, await detailOf(response));
+  }
   return parser.parse(await response.json());
 }
 
@@ -106,9 +121,19 @@ export function getPicture(accessToken: string, organisationId: string) {
 }
 
 /** The organisation's ops logs (`GET /opslog/org/logs`); archived ones are hidden by the caller. */
-export async function listLogs(accessToken: string, organisationId: string) {
+export async function listLogs(
+  accessToken: string,
+  organisationId: string,
+  includeArchived = false
+) {
+  const query = includeArchived ? "?include_archived=true" : "";
   return (
-    await get("/opslog/org/logs", opsLogListSchema, accessToken, organisationId)
+    await get(
+      `/opslog/org/logs${query}`,
+      opsLogListSchema,
+      accessToken,
+      organisationId
+    )
   ).data;
 }
 
@@ -311,19 +336,18 @@ export function setLogEntryFollowUp(
 }
 
 /** A log's shift handovers, newest first (`GET /opslog/org/logs/{id}/handovers`). */
-export async function listHandovers(
+export function listHandovers(
   accessToken: string,
   organisationId: string,
-  logId: string
+  logId: string,
+  skip = 0
 ) {
-  return (
-    await get(
-      `/opslog/org/logs/${safeId(logId)}/handovers`,
-      opsLogHandoverListSchema,
-      accessToken,
-      organisationId
-    )
-  ).data;
+  return get(
+    `/opslog/org/logs/${safeId(logId)}/handovers?skip=${skip}`,
+    opsLogHandoverListSchema,
+    accessToken,
+    organisationId
+  );
 }
 
 /** Hand over a shift (`POST /opslog/org/logs/{id}/handovers`). */
@@ -366,6 +390,21 @@ export function acknowledgeHandover(
   return request(
     "POST",
     `/opslog/org/handovers/${safeId(handoverId)}/acknowledge`,
+    opsLogHandoverPublicSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+/** Withdraw your own unacknowledged handover. */
+export function takeBackHandover(
+  accessToken: string,
+  organisationId: string,
+  handoverId: string
+) {
+  return request(
+    "POST",
+    `/opslog/org/handovers/${safeId(handoverId)}/take-back`,
     opsLogHandoverPublicSchema,
     accessToken,
     organisationId

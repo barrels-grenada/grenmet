@@ -53,5 +53,5 @@ def register() -> None:
         entity_type=SUBJECT,
         entity_id_attr="organisation_id",
         label="Operations log shift handover",
-        exclude=("items",),
+        exclude=("items", "counts"),
     )

@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   listLogs: vi.fn(),
   listMyMemberships: vi.fn(),
   setLogEntryFollowUp: vi.fn(),
+  takeBackHandover: vi.fn(),
   OpsApiError: class extends Error {
     readonly status: number;
     constructor(status: number) {
@@ -79,6 +80,19 @@ describe("handover writes", () => {
     const result = await takeOver("tok", "gaa", "olh_1");
     expect(result).toMatchObject({ kind: "conflict" });
     expect("message" in result && result.message).toContain("Already");
+  });
+
+  it("shows the API's reason for a refusal", async () => {
+    api.createHandover.mockRejectedValue(
+      Object.assign(new api.OpsApiError(422), {
+        detail: "The shift cannot end in the future",
+      })
+    );
+    const input = handoverFormSchema.parse(form);
+    expect(await handOver("tok", "gaa", "olg_1", input)).toEqual({
+      kind: "failed",
+      message: "The shift cannot end in the future",
+    });
   });
 
   it("is not found for an organisation the person is not in", async () => {

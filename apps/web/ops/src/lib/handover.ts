@@ -20,15 +20,18 @@ import {
   listLogs,
   OpsApiError,
   setLogEntryFollowUp,
+  takeBackHandover,
 } from "@/lib/api";
 
 /** What a 409 means for each handover write; shared with the pages' notices. */
 export const HANDOVER_CONFLICTS = {
   followUp:
     "That could not be changed: the log is archived, or it is not an open item.",
-  create: "That log is archived, so it takes no handovers.",
+  create:
+    "That log is archived, or this shift already has a handover. Check the list.",
   acknowledge:
-    "Already acknowledged, or it is your own handover: someone else has to take over.",
+    "Already acknowledged or withdrawn, or it is your own handover: someone else has to take over.",
+  takeBack: "It has already been acknowledged or withdrawn.",
 };
 
 async function write(
@@ -43,8 +46,12 @@ async function write(
     return { kind: "ok", message: await run(orgId) };
   } catch (error) {
     const result = failure(error);
-    return result.kind === "conflict"
-      ? { kind: "conflict", message: conflict }
+    const said = error instanceof OpsApiError ? error.detail : undefined;
+    if (result.kind === "conflict") {
+      return { kind: "conflict", message: said ?? conflict };
+    }
+    return said && (result.kind === "failed" || result.kind === "forbidden")
+      ? { kind: result.kind, message: said }
       : result;
   }
 }
@@ -98,6 +105,22 @@ export function takeOver(
   );
 }
 
+export function takeBack(
+  accessToken: string,
+  slug: string,
+  handoverId: string
+) {
+  return write(
+    accessToken,
+    slug,
+    HANDOVER_CONFLICTS.takeBack,
+    async (orgId) => {
+      await takeBackHandover(accessToken, orgId, handoverId);
+      return "Handover withdrawn.";
+    }
+  );
+}
+
 type Refusal =
   | { kind: "signed-out" }
   | { kind: "not-found" }
@@ -108,9 +131,13 @@ export type HandoverListLoad =
   | {
       kind: "ok";
       organisationName: string;
-      logs: { id: string; name: string }[];
+      logs: { id: string; name: string; archived: boolean }[];
       logId: string | null;
       handovers: OpsLogHandoverSummary[];
+      /** 1 is the newest page. */
+      page: number;
+      hasMore: boolean;
+      nextFrom: string | null;
     }
   | Refusal;
 
@@ -122,26 +149,39 @@ export type HandoverLoad =
     }
   | Refusal;
 
-/** The open logs and one log's handovers (the first log when none is named). */
+const PAGE_SIZE = 20;
+
+/** The logs and one page of one log's handovers (the first open log if unnamed). */
 export async function loadHandoverList(
   accessToken: string,
   slug: string,
-  logId?: string
+  logId?: string,
+  page = 1
 ): Promise<HandoverListLoad> {
   try {
     const membership = await membershipFor(accessToken, slug);
     if (!membership) return { kind: "not-found" };
     const orgId = membership.organisation.id;
-    const logs = (await listLogs(accessToken, orgId))
-      .filter((l) => !l.archived_at)
-      .map((l) => ({ id: l.id, name: l.name }));
-    const log = logs.find((l) => l.id === logId) ?? logs[0];
+    const logs = (await listLogs(accessToken, orgId, true)).map((l) => ({
+      id: l.id,
+      name: l.name,
+      archived: Boolean(l.archived_at),
+    }));
+    const log =
+      logs.find((l) => l.id === logId) ?? logs.find((l) => !l.archived);
+    const at = Number.isInteger(page) && page > 0 && page <= 500 ? page : 1;
+    const list = log
+      ? await listHandovers(accessToken, orgId, log.id, (at - 1) * PAGE_SIZE)
+      : null;
     return {
       kind: "ok",
       organisationName: membership.organisation.name,
       logs,
       logId: log?.id ?? null,
-      handovers: log ? await listHandovers(accessToken, orgId, log.id) : [],
+      handovers: list?.data ?? [],
+      page: at,
+      hasMore: list?.has_more ?? false,
+      nextFrom: list?.next_period_from ?? null,
     };
   } catch (error) {
     return loadFailure(error);

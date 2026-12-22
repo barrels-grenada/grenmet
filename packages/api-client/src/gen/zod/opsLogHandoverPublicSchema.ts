@@ -55,6 +55,14 @@ export const opsLogHandoverPublicSchema = z.object({
    */
   acknowledged_at: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * Withdrawn At
+   */
+  withdrawn_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Previous Period To
+   */
+  previous_period_to: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
    * Open Count
    */
   open_count: z.int(),
@@ -63,6 +71,14 @@ export const opsLogHandoverPublicSchema = z.object({
    */
   closed_count: z.int(),
   /**
+   * Private Item Count
+   */
+  private_item_count: z.int(),
+  /**
+   * Acknowledger Missed Private
+   */
+  acknowledger_missed_private: z.int(),
+  /**
    * Open Items
    */
   open_items: z.array(opsLogHandoverItemSchema),
@@ -70,6 +86,14 @@ export const opsLogHandoverPublicSchema = z.object({
    * Closed Items
    */
   closed_items: z.array(opsLogHandoverItemSchema),
+  /**
+   * Open Omitted
+   */
+  open_omitted: z.int(),
+  /**
+   * Closed Omitted
+   */
+  closed_omitted: z.int(),
   /**
    * Open Items Since
    */

@@ -5,13 +5,17 @@ from datetime import timedelta
 
 import httpx
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEntry
 from src.auth.models import User
-from src.opslog import handover_pdf
+from src.opslog import handover, handover_pdf
+from src.opslog.models import OpsLog, OpsLogHandover
 from src.opslog.schemas import OpsLogHandoverPublic
 from src.utils.datetime import utc_now
 from tests.opslog.test_opslog_routes import API, World, _entry, _grant, _log, _world
+from tests.utils.lock_waits import wait_until_blocked
 
 pytestmark = pytest.mark.asyncio
 
@@ -48,29 +52,46 @@ async def _follow_up(
     )
 
 
+def _period(started_ago: float, ended_ago: float = 0) -> dict[str, str]:
+    now = utc_now()
+    return {
+        "period_from": f"{(now - timedelta(hours=started_ago)).isoformat()}Z",
+        "period_to": f"{(now - timedelta(hours=ended_ago)).isoformat()}Z",
+    }
+
+
 async def _hand_over(
     client: httpx.AsyncClient,
     world: World,
     log_id: object,
     *,
     user: User | None = None,
+    started_ago: float = 8,
     ended_ago: float = 0,
     note: str | None = None,
 ) -> httpx.Response:
-    now = utc_now()
     return await client.post(
         f"{API}/logs/{log_id}/handovers",
         headers=world.h(user or world.writer),
-        json={
-            "period_from": f"{(now - timedelta(hours=8)).isoformat()}Z",
-            "period_to": f"{(now - timedelta(hours=ended_ago)).isoformat()}Z",
-            "note": note,
-        },
+        json={**_period(started_ago, ended_ago), "note": note},
     )
+
+
+async def _read(
+    client: httpx.AsyncClient, world: World, handover_id: str, user: User
+) -> dict[str, object]:
+    response = await client.get(f"{API}/handovers/{handover_id}", headers=world.h(user))
+    assert response.status_code == 200, response.text
+    body: dict[str, object] = response.json()
+    return body
 
 
 def _ids(items: list[dict[str, object]]) -> list[object]:
     return [i["entry_id"] for i in items]
+
+
+def _html(body: object) -> str:
+    return handover_pdf.render_handover_html(OpsLogHandoverPublic.model_validate(body))
 
 
 async def test_an_open_item_stays_until_it_is_closed(
@@ -94,88 +115,193 @@ async def test_an_open_item_stays_until_it_is_closed(
     assert plain.json()["id"] not in _ids(first.json()["open_items"])
     assert first.json()["open_items"][0]["updates"][0]["text"] == "Electrician called"
     assert first.json()["note"] == "Quiet night"
+    assert first.json()["created_by_name"] is not None
 
     closed = await _follow_up(async_client, world, light, world.writer, False)
     assert closed.json()["follow_up_closed_at"] is not None
 
-    second = (await _hand_over(async_client, world, log_id)).json()
+    second = (await _hand_over(async_client, world, log_id, started_ago=7)).json()
     assert _ids(second["open_items"]) == [fence]
     assert _ids(second["closed_items"]) == [light]
     assert second["closed_items"][0]["closed_by_name"] is not None
 
     # The first one still says what it said when it was made.
-    again = await async_client.get(
-        f"{API}/handovers/{first.json()['id']}", headers=world.h(world.writer)
-    )
-    assert _ids(again.json()["open_items"]) == [light, fence]
+    again = await _read(async_client, world, first.json()["id"], world.writer)
+    assert _ids(again["open_items"]) == [light, fence]
 
     # A shift that ended before the light was fixed: nothing closed in it, and
     # the fence is still carried.
-    third = (await _hand_over(async_client, world, log_id, ended_ago=1)).json()
+    third = (
+        await _hand_over(async_client, world, log_id, started_ago=6, ended_ago=1)
+    ).json()
     assert _ids(third["open_items"]) == [fence]
     assert third["closed_items"] == []
 
-    listed = await async_client.get(
-        f"{API}/logs/{log_id}/handovers", headers=world.h(world.writer)
-    )
+    url = f"{API}/logs/{log_id}/handovers"
+    listed = await async_client.get(url, headers=world.h(world.writer))
     assert [h["id"] for h in listed.json()["data"]] == [
         third["id"],
         second["id"],
         first.json()["id"],
     ]
     assert listed.json()["data"][1]["closed_count"] == 1
+    assert listed.json()["has_more"] is False
+
+    newest = await async_client.get(f"{url}?limit=2", headers=world.h(world.writer))
+    assert newest.json()["has_more"] is True
+    older = await async_client.get(
+        f"{url}?limit=2&skip=2", headers=world.h(world.writer)
+    )
+    assert [h["id"] for h in older.json()["data"]] == [first.json()["id"]]
 
 
-async def test_items_opened_after_the_handover_are_counted_until_acknowledged(
+async def test_opened_and_reopened_items_are_counted_until_acknowledged(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
     log_id = (await _log(async_client, world))["id"]
+    kept = await _item(async_client, world, log_id, "Generator on test")
+    mistake = await _item(async_client, world, log_id, "Closed by mistake")
+    await _follow_up(async_client, world, mistake, world.writer, False)
     made = (await _hand_over(async_client, world, log_id)).json()
-    await _item(async_client, world, log_id, "Bird activity near the threshold")
-    url = f"{API}/handovers/{made['id']}"
+    assert _ids(made["closed_items"]) == [mistake]
+    assert made["open_items_since"] == 0
 
-    read = (await async_client.get(url, headers=world.h(world.owner))).json()
-    assert read["open_items"] == []
-    assert read["open_items_since"] == 1
+    # Times are whole seconds on the wire and microseconds in the database.
+    await _follow_up(async_client, world, mistake, world.writer, True)
+    await _item(async_client, world, log_id, "Bird activity near the threshold")
+    # An item listed as open, closed and opened again, is still listed.
+    await _follow_up(async_client, world, kept, world.writer, False)
+    await _follow_up(async_client, world, kept, world.writer, True)
+
+    read = await _read(async_client, world, made["id"], world.owner)
+    assert read["open_items_since"] == 2
     assert read["created_by_me"] is False
 
-    await async_client.post(f"{url}/acknowledge", headers=world.h(world.owner))
-    read = (await async_client.get(url, headers=world.h(world.owner))).json()
+    await async_client.post(
+        f"{API}/handovers/{made['id']}/acknowledge", headers=world.h(world.owner)
+    )
+    read = await _read(async_client, world, made["id"], world.owner)
     assert read["open_items_since"] == 0
 
 
-async def test_acknowledgement_is_by_someone_else_and_only_once(
+async def test_one_handover_for_a_shift_and_the_maker_may_take_it_back(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    body = _period(8)
+    url = f"{API}/logs/{log_id}/handovers"
+    headers = world.h(world.writer)
+    first = (await async_client.post(url, headers=headers, json=body)).json()
+    again = await async_client.post(url, headers=headers, json=body)
+    assert again.status_code == 409, again.text
+
+    take_back = f"{API}/handovers/{first['id']}/take-back"
+    refused = await async_client.post(take_back, headers=world.h(world.owner))
+    assert refused.status_code == 403
+    taken = await async_client.post(take_back, headers=headers)
+    assert taken.status_code == 200, taken.text
+    assert taken.json()["withdrawn_at"] is not None
+    late = await async_client.post(
+        f"{API}/handovers/{first['id']}/acknowledge", headers=world.h(world.owner)
+    )
+    assert late.status_code == 409
+
+    remade = await async_client.post(url, headers=headers, json=body)
+    assert remade.status_code == 201, remade.text
+    remade_url = f"{API}/handovers/{remade.json()['id']}"
+    await async_client.post(f"{remade_url}/acknowledge", headers=world.h(world.owner))
+    kept = await async_client.post(f"{remade_url}/take-back", headers=headers)
+    assert kept.status_code == 409
+
+    audited = await db_async.scalars(
+        select(AuditEntry.changes).where(
+            AuditEntry.record_type == "opslog_handover",
+            AuditEntry.record_id == first["id"],
+        )
+    )
+    assert any("withdrawn_at" in str(changes) for changes in audited)
+
+
+async def test_a_gap_with_the_shift_before_is_recorded(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    first = (
+        await _hand_over(async_client, world, log_id, started_ago=20, ended_ago=12)
+    ).json()
+    assert first["previous_period_to"] is None
+    gap = (
+        await _hand_over(async_client, world, log_id, started_ago=10, ended_ago=2)
+    ).json()
+    assert gap["previous_period_to"] == first["period_to"]
+    assert "Gap: the shift before ended" in _html(gap)
+
+    listed = await async_client.get(
+        f"{API}/logs/{log_id}/handovers", headers=world.h(world.writer)
+    )
+    assert listed.json()["next_period_from"] == gap["period_to"]
+
+    overlap = (await _hand_over(async_client, world, log_id, started_ago=4)).json()
+    assert "Overlap: the shift before ended" in _html(overlap)
+
+
+async def test_two_at_once_make_one_handover_and_one_acknowledgement(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
     await _grant(db_async, world.org_id, world.plain, "opslog-writer")
-    log_id = (await _log(async_client, world))["id"]
-    await _item(async_client, world, log_id, "Generator on test")
-    made = (await _hand_over(async_client, world, log_id)).json()
-    url = f"{API}/handovers/{made['id']}/acknowledge"
+    log_id = str((await _log(async_client, world))["id"])
+    body = _period(8)
+    writer, owner, plain = (
+        world.h(world.writer),
+        world.h(world.owner),
+        world.h(world.plain),
+    )
 
-    own = await async_client.post(url, headers=world.h(world.writer))
+    # Hold the log so both presses are in flight together.
+    await db_async.execute(select(OpsLog).where(OpsLog.id == log_id).with_for_update())
+    presses = [
+        asyncio.create_task(
+            async_client.post(
+                f"{API}/logs/{log_id}/handovers", headers=writer, json=body
+            )
+        )
+        for _ in range(2)
+    ]
+    await wait_until_blocked(count=2)
+    await db_async.commit()
+    made = await asyncio.gather(*presses)
+    assert sorted(r.status_code for r in made) == [201, 409]
+    handover_id = next(r for r in made if r.status_code == 201).json()["id"]
+    url = f"{API}/handovers/{handover_id}/acknowledge"
+
+    own = await async_client.post(url, headers=writer)
     assert own.status_code == 409, own.text
 
-    both = await asyncio.gather(
-        async_client.post(url, headers=world.h(world.owner)),
-        async_client.post(url, headers=world.h(world.plain)),
+    # Hold the row: without the row lock both would read it as unacknowledged.
+    await db_async.execute(
+        select(OpsLogHandover).where(OpsLogHandover.id == handover_id).with_for_update()
     )
+    takers = [
+        asyncio.create_task(async_client.post(url, headers=headers))
+        for headers in (owner, plain)
+    ]
+    await wait_until_blocked(count=2)
+    await db_async.commit()
+    both = await asyncio.gather(*takers)
     assert sorted(r.status_code for r in both) == [200, 409]
     won = next(r for r in both if r.status_code == 200).json()
     assert won["acknowledged_by_name"] is not None
-    assert won["acknowledged_at"] is not None
 
-    later = await async_client.get(
-        f"{API}/handovers/{made['id']}", headers=world.h(world.writer)
-    )
-    assert later.json()["acknowledged_by_name"] == won["acknowledged_by_name"]
-    assert later.json()["acknowledged_at"] == won["acknowledged_at"]
-    assert later.json()["open_items"] == made["open_items"]
+    later = await _read(async_client, world, handover_id, world.writer)
+    assert later["acknowledged_by_name"] == won["acknowledged_by_name"]
+    assert later["acknowledged_at"] == won["acknowledged_at"]
 
 
-async def test_private_items_are_left_out_for_readers_without_the_key(
+async def test_private_items_are_left_out_and_the_maker_and_readers_are_told(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
@@ -184,16 +310,75 @@ async def test_private_items_are_left_out_for_readers_without_the_key(
         async_client, world, log_id, "Badge reported missing", private=True
     )
 
-    made = (await _hand_over(async_client, world, log_id)).json()
-    assert made["open_items"] == []
-    assert made["open_count"] == 0
+    made = (await _hand_over(async_client, world, log_id, user=world.owner)).json()
+    assert _ids(made["open_items"]) == [secret]
+    assert made["private_item_count"] == 1
+    assert "Tell them in person" in _html(made)
 
-    seen = await async_client.get(
-        f"{API}/handovers/{made['id']}", headers=world.h(world.owner)
+    hidden = await _read(async_client, world, made["id"], world.writer)
+    assert hidden["open_items"] == []
+    assert hidden["open_count"] == 0
+    assert hidden["private_item_count"] == 0
+
+    await async_client.post(
+        f"{API}/handovers/{made['id']}/acknowledge", headers=world.h(world.writer)
     )
-    assert _ids(seen.json()["open_items"]) == [secret]
+    seen = await _read(async_client, world, made["id"], world.owner)
+    assert seen["acknowledger_missed_private"] == 1
+    blind = await _read(async_client, world, made["id"], world.writer)
+    assert blind["acknowledger_missed_private"] == 0
+
     refused = await _follow_up(async_client, world, secret, world.writer, False)
     assert refused.status_code == 404
+
+
+async def test_a_correction_after_the_handover_is_marked(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    entry = await _item(async_client, world, log_id, "Runway 10 closed")
+    made = (await _hand_over(async_client, world, log_id)).json()
+    assert made["open_items"][0]["edited_since"] is False
+
+    edited = await async_client.patch(
+        f"{API}/entries/{entry}",
+        headers=world.h(world.writer),
+        json={"text": "Runway 28 closed"},
+    )
+    assert edited.status_code == 200, edited.text
+    read = await _read(async_client, world, made["id"], world.writer)
+    assert read["open_items"][0]["text"] == "Runway 10 closed"
+    assert read["open_items"][0]["edited_since"] is True
+    assert "Edited since this handover was made." in _html(read)
+
+
+async def test_a_very_long_handover_is_cut_and_says_so(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(handover, "MAX_OPEN_ITEMS", 2)
+    monkeypatch.setattr(handover, "MAX_UPDATES", 1)
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    first = await _item(async_client, world, log_id, "First")
+    second = await _item(async_client, world, log_id, "Second")
+    await _item(async_client, world, log_id, "Third")
+    for text in ("one", "two"):
+        await async_client.post(
+            f"{API}/entries/{first}/comments",
+            headers=world.h(world.writer),
+            json={"text": text},
+        )
+
+    made = (await _hand_over(async_client, world, log_id)).json()
+    assert _ids(made["open_items"]) == [first, second]
+    assert made["open_count"] == 3
+    assert made["open_omitted"] == 1
+    assert [u["text"] for u in made["open_items"][0]["updates"]] == ["two"]
+    assert made["open_items"][0]["updates_omitted"] == 1
+    assert "1 more are in the log" in _html(made)
 
 
 async def test_another_organisation_and_a_member_without_keys_see_nothing(
@@ -214,6 +399,7 @@ async def test_another_organisation_and_a_member_without_keys_see_nothing(
         await async_client.get(url, headers=other.h(other.owner)),
         await async_client.get(f"{url}/pdf", headers=other.h(other.owner)),
         await async_client.post(f"{url}/acknowledge", headers=other.h(other.owner)),
+        await async_client.post(f"{url}/take-back", headers=other.h(other.owner)),
         await async_client.get(
             f"{API}/logs/{log_id}/handovers", headers=other.h(other.owner)
         ),
@@ -260,7 +446,7 @@ async def test_the_pdf_says_what_the_handover_says(
     await _item(async_client, world, log_id, "Windsock <torn> & frayed")
     made = (await _hand_over(async_client, world, log_id, note="Watch stand 2")).json()
 
-    html = handover_pdf.render_handover_html(OpsLogHandoverPublic.model_validate(made))
+    html = _html(made)
     assert "Windsock &lt;torn&gt; &amp; frayed" in html
     assert "Watch stand 2" in html
     assert "Not acknowledged yet" in html

@@ -38,14 +38,17 @@ def upgrade() -> None:
         sa.Column("log_name", sa.String(80), nullable=False),
         sa.Column("period_from", sa.DateTime(), nullable=False),
         sa.Column("period_to", sa.DateTime(), nullable=False),
+        sa.Column("previous_period_to", sa.DateTime(), nullable=True),
         sa.Column("note", sa.Text(), nullable=True),
         sa.Column("items", postgresql.JSONB(), nullable=False),
+        sa.Column("counts", postgresql.JSONB(), nullable=False),
         sa.Column("created_by", sa.Uuid(), nullable=False),
-        sa.Column("created_by_name", sa.String(255), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("acknowledged_by", sa.Uuid(), nullable=True),
-        sa.Column("acknowledged_by_name", sa.String(255), nullable=True),
         sa.Column("acknowledged_at", sa.DateTime(), nullable=True),
+        sa.Column("acknowledger_saw_private", sa.Boolean(), nullable=True),
+        sa.Column("withdrawn_by", sa.Uuid(), nullable=True),
+        sa.Column("withdrawn_at", sa.DateTime(), nullable=True),
         sa.ForeignKeyConstraint(
             ["log_id"],
             [f"{SCHEMA}.log.id"],
@@ -68,6 +71,10 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "(acknowledged_at IS NULL) = (acknowledged_by IS NULL)",
             name=op.f("handover_acknowledgement_check"),
+        ),
+        sa.CheckConstraint(
+            "acknowledged_at IS NULL OR withdrawn_at IS NULL",
+            name=op.f("handover_withdrawal_check"),
         ),
         schema=SCHEMA,
     )

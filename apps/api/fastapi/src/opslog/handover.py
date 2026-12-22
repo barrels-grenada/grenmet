@@ -2,54 +2,85 @@
 
 The log has no shifts, so the person handing over states the period. An open
 item is an entry someone marked for follow-up and nobody has closed. A handover
-copies every open item of the log, and those closed inside the period, at the
-moment it is made; the copy is never rewritten, and the acknowledgement is
-written once. Open items stay on the entries, so each later handover lists them
-again until they are closed, whether or not a shift handed over in between.
+copies the log's open items, and those closed inside the period, at the moment
+it is made; the copy is never rewritten. Open items stay on the entries, so each
+later handover lists them again until they are closed, whether or not a shift
+handed over in between.
 """
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+import uuid
+from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from src.auth.models import User
 from src.exceptions import AppValidationError
+from src.models import BaseModel, UtcDateTime
 from src.utils.datetime import utc_now
 
 from . import service
-from .exceptions import OpsLogConflictError, OpsLogHandoverNotFoundError
-from .models import OpsLogCategory, OpsLogComment, OpsLogEntry, OpsLogHandover
+from .exceptions import (
+    OpsLogConflictError,
+    OpsLogForbiddenError,
+    OpsLogHandoverNotFoundError,
+)
+from .models import OpsLog, OpsLogCategory, OpsLogComment, OpsLogEntry, OpsLogHandover
 from .schemas import (
     OpsLogHandoverCreate,
     OpsLogHandoverItem,
+    OpsLogHandoverList,
+    OpsLogHandoverPublic,
+    OpsLogHandoverSummary,
     OpsLogHandoverUpdateLine,
 )
 
 MAX_PERIOD = timedelta(days=31)
 #: Allowance for a client clock that runs a little ahead.
 CLOCK_SKEW = timedelta(minutes=5)
+#: What one handover copies, so it and its PDF stay a size a person can read.
+MAX_OPEN_ITEMS = 100
+MAX_CLOSED_ITEMS = 50
+MAX_UPDATES = 5
 
 
-@dataclass(frozen=True)
-class HandoverView:
-    handover: OpsLogHandover
-    #: What the reader may see, private items filtered out.
-    open_items: list[OpsLogHandoverItem]
-    closed_items: list[OpsLogHandoverItem]
-    open_items_since: int = 0
+class StoredUpdate(BaseModel):
+    text: str
+    author_id: uuid.UUID
+    created_at: UtcDateTime
 
 
-def _open_now(organisation_id: str, log_id: str) -> tuple[sa.ColumnElement[bool], ...]:
-    return (
-        OpsLogEntry.organisation_id == organisation_id,
-        OpsLogEntry.log_id == log_id,
-        OpsLogEntry.follow_up_at.is_not(None),
-        OpsLogEntry.follow_up_closed_at.is_(None),
-    )
+class StoredItem(BaseModel):
+    """One copied entry, as kept in ``handover.items``."""
+
+    entry_id: str
+    occurred_at: UtcDateTime
+    text: str
+    author_id: uuid.UUID | None
+    category: str | None
+    location: str | None
+    private: bool
+    marked_at: UtcDateTime
+    closed_at: UtcDateTime | None
+    closed_by_id: uuid.UUID | None
+    updates: list[StoredUpdate]
+    updates_omitted: int
+
+
+class Counts(BaseModel):
+    """``open`` and ``closed`` include what was left out over the cap."""
+
+    open: int
+    closed: int
+    open_omitted: int
+    closed_omitted: int
+    private_open: int
+    private_closed: int
+    private_open_omitted: int
+    private_closed_omitted: int
 
 
 async def set_follow_up(
@@ -89,23 +120,25 @@ async def set_follow_up(
     return view
 
 
-async def _snapshot(
+async def _copy(
     session: AsyncSession, entries: Sequence[OpsLogEntry]
-) -> list[OpsLogHandoverItem]:
-    entry_ids = [e.id for e in entries]
+) -> list[StoredItem]:
     comments = (
         await session.scalars(
             select(OpsLogComment)
-            .where(OpsLogComment.entry_id.in_(entry_ids))
+            .where(OpsLogComment.entry_id.in_([e.id for e in entries]))
             .order_by(OpsLogComment.created_at, OpsLogComment.id)
         )
     ).all()
-    names = await service.user_names(
-        session,
-        {e.author_id for e in entries if e.author_id}
-        | {e.follow_up_closed_by for e in entries if e.follow_up_closed_by}
-        | {c.author_id for c in comments},
-    )
+    updates: dict[str, list[StoredUpdate]] = {}
+    for comment in comments:
+        updates.setdefault(comment.entry_id, []).append(
+            StoredUpdate(
+                text=comment.text,
+                author_id=comment.author_id,
+                created_at=comment.created_at,
+            )
+        )
     category_ids = {e.category_id for e in entries if e.category_id}
     categories = dict(
         (
@@ -118,40 +151,30 @@ async def _snapshot(
         .tuples()
         .all()
     )
-    updates: dict[str, list[OpsLogHandoverUpdateLine]] = {}
-    for comment in comments:
-        updates.setdefault(comment.entry_id, []).append(
-            OpsLogHandoverUpdateLine(
-                text=comment.text,
-                author_name=names.get(comment.author_id),
-                created_at=comment.created_at,
-            )
-        )
     return [
-        OpsLogHandoverItem(
+        StoredItem(
             entry_id=e.id,
             occurred_at=e.occurred_at,
             text=e.text,
-            author_name=names.get(e.author_id) if e.author_id else None,
+            author_id=e.author_id,
             category=categories.get(e.category_id) if e.category_id else None,
             location=e.location,
             private=e.private,
             marked_at=e.follow_up_at,
             closed_at=e.follow_up_closed_at,
-            closed_by_name=names.get(e.follow_up_closed_by)
-            if e.follow_up_closed_by
-            else None,
-            updates=updates.get(e.id, []),
+            closed_by_id=e.follow_up_closed_by,
+            updates=updates.get(e.id, [])[-MAX_UPDATES:],
+            updates_omitted=max(len(updates.get(e.id, [])) - MAX_UPDATES, 0),
         )
         for e in entries
         if e.follow_up_at is not None
     ]
 
 
-def _period(payload: OpsLogHandoverCreate) -> tuple[datetime, datetime]:
-    start = service.naive_utc(payload.period_from)
+def _period(payload: OpsLogHandoverCreate, now: datetime) -> tuple[datetime, datetime]:
+    # To the minute, so pressing twice asks for the same shift.
+    start = service.naive_utc(payload.period_from).replace(second=0, microsecond=0)
     end = service.naive_utc(payload.period_to)
-    now = utc_now()
     if end > now + CLOCK_SKEW:
         raise AppValidationError("The shift cannot end in the future")
     # Never past the moment it is made, so the next one can start where this ends.
@@ -163,16 +186,12 @@ def _period(payload: OpsLogHandoverCreate) -> tuple[datetime, datetime]:
     return start, end
 
 
-def _view(
-    handover: OpsLogHandover, *, can_read_private: bool, open_items_since: int = 0
-) -> HandoverView:
-    items = [OpsLogHandoverItem.model_validate(raw) for raw in handover.items]
-    visible = [i for i in items if can_read_private or not i.private]
-    return HandoverView(
-        handover=handover,
-        open_items=[i for i in visible if i.closed_at is None],
-        closed_items=[i for i in visible if i.closed_at is not None],
-        open_items_since=open_items_since,
+def _standing(organisation_id: str, log_id: str) -> tuple[sa.ColumnElement[bool], ...]:
+    """The log's handovers that have not been withdrawn."""
+    return (
+        OpsLogHandover.organisation_id == organisation_id,
+        OpsLogHandover.log_id == log_id,
+        OpsLogHandover.withdrawn_at.is_(None),
     )
 
 
@@ -184,45 +203,228 @@ async def create_handover(
     author: User,
     can_read_private: bool,
     payload: OpsLogHandoverCreate,
-) -> HandoverView:
+) -> OpsLogHandoverPublic:
     log = await service.active_log(
         session, organisation_id=organisation_id, log_id=log_id
     )
-    start, end = _period(payload)
-    still_open = (
-        await session.scalars(
-            select(OpsLogEntry)
-            .where(*_open_now(organisation_id, log.id))
-            .order_by(OpsLogEntry.occurred_at, OpsLogEntry.id)
+    # One handover at a time for this log; entries can still be written.
+    await session.execute(
+        select(OpsLog.id).where(OpsLog.id == log.id).with_for_update(key_share=True)
+    )
+    now = utc_now()
+    start, end = _period(payload, now)
+    standing = _standing(organisation_id, log.id)
+    if await session.scalar(
+        select(OpsLogHandover.id).where(*standing, OpsLogHandover.period_from == start)
+    ):
+        raise OpsLogConflictError(
+            "This shift already has a handover. Open it, or withdraw it first."
         )
-    ).all()
-    closed = (
+    previous_end = await session.scalar(
+        select(func.max(OpsLogHandover.period_to)).where(
+            *standing, OpsLogHandover.period_from < start
+        )
+    )
+    # One statement, so an item closed meanwhile cannot be copied twice.
+    rows = (
         await session.scalars(
-            select(OpsLogEntry)
-            .where(
+            select(OpsLogEntry).where(
                 OpsLogEntry.organisation_id == organisation_id,
                 OpsLogEntry.log_id == log.id,
-                OpsLogEntry.follow_up_closed_at > start,
-                OpsLogEntry.follow_up_closed_at <= end,
+                OpsLogEntry.follow_up_at.is_not(None),
+                sa.or_(
+                    OpsLogEntry.follow_up_closed_at.is_(None),
+                    sa.and_(
+                        OpsLogEntry.follow_up_closed_at > start,
+                        OpsLogEntry.follow_up_closed_at <= end,
+                    ),
+                ),
             )
-            .order_by(OpsLogEntry.follow_up_closed_at, OpsLogEntry.id)
         )
     ).all()
-    items = await _snapshot(session, [*still_open, *closed])
+    still_open = sorted(
+        (e for e in rows if e.follow_up_closed_at is None),
+        key=lambda e: (e.occurred_at, e.id),
+    )
+    closed = sorted(
+        (e for e in rows if e.follow_up_closed_at is not None),
+        key=lambda e: (e.follow_up_closed_at or end, e.id),
+    )
+    # The longest outstanding open items, and the latest closings.
+    listed_open, left_open = still_open[:MAX_OPEN_ITEMS], still_open[MAX_OPEN_ITEMS:]
+    cut = max(len(closed) - MAX_CLOSED_ITEMS, 0)
+    left_closed, listed_closed = closed[:cut], closed[cut:]
+    items = await _copy(session, [*listed_open, *listed_closed])
+    counts = Counts(
+        open=len(still_open),
+        closed=len(closed),
+        open_omitted=len(left_open),
+        closed_omitted=len(left_closed),
+        private_open=sum(e.private for e in still_open),
+        private_closed=sum(e.private for e in closed),
+        private_open_omitted=sum(e.private for e in left_open),
+        private_closed_omitted=sum(e.private for e in left_closed),
+    )
     handover = OpsLogHandover(
         log_id=log.id,
         organisation_id=organisation_id,
         log_name=log.name,
         period_from=start,
         period_to=end,
+        previous_period_to=previous_end,
         note=(payload.note or "").strip() or None,
         items=[item.model_dump(mode="json") for item in items],
+        counts=counts.model_dump(),
         created_by=author.id,
-        created_by_name=author.full_name or None,
+        created_at=now,
     )
     session.add(handover)
     await session.flush()
-    return _view(handover, can_read_private=can_read_private)
+    return await _public(
+        session, handover, reader_id=author.id, can_read_private=can_read_private
+    )
+
+
+def _summary(
+    row: OpsLogHandover,
+    names: dict[uuid.UUID, str | None],
+    *,
+    reader_id: uuid.UUID,
+    can_read_private: bool,
+) -> OpsLogHandoverSummary:
+    counts = Counts.model_validate(row.counts)
+    private = counts.private_open + counts.private_closed
+    hidden = 0 if can_read_private else 1
+    missed = row.acknowledger_saw_private is False and can_read_private
+    return OpsLogHandoverSummary(
+        id=row.id,
+        log_id=row.log_id,
+        log_name=row.log_name,
+        period_from=row.period_from,
+        period_to=row.period_to,
+        note=row.note,
+        created_by_name=names.get(row.created_by),
+        created_by_me=row.created_by == reader_id,
+        created_at=row.created_at,
+        acknowledged_by_name=names.get(row.acknowledged_by)
+        if row.acknowledged_by
+        else None,
+        acknowledged_at=row.acknowledged_at,
+        withdrawn_at=row.withdrawn_at,
+        previous_period_to=row.previous_period_to,
+        open_count=counts.open - hidden * counts.private_open,
+        closed_count=counts.closed - hidden * counts.private_closed,
+        private_item_count=private if can_read_private else 0,
+        acknowledger_missed_private=private if missed else 0,
+    )
+
+
+def _people(rows: Iterable[OpsLogHandover]) -> set[uuid.UUID]:
+    return {
+        user_id
+        for row in rows
+        for user_id in (row.created_by, row.acknowledged_by)
+        if user_id
+    }
+
+
+async def _edited_since(
+    session: AsyncSession, handover: OpsLogHandover, entry_ids: list[str]
+) -> set[str]:
+    return set(
+        await session.scalars(
+            select(OpsLogEntry.id).where(
+                OpsLogEntry.id.in_(entry_ids),
+                OpsLogEntry.edited_at > handover.created_at,
+            )
+        )
+    )
+
+
+async def _open_since(
+    session: AsyncSession,
+    handover: OpsLogHandover,
+    stored: list[StoredItem],
+    *,
+    can_read_private: bool,
+) -> int:
+    """Items opened or reopened after it was made that it does not list as open."""
+    if handover.acknowledged_at is not None or handover.withdrawn_at is not None:
+        return 0
+    query = (
+        select(func.count())
+        .select_from(OpsLogEntry)
+        .where(
+            OpsLogEntry.organisation_id == handover.organisation_id,
+            OpsLogEntry.log_id == handover.log_id,
+            OpsLogEntry.follow_up_at > handover.created_at,
+            OpsLogEntry.follow_up_closed_at.is_(None),
+            OpsLogEntry.id.not_in([i.entry_id for i in stored if i.closed_at is None]),
+        )
+    )
+    if not can_read_private:
+        query = query.where(OpsLogEntry.private.is_(False))
+    return await session.scalar(query) or 0
+
+
+async def _public(
+    session: AsyncSession,
+    handover: OpsLogHandover,
+    *,
+    reader_id: uuid.UUID,
+    can_read_private: bool,
+) -> OpsLogHandoverPublic:
+    """What this reader is given: names looked up, private items filtered out."""
+    stored = [StoredItem.model_validate(raw) for raw in handover.items]
+    visible = [i for i in stored if can_read_private or not i.private]
+    names = await service.user_names(
+        session,
+        _people([handover])
+        | {i.author_id for i in visible if i.author_id}
+        | {i.closed_by_id for i in visible if i.closed_by_id}
+        | {u.author_id for i in visible for u in i.updates},
+    )
+    edited = await _edited_since(session, handover, [i.entry_id for i in visible])
+    items = [
+        OpsLogHandoverItem(
+            entry_id=i.entry_id,
+            occurred_at=i.occurred_at,
+            text=i.text,
+            author_name=names.get(i.author_id) if i.author_id else None,
+            category=i.category,
+            location=i.location,
+            private=i.private,
+            marked_at=i.marked_at,
+            closed_at=i.closed_at,
+            closed_by_name=names.get(i.closed_by_id) if i.closed_by_id else None,
+            updates=[
+                OpsLogHandoverUpdateLine(
+                    text=u.text,
+                    author_name=names.get(u.author_id),
+                    created_at=u.created_at,
+                )
+                for u in i.updates
+            ],
+            updates_omitted=i.updates_omitted,
+            edited_since=i.entry_id in edited,
+        )
+        for i in visible
+    ]
+    counts = Counts.model_validate(handover.counts)
+    hidden = 0 if can_read_private else 1
+    summary = _summary(
+        handover, names, reader_id=reader_id, can_read_private=can_read_private
+    )
+    return OpsLogHandoverPublic(
+        **summary.model_dump(),
+        open_items=[i for i in items if i.closed_at is None],
+        closed_items=[i for i in items if i.closed_at is not None],
+        open_omitted=counts.open_omitted - hidden * counts.private_open_omitted,
+        closed_omitted=counts.closed_omitted - hidden * counts.private_closed_omitted,
+        open_items_since=await _open_since(
+            session, handover, stored, can_read_private=can_read_private
+        ),
+    )
 
 
 async def list_handovers(
@@ -230,20 +432,42 @@ async def list_handovers(
     *,
     organisation_id: str,
     log_id: str,
+    reader_id: uuid.UUID,
     can_read_private: bool,
+    skip: int,
     limit: int,
-) -> list[HandoverView]:
+) -> OpsLogHandoverList:
     await service.get_log(session, organisation_id=organisation_id, log_id=log_id)
-    rows = await session.scalars(
-        select(OpsLogHandover)
-        .where(
-            OpsLogHandover.log_id == log_id,
-            OpsLogHandover.organisation_id == organisation_id,
+    rows = (
+        await session.scalars(
+            select(OpsLogHandover)
+            .options(defer(OpsLogHandover.items))
+            .where(
+                OpsLogHandover.log_id == log_id,
+                OpsLogHandover.organisation_id == organisation_id,
+            )
+            .order_by(OpsLogHandover.created_at.desc(), OpsLogHandover.id.desc())
+            .offset(skip)
+            .limit(limit + 1)
         )
-        .order_by(OpsLogHandover.created_at.desc(), OpsLogHandover.id.desc())
-        .limit(limit)
+    ).all()
+    page = rows[:limit]
+    names = await service.user_names(session, _people(page))
+    latest_end = await session.scalar(
+        select(func.max(OpsLogHandover.period_to)).where(
+            *_standing(organisation_id, log_id)
+        )
     )
-    return [_view(row, can_read_private=can_read_private) for row in rows]
+    return OpsLogHandoverList(
+        data=[
+            _summary(row, names, reader_id=reader_id, can_read_private=can_read_private)
+            for row in page
+        ],
+        limit=limit,
+        skip=skip,
+        has_more=len(rows) > limit,
+        next_period_from=latest_end,
+    )
 
 
 async def _get(
@@ -265,41 +489,27 @@ async def _get(
     return handover
 
 
-async def _open_since(
-    session: AsyncSession, handover: OpsLogHandover, *, can_read_private: bool
-) -> int:
-    if handover.acknowledged_at is not None:
-        return 0
-    query = (
-        select(func.count())
-        .select_from(OpsLogEntry)
-        .where(
-            *_open_now(handover.organisation_id, handover.log_id),
-            OpsLogEntry.id.not_in([item["entry_id"] for item in handover.items]),
-        )
-    )
-    if not can_read_private:
-        query = query.where(OpsLogEntry.private.is_(False))
-    return await session.scalar(query) or 0
-
-
 async def get_handover(
     session: AsyncSession,
     *,
     organisation_id: str,
     handover_id: str,
+    reader_id: uuid.UUID,
     can_read_private: bool,
-) -> HandoverView:
+) -> OpsLogHandoverPublic:
     handover = await _get(
         session, organisation_id=organisation_id, handover_id=handover_id
     )
-    return _view(
-        handover,
-        can_read_private=can_read_private,
-        open_items_since=await _open_since(
-            session, handover, can_read_private=can_read_private
-        ),
+    return await _public(
+        session, handover, reader_id=reader_id, can_read_private=can_read_private
     )
+
+
+def _require_waiting(handover: OpsLogHandover) -> None:
+    if handover.acknowledged_at is not None:
+        raise OpsLogConflictError("This handover is already acknowledged")
+    if handover.withdrawn_at is not None:
+        raise OpsLogConflictError("This handover was withdrawn")
 
 
 async def acknowledge(
@@ -309,18 +519,43 @@ async def acknowledge(
     handover_id: str,
     user: User,
     can_read_private: bool,
-) -> HandoverView:
+) -> OpsLogHandoverPublic:
     """The next shift takes over. The row lock makes a second person wait and
     then see that it is already acknowledged."""
     handover = await _get(
         session, organisation_id=organisation_id, handover_id=handover_id, lock=True
     )
-    if handover.acknowledged_at is not None:
-        raise OpsLogConflictError("This handover is already acknowledged")
+    _require_waiting(handover)
     if handover.created_by == user.id:
         raise OpsLogConflictError("Someone else has to acknowledge your handover")
     handover.acknowledged_by = user.id
-    handover.acknowledged_by_name = user.full_name or None
     handover.acknowledged_at = utc_now()
+    handover.acknowledger_saw_private = can_read_private
     await session.flush()
-    return _view(handover, can_read_private=can_read_private)
+    return await _public(
+        session, handover, reader_id=user.id, can_read_private=can_read_private
+    )
+
+
+async def take_back(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    handover_id: str,
+    user: User,
+    can_read_private: bool,
+) -> OpsLogHandoverPublic:
+    """The maker withdraws a mistaken handover nobody has acknowledged. The row
+    stays, and the change is on the audit record."""
+    handover = await _get(
+        session, organisation_id=organisation_id, handover_id=handover_id, lock=True
+    )
+    if handover.created_by != user.id:
+        raise OpsLogForbiddenError("Only the person who made it can withdraw it")
+    _require_waiting(handover)
+    handover.withdrawn_by = user.id
+    handover.withdrawn_at = utc_now()
+    await session.flush()
+    return await _public(
+        session, handover, reader_id=user.id, can_read_private=can_read_private
+    )

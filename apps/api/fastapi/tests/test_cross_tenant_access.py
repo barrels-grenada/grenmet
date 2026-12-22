@@ -1833,10 +1833,12 @@ CASES: list[Case] = [
         "POST",
         f"{OL}/handovers",
         opslog_handover,
-        {"period_from": "2026-11-25T00:00:00Z", "period_to": "2026-11-25T08:00:00Z"},
+        # The next shift: the factory already handed the first one over.
+        {"period_from": "2026-11-25T08:00:00Z", "period_to": "2026-11-25T16:00:00Z"},
     ),
     Case("GET", "/opslog/org/handovers/{handover_id}", opslog_handover),
     Case("GET", "/opslog/org/handovers/{handover_id}/pdf", opslog_handover),
+    Case("POST", "/opslog/org/handovers/{handover_id}/take-back", opslog_handover),
     # A's owner made it, so A's own call is a 409: someone else acknowledges.
     Case(
         "POST",

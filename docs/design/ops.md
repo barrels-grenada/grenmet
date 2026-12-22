@@ -22,7 +22,7 @@ shift. It is a GAA/GMS client surface, so it carries the GMS palette
 
 A duty controller or a supervisor with the screen in the corner of their eye. So:
 
-- The picture is read only: it follows the events. Below it sit two small forms for the duty manager, "Add a log entry" and "Open an incident"; each says plainly what happened (added, refused, or saved as a draft) and keeps what was typed on a failure.
+- The picture follows events as they happen. Below it sit two forms for the duty manager, "Add a log entry" and "Open an incident". Each reports the outcome. With scripts on, a failed submission keeps the fields on screen while the page stays open.
 - A warning is never missed: active met warnings sit in a full-width banner at the
   top, above every section, in the `destructive` tokens (severe) or `warning`
   tokens (the rest), with the title, the severity word and the time it was issued.
@@ -54,11 +54,18 @@ at the foot of the sidebar. Colours stay the GMS palette.
 
 4. **Incidents (`/<org>/incidents`, `/<org>/incidents/<id>`):** a list filtered
    Open (default), Drafts, Closed, then one incident with its checklist and
-   shared timeline. Notes are separate and private notes are labelled. Plain
-   forms let the officer tick or undo a check, record an action, add a note or
-   close an open incident. A notice explains a refused close when a required
-   check is still open. A closed incident offers only reopening with a reason
-   recorded on the timeline and in the ops log. Same tokens as the Now view.
+   shared timeline. Drafts are read only here. On an open incident the officer
+   can tick or undo a check, record an action, add a note or close the incident.
+   Completed checks show the date and time in Grenada. Notes are separate and
+   private notes are labelled. The private checkbox warns that a role without
+   access will be refused and the text discarded.
+
+   Notices appear once. A refused close explains outstanding required checks.
+   If the incident closed while an officer was recording an action, the notice
+   says it is locked and the action was not recorded. If a note or action could
+   not be confirmed, the notice asks the officer to check the list below before
+   trying again. A closed incident offers only reopening with a reason recorded
+   on the timeline and in the ops log. Same tokens as the Now view.
 
 5. **Ops log (`/<org>/log`, `/<org>/log/entries/<id>`):** one day's entries of a log,
    newest first, with a day picker, a search box and (for several logs) a log
@@ -76,4 +83,5 @@ The view re-reads the picture every 15 seconds. A failed refresh keeps the last
 picture on screen and says "Could not refresh, showing the picture from
 HH:MM" so a stale screen never passes for a live one. Loading, an ended session
 (back to sign-in) and an organisation the person does not belong to ("not found")
-are separate screens.
+are separate screens. If a session ends during a plain form post, sign-in
+returns the officer to the page that held the form without resubmitting it.

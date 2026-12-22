@@ -42,6 +42,74 @@ describe("proxy", () => {
   });
 });
 
+describe("posts without a session cookie", () => {
+  const { host, origin } = request("/").nextUrl;
+  const otherOrigin = origin.replace("http:", "https:");
+
+  function post(path: string, headers: Record<string, string> = {}) {
+    return proxy(
+      new NextRequest(`${origin}/api/org/${path}`, {
+        method: "POST",
+        headers: {
+          host,
+          origin,
+          "content-type": "application/x-www-form-urlencoded",
+          ...headers,
+        },
+      })
+    );
+  }
+
+  describe.each([
+    ["incident", "/gaa"],
+    ["log-entry", "/gaa"],
+    ["incidents/inc_1/action", "/gaa/incidents/inc_1"],
+    ["incidents/inc_1/check", "/gaa/incidents/inc_1"],
+    ["incidents/inc_1/close", "/gaa/incidents/inc_1"],
+    ["incidents/inc_1/note", "/gaa/incidents/inc_1"],
+    ["incidents/inc_1/reopen", "/gaa/incidents/inc_1"],
+    ["log/entries/e_1/comment", "/gaa/log/entries/e_1"],
+    ["log/entries/e_1/follow-up", "/gaa/log/entries/e_1"],
+    ["log/olg_1/handovers", "/gaa/log/handovers"],
+    ["handovers/h_1/acknowledge", "/gaa/log/handovers/h_1"],
+    ["handovers/h_1/take-back", "/gaa/log/handovers/h_1"],
+  ])("%s", (route, page) => {
+    const path = `gaa/${route}`;
+
+    it("sends a form through sign-in to its page", () => {
+      const response = post(`${path}?returnTo=/other`, {
+        referer: `${origin}/x`,
+      });
+      expect(response.status).toBe(303);
+      const location = new URL(response.headers.get("location") ?? "");
+      expect(location.origin).toBe(origin);
+      expect(location.pathname).toBe("/signin");
+      expect(location.searchParams.get("returnTo")).toBe(page);
+    });
+
+    it("keeps JSON responses for JSON posts", async () => {
+      const response = post(path, { "content-type": "application/json" });
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: "signed-out" });
+    });
+
+    it("refuses a cross-origin form before redirecting", () => {
+      const response = post(path, { origin: otherOrigin });
+      expect(response.status).toBe(403);
+      expect(response.headers.get("location")).toBeNull();
+    });
+  });
+
+  it.each(["%2Fother/incidents/inc_1/note", "gaa/incidents/%2Fother/note"])(
+    "falls back to home for an invalid path %s",
+    (path) => {
+      const response = post(path, { referer: `${otherOrigin}/x` });
+      const location = new URL(response.headers.get("location") ?? "");
+      expect(location.searchParams.get("returnTo")).toBe("/");
+    }
+  );
+});
+
 describe("proxy content security policy", () => {
   it("sends no policy outside production", () => {
     const response = proxy(request("/", "ops_session=abc"));
@@ -79,6 +147,25 @@ describe("proxy content security policy", () => {
       expect(response.headers.get("location")).toBeNull();
     }
   );
+});
+
+describe("the incident notice", () => {
+  const cookies = "ops_session=abc; ops_flash=ok.check";
+
+  it("expires the notice on the incident path after the first render", () => {
+    const response = proxy(request("/gaa/incidents/inc_1", cookies));
+    expect(response.headers.get("set-cookie")).toContain(
+      "ops_flash=; Path=/gaa/incidents/inc_1; Max-Age=0"
+    );
+    expect(response.headers.get("x-middleware-set-cookie")).toBeNull();
+  });
+
+  it("leaves other paths and unsafe cookie paths alone", () => {
+    for (const path of ["/gaa/incidents", "/gaa/incidents/inc_1;Domain=x"]) {
+      const response = proxy(request(path, cookies));
+      expect(response.headers.get("set-cookie")).toBeNull();
+    }
+  });
 });
 
 describe("the handover notice", () => {

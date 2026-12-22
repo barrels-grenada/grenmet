@@ -53,6 +53,14 @@ function Checklist({
             >
               <span className="min-w-0 flex-1 basis-48">
                 <strong>{checkState(check)}</strong> {check.label}
+                {check.done_at ? (
+                  <time
+                    className="text-muted-foreground block tabular-nums"
+                    dateTime={check.done_at}
+                  >
+                    {when(check.done_at)}
+                  </time>
+                ) : null}
               </span>
               {action ? (
                 <form action={action} method="post">
@@ -124,6 +132,7 @@ function OpenForms({ api }: { api: string }) {
         {/* Post privacy first so a truncated body cannot lose it after the text. */}
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input
+            aria-describedby="private-note-warning"
             className="size-5 shrink-0"
             name="private"
             type="checkbox"
@@ -131,6 +140,10 @@ function OpenForms({ api }: { api: string }) {
           />
           Private note (only visible to roles with private access)
         </label>
+        <p className="text-muted-foreground text-sm" id="private-note-warning">
+          If your role lacks access to private notes, the note is refused and
+          the text is not kept.
+        </p>
         <label className="block text-sm">
           Note
           <Textarea
@@ -181,6 +194,11 @@ export default async function IncidentPage({
   const base = `/${encodeURIComponent(org)}`;
   const api = `/api/org/${encodeURIComponent(org)}/incidents/${encodeURIComponent(id)}`;
   const notice = noticeFromFlash(flash, {
+    action: {
+      conflict: "This incident is locked. The action was not recorded.",
+      failed:
+        "We could not confirm whether the action was recorded. Check the list below before you try again.",
+    },
     check: {
       conflict: "Only an open incident can have its checklist changed.",
     },
@@ -188,6 +206,8 @@ export default async function IncidentPage({
       invalid: "Enter a note of up to 5,000 characters.",
       forbidden: "Your role does not allow this note. It was not added.",
       conflict: "This incident is locked. The note was not added.",
+      failed:
+        "We could not confirm whether the note was added. Check the list below before you try again.",
     },
     reopen: {
       invalid: "Enter a reason for reopening in 1,000 characters or fewer.",
@@ -280,7 +300,7 @@ export default async function IncidentPage({
       ) : null}
       {incident.status === "draft" ? (
         <p className="text-muted-foreground text-sm">
-          This incident is a draft. Open it before recording actions.
+          This incident is a draft and is read only here.
         </p>
       ) : null}
 

@@ -11,10 +11,10 @@ import {
   draftCookies,
 } from "@/lib/draft";
 import { env } from "@/lib/env";
-import { BodyTooLargeError, readBody, wantsJson } from "@/lib/inputs";
+import { BodyTooLargeError, readBody } from "@/lib/inputs";
 import type { FormKind } from "@/lib/notice";
 import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
-import { isSameOrigin } from "@/lib/request-guards";
+import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
 import { getSession } from "@/lib/session";
 
 const AFTER_PATH = /[?#]/u;
@@ -65,14 +65,15 @@ export async function handleAction<S extends z.ZodType>(
     );
   }
   const session = await getSession();
+  const json = wantsJson(request);
   if (!session) {
+    if (!json) return signInAfterPost(request);
     return NextResponse.json(
       { error: "signed-out" },
       { headers: NO_STORE, status: 401 }
     );
   }
   const { org } = await params;
-  const json = wantsJson(request);
   let raw: unknown;
   try {
     raw = await readBody(request);
@@ -94,6 +95,7 @@ export async function handleAction<S extends z.ZodType>(
       { headers: NO_STORE, status: invalid ? 422 : STATUS[result.kind] }
     );
   }
+  if (result.kind === "signed-out") return signInAfterPost(request);
   const response = redirectBack(
     request,
     form,

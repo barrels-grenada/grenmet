@@ -5,6 +5,7 @@ import {
   incidentTimelineCreateSchema,
 } from "@barrelsgd/api-client";
 import { z } from "zod";
+import { wantsJson } from "@/lib/request-guards";
 
 const optional = (max: number) =>
   z
@@ -142,7 +143,7 @@ export async function readBody(request: Request): Promise<unknown> {
   const type = request.headers.get("content-type") ?? "";
   const text = await readCapped(request);
   try {
-    if (type.includes("application/json")) return JSON.parse(text);
+    if (wantsJson(request)) return JSON.parse(text);
     const form = await new Response(text, {
       headers: { "content-type": type },
     }).formData();
@@ -152,10 +153,4 @@ export async function readBody(request: Request): Promise<unknown> {
   } catch {
     return null;
   }
-}
-
-export function wantsJson(request: Request): boolean {
-  return (request.headers.get("content-type") ?? "").includes(
-    "application/json"
-  );
 }

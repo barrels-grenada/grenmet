@@ -16,6 +16,7 @@ vi.mock("@/lib/session", () => ({
   requireSession: () => Promise.resolve({ accessToken: "tok" }),
 }));
 
+import { POST as action } from "@/app/api/org/[org]/incidents/[id]/action/route";
 import { POST as check } from "@/app/api/org/[org]/incidents/[id]/check/route";
 import { POST as close } from "@/app/api/org/[org]/incidents/[id]/close/route";
 import { POST as note } from "@/app/api/org/[org]/incidents/[id]/note/route";
@@ -98,8 +99,8 @@ async function post(name: string, route: typeof check, code: string) {
   if (!form) throw new Error("Missing form");
   expect(form.method).toBe("post");
   const url = new URL(form.action);
-  const [, action] = code.split(".");
-  expect(url.pathname).toBe(`/api/org/gaa/incidents/inc_1/${action}`);
+  const [, path] = code.split(".");
+  expect(url.pathname).toBe(`/api/org/gaa/incidents/inc_1/${path}`);
   const body = new URLSearchParams();
   for (const [key, value] of new FormData(form)) body.set(key, String(value));
   const request = new Request(url.href, {
@@ -122,7 +123,7 @@ describe("the incident page", () => {
   it("ticks a checklist item and shows it done", async () => {
     await show();
     expect(screen.getByText("To do (required)")).toBeVisible();
-    const done = { ...item, done_at: at, done_by: actor };
+    const done = { ...item, done_at: "2026-12-23T01:15:00Z", done_by: actor };
     write.mockResolvedValueOnce(Response.json(done));
     read.mockReturnValueOnce(Response.json({ ...incident, checks: [done] }));
     await post("Mark done Inspect apron", check, "ok.check");
@@ -133,10 +134,26 @@ describe("the incident page", () => {
     expect(request?.headers.get("authorization")).toBe("Bearer tok");
     expect(await request?.json()).toEqual({ done: true });
     expect(screen.getByText("Done")).toBeVisible();
+    const checklist = screen.getByRole("region", { name: "Checklist" });
+    expect(checklist).toHaveTextContent("22/12/2026");
+    expect(checklist).toHaveTextContent("21:15");
     expect(screen.getByRole("status")).toHaveTextContent("Checklist updated.");
     write.mockResolvedValueOnce(Response.json(item));
     await post("Undo Inspect apron", check, "ok.check");
     expect(await write.mock.calls[1]?.[0].json()).toEqual({ done: false });
+  });
+
+  it("explains a refused action if the incident just closed", async () => {
+    await show();
+    fireEvent.change(screen.getByLabelText("What was done"), {
+      target: { value: "Cleared apron" },
+    });
+    write.mockResolvedValueOnce(Response.json({}, { status: 409 }));
+    read.mockReturnValueOnce(Response.json({ ...incident, status: "closed" }));
+    await post("Record action", action, "conflict.action");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This incident is locked. The action was not recorded."
+    );
   });
 
   it("close stays refused while a required item is open", async () => {
@@ -147,12 +164,36 @@ describe("the incident page", () => {
     expect(screen.getByText("To do (required)")).toBeVisible();
   });
 
+  it.each([
+    { button: "Add note", field: "Note", route: note, code: "failed.note" },
+    {
+      button: "Record action",
+      field: "What was done",
+      route: action,
+      code: "failed.action",
+    },
+  ])("asks for a check before retrying $button", async (form) => {
+    await show();
+    fireEvent.change(screen.getByLabelText(form.field), {
+      target: { value: "Apron checked" },
+    });
+    write.mockRejectedValueOnce(new TypeError("Connection lost"));
+    await post(form.button, form.route, form.code);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Check the list below before you try again."
+    );
+  });
+
   it("a refused private note shows the refusal notice", async () => {
     await show();
+    const privacy = screen.getByRole("checkbox");
+    expect(privacy).toHaveAccessibleDescription(
+      "If your role lacks access to private notes, the note is refused and the text is not kept."
+    );
     fireEvent.change(screen.getByLabelText("Note"), {
       target: { value: "Restricted findings" },
     });
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(privacy);
     write.mockResolvedValueOnce(Response.json({}, { status: 403 }));
     await post("Add note", note, "forbidden.note");
     expect(write).toHaveBeenCalledTimes(1);
@@ -226,6 +267,9 @@ describe("the incident page", () => {
     );
     await show();
     expect(screen.getByText("No checklist items.")).toBeVisible();
+    expect(
+      screen.getByText("This incident is a draft and is read only here.")
+    ).toBeVisible();
     expect(screen.getByText("Nothing recorded yet.")).toBeVisible();
     expect(screen.queryByRole("button")).toBeNull();
   });

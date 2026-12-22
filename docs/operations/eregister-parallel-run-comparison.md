@@ -44,8 +44,10 @@ period is in both records and matches, 1 when any hour differs or is missing or 
 cannot be read, and 2 when a file or the period cannot be used, a sheet row is short or the
 export holds another station (export `station_id=78958` only).
 
-An old cell that cannot be read shows as `(cannot be read)` and is always listed, also a cloud
-layer without a height. An element that is empty in both records is not listed. Reasons:
+An old cell that cannot be read shows as `(cannot be read)` and is always listed, also for the
+weather indicator and the 909 group, which are not compared otherwise. An empty weather
+indicator is listed the same way when the sheet has weather beside it. An element that is empty
+in both records is not listed. Reasons:
 
 | Reason | Meaning |
 | --- | --- |

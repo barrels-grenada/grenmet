@@ -224,21 +224,53 @@ def test_script_refuses_a_period_that_cannot_be_checked(
     assert refused.value.code == 2
 
 
-@pytest.mark.parametrize("recorded", ["", "67"])
-def test_an_old_cell_that_cannot_be_read_is_never_a_match(recorded: str) -> None:
-    """Also when eRegister has no value: the two would both look blank."""
-    old, unreadable = parallel_compare.old_hours(sheet(row(c8="x")))
+@pytest.mark.parametrize(
+    ("changes", "element"),
+    [
+        ({"c8": "x"}, "visibility"),
+        # Not compared itself, but without it the sheet's weather is not coded.
+        ({"c9": "x"}, "station_wx_indicator"),
+        ({"c9": ""}, "station_wx_indicator"),
+        ({"c10": 120}, "present_wx"),
+        ({"c36": "x"}, "s3_group_909"),
+        ({"c36": 120}, "s3_group_909"),
+        # A layer without an amount is no layer for the importer.
+        ({"c22": "", "c23": "x"}, "s3_layer1_form"),
+        ({"c22": 0, "c24": "x"}, "s3_layer1_height"),
+    ],
+)
+def test_an_old_cell_that_cannot_be_read_is_never_a_match(
+    changes: dict[str, object], element: str
+) -> None:
+    """eRegister holds what the sheet seems to say, so the two would look equal."""
+    old, unreadable = parallel_compare.old_hours(sheet(row(**changes)))
     assert unreadable == []
-    fields = matching_fields() | {"visibility": recorded}
+    fields = {
+        k: "" if v == parallel_compare.UNREADABLE else v for k, v in old[HOUR].items()
+    }
     result = parallel_compare.compare(
         old, parallel_compare.new_hours([export_row(fields)])
     )
     (diff,) = result.differences
-    assert (diff.element, diff.old, diff.eregister) == (
-        "visibility",
-        parallel_compare.UNREADABLE,
-        recorded,
-    )
+    assert (diff.element, diff.old) == (element, parallel_compare.UNREADABLE)
+    assert (result.hours_compared, result.hours_matching) == (1, 0)
+
+
+def test_an_unreadable_cell_is_shown_beside_the_value_in_eregister() -> None:
+    old, _ = parallel_compare.old_hours(sheet(row(c8="x")))
+    new = parallel_compare.new_hours([export_row(matching_fields())])
+    (diff,) = parallel_compare.compare(old, new).differences
+    assert (diff.old, diff.eregister) == (parallel_compare.UNREADABLE, "67")
+
+
+@pytest.mark.parametrize("changes", [{"c24": ""}, {"c9": "", "c10": 0, "c11": 0}])
+def test_an_empty_cell_that_hides_nothing_is_a_match(
+    changes: dict[str, object],
+) -> None:
+    """A layer without a height, and no indicator when there is no weather."""
+    old, _ = parallel_compare.old_hours(sheet(row(**changes)))
+    new = parallel_compare.new_hours([export_row(dict(old[HOUR]))])
+    assert parallel_compare.compare(old, new).differences == []
 
 
 def test_unreadable_old_row_is_reported() -> None:
@@ -291,6 +323,11 @@ def test_an_export_of_another_station_is_refused() -> None:
 
 def test_short_sheet_row_exits_with_2(tmp_path: Path) -> None:
     args = _files(tmp_path, sheet(row()[:10]), [])
+    assert compare_parallel_run.main([*args, *ONE_HOUR]) == 2
+
+
+def test_a_number_too_large_to_read_exits_with_2(tmp_path: Path) -> None:
+    args = _files(tmp_path, sheet(row(c12="inf")), [])
     assert compare_parallel_run.main([*args, *ONE_HOUR]) == 2
 
 

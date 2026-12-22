@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
             print("Every item in the export must be an object (a register row).")
             return 2
         new = parallel_compare.new_hours(rows, new_dup)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, OverflowError, csv.Error) as exc:
         print(f"Cannot read the files: {exc}")
         return 2
     result = parallel_compare.compare(

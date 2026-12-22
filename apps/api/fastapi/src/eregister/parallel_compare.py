@@ -20,6 +20,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 from . import cl1_import
+from .schemas import SynopValidationIssue
 
 #: Coded elements compared exactly.
 EXACT_ELEMENTS = (
@@ -66,7 +67,8 @@ DIFFERENT = "values differ"
 DUPLICATE = "more than one record for this hour (first one used)"
 BLANK_OLD = "old record has no value"
 BLANK_NEW = "eRegister has no value"
-#: Stands for a sheet cell that holds no usable value, so it never reads as blank.
+#: Stands for a sheet cell that holds something else than a value, so it never reads
+#: as blank.
 UNREADABLE = "(cannot be read)"
 
 
@@ -140,6 +142,32 @@ def _hour(value: object) -> datetime | None:
     return moment.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
 
 
+def _unreadable(
+    cells: Sequence[str], issues: Sequence[SynopValidationIssue]
+) -> dict[str, str]:
+    """``UNREADABLE`` for each field whose sheet cell holds something else than a value.
+
+    The importer raises no issue for the 909 group, or for the form and height of a
+    layer without an amount, so those cells are read here. It does raise one for a
+    layer's empty height: that is an incomplete record, not an unreadable one. An
+    empty weather indicator counts when the sheet has weather, which it leaves uncoded.
+    """
+    fields = {issue.field for issue in issues}
+    columns = {"s3_group_909": cl1_import.GROUP_909}
+    for n, (_, form, height) in enumerate(cl1_import.LAYER_COLUMNS, start=1):
+        columns |= {f"s3_layer{n}_form": form, f"s3_layer{n}_height": height}
+    for name, column in columns.items():
+        cell = _clean(cells[column])
+        if not cell:
+            fields.discard(name)
+        elif _number(cell) is None:
+            fields.add(name)
+    weather = (cells[cl1_import.PRESENT_WEATHER], cells[cl1_import.PAST_WEATHER])
+    if not _clean(cells[cl1_import.WEATHER_INDICATOR]) and any(map(_number, weather)):
+        fields.add("station_wx_indicator")
+    return dict.fromkeys(fields, UNREADABLE)
+
+
 def old_hours(
     sheet: str,
     utc_offset_hours: int = cl1_import.UTC_OFFSET_HOURS,
@@ -168,7 +196,7 @@ def old_hours(
         elif report.workbook is not None and report.observed_at is not None:
             hours[report.observed_at] = {
                 k: _clean(v) for k, v in report.workbook.model_dump().items()
-            } | {issue.field: UNREADABLE for issue in report.issues}
+            } | _unreadable(cells, report.issues)
         elif report.status in ("unreadable", "blocked"):
             unreadable.append(f"sheet row {number}")
     return hours, unreadable
@@ -289,7 +317,10 @@ def compare(
             differences.append(Difference(hour, "-", "", "accepted", ONLY_NEW))
         else:
             compared += 1
-            for element in ELEMENTS:
+            # Also a field that is not compared: what it hides may be one that is (an
+            # unreadable weather indicator leaves the weather blank).
+            unreadable = {k for k, v in old[hour].items() if v == UNREADABLE}
+            for element in (*ELEMENTS, *sorted(unreadable.difference(ELEMENTS))):
                 found = _element_difference(
                     hour,
                     element,

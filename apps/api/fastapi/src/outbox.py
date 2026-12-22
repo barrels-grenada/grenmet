@@ -24,13 +24,16 @@ resets the attempts (so the drain really retries it) and is capped at ``MAX_REAR
 """
 
 import logging
+import time
 import uuid
-from collections.abc import Awaitable, Callable, Collection
+from collections import deque
+from collections.abc import Awaitable, Callable, Collection, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
 from typing import Any
 
+import anyio
 import sqlalchemy as sa
 from sqlalchemy import ForeignKey, String, select
 from sqlalchemy.dialects.postgresql import JSONB
@@ -58,6 +61,20 @@ class TerminalFailure(Exception):
 
 
 BATCH_SIZE = 50
+# Leave the last handler a minute before the worker's 300 s timeout.
+_RUN_SECONDS = 240
+_WARNING_BURST = 10
+_BURST_SECONDS = 30
+_clock = time.monotonic
+# A new run starts every 30 s and each holds one of the worker's job places, so
+# only this many may go on past one batch of warnings; the others stay short and
+# the jobs that queue the next warning keep a place.
+_MAX_LONG_RUNS = 2
+_long_runs: set[object] = set()
+# The provider's rate limit is a short window: wait it out. This many refusals in
+# a row with no mail getting through stops mail for the run.
+_RATE_LIMIT_WAIT_SECONDS = 1.0
+_RATE_LIMIT_STRIKES = 3
 _RETRY_BASE_SECONDS = 60
 _RETRY_MAX_SECONDS = 3600
 
@@ -134,12 +151,23 @@ DeadHandler = Callable[[AsyncSession, OutboxMessage, Exception], Awaitable[None]
 
 _HANDLERS: dict[str, Handler] = {}
 _DEAD_HANDLERS: dict[str, DeadHandler] = {}
+_PRIORITIES: dict[str, sa.ColumnElement[int]] = {}
+
+WARNING = 0
+ACCOUNT = 1
+ORDINARY = 2
 
 
 def handler(
-    topic: str, *, on_dead: DeadHandler | None = None
+    topic: str,
+    *,
+    on_dead: DeadHandler | None = None,
+    priority: sa.ColumnElement[int] | None = None,
 ) -> Callable[[Handler], Handler]:
     """Register the function that performs ``topic``'s side effect.
+
+    ``priority`` is a SQL expression returning WARNING, ACCOUNT or ORDINARY
+    for a due row of this topic. Unranked topics are ordinary.
 
     ``on_dead`` runs in the transaction that marks a row ``dead`` (a read model
     can record the give-up there); if it raises, its writes are discarded and the
@@ -151,6 +179,8 @@ def handler(
         _HANDLERS[topic] = function
         if on_dead is not None:
             _DEAD_HANDLERS[topic] = on_dead
+        if priority is not None:
+            _PRIORITIES[topic] = priority
         return function
 
     return register
@@ -244,18 +274,42 @@ def pending_for_order(topic: str, order_id: str) -> sa.ColumnElement[bool]:
     )
 
 
+type _Candidate = tuple[uuid.UUID, str]
+
+
+def _claim_order(queues: list[deque[_Candidate]]) -> Iterator[tuple[int, _Candidate]]:
+    """Give both lower priorities a turn even during a sustained warning."""
+    warnings, accounts, ordinary = queues
+    while warnings:
+        until = _clock() + _BURST_SECONDS
+        for _ in range(_WARNING_BURST):
+            yield WARNING, warnings.popleft()
+            if not warnings or _clock() >= until:
+                break
+        if warnings and accounts:
+            yield ACCOUNT, accounts.popleft()
+        if warnings and ordinary:
+            yield ORDINARY, ordinary.popleft()
+    for rank in (ACCOUNT, ORDINARY):
+        for key in queues[rank]:
+            yield rank, key
+
+
 async def drain(
     session: AsyncSession,
     *,
-    limit: int = BATCH_SIZE,
+    limit: int | None = None,
     now: datetime | None = None,
     only_topics: Collection[str] | None = None,
 ) -> int:
     """Run handlers for due rows, one transaction per row. Returns rows finished.
 
-    ``now`` and ``only_topics`` exist for tests: ``now`` decides which rows are due
+    Warnings can continue past the normal batch until the deadline, in at most
+    ``_MAX_LONG_RUNS`` runs of this process at once. An explicit ``limit`` still
+    caps all attempts. ``now`` decides which rows are due
     and when a failed row is next tried; ``only_topics`` keeps a test from running
     other tests' rows."""
+    deadline = _clock() + _RUN_SECONDS
     moment = now or utc_now()
     topics = [
         topic
@@ -264,48 +318,94 @@ async def drain(
     ]
     if not topics:
         return 0
-    finished = 0
-    for _ in range(limit):
-        row = await session.scalar(
-            select(Outbox)
-            .where(
-                Outbox.status == OutboxStatus.PENDING.value,
-                Outbox.next_attempt_at <= moment,
-                Outbox.topic.in_(topics),
+    due = (
+        Outbox.status == OutboxStatus.PENDING.value,
+        Outbox.next_attempt_at <= moment,
+        Outbox.topic.in_(topics),
+    )
+    ranks = {topic: _PRIORITIES[topic] for topic in topics if topic in _PRIORITIES}
+    priority = (
+        sa.case(ranks, value=Outbox.topic, else_=ORDINARY)
+        if ranks
+        else sa.literal(ORDINARY)
+    )
+    # Rank the pending, due range of outbox_due_idx once per run. Recheck
+    # eligibility under the row lock in case another worker beat us to it.
+    candidates = await session.execute(
+        select(Outbox.id, Outbox.topic, priority)
+        .where(*due)
+        .order_by(Outbox.next_attempt_at, Outbox.created_at)
+    )
+    queues: list[deque[_Candidate]] = [deque(), deque(), deque()]
+    for row_id, topic, rank in candidates:
+        queues[rank].append((row_id, topic))
+    rate_limited = 0
+    finished = attempts = regular = 0
+    run = object()
+    try:
+        for rank, (row_id, topic) in _claim_order(queues):
+            if _clock() >= deadline or (limit is not None and attempts >= limit):
+                break
+            if (
+                limit is None
+                and rank == WARNING
+                and attempts - regular >= BATCH_SIZE
+                and run not in _long_runs
+            ):
+                if len(_long_runs) >= _MAX_LONG_RUNS:
+                    break
+                _long_runs.add(run)
+            if limit is None and rank != WARNING and regular >= BATCH_SIZE:
+                if not queues[WARNING]:
+                    break
+                continue
+            if rate_limited >= _RATE_LIMIT_STRIKES and topic.startswith("email."):
+                continue
+            row = await session.scalar(
+                select(Outbox)
+                .where(Outbox.id == row_id, *due)
+                .with_for_update(skip_locked=True)
+                .execution_options(populate_existing=True)
             )
-            .order_by(Outbox.next_attempt_at, Outbox.created_at)
-            .limit(1)
-            .with_for_update(skip_locked=True)
-        )
-        if row is None:
-            break
-        message = OutboxMessage(
-            id=row.id,
-            organisation_id=row.organisation_id,
-            topic=row.topic,
-            payload=dict(row.payload),
-            dedupe_key=row.dedupe_key,
-            attempts=row.attempts,
-        )
-        try:
-            await _HANDLERS[row.topic](session, message)
-        except Exception as exc:
-            # Handlers are arbitrary: any failure rolls back and retries.
-            logger.error(
-                "Outbox handler failed",
-                **_failure_log(exc, topic=row.topic, attempts=row.attempts),
+            if row is None:
+                continue
+            attempts += 1
+            regular += int(rank != WARNING)
+            message = OutboxMessage(
+                id=row.id,
+                organisation_id=row.organisation_id,
+                topic=row.topic,
+                payload=dict(row.payload),
+                dedupe_key=row.dedupe_key,
+                attempts=row.attempts,
             )
-            await session.rollback()
-            await _record_failure(session, message, exc, moment)
-        else:
-            STATUS_MOVES.require(row.status, OutboxStatus.DONE)
-            row.status = OutboxStatus.DONE.value
-            row.attempts += 1
-            row.last_error = None
-            row.payload = {}
-            row.updated_at = moment
-            finished += 1
-            await session.commit()
+            try:
+                await _HANDLERS[row.topic](session, message)
+            except Exception as exc:
+                # Handlers are arbitrary: any failure rolls back and retries.
+                logger.error(
+                    "Outbox handler failed",
+                    **_failure_log(exc, topic=row.topic, attempts=row.attempts),
+                )
+                await session.rollback()
+                await _record_failure(session, message, exc, now or utc_now())
+                if email_module.is_rate_limited(exc):
+                    rate_limited += 1
+                    if rate_limited < _RATE_LIMIT_STRIKES:
+                        await anyio.sleep(_RATE_LIMIT_WAIT_SECONDS)
+            else:
+                STATUS_MOVES.require(row.status, OutboxStatus.DONE)
+                row.status = OutboxStatus.DONE.value
+                row.attempts += 1
+                row.last_error = None
+                row.payload = {}
+                row.updated_at = now or utc_now()
+                finished += 1
+                await session.commit()
+                if topic.startswith("email."):
+                    rate_limited = 0
+    finally:
+        _long_runs.discard(run)
     return finished
 
 

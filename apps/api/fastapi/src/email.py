@@ -645,6 +645,13 @@ def _resend_status(error: ResendError) -> int | None:
         return None
 
 
+def is_rate_limited(error: BaseException) -> bool:
+    """The provider asked us to stop sending mail, including other recipients."""
+    return isinstance(error, RateLimitError) or (
+        isinstance(error, ResendError) and _resend_status(error) == 429
+    )
+
+
 def classify_send_failure(error: BaseException) -> SendFailure:
     """Whether a failed :func:`send_email` can succeed on a retry. The one place
     that decides: the outbox handlers, the legacy drains and the request-time

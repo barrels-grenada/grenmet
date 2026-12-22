@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
 from src import outbox
+from src.auth import account_notices, email_change
 from src.email_config import email_settings
 from src.notifications import dispatch, outbox_handlers
 from src.notifications import service as notification_service
@@ -123,6 +124,131 @@ async def _queue(
     )
     await db.commit()
     return row
+
+
+def _mail(db: AsyncSession, template: str) -> str:
+    row = notification_service.enqueue_email(
+        session=db,
+        to_email=_address(),
+        subject=template,
+        transactional=False,
+        template=template,
+        html="<p>Mail</p>",
+    )
+    return row.to_email
+
+
+async def test_warning_then_account_mail_before_older_newsletters(
+    db_async: AsyncSession, configured: list[dict[str, str]]
+) -> None:
+    newsletters = [_mail(db_async, "newsletter") for _ in range(2)]
+    confirmation = _mail(db_async, "subscription-confirm")
+    password = _address()
+    account_notices.notify(
+        db_async, email=password, change=account_notices.Change.PASSWORD_CHANGED
+    )
+    moved = _address()
+    email_change.notify_old_address(db_async, old_email=moved)
+    warning = _mail(db_async, "cap-alert")
+    await db_async.commit()
+
+    await outbox.drain(db_async, only_topics=[notification_service.EMAIL_DELIVER])
+
+    assert [call["email_to"] for call in configured] == [
+        warning,
+        confirmation,
+        password,
+        moved,
+        *newsletters,
+    ]
+
+
+async def test_warning_mail_continues_past_a_batch(
+    db_async: AsyncSession, configured: list[dict[str, str]]
+) -> None:
+    warnings = [_mail(db_async, "cap-alert") for _ in range(57)]
+    await db_async.commit()
+
+    topics = [notification_service.EMAIL_DELIVER]
+    assert await outbox.drain(db_async, only_topics=topics) == 57
+    assert [call["email_to"] for call in configured] == warnings
+
+
+async def test_only_so_many_runs_go_past_a_batch_at_once(
+    db_async: AsyncSession,
+    configured: list[dict[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    others = {object() for _ in range(outbox._MAX_LONG_RUNS)}
+    monkeypatch.setattr(outbox, "_long_runs", set(others))
+    for _ in range(57):
+        _mail(db_async, "cap-alert")
+    await db_async.commit()
+
+    topics = [notification_service.EMAIL_DELIVER]
+    assert await outbox.drain(db_async, only_topics=topics) == outbox.BATCH_SIZE
+    assert outbox._long_runs == others
+    assert await outbox.drain(db_async, only_topics=topics) == 7
+    assert len(configured) == 57
+
+
+async def test_locked_warning_does_not_hide_the_next_one(
+    db_async: AsyncSession, configured: list[dict[str, str]]
+) -> None:
+    newsletter = _mail(db_async, "newsletter")
+    locked = _mail(db_async, "cap-alert")
+    ready = _mail(db_async, "cap-alert")
+    await db_async.commit()
+
+    topic = notification_service.EMAIL_DELIVER
+    async with AsyncSession(bind=db_async.bind) as other:
+        email_id = await other.scalar(
+            select(OutboundEmail.id).where(OutboundEmail.to_email == locked)
+        )
+        claim = await other.scalar(
+            select(Outbox)
+            .where(Outbox.topic == topic, Outbox.dedupe_key == str(email_id))
+            .with_for_update()
+        )
+        assert claim is not None
+        assert await outbox.drain(db_async, only_topics=[topic], limit=1) == 1
+        assert [call["email_to"] for call in configured] == [ready]
+
+    assert await outbox.drain(db_async, only_topics=[topic]) == 2
+    assert [call["email_to"] for call in configured] == [ready, locked, newsletter]
+
+
+async def test_other_mail_gets_a_turn_while_warnings_are_still_due(
+    db_async: AsyncSession, configured: list[dict[str, str]]
+) -> None:
+    newsletter = _mail(db_async, "newsletter")
+    confirmation = _mail(db_async, "subscription-confirm")
+    warnings = [_mail(db_async, "cap-alert") for _ in range(60)]
+    await db_async.commit()
+
+    await outbox.drain(db_async, only_topics=[notification_service.EMAIL_DELIVER])
+
+    sent = [call["email_to"] for call in configured]
+    assert sent[0] == warnings[0]
+    assert sent.index(confirmation) < sent.index(newsletter) < sent.index(warnings[-1])
+    assert [address for address in sent if address in warnings] == warnings
+
+
+async def test_slow_warning_run_shares_time_and_stops_at_the_deadline(
+    db_async: AsyncSession,
+    configured: list[dict[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(outbox, "_clock", lambda: len(configured) * 30.0)
+    newsletter = _mail(db_async, "newsletter")
+    warnings = [_mail(db_async, "cap-alert") for _ in range(12)]
+    await db_async.commit()
+
+    topics = [notification_service.EMAIL_DELIVER]
+    assert await outbox.drain(db_async, only_topics=topics) == 8
+    assert [call["email_to"] for call in configured[:2]] == [warnings[0], newsletter]
+    assert await outbox.drain(db_async, only_topics=topics) == 5
+    assert [call["email_to"] for call in configured[2:]] == warnings[1:]
 
 
 async def test_enqueue_writes_one_outbox_row_without_personal_data(

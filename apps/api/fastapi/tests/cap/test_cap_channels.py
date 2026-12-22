@@ -1,5 +1,7 @@
 """CAP dissemination channels: email fan-out and browser push worker jobs."""
 
+import asyncio
+import threading
 import uuid
 from types import SimpleNamespace
 from typing import Any
@@ -12,6 +14,7 @@ from pywebpush import WebPushException
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.cap import public_queries
 from src.cap.models import CapAlert, CapJobEvent, CapJobStatus
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS, PUBLISH_JOB_KINDS
@@ -21,6 +24,7 @@ from src.push import service as push_service
 from src.push.config import push_settings
 from src.push.models import PushSubscription
 from src.push.schemas import PushKeys, PushSubscribeRequest
+from src.storage.service import storage_service
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from tests.cap.test_dispatch import _add_published_alert
@@ -123,6 +127,47 @@ async def test_email_fans_out_to_confirmed_subscribers_only(
     assert mail.props["alertLink"].endswith(f"/alerts/{quote(ident, safe='')}")
     assert mail.props["capLink"].endswith(f"/api/cap/{quote(ident, safe='')}.xml")
     assert "/subscriptions/unsubscribe?token=" in mail.props["unsubscribeLink"]
+
+
+@pytest.mark.parametrize("kind", ["publish.pdf", "publish.last_known_good"])
+async def test_both_warnings_have_queued_mail_when_storage_hangs(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    await _subscriber(db_async)
+    first = await _add_published_alert(db_async)
+    second = await _add_published_alert(db_async)
+    db_async.add(CapJobEvent(alert_id=first.id, kind=kind))
+    for alert in (first, second):
+        db_async.add(CapJobEvent(alert_id=alert.id, kind="publish.email"))
+    await db_async.commit()
+
+    loop = asyncio.get_running_loop()
+    entered = asyncio.Event()
+    release = threading.Event()
+
+    def stalled_write(*_args: object, **_kwargs: object) -> None:
+        loop.call_soon_threadsafe(entered.set)
+        release.wait()
+
+    monkeypatch.setattr(storage_service, "put_object", stalled_write)
+    run = asyncio.create_task(process_due_jobs(session=db_async))
+    run.add_done_callback(lambda _: entered.set())
+    try:
+        await entered.wait()
+        assert not run.done()
+        async with AsyncSession(bind=db_async.bind) as reader:
+            for alert in (first, second):
+                ident = alert.identifier
+                [mail] = await _mails(reader, ident)
+                path = f"/alerts/{quote(ident, safe='')}"
+                assert mail.props["alertLink"].endswith(path)
+                public = await public_queries.public_alert_by_identifier(
+                    session=reader, identifier=ident
+                )
+                assert public.id == alert.id
+    finally:
+        release.set()
+        await run
 
 
 async def test_email_is_idempotent_per_alert_and_subscriber(

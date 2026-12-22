@@ -393,6 +393,65 @@ async def test_a_refused_email_send_message_logs_one_failed_row(
     assert address not in caplog.text
 
 
+def _queue_warnings(db: AsyncSession, count: int) -> None:
+    for _ in range(count):
+        notification_service.enqueue_email(
+            session=db,
+            to_email=_address(),
+            subject="Warning",
+            template="cap-alert",
+            html="<p>Warning</p>",
+            transactional=False,
+        )
+
+
+@pytest.mark.usefixtures("configured")
+async def test_one_rate_limit_does_not_hold_the_rest_of_the_warning(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(outbox, "_RATE_LIMIT_WAIT_SECONDS", 0)
+    calls: list[str] = []
+
+    def refuse_first(**kwargs: Any) -> None:
+        calls.append(kwargs["email_to"])
+        if len(calls) == 1:
+            _rate_limit()
+
+    monkeypatch.setattr(email_module, "send_email", refuse_first)
+    _queue_warnings(db_async, 3)
+    await db_async.commit()
+
+    topic = notification_service.EMAIL_DELIVER
+    assert await outbox.drain(db_async, only_topics=[topic]) == 2
+    assert len(calls) == 3
+
+
+@pytest.mark.usefixtures("configured")
+async def test_repeated_rate_limits_stop_mail_but_not_other_work(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(outbox, "_RATE_LIMIT_WAIT_SECONDS", 0)
+    calls = _fail_sends(monkeypatch, _rate_limit)
+    _queue_warnings(db_async, 5)
+
+    async def handle(_session: AsyncSession, _message: outbox.OutboxMessage) -> None:
+        return None
+
+    other = f"test.{uuid.uuid4().hex}"
+    monkeypatch.setitem(outbox._HANDLERS, other, handle)
+    await outbox.enqueue(db_async, topic=other, dedupe_key="other", payload={})
+    await db_async.commit()
+
+    topic = notification_service.EMAIL_DELIVER
+    assert await outbox.drain(db_async, only_topics=[topic, other]) == 1
+
+    assert len(calls) == 3
+    attempts = await db_async.scalars(
+        select(Outbox.attempts).where(Outbox.topic == topic)
+    )
+    assert sorted(attempts) == [0, 0, 1, 1, 1]
+
+
 @pytest.mark.parametrize("failure", [_timeout, _rate_limit])
 @pytest.mark.usefixtures("configured")
 async def test_a_timeout_or_rate_limit_is_retried_as_before(

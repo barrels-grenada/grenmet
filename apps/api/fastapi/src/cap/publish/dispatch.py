@@ -34,7 +34,7 @@ from src.cap.publish import (
     wis2_channel,
 )
 from src.cap.publish.publishers import PublishError, _prior_delivered, _prior_next_hook
-from src.cap.tasks import PICTURE_KINDS
+from src.cap.tasks import MESSAGE_KINDS, PICTURE_KINDS
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, backoff_seconds
 
@@ -429,9 +429,10 @@ async def process_due_jobs(
                         _no_picture_drawing(now=now),
                     ),
                 )
-                # Every picture waits for every message, of this warning or
-                # another, and a map for every card too.
+                # Across all due warnings, claim messages before storage,
+                # then pictures, with the maps last.
                 .order_by(
+                    CapJobEvent.kind.not_in(MESSAGE_KINDS),
                     CapJobEvent.kind.in_(PICTURE_KINDS),
                     CapJobEvent.kind == "publish.static_map",
                     CapJobEvent.created_at,

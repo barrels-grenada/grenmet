@@ -40,6 +40,12 @@ const nextConfig: NextConfig = {
       source: "/alerts/:path*",
       headers: [{ key: "Cache-Control", value: STORM_CACHE_CONTROL }],
     },
+    // Only the email result is private. The sign-up page stays in search.
+    {
+      source: "/alerts/get-alerts",
+      has: [{ type: "query", key: "result" }],
+      headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+    },
     // Draft previews (signed CMS links) are never cached or indexed.
     {
       source: "/preview",

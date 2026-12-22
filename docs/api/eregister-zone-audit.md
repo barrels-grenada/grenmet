@@ -1,5 +1,9 @@
 # eRegister route audiences
 
+**Status:** Active reference  
+**Owner:** Barrels platform  
+**Last updated:** 2026-12-22
+
 **Audited 22 December 2026** against the eRegister routers and their dependencies.
 Of 33 operations, 24 lack a zone immediately after `/api/v1/eregister`.
 The [route catalogue](routes.md#eregister) finds zone words anywhere in the path.

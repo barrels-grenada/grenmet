@@ -200,7 +200,9 @@ src/app/
   builds their cells as `Measure`; `InfoTable` and `StatTiles` take nodes).
   The heat page's sentence about 31°C is a `Measure` too (`Prose` takes nodes
   as well as text, for this). Still hand-typed metric text: the tropics-season
-  table. New numbers go through `Measure`, never a hand-built string.
+  table. New numbers go through `Measure`. The issued copy at
+  `/weather/issued/[id]` is an exception. `ForecastReading` preserves the
+  issued text and temperature precision regardless of the visitor’s unit choice.
   Plain-text consumers see both renderings: search snippets, link previews,
   copied text and `textContent` read the metric and the imperial figure side by
   side, because CSS hides one, not the markup (`components/measure.test.tsx`

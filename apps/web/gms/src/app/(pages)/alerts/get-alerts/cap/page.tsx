@@ -112,7 +112,7 @@ export default function CapAlertsPage() {
             {
               question: "Which alerts are included?",
               answer:
-                "Every public alert GMS issues for Grenada, Carriacou and Petite Martinique: weather, marine and hazard warnings, watches and advisories.",
+                "Every public alert GMS issues for Grenada, Carriacou and Petite Martinique: weather, marine and hazard warnings, watches and outlooks.",
             },
           ]}
         />

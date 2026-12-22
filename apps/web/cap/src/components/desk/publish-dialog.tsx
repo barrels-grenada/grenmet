@@ -148,6 +148,7 @@ function Summary({
       {(alert.info ?? []).map((info) => (
         <InfoFacts info={info} key={info.id} />
       ))}
+      {alert.note ? <Fact term="Public note">{alert.note}</Fact> : null}
       {goesOut ? (
         <Fact term="Who will get it">{audience(alert, emergency)}</Fact>
       ) : null}

@@ -47,7 +47,7 @@ An orchestrating session hands each builder `.claude/agents/builder.md` as its b
 
 ### Choosing the model
 
-The role sets the model and effort in its brief's frontmatter, so nobody switches by hand; `scripts/guardrails/agent-roles.test.mjs` checks that this table and the briefs agree and that no brief uses `inherit` (a builder on `inherit` ran on the orchestrator's most expensive model, 5 Dec 2026). The rule (owner, 24 Oct 2026, kept 6 Dec 2026): Haiku for web work, Sonnet for Python, database and general building, Fable for design (`architect`), Opus for security review. Code review stays on Sonnet. Claude does all building, Python included; Codex is a second-opinion reviewer only (owner, 9 Dec 2026), used cross-family on `risk:high` and agent-rules PRs, one PR at a time, on `gpt-6-luna` at high effort. Sources and the full reasoning: #2752.
+The role sets the model and effort in its brief's frontmatter, so nobody switches by hand; `scripts/guardrails/agent-roles.test.mjs` checks that this table and the briefs agree and that no brief uses `inherit` (a builder on `inherit` ran on the orchestrator's most expensive model, 5 Dec 2026). The rule (owner, 24 Oct 2026, kept 6 Dec 2026): Haiku for web work, Sonnet for Python, database and general building, Fable for design (`architect`), Opus for security review. Code review stays on Sonnet. Claude does all building, Python included; Codex is a second-opinion reviewer only (owner, 9 Dec 2026), used cross-family on `risk:high` and agent-rules PRs, one PR at a time. The default is `gpt-6.3-astra` at high effort (owner, 22 Dec 2026). See #2752 for the original role decisions.
 
 Raise the tier, never lower it, by passing `model` or `effort` when the orchestrator starts the agent:
 
@@ -133,7 +133,7 @@ Running it (with `--post`) is the relay the section below describes for that one
 review; other handoffs travel as a PR comment carrying the handoff block. There
 is no live link between the tools: the script runs one review and exits.
 The cross-family review of a `risk:high` PR by number uses
-`node scripts/agents/codex-pr-review.mjs <pr> --model gpt-6-luna` instead, which posts nothing
+`node scripts/agents/codex-pr-review.mjs <pr>` instead, which posts nothing
 ([workflow.md](workflow.md) → Review layers).
 
 The runner requires a ChatGPT CLI login and strips inherited API-key variables;

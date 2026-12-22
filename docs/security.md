@@ -409,6 +409,7 @@ ADR-0070 section 3. `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<au
 - Printix/ticketing admin: a parked product with its own owner decision.
 - Organisation admin-members break-glass: the recovery path must not depend on a role someone could remove.
 - GAA org-chart seed: a one-off import for the client's data.
+- Recovery email preview (`POST /auth/password/recovery/preview`, slice 4): no key on purpose. No app calls it, the link it renders carries a token no route redeems (tested), and it tells the caller whether an address has an account. Remove it rather than delegate it.
 
 **Access governance reads (#3424, slice 3).** Reading who has access was superuser-only. Each read now has its own elevated global key (`require_global_permission`: a superuser holds every key, a holder who is not a superuser needs an MFA session). The five `auth.*` keys are in no default role:
 
@@ -422,6 +423,8 @@ ADR-0070 section 3. `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<au
 | `GET /auth/admin/organisations` (id and name, for the grant picker) | `organisations.platform.read`, which the default role `console-admin` holds; it already lists every organisation through `GET /organisations` |
 
 These keys are global: they show every organisation, whichever organisation the role was granted in. Reads that show who has access (reviews, holders, assignments) write a `people_read` audit row with ids and counts only (Identify and Detect in NIST CSF 2.0). Still superuser-only: `GET /hr/setup/roles` and `GET /auth/roles/{role_id}`.
+
+**Test email (#3424, slice 4).** `POST /utils/test-email/` was superuser-only. It now needs `operations.test_email.send`, an elevated global key in no default role (a superuser holds it; any other holder needs an MFA session). No step-up: it sends one fixed template, changes nothing and shows no secret. Because it can mail any address, it is limited to five a minute for each account, and the log records the sender's id, never the address.
 
 Keyed gate (#3424): `require_global_permission_step_up(key)` (`src/dependencies.py`) is a declared elevated global key (`require_global_permission`: MFA session for non-superusers) plus `require_holder_step_up`: a superuser gets exactly the `StepUpAdminUser` checks, anyone else needs an MFA session and a fresh `step_up.require_step_up` stamp. Used by `POST /admin/moderation/organisers/{id}/approve` (`events.organisers.approve`) and `POST /subscriptions/admin/app-open/{app_id}` (`app_waitlists.app_open.send`); the guard test names `require_holder_step_up`. `PortalStepUpAdmin` (a superuser with an MFA session and a fresh step-up on the console or the GMS portal's `gaa-admin` session, `require_portal_holder_step_up`) gates the superuser-only activation issue and vouch routes. `StepUpAdminUser` (`src/dependencies.py`) is the superuser MFA session plus `step_up.require_step_up`: 403 with body `code="step_up_required"` when the stamp is missing or older than `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10). Every write route under `/auth/admin` (roles, role assignments, plain role links) uses it too. Gated routes are listed in `tests/auth/test_step_up.py` (`ROUTES`, `ADR_SECTION_3_REQUIRED`); a test fails if a route uses a gate and is not listed.
 

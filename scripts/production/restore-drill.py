@@ -3,9 +3,11 @@
 backup in a throwaway PostgreSQL container and check it matches the code.
 
 ``--pick newest`` (the default) restores the latest backup and requires it to be
-fresh and at the code's migration heads. ``--pick oldest`` restores the oldest
-complete backup set still kept, so the retention window is proven restorable; it
-skips incomplete sets and accepts an older migration revision (issue #1416).
+fresh and at the code's migration heads. On production that is the newer of the
+hand-run core backup and the nightly dumps (issue #3403). ``--pick oldest`` restores
+the oldest complete backup set still kept, so the retention window is proven
+restorable; it skips incomplete sets and accepts an older migration revision
+(issue #1416).
 
 Reads backups only. It never connects to a live database, keeps the restored data
 in a tmpfs-backed container, prints table names and row counts but never row
@@ -136,6 +138,11 @@ def run(args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
+class NoCompleteSet(ValueError):
+    """A backup source holds no usable set: none is complete, or it is past the age
+    limit. Unlike tampering (a plain ValueError), another source may still hold one."""
+
+
 def completed_at(marker):
     completed = datetime.datetime.fromisoformat(marker["completed_at"])
     if completed.tzinfo is None:
@@ -144,15 +151,17 @@ def completed_at(marker):
 
 
 def read_manifest(marker, environment, now, max_age_hours=DEFAULT_MAX_AGE_HOURS):
-    """Validate the latest-success marker and return [(database, object key)]."""
+    """Validate the latest-success marker and return [(database, object key)].
+
+    Its contents are checked before its age, so a damaged marker is never reported as
+    merely too old (``NoCompleteSet``)."""
+    entries = manifest_entries(marker, environment)
     age = now - completed_at(marker)
-    if (
-        marker.get("environment") != environment
-        or age.total_seconds() < 0
-        or age > datetime.timedelta(hours=max_age_hours)
-    ):
-        raise ValueError(f"Backup is invalid or older than {max_age_hours} hours")
-    return manifest_entries(marker, environment)
+    if age.total_seconds() < 0:
+        raise ValueError("Backup marker is dated in the future")
+    if age > datetime.timedelta(hours=max_age_hours):
+        raise NoCompleteSet(f"core backup older than {max_age_hours} hours")
+    return entries
 
 
 def manifest_entries(marker, environment):
@@ -208,19 +217,58 @@ def discover_daily(
             newest[name] = (taken, key)
     missing = [name for name in required if name not in newest]
     if missing:
-        raise ValueError(f"No recent backup found for: {', '.join(missing)}")
+        raise NoCompleteSet(
+            f"nightly dumps: no recent backup found for: {', '.join(missing)}"
+        )
     cutoff = now - datetime.timedelta(hours=max_age_hours)
     stale = sorted(name for name in required if newest[name][0] < cutoff)
     if stale:
-        raise ValueError(
-            f"Backup older than {max_age_hours} hours for: {', '.join(stale)}"
+        raise NoCompleteSet(
+            f"nightly dumps older than {max_age_hours} hours for: {', '.join(stale)}"
         )
     return [(name, newest[name][1]) for name in sorted(newest)]
 
 
-class NoCompleteSet(ValueError):
-    """A backup source holds no complete set. Unlike tampering (a plain ValueError),
-    another source may still hold one."""
+def newest_core(marker, now, required, max_age_hours):
+    """(taken, entries) of production's latest core backup.
+
+    backup-core.py publishes this marker only once every database is saved, so one with
+    a gap is refused as a bug or tampering, not skipped. An old one may lack a database
+    that was made required after it was written: it is not used, so it only gives way."""
+    if marker.get("absent_before_provisioning"):
+        raise ValueError("Backup marker says a database was absent")
+    entries = read_manifest(marker, "production", now, max_age_hours)
+    if set(required) - {name for name, _ in entries}:
+        raise ValueError("Backup marker does not cover every required database")
+    return completed_at(marker), entries
+
+
+def newest_daily(keys, now, required, max_age_hours):
+    """(taken, entries) of the newest nightly dumps; taken is the earliest required one."""
+    # Before looking for gaps, so that a gap cannot hide it.
+    if any(parsed[1] > now for parsed in map(parse_daily_key, keys) if parsed):
+        raise ValueError("A nightly dump is dated in the future")
+    entries = discover_daily(keys, now, required, max_age_hours)
+    taken = min(parse_daily_key(key)[1] for name, key in entries if name in required)
+    return taken, entries
+
+
+def latest_set(*finders):
+    """The newest usable set across several backup sources (#3403).
+
+    Each finder returns (taken, entries) or raises ``NoCompleteSet``. Returns
+    (taken, entries, unused), where unused says why another source had no usable set.
+    Any other error (a tampered marker) propagates, even when another source is fine."""
+    found, unused = [], []
+    for finder in finders:
+        try:
+            found.append(finder())
+        except NoCompleteSet as error:
+            unused.append(str(error))
+    if not found:
+        raise NoCompleteSet("; ".join(unused))
+    taken, entries = max(found, key=lambda item: item[0])
+    return taken, entries, unused
 
 
 def earliest_set(*finders):
@@ -407,13 +455,24 @@ def describe_backup(backup):
     return line
 
 
+SOURCES = {"core": "the core backup", "daily": "the nightly dumps"}
+
+
 def _describe_pick(backup):
+    source = SOURCES.get(backup.get("source"))
     if backup.get("pick") != "oldest":
-        return "- Backup picked: newest"
+        line = "- Backup picked: newest"
+        if source:
+            line += f", from {source}"
+        if backup.get("taken_at"):
+            line += f", taken {backup['taken_at']}"
+        return line + "".join(
+            f"\n- Not used: {why}" for why in backup.get("unused", [])
+        )
     if not backup.get("taken_at"):
         return "- Backup picked: oldest complete set (none found)"
     return (
-        f"- Backup picked: oldest complete set, taken {backup['taken_at']} "
+        f"- Backup picked: oldest complete set, from {source}, taken {backup['taken_at']} "
         f"({backup['age_days']} days old; {backup['skipped_incomplete']} "
         "incomplete set(s) skipped); migration revisions may be older than the code head"
     )
@@ -499,22 +558,9 @@ class Source:
     def exists(self, key):
         if self.source_dir:
             return (self.source_dir / key).is_file()
-        result = subprocess.run(
-            [
-                "aws",
-                "s3api",
-                "head-object",
-                "--bucket",
-                os.environ["DO_SPACES_BUCKET"],
-                "--key",
-                key,
-                "--endpoint-url",
-                os.environ["DO_SPACES_ENDPOINT"],
-            ],
-            capture_output=True,
-            check=False,
-        )
-        return result.returncode == 0
+        # List instead of head-object: an access or network error must stop the drill,
+        # not look like a missing marker.
+        return key in self.list_keys(key)
 
     def list_daily(self, now, days=3):
         """Object keys under production/YYYY/MM/DD/ for today and the days before."""
@@ -1150,15 +1196,15 @@ def drill(args):
         marker_key = f"{environment}/core/latest-success.json"
         oldest = None
         has_marker = source.exists(marker_key)
+
+        def load(key):
+            path = work / "marker.json"
+            source.fetch(key, path)
+            return json.loads(path.read_text())
+
         if args.pick == "oldest":
             # Daily dumps from before the core marker existed are still kept, and are
             # older than any core set: look at both, take the earliest (#2128).
-
-            def load(key):
-                path = work / "marker.json"
-                source.fetch(key, path)
-                return json.loads(path.read_text())
-
             finders = []
             if has_marker:
                 finders.append(
@@ -1173,19 +1219,28 @@ def drill(args):
             if not finders:
                 raise ValueError(f"No backup marker found for {environment}")
             oldest = earliest_set(*finders)
-        elif has_marker:
-            marker_path = work / "latest-success.json"
-            source.fetch(marker_key, marker_path)
-            entries = read_manifest(
-                json.loads(marker_path.read_text()),
-                environment,
-                now,
-                args.max_age_hours,
-            )
         elif environment == "production":
-            entries = discover_daily(
-                source.list_daily(now), now, required, args.max_age_hours
-            )
+            # Only a hand-run core backup writes the marker, so it can be weeks old
+            # while the nightly dumps are fine: look at both, take the latest (#3403).
+            finders = [
+                lambda: newest_daily(
+                    source.list_daily(now), now, required, args.max_age_hours
+                )
+            ]
+            if has_marker:
+                finders.append(
+                    lambda: newest_core(
+                        load(marker_key), now, required, args.max_age_hours
+                    )
+                )
+            taken, entries, unused = latest_set(*finders)
+            backup["taken_at"] = taken.isoformat()
+            if unused:
+                backup["unused"] = unused
+        elif has_marker:
+            marker = load(marker_key)
+            entries = read_manifest(marker, environment, now, args.max_age_hours)
+            backup["taken_at"] = completed_at(marker).isoformat()
         else:
             raise ValueError(f"No backup marker found for {environment}")
         if oldest:
@@ -1195,6 +1250,8 @@ def drill(args):
                 "age_days": max(0, (now - taken).days),
                 "skipped_incomplete": skipped,
             }
+        core = any(key.startswith(f"{environment}/core/") for _, key in entries)
+        backup["source"] = "core" if core else "daily"
         dumps, sealed = {}, []
         for name, key in entries:
             if not key.endswith(".age"):
@@ -1270,6 +1327,9 @@ def drill(args):
         OSError,
         ValueError,
         KeyError,
+        # A marker with the wrong JSON types: report it like any other bad marker.
+        AttributeError,
+        TypeError,
         RuntimeError,
         subprocess.SubprocessError,
     ) as error:

@@ -128,4 +128,29 @@ describe("payslip PDF route", () => {
       fetchSpy.mockRestore();
     }
   });
+
+  it("clears the header deadline once the headers arrive, so a streaming body is not cut off", async () => {
+    vi.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation((_url, init) => {
+        signal = init?.signal ?? undefined;
+        return Promise.resolve(
+          new Response("%PDF-1.7 test", {
+            status: 200,
+            headers: { "content-type": "application/pdf" },
+          })
+        );
+      });
+    try {
+      const response = await call("gaa", SLIP_ID);
+      expect(response.status).toBe(200);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(signal?.aborted).toBe(false);
+    } finally {
+      fetchSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
 });

@@ -75,7 +75,10 @@ export async function GET(
   }
   return NextResponse.json(
     { detail: "Download unavailable" },
-    { status: response.status === 401 ? 401 : 503 }
+    {
+      status: response.status === 401 ? 401 : 503,
+      headers: { "Cache-Control": "no-store" },
+    }
   );
 }
 

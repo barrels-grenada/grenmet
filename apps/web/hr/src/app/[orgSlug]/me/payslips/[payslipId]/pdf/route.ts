@@ -39,22 +39,28 @@ export async function GET(
 
   const config = getAuthConfig();
   let response: Response;
+  // The deadline covers only the wait for the response headers; it is cleared
+  // before the PDF body streams so a slow download is not cut off.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
   try {
     response = await fetch(
       `${config.authApiBaseUrl}${config.authApiPrefix}/hr/payroll/payslips/${payslipId}/pdf`,
       {
         headers: { authorization: `Bearer ${session.accessToken}` },
         cache: "no-store",
-        signal: AbortSignal.timeout(API_TIMEOUT_MS),
+        signal: controller.signal,
       }
     );
   } catch (error) {
+    clearTimeout(timer);
     reportError(error, "hr-payslip-pdf");
     return NextResponse.json(
       { detail: "Download unavailable" },
       { status: 503, headers: { "Cache-Control": "no-store" } }
     );
   }
+  clearTimeout(timer);
 
   if (response.status === 200 && response.body) {
     const headers = new Headers({

@@ -13,7 +13,6 @@ import {
   stampPublication,
   workflowFields,
 } from "../fields/workflow";
-import { staffAccessLookup } from "../lib/access-lookup";
 import { isPreviewCollection, previewHref } from "../lib/preview-link";
 import { recordPublication } from "../lib/publication-log";
 import type { EditorialSlug } from "../lib/reader-fields";
@@ -98,7 +97,6 @@ export function editorialCollection({
       readVersions: staffOnly,
       ...access,
     },
-    endpoints: [staffAccessLookup],
     versions: { maxPerDoc: 20 },
     hooks: {
       beforeOperation: [limitReaderSort],

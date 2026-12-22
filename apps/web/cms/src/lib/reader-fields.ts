@@ -94,7 +94,8 @@ const PUBLIC_FEED = "publicFeed";
 /**
  * How a public feed reads: only the posts a signed-out request may have, with the
  * fields the feed needs to choose, order and shape them. Send readers the shaped
- * answer, never the post itself.
+ * answer, never the post itself. The read rule goes by the current time, so a feed
+ * asked about another moment gets only the posts that are public now as well.
  */
 export const feedRead = () => ({
   context: { [PUBLIC_FEED]: true },

@@ -158,7 +158,7 @@ export const workflowFields: Field[] = [
     name: "createdAt",
     type: "date",
     index: true,
-    label: "Created At",
+    label: ({ t }) => t("general:createdAt"),
     admin: { disableBulkEdit: true, hidden: true },
   },
 ];

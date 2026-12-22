@@ -2,6 +2,7 @@ import type { Where } from "payload";
 import { NOTE_KIND } from "./duty-note";
 import { grenadaToday } from "./grenada-day";
 import { isLive, PUBLISHED } from "./publication-status";
+import { READER_FIELDS } from "./reader-fields";
 
 /**
  * When a published item is on the public site. An editor can set a time to
@@ -39,42 +40,51 @@ export function isOnSite(
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The end some posts have of their own, on top of the take-off time. */
-const OWN_DATES: Record<string, (now: Date) => Where> = {
-  // A live post leaves at its expiry. The duty note always has one: without it, it never shows.
-  "live-posts": (now) => {
-    const unexpired: Where = { expiresAt: { greater_than: now.toISOString() } };
-    const withoutEnd: Where = {
-      expiresAt: { exists: false },
-      kind: { not_equals: NOTE_KIND },
-    };
-    return { or: [unexpired, withoutEnd] };
-  },
-  // A sky note shows from its first to its last day, in Grenada's calendar.
-  discover: (now) => {
-    const today = new Date(`${grenadaToday(now).iso}T00:00:00.000Z`);
-    const tomorrow = new Date(today.getTime() + DAY_MS);
-    const anotherType: Where = { type: { not_equals: "sky-note" } };
-    const itsDays: Where = {
-      startsOn: { less_than: tomorrow.toISOString() },
-      endsOn: { greater_than_equal: today.toISOString() },
-    };
-    return { or: [anotherType, itsDays] };
-  },
-};
+/** A live post leaves at its expiry. The duty note always has one: without it, it never shows. */
+function livePostDates(now: Date): Where {
+  const unexpired: Where = { expiresAt: { greater_than: now.toISOString() } };
+  const withoutEnd: Where = {
+    expiresAt: { exists: false },
+    kind: { not_equals: NOTE_KIND },
+  };
+  return { or: [unexpired, withoutEnd] };
+}
+
+/** A sky note shows from its first to its last day, in Grenada's calendar. */
+function skyNoteDates(now: Date): Where {
+  const today = new Date(`${grenadaToday(now).iso}T00:00:00.000Z`);
+  const tomorrow = new Date(today.getTime() + DAY_MS);
+  const anotherType: Where = { type: { not_equals: "sky-note" } };
+  const itsDays: Where = {
+    startsOn: { less_than: tomorrow.toISOString() },
+    endsOn: { greater_than_equal: today.toISOString() },
+  };
+  return { or: [anotherType, itsDays] };
+}
+
+/** The dates some posts have of their own, on top of the window. */
+function ownDates(collection: string, now: Date): Where[] {
+  if (collection === "live-posts") return [livePostDates(now)];
+  if (collection === "discover") return [skyNoteDates(now)];
+  return [];
+}
+
+/** Matches nothing: every record has an id. */
+const NOTHING: Where = { id: { exists: false } };
 
 /**
  * The one rule for when a post is public, as a `where` clause: published, inside its
  * window and its own dates, plus the caller's conditions. The public feeds ask with it,
- * and `readPosts` (`access.ts`) holds every signed-out request to it.
+ * and `readPosts` (`access.ts`) holds every signed-out request to it. In a collection
+ * that is not an editorial one, nothing is public.
  */
 export function publicWhere(
   collection: string,
   now: Date,
   ...conditions: Where[]
 ): Where {
+  if (!Object.hasOwn(READER_FIELDS, collection)) return NOTHING;
   const at = now.toISOString();
-  const own = OWN_DATES[collection]?.(now);
   return {
     and: [
       { status: { equals: PUBLISHED } },
@@ -90,7 +100,7 @@ export function publicWhere(
           { unpublishAt: { greater_than: at } },
         ],
       },
-      ...(own ? [own] : []),
+      ...ownDates(collection, now),
       ...conditions,
     ],
   };

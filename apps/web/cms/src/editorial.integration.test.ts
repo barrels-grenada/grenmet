@@ -18,6 +18,7 @@ import { testDatabaseUrl } from "./env";
 import { CardPictures } from "./globals/card-pictures";
 import { Homepage } from "./globals/homepage";
 import { readFastApiIdentity } from "./lib/fastapi-identity";
+import { grenadaToday } from "./lib/grenada-day";
 import { findNewsletterItems } from "./lib/newsletter-feed";
 import {
   findArticles,
@@ -30,6 +31,7 @@ import {
 import { publicWhere } from "./lib/publication-window";
 import type { EditorialSlug } from "./lib/reader-fields";
 import { feedRead, READER_FIELDS } from "./lib/reader-fields";
+import { limitSignedOut } from "./lib/signed-out";
 import type { DeskUpdate, User } from "./payload-types";
 
 vi.mock("./lib/fastapi-identity", () => ({ readFastApiIdentity: vi.fn() }));
@@ -107,7 +109,7 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       admin: { user: "users", importMap: { autoGenerate: false } },
       graphQL: { disable: true },
       typescript: { autoGenerate: false },
-    });
+    }).then(limitSignedOut);
     payload = await getPayload({ config });
     editor = await payload.create({
       draft: true,
@@ -755,7 +757,7 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       expect(stored.uploadedBy).toBe(writer.id);
       expect(await rename(file.id, writer)).toBe(200);
       expect(await rename(file.id, other)).toBe(403);
-      expect(await rename(file.id, undefined)).toBe(403);
+      expect(await rename(file.id, undefined)).toBe(401);
       expect(await rename(file.id, editor)).toBe(200);
       await rest("PATCH", `/media/${file.id}`, writer, {
         uploadedBy: other.id,
@@ -1000,22 +1002,23 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       }
     );
 
-    /** One signed-out answer in full. */
+    /** One signed-out answer in full, but for the address it was asked at. */
     async function answer(
       [method, before, after]: readonly [string, string, string],
       slug: string,
       id: number
     ) {
+      const path = `/${slug}${before}${id}${after}`;
       const response = await rest(
         method,
-        `/${slug}${before}${id}${after}`,
+        path,
         undefined,
         method === "GET" || method === "DELETE" ? undefined : {}
       );
       return {
         request: method + before + after,
         status: response.status,
-        text: await response.text(),
+        text: (await response.text()).replaceAll(path, ""),
       };
     }
     const REQUESTS = [
@@ -1039,6 +1042,19 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
             expect(await answer(request, slug, id)).toEqual(
               await answer(request, slug, NONE)
             );
+          const saved = await payload.findVersions({
+            collection: slug,
+            limit: 1,
+            where: { parent: { equals: id } },
+          });
+          const version = Number(saved.docs[0]?.id);
+          expect(version).toBeGreaterThan(0);
+          for (const method of ["GET", "POST"]) {
+            const request = [method, "/versions/", ""] as const;
+            expect(await answer(request, slug, version)).toEqual(
+              await answer(request, slug, NONE)
+            );
+          }
           const query = `where[${titleOf(slug)}][equals]=${name(slug, state)}`;
           expect((await read(`/${slug}?${query}`)).json.docs).toEqual([]);
           expect((await read(`/${slug}/count?${query}`)).json.totalDocs).toBe(
@@ -1058,6 +1074,39 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       }
     );
 
+    it("answers for a record of the desk's work as for none", async () => {
+      const log = await payload.create({
+        collection: "publication-log",
+        data: {
+          action: "published",
+          collection: "stories",
+          documentId: String(ids.stories.early),
+          title: name("stories", "early"),
+        },
+      });
+      const lock = await payload.create({
+        collection: "payload-locked-documents",
+        data: {
+          document: { relationTo: "stories", value: ids.stories.early },
+          user: { relationTo: "users", value: editor.id },
+        },
+      });
+      for (const [slug, id] of [
+        ["publication-log", Number(log.id)],
+        ["payload-locked-documents", Number(lock.id)],
+        ["users", editor.id],
+      ] as const)
+        for (const request of REQUESTS)
+          expect([slug, await answer(request, slug, id)]).toEqual([
+            slug,
+            await answer(request, slug, NONE),
+          ]);
+      await payload.delete({
+        collection: "payload-locked-documents",
+        id: lock.id,
+      });
+    });
+
     it("ends a live post at its expiry and a sky note with its days", async () => {
       const gone = [
         await place(
@@ -1071,21 +1120,28 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
           { expiresAt: null }
         ),
       ];
-      const sky = (from: number, to: number) =>
-        place(
+      const sky = (from: number, to: number, time = "T12:00:00.000Z") => {
+        // Days in Grenada, saved with whatever time of day the editor's browser sends.
+        const on = (offset: number) =>
+          `${grenadaToday(new Date(Date.now() + offset * DAY)).iso}${time}`;
+        return place(
           "discover",
           {
             title: `Sky note ${from}`,
             type: "sky-note",
             note: "Invented.",
-            startsOn: day(from),
-            endsOn: day(to),
+            startsOn: on(from),
+            endsOn: on(to),
           },
           {}
         );
+      };
       for (const id of gone)
         expect((await read(`/live-posts/${id}`)).status).toBe(404);
-      for (const id of [await sky(3, 5), await sky(-5, -3)])
+      for (const id of [
+        await sky(1, 5, "T00:00:00.000Z"),
+        await sky(-5, -1, "T23:59:59.000Z"),
+      ])
         expect((await read(`/discover/${id}`)).status).toBe(404);
       expect((await findDiscover(payload)).skyNote).toBeNull();
 
@@ -1096,9 +1152,13 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       );
       expect((await read(`/live-posts/${note}`)).status).toBe(200);
       expect((await findWeatherNow(payload)).note?.text).toBe("Showers ease.");
-      const now = await sky(-3, 3);
-      expect((await read(`/discover/${now}`)).status).toBe(200);
-      expect((await findDiscover(payload)).skyNote?.title).toBe("Sky note -3");
+      // Its first day is its last day too.
+      for (const time of ["T00:00:00.000Z", "T23:59:59.000Z"]) {
+        const today = await sky(0, 0, time);
+        expect((await read(`/discover/${today}`)).status).toBe(200);
+        expect((await findDiscover(payload)).skyNote?.title).toBe("Sky note 0");
+        await payload.delete({ collection: "discover", id: today });
+      }
     });
 
     it.each(SLUGS)(

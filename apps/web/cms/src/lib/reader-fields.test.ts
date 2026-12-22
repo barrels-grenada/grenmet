@@ -58,6 +58,30 @@ describe.each(COLLECTIONS)("who reads the fields of $slug", (collection) => {
 });
 
 describe("a field added later", () => {
+  // A listed group or list is given whole, so what it holds is listed here.
+  const HOLDS: Record<string, string[]> = {
+    relatedLinks: ["category", "isMain", "title", "url"],
+    questions: ["correct", "explanation", "options", "prompt"],
+    options: ["text"],
+    scienceCheck: ["checked", "checkedAt"],
+  };
+  it.each(COLLECTIONS)(
+    "shows up in a list or group of $slug",
+    async ({ fields }) => {
+      const check = async (inside: Field[]) => {
+        for (const field of named(inside)) {
+          if (!("fields" in field && "name" in field)) continue;
+          if (!(await readable([field], {})).length) continue;
+          expect([field.name, await readable(field.fields, {})]).toEqual([
+            field.name,
+            HOLDS[field.name],
+          ]);
+          await check(field.fields);
+        }
+      };
+      await check(fields);
+    }
+  );
   it("stays with staff until it is listed, also inside a row", async () => {
     const added = limitReaderFields("stories", [
       { name: "title", type: "text" },

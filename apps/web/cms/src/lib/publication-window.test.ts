@@ -58,6 +58,13 @@ describe("the public query", () => {
       ],
     });
   });
+  it.each(["constructor", "toString", "__proto__", "media", "users", ""])(
+    "finds nothing public in a collection called '%s'",
+    (name) => {
+      const where = publicWhere(name, NOW, { slug: { equals: "a" } });
+      expect(where).toEqual({ id: { exists: false } });
+    }
+  );
   it("keeps a live post until its expiry, and a note only while it has one", () => {
     expect(publicWhere("live-posts", NOW).and).toContainEqual({
       or: [

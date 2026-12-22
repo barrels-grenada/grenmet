@@ -151,6 +151,49 @@ def test_the_metar_of_a_report_without_values_is_checked_too() -> None:
     assert [i.code for i in issues if i.field == "metar_text"] == ["out_of_range"] * 4
 
 
+@pytest.mark.parametrize(
+    ("group", "sentence"),
+    [
+        ("090300KTS", f"METAR wind (090300KTS) 300 kt is not possible: {LIMIT_KT}"),
+        ("090300 KT", f"METAR wind 300 kt is not possible: {LIMIT_KT}"),
+        ("0903000KT", f"METAR wind (0903000KT) 3000 kt is not possible: {LIMIT_KT}"),
+        ("300KT", f"METAR wind (300KT) 300 kt is not possible: {LIMIT_KT}"),
+        ("090P300KT", f"METAR wind (090P300KT) 300 kt is not possible: {LIMIT_KT}"),
+        (
+            "09015GP300KT",
+            f"METAR gust (09015GP300KT) 300 kt is not possible: {LIMIT_KT}",
+        ),
+        (
+            "090200MPS",
+            f"METAR wind (090200MPS) 200 m/s (389 kt) is not possible: {LIMIT_KT}",
+        ),
+        ("280/21", f"METAR temperature (280/21) 280.0 °C is not possible: {LIMIT_C}"),
+        ("28/213", f"METAR dew point (28/213) 213.0 °C is not possible: {LIMIT_C}"),
+        ("-15/21", f"METAR temperature (-15/21) -15.0 °C is not possible: {LIMIT_C}"),
+    ],
+)
+@pytest.mark.parametrize("day_only", [False, True])
+def test_an_impossible_number_is_refused_in_any_form_of_the_group(
+    group: str, sentence: str, day_only: bool
+) -> None:
+    """Also in a report without values, where nothing else would name it."""
+    row = {"day": "19", "time_utc": "12"} if day_only else rules_tests.PAPER_ROW
+    workbook = rules_tests.SynopWorkbook.model_validate({**row, "metar_text": group})
+    issues, _ = rules_tests.rules.validate_synop(workbook)
+    assert [i.message for i in issues if i.code == "out_of_range"] == [sentence]
+
+
+@pytest.mark.parametrize(
+    "group", ["09015KTS", "09015 KT", "15KT", "140P99KT", "09012MPS", "8/1", "9" * 390]
+)
+def test_a_possible_number_in_another_form_is_not_refused(group: str) -> None:
+    workbook = rules_tests.SynopWorkbook.model_validate(
+        {**rules_tests.PAPER_ROW, "metar_text": group}
+    )
+    issues, _ = rules_tests.rules.validate_synop(workbook)
+    assert [i.code for i in issues if i.severity == "error"] == []
+
+
 def test_a_repeated_metar_group_is_named_once() -> None:
     typed = "070251KT 070251KT 9999 FEW013 28/21 Q1013"
     workbook = rules_tests.SynopWorkbook.model_validate(

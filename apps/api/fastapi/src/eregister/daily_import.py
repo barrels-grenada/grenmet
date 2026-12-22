@@ -51,6 +51,7 @@ MAX_RAIN_TENTHS = 9998
 # A cell such as 1e5000 is a number, but too long to handle or to print.
 CELL_NUMBER_LIMIT = 1_000_000
 SHOWN_CELL = 40
+FIRST_YEAR, LAST_YEAR = 1900, 2100
 RAIN_CHECK_MM = Decimal(
     300
 )  # a single day this wet is possible but worth a second look
@@ -116,7 +117,10 @@ def _issue(
 
 def read_daily(text: str) -> list[tuple[int, dict[str, str]]]:
     """Data rows as (file row number, cells by column name). Row 1 is the header."""
-    rows = list(csv.reader(io.StringIO(text.lstrip("﻿"))))
+    try:
+        rows = list(csv.reader(io.StringIO(text.lstrip("﻿"))))
+    except csv.Error as exc:
+        raise DailyFormatError(f"Not a CSV file: {exc}.") from exc
     if not rows:
         raise DailyFormatError("The file is empty.")
     names = [cell.strip().lower() for cell in rows[0]]
@@ -161,12 +165,15 @@ def _tenths(value: Decimal) -> int | None:
 
 
 def _local(cell: str) -> datetime | None:
+    """The time in a cell; None for no time and for a year no daily value has, because
+    the change to UTC fails at either end of the calendar."""
     text = cell.strip()
     for pattern in TIME_FORMATS:
         try:
-            return datetime.strptime(text, pattern)
+            found = datetime.strptime(text, pattern)
         except ValueError:
             continue
+        return found if FIRST_YEAR <= found.year <= LAST_YEAR else None
     return None
 
 
@@ -207,7 +214,7 @@ def _rain(report: RowReport, cells: Mapping[str, str], at: datetime | None) -> N
                 report,
                 name,
                 "too_precise",
-                f"Rainfall {cell!r} has more than one decimal; the register keeps "
+                f"Rainfall {_shown(cell)} has more than one decimal; the register keeps "
                 "tenths of a millimetre. Please send the measured value.",
             )
             return
@@ -216,7 +223,7 @@ def _rain(report: RowReport, cells: Mapping[str, str], at: datetime | None) -> N
                 report,
                 name,
                 "out_of_range",
-                f"Rainfall {cell!r} mm is more than the register can hold (999.8 mm).",
+                f"Rainfall {_shown(cell)} mm is more than the register can hold (999.8 mm).",
             )
             return
         code = f"{tenths:04d}"
@@ -248,7 +255,7 @@ def _temperature(
             report,
             name,
             "too_precise",
-            f"{cell!r} has more than one decimal; the register keeps tenths of a degree.",
+            f"{_shown(cell)} has more than one decimal; the register keeps tenths of a degree.",
         )
         return None
     problem = value_limits.temperature_problem(column, float(value))
@@ -332,7 +339,7 @@ def _gust(report: RowReport, cells: Mapping[str, str], offset_hours: int) -> Non
     gust_local = _local(when) if when else None
     if gust_local is None:
         message = (
-            f"Cannot read the gust time {when!r} (use YYYY-MM-DD HH:MM local)."
+            f"Cannot read the gust time {_shown(when)} (use YYYY-MM-DD HH:MM local)."
             if when
             else "The gust needs the date and time it happened (gust_time_local, "
             "YYYY-MM-DD HH:MM local) to choose the observation that reports it."
@@ -368,7 +375,7 @@ def convert_row(
             report,
             "local_time",
             "unreadable_time",
-            f"Cannot read the time {raw!r} (use YYYY-MM-DD HH:MM local).",
+            f"Cannot read the time {_shown(raw)} (use YYYY-MM-DD HH:MM local).",
         )
         return report
     at = _to_utc(local, utc_offset_hours) if local else None

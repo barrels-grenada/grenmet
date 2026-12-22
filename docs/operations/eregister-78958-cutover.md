@@ -32,9 +32,10 @@ carry a fix is the one approved on Friday 1 January. Rehearse on staging first
 ### 1.1 Rehearsal and build
 
 - [ ] Dress rehearsal on staging by Wednesday 30 December, with sending off: a full UTC day
-      of test hours is entered and approved, and daily checks 1 to 3 and 5 of the runbook
-      are done on it. Staging has no wis2box storage and no recipients, on purpose, so this
-      proves recording and the refusals only. Never rehearse on production.
+      of test hours is entered and approved, and daily checks 1 to 3 and the export of
+      check 5 of the runbook are done on it (there is no old sheet to compare). Staging has
+      no wis2box storage and no recipients, on purpose, so this proves recording and the
+      refusals only. Never rehearse on production.
 - [ ] Production runs a build that includes everything in section 5 (the routes below
       are the ones on `dev` today; check `docs/api/routes.md`).
 - [ ] The register database exists in production with its own Alembic head applied

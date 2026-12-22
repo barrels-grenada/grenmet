@@ -302,7 +302,7 @@ def main() -> None:
     args = parser.parse_args()
     try:
         rows = daily_import.read_daily(Path(args.csv).read_text(encoding="utf-8-sig"))
-    except (OSError, daily_import.DailyFormatError) as exc:
+    except (OSError, UnicodeDecodeError, daily_import.DailyFormatError) as exc:
         raise SystemExit(f"Cannot read {args.csv}: {exc}") from exc
     asyncio.run(run(args, rows))
 

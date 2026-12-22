@@ -107,9 +107,9 @@ def _account(user: User) -> dict[str, str]:
 
 def _left_behind(day: date, hours: int) -> str:
     return (
-        f"At least {hours} hours of {day} stay in the register. Turn sending off, look at"
-        " the sends of these hours and reject the one that is still a draft. Choose"
-        " another day next time."
+        f"At least {hours} hours of {day} stay in staging's register. On staging, make"
+        " sure that sending is off, look at the sends of these hours and reject a leftover"
+        " draft. Change nothing in production. Choose another day next time."
     )
 
 
@@ -381,12 +381,15 @@ class FakeStaging:
         self.answers: dict[str, Any] = {}
         self.calls: list[str] = []
         self.saves = 0
+        self.days_asked: set[int] = set()
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         name = request.url.path.rsplit("/", 1)[-1]
         self.calls.append(name)
         if name == "observations" and request.method == "POST":
             self.saves += 1
+        if name == "wmo-deliveries":
+            self.days_asked.add(int(request.url.params["days"]))
         if name in self.answers:
             answer = self.answers[name]
             answer = answer(self) if callable(answer) else answer
@@ -434,6 +437,14 @@ async def test_a_page_without_hours_is_never_a_pass(day: date) -> None:
         "FAIL  Check 2, all 24 hours are recorded and accepted: the page lists 0 hours."
         in said
     )
+
+
+async def test_a_server_already_past_midnight_still_lists_the_day(day: date) -> None:
+    """It counts the days back from its own clock, today included."""
+    fake, said = FakeStaging(day), list[str]()
+    await fake.rehearse(said)
+    today = datetime.now(UTC).date()
+    assert min(fake.days_asked) >= (today + timedelta(days=1) - day).days + 1
 
 
 async def test_a_day_with_a_filled_export_is_refused(day: date) -> None:

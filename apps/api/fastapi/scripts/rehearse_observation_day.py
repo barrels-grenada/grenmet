@@ -155,7 +155,9 @@ class Rehearsal:
         return found.get("sends_enabled") is False
 
     async def deliveries(self) -> dict[str, Any]:
-        days = (datetime.now(UTC).date() - self.day).days + 1
+        # One day more than needed: the server counts back from its own clock, which can
+        # already be past midnight when this one is not.
+        days = (datetime.now(UTC).date() - self.day).days + 2
         found = await self.call(
             "GET",
             f"{REGISTER}/wmo-deliveries",
@@ -350,9 +352,10 @@ async def run(
         # Also after Ctrl+C or an error nobody expected: say what is left behind.
         if rehearsal and rehearsal.writing and not filled:
             say(
-                f"At least {len(rehearsal.saved)} hours of {day} stay in the register."
-                " Turn sending off, look at the sends of these hours and reject the one"
-                " that is still a draft. Choose another day next time."
+                f"At least {len(rehearsal.saved)} hours of {day} stay in staging's register."
+                " On staging, make sure that sending is off, look at the sends of these"
+                " hours and reject a leftover draft. Change nothing in production."
+                " Choose another day next time."
             )
         if session:
             await _sign_out(client, session, say)

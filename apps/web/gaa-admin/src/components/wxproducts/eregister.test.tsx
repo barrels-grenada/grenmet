@@ -203,6 +203,34 @@ it("warns when the station's sending switch is off (#4263)", async () => {
   expect(banner.textContent).toContain("Sending is switched off");
 });
 
+it.each([
+  ["is refused", () => mocks.settings.mockResolvedValue({ error: {} })],
+  ["fails", () => mocks.settings.mockRejectedValue(new Error("offline"))],
+])(
+  "says the sending switch is not known when reading it %s (#3041)",
+  async (_, setUp) => {
+    mocks.list.mockResolvedValue({
+      data: { observations: [] },
+      error: undefined,
+    });
+    mocks.access.mockReturnValue({
+      data: {
+        is_superuser: false,
+        permission_keys: ["eregister.observe", "eregister.stations.sending"],
+      },
+    });
+    setUp();
+    render(<ERegister />);
+
+    const banner = await screen.findByTestId("sends-unknown-banner");
+    expect(banner.getAttribute("role")).toBe("alert");
+    expect(screen.getByTestId("sending-state").textContent).toContain(
+      "could not be read"
+    );
+    expect(screen.queryByTestId("sends-off-banner")).toBeNull();
+  }
+);
+
 it("shows the sending switch only to an account with the sending key", async () => {
   mocks.list.mockResolvedValue({
     data: { observations: [] },
@@ -236,14 +264,20 @@ it("turns sending off through the generated client after the confirm dialog", as
     data: { observations: [] },
     error: undefined,
   });
+  mocks.settings.mockResolvedValue({
+    data: { sends_enabled: true, station_id: "78958", pending: [] },
+  });
   mocks.putSending.mockResolvedValue({
     data: { sends_enabled: false, station_id: "78958", pending: [] },
   });
   render(<ERegister />);
 
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Turn sending off" })
-  );
+  const turnOff = await screen.findByRole<HTMLButtonElement>("button", {
+    name: "Turn sending off",
+  });
+  // Disabled until the switch has been read.
+  await waitFor(() => expect(turnOff.disabled).toBe(false));
+  fireEvent.click(turnOff);
   expect(mocks.putSending).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
 
@@ -280,6 +314,7 @@ it("shows no sending warning while the switch is on", async () => {
     expect(screen.getByText("No saved observations yet")).toBeTruthy()
   );
   expect(screen.queryByTestId("sends-off-banner")).toBeNull();
+  expect(screen.queryByTestId("sends-unknown-banner")).toBeNull();
 });
 
 it("sends the observation time with the check and drops the checked METAR when a value changes", async () => {

@@ -326,8 +326,9 @@ async def get_alert(
             CapAlert.lifecycle_state.in_(EVER_PUBLISHED_STATES),
         )
         # Oldest first: a later message may name this one among several, and the
-        # desk follows the cycle one step at a time (#913).
-        .order_by(CapAlert.sent)
+        # desk follows the cycle one step at a time (#913). ``sent`` holds whole
+        # seconds, so two messages of one second need the publish time as well.
+        .order_by(CapAlert.sent, CapAlert.published_at)
     )
     for identifier, msg_type in successors.all():
         if msg_type == CapMessageType.CANCEL:

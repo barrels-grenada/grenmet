@@ -134,14 +134,36 @@ function ended(
   return { alerts, marks };
 }
 
+/** The warnings in force as the API lists them, with how many there are. */
+export interface InForce {
+  readonly count: number;
+  readonly data: readonly CapAlertPublic[];
+}
+
+/** The In effect stage. It says so when not every warning in force was loaded. */
+function inEffect(loaded: InForce, empty: string) {
+  const alerts = loaded.data.filter((alert) => alert.msg_type !== "Cancel");
+  const complete = loaded.count <= loaded.data.length;
+  return {
+    alerts,
+    empty: complete ? empty : "Not every published alert could be loaded.",
+    marks: {},
+    note: complete
+      ? undefined
+      : `Showing ${alerts.length} of ${loaded.count} published alerts in force.`,
+  };
+}
+
 /**
  * Board sections from the lists read for each stage, in the order of
  * `BOARD_STAGES`. A stage's key is the first state it reads. A Cancel message
- * is born published but is never a warning in effect.
+ * is born published but is never a warning in effect. `inForce` fills the In
+ * effect stage; without it the published list read for the stage does.
  */
 export function boardSections(
   lists: readonly (readonly (readonly CapAlertPublic[])[])[],
-  now: number
+  now: number,
+  inForce?: InForce
 ): BoardSection[] {
   const cancels = BOARD_STAGES.flatMap((stage, index) =>
     stage.reads[0] === "PUBLISHED"
@@ -151,20 +173,19 @@ export function boardSections(
   return BOARD_STAGES.map((stage, index) => {
     const reads = lists[index] ?? [];
     const first = reads[0] ?? [];
-    let shown: { alerts: CapAlertPublic[]; marks: Record<string, CardMark> };
+    let shown: Pick<BoardSection, "alerts" | "marks" | "note"> & {
+      empty?: string;
+    };
     if (stage.reads.length > 1) {
       shown = ended(reads, cancels);
     } else if (stage.reads[0] === "PUBLISHED") {
-      shown = {
-        alerts: first.filter((alert) => alert.msg_type !== "Cancel"),
-        marks: {},
-      };
+      shown = inEffect(inForce ?? { count: 0, data: first }, stage.empty);
     } else {
       shown = unpublished(first, now);
     }
     return {
-      ...shown,
       empty: stage.empty,
+      ...shown,
       hint: stage.hint,
       state: stage.reads[0] as CapLifecycleState,
       title: stage.title,

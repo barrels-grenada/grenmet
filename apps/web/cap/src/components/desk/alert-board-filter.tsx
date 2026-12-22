@@ -227,6 +227,11 @@ export function AlertBoardFilter({
                   {section.hint}
                 </p>
               ) : null}
+              {section.note ? (
+                <p className="text-caption text-warning-soft-foreground bg-warning-soft rounded-md px-2 py-1">
+                  {section.note}
+                </p>
+              ) : null}
             </div>
             {section.alerts.length === 0 ? (
               <p className="text-body-sm text-muted-foreground px-1 py-2">

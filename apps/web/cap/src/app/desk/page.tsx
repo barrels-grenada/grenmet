@@ -9,6 +9,7 @@ import {
   countReviewPending,
   getIntegrations,
   listAlerts,
+  listInForce,
 } from "@/lib/desk/api";
 import { BOARD_STAGES, boardSections, channelChips } from "@/lib/desk/board";
 import { requireDeskGate } from "@/lib/desk/gate";
@@ -42,7 +43,9 @@ export default async function DeskBoard() {
   const gate = await requireDeskGate("/desk");
   if (gate.status === "refused") return <DeskRefused email={gate.email} />;
   let lists: CapAlertPublic[][][];
+  let inForce: Awaited<ReturnType<typeof listInForce>>;
   try {
+    inForce = await listInForce(gate.accessToken);
     lists = await Promise.all(
       BOARD_STAGES.map((stage) =>
         Promise.all(
@@ -79,7 +82,7 @@ export default async function DeskBoard() {
       {chips === undefined ? null : <ChannelHealth chips={chips} />}
       <AlertBoardFilter
         reviewPendingTotal={reviewPending}
-        sections={boardSections(lists, Date.now())}
+        sections={boardSections(lists, Date.now(), inForce)}
       />
     </div>
   );

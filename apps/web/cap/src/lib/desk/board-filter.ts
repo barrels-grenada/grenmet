@@ -17,6 +17,8 @@ export interface BoardSection {
   hint?: string;
   /** By alert id. */
   marks?: Readonly<Record<string, CardMark>>;
+  /** Said under the hint when the column does not hold all it should. */
+  note?: string;
   state: CapLifecycleState;
   title: string;
 }

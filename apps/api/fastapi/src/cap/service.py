@@ -266,6 +266,7 @@ async def list_alerts(
     current_user: User,
     lifecycle_state: CapLifecycleState | None = None,
     review_pending: bool | None = None,
+    exclude_cancel: bool = False,
     skip: int = 0,
     limit: int = 100,
 ) -> tuple[list[CapAlertPublic], int]:
@@ -277,6 +278,8 @@ async def list_alerts(
         base = base.where(
             CapAlert.self_approved.is_(True), CapAlert.reviewed_at.is_(None)
         )
+    if exclude_cancel:
+        base = base.where(CapAlert.msg_type != CapMessageType.CANCEL)
     total = await session.scalar(select(sa.func.count()).select_from(base.subquery()))
     stmt = (
         base.order_by(CapAlert.sent.desc())

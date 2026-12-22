@@ -3,19 +3,21 @@
 Daily values follow the month summary: one UTC date per reading, the 24 h
 rainfall total of the section 3 report (highest of the day), Tx and Tn as keyed
 in section 3 (highest and lowest of the day). Spot air temperatures are not
-used: they would understate TXx and overstate TNn. Rejected and superseded
-readings are ignored; historical archive records count.
+used: they would understate TXx and overstate TNn. Which hours count is the
+rule of ``public.PUBLIC_ROW`` (#3041): accepted hours and historical archive
+records, plus imported hours not yet accepted (the year is then provisional); a
+keyed draft, a rejected hour and a correction not yet accepted do not count.
 """
 
 from bisect import bisect_left, bisect_right
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from . import climate_cache, database, public
+from .cl1_import import IMPORT_NOTE_PREFIX
 from .climate_indices import (
     MAX_MISSING_MONTH,
     MAX_MISSING_YEAR,
@@ -26,11 +28,11 @@ from .climate_indices import (
 )
 from .schemas import ClimateIndices, ClimateIndicesRecordYear, ClimateIndicesYear
 
-_ROWS_SQL = text(
+_ROWS_SQL = public.public_query(
     """
     SELECT DISTINCT
            date_trunc('hour', o.observed_at, 'UTC') AS observed_at,
-           o.state NOT IN ('accepted', 'historical') AS pending,
+           %PUBLIC_STATE% NOT IN ('accepted', 'historical') AS pending,
            v.s3_max_temp, v.s3_min_temp, v.s3_rainfall_24h
     FROM register_observations o
     CROSS JOIN LATERAL (
@@ -47,17 +49,13 @@ _ROWS_SQL = text(
     ) v
     WHERE o.kind = 'SYNOP'
       AND o.station_id = :station
-      AND o.state NOT IN ('rejected', 'superseded')
+      AND %PUBLIC_ROW%
       AND o.observed_at >= :start AND o.observed_at < :stop
       AND COALESCE(
         NULLIF(btrim(v.s3_max_temp), ''),
         NULLIF(btrim(v.s3_min_temp), ''),
         NULLIF(btrim(v.s3_rainfall_24h), '')
       ) IS NOT NULL
-      AND NOT EXISTS (
-        SELECT 1 FROM register_observations newer
-        WHERE newer.supersedes_id = o.id AND newer.state <> 'rejected'
-      )
     ORDER BY observed_at
     """
 )
@@ -160,6 +158,7 @@ async def _rows(session: AsyncSession, start: datetime, stop: datetime) -> list[
         _ROWS_SQL,
         {
             "station": public.MBIA_STATION,
+            "import_mark": IMPORT_NOTE_PREFIX,
             "start": max(start, datetime(FIRST_YEAR, 1, 1, tzinfo=UTC)),
             "stop": stop,
         },

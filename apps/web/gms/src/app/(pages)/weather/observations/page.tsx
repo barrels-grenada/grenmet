@@ -49,7 +49,7 @@ export default async function ObservationsPage() {
         <UnavailableNotice
           product={
             current
-              ? "No observation has been reported yet, so the latest reading"
+              ? "No observation from the last 7 days has been reported, so the latest reading"
               : "The latest observations"
           }
         />

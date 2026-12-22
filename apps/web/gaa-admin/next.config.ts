@@ -4,7 +4,6 @@ import { baselineSecurityHeaders } from "@barrelsgd/ui/lib/security-headers";
 import { withContentCollections } from "@content-collections/next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
-import { HR_DOCUMENT_PROXY_BODY_LIMIT_BYTES } from "./src/lib/hr-document-limits";
 
 const SVG_REGEX = /\.svg$/u;
 
@@ -15,12 +14,6 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactCompiler: true,
   output: "standalone",
-  // With a proxy.ts, Next copies each request body before any route runs and
-  // stops at proxyClientMaxBodySize (default 10 MB): a larger upload reaches the
-  // /api route cut short, with only a console warning (#2351). HR documents may
-  // be 25 MB (apps/api/fastapi/src/hr/documents/service.py), so copy up to that
-  // plus multipart framing. The route handler bounds the body itself.
-  experimental: { proxyClientMaxBodySize: HR_DOCUMENT_PROXY_BODY_LIMIT_BYTES },
   ...(process.env.NODE_ENV === "production" && {
     outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   }),

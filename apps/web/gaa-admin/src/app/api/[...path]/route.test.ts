@@ -307,3 +307,129 @@ describe("API proxy route: refused paths", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 });
+
+const LIMIT_BYTES = 26 * 1024 * 1024;
+
+function streamedRequest(path: string, chunks: number, chunkBytes: number) {
+  let sent = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent === chunks) {
+        controller.close();
+        return;
+      }
+      sent += 1;
+      controller.enqueue(new Uint8Array(chunkBytes));
+    },
+  });
+  return new NextRequest(`http://admin.test${path}`, {
+    body,
+    duplex: "half",
+    headers: {
+      cookie: "admin_session=session-token",
+      ...SAME_ORIGIN,
+      "content-type": "application/octet-stream",
+    },
+    method: "POST",
+  } as ConstructorParameters<typeof NextRequest>[1]);
+}
+
+describe("API proxy route: request body limit", () => {
+  it("passes a body under the limit through", async () => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    signedIn(fetcher);
+
+    const response = await POST(
+      request("/api/v1/hr/documents", {
+        body: "x".repeat(1024),
+        method: "POST",
+      })
+    );
+
+    expect(response.status).toBe(200);
+    const [, init] = fetcher.mock.calls[0] ?? [];
+    expect((init.body as ArrayBuffer).byteLength).toBe(1024);
+  });
+
+  it("answers 413 with no-store when Content-Length is over the limit", async () => {
+    const fetcher = vi.fn();
+    signedIn(fetcher);
+
+    const response = await POST(
+      request("/api/v1/hr/documents", {
+        body: "x",
+        headers: { "content-length": String(LIMIT_BYTES + 1) },
+        method: "POST",
+      })
+    );
+
+    expect(response.status).toBe(413);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      detail: "The request is too large.",
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("bounds a streamed body that has no Content-Length", async () => {
+    const fetcher = vi.fn();
+    signedIn(fetcher);
+
+    const response = await POST(
+      streamedRequest("/api/v1/hr/documents", 27, 1024 * 1024)
+    );
+
+    expect(response.status).toBe(413);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("passes a streamed body under the limit through", async () => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    signedIn(fetcher);
+
+    const response = await POST(
+      streamedRequest("/api/v1/hr/documents", 3, 1024 * 1024)
+    );
+
+    expect(response.status).toBe(200);
+    const [, init] = fetcher.mock.calls[0] ?? [];
+    expect((init.body as ArrayBuffer).byteLength).toBe(3 * 1024 * 1024);
+  });
+});
+
+describe("API proxy route: response caching", () => {
+  it("marks a response with no Cache-Control as private, no-store", async () => {
+    signedIn(vi.fn().mockResolvedValue(Response.json({ id: "u1" })));
+
+    const response = await GET(request("/api/v1/users/me"));
+
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it("keeps a Cache-Control the upstream set", async () => {
+    signedIn(
+      vi.fn().mockResolvedValue(
+        new Response("{}", {
+          headers: { "cache-control": "public, max-age=60" },
+        })
+      )
+    );
+
+    const response = await GET(request("/api/v1/apps/public"));
+
+    expect(response.headers.get("cache-control")).toBe("public, max-age=60");
+  });
+
+  it("passes a redirect through without following it", async () => {
+    signedIn(
+      vi
+        .fn()
+        .mockResolvedValue(Response.redirect("https://storage.test/p.jpg", 307))
+    );
+
+    const response = await GET(request("/api/v1/users/me/photo"));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("https://storage.test/p.jpg");
+  });
+});

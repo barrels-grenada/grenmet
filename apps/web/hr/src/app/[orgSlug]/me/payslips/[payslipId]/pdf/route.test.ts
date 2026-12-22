@@ -112,4 +112,45 @@ describe("payslip PDF route", () => {
     reply = () => HttpResponse.json({ detail: "Expired" }, { status: 401 });
     expect((await call("gaa", SLIP_ID)).status).toBe(401);
   });
+
+  it("gives the API call a deadline and answers 503 no-store when it times out", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new DOMException("timed out", "TimeoutError"));
+    try {
+      const response = await call("gaa", SLIP_ID);
+      expect(response.status).toBe(503);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toEqual({ detail: "Download unavailable" });
+      const init = fetchSpy.mock.calls[0]?.[1];
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("clears the header deadline once the headers arrive, so a streaming body is not cut off", async () => {
+    vi.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation((_url, init) => {
+        signal = init?.signal ?? undefined;
+        return Promise.resolve(
+          new Response("%PDF-1.7 test", {
+            status: 200,
+            headers: { "content-type": "application/pdf" },
+          })
+        );
+      });
+    try {
+      const response = await call("gaa", SLIP_ID);
+      expect(response.status).toBe(200);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(signal?.aborted).toBe(false);
+    } finally {
+      fetchSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
 });

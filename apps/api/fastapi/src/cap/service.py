@@ -1318,12 +1318,17 @@ async def _publish(
         imported=alert.import_source is not None
         or any(item.import_source is not None for item in replaced),
     )
-    for predecessor in replaced:
-        enqueue_picture_redraws(session=session, alert=predecessor)
     if alert.msg_type == CapMessageType.CANCEL:
         # An earlier message shown as replaced now reads cancelled: draw it again.
-        for message in earlier:
-            enqueue_picture_redraws(session=session, alert=message)
+        for message in (*replaced, *earlier):
+            enqueue_picture_redraws(
+                session=session, alert=message, standing="cancelled"
+            )
+    else:
+        for predecessor in replaced:
+            enqueue_picture_redraws(
+                session=session, alert=predecessor, standing="replaced"
+            )
     await notify_warning_changed(session=session, alert=alert, actor=current_user)
     await publish_alert_step(session, public)
     audit_payload: dict[str, object] = {"snapshot_id": str(snapshot.id)}
@@ -1482,9 +1487,8 @@ async def cancel_alert(
         imported=alert.import_source is not None
         or cancellation.import_source is not None,
     )
-    enqueue_picture_redraws(session=session, alert=alert)
-    for message in earlier:
-        enqueue_picture_redraws(session=session, alert=message)
+    for message in (alert, *earlier):
+        enqueue_picture_redraws(session=session, alert=message, standing="cancelled")
     _record_audit(
         session=session,
         alert_id=alert.id,
@@ -1702,7 +1706,7 @@ async def expire_alert(
         timestamp_field="expired_at",
         # Queued in the same transaction as the state change.
         after_state_check=lambda ended: enqueue_picture_redraws(
-            session=session, alert=ended
+            session=session, alert=ended, standing="ended"
         ),
     )
     # Expiring removes the alert from the active feeds; invalidate the public

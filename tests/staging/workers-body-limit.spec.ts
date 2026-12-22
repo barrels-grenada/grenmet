@@ -22,6 +22,11 @@ const APPS = [
 ] as const;
 
 const PROBE_PATH = "/api/health";
+// The Workers deploy runs beside the staging pipeline, so the smoke can start
+// before the new Worker is live: wait up to two minutes for the 413, asking
+// every 30 s (at most five large bodies per app). A missing cap still fails.
+const WAIT_FOR_CAP_MS = 120_000;
+const ASK_EVERY_MS = 30_000;
 const AUTH_HOST_URL = appUrl("auth");
 // The auth page names the app, or uses the plain heading when it cannot (apps/web/auth/src/app/page.tsx).
 const SIGN_IN_HEADING = /^sign in or create an account(?: for .+)?$/iu;
@@ -62,6 +67,9 @@ test.describe("Workers request body cap, HR and Ops", {
 }, () => {
   // The browser logs the 413 and the 405 (/api/health answers GET only) as failed loads.
   test.use({ pageHealthExpectedStatuses: [405, 413] });
+  // The wait below already covers a late deploy. A retry would only repeat the
+  // large bodies, and a pass on retry fails the run anyway (failOnFlakyTests).
+  test.describe.configure({ retries: 0, timeout: WAIT_FOR_CAP_MS + 60_000 });
 
   for (const { app, cap } of APPS) {
     test(`${app}: a body over the cap gets the Worker's 413, one at the cap does not, sign-in loads`, async ({
@@ -72,20 +80,34 @@ test.describe("Workers request body cap, HR and Ops", {
       const probe = await page.goto(host(stagingDomain, app, PROBE_PATH));
       expect(probe?.status(), `${app}: health page`).toBe(200);
 
-      const over = await post(page, PROBE_PATH, cap + 1);
-      expect(over.status, `${app}: one byte over the cap`).toBe(413);
+      const answers: Answer[] = [];
+      await expect
+        .poll(
+          async () => {
+            const answer = await post(page, PROBE_PATH, cap + 1);
+            answers.push(answer);
+            return answer.status;
+          },
+          {
+            intervals: [ASK_EVERY_MS],
+            message: `${app}: one byte over the cap`,
+            timeout: WAIT_FOR_CAP_MS,
+          }
+        )
+        .toBe(413);
+      const over = answers.at(-1);
       // The Worker's 413, not one from the edge: its text, no-store, plain text.
-      expect(over.text, `${app}: 413 body`).toBe(await ours.text());
-      expect(over.cacheControl, `${app}: 413 Cache-Control`).toBe(
+      expect(over?.text, `${app}: 413 body`).toBe(await ours.text());
+      expect(over?.cacheControl, `${app}: 413 Cache-Control`).toBe(
         ours.headers.get("cache-control")
       );
-      expect(over.contentType, `${app}: 413 Content-Type`).toBe(
+      expect(over?.contentType, `${app}: 413 Content-Type`).toBe(
         ours.headers.get("content-type")
       );
 
+      // 405 from /api/health: the body reached the app, past Access and the cap.
       const atCap = await post(page, PROBE_PATH, cap);
-      expect(atCap.status, `${app}: at the cap`).not.toBe(413);
-      expect(atCap.status, `${app}: at the cap`).toBeLessThan(500);
+      expect(atCap.status, `${app}: at the cap`).toBe(405);
 
       await page.goto(host(stagingDomain, app, "/signin"));
       await expect(page).toHaveURL(AUTH_HOST_URL);

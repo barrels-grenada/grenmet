@@ -83,6 +83,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Remove every grant of the new key, including grants made by hand after the
+    upgrade, and write no audit row for the removal."""
     op.execute(
         sa.text(
             """

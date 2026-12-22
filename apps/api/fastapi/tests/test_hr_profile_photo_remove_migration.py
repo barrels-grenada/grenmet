@@ -28,6 +28,7 @@ from tests.database_target import require_owned_database
 
 REVISION = "hrprofilephotoremove20270112"
 SPLITS = {"hr.employment.manage": {"hr.profile_photo.remove"}}
+BYSTANDER_KEY = "calendar.view"  # unrelated to the split
 NEW_KEYS = sorted({key for keys in SPLITS.values() for key in keys})
 
 
@@ -111,6 +112,22 @@ async def holders(
                 ),
                 {"role_id": role_id, "key": old},
             )
+        connection.execute(
+            text(
+                "INSERT INTO permission (id, key, action, entity, access, "
+                "description, created_at, updated_at) "
+                "VALUES (gen_random_uuid(), :key, 'x', 'calendar', 'any', 'other', "
+                "NOW(), NOW()) ON CONFLICT (key) DO NOTHING"
+            ),
+            {"key": BYSTANDER_KEY},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO role_permission (role_id, permission_id) "
+                "SELECT :role_id, id FROM permission WHERE key = :key"
+            ),
+            {"role_id": bystander, "key": BYSTANDER_KEY},
+        )
         # Put the database back to its state before the migration for these roles.
         connection.execute(
             text(
@@ -146,7 +163,8 @@ def test_every_old_key_holder_gains_exactly_the_split_keys(
     _run(connection, migration.upgrade)
     for old, role_id in by_old.items():
         assert _held(connection, role_id) == {old, *SPLITS[old]}, old
-    assert _held(connection, bystander) == set()
+    assert _held(connection, bystander) == {BYSTANDER_KEY}
+    assert _grants_audited(connection, bystander) == []
 
 
 def test_a_rerun_changes_nothing(
@@ -167,7 +185,7 @@ def test_the_downgrade_takes_the_new_key_back_and_leaves_the_old_one(
     _run(connection, migration.downgrade)
     for old, role_id in by_old.items():
         assert _held(connection, role_id) == {old}, old
-    assert _held(connection, bystander) == set()
+    assert _held(connection, bystander) == {BYSTANDER_KEY}
 
 
 def test_one_audit_row_per_role_granted_and_none_for_a_bystander(

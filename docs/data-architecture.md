@@ -31,7 +31,7 @@ The main database holds every domain that is not listed separately above (auth, 
 Rules:
 
 - Use Alembic for schema changes.
-- Run `docker compose exec api uv run --frozen --package fast-back alembic upgrade head` to apply migrations in the API container.
+- Run `docker compose exec api uv run --frozen --package fast-back alembic upgrade head` to apply migrations in the local API container (the production image has no `uv`; prestart runs `alembic` there).
 - Run API tests after migration changes.
 - Keep migration files committed with the model change.
 

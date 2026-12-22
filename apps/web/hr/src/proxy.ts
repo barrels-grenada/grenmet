@@ -3,6 +3,10 @@ import {
   generateNonce,
   noTransformCacheControl,
 } from "@barrelsgd/ui/lib/content-security-policy";
+import {
+  fullPageOnlyResponse,
+  isClientFetch,
+} from "@barrelsgd/ui/lib/full-page-only";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { env } from "@/env";
@@ -79,6 +83,16 @@ export function proxy(request: NextRequest) {
 
 function route(request: NextRequest, requestHeaders: Headers): NextResponse {
   const { pathname, search } = request.nextUrl;
+  // A router fetch of an address that ends at the sign-in host (another origin)
+  // gets a plain answer, so Next loads it as a full page: connect-src would
+  // block the redirect (#2348).
+  if (
+    isClientFetch(request) &&
+    (pathname === "/signin" || pathname === "/auth/start")
+  ) {
+    const plain = fullPageOnlyResponse();
+    return new NextResponse(plain.body, plain);
+  }
   if (isPublicPath(pathname)) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   }

@@ -102,9 +102,12 @@ export default async function DeskAlertPage({
             alertId={alert.id}
             canRetry={
               gate.permissions.deliveryRetry &&
-              alert.lifecycle_state === "PUBLISHED"
+              ["PUBLISHED", "CANCELLED", "EXPIRED"].includes(
+                alert.lifecycle_state
+              )
             }
             channels={delivery ? delivery.channels : null}
+            picturesOnly={alert.lifecycle_state !== "PUBLISHED"}
           />
           <AlertAuditTrail
             alertId={alert.id}

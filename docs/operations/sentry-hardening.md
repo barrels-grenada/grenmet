@@ -78,7 +78,7 @@ does not restore removed members; re-invite them.
 
 **Why:** Content Security Policy violation reports (sent by browsers for every app
 whose headers carry a `report-uri`: those using `packages/ui/src/lib/csp-report.ts`
-and the static exports' `scripts/pages-headers.mjs`; see [security](../security.md)) include the page URL and the
+the static exports send none (#2348); see [security](../security.md)) include the page URL and the
 blocked URL. Query strings can carry sign-in codes or tokens, for example
 `?code=...` on an OAuth callback. The global field names above do not catch a
 token embedded inside a URL string, so add an Advanced Data Scrubbing rule.
@@ -102,17 +102,15 @@ differ.
 
 **Verify with a test report** (creates one clearly labelled event):
 
-1. Find the report endpoint the apps use:
-
-   ```bash
-   curl -sI https://docs.barrels.gd | grep -i content-security-policy
-   ```
-
-   Copy the `report-uri` value (it is a public ingest URL, not a secret).
+1. Build the report address from the project's DSN
+   (`https://<public key>@<host>/<project id>`):
+   `https://<host>/api/<project id>/security/?sentry_key=<public key>`. The DSN
+   is a public ingest address, not a secret. No app sends this address to a
+   browser: server apps report through their own `/csp-report` route.
 2. Send a fake violation whose URL contains a query string:
 
    ```bash
-   curl -sS -X POST '<report-uri from step 1>' \
+   curl -sS -X POST '<report address from step 1>' \
      -H 'Content-Type: application/csp-report' \
      -d '{"csp-report":{"document-uri":"https://docs.barrels.gd/test?code=TEST-SCRUB-1","blocked-uri":"https://example.com/x.js?token=TEST-SCRUB-1","violated-directive":"script-src","effective-directive":"script-src","original-policy":"script-src self"}}'
    ```

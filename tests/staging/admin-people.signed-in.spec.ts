@@ -1,12 +1,7 @@
-import {
-  ADMIN_ERROR_BOUNDARY,
-  openAdminConsole,
-  requireAdminTestAccount,
-} from "./admin";
+import { openAdminConsole, requireAdminTestAccount } from "./admin";
+import { ERROR_BOUNDARY, PEOPLE_HEADING } from "./app-words";
 import { expectNoPageErrors } from "./signed-in-safe";
 import { expect, test, watchPageErrors } from "./staging";
-
-const PEOPLE_HEADING = /^people$/iu;
 
 /**
  * Read-only journey (#2902): an admin opens People, the admin console's
@@ -30,7 +25,7 @@ test.describe("Admin console, people", {
       page.getByRole("heading", { level: 1, name: PEOPLE_HEADING })
     ).toBeVisible();
     await expect(page.getByRole("main")).toBeVisible();
-    await expect(page.getByText(ADMIN_ERROR_BOUNDARY)).toHaveCount(0);
+    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
     expectNoPageErrors(errors);
   });
 });

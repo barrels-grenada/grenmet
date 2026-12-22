@@ -1,8 +1,8 @@
 # Ops on Cloudflare Workers: runbook
 
-**Status:** Staging Worker `ops-web-staging` is deployed and `ops.staging.barrels.gd` is attached (behind Access). No production Worker exists yet; production go-live is planned for Wed 23 Dec 2026 (section below). No Docker service exists for ops.  
+**Status:** Staging Worker `ops-web-staging` is deployed and `ops.staging.barrels.gd` is attached (behind Access). The production Worker `ops-web` exists since 22 December 2026, with no public address yet; go-live is planned for Mon 28 Dec 2026 (section below). No Docker service exists for ops.  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-21  
+**Last updated:** 2026-12-22  
 **Issue:** #4265 slice O1 (ADR-0073 phase 3, #2653)
 
 `apps/web/ops` (the operations picture desk, `ops.barrels.gd/<org>`) builds for
@@ -35,7 +35,7 @@ lists what differs.
 - **No Sentry and no `RESEND_API_KEY`.** Ops does not send mail, so the build and
   the Worker need no placeholder key (gaa-admin needs one).
 - **The nonce CSP runs on workerd as on Node.** `src/proxy.ts` sets a per-request
-  nonce CSP (Report-Only, reports to `/csp-report`) and turns off Cloudflare's HTML
+  nonce CSP (enforced, `ENFORCED_APPS`) and turns off Cloudflare's HTML
   rewrites with `Cache-Control: ... no-transform`, so the rewrites do not add
   scripts without the nonce. Nothing ops-specific is needed for workerd.
 
@@ -83,12 +83,12 @@ put them in a file, a chat or a shell history line.
    attach `ops.barrels.gd` to `ops-web` the same way. Keep the Docker service
    (none yet) out of this until a later slice decides.
 
-## Production go-live (planned Wed 23 Dec 2026, #4265)
+## Production go-live (planned Mon 28 Dec 2026, #4265)
 
-Why `ops.barrels.gd` redirects to the homepage today (checked 21 Dec 2026): the zone's
+Why `ops.barrels.gd` redirects to the homepage today (checked 22 Dec 2026): the zone's
 "Unbuilt and unknown hosts to the Barrels homepage" rule (302 to `https://barrels.gd/`)
-does not exempt the host, and no production Worker `ops-web` exists (the staging
-Worker `ops-web-staging` and its staging host do). On `dev` the allowlist in
+does not exempt the host. The production Worker `ops-web` exists since 22 December
+2026 but has no public address yet. On `dev` the allowlist in
 `scripts/production/cloudflare-hosts.json` lists `hr` and `ops`, but **`main` and `v1.28.0`
 do not**: commit 2b117c1fd (the allowlist entries and `deploy-hr-workers.yml` /
 `deploy-ops-workers.yml`) is in neither. The compose lines (`HR_APP_URL`, `OPS_APP_URL`,
@@ -189,7 +189,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      `curl -sI https://<host>/` answers 307 to `/signin`.
    - Full sign-in through `https://auth.barrels.gd`; an organisation page loads (HR staff page,
      ops Now view); an ops non-member gets 404.
-   - Security headers and the CSP Report-Only header are present (`curl -sI`).
+   - Security headers and the enforcing `Content-Security-Policy` header are present
+     (`curl -sI`), and the browser console shows no policy violation.
    - The body limit holds on the live hosts: the 4a checks against `https://hr.barrels.gd/signin` and `https://ops.barrels.gd/api/picture/gaa` (no Access token) answer 413.
    - `wrangler tail` shows no 403 from the API.
    - A Sentry test event from HR arrives (no personal data).
@@ -235,7 +236,7 @@ stay signed in after a rollback.
 **Not verified:** a real deploy, custom domains, the R2 cache under load, sign-in
 through auth.barrels.gd on workerd, a signed-in picture (needs a staff session),
 `/csp-report` reached on the Worker, and the Worker bundle size against the plan
-limit. Enforcing CSP is not on; it waits for a clean Report-Only window.
+limit. CSP enforcement came after this check (`docs/security.md`).
 
 ## Deploy workflow and edge (#1887)
 

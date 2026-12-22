@@ -70,6 +70,21 @@ describe("proxy", () => {
     expect(response.status).toBe(200);
   });
 
+  it("still redirects a document load of sign-in (#2348)", () => {
+    const response = call("/auth/start", undefined, false, {
+      "sec-fetch-dest": "document",
+    });
+    expect(response.status).not.toBe(204);
+  });
+
+  it("still sends a signed-out router fetch of a private page to sign-in (#2348)", () => {
+    const response = call("/meteogram", undefined, false, {
+      "sec-fetch-dest": "empty",
+    });
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toContain("/signin");
+  });
+
   it("answers a client fetch of /signin or /auth/start with a bare 204, not the auth redirect", () => {
     for (const path of ["/signin?returnTo=%2Fx", "/auth/start"]) {
       const response = call(path, undefined, false, { rsc: "1" });

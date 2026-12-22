@@ -4,6 +4,7 @@
 import { llmsText } from "@barrelsgd/ui/lib/llms-txt";
 import { absoluteUrl } from "@barrelsgd/ui/lib/seo";
 import { SECTIONS } from "@/lib/nav";
+import { PREVIEW_NOTICE } from "@/lib/preview";
 
 /** Daily editions listed; older ones stay reachable from the archive page. */
 export const LLMS_BRIEF_LIMIT = 30;
@@ -54,8 +55,7 @@ export function buildLlmsText(
     name: "Grenada Signal",
     summary:
       "Clear signal through the noise: what happened, why it matters, who is affected, and what to do next. Grenada news, weather and verification in five minutes.",
-    details:
-      "Grenada Signal is an editorial site made by Barrels Grenada (https://barrels.gd/). Articles are grouped by section; a short daily edition summarises the day.",
+    details: `${PREVIEW_NOTICE} Grenada Signal is an editorial site made by Barrels Grenada (https://barrels.gd/). Articles are grouped by section; a short daily edition summarises the day.`,
     sections: [
       {
         heading: "Sections",

@@ -466,9 +466,10 @@ function EmergencyForm({
         />
       </div>
       <p className="text-body-sm">
-        The desk first checks whether someone changed this warning. If it cannot
-        read the saved warning within 3 seconds, it publishes without that
-        check.
+        If someone changed this warning after you opened it, it does not go out
+        and you can read the new text. If the desk cannot read the saved warning
+        within 3 seconds, or cannot compare it, only the warning service checks
+        this.
       </p>
       {askImport ? (
         <ImportTick checked={importChecked} onChange={setImportChecked} />

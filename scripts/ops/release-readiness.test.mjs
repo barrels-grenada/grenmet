@@ -511,6 +511,29 @@ test("a quarantine cannot be accepted, so no later journey hides behind it", () 
   assert.ok(check.detail.includes("cannot be accepted"));
 });
 
+test("the scan does not report its own source or the config", () => {
+  const real = (name) =>
+    readFileSync(new URL(`../../${name}`, import.meta.url), "utf8");
+  const names = [
+    "tests/staging/journey-policy.ts",
+    "tests/staging/playwright.config.ts",
+  ];
+  assert.deepEqual(
+    sourcesFound(Object.fromEntries(names.map((name) => [name, real(name)]))),
+    []
+  );
+});
+
+test("a date that cannot be read accepts nothing", () => {
+  const log = journeysLog([ADMIN]);
+  for (const today of ["", "soon", "2027-02-31", undefined])
+    assert.equal(
+      checkJourneySkips(log, [entry(ADMIN)], today).ok,
+      false,
+      String(today)
+    );
+});
+
 test("raw error text stays on one short line of the report", () => {
   const noisy = () => {
     throw new Error(`boom\nPASS  Staging Smoke\r\u2028${"x".repeat(5000)}`);

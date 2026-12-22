@@ -264,6 +264,8 @@ const JOURNEYS_CHECK = "No required journey skipped";
 /** `accepted` is the parsed accepted-journey-skips.json; `today` is the Grenada date. */
 export function checkJourneySkips(log, accepted, today, link = "") {
   const fail = (detail) => result(JOURNEYS_CHECK, false, detail, link);
+  // An unreadable date compares as neither past nor far, so it would accept all.
+  if (!isRealDate(today)) return fail("today's date could not be read");
   if (!validAccepted(accepted))
     return fail(
       "accepted-journey-skips.json is invalid: each entry needs journey, issue and a real reviewBy date"

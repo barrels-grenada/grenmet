@@ -163,9 +163,11 @@ function acceptedLabel(
       Number.isInteger(item.issue) &&
       isRealDate(item.reviewBy)
   );
-  const entry = valid
-    ? accepted.find((item) => item.journey === title)
-    : undefined;
+  // An unreadable date compares as neither past nor far, so it would accept all.
+  const entry =
+    valid && isRealDate(today)
+      ? accepted.find((item) => item.journey === title)
+      : undefined;
   if (!entry) {
     return "[NOT an accepted skip: release readiness will say NOT READY]";
   }

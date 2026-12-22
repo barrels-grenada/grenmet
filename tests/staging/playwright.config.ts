@@ -125,7 +125,10 @@ const specs = readdirSync(SPEC_DIR, { recursive: true, encoding: "utf8" })
     source: readFileSync(join(SPEC_DIR, name), "utf8"),
   }));
 const signedInSpecs = signedInSpecMatchers(specs);
-// Reported as skipped wherever grepInvert leaves the quarantine out.
+// Reported as skipped only where grepInvert leaves quarantined tests out. A hand
+// run against staging runs them (that is how one gets fixed), so listing them
+// there would be false. Readiness reads the CI journeys log only; it never reads
+// the production-sites run.
 const quarantined =
   (process.env.CI || localTarget) && !productionOnly
     ? quarantinedSources(process.cwd())

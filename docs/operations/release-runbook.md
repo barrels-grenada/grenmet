@@ -24,7 +24,8 @@ staging has something new, the blog post and release notes are there, CI and the
 journey skipped outside the written list
 (`scripts/ops/accepted-journey-skips.json`, see `docs/testing.md`) and no
 incident is open. The request quotes its report and the run link; a failing
-check means no request.
+check means no request. For a staging commit made before the skip check reached
+staging, the script on `main` decides, only until the check is released.
 
 ## Daily release approval and the Sunday snapshot
 

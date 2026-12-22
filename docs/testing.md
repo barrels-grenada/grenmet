@@ -404,15 +404,18 @@ whatever the reason, unless it is listed in
 `scripts/ops/accepted-journey-skips.json` with an issue number and a `reviewBy`
 date that has not passed. A quarantine tag anywhere in
 `tests/staging` or `tests/kit` is NOT READY (`quarantine > <file>`) and cannot
-be accepted, because the excluded journeys cannot be named. A log whose listed skips do not match the
+be accepted, because the excluded journeys cannot be named. Only runs that leave
+quarantined tests out list them (CI and the local target): a hand run against
+staging runs them. A log whose listed skips do not match the
 reporter's `journey counts` line is NOT READY, as is a run made before the
 reporter printed that line. A deleted spec is not a skip: nothing here reports
 it, so removing a journey is for review to catch. The list is read at the judged
 commit, a `reviewBy` date lasts to the end of that day in Grenada and may be at
 most 120 days ahead. It names every skipped journey, and the job summary
 labels each missing-account skip as accepted or not. Adding or extending an entry
-is owner-merge. Listed today (#4343, review by 2027-01-31): the three admin
-console journeys and the Printix rehearsal.
+is owner-merge. The list (#4343, review by 2027-01-31) holds the admin console
+journeys, which skip when their sign-in secrets are not set, and the Printix
+rehearsal, which is run by hand.
 
 ## Current gaps and follow-up
 

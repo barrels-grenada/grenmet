@@ -144,3 +144,22 @@ test("an impossible or far review date is not labelled accepted", () => {
       reviewBy
     );
 });
+
+test("a date that cannot be read labels nothing accepted", () => {
+  const found = secretSkips(SKIPS);
+  const flags = { requireAccount: false, requireAdminAccount: false };
+  const accepted = [
+    {
+      journey: "admin-people > lists people",
+      issue: 4343,
+      reviewBy: "2027-01-31",
+    },
+  ];
+  for (const today of ["", "soon", "2027-02-31"])
+    assert.ok(
+      !formatSkipReport(found, flags, accepted, today).includes(
+        "[accepted skip"
+      ),
+      today
+    );
+});

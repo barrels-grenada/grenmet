@@ -199,7 +199,8 @@ class TafPublic(BaseModel):
     #: The text form: as issued once issued, otherwise how it would read now.
     text: str
     #: What the TAF coding rules say about ``text``; advice, it never blocks an issue.
-    findings: list[AviationIssue]
+    #: Null once the TAF is no longer a draft or checked.
+    findings: list[AviationIssue] | None
     drafted_by: uuid.UUID
     checked_by: uuid.UUID | None
     checked_at: UtcDateTime | None

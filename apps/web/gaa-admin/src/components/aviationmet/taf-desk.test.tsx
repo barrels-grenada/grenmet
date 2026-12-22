@@ -16,6 +16,7 @@ const RE_ROW = /TAF TGPY/u;
 const RE_DENIED = /TAF access needed/u;
 const RE_ADVICE = /Findings are advice/u;
 const RE_NO_FINDINGS = /Coding check: no findings/u;
+const RE_NOT_AVAILABLE = /Coding check: not available/u;
 const RE_NEXT = /Next routine TAF/u;
 const RE_SECOND = /another forecaster must check/u;
 const RE_CHECKER = /someone else must issue/u;
@@ -267,6 +268,19 @@ describe("TafDesk check and issue", () => {
     await openRow(RE_ROW);
     expect(await screen.findByText("Timeline")).toBeTruthy();
     expect(screen.queryByText(RE_NO_FINDINGS)).toBeNull();
+  });
+
+  it("still opens and checks a draft when the API sends no findings", async () => {
+    // Undefined is left out of the JSON answer.
+    rows = [taf({ findings: undefined })];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText(RE_NOT_AVAILABLE)).toBeTruthy();
+    expect(screen.queryByText(RE_NO_FINDINGS)).toBeNull();
+    expect(
+      (screen.getByRole("button", { name: "Check" }) as HTMLButtonElement)
+        .disabled
+    ).toBe(false);
   });
 
   it("another forecaster checks, sending the revision they read", async () => {

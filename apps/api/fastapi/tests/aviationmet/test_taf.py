@@ -725,12 +725,15 @@ async def test_findings_never_stop_a_check_or_an_issue(
     world = await _world(db_async)
     body = _body()
     body["forecast"]["base"]["wind_direction_deg"] = 95
-    taf_id = await _issued(async_client, world, forecast=body["forecast"])
-    shown = await async_client.get(
-        f"{TAFS}/{taf_id}", headers=world.h(world.forecaster)
-    )
-    assert shown.json()["status"] == "issued"
-    assert [f["code"] for f in shown.json()["findings"]] == ["wind_direction"]
+    draft = await _draft(async_client, world, forecast=body["forecast"])
+    assert [f["code"] for f in draft["findings"]] == ["wind_direction"]
+    checked = await _check(async_client, world, draft["id"])
+    assert checked.status_code == 200, checked.text
+    assert [f["code"] for f in checked.json()["findings"]] == ["wind_direction"]
+    issued = await _issue(async_client, world, draft["id"])
+    assert issued.status_code == 200, issued.text
+    # The text is out and cannot change: no findings, which is not "none found".
+    assert issued.json()["findings"] is None
 
 
 async def test_a_fault_in_the_rules_is_a_finding_not_a_failed_request(
@@ -745,6 +748,22 @@ async def test_a_fault_in_the_rules_is_a_finding_not_a_failed_request(
     world = await _world(db_async)
     draft = await _draft(async_client, world)
     assert [f["code"] for f in draft["findings"]] == ["check_failed"]
+    path, headers = f"{TAFS}/{draft['id']}", world.h(world.forecaster)
+    listed = await async_client.get(TAFS, headers=headers)
+    assert listed.status_code == 200, listed.text
+    assert [f["code"] for f in listed.json()["data"][0]["findings"]] == ["check_failed"]
+    checked = await _check(async_client, world, draft["id"])
+    assert checked.status_code == 200, checked.text
+    assert [f["code"] for f in checked.json()["findings"]] == ["check_failed"]
+    assert (await _issue(async_client, world, draft["id"])).status_code == 200
+    amended = await async_client.post(
+        f"{path}/amend", headers=headers, json={"reason": "Rain"}
+    )
+    assert amended.status_code == 201, amended.text
+    cancelled = await async_client.post(
+        f"{path}/cancel", headers=headers, json={"reason": "Aerodrome closed"}
+    )
+    assert cancelled.status_code == 201, cancelled.text
 
 
 @pytest.mark.parametrize(

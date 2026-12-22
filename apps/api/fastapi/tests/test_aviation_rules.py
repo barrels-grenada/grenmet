@@ -1,5 +1,6 @@
 """METAR/SPECI/TAF coding rules (FM 15/16/51, ICAO Annex 3 App. 3 and 5)."""
 
+import time
 from datetime import UTC, datetime, timedelta
 from typing import cast
 from uuid import uuid4
@@ -315,6 +316,57 @@ def test_both_ways_to_write_midnight_are_one_time(period: str, group: str) -> No
     issued = datetime(2026, 12, 31, 16, tzinfo=UTC)
     assert codes(message, "TAF") == {}
     assert codes(message, "TAF", issued_at=issued) == {}
+    if period != "3118/0118":
+        new_year = datetime(2027, 1, 1, tzinfo=UTC)
+        assert codes(message, "TAF", issued_at=issued, valid_to=new_year) == {}
+
+
+@pytest.mark.parametrize(
+    "group",
+    [
+        "TEMPO 18{0:02d}/19{1:02d} 4000",
+        "BECMG 18{0:02d}/19{1:02d} {2:03d}40KT",
+        "X{2}",
+    ],
+)
+def test_one_long_message_is_checked_at_once(group: str) -> None:
+    """6000 characters is what the composer accepts. The rules run in the request, so a
+    message that takes minutes would hold up everyone (it took over two)."""
+    parts = ["TAF TGPY 180400Z 1806/1906 09012KT 9999 FEW018"]
+    while sum(len(p) + 1 for p in parts) < 5960:
+        i = len(parts)
+        parts.append(group.format(6 + i % 8, i % 7, i % 36 * 10))
+    message = " ".join(parts) + "="
+    assert 5900 < len(message) <= 6000
+    began = time.perf_counter()
+    found = validate_aviation("TAF", "TGPY", message)
+    assert time.perf_counter() - began < 2
+    # At most a few for each group, never one for every pair.
+    assert 0 < len(found) < 4 * len(parts)
+
+
+def test_a_group_is_named_once_with_the_first_it_overlaps() -> None:
+    message = (
+        "TAF TGPY 180400Z 1806/1906 09012KT 9999 FEW018 TEMPO 1808/1812 4000 "
+        "TEMPO 1809/1813 3000 TEMPO 1810/1814 2000="
+    )
+    found = [
+        (i.group, i.message.split(" and both")[0])
+        for i in validate_aviation("TAF", "TGPY", message)
+        if i.code == "changes_overlap"
+    ]
+    assert found == [
+        ("TEMPO 1809/1813", "It overlaps TEMPO 1808/1812"),
+        ("TEMPO 1810/1814", "It overlaps TEMPO 1808/1812"),
+    ]
+
+
+def test_the_first_hour_of_the_calendar_is_no_fault() -> None:
+    assert "time_mismatch" in errors(
+        "TAF TGPY 180400Z 1806/1824 09012KT 9999 FEW018=",
+        "TAF",
+        valid_to=datetime(1, 1, 1, tzinfo=UTC),
+    )
 
 
 def test_taf_that_ends_at_midnight_matches_the_entered_validity() -> None:

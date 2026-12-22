@@ -231,6 +231,62 @@ it.each([
   }
 );
 
+it("says the switch is not known when the saved observations fail too (#3041)", async () => {
+  mocks.list.mockRejectedValue(new Error("offline"));
+  mocks.settings.mockRejectedValue(new Error("offline"));
+  render(<ERegister />);
+
+  expect(await screen.findByTestId("sends-unknown-banner")).toBeTruthy();
+});
+
+const SWITCH_SETTINGS = {
+  pending: [],
+  qfe_offset_hpa: 0.3,
+  qnh_offset_hpa: 0.1,
+  sea_level_offset_hpa: 1,
+  station_id: "78958",
+  total_correction_hpa: 0,
+};
+
+it.each([
+  ["refused", () => mocks.putSending.mockResolvedValue({ error: {} })],
+  ["cut off", () => mocks.putSending.mockRejectedValue(new Error("offline"))],
+])(
+  "reads the switch again when a change is %s, because it can have been saved (#3041)",
+  async (_, setUp) => {
+    mocks.list.mockResolvedValue({
+      data: { observations: [] },
+      error: undefined,
+    });
+    mocks.access.mockReturnValue({
+      data: {
+        is_superuser: false,
+        permission_keys: ["eregister.observe", "eregister.stations.sending"],
+      },
+    });
+    mocks.settings
+      .mockResolvedValueOnce({
+        data: { ...SWITCH_SETTINGS, sends_enabled: true },
+      })
+      .mockResolvedValueOnce({
+        data: { ...SWITCH_SETTINGS, sends_enabled: false },
+      });
+    setUp();
+    render(<ERegister />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Turn sending off" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
+
+    expect(await screen.findByTestId("sends-off-banner")).toBeTruthy();
+    expect(screen.getByTestId("sending-state").textContent).toContain("off");
+    expect((await screen.findByTestId("sending-result")).textContent).toContain(
+      "Check the state above"
+    );
+  }
+);
+
 it("shows the sending switch only to an account with the sending key", async () => {
   mocks.list.mockResolvedValue({
     data: { observations: [] },

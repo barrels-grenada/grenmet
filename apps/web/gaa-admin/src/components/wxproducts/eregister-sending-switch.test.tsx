@@ -61,6 +61,30 @@ it("says so when the change is refused or fails", async () => {
   expect(alert.textContent).toContain("not allowed");
 });
 
+it("asks to check the state when a change could not be confirmed", async () => {
+  const onSet = vi.fn().mockResolvedValue("error");
+  render(<SendingSwitchCard onSet={onSet} sending="on" station="78958" />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Turn sending off" }));
+  fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
+
+  const alert = await screen.findByTestId("sending-result");
+  expect(alert.textContent).toContain("Check the state above");
+});
+
+it("does what the open dialog says, also when the switch is read meanwhile", async () => {
+  const onSet = vi.fn().mockResolvedValue("saved");
+  const { rerender } = render(
+    <SendingSwitchCard onSet={onSet} sending="unknown" station="78958" />
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Turn sending off" }));
+  rerender(<SendingSwitchCard onSet={onSet} sending="off" station="78958" />);
+  fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
+
+  await waitFor(() => expect(onSet).toHaveBeenCalledWith(false));
+});
+
 it("never says on or off for a switch it could not read, and offers only off", () => {
   render(
     <SendingSwitchCard onSet={vi.fn()} sending="unknown" station="78958" />

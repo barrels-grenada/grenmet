@@ -276,17 +276,37 @@ export function ERegister() {
     return result.response?.status === 403 ? "forbidden" : "error";
   }
 
-  async function setSending(enabled: boolean): Promise<SendingResult> {
-    const result = await eregisterPutStationSending({
-      body: { enabled },
-      path: { station_id: STATION.number },
-      throwOnError: false,
-    });
-    if (result.data) {
-      setSendingState(toSendingState(result.data.sends_enabled));
-      return "saved";
+  async function readSendingAgain() {
+    setSendingState("loading");
+    try {
+      const result = await eregisterGetStationSettings({
+        path: { station_id: STATION.number },
+        throwOnError: false,
+      });
+      setSendingState(toSendingState(result.data?.sends_enabled));
+    } catch {
+      setSendingState("unknown");
     }
-    return result.response?.status === 403 ? "forbidden" : "error";
+  }
+
+  async function setSending(enabled: boolean): Promise<SendingResult> {
+    try {
+      const result = await eregisterPutStationSending({
+        body: { enabled },
+        path: { station_id: STATION.number },
+        throwOnError: false,
+      });
+      if (result.data) {
+        setSendingState(toSendingState(result.data.sends_enabled));
+        return "saved";
+      }
+      if (result.response?.status === 403) return "forbidden";
+    } catch {
+      // Offline or cut off: handled like any other failure below.
+    }
+    // The switch can have changed although the answer failed or never came.
+    await readSendingAgain();
+    return "error";
   }
 
   async function requestValidation(): Promise<{
@@ -830,7 +850,7 @@ export function ERegister() {
         </p>
       ) : null}
 
-      {sending === "unknown" && liveState === "ready" ? (
+      {sending === "unknown" && liveState !== "forbidden" ? (
         <p
           className="rounded-lg border border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-900"
           data-testid="sends-unknown-banner"

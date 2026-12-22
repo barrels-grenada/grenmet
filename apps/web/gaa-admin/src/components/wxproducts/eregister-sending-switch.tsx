@@ -48,7 +48,8 @@ function StateText({ sending, station }: Pick<Props, "sending" | "station">) {
 }
 
 const FAILURES: Record<Exclude<SendingResult, "saved">, string> = {
-  error: "The sending switch could not be changed. Try again.",
+  error:
+    "The change could not be confirmed. Check the state above before you try again.",
   forbidden: "You are not allowed to change the sending switch.",
 };
 
@@ -62,7 +63,14 @@ export function SendingSwitchCard({ onSet, sending, station }: Props) {
   const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const turningOn = sending === "off";
+  const offersOn = sending === "off";
+  // Fixed when the dialog opens, so that a later reading cannot turn "off" into "on".
+  const [turningOn, setTurningOn] = useState(offersOn);
+
+  function ask() {
+    setTurningOn(offersOn);
+    setAsking(true);
+  }
 
   async function confirm() {
     setSaving(true);
@@ -88,11 +96,11 @@ export function SendingSwitchCard({ onSet, sending, station }: Props) {
         <div>
           <Button
             disabled={saving || sending === "loading"}
-            onClick={() => setAsking(true)}
+            onClick={ask}
             type="button"
             variant="outline"
           >
-            {turningOn ? "Turn sending on" : "Turn sending off"}
+            {offersOn ? "Turn sending on" : "Turn sending off"}
           </Button>
         </div>
         {failure ? (

@@ -8,7 +8,11 @@ export interface AlertDeliveryProps {
   canRetry?: boolean;
   /** One row per channel, as FastAPI returns them. `null` when the read failed. */
   channels: readonly CapDeliveryChannelPublic[] | null;
+  /** The warning is no longer published: only its pictures can be drawn again. */
+  picturesOnly?: boolean;
 }
+
+const PICTURE_CHANNELS = new Set(["social", "map"]);
 
 const STATUS_WORDS: Record<CapDeliveryChannelPublic["status"], string> = {
   failed: "Failed",
@@ -28,6 +32,7 @@ export function AlertDelivery({
   alertId,
   canRetry = false,
   channels,
+  picturesOnly = false,
 }: AlertDeliveryProps) {
   return (
     <section
@@ -90,7 +95,8 @@ export function AlertDelivery({
                   </td>
                   {canRetry ? (
                     <td className="py-1">
-                      {channel.status === "failed" ? (
+                      {channel.status === "failed" &&
+                      (!picturesOnly || PICTURE_CHANNELS.has(channel.key)) ? (
                         <RetryDeliveryButton
                           alertId={alertId}
                           channel={channel.key}

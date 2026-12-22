@@ -1,30 +1,40 @@
 ---
 title: 'Preparing and reviewing CAP alerts'
-description: 'Follow the saved-alert workflow and check the intended publication channels.'
+description: 'Draft, approve, publish and check a warning on the warning desk.'
 ---
 
 # Preparing and reviewing CAP alerts
 
+Warnings are prepared and issued on the warning desk at [cap.barrels.gd/desk](https://cap.barrels.gd/desk) (this link opens the **LIVE** desk). The desk's menu and buttons depend on your permissions.
+
 ## Compose
-Open **CAP Composer**, choose the appropriate event, and enter the affected area, timing, message and instructions. Event suggestions help authoring; they do not establish an approved threshold or authority to issue.
+Open **Board** to see drafts, warnings awaiting approval, approved warnings, warnings in effect and ended warnings. Choose **New warning**, pick the appropriate event and enter the affected area, timing, message and instructions, then choose **Save draft**. Event suggestions help authoring; they do not establish an approved threshold or authority to issue.
 
-Check whether the message is Actual, Test or Exercise. Use the appropriate environment and procedure for exercises.
+Practise only on the staging desk (`cap.staging.barrels.gd/desk`; check for `staging` in the address bar) and keep **Status** on Exercise. An Actual warning reaches real subscribers from either desk. A new warning on the live desk starts as Actual.
 
-## Save and validate
-Save the draft, open its saved workflow page and run validation. Resolve reported issues before advancing. A locally valid alert still needs the review required by the organisation's publication policy.
+## Validate and request review
+On the saved alert's page, choose **Validate** and resolve reported problems. Tick the box to confirm you have reviewed the saved alert and its validation results, then choose **Request review**.
 
-## Submit, review and publish
-The saved-alert workflow exposes validation, submission, approval and publication actions according to the record and your permissions. Follow those steps; saving alone does not publish an alert.
+## Approve and publish
+With the warning awaiting approval, validate and tick the box again, then choose **Approve**. Whether you may approve your own warning depends on the organisation's approval policy. A colleague reviews a self-approved warning afterwards; publishing does not wait for that review.
+
+Before you publish a real warning, check that **Status** is what you intend.
+
+Validate and tick the box once more, choose **Publish** and confirm with **Publish now**. Saving or approving alone does not publish a warning.
 
 After publication, verify the message identifier, status, area, validity and text in the intended feed. Public website display and external dissemination are separate checks.
 
 ## Updates and cancellations
-An update or cancellation must retain the correct relationship to the original alert. Confirm the available workflow with the responsible reviewer. Do not assume every API capability already has an operational staff screen.
+To change a published warning, open it, choose **Issue update**, then approve and publish the new draft. An Update keeps the **Status** of the original. To withdraw it, enter a **Cancellation reason**, choose **Cancel alert** and confirm. Cancelling is public at once: the desk issues a public CAP Cancel message, and it cannot be undone. Agree the correct action with the responsible reviewer before you confirm.
+
+An expired warning cannot be cancelled.
 
 ## National scope and weather presentation
 GMS's CAP focal-point role covers a national all-hazards platform. It does not automatically authorise every user to originate every hazard. The public weather website is one presentation channel and may select a subset of national alerts.
 
-## Administration
-Open **CAP Administration** for settings, external feeds, predefined areas, audit history, import and integration status. The API enforces the permissions for each action. These screens have automated checks; operational verification in the launch environment is still required.
+## Desk settings and records
+The desk menu also holds **Areas** (predefined areas), **Audit**, **Feeds** (external feeds), **Integrations**, **Settings** (sender details) and **Import**. Each appears only when your account has the permission for it. These screens have automated checks; operational verification in the launch environment is still required.
 
-Predefined areas can be listed and created. Integration status is read-only. Import creates a saved alert for review and rejects duplicate identifiers; validate the saved alert before publication. An integration status panel is not proof that a recipient received a message.
+Integrations does not prove that a recipient received a message. **Import** saves a draft for review; validate it before publication.
+
+An import keeps the **Status** of its source, so check it: an imported draft can be Actual. An imported warning needs an extra tick before it is published.

@@ -302,8 +302,16 @@ elif head == "run":
         print("docker: boom " + os.environ["FAKE_RUN_FAILS"], file=sys.stderr)
         sys.exit(125)
     print("apiid")
+elif head == "exec" and "pg_isready" in args:
+    # The image's setup server answers on the socket at once, the real one a little later.
+    asked = open(log).read().count("127.0.0.1")
+    if "127.0.0.1" in args and asked < 2:
+        sys.exit(2)
 elif head == "exec" and "pg_restore" in args:
     sys.stdin.buffer.read()
+    if os.environ.get("FAKE_RESTORE_ERROR"):
+        print(os.environ["FAKE_RESTORE_ERROR"], file=sys.stderr)
+        sys.exit(1)
     time.sleep(float(os.environ.get("FAKE_SLOW_RESTORE", "0")))
 elif head == "exec" and "psql" in args:
     sql = args[-1]
@@ -545,7 +553,9 @@ function drillRun({
 
 const API = ["--api-check", "--api-image", "ghcr.io/x/y:production-sha-1"];
 const apiRunCommand = (run) =>
-  run.argv.find((a) => a[0] === "run" && a.includes("--network"));
+  run.argv.find(
+    (a) => a[0] === "run" && a.includes("ghcr.io/x/y:production-sha-1")
+  );
 const removedApi = (run) =>
   run.argv.some(
     (a) => a[0] === "rm" && a.some((x) => x.startsWith("restore-drill-api-"))
@@ -1484,11 +1494,144 @@ test("the throwaway database gets tmpfs at every path its image declares as a vo
       fail("the throwaway database was never started");
     }
     const wanted = Object.keys(JSON.parse(volumes));
-    if (JSON.stringify(tmpfsTargets(start)) !== JSON.stringify(wanted)) {
-      fail(`expected tmpfs at ${wanted}, got ${tmpfsTargets(start)}`);
+    const data = tmpfsTargets(start).filter((path) =>
+      path.startsWith("/var/lib")
+    );
+    if (JSON.stringify(data) !== JSON.stringify(wanted)) {
+      fail(`expected tmpfs at ${wanted}, got ${data}`);
     }
     if (start.some((x) => x.startsWith("PGDATA"))) {
       fail("a PGDATA override came back");
+    }
+  }
+});
+
+const valuesOf = (command, flag) =>
+  command.filter((_, index) => command[index - 1] === flag);
+const MIB = { m: 1, g: 1024 };
+const inMib = (size) => Number(size.slice(0, -1)) * MIB[size.at(-1)];
+
+test("the throwaway database is bounded: no network, memory, CPU, processes", () => {
+  const start = databaseRun(drillRun());
+  if (JSON.stringify(valuesOf(start, "--network")) !== '["none"]') {
+    fail(`network: ${valuesOf(start, "--network")}`);
+  }
+  if (start.includes("-p") || start.includes("--publish")) {
+    fail("the database publishes a port");
+  }
+  const [memory] = valuesOf(start, "--memory");
+  const [swap] = valuesOf(start, "--memory-swap");
+  // The production host has 3.8 GB, and its services use about 2.2 GB of it.
+  if (!(memory && inMib(memory) <= 1024 && swap === memory)) {
+    fail(`memory ${memory}, with swap ${swap}`);
+  }
+  // Two CPUs, one of them always left to production.
+  if (valuesOf(start, "--cpus")[0] !== "1") {
+    fail(`CPUs: ${valuesOf(start, "--cpus")}`);
+  }
+  const pids = Number(valuesOf(start, "--pids-limit")[0]);
+  if (!(pids > 0 && pids <= 200)) {
+    fail(`processes: ${pids}`);
+  }
+  if (valuesOf(start, "--security-opt")[0] !== "no-new-privileges") {
+    fail("the database may gain privileges");
+  }
+  // Nothing it writes stays on the host's disk, except a log of a fixed size.
+  if (
+    !start.includes("--read-only") ||
+    valuesOf(start, "--log-opt").join(" ") !== "max-size=10m max-file=1"
+  ) {
+    fail("the database may fill the host's disk");
+  }
+  // The data lives in memory, so it has to fit under that limit with room for the server:
+  // a full disk is a clear error, a killed process is not.
+  const mounts = valuesOf(start, "--tmpfs");
+  if (mounts.some((mount) => !mount.includes("size="))) {
+    fail(`a mount without a size: ${mounts}`);
+  }
+  const size = mounts.at(-1).split("size=")[1];
+  if (!(inMib(size) <= inMib(memory) - 256)) {
+    fail(`data ${size} of memory ${memory}`);
+  }
+  // The write-ahead log takes its share of that data limit: a small one.
+  const command = start.slice(start.indexOf("postgres"));
+  if (command.join(" ") !== "postgres -c max_wal_size=128MB") {
+    fail(`server: ${command.join(" ")}`);
+  }
+});
+
+test("the drill waits for the real server, not the image's setup server", () => {
+  const run = drillRun();
+  const asked = run.argv.filter((a) => a.includes("pg_isready"));
+  const restored = run.argv.findIndex((a) => a.includes("createdb"));
+  if (
+    run.code !== 0 ||
+    asked.length !== 2 ||
+    asked.some((a) => valuesOf(a, "-h")[0] !== "127.0.0.1") ||
+    run.argv.indexOf(asked[1]) > restored
+  ) {
+    fail(JSON.stringify(asked));
+  }
+});
+
+test("--memory and --tmpfs-size replace the database's limits", () => {
+  const start = databaseRun(
+    drillRun({ flags: ["--memory", "3g", "--tmpfs-size", "2g"] })
+  );
+  if (
+    valuesOf(start, "--memory")[0] !== "3g" ||
+    valuesOf(start, "--memory-swap")[0] !== "3g" ||
+    !valuesOf(start, "--tmpfs").at(-1).endsWith("size=2g")
+  ) {
+    fail(start.join(" "));
+  }
+});
+
+test("with the API check the database is only on the drill's internal network", () => {
+  const run = drillRun({ flags: API });
+  const created = run.argv.findIndex(
+    (a) => a[0] === "network" && a[1] === "create" && a.includes("--internal")
+  );
+  const network = run.argv[created].at(-1);
+  const start = databaseRun(run);
+  if (
+    JSON.stringify(valuesOf(start, "--network")) !==
+      JSON.stringify([network]) ||
+    valuesOf(start, "--network-alias")[0] !== "drill-db" ||
+    valuesOf(apiRunCommand(run), "--network")[0] !== network
+  ) {
+    fail(start.join(" "));
+  }
+  if (created > run.argv.indexOf(start)) {
+    fail("the network was created after the database");
+  }
+  if (
+    valuesOf(run.argv[created], "--opt")[0] !==
+    "com.docker.network.bridge.gateway_mode_ipv4=isolated"
+  ) {
+    fail("the host has an address on the drill's network");
+  }
+  if (run.argv.some((a) => a[0] === "network" && a[1] === "connect")) {
+    fail("a container was connected to a second network");
+  }
+});
+
+test("a restore that outgrows its disk says so and never quotes the error", () => {
+  const full = drillRun({
+    env: { FAKE_RESTORE_ERROR: "COPY staff: hunter2: No space left on device" },
+  });
+  if (full.code === 0 || !full.stdout.includes("over --tmpfs-size")) {
+    fail(full.stdout);
+  }
+  const other = drillRun({
+    env: { FAKE_RESTORE_ERROR: "COPY staff: hunter2" },
+  });
+  if (other.code === 0 || other.stdout.includes("--tmpfs-size")) {
+    fail(other.stdout);
+  }
+  for (const run of [full, other]) {
+    if ((run.stdout + run.stderr).includes("hunter2")) {
+      fail("the error text reached the output");
     }
   }
 });

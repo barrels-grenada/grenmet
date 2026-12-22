@@ -1,4 +1,15 @@
 import {
+  ALERTS_TITLE,
+  BRAND_LINE,
+  CONTINUE,
+  EMAIL,
+  ISSUED_TITLE,
+  MORE_WAYS,
+  NOT_FOUND,
+  WEATHER_TITLE,
+  WITH_PASSWORD,
+} from "./app-words";
+import {
   appUrl,
   brokenImages,
   expect,
@@ -7,20 +18,11 @@ import {
   watchPageErrors,
 } from "./staging";
 
-const WEATHER_TITLE = /weather/iu;
-const BRAND_LINE = /your spice weather/iu;
-const ALERTS_TITLE = /alerts/iu;
-const ISSUED_TITLE = /issued forecasts/iu;
-const NOT_FOUND = /page not found/iu;
-const EMAIL = /email/iu;
 const AUTH_HOST = appUrl("auth", { loose: true });
 
 // One screen for sign-in and sign-up (since 24 Nov 2026): the email, then
 // Continue sends a code; a password sits behind "More ways to sign in". The
 // agreement line above Continue says that continuing is the agreement (#3419).
-const CONTINUE = /^continue$/iu;
-const MORE_WAYS = /more ways to sign in/iu;
-const WITH_PASSWORD = /sign in with a password/iu;
 
 test.describe("public weather site", () => {
   test("the homepage shows the current weather with no errors or broken pictures", async ({

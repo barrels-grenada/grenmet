@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import { toast } from "sonner";
 import {
   afterAll,
   afterEach,
@@ -27,6 +28,9 @@ import {
 
 const actor = vi.hoisted(() => ({ is_superuser: true }));
 vi.mock("@barrelsgd/auth", () => ({ useSessionUser: () => actor }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 
 const BASE = "http://localhost";
 const NEW_USER_LABEL = /New user/u;
@@ -378,6 +382,27 @@ describe("toUserRows", () => {
   });
 });
 
+/** Fill New user completely and press Create user. */
+async function createTestPerson() {
+  renderUsers();
+  await screen.findAllByText("Grove Example07");
+  fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
+  await screen.findByLabelText("First name");
+  await screen.findByRole("option", { name: "Forecaster (Senior Supervisor)" });
+  for (const [label, value] of [
+    ["First name", "Test"],
+    ["Last name", "Person"],
+    ["Username", "testperson"],
+    ["Email", "testperson@example.com"],
+    ["Temporary password", "test-password-123"],
+    ["Employee number", "MET-TEST"],
+    ["Position", "Forecaster (Senior Supervisor)"],
+  ] as const) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Create user" }));
+}
+
 it("closes creation after an account is saved but its role assignment fails", async () => {
   let accountsCreated = 0;
   let assignmentsAttempted = 0;
@@ -409,23 +434,7 @@ it("closes creation after an account is saved but its role assignment fails", as
       );
     })
   );
-  renderUsers();
-  await screen.findAllByText("Grove Example07");
-  fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
-  await screen.findByLabelText("First name");
-  await screen.findByRole("option", { name: "Forecaster (Senior Supervisor)" });
-  for (const [label, value] of [
-    ["First name", "Test"],
-    ["Last name", "Person"],
-    ["Username", "testperson"],
-    ["Email", "testperson@example.com"],
-    ["Temporary password", "test-password-123"],
-    ["Employee number", "MET-TEST"],
-    ["Position", "Forecaster (Senior Supervisor)"],
-  ] as const) {
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  }
-  fireEvent.click(screen.getByRole("button", { name: "Create user" }));
+  await createTestPerson();
   await waitFor(() =>
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   );
@@ -434,6 +443,88 @@ it("closes creation after an account is saved but its role assignment fails", as
   fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
   expect(await screen.findByLabelText("Username")).toHaveValue("");
   expect(screen.getByRole("button", { name: "Create user" })).toBeDisabled();
+});
+
+/** Accept the account, then refuse its roles for want of a code; counts both. */
+function serveRolesNeedingCode() {
+  const calls = { accounts: 0, assignments: 0 };
+  server.use(
+    http.post(`${BASE}/api/v1/hr/employment/u-partial`, () =>
+      HttpResponse.json(
+        {
+          id: "e-partial",
+          user_id: "u-partial",
+          organisation_id: "gaa",
+          department_id: "dept_met",
+          status: "ACTIVE",
+        },
+        { status: 201 }
+      )
+    ),
+    http.post(`${BASE}/api/v1/auth/users`, () => {
+      calls.accounts += 1;
+      return HttpResponse.json(
+        { ...USERS.data[0], id: "u-partial" },
+        { status: 201 }
+      );
+    }),
+    http.post(`${BASE}/api/v1/auth/role-assignments`, () => {
+      calls.assignments += 1;
+      return HttpResponse.json(
+        { detail: "Step-up required", code: "step_up_required" },
+        { status: 403 }
+      );
+    }),
+    http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () =>
+      HttpResponse.json({ step_up_verified_at: "2026-12-22T10:00:00Z" })
+    )
+  );
+  return calls;
+}
+
+/** The dialog closed, and opens again empty with no prompt left over. */
+async function expectClosedAndCleared() {
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  );
+  fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
+  expect(await screen.findByLabelText("Username")).toHaveValue("");
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+}
+
+it.each(["Cancel this change", "Cancel", "Close"])(
+  "says the account exists, and clears the form, when %s ends the code for its roles",
+  async (button) => {
+    const info = vi.spyOn(toast, "info");
+    const calls = serveRolesNeedingCode();
+    await createTestPerson();
+    await screen.findByLabelText("Authenticator code");
+    // The change is fixed while its code is asked for.
+    expect(screen.getByLabelText("System role")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await expectClosedAndCleared();
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("Account created, but its roles were not given.")
+    );
+    expect(calls).toEqual({ accounts: 1, assignments: 1 });
+    info.mockRestore();
+  }
+);
+
+it("says not to create the account again when its roles are refused after the code", async () => {
+  const error = vi.spyOn(toast, "error");
+  const calls = serveRolesNeedingCode();
+  await createTestPerson();
+  fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+    target: { value: "123456" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  await expectClosedAndCleared();
+  expect(error).toHaveBeenCalledExactlyOnceWith(
+    expect.stringContaining("do not create it again")
+  );
+  expect(calls).toEqual({ accounts: 1, assignments: 2 });
+  error.mockRestore();
 });
 
 it.each(["users", "roles", "role-assignments"])(

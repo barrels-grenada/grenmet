@@ -16,6 +16,7 @@ export default defineConfig({
       AUTH_API_URL: "http://localhost:8000",
       AUTH_API_V1_STR: "/api/v1",
       OPS_SESSION_COOKIE_NAME: "ops_session",
+      OPS_SSO_CLIENT_SECRET: "ops-test-client-secret-01-not-a-real-key",
     },
     globals: true,
     setupFiles: ["./src/test/setup.ts"],

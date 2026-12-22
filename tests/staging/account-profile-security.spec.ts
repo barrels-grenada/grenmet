@@ -1,3 +1,13 @@
+import {
+  DETAILS,
+  EDIT_NAME,
+  ERROR_BOUNDARY,
+  PASSWORD_ACTION,
+  PERSONAL_INFO,
+  SECURITY,
+  SIGN_IN_METHODS,
+  TWO_STEP,
+} from "./app-words";
 import { expectNoPageErrors } from "./signed-in-safe";
 import {
   expect,
@@ -14,15 +24,7 @@ import {
  * with a reason, until STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are set.
  */
 
-const ERROR_BOUNDARY = /something went wrong/iu;
-const PERSONAL_INFO = /^personal info$/iu;
-const DETAILS = /^details$/iu;
 // Controls that exist only once the data has loaded, never in the skeletons.
-const EDIT_NAME = /^(?:edit name|add your name)$/iu;
-const PASSWORD_ACTION = /^(?:change|add a password)$/iu;
-const SECURITY = /^security$/iu;
-const TWO_STEP = /^two-step verification$/iu;
-const SIGN_IN_METHODS = /^sign-in methods$/iu;
 
 test("the test account reads its personal info and its security page", {
   tag: "@journey-account-profile-security",

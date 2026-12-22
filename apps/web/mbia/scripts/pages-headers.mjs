@@ -1,10 +1,12 @@
 // Cloudflare Pages headers for the static export (run after `next build`).
 //
 // public/_headers is copied into out/ and holds the policy for a build without a
-// Sentry DSN. The production build has one, and its Sentry report endpoint and
-// ingest origin must be added to the policy, or the report-only policy would stop
-// reporting violations. The additions come from the same shared builder as the
-// policy (packages/ui content-security-policy). Run from apps/web/mbia.
+// Sentry DSN. The production build has one, and Sentry's ingest origin must be
+// added to connect-src so the browser SDK is not reported as a violation. The
+// policy names no report address: a static site has no report intake, and a
+// browser must not report straight to Sentry (ADR-0037, #2348). The additions
+// come from the same shared builder as the policy (packages/ui
+// content-security-policy). Run from apps/web/mbia.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -22,9 +24,8 @@ assertNodeRuntime(process.versions.node, typeof import.meta.main === "boolean");
 const REPORT_ONLY = "  Content-Security-Policy-Report-Only:";
 
 /**
- * Merges the Sentry reporting headers into a `_headers` file. The base file's
- * report-only policy is replaced by the one that carries `report-uri`; the other
- * header lines are kept as they are.
+ * Merges the built headers into a `_headers` file. The base file's report-only
+ * policy is replaced by the built one; the other header lines are kept.
  */
 export function withReporting(baseText, reportingEntries) {
   const replacesPolicy = reportingEntries.some(

@@ -60,4 +60,22 @@ describe("AlertDelivery retry", () => {
     rerender(<AlertDelivery alertId={ALERT} channels={failed} />);
     expect(screen.queryByRole("button")).toBeNull();
   });
+
+  it("offers Retry only on a picture once the warning is over", () => {
+    render(
+      <AlertDelivery
+        alertId={ALERT}
+        canRetry
+        channels={[
+          { ...base, status: "failed" },
+          { attempts: 1, key: "map", label: "Map image", status: "failed" },
+        ]}
+        picturesOnly
+      />
+    );
+    expect(screen.getAllByRole("button", { name: RETRY_NAME })).toHaveLength(1);
+    expect(
+      screen.getByRole("button", { name: "Retry Map image" })
+    ).toBeTruthy();
+  });
 });

@@ -59,6 +59,8 @@ function ActivationDetails({
   const [confirmed, setConfirmed] = useState(false);
   const [link, setLink] = useState<ActivationLink | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Locked while a link is made or waits for its code: what is shown is what is sent.
+  const locked = issue.isPending || revoke.isPending || stepUp.waiting;
   async function generate(afterStepUp = false) {
     setError(null);
     try {
@@ -149,6 +151,7 @@ function ActivationDetails({
               <label className="flex items-start gap-2 text-sm">
                 <input
                   checked={confirmed}
+                  disabled={locked}
                   onChange={(event) => setConfirmed(event.target.checked)}
                   type="checkbox"
                 />
@@ -160,7 +163,7 @@ function ActivationDetails({
                 and signs out existing sessions. It does not grant app access.
               </p>
               <Button
-                disabled={!confirmed || issue.isPending || revoke.isPending}
+                disabled={!confirmed || locked}
                 onClick={() => generate()}
                 type="button"
                 variant="outline"
@@ -173,7 +176,7 @@ function ActivationDetails({
           ) : null}
           {status.data.activation_pending ? (
             <Button
-              disabled={revoke.isPending || issue.isPending}
+              disabled={locked}
               onClick={cancel}
               type="button"
               variant="outline"

@@ -35,7 +35,6 @@ function expected(sentry: boolean, app: "docs" | "signal" = "docs"): string {
     "base-uri 'self'",
     "frame-ancestors 'self'",
     "worker-src 'self'",
-    ...(sentry ? [`report-uri ${REPORT}`, "report-to csp-endpoint"] : []),
   ].join("; ");
 }
 
@@ -113,7 +112,7 @@ describe("contentSecurityPolicyHeaders", () => {
     ).toEqual([]);
   });
 
-  it("emits Report-Only plus Reporting-Endpoints in production", () => {
+  it("emits only Report-Only, with no report address, for a static site", () => {
     expect(
       contentSecurityPolicyHeaders({
         app: "docs",
@@ -123,7 +122,6 @@ describe("contentSecurityPolicyHeaders", () => {
       })
     ).toEqual([
       { key: "Content-Security-Policy-Report-Only", value: expected(true) },
-      { key: "Reporting-Endpoints", value: `csp-endpoint="${REPORT}"` },
     ]);
   });
 
@@ -202,7 +200,6 @@ const GA_SCRIPT = "https://www.googletagmanager.com";
 const GA_IMG =
   "https://www.google-analytics.com https://www.googletagmanager.com";
 const SENTRY_CONNECT = "https://o1.ingest.sentry.io";
-const SENTRY_REPORTING = [`report-uri ${REPORT}`, "report-to csp-endpoint"];
 
 const MBIA_API = "https://api.barrels.gd https://api.staging.barrels.gd";
 
@@ -229,9 +226,7 @@ describe("mbia policy (GA4, the contact form's Turnstile and the API origins)", 
         dsn: DSN,
         environment: "production",
       })
-    ).toBe(
-      [...base(`${connect} ${SENTRY_CONNECT}`), ...SENTRY_REPORTING].join("; ")
-    );
+    ).toBe(base(`${connect} ${SENTRY_CONNECT}`).join("; "));
   });
 
   it("serialises the exact policy without reporting", () => {
@@ -262,7 +257,6 @@ describe("elections policy (GA4 only, no forms)", () => {
         "base-uri 'self'",
         "frame-ancestors 'self'",
         "worker-src 'self'",
-        ...SENTRY_REPORTING,
       ].join("; ")
     );
   });
@@ -371,7 +365,7 @@ const NEW_APP_EXTRAS: Record<
 function policyWith(
   extras: Extras,
   sentry: boolean,
-  report: string = REPORT
+  report: string | null = null
 ): string {
   const add = (base: string, extra: string) =>
     extra ? `${base} ${extra}` : base;
@@ -393,7 +387,9 @@ function policyWith(
     "base-uri 'self'",
     "frame-ancestors 'self'",
     "worker-src 'self'",
-    ...(sentry ? [`report-uri ${report}`, "report-to csp-endpoint"] : []),
+    ...(sentry && report
+      ? [`report-uri ${report}`, "report-to csp-endpoint"]
+      : []),
   ].join("; ");
 }
 
@@ -433,7 +429,13 @@ describe("Report-Only policies for auth, cap, cms, events, gaa-admin, gms and gm
         "Content-Security-Policy-Report-Only",
         "Reporting-Endpoints",
       ]);
-      expect(headers[0]?.value).toBe(policyWith(NEW_APP_EXTRAS[app], true));
+      expect(headers[0]?.value).toBe(
+        policyWith(
+          NEW_APP_EXTRAS[app],
+          true,
+          SAME_ORIGIN_REPORT_APPS.has(app) ? SAME_ORIGIN_REPORT : REPORT
+        )
+      );
     }
   );
 
@@ -655,7 +657,7 @@ describe("nonce apps (admin, account, auth)", () => {
     ).toEqual(["Reporting-Endpoints"]);
   });
 
-  it.each(["gaa-admin", "hr"] as const)(
+  it.each(["gaa-admin"] as const)(
     "%s sends a nonced Report-Only policy only, until it is enforced",
     (app) => {
       expect(ENFORCED_APPS.has(app)).toBe(false);
@@ -760,9 +762,9 @@ describe("nonce apps (admin, account, auth)", () => {
 
   it("sends only Report-Only, still nonced, for an app not in ENFORCED_APPS", () => {
     // The rollback path: removing admin from ENFORCED_APPS has this effect.
-    expect(ENFORCED_APPS.has("hr")).toBe(false);
+    expect(ENFORCED_APPS.has("gmsdash")).toBe(false);
     const headers = contentSecurityPolicyNonceHeaders({
-      app: "hr",
+      app: "gmsdash",
       isProduction: true,
       nonce: "n1",
     });
@@ -820,8 +822,10 @@ describe("scriptNonceFromHeaders", () => {
   );
 
   it("reads the Report-Only header on the rollback path", () => {
-    // hr is not enforced: its nonce headers are Report-Only only.
-    expect(scriptNonceFromHeaders(nonceHeaders("hr", "bjE="))).toBe("bjE=");
+    // gmsdash is not enforced: its nonce headers are Report-Only only.
+    expect(scriptNonceFromHeaders(nonceHeaders("gmsdash", "bjE="))).toBe(
+      "bjE="
+    );
   });
 
   it("returns undefined without a policy or without a nonce", () => {
@@ -868,7 +872,50 @@ describe("the enforcing apps send an enforcing policy", () => {
       "cap",
       "events",
       "gms",
+      "hr",
+      "ops",
     ]);
+  });
+
+  it.each(["cap", "cms", "events"] as const)(
+    "%s reports to its own /csp-report, never straight to Sentry",
+    (app) => {
+      const headers = contentSecurityPolicyHeaders({
+        app,
+        dsn: DSN,
+        environment: "production",
+        isProduction: true,
+      });
+      const text = headers.map((h) => h.value).join("\n");
+      expect(text).toContain("report-uri /csp-report;");
+      expect(text).toContain('csp-endpoint="/csp-report"');
+      expect(text).not.toContain("/security/?sentry_key=");
+    }
+  );
+
+  // HR and ops have no third party: this is the whole enforced policy.
+  it.each(["hr", "ops"] as const)("%s enforces exactly this policy", (app) => {
+    const [enforcing] = contentSecurityPolicyNonceHeaders({
+      app,
+      isProduction: true,
+      nonce: "n",
+    });
+    expect(enforcing).toEqual({
+      key: "Content-Security-Policy",
+      value: [
+        "default-src 'self'",
+        "script-src 'self' 'nonce-n' 'strict-dynamic' https://static.cloudflareinsights.com",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self'",
+        "connect-src 'self' https://cloudflareinsights.com",
+        "frame-src 'none'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "frame-ancestors 'self'",
+        "worker-src 'self'",
+      ].join("; "),
+    });
   });
 
   it.each(["cap", "events", "gms"] as const)(
@@ -1437,22 +1484,27 @@ describe("same-origin report address for the nonce apps (#3462)", () => {
     }
   );
 
-  it("leaves the static apps pointing at Sentry", () => {
-    expect(
-      contentSecurityPolicyHeaders({
-        app: "events",
+  it.each(["docs", "signal", "mbia", "elections", "babydoll"] as const)(
+    "names no report address for %s, which has no intake (#2348)",
+    (app) => {
+      const text = contentSecurityPolicyHeaders({
+        app,
         dsn: DSN,
         environment: "production",
         isProduction: true,
-      }).find((h) => h.key === "Reporting-Endpoints")?.value
-    ).toBe(`csp-endpoint="${REPORT}"`);
-  });
+      })
+        .map((h) => h.value)
+        .join("\n");
+      expect(text).not.toContain("report-");
+      expect(text).not.toContain("sentry_key");
+    }
+  );
 });
 
 describe("same-origin report apps (ADR-0037)", () => {
-  it("is the nonce apps plus gms, and gms keeps its static policy", () => {
+  it("is every app with a server, and gms keeps its static policy", () => {
     expect([...SAME_ORIGIN_REPORT_APPS].sort()).toEqual(
-      [...NONCE_APPS, "gms"].sort()
+      [...NONCE_APPS, "cap", "cms", "events", "gms"].sort()
     );
     expect(NONCE_APPS.has("gms")).toBe(false);
   });

@@ -1,4 +1,5 @@
 import { requireAdminTestAccount } from "./admin";
+import { ERROR_BOUNDARY, OVERVIEW } from "./app-words";
 import { expectNoPageErrors, expectUrl } from "./signed-in-safe";
 import {
   appUrl,
@@ -11,8 +12,6 @@ import {
 
 const AUTH_HOST_URL = appUrl("auth");
 const ADMIN_HOST_URL = appUrl("admin");
-const OVERVIEW_HEADING = /^overview$/iu;
-const ERROR_BOUNDARY = /something went wrong/iu;
 
 /**
  * Read-only journey (#2902): the admin console's sign-in. A signed-out visitor
@@ -37,7 +36,7 @@ test.describe("Admin console, sign-in", {
     await signInWithPassword(page, adminAccount);
     await expectUrl(page, ADMIN_HOST_URL, { timeout: 30_000 });
     await expect(
-      page.getByRole("heading", { level: 1, name: OVERVIEW_HEADING })
+      page.getByRole("heading", { level: 1, name: OVERVIEW })
     ).toBeVisible();
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
     expectNoPageErrors(errors);

@@ -210,8 +210,9 @@ export function selectSurface(paths, mode = "affected") {
 }
 
 // Web apps whose Vitest coverage floors CI enforces (scripts/guardrails/
-// coverage-baseline.json). gaa-admin is left out: its full coverage run takes
-// about 40 minutes locally (docs/testing.md, Coverage floors).
+// coverage-baseline.json). gaa-admin is the slowest: 7 min 33 s of tests in a
+// CI job of 8 min 32 s on 22 Dec 2026, against the job's 20-minute timeout
+// (docs/testing.md, Coverage floors).
 export const coverageApps = [
   "admin",
   "auth",
@@ -219,13 +220,15 @@ export const coverageApps = [
   "cap",
   "events",
   "gms",
+  // The app key of apps/web/gaa-admin (release-scope.mjs).
+  "gmsadmin",
   "gmsdash",
   "mbia",
   "signal",
 ];
 
-// Coverage runs follow the same scope as the image checks: dev PRs and dev
-// pushes run the affected apps, every other event runs all of them.
+// Coverage apps by image scope: "affected" gives the apps the paths touch, "full"
+// all of them. narrowCoverage decides which runs use which (see below).
 export function selectCoverage(paths, mode = "affected") {
   return selectImages(paths, mode).web.filter((image) =>
     coverageApps.includes(image.app)

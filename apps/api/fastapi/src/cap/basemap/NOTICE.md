@@ -9,6 +9,7 @@
   OpenStreetMap and Wikipedia (<https://www.openstreetmap.org/copyright>).
 - Licence: Creative Commons Attribution-ShareAlike 2.0
   (<https://creativecommons.org/licenses/by-sa/2.0/>), as that release record states.
+- Our adapted copy of the outlines is itself offered under CC BY-SA 2.0.
 - Changed from the release: simplified further, coordinates rounded to 5 decimal
   places, and properties replaced by `id`, `isoCode` and `name`. This file is a copy
   of `apps/web/cap/src/data/grenada-boundaries.ts` as GeoJSON; it has not been

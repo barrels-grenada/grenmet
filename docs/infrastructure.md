@@ -106,7 +106,7 @@ Rollback is `wrangler rollback` per Worker (runbooks: [HR](operations/hr-on-work
 
 | Check | Command | Expected |
 | --- | --- | --- |
-| WAL archiving and base backup age | `docker exec grenmet-db-1 /opt/grenmet/pitr/pitr-health.sh` | `PITR healthy: ...`, exit 0 ([runbook](operations/pitr.md)) |
+| WAL archiving and base backup age | `docker exec -u postgres grenmet-db-1 sh /opt/grenmet/pitr/pitr-health.sh` | `PITR healthy: ...`, exit 0 ([runbook](operations/pitr.md)) |
 
 ### Weather stack on marcus100
 

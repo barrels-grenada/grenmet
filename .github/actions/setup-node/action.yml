@@ -37,18 +37,31 @@ inputs:
 runs:
   using: composite
   steps:
-    # Corepack comes with Node 24. Bootstrap pnpm before enabling setup-node's
-    # pnpm cache, which needs the executable to determine the store location.
+    # Corepack comes with Node 24, so pnpm is bootstrapped right after Node.
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ inputs.node-version }}
+        package-manager-cache: false
     - name: Bootstrap pinned pnpm with bounded retries
       shell: bash
       run: bash "${{ github.action_path }}/bootstrap-pnpm.sh"
-    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+
+    # One shared pnpm store (not setup-node's cache, which saves on every miss).
+    # Only a push to dev or main saves it, so nothing unmerged can write what
+    # they restore. A pull request into dev reads dev's copy; every ref can read
+    # main's. Runs on dev or main take an exact match only, so the saved store
+    # never accumulates old packages; other refs may start from an older one.
+    - name: Find the pnpm store
+      id: pnpm-store
+      shell: bash
+      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+    - name: Restore the shared pnpm store
+      id: pnpm-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        node-version: ${{ inputs.node-version }}
-        cache: pnpm
+        path: ${{ steps.pnpm-store.outputs.path }}
+        key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: ${{ github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main' && format('pnpm-store-{0}-{1}-', runner.os, runner.arch) || '' }}
 
     - env:
         STRICT_PEERS: ${{ inputs.strict-peer-dependencies }}
@@ -58,12 +71,19 @@ runs:
         pnpm install --frozen-lockfile "${flags[@]}"
       shell: bash
 
+    - name: Save the shared pnpm store
+      if: steps.pnpm-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.pnpm-store.outputs.path }}
+        key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
+
     # Per-job key so type-check and test caches don't evict each other; the SHA suffix
     # makes every run save a fresh entry while restore-keys picks up the latest one.
-    # Pull requests and merge groups only read: they restore the newest cache a
-    # trusted dev push saved (a pull request into dev can read dev's caches) and
-    # never save one, so queued or unreviewed code cannot write what later runs
-    # trust. Every other event (a push to dev, staging or main) restores and saves.
+    # Pull requests and merge groups only read, so queued or unreviewed code
+    # cannot write what later runs trust. A pull request into dev restores the
+    # newest cache a dev push saved; a merge group can only read main's.
+    # Every other event (a push to dev, staging or main) restores and saves.
     - if: inputs.turbo-cache == 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:

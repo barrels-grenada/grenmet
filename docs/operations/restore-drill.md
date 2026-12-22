@@ -72,10 +72,10 @@ python3 scripts/production/restore-drill.py production --heads heads.json --age-
 takes about 10 minutes and writes no readable copy to disk.
 
 1. Open <https://cloud.digitalocean.com/spaces>, **Buckets**, `grenmet-backups`, **Files**, then the folders `production`, year, month and the highest day.
-2. Find the file `app_prod_<date>_<time>.dump.age` with the highest number, click **…** beside it, then **Download**.
-3. In Ubuntu (WSL) run `bash ~/grenmet/scripts/production/test-backup-key.sh`. When it asks, drag in the key file and press Enter. You can also paste the key; then clear the clipboard afterwards (Windows+V, **Clear all**).
-4. `PASSED: <n> tables`: add the line that it prints to the [practice record](run-it-alone.md#practice-record) and delete the download.
-5. `FAILED: ...`: do what that line says. If the other copy of the key and the backup of the day before fail too, the backups are unreadable: stop and raise it at once.
+2. Find the file `app_prod_<date>_<time>.dump.age` with the highest number, click **…** beside it, then **Download** (into the Windows Downloads folder).
+3. In Ubuntu (WSL) run `bash ~/grenmet/scripts/production/test-backup-key.sh`. If it says `No such file`, run `git -C ~/grenmet pull --ff-only` first. When it asks, drag in the key file and press Enter. Nothing shows while you do. It takes the file only: never copy the key itself.
+4. `PASSED: <n> tables`: put the line that it prints in the [practice record](run-it-alone.md#practice-record), in place of the row with the same name, and delete the download.
+5. `FAILED: ...`: do what that line says. If the other copy of the key, a new download and the backup of the day before all fail, the backups are unreadable: stop and raise it at once.
 
 Losing the private key loses every encrypted backup, so keep two offline copies.
 

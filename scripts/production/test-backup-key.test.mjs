@@ -1,16 +1,20 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import {
   chmodSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
+  statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { promisify } from "node:util";
 
 // The owner's monthly decrypt test (docs/operations/restore-drill.md). CI has no age, so
 // most cases use stand-ins; the last ones use the real age where it is installed.
@@ -18,7 +22,13 @@ const SCRIPT = new URL("test-backup-key.sh", import.meta.url).pathname;
 const hasAge = spawnSync("age", ["--version"]).status === 0;
 
 const KEY = "AGE-SECRET-KEY-1MADEUPFORTHISTEST";
-const NAME = "app_prod_20261222_020000.dump.age";
+const hasPython = spawnSync("python3", ["--version"]).status === 0;
+/** The name of a backup from so many days ago, in UTC. */
+const backupName = (days, time = "020000") => {
+  const day = new Date(Date.now() - days * 86_400_000).toISOString();
+  return `app_prod_${day.slice(0, 10).replaceAll("-", "")}_${time}.dump.age`;
+};
+const NAME = backupName(1);
 const HEADER = "age-encryption.org/v1\n";
 const LIST = `;
 ; Archive created at 2026-12-22 02:00:00 UTC
@@ -38,7 +48,7 @@ const STUBS = {
 key=$(tr -d "\\r" <"$3")
 [ -n "$key" ] || { echo 'age: error: reading "/dev/fd/63": no secret keys found' >&2; exit 1; }
 if [ -n "$STUB_AGE_SAYS" ]; then echo "age: error: $STUB_AGE_SAYS $key" >&2; exit 1; fi
-[ "$(grep -v '^#' <<<"$key")" = "${KEY}" ] || { echo "age: error: no identity matched any of the recipients" >&2; exit 1; }
+[ "$(grep -v '^#\\|^$' <<<"$key")" = "${KEY}" ] || { echo "age: error: no identity matched any of the recipients" >&2; exit 1; }
 tail -n +2 -- "$5" && head -c 3000000 /dev/zero || exit 1
 `,
   // Like the real one it stops reading after the list.
@@ -68,11 +78,22 @@ function computer(t) {
   }
   const backup = join(root, "Users/one/Downloads", NAME);
   writeFileSync(backup, `${HEADER}dump\n`);
-  return { root, backup };
+  const key = join(root, "home", "my key.txt");
+  writeFileSync(key, `# created: today\n# public key: age1x\n${KEY}\n`);
+  return { root, backup, key };
 }
+
+/** Every file with its size, so that a copy shows wherever it was written. */
+const files = (root) =>
+  readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .map((path) => `${path} ${statSync(path).size}`)
+    .sort();
 
 /** Runs the test as the owner does: `typed` is what goes into the window. */
 function run({ root }, typed, { args = [], ...env } = {}) {
+  const before = files(root);
   const result = spawnSync("bash", [SCRIPT, ...args], {
     cwd: join(root, "tmp"),
     encoding: "utf8",
@@ -90,7 +111,7 @@ function run({ root }, typed, { args = [], ...env } = {}) {
   const said = result.stdout + result.stderr;
   assert.equal(said.includes("AGE-SECRET-KEY-1M"), false, "the key was shown");
   assert.equal(said.includes("private_name"), false, "contents were shown");
-  assert.deepEqual(readdirSync(join(root, "tmp")), [], "a file was left");
+  assert.deepEqual(files(root), before, "a file was left");
   return {
     status: result.status,
     said,
@@ -105,7 +126,7 @@ const passes = (result) => {
 
 test("key test: counts the tables and gives the line for the practice record", (t) => {
   const box = computer(t);
-  const result = run(box, KEY, { args: [box.backup] });
+  const result = run(box, box.key, { args: [box.backup] });
   passes(result);
   const today = new Date().toISOString().slice(0, 7);
   assert.ok(
@@ -116,18 +137,40 @@ test("key test: counts the tables and gives the line for the practice record", (
   assert.ok(result.said.includes(`| PASSED: 3 tables, \`${NAME}\` |`));
 });
 
-test("key test: takes the key as text or as a file, as a person gives it", (t) => {
+test("key test: takes the key file in every way that a person gives it", (t) => {
   const box = computer(t);
-  const file = join(box.root, "home", "my key.txt");
-  writeFileSync(file, `# created: today\n# public key: age1x\n${KEY}\n`);
   for (const typed of [
-    `  ${KEY} \r`,
-    `# created: today\r\n# public key: age1x\r\n${KEY}\r`,
-    file,
-    `'${file}'`,
+    box.key,
+    `  ${box.key} \r`,
+    `'${box.key}'`,
+    `"${box.key}"`,
     "~/my key.txt",
+    `\n${box.key}`,
+    `Key file:\n\n${box.key}\nkept since 2026`,
   ]) {
     passes(run(box, typed));
+  }
+  // As Notepad on Windows saves it.
+  writeFileSync(box.key, `# created: today\r\n\r\n${KEY}\r\n`);
+  passes(run(box, box.key));
+});
+
+// What a person can paste by mistake: the key itself, with other lines around it.
+const PASTES = {
+  "the key": KEY,
+  "a blank line first": `\n${KEY}\n`,
+  "a title first": `Backup key\n\nPrivate: ${KEY}`,
+  "Windows line ends": `# created: today\r\n\r\n${KEY}\r\n`,
+  "more lines after the key": `${KEY}\nkept since 2026\n${KEY}`,
+};
+
+test("key test: does not take the key itself, and says so", (t) => {
+  const box = computer(t);
+  for (const pasted of Object.values(PASTES)) {
+    const result = run(box, pasted);
+    assert.ok(result.last.startsWith("FAILED: no key file"), result.said);
+    assert.ok(result.said.includes("That is not a key file."), result.said);
+    assert.equal(result.status, 1);
   }
 });
 
@@ -141,69 +184,71 @@ test("key test: Windows reads a key file that WSL does not see", (t) => {
 test("key test: without a file it takes the newest app_prod backup by its name", (t) => {
   const box = computer(t);
   mkdirSync(join(box.root, "Users/a two/Downloads"), { recursive: true });
-  const newest = "app_prod_20261222_140000.dump.age";
-  for (const name of [newest, "wxwatch_20261223_020000.dump.age"]) {
+  const newest = backupName(1, "140000");
+  for (const name of [newest, "app_prod_notes.age", "app_prod_99999999.age"]) {
     writeFileSync(
       join(box.root, "Users/a two/Downloads", name),
       `${HEADER}dump\n`
     );
   }
-  const result = run(box, KEY);
+  const result = run(box, box.key);
   passes(result);
   assert.ok(result.said.includes(`Backup: ${newest}`), result.said);
 });
 
 const FAILURES = {
   "the key is another one": [
-    `${KEY}X`,
-    {},
+    { key: `${KEY}X` },
     "this key does not open this backup",
   ],
   "the key is cut off": [
-    KEY,
     { STUB_AGE_SAYS: 'reading "/dev/fd/63": malformed secret key:' },
-    "not an age private key",
+    "not an age key file",
   ],
+  "the key file is empty": [{ key: "" }, "not an age key file"],
   "the passphrase of the key file is wrong": [
-    KEY,
     { STUB_AGE_SAYS: 'reading "/dev/fd/63": incorrect passphrase' },
     "passphrase",
   ],
   "the backup is cut off": [
-    KEY,
     { STUB_AGE_SAYS: "failed to decrypt and authenticate payload chunk" },
     "damaged or cut off",
   ],
-  "age fails in another way": [KEY, { STUB_AGE_SAYS: "x" }, "could not open"],
+  "age fails in another way": [{ STUB_AGE_SAYS: "x" }, "could not open"],
   "pg_restore is too old": [
-    KEY,
     { STUB_RESTORE_SAYS: "unsupported version (1.17) in file header" },
     "too old",
   ],
   "it is not a dump": [
-    KEY,
     { STUB_RESTORE_SAYS: "input file does not appear to be a valid archive" },
     "not a readable database dump",
   ],
-  "it holds no tables": [KEY, { STUB_LIST: ";\n" }, "holds no tables"],
-  "nothing is typed": ["", {}, "no key was given"],
-  "the key file is not there": ["/nowhere/key.txt", {}, "no key file"],
-  "Windows cannot read the key file": ["R:\\key.txt", {}, "could not be read"],
+  "it holds no tables": [{ STUB_LIST: ";\n" }, "holds no tables"],
+  "nothing is typed": [{ typed: "" }, "no key file was given"],
+  "the key file is not there": [
+    { typed: "/nowhere/key.txt" },
+    "no key file was given",
+  ],
+  "Windows cannot read the key file": [
+    { typed: "R:\\key.txt" },
+    "could not be read",
+  ],
   "nothing was downloaded": [
-    KEY,
     { BACKUP_DOWNLOADS: "/nowhere" },
     "no app_prod backup in the Downloads folder",
   ],
   "the backup file is not there": [
-    KEY,
-    { args: ["/nowhere/app_prod.dump.age"] },
+    { args: [`/nowhere/${NAME}`] },
     "cannot read the backup file",
   ],
 };
 
-for (const [label, [typed, options, expected]] of Object.entries(FAILURES)) {
+for (const [label, [change, expected]] of Object.entries(FAILURES)) {
   test(`key test: says FAILED when ${label}`, (t) => {
-    const result = run(computer(t), typed, options);
+    const box = computer(t);
+    const { key, typed = box.key, ...options } = change;
+    if (key !== undefined) writeFileSync(box.key, key);
+    const result = run(box, typed, options);
     assert.ok(result.last.startsWith("FAILED: "), result.said);
     assert.ok(result.last.includes(expected), result.said);
     assert.equal(result.status, 1);
@@ -211,10 +256,132 @@ for (const [label, [typed, options, expected]] of Object.entries(FAILURES)) {
   });
 }
 
+test("key test: takes only a new app_prod backup", (t) => {
+  const box = computer(t);
+  for (const [name, expected] of [
+    [backupName(1), "PASSED: 3 tables"],
+    [backupName(3), "PASSED: 3 tables"],
+    [backupName(5), "is not from the last days"],
+    [backupName(-2), "is not from the last days"],
+    [NAME.replace("app_prod", "wxwatch"), "not the name of an app_prod backup"],
+    [`${NAME.slice(0, -4)}\u001B[2J.age`, "not the name of an app_prod backup"],
+    [`x${NAME}`, "not the name of an app_prod backup"],
+  ]) {
+    const file = join(box.root, name);
+    writeFileSync(file, `${HEADER}dump\n`);
+    const result = run(box, box.key, { args: [file] });
+    assert.ok(result.last.includes(expected), result.said);
+    assert.equal(result.said.includes("\u001B"), false);
+  }
+});
+
+test("key test: takes the last download of the same backup", (t) => {
+  // By its time, because in the sorted list " (1)" stands before the first download.
+  const box = computer(t);
+  const copies = ["", " (1)", " (2)"].map(
+    (copy) => `${box.backup.slice(0, -".age".length)}${copy}.age`
+  );
+  for (const last of copies) {
+    for (const copy of copies) {
+      writeFileSync(copy, copy === last ? `${HEADER}dump\n` : "cut off");
+      const time = new Date(copy === last ? 2_000_000 : 1_000_000);
+      utimesSync(copy, time, time);
+    }
+    const result = run(box, box.key);
+    passes(result);
+    assert.ok(result.said.includes(`\`${NAME}\` |`), result.said);
+  }
+});
+
+test("key test: what it holds in memory goes through pipes only", () => {
+  // bash writes a long here-string or here-document to a temporary file.
+  const long = readFileSync(SCRIPT, "utf8")
+    .split("\n")
+    .filter((line) => line.includes("<<"));
+  assert.deepEqual(long, [`read -r _ opened listed <<<"\${said##*$'\\n'}"`]);
+});
+
+// A real terminal with a shell in it, as the owner has. Each argument after the script is one
+// paste or key press, a moment after the one before. Prints all that the terminal showed, and
+// then the shell's history.
+const TERMINAL = `
+import os, pty, select, sys, time
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("bash", ["bash", "--norc", "--noprofile", "-i"])
+shown = b""
+def until(word, seconds=15):
+    global shown
+    end, start = time.time() + seconds, len(shown)
+    while time.time() < end and word not in shown[start:]:
+        if select.select([fd], [], [], 0.2)[0]:
+            shown += os.read(fd, 65536)
+os.write(fd, b"PS1=ready:; HISTFILE=$PWD/history\\r")
+until(b"\\nready:")
+os.write(fd, b"bash " + sys.argv[1].encode() + b"\\r")
+until(b"Nothing shows")
+for sent in sys.argv[2:]:
+    time.sleep(0.2)
+    os.write(fd, sent.encode())
+    time.sleep(1.3)
+until(b"ready:")
+os.write(fd, b"history -w; stty -a | grep -q ' echo ' && printf 'echo%s' :on; echo; echo closed\\r")
+until(b"\\nclosed")
+os.write(fd, b"\\x04")
+sys.stdout.buffer.write(shown)
+sys.stdout.write("\\nHISTORY\\n" + open("history").read())
+`;
+
+async function terminal({ root }, sent) {
+  const { stdout } = await promisify(execFile)(
+    "python3",
+    ["-c", TERMINAL, SCRIPT, ...sent],
+    {
+      cwd: join(root, "tmp"),
+      env: {
+        PATH: `${join(root, "bin")}:/usr/bin:/bin`,
+        HOME: join(root, "home"),
+        TERM: "dumb",
+        BACKUP_DOWNLOADS: `${root}/Users/*/Downloads`,
+        STUB_LIST: LIST,
+      },
+      timeout: 60_000,
+    }
+  );
+  assert.equal(stdout.includes("SECRET-KEY-1M"), false, "the key was left");
+  assert.equal(stdout.includes("since 2026"), false, "a line was left");
+  assert.ok(stdout.includes("\nHISTORY\n"), stdout);
+  assert.ok(stdout.includes("echo:on"), "the terminal does not echo again");
+  return stdout.includes("PASSED: 3 tables");
+}
+
+const CTRL_C = "\u0003";
+const CTRL_Z = "\u001A";
+test("key test: leaves nothing of a paste for the shell", {
+  skip: !hasPython && "python3 is not installed",
+}, async (t) => {
+  const pastes = Object.values(PASTES).map((text) =>
+    text.replaceAll(/\r?\n/gu, "\r")
+  );
+  const cases = pastes.map((paste) => {
+    const box = computer(t);
+    return terminal(box, [paste, "\r", `'${box.key}'\r`]);
+  });
+  // Lines after the file; a key press that would put the script aside; a stop.
+  const box = computer(t);
+  const paste = pastes.at(-1);
+  cases.push(terminal(box, [CTRL_Z + paste, "\r", `${box.key}\r${paste}`]));
+  assert.deepEqual(
+    await Promise.all(cases),
+    cases.map(() => true)
+  );
+  assert.equal(await terminal(computer(t), [paste, CTRL_C]), false);
+});
+
 test("key test: says FAILED for a file that is not encrypted", (t) => {
   const box = computer(t);
   writeFileSync(box.backup, "PGDMP\u0000\u0001 plain");
-  const result = run(box, KEY);
+  const result = run(box, box.key);
   assert.ok(result.last.startsWith("FAILED: this is not an encrypted backup"));
 });
 
@@ -234,23 +401,26 @@ test("key test: with the real age, only the right key and a whole file pass", {
     input: Buffer.alloc(300_000, "dump\n"),
   });
   writeFileSync(box.backup, whole);
-  const typed = good.trimEnd();
-  const keyLine = typed.split("\n").at(-1);
-  for (const key of [typed, keyLine]) {
-    const result = run(box, key);
-    passes(result);
+  const keyLine = good.trimEnd().split("\n").at(-1);
+  const withKey = (text) => {
+    writeFileSync(box.key, text);
+    const result = run(box, box.key);
     assert.equal(result.said.includes(keyLine.slice(20)), false);
+    return result;
+  };
+  for (const text of [good, good.replaceAll("\n", "\r\n"), keyLine]) {
+    passes(withKey(text));
   }
-  const other = run(box, wrong.trimEnd());
+  const other = withKey(wrong);
   assert.ok(other.last.startsWith("FAILED: this key does not"), other.said);
-  const half = run(box, keyLine.slice(0, 40));
-  assert.ok(half.last.startsWith("FAILED: what you gave is not"), half.said);
+  const half = withKey(keyLine.slice(0, 40));
+  assert.ok(half.last.startsWith("FAILED: that file is not"), half.said);
   // In the first line, in the middle, at the end of a part, and by one byte.
   const part = 65_552;
   const start = whole.length - 300_000 - 5 * 16;
   for (const length of [100, 100_000, start + 2 * part, whole.length - 1]) {
     writeFileSync(box.backup, whole.subarray(0, length));
-    const cut = run(box, keyLine);
+    const cut = withKey(good);
     assert.ok(cut.last.startsWith("FAILED: the backup file is"), cut.said);
   }
 });

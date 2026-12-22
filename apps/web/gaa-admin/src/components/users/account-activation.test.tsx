@@ -182,6 +182,48 @@ it("asks for the authenticator code when issuing a link needs step-up, then issu
   expect(posts).toBe(2);
 });
 
+it("locks the activation panels while a code is asked for, and unlocks them on cancel", async () => {
+  const refused = () =>
+    HttpResponse.json(
+      { detail: "Step-up required", code: "step_up_required" },
+      { status: 403 }
+    );
+  server.use(
+    http.post(
+      "http://localhost/api/v1/auth/onboarding/test-user/activation",
+      refused
+    ),
+    http.post(
+      "http://localhost/api/v1/auth/onboarding/test-user/admin-activate",
+      refused
+    )
+  );
+  mount();
+  fireEvent.click(await screen.findByRole("checkbox"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Create activation link" })
+  );
+  await screen.findByLabelText("Authenticator code");
+  expect(screen.getByRole("checkbox")).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+  expect(screen.getByRole("checkbox")).toBeEnabled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Activate account" }));
+  fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+    target: { value: "Verified in person at the front desk" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm activation" }));
+  await screen.findByLabelText("Authenticator code");
+  expect(screen.getByLabelText(REASON_LABEL)).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+  expect(screen.getByLabelText(REASON_LABEL)).toBeEnabled();
+  expect(screen.getByLabelText(REASON_LABEL)).toHaveValue(
+    "Verified in person at the front desk"
+  );
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+});
+
 it("hides identity approval from ordinary staff", () => {
   actor.is_superuser = false;
   mount();

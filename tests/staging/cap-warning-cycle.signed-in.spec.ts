@@ -1,6 +1,29 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { newRunId } from "../kit";
 import { processEnv } from "../kit/env";
+import {
+  APPROVE_BUTTON,
+  APPROVED_MESSAGE,
+  APPROVED_STATE,
+  BOARD_HEADING,
+  CANCEL_ALERT_BUTTON,
+  CANCEL_REASON,
+  CANCELLED_MESSAGE,
+  CONFIRM_CANCEL_BUTTON,
+  DESK_ERROR,
+  DRAFT_STATE,
+  EXERCISE_NOTICE,
+  NEW_WARNING,
+  PUBLISH_BUTTON,
+  PUBLISH_NOW_BUTTON,
+  PUBLISHED_MESSAGE,
+  REQUEST_REVIEW_BUTTON,
+  REVIEW_REQUESTED,
+  REVIEWED_CHECKBOX,
+  SUBMITTED_STATE,
+  VALIDATE_BUTTON,
+  VALIDATION_PASSED,
+} from "./app-words";
 import { expectNoPageErrors, expectUrl } from "./signed-in-safe";
 import {
   appUrl,
@@ -17,10 +40,6 @@ const AUTH_HOST = appUrl("auth", { loose: true });
 const CAP_HOST = appUrl("cap", { loose: true });
 const ALERT_PAGE = /\/desk\/alerts\/[0-9a-f-]{36}$/u;
 const NEW_PAGE = /\/desk\/new$/u;
-const NEW_WARNING = /^new warning$/iu;
-const EXERCISE_NOTICE = /status: exercise\. this is not a live warning/iu;
-const BOARD_HEADING = /^warning board$/iu;
-const ERROR_BOUNDARY = /something went wrong/iu;
 const HEADLINE_PREFIX = "E2E exercise";
 const HOURS = 3_600_000;
 /** Sign-in, three desk steps, two page loads and the cancel: well over the 60 s default. */
@@ -185,7 +204,7 @@ test.describe("CAP desk, warning cycle", {
     await expect(
       page.getByRole("heading", { level: 1, name: BOARD_HEADING })
     ).toBeVisible();
-    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+    await expect(page.getByText(DESK_ERROR)).toHaveCount(0);
     const newLink = page.getByRole("link", { name: NEW_WARNING }).first();
     const canDraft = await newLink
       .waitFor({ state: "visible", timeout: 15_000 })
@@ -253,17 +272,22 @@ test.describe("CAP desk, warning cycle", {
       // then publish.
       await reviewedStep(
         page,
-        "Draft. Validate it",
-        "Request review",
-        "Review requested."
+        DRAFT_STATE,
+        REQUEST_REVIEW_BUTTON,
+        REVIEW_REQUESTED
       );
-      await reviewedStep(page, "Awaiting approval.", "Approve", "Approved.");
       await reviewedStep(
         page,
-        "Approved. Publishing issues",
-        "Publish",
-        "Published.",
-        "Publish now"
+        SUBMITTED_STATE,
+        APPROVE_BUTTON,
+        APPROVED_MESSAGE
+      );
+      await reviewedStep(
+        page,
+        APPROVED_STATE,
+        PUBLISH_BUTTON,
+        PUBLISHED_MESSAGE,
+        PUBLISH_NOW_BUTTON
       );
 
       // Exercise is withheld from the public alerts (Actual only).
@@ -274,19 +298,19 @@ test.describe("CAP desk, warning cycle", {
       // Cancel from the desk: a reason, then the confirmation.
       await page.goto(`${deskUrl}/alerts/${alertId}`);
       await expect(
-        page.getByRole("button", { name: "Cancel alert" })
+        page.getByRole("button", { name: CANCEL_ALERT_BUTTON })
       ).toBeDisabled();
-      await page.getByLabel("Cancellation reason").fill("Exercise ended");
-      await page.getByRole("button", { name: "Cancel alert" }).click();
-      await page.getByRole("button", { name: "Confirm cancellation" }).click();
+      await page.getByLabel(CANCEL_REASON).fill("Exercise ended");
+      await page.getByRole("button", { name: CANCEL_ALERT_BUTTON }).click();
+      await page.getByRole("button", { name: CONFIRM_CANCEL_BUTTON }).click();
       await expect(
-        page.getByText("Cancelled. A public CAP Cancel message", {
+        page.getByText(CANCELLED_MESSAGE, {
           exact: false,
         })
       ).toBeVisible();
       expectNoPageErrors(errors);
     }
-    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+    await expect(page.getByText(DESK_ERROR)).toHaveCount(0);
   });
 });
 
@@ -305,11 +329,11 @@ async function reviewedStep(
   confirm?: string
 ): Promise<void> {
   await expect(page.getByText(state)).toBeVisible();
-  await page.getByRole("button", { name: "Validate", exact: true }).click();
-  await expect(page.getByText("Validation passed.")).toBeVisible();
   await page
-    .getByLabel("I have reviewed this saved alert and its validation results.")
-    .check();
+    .getByRole("button", { name: VALIDATE_BUTTON, exact: true })
+    .click();
+  await expect(page.getByText(VALIDATION_PASSED)).toBeVisible();
+  await page.getByLabel(REVIEWED_CHECKBOX).check();
   await page.getByRole("button", { name: button, exact: true }).click();
   if (confirm) {
     await page.getByRole("button", { name: confirm }).click();

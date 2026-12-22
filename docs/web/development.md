@@ -53,10 +53,10 @@ The token and key are the owner's; never commit them or put them in an env file.
 | gmsdash | `pnpm dev:web:gmsdash` | 3013 | Yes | GMS Pro (point meteograms) |
 | babydoll | `pnpm dev:web:babydoll` | 3014 | No | Static client site |
 | bookings | `pnpm dev:web:bookings` | 3015 | Yes | Public booking pages and the `/studio` staff area; Playwright e2e |
-| hr | `pnpm -C apps/web/hr dev` (no root script) | 3016 | Yes | Scaffold, not deployed |
+| hr | `pnpm -C apps/web/hr dev` (no root script) | 3016 | Yes | Deployed on Cloudflare Workers, no public address yet |
 | account | `pnpm dev:web:account` | 3018 | Yes (every page) | Profile and profile photo (ADR-0057) |
 | commit | `pnpm dev:web:commit` | 3019 | No | Static engineering blog |
-| ops | `pnpm --filter @barrelsgd/web-ops dev` (no root script) | 3044 | Yes | Operations Center; not deployed |
+| ops | `pnpm --filter @barrelsgd/web-ops dev` (no root script) | 3044 | Yes | Operations Center; deployed on Cloudflare Workers, no public address yet |
 | games | `pnpm --filter @barrelsgd/web-games dev` (no root script) | 3045 | No | Static export; Barrels Bingo |
 
 The phone apps in `apps/pwa` (printix, shopkeeper, salesbus, janitor) and the static

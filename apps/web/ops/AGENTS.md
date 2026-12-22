@@ -26,7 +26,7 @@ Every page except the wall screen draws `AdminShell` from `@barrelsgd/admin-kit`
 
 ## Env and tests
 
-Typed env in `src/lib/env.ts` (`docs/env.md`). A per-request nonce CSP is set in `proxy.ts` (`ops` is in `NONCE_APPS`; Report-Only until a clean report window, reports go to `/csp-report`). Tests run in jsdom with fixed values from `vitest.config.ts`. `pnpm --filter @barrelsgd/web-ops test | type-check | build`. Not yet: Sentry, e2e journeys (Worker only, no Docker).
+Typed env in `src/lib/env.ts` (`docs/env.md`). A per-request nonce CSP is set in `proxy.ts` (`ops` is in `NONCE_APPS` and `ENFORCED_APPS`: the policy is enforced; no inline script without the nonce). Tests run in jsdom with fixed values from `vitest.config.ts`. `pnpm --filter @barrelsgd/web-ops test | type-check | build`. Not yet: Sentry, e2e journeys (Worker only, no Docker).
 
 ## Cloudflare Workers (slice O1 of #4265)
 

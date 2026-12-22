@@ -1,3 +1,4 @@
+import { SIGN_IN_OR_CREATE } from "./app-words";
 import {
   appUrl,
   brokenImages,
@@ -10,7 +11,6 @@ import {
 const AUTH_HOST_URL = appUrl("auth");
 // The heading names GMS Admin, but falls back to the plain form when the app
 // label lookup is slow (apps/web/auth/src/app/page.tsx, codeFirstHeading).
-const SIGN_IN_HEADING = /^sign in or create an account/iu;
 
 /**
  * Read-only journey: GMS Admin (apps/web/gaa-admin, served at gms.barrels.gd)
@@ -31,7 +31,7 @@ test.describe("GMS Admin, signed out", {
     await page.goto(host(stagingDomain, "gms"));
     await expect(page).toHaveURL(AUTH_HOST_URL);
     await expect(
-      page.getByRole("heading", { level: 1, name: SIGN_IN_HEADING })
+      page.getByRole("heading", { level: 1, name: SIGN_IN_OR_CREATE })
     ).toBeVisible();
     expect(new URL(page.url()).searchParams.get("app")).toBe("gaa-admin");
     await page.waitForLoadState("networkidle");
@@ -48,7 +48,7 @@ test.describe("GMS Admin, signed out", {
       await page.goto(host(stagingDomain, "gms", path));
       await expect(page).toHaveURL(AUTH_HOST_URL);
       await expect(
-        page.getByRole("heading", { level: 1, name: SIGN_IN_HEADING })
+        page.getByRole("heading", { level: 1, name: SIGN_IN_OR_CREATE })
       ).toBeVisible();
       expect(new URL(page.url()).searchParams.get("app")).toBe("gaa-admin");
       expect(errors).toEqual([]);

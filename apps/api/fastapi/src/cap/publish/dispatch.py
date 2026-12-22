@@ -123,22 +123,21 @@ async def _no_longer_in_force(
 ) -> str | None:
     """Why this job must not send any more, or None while it should run (#4250).
 
-    A cancelled or expired alert is never resent by a pending job or a retry. An
+    Picture jobs always run: they send nothing and draw the warning's state, so a
+    late one says CANCELLED, REPLACED or ENDED. For the rest, a cancelled or
+    expired alert is never resent by a pending job or a retry. An
     Alert whose every info block has ended is treated as expired too, since
     ``expiry.py`` only moves it to EXPIRED on its next run. Cancel messages always go
     out (a false warning must be withdrawable), and an Update always goes out, even
     once ``expiry.py`` has marked it EXPIRED (its publish already expires the alert it
     replaces). So only an Alert message is ever skipped.
     """
-    if job.kind in ALWAYS_RUN_KINDS or alert.msg_type in (
-        CapMessageType.CANCEL,
-        CapMessageType.UPDATE,
+    if (
+        job.kind in ALWAYS_RUN_KINDS
+        or job.kind in PICTURE_KINDS
+        or alert.msg_type in (CapMessageType.CANCEL, CapMessageType.UPDATE)
     ):
         return None
-    if job.kind in PICTURE_KINDS and (
-        await publishers.standing(session=session, alert=alert) != "current"
-    ):
-        return None  # it says CANCELLED or REPLACED, never the old warning
     if alert.lifecycle_state in (
         CapLifecycleState.CANCELLED,
         CapLifecycleState.EXPIRED,
@@ -402,9 +401,12 @@ async def process_due_jobs(
             result = await session.execute(
                 select(CapJobEvent)
                 .where(_due_clause(now=utc_now(), max_attempts=max_attempts))
-                # A map waits for every other due job, of this warning or another.
+                # Every picture waits for every message, of this warning or
+                # another, and a map for every card too.
                 .order_by(
-                    CapJobEvent.kind == "publish.static_map", CapJobEvent.created_at
+                    CapJobEvent.kind.in_(PICTURE_KINDS),
+                    CapJobEvent.kind == "publish.static_map",
+                    CapJobEvent.created_at,
                 )
                 .limit(1)
                 .with_for_update(skip_locked=True)

@@ -216,7 +216,7 @@ function EditorNotices({
           This alert has {carryOver.otherInfo.length + 1} information blocks.
           The desk edits the first.{" "}
           {carryOver.removedFromOtherInfo
-            ? "Advisory was removed from the other blocks; the rest is saved unchanged."
+            ? "Saving removes Advisory from the other blocks and keeps the rest unchanged."
             : "The others are saved unchanged."}
         </p>
       ) : null}

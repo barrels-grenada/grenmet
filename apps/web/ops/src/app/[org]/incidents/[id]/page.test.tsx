@@ -1,0 +1,239 @@
+import type { IncidentDetail } from "@barrelsgd/api-client";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const flash = vi.hoisted(() => vi.fn());
+vi.mock("next/headers", () => ({
+  cookies: () => Promise.resolve({ get: flash }),
+}));
+vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
+vi.mock("@/components/shell", () => ({
+  Shell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+}));
+vi.mock("@/lib/session", () => ({
+  getSession: () => Promise.resolve({ accessToken: "tok" }),
+  requireSession: () => Promise.resolve({ accessToken: "tok" }),
+}));
+
+import { POST as check } from "@/app/api/org/[org]/incidents/[id]/check/route";
+import { POST as close } from "@/app/api/org/[org]/incidents/[id]/close/route";
+import { POST as note } from "@/app/api/org/[org]/incidents/[id]/note/route";
+import { POST as reopen } from "@/app/api/org/[org]/incidents/[id]/reopen/route";
+import IncidentPage from "./page";
+
+const at = "2026-12-22T12:00:00Z";
+const actor = "00000000-0000-4000-8000-000000000001";
+const item = {
+  id: "chk_1",
+  label: "Inspect apron",
+  required: true,
+  position: 1,
+  done_at: null,
+  done_by: null,
+};
+const incident: IncidentDetail = {
+  id: "inc_1",
+  reference: "INC-1",
+  status: "open",
+  title: "Debris",
+  summary: null,
+  category_id: null,
+  location: null,
+  exercise: false,
+  reported_by: actor,
+  reported_by_name: null,
+  occurred_at: at,
+  opened_at: at,
+  closed_at: null,
+  closed_by: null,
+  created_at: at,
+  updated_at: at,
+  checks: [item],
+  timeline: [],
+  notes: [],
+};
+const params = Promise.resolve({ org: "gaa", id: incident.id });
+const write = vi.fn<(request: Request) => Promise<Response>>();
+const read = vi.fn<() => Response>();
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  read.mockImplementation(() => Response.json(incident));
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    if (request.method !== "GET") return write(request);
+    if (!request.url.endsWith("/organisations/mine")) return read();
+    return Response.json([
+      {
+        membership_id: "m1",
+        status: "active",
+        role: "member",
+        joined_at: at,
+        organisation: {
+          id: "org-1",
+          slug: "gaa",
+          name: "Airport",
+          kind: "client",
+          status: "active",
+        },
+      },
+    ]);
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+async function show() {
+  cleanup();
+  render(await IncidentPage({ params }));
+}
+
+/** Submit the rendered fields without a click handler, then follow the flash. */
+async function post(name: string, route: typeof check, code: string) {
+  const { form } = screen.getByRole<HTMLButtonElement>("button", { name });
+  if (!form) throw new Error("Missing form");
+  expect(form.method).toBe("post");
+  const url = new URL(form.action);
+  const [, action] = code.split(".");
+  expect(url.pathname).toBe(`/api/org/gaa/incidents/inc_1/${action}`);
+  const body = new URLSearchParams();
+  for (const [key, value] of new FormData(form)) body.set(key, String(value));
+  const request = new Request(url.href, {
+    method: "POST",
+    headers: { host: url.host, origin: url.origin },
+    body,
+  });
+  const response = await route(request, { params });
+  expect(response.status).toBe(303);
+  expect(response.headers.get("location")).toBe(
+    `${url.origin}/gaa/incidents/inc_1`
+  );
+  const cookie = response.cookies.get("ops_flash");
+  expect(cookie).toMatchObject({ value: code, path: "/gaa/incidents/inc_1" });
+  flash.mockReturnValue(cookie);
+  await show();
+}
+
+describe("the incident page", () => {
+  it("ticks a checklist item and shows it done", async () => {
+    await show();
+    expect(screen.getByText("To do (required)")).toBeVisible();
+    const done = { ...item, done_at: at, done_by: actor };
+    write.mockResolvedValueOnce(Response.json(done));
+    read.mockReturnValueOnce(Response.json({ ...incident, checks: [done] }));
+    await post("Mark done Inspect apron", check, "ok.check");
+    const request = write.mock.calls[0]?.[0];
+    expect(request?.method).toBe("PATCH");
+    expect(request?.url).toContain("/incidents/inc_1/checks/chk_1");
+    expect(request?.headers.get("x-barrels-organisation")).toBe("org-1");
+    expect(request?.headers.get("authorization")).toBe("Bearer tok");
+    expect(await request?.json()).toEqual({ done: true });
+    expect(screen.getByText("Done")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("Checklist updated.");
+    write.mockResolvedValueOnce(Response.json(item));
+    await post("Undo Inspect apron", check, "ok.check");
+    expect(await write.mock.calls[1]?.[0].json()).toEqual({ done: false });
+  });
+
+  it("close stays refused while a required item is open", async () => {
+    await show();
+    write.mockResolvedValueOnce(Response.json({}, { status: 409 }));
+    await post("Close incident", close, "conflict.close");
+    expect(screen.getByRole("alert")).toHaveTextContent("required checklist");
+    expect(screen.getByText("To do (required)")).toBeVisible();
+  });
+
+  it("a refused private note shows the refusal notice", async () => {
+    await show();
+    fireEvent.change(screen.getByLabelText("Note"), {
+      target: { value: "Restricted findings" },
+    });
+    fireEvent.click(screen.getByRole("checkbox"));
+    write.mockResolvedValueOnce(Response.json({}, { status: 403 }));
+    await post("Add note", note, "forbidden.note");
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(await write.mock.calls[0]?.[0].json()).toEqual({
+      text: "Restricted findings",
+      private: true,
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("does not allow");
+    expect(screen.queryByText("Restricted findings")).toBeNull();
+  });
+
+  it("keeps a private note separate from the timeline", async () => {
+    const entry = {
+      id: "note_1",
+      text: "Review pending",
+      private: true,
+      author_id: actor,
+      author_name: null,
+      created_at: at,
+    };
+    await show();
+    expect(screen.getByText("No notes to show.")).toBeVisible();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.change(screen.getByLabelText("Note"), {
+      target: { value: entry.text },
+    });
+    write.mockResolvedValueOnce(Response.json(entry, { status: 201 }));
+    read.mockReturnValueOnce(Response.json({ ...incident, notes: [entry] }));
+    await post("Add note", note, "ok.note");
+    const notes = screen.getByRole("region", { name: "Notes" });
+    expect(notes).toHaveTextContent("Private");
+    expect(notes).toHaveTextContent(entry.text);
+    const timeline = screen.getByRole("region", { name: "Timeline" });
+    expect(timeline).not.toHaveTextContent(entry.text);
+  });
+
+  it("reopen needs a reason", async () => {
+    read.mockImplementation(() =>
+      Response.json({ ...incident, status: "closed" })
+    );
+    await show();
+    const reason = screen.getByLabelText("Reason for reopening");
+    expect(reason).toBeRequired();
+    fireEvent.change(reason, { target: { value: "   " } });
+    await post("Reopen incident", reopen, "invalid.reopen");
+    expect(write).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("reason");
+    fireEvent.change(screen.getByLabelText("Reason for reopening"), {
+      target: { value: " More debris " },
+    });
+    write.mockResolvedValueOnce(Response.json(incident));
+    read.mockReturnValueOnce(Response.json(incident));
+    await post("Reopen incident", reopen, "ok.reopen");
+    expect(await write.mock.calls[0]?.[0].json()).toEqual({
+      reason: "More debris",
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("Incident reopened.");
+  });
+
+  it("a closed incident offers reopen only", async () => {
+    read.mockReturnValueOnce(Response.json({ ...incident, status: "closed" }));
+    await show();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getByRole("button")).toHaveAccessibleName("Reopen incident");
+    expect(screen.getByText("To do (required)")).toBeVisible();
+  });
+
+  it("shows an empty draft without write controls", async () => {
+    read.mockReturnValueOnce(
+      Response.json({ ...incident, status: "draft", checks: [] })
+    );
+    await show();
+    expect(screen.getByText("No checklist items.")).toBeVisible();
+    expect(screen.getByText("Nothing recorded yet.")).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows a failed read without offering writes", async () => {
+    read.mockReturnValueOnce(Response.json({}, { status: 503 }));
+    await show();
+    expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});

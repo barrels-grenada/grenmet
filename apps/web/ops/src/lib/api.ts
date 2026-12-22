@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  createClient,
   incidentCategoryListSchema,
   incidentDetailSchema,
   incidentPageSchema,
@@ -42,9 +43,30 @@ const ID_SHAPE = /^[A-Za-z0-9_-]{1,100}$/u;
  * An id from the address goes into an API path, so anything that has not the
  * shape of an id (for example `..`) is refused here as a 404 and never proxied.
  */
-function safeId(id: string): string {
+export function safeId(id: string): string {
   if (!ID_SHAPE.test(id)) throw new OpsApiError(404);
   return encodeURIComponent(id);
+}
+
+const API_PREFIX = /\/api\/v1(?=\/|$)/u;
+
+/** Keep the generated client's bearer token and organisation local to this request. */
+export function incidentClient(accessToken: string, organisationId: string) {
+  const config = getAuthConfig();
+  const client = createClient({
+    baseURL: config.authApiBaseUrl,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "X-Barrels-Organisation": organisationId,
+    },
+    options: { cache: "no-store" },
+  });
+  client.interceptors.request.use((request) => ({
+    ...request,
+    url: request.url.replace(API_PREFIX, config.authApiPrefix),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  }));
+  return client;
 }
 
 async function detailOf(response: Response): Promise<string | undefined> {

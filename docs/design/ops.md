@@ -54,10 +54,11 @@ at the foot of the sidebar. Colours stay the GMS palette.
 
 4. **Incidents (`/<org>/incidents`, `/<org>/incidents/<id>`):** a list filtered
    Open (default), Drafts, Closed, then one incident with its checklist and
-   shared timeline. An open incident has two plain forms, "Record an action" and
-   "Close the incident"; a refused close (a required checklist item still open)
-   is worded in the notice, never silent. Same card, border and button tokens as
-   the Now view; no wall variant.
+   shared timeline. Notes are separate and private notes are labelled. Plain
+   forms let the officer tick or undo a check, record an action, add a note or
+   close an open incident. A notice explains a refused close when a required
+   check is still open. A closed incident offers only reopening with a reason
+   recorded on the timeline and in the ops log. Same tokens as the Now view.
 
 5. **Ops log (`/<org>/log`, `/<org>/log/entries/<id>`):** one day's entries of a log,
    newest first, with a day picker, a search box and (for several logs) a log

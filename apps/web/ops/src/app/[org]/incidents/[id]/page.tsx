@@ -1,3 +1,9 @@
+import type {
+  IncidentCheckPublic,
+  IncidentNotePublic,
+} from "@barrelsgd/api-client";
+import { Button } from "@barrelsgd/ui/components/ui/button";
+import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -10,9 +16,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Incident" };
 
-const FIELD = "bg-background w-full rounded-md border px-2 py-1.5 text-sm";
-const BUTTON =
-  "bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium";
+const CARD = "bg-card min-w-0 space-y-2 rounded-md border p-4 wrap-anywhere";
+const FIELD = "bg-background max-h-64 rounded-md";
 
 function when(iso: string) {
   return new Date(iso).toLocaleString("en-GB", {
@@ -22,9 +27,142 @@ function when(iso: string) {
   });
 }
 
-function checkState(c: { done_at: string | null; required: boolean }) {
+function checkState(c: IncidentCheckPublic) {
   if (c.done_at) return "Done";
   return c.required ? "To do (required)" : "To do";
+}
+
+function Checklist({
+  checks,
+  action,
+}: {
+  checks: IncidentCheckPublic[];
+  action?: string;
+}) {
+  return (
+    <section aria-label="Checklist" className={CARD}>
+      <h2 className="font-semibold">Checklist</h2>
+      {checks.length === 0 ? (
+        <p className="text-muted-foreground text-sm">No checklist items.</p>
+      ) : (
+        <ul className="divide-y text-sm">
+          {checks.map((check) => (
+            <li
+              className="flex flex-wrap items-center justify-between gap-2 py-1"
+              key={check.id}
+            >
+              <span className="min-w-0 flex-1 basis-48">
+                <strong>{checkState(check)}</strong> {check.label}
+              </span>
+              {action ? (
+                <form action={action} method="post">
+                  <input name="check_id" type="hidden" value={check.id} />
+                  <input
+                    name="done"
+                    type="hidden"
+                    value={String(!check.done_at)}
+                  />
+                  <Button className="min-h-11" type="submit" variant="outline">
+                    {check.done_at ? "Undo" : "Mark done"}{" "}
+                    <span className="sr-only">{check.label}</span>
+                  </Button>
+                </form>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Notes({ notes }: { notes: IncidentNotePublic[] }) {
+  return (
+    <section aria-label="Notes" className={CARD}>
+      <h2 className="font-semibold">Notes</h2>
+      {notes.length === 0 ? (
+        <p className="text-muted-foreground text-sm">No notes to show.</p>
+      ) : (
+        <ol className="divide-y text-sm">
+          {notes.map((note) => (
+            <li className="space-y-1 py-2" key={note.id}>
+              <p className="text-muted-foreground tabular-nums">
+                {note.private ? <strong>Private</strong> : null}{" "}
+                {when(note.created_at)}
+                {note.author_name ? ` · ${note.author_name}` : ""}
+              </p>
+              <p className="whitespace-pre-wrap">{note.text}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function OpenForms({ api }: { api: string }) {
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <form action={`${api}/action`} className={CARD} method="post">
+        <h2 className="font-semibold">Record an action</h2>
+        <label className="block text-sm">
+          What was done
+          <Textarea
+            className={FIELD}
+            maxLength={2000}
+            name="text"
+            required
+            rows={3}
+          />
+        </label>
+        <Button className="min-h-11" type="submit">
+          Record action
+        </Button>
+      </form>
+      <form action={`${api}/note`} className={CARD} method="post">
+        <h2 className="font-semibold">Add a note</h2>
+        {/* Post privacy first so a truncated body cannot lose it after the text. */}
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input
+            className="size-5 shrink-0"
+            name="private"
+            type="checkbox"
+            value="true"
+          />
+          Private note (only visible to roles with private access)
+        </label>
+        <label className="block text-sm">
+          Note
+          <Textarea
+            className={FIELD}
+            maxLength={5000}
+            name="text"
+            required
+            rows={3}
+          />
+        </label>
+        <Button className="min-h-11" type="submit">
+          Add note
+        </Button>
+      </form>
+      <form
+        action={`${api}/close`}
+        className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-md border p-4 md:col-span-2"
+        method="post"
+      >
+        <div>
+          <h2 className="font-semibold">Close the incident</h2>
+          <p className="text-muted-foreground text-sm">
+            Closing locks the incident. Complete all required checklist items
+            first.
+          </p>
+        </div>
+        <Button className="min-h-11" type="submit" variant="outline">
+          Close incident
+        </Button>
+      </form>
+    </div>
+  );
 }
 
 export default async function IncidentPage({
@@ -42,7 +180,20 @@ export default async function IncidentPage({
   if (result.kind === "not-found") notFound();
   const base = `/${encodeURIComponent(org)}`;
   const api = `/api/org/${encodeURIComponent(org)}/incidents/${encodeURIComponent(id)}`;
-  const notice = noticeFromFlash(flash);
+  const notice = noticeFromFlash(flash, {
+    check: {
+      conflict: "Only an open incident can have its checklist changed.",
+    },
+    note: {
+      invalid: "Enter a note of up to 5,000 characters.",
+      forbidden: "Your role does not allow this note. It was not added.",
+      conflict: "This incident is locked. The note was not added.",
+    },
+    reopen: {
+      invalid: "Enter a reason for reopening in 1,000 characters or fewer.",
+      conflict: "Only a closed incident can be reopened.",
+    },
+  });
 
   if (result.kind !== "ok") {
     return (
@@ -86,10 +237,7 @@ export default async function IncidentPage({
           {notice.text}
         </p>
       ) : null}
-      <section
-        aria-label="Incident"
-        className="bg-card space-y-1 rounded-md border p-4"
-      >
+      <section aria-label="Incident" className={CARD}>
         <h1 className="text-xl font-semibold">{incident.title}</h1>
         <p className="text-muted-foreground text-sm">
           {incident.reference}, {incident.status}
@@ -103,34 +251,51 @@ export default async function IncidentPage({
         {incident.summary ? <p>{incident.summary}</p> : null}
       </section>
 
-      {incident.checks.length > 0 ? (
-        <section
-          aria-label="Checklist"
-          className="bg-card rounded-md border p-4"
-        >
-          <h2 className="mb-2 font-semibold">Checklist</h2>
-          <ul className="space-y-1 text-sm">
-            {incident.checks.map((c) => (
-              <li key={c.id}>
-                {checkState(c)}: {c.label}
-              </li>
-            ))}
-          </ul>
-        </section>
+      <Checklist
+        action={writable ? `${api}/check` : undefined}
+        checks={incident.checks}
+      />
+      {writable ? <OpenForms api={api} /> : null}
+      {incident.status === "closed" ? (
+        <form action={`${api}/reopen`} className={CARD} method="post">
+          <h2 className="font-semibold">Reopen the incident</h2>
+          <p className="text-muted-foreground text-sm">
+            This incident is locked. Reopening records your reason on the
+            timeline and in the ops log.
+          </p>
+          <label className="block text-sm">
+            Reason for reopening
+            <Textarea
+              className={FIELD}
+              maxLength={1000}
+              name="reason"
+              required
+              rows={3}
+            />
+          </label>
+          <Button className="min-h-11" type="submit">
+            Reopen incident
+          </Button>
+        </form>
+      ) : null}
+      {incident.status === "draft" ? (
+        <p className="text-muted-foreground text-sm">
+          This incident is a draft. Open it before recording actions.
+        </p>
       ) : null}
 
-      <section aria-label="Timeline" className="bg-card rounded-md border p-4">
+      <section aria-label="Timeline" className={CARD}>
         <h2 className="mb-2 font-semibold">Timeline</h2>
         {incident.timeline.length === 0 ? (
           <p className="text-muted-foreground text-sm">Nothing recorded yet.</p>
         ) : (
           <ol className="space-y-1 text-sm">
             {incident.timeline.map((t) => (
-              <li className="flex gap-3" key={t.id}>
-                <span className="text-muted-foreground tabular-nums">
+              <li className="flex flex-col sm:flex-row sm:gap-3" key={t.id}>
+                <span className="text-muted-foreground shrink-0 tabular-nums">
                   {when(t.occurred_at)}
                 </span>
-                <span>
+                <span className="min-w-0 whitespace-pre-wrap">
                   {t.text}
                   {t.author_name ? ` (${t.author_name})` : ""}
                 </span>
@@ -140,48 +305,7 @@ export default async function IncidentPage({
         )}
       </section>
 
-      {writable ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          <form
-            action={`${api}/action`}
-            className="bg-card space-y-2 rounded-md border p-4"
-            method="post"
-          >
-            <h2 className="font-semibold">Record an action</h2>
-            <label className="block text-sm">
-              What was done
-              <textarea
-                className={FIELD}
-                maxLength={5000}
-                name="text"
-                required
-                rows={3}
-              />
-            </label>
-            <button className={BUTTON} type="submit">
-              Record action
-            </button>
-          </form>
-          <form
-            action={`${api}/close`}
-            className="bg-card space-y-2 rounded-md border p-4"
-            method="post"
-          >
-            <h2 className="font-semibold">Close the incident</h2>
-            <p className="text-muted-foreground text-sm">
-              Closing locks the incident. It is refused while a required
-              checklist item is not done.
-            </p>
-            <button className={BUTTON} type="submit">
-              Close incident
-            </button>
-          </form>
-        </div>
-      ) : (
-        <p className="text-muted-foreground text-sm">
-          This incident is {incident.status}, so actions cannot be added here.
-        </p>
-      )}
+      <Notes notes={incident.notes} />
     </Shell>
   );
 }

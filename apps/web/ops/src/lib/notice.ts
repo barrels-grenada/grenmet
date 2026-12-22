@@ -21,13 +21,22 @@ const WORDS: Record<string, string> = {
   failed: "That did not go through. Try again.",
 };
 
-const SUBJECT: Record<string, string> = {
+const SUBJECT = {
   entry: "Entry added.",
   incident: "Incident opened.",
   action: "Action recorded.",
+  check: "Checklist updated.",
+  note: "Note added.",
+  reopen: "Incident reopened.",
   close: "Incident closed.",
   comment: "Update added.",
 };
+
+export type FormKind = keyof typeof SUBJECT;
+
+function knownForm(form: string): form is FormKind {
+  return Object.hasOwn(SUBJECT, form);
+}
 
 export interface Notice {
   good: boolean;
@@ -45,21 +54,17 @@ export function noticeFrom(
   own: NoticeWords = {}
 ): Notice | null {
   if (!(result && Object.hasOwn(WORDS, result))) return null;
-  if (!(form && Object.hasOwn(SUBJECT, form))) return null;
-  const subject = SUBJECT[form];
+  if (!(form && knownForm(form))) return null;
   return {
     good: result === "ok",
     text:
       own[form]?.[result] ??
-      (result === "ok" ? (subject ?? "") : (WORDS[result] ?? "")),
+      (result === "ok" ? SUBJECT[form] : (WORDS[result] ?? "")),
   };
 }
 
 /** The cookie value for an outcome: two fixed codes, never free text. */
-export function flashValue(
-  result: string,
-  form: "entry" | "incident" | "action" | "close" | "comment"
-) {
+export function flashValue(result: string, form: FormKind) {
   return `${result}.${form}`;
 }
 

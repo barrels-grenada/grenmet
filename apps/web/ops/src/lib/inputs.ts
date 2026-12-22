@@ -1,3 +1,9 @@
+import {
+  incidentCheckUpdateSchema,
+  incidentNoteCreateSchema,
+  incidentReopenSchema,
+  incidentTimelineCreateSchema,
+} from "@barrelsgd/api-client";
 import { z } from "zod";
 
 const optional = (max: number) =>
@@ -26,9 +32,30 @@ export const incidentFormSchema = z.object({
     .transform((v) => v === true || v === "true" || v === "on"),
 });
 
-/** The response-action form on an incident page. Limit mirrors `IncidentTimelineCreate`. */
+// Browsers post textarea line breaks as CRLF. Count them as one, as in the field.
+const incidentText = z
+  .string()
+  .transform((v) => v.replace(/\r\n?/gu, "\n").trim());
+const formBoolean = z
+  .union([z.boolean(), z.enum(["true", "false", "on"])])
+  .transform((v) => v === true || v === "true" || v === "on");
+
 export const actionFormSchema = z.object({
-  text: z.string().trim().min(1, "Write the action taken").max(5000),
+  text: incidentText.pipe(incidentTimelineCreateSchema.shape.text),
+});
+
+export const checkFormSchema = z.object({
+  check_id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/u),
+  done: formBoolean.pipe(incidentCheckUpdateSchema.shape.done),
+});
+
+export const noteFormSchema = z.object({
+  text: incidentText.pipe(incidentNoteCreateSchema.shape.text),
+  private: formBoolean.optional().pipe(incidentNoteCreateSchema.shape.private),
+});
+
+export const reopenFormSchema = z.object({
+  reason: incidentText.pipe(incidentReopenSchema.shape.reason),
 });
 
 /** The comment form on an ops log entry. Limit mirrors `OpsLogCommentCreate`. */

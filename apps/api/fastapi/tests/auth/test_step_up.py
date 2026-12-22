@@ -31,6 +31,7 @@ from src.auth.utils import create_access_token
 from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.factories import make_user
+from tests.totp_codes import wrong_authenticator_code
 
 pytestmark = pytest.mark.real_step_up
 
@@ -130,7 +131,9 @@ async def test_a_wrong_code_is_refused_counted_and_audited(
 ) -> None:
     admin = await make_admin(db_async)
     response = await async_client.post(
-        STEP_UP, json={"code": "000000"}, headers=admin.headers
+        STEP_UP,
+        json={"code": wrong_authenticator_code(admin.secret)},
+        headers=admin.headers,
     )
     assert response.status_code == 400
     assert await stamp(db_async, admin) is None
@@ -230,7 +233,9 @@ async def test_repeated_wrong_codes_lock_the_account_even_for_the_right_one(
     admin = await make_admin(db_async)
     for _ in range(auth_settings.LOGIN_MAX_FAILED_ATTEMPTS):
         response = await async_client.post(
-            STEP_UP, json={"code": "000000"}, headers=admin.headers
+            STEP_UP,
+            json={"code": wrong_authenticator_code(admin.secret)},
+            headers=admin.headers,
         )
         assert response.status_code == 400
     locked = await async_client.post(
@@ -244,7 +249,11 @@ async def test_a_right_code_clears_the_failure_count(
     async_client, db_async: AsyncSession
 ) -> None:
     admin = await make_admin(db_async)
-    await async_client.post(STEP_UP, json={"code": "000000"}, headers=admin.headers)
+    await async_client.post(
+        STEP_UP,
+        json={"code": wrong_authenticator_code(admin.secret)},
+        headers=admin.headers,
+    )
     await async_client.post(STEP_UP, json={"code": admin.code()}, headers=admin.headers)
     key = factor_lockout._fail_key(str(admin.user.id))
     assert await factor_lockout._client.get(key) is None

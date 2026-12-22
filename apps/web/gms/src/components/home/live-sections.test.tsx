@@ -57,6 +57,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+const OFFICE = "Grenada Meteorological Service";
+
 const hidden = (sections: string[]): HomeContent => ({
   deskUpdates: { status: "ok", articles: [] },
   stories: { status: "ok", articles: [] },
@@ -204,7 +206,7 @@ it("links each desk post card to its article; a linked product stays a label", a
     expect(link.closest("li")).toHaveClass("relative");
   }
   expect(screen.getByText("New marine page")).toBeInTheDocument();
-  expect(screen.getAllByText("The forecasters")).toHaveLength(2);
+  expect(screen.getAllByText(OFFICE)).toHaveLength(2);
 });
 
 it("says so honestly when nothing is published and the sector card is hidden", async () => {
@@ -499,8 +501,17 @@ it("signs a desk card with the author's name and initials, with their picture", 
   render(await ForecastDesk());
   expect(screen.getByText("Example Admin")).toBeInTheDocument();
   expect(screen.getByText("EA")).toBeInTheDocument();
-  expect(screen.queryByText("The forecasters")).not.toBeInTheDocument();
+  expect(screen.queryByText(OFFICE)).not.toBeInTheDocument();
   expect(screen.getByAltText("Rain map for tonight")).toBeInTheDocument();
+});
+
+it("signs a desk card with the office when there is no name to show", async () => {
+  vi.mocked(fetchHomeContent).mockResolvedValue({
+    ...hidden([]),
+    deskUpdates: { status: "ok", articles: [post({ authorName: null })] },
+  });
+  render(await ForecastDesk());
+  expect(screen.getByText(OFFICE).closest("header")).toHaveTextContent("GMS");
 });
 
 it("makes avatar initials from a name, and falls back to GMS", () => {

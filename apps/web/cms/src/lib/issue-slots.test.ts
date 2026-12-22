@@ -1,10 +1,10 @@
-import { ISSUE_TIMES, LAND_FORECAST_KINDS } from "@barrelsgd/gms/products";
-import { describe, expect, it } from "vitest";
 import {
   FORECAST_ISSUE_TIMES,
-  FORECAST_ISSUE_TIMES_TEXT,
-  nextIssueSlot,
-} from "./issue-slots";
+  ISSUE_TIMES,
+  LAND_FORECAST_KINDS,
+} from "@barrelsgd/gms/products";
+import { describe, expect, it } from "vitest";
+import { FORECAST_ISSUE_TIMES_TEXT, nextIssueSlot } from "./issue-slots";
 
 describe("nextIssueSlot", () => {
   it.each([

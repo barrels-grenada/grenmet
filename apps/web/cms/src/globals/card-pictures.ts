@@ -6,6 +6,13 @@ import {
   checkPictureCredit,
   checkShowUntil,
 } from "../lib/card-pictures";
+import { recordGlobalSave } from "../lib/publication-log";
+
+/** The picker shows and reads Grenada time, whatever the editor's computer says. */
+const GRENADA_TIME = {
+  defaultTimezone: "America/Grenada",
+  supportedTimezones: [{ label: "Grenada (AST)", value: "America/Grenada" }],
+};
 
 function kindFields(key: string, label: string): Field {
   return {
@@ -21,7 +28,7 @@ function kindFields(key: string, label: string): Field {
         validate: checkPicture,
         admin: {
           description:
-            "Its Alt text in the media library is the description read to screen readers.",
+            "Best as 16:9, at least 1200 x 675 pixels. Its Alt text in the media library is the description read to screen readers.",
         },
       },
       {
@@ -41,9 +48,11 @@ function kindFields(key: string, label: string): Field {
             name: "showFrom",
             label: "Show from",
             type: "date",
+            timezone: GRENADA_TIME,
             admin: {
               date: { pickerAppearance: "dayAndTime" },
-              description: "Optional. Empty: from now.",
+              description:
+                "Optional, Grenada time. Empty: from now. A later time takes the current picture down at once; the standard photo shows until then.",
               width: "50%",
             },
           },
@@ -51,10 +60,12 @@ function kindFields(key: string, label: string): Field {
             name: "showUntil",
             label: "Show until",
             type: "date",
+            timezone: GRENADA_TIME,
             validate: checkShowUntil,
             admin: {
               date: { pickerAppearance: "dayAndTime" },
-              description: "Optional. Empty: until you change it.",
+              description:
+                "Optional, Grenada time. Empty: until you change it. A change shows on the next page load.",
               width: "50%",
             },
           },
@@ -85,5 +96,8 @@ export const CardPictures: GlobalConfig = {
     readVersions: ({ req }) => Boolean(req.user),
   },
   versions: { max: 20 },
+  hooks: {
+    afterChange: [recordGlobalSave("card-pictures", "Card pictures")],
+  },
   fields: CARD_PICTURE_KINDS.map(({ key, label }) => kindFields(key, label)),
 };

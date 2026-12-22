@@ -10,6 +10,7 @@ import uuid
 from sqlalchemy import ColumnElement, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import shown_names
 from src.auth.models import User
 from src.contacts.models import Contact
 from src.utils.datetime import utc_now
@@ -173,10 +174,9 @@ async def _own_customer(
 HISTORY_LIMIT = 50
 
 
-def _name(first: str | None, last: str | None) -> str | None:
-    """A team member's name as their account holds it, or None when it has none."""
-    name = " ".join(part for part in (first, last) if part)
-    return name or None
+def _name(first: str | None, last: str | None, email: str | None) -> str | None:
+    """A team member's name, or None when the account is gone or has none to show."""
+    return shown_names.shown_name(first, last, email) if email else None
 
 
 async def _latest_editor(session: AsyncSession, customer_id: uuid.UUID) -> str | None:
@@ -185,7 +185,7 @@ async def _latest_editor(session: AsyncSession, customer_id: uuid.UUID) -> str |
     a merge never shows an earlier person's name over text they did not write."""
     row = (
         await session.execute(
-            select(User.first_name, User.last_name)
+            select(User.first_name, User.last_name, User.email)
             .select_from(CustomerNoteVersion)
             .outerjoin(User, User.id == CustomerNoteVersion.changed_by_user_id)
             .where(CustomerNoteVersion.customer_id == customer_id)
@@ -193,7 +193,7 @@ async def _latest_editor(session: AsyncSession, customer_id: uuid.UUID) -> str |
             .limit(1)
         )
     ).first()
-    return _name(row[0], row[1]) if row else None
+    return _name(*row) if row else None
 
 
 async def _notes(session: AsyncSession, customer: Customer) -> BookingCustomerNotes:
@@ -222,7 +222,7 @@ async def get_history(
     customer = await _own_customer(session, organisation_id, customer_id)
     rows = (
         await session.execute(
-            select(CustomerNoteVersion, User.first_name, User.last_name)
+            select(CustomerNoteVersion, User.first_name, User.last_name, User.email)
             .outerjoin(User, User.id == CustomerNoteVersion.changed_by_user_id)
             .where(CustomerNoteVersion.customer_id == customer.id)
             .order_by(CustomerNoteVersion.changed_at.desc(), CustomerNoteVersion.id)
@@ -235,10 +235,10 @@ async def get_history(
             BookingCustomerNoteVersion(
                 staff_notes=version.staff_notes,
                 source=BookingNoteSource(version.source),
-                changed_by_name=_name(first, last),
+                changed_by_name=_name(first, last, email),
                 changed_at=version.changed_at,
             )
-            for version, first, last in rows
+            for version, first, last, email in rows
         ],
     )
 

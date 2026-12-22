@@ -363,17 +363,19 @@ jobs:
           turbo-token: ${{ github.event_name == 'push' && secrets.TURBO_CACHE_WRITE_TOKEN || vars.TURBO_CACHE_READ_TOKEN }}
 
       - name: Run all TypeScript unit tests
-        # gaa-admin is the slowest suite and runs sharded in `gaa-admin-tests`
-        # below. The coverageApps (select-images.mjs) run once, with coverage,
-        # in `web-coverage` below (#3267), so every other package runs here.
+        # gaa-admin is the slowest suite: it runs sharded in `gaa-admin-tests`
+        # below and once more, with coverage, in `web-coverage`. The other
+        # coverageApps (select-images.mjs) run once, with coverage, in
+        # `web-coverage` (#3267), so every other package runs here.
         env:
           TURBO_SCM_BASE: ${{ (github.event_name == 'pull_request' && github.base_ref == 'dev') && 'origin/dev' || '' }}
         run: pnpm exec turbo run test --concurrency=2 --filter='!@barrelsgd/web-gaa-admin' --filter='!@barrelsgd/web-admin' --filter='!@barrelsgd/web-auth' --filter='!@barrelsgd/web-bookings' --filter='!@barrelsgd/web-cap' --filter='!@barrelsgd/web-events' --filter='!@barrelsgd/web-gms' --filter='!@barrelsgd/web-gmsdash' --filter='!@barrelsgd/web-mbia' --filter='!@barrelsgd/web-signal' ${{ (github.event_name == 'pull_request' && github.base_ref == 'dev') && '--affected' || '' }}
 
   # Job 6b: gaa-admin Vitest suite split into three parallel shards. Together the
   # shards run every test file exactly once, with the same affected-only scope on
-  # dev PRs as the job above. Coverage for gaa-admin is not enforced in CI (see
-  # coverageApps in scripts/ci/select-images.mjs), so there is nothing to merge.
+  # dev PRs as the job above. The shards measure no coverage: gaa-admin's floor
+  # is checked by its one unsharded run in `web-coverage` below (coverageApps in
+  # scripts/ci/select-images.mjs), so there is nothing to merge.
   gaa-admin-tests:
     needs: [image-selection]
     if: needs.image-selection.outputs.webtests == 'true'
@@ -414,9 +416,16 @@ jobs:
 
   # Job 7: Vitest coverage floors for the apps in coverageApps (select-images.mjs).
   # The only job that runs those apps' tests (`tests` excludes them), so each app
-  # has one vitest run, with coverage. One matrix entry per app; fails when a measured
-  # line or branch rate falls below its committed floor. Dev PRs and pushes run
-  # only the affected apps; promotion PRs and pushes run all of them.
+  # has one vitest run, with coverage; gaa-admin alone also runs sharded in
+  # `gaa-admin-tests`, for faster feedback. One matrix entry per app; fails when a
+  # measured line or branch rate falls below its committed floor. Which apps a run
+  # measures (select-images.mjs): a pull request into dev measures the apps whose
+  # image its diff selects, and every app when a path is one the web tests read or
+  # is code that no web image owns. Every other run of the web tests measures every
+  # app: the merge queue, a dev push the queue did not test, a promotion PR that
+  # cannot reuse dev's results. A run that selects no web tests measures none, and
+  # neither does one that reuses earlier results: a dev push the merge queue already
+  # tested, a promotion PR whose tree passed on dev.
   web-coverage:
     name: Coverage floors (${{ matrix.app }})
     needs: [image-selection]

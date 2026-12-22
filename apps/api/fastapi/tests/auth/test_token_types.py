@@ -20,9 +20,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.app_dependencies import user_for_app
 from src.auth.config import auth_settings
+from src.auth.signed_jwt import ALGORITHM
 from src.auth.utils import (
     ACCESS_TOKEN_TYPE,
-    ALGORITHM,
     generate_password_reset_token,
 )
 from src.exceptions import AuthenticationError
@@ -30,10 +30,10 @@ from src.organisations.dependencies import decode_bearer
 from tests.auth.test_token_session_revocation import _account, _me, _sign_in
 
 SRC = Path(__file__).resolve().parents[2] / "src"
-#: Modules allowed to verify a JWT signed with ``SECRET_KEY`` themselves: the
-#: access-token decoder, and the subscription-link issuer, which checks its own
-#: claims. (Nothing verifies the password-reset preview token.)
-DECODERS = {"auth/utils.py", "subscriptions/service.py"}
+#: The shared signer for ``SECRET_KEY`` tokens, and the one other call allowed:
+#: the Google ID token check, which verifies Google's signature.
+SIGNER = "auth/signed_jwt.py"
+GOOGLE_ID_TOKEN_CHECK = ("auth/modern_service.py", "google_claims", "decode")
 
 
 def _claims(token: str) -> dict[str, object]:
@@ -128,49 +128,44 @@ async def test_app_verifier_refuses_another_type(db_async: AsyncSession) -> None
         await user_for_app(db_async, bearer("subscription"), "events")
 
 
-def _decodes_with_secret(call: ast.Call) -> bool:
-    target = call.func
-    if not (
-        isinstance(target, ast.Attribute)
-        and target.attr == "decode"
-        and isinstance(target.value, ast.Name)
-        and target.value.id == "jwt"
+def _jwt_codec_calls(
+    node: ast.AST, function: str | None = None
+) -> list[tuple[str | None, str, int]]:
+    """``(enclosing function, attribute, line)`` of each ``jwt.encode``/``decode``."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        function = node.name
+    found = []
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in {"decode", "encode"}
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "jwt"
     ):
-        return False
-    return any(
-        isinstance(node, ast.Attribute) and node.attr == "SECRET_KEY"
-        for argument in [*call.args, *(kw.value for kw in call.keywords)]
-        for node in ast.walk(argument)
-    )
+        found.append((function, node.func.attr, node.lineno))
+    for child in ast.iter_child_nodes(node):
+        found.extend(_jwt_codec_calls(child, function))
+    return found
 
 
-def test_only_the_decoder_verifies_access_tokens() -> None:
-    """A new verifier that calls ``jwt.decode`` itself would skip the ``typ`` check."""
+def test_only_the_shared_signer_signs_and_verifies() -> None:
+    """A module calling PyJWT itself would skip the key id, issuer, audience and
+    ``typ`` checks, and would not follow a key rotation (#2185, #2919)."""
     offenders = []
     for path in sorted(SRC.rglob("*.py")):
         module = path.relative_to(SRC).as_posix()
-        if module in DECODERS:
+        if module == SIGNER:
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         offenders.extend(
-            f"{module}:{node.lineno}"
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Call) and _decodes_with_secret(node)
+            f"{module}:{line}"
+            for function, attribute, line in _jwt_codec_calls(tree)
+            if (module, function, attribute) != GOOGLE_ID_TOKEN_CHECK
         )
     assert not offenders, (
-        "Verify access tokens with src.auth.utils.decode_access_token, not "
-        "jwt.decode:\n" + "\n".join(offenders)
+        "Sign and verify with src.auth.signed_jwt (access tokens: "
+        "src.auth.utils.decode_access_token), not PyJWT:\n" + "\n".join(offenders)
     )
-
-
-def test_every_secret_key_token_names_its_type() -> None:
-    """Every module that signs a JWT with ``SECRET_KEY`` sets a ``typ`` claim."""
-    missing = []
-    for path in sorted(SRC.rglob("*.py")):
-        text = path.read_text(encoding="utf-8")
-        if "jwt.encode(" in text and "SECRET_KEY" in text and '"typ"' not in text:
-            missing.append(path.relative_to(SRC).as_posix())
-    assert not missing, f"Add a typ claim to the tokens signed in: {missing}"
 
 
 def test_password_reset_preview_token_is_not_an_access_token() -> None:

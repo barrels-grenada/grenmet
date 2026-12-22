@@ -9,4 +9,8 @@ export type AppIdentityPublic = {
   email: string;
   is_superuser: boolean;
   permission_keys: string[];
+  /**
+   * @description The name to show beside this person's work, or null when there is none to show. Never show the username or email address instead.
+   */
+  shown_name?: string | null;
 };

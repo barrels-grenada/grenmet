@@ -183,6 +183,24 @@ or the reverse), add that path to `apiReadsPath` or `webReadsPath`; the
 guardrail test fails when an API test mentions a top-level folder the map would
 skip.
 
+## Shared dependency caches
+
+The pnpm store and Playwright's Chromium are shared copies, saved only by a push
+to `dev` or `main` (`.github/actions/setup-node`,
+`.github/workflows/ci-shared-caches.yml`;
+`scripts/guardrails/shared-caches.test.mjs` fails on any other writer). Pull
+requests, merge-queue runs and other events only restore them. Every push to
+either branch re-creates a missing copy, so deleting one is safe.
+
+GitHub lets a run read its own ref, the default branch (`main`) and, for a pull
+request, its base branch. So a pull request into `dev` reads `dev`'s or `main`'s
+copy, while merge-queue runs, staging and releases read `main`'s only; it
+appears after the first push to `main` that carries these workflows, and after a
+lockfile change on `dev` it is the older store until the next release.
+`scripts/ci/install-chromium.sh` gives each browser install phase two bounded
+attempts. Deploy jobs restore `main`'s pnpm store, so deleting that cache entry
+is how to recover from a bad one.
+
 ## 1. Pre-flight on dev
 
 - Dev CI is green on the head to promote. CI is the gate: do not re-run the full
@@ -401,7 +419,8 @@ check.
 The `production` deploy environment holds the backup store's read keys
 (`DO_SPACES_READ_*` and the bucket settings; names checked on 11 Dec 2026), so
 the gate can verify. It lists the
-`production/YYYY/MM/DD/<database>_<timestamp>.dump` objects written by
+`production/YYYY/MM/DD/<database>_<timestamp>.dump.age` objects (encrypted since #2356;
+older plain `.dump` objects count until they expire) written by
 `backup-database.yml` and reuses the discovery logic of `restore-drill.py`; it
 does not read the `latest-success.json` markers (those are written by
 `backup-core.py` and the file backups, and read by `check-backup-age.py` and the
@@ -632,7 +651,8 @@ and remove old columns or tables only in a later release, once no deployed versi
 reads them. That is what lets the previous release keep running against the newer
 schema. A migration that cannot satisfy this needs a written recovery plan in the
 pull request before it merges. Do not run a migration `down` in production to roll
-back: restore from the backup named in the release notes only when data is wrong,
+back (the one exception is the owner-approved WiPay revert in "Reverting the WiPay
+migrations (payments)" below): restore from the backup named in the release notes only when data is wrong,
 with the owner (see [restore drill](restore-drill.md) and the backup gate above).
 
 How the older release starts on the newer schema: each prestart records its

@@ -73,6 +73,14 @@ async def make_user(
     return await _load_user_with_roles(session, user.id)
 
 
+async def drop_name(session: AsyncSession, user: User) -> str:
+    """Store what a sign-up with no name leaves: the start of the email address as the
+    first name. Returns that text, which no screen may show beside the user's work."""
+    user.first_name, user.last_name = user.email.split("@", 1)[0], ""
+    await session.commit()
+    return user.first_name
+
+
 async def make_permission(session: AsyncSession, key: str) -> Permission:
     """Find or create a permission by key."""
     result = await session.execute(select(Permission).where(Permission.key == key))

@@ -2,13 +2,15 @@
 
 **Status:** Active runbook (built for the run from 4 January 2027)
 **Owner:** GMS (operational content); maintained by Barrels Grenada
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-22
 **Issue:** #4227 (plan: `eregister-78958-cutover.md`, section 3 step 5)
 
 Each hour of station 78958 is recorded twice during the run: the old way (the monthly
-hourly sheet, saved as CSV) and in eRegister. The reviewer runs this once a day. It
-reads two files, writes to no database and lists every difference as one line: hour,
-element, both values and the reason.
+hourly sheet, saved as CSV) and in eRegister. The platform runtime runs this once a day,
+with the sheet and the export that a GMS lead gives it, and the reviewer explains the
+differences. The files are handed over privately, never through an issue or a pull request.
+The script reads two files, writes to no database and lists every difference as one
+line: hour, element, both values and the reason.
 
 ## Steps
 
@@ -27,27 +29,57 @@ uv run --frozen --package fast-back python scripts/compare_parallel_run.py \
   --start 2027-01-04T00:00:00Z --end 2027-01-05T00:00:00Z
 ```
 
-`--start` (inclusive) and `--end` (exclusive) are UTC and limit both records, so the
-whole month's sheet can be checked against one day's export. The sheet's hours are local
-standard time (UTC-4); `--utc-offset-hours` changes that.
+`--start` (inclusive) and `--end` (exclusive) are required: UTC, on the hour, at most 366
+days apart. They limit both records, so the whole month's sheet can be checked against one
+day's export. Every hour between them must be in the records: an hour that is in neither is
+listed too. Run a day only after it has ended, or the hours still to come are listed as well.
+
+The sheet's hours are local standard time (UTC-4); `--utc-offset-hours` changes that. A UTC
+day is therefore the sheet's hours 20 to 23 of the day before and 0 to 19 of the day itself:
+4 January UTC starts at 20:00 on 3 January in Grenada.
 
 ## Reading the result
 
-The first line counts hours compared, identical hours and differences. The exit status
-is 0 when everything matches, 1 when any hour differs or an old row cannot be read, and
-2 when a file cannot be read, a sheet row is short or the export holds another station (export `station_id=78958` only). Reasons:
+The first line counts the hours that are in both records out of the hours in the period (24
+for a day), identical hours and differences. The exit status is 0 only when every hour of the
+period is in both records and matches, 1 when any hour differs or is missing or an old row
+cannot be read, and 2 when a file or the period cannot be used, a sheet row is short or the
+export holds another station (export `station_id=78958` only).
+
+An old cell that cannot be read shows as `(cannot be read)` and is always listed, also a cloud
+height that no cloud can have. An element that is empty in both records is not listed. What the
+sheet holds is compared even where it is incomplete: weather beside any weather indicator, and
+the type or height of a cloud layer without an amount. Weather typed as 0 counts as nothing
+recorded, unless the indicator says that weather is in the report. A sheet without a weather
+indicator is not a difference by itself. An eRegister row that is not accepted does not count.
+
+Weather without significance (ww 00 to 03, W 0 to 2, for example past weather 22) is left out
+of a report when the indicator is 2, 3, 5 or 6 (WMO-No. 306, 12.2.6.2), and eRegister does not
+accept it there. So it is not a difference when only the sheet shows it, eRegister's indicator
+is one of those, the sheet's own indicator is one of those, 0 or empty, and no other weather
+code of that hour is significant.
+Weather of significance that only one record shows is always a difference: correct the record
+that is wrong.
+
+What a rule let pass is never hidden. It is printed after the differences with the rule and how
+often, and each one is a line with both values in the report, with a reason that starts with
+`not counted`: weather without significance, no weather indicator in the old record, or a
+calculated value within the tolerance. It does not change the exit status. Read these lines
+too, and raise one that looks wrong with the GMS lead. Reasons for a difference:
 
 | Reason | Meaning |
 | --- | --- |
 | `recorded in the old system, not accepted in eRegister` | The hour is missing in eRegister, or is not accepted yet (drafts, awaiting, rejected rows are not in the export). Cross-check `missing-hours`. |
 | `accepted in eRegister, not recorded in the old system` | The old sheet has no row for this hour, or the row is all zeros (hour not observed). |
+| `not recorded in the old system, not accepted in eRegister` | Neither record holds this hour: the observation was missed, or both files leave it out. Check `missing-hours` and the paper register the same day. |
 | `values differ` | Both recorded the element and the values differ. Coded elements match exactly (leading zeros ignored); dew point (0.3 degrees) and humidity (3 percent) are calculated by each system and allowed the importer's tolerance. |
 | `more than one record for this hour (first one used)` | Two sheet rows or two accepted eRegister rows share one UTC hour; fix the source. |
+| `accepted in eRegister at a time that is not on the hour` | An accepted row between two hours, with its time. It is not used for the hour: reopen and reject it, then enter the hour itself. |
 | `old record has no value` / `eRegister has no value` | One side left the element empty. |
 
 Compared: wind indicator, direction and speed, visibility, total cloud, dry and wet bulb,
-dew point, humidity, sea level pressure, present and past weather, cloud types and the
-four cloud layers. The sheet has no rainfall, gust, extremes, pressure tendency or
+dew point, humidity, sea level pressure, the weather indicator, present and past weather,
+cloud types, the four cloud layers and the 909 group. The sheet has no rainfall, gust, extremes, pressure tendency or
 station pressure, so those are not compared.
 
 Log each difference with its explanation (plan, section 4.1): a data-entry difference

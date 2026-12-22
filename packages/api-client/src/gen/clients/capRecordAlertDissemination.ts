@@ -26,7 +26,7 @@ type CapRecordAlertDisseminationResponses = {
 
 /**
  * `POST /api/v1/cap/alerts/{alert_id}/dissemination`
- * @description Appends one line to the warning's dissemination log: channel, time and recipient. The recorder is the signed-in user. Needs a published, expired or cancelled warning. Requires `cap.dissemination.record`. Audited.
+ * @description Appends one line to the warning's dissemination log: channel, time and recipient. The recorder is the signed-in user. Needs a published, expired or cancelled warning. The time may be at most five minutes ahead and not before the minute the warning was published. Requires `cap.dissemination.record`. Audited.
  * @summary Record a channel a warning was disseminated on
  */
 export function capRecordAlertDissemination<

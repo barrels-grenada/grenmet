@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-22
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -148,6 +148,11 @@ tax, NIS or bank field exists in any request, response or export.
   the first and last name of that user, or null when no user is linked. They are
   additive display fields for the same readers; no other personal detail is sent.
   The rule state is snapshotted onto deduction lines when a period computes.
+- Tax bands: every band except the last needs a width above zero, and the last
+  band has none. The rule is checked when a table is created and again when it
+  is confirmed (`OWNER_CONFIRMED` or `CONFIRMED`), so a table stored before the
+  rule cannot be confirmed with a missing width. A breach is a 400 whose message
+  says which band: its number, or the last band.
 - Deduction types follow the same gate as tax tables and schemes: created
   `PROVISIONAL`, confirmed by someone else with `hr.payroll.tables.confirm`, and
   an unconfirmed type blocks issue. `requires_authorisation` is not settable on
@@ -821,6 +826,8 @@ again." on every bearer route, without waiting for `exp`. Since v1.16.0 (#2187)
 and every bearer verifier refuses another type. Tokens minted before v1.16.0 (no
 `typ`, no `sid`) keep working until they expire, at most 60 minutes, while
 `ACCEPT_UNTYPED_ACCESS_TOKENS` is on (switch-off: #2189).
+A later release (#2919) adds a key id, issuer and per-app audience to access tokens.
+Clients must treat the token as opaque.
 Session lifetimes (#2915): privileged sessions (superusers, holders of a privileged
 permission, staff-scope apps, CMS) last 12 hours from sign-in
 with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These
@@ -2303,7 +2310,7 @@ Save-time checks (422, naming the value): `responseType` must be one of the nine
 
 `GET /api/v1/cap/statistics?start=&end=&hazard=` (permission `cap.alert.read`) counts published warnings (`published_at` set, so expired and cancelled ones count; status `Actual`, message type `Alert`; updates, cancellations, exercises and tests are left out) by CAP event (`by_hazard`, only events that occur), GMS colour (`by_colour`: green, yellow, orange, red and `unassigned`, always all five; a warning counts once, at its highest colour across its information blocks, so the colour table adds up to `total`; the `awareness_level` value is read with the spellings `levels.parse_awareness` accepts, so surrounding whitespace (any Unicode space, including no-break and ideographic spaces) and the case of the colour word do not matter; an Outlook block (its last `GMS:product` is `Outlook`) has no colour, so its `awareness_level` is not counted, as the public feed reads it; a block whose stored parameters are not a JSON array, such as null, has no colour; within one block the highest `awareness_level` value counts, whereas the public feed's `levels.read_level` takes the last, so the two differ only when a block repeats the parameter), parish (`by_parish`: the seven catalogue parishes and `no-parish`, always all eight) and month (`by_month`, every month in the period, keys `YYYY-MM`). `start` and `end` are Grenada-time days, inclusive; they default to twelve months back and today (a default start is never before 2000-01-01, so `end` alone works for an early end date), and the response echoes the period used. `hazard` is an exact CAP event. A warning counts once in `total` and `by_colour` however many information blocks or areas it has; a warning with several hazards (one per information block) counts once in each hazard, and one covering several parishes counts in each. 422 when `start` is after `end`, when `start` is before 2000-01-01, when `end` is more than a year after today, or when the period is longer than 3660 days (about ten years), where the length is `end` minus `start` in days. `GET /api/v1/cap/statistics/export.csv` takes the same parameters and returns the same counts as `text/csv; charset=utf-8` with an attachment filename, columns `table,key,label,count` (first data row is the total); text starting with `=`, `+`, `-` or `@` is prefixed with `'` so a spreadsheet does not run it. The warning desk downloads it through `/desk/statistics/export`.
 
-The integrations response (`GET /api/v1/cap/integrations`) lists `publish_channels`: MQTT and WIS2 report `not_configured`, and no job is queued for them. Each MQTT broker row carries `delivery: not_configured`.
+The integrations response (`GET /api/v1/cap/integrations`) lists `publish_channels`: MQTT always reports `not_configured` and no job is queued for it; WIS2 reports `not_configured` until `WIS2BOX_CAP_TOPIC_HIERARCHY` and a wis2box storage target are both set (it is off by default), and only then is a `publish.wis2box` job queued. Each MQTT broker row carries `delivery: not_configured`.
 
 CAP webhooks are staff routes, not public or unauthenticated ones: `POST /api/v1/cap/webhooks` (201) and `PATCH /api/v1/cap/webhooks/{id}`, and `POST /api/v1/cap/webhooks/{id}/rotate-secret` (200; optional body `CapWebhookRotate` with `overlap_hours`, default 72, 0 to 720; 0 drops the old secret at once; an empty body means the default, and the request type is the named object, never null), all under `cap.webhooks.manage` (reading the integrations page, `GET /api/v1/cap/integrations`, is `cap.integrations.read`; both split from `cap.integrations.manage` in #3424). The target URL must be https on a public host; the outbound-webhook guard checks it on create and on a changed URL, a refused URL is a 422 with one generic message, and `publish.webhooks` checks it again before each POST. Create returns the signing secret once (`signing_secret` on `CapWebhookCreated`); no read or update returns it. Rotate returns the new secret once (`CapWebhookRotated`) and keeps the previous one valid until `previous_secret_expires_at` (shown on `CapWebhookPublic`); `X-Cap-Signature-V2` then carries a signature for each secret (receiver guide: `docs/api/cap-webhooks.md`). Disable with `status: INACTIVE`.
 
@@ -2311,8 +2318,9 @@ Only Public alerts with `status=Actual` create CAP publish side-effect jobs. The
 worker also skips previously queued jobs for any other status or scope, so an
 Exercise/Test/System or Restricted/Private message cannot reach webhook or other
 publish handlers through the job outbox. Public
-JSON alert routes retain CAP status so the GMS site can label drills. XML remains
-retrievable by identifier for a public Exercise message; RSS and GeoJSON omit it.
+JSON alert routes retain CAP status so the GMS site can label drills. The XML by
+identifier is served for Actual messages only (a public Exercise, Test or System
+message answers 404), and RSS and GeoJSON omit them too.
 RSS cancellation retention is 24 hours, so consumers needing guaranteed complete
 message history must use a durable CAP delivery integration rather than treat RSS
 as an event log.
@@ -2854,7 +2862,7 @@ ADR-0025; the same station 78958 data as `/public/month-summary`), rate limited
 indices for the year and each month: TXx and TNn (highest section 3 Tx, lowest Tn;
 spot air temperatures are not used), Rx1day (highest 24 h rainfall), R10mm (days of
 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day with no total
-or a calendar gap ends a run), R20mm (days of 20 mm or more), PRCPTOT (rain total on
+or a calendar gap ends a run; the annual value counts the runs ending in the year, so one may start the year before, and a month looks only inside itself), R20mm (days of 20 mm or more), PRCPTOT (rain total on
 wet days, 1 mm or more), SDII (PRCPTOT over the number of wet days; `null` with none),
 Rx5day (highest total over 5-day windows ENDING in the period, ETCCDI RR_kj: a window
 ending on days 1 to 4 counts for that month and may start in the previous month or
@@ -2872,8 +2880,15 @@ The current, unfinished year therefore reads incomplete, not low. This changed t
 first six indices too (TXx, TNn, Rx1day, R10mm, CDD, CWD): a sparse month or year that
 used to publish a value now returns `null` with the variable in `incomplete`.
 `provisional` is true unless every contributing
-reading is `accepted` or `historical`; `climate` is `null` with no readings. No
-1991-2020 baseline or percentile indices yet (#992).
+reading is `accepted` or `historical`; `climate` is `null` with no readings for the
+year. `years` (added for the yearly chart) lists every year with readings, oldest
+first, as `{year, annual, provisional, to_date}` under the same rules, whichever
+`year` was asked for; `to_date` (also on `climate`) is true until the year is over.
+`years` is `null` when it cannot be calculated within the wait (2.5 s; a failure is
+remembered for 15 s), and the answer is then cached `public, max-age=15`. The API
+skips a reading it can't parse. The API caches the yearly values for up to 15 minutes, so `years` can lag
+a newly accepted or corrected reading by that long (plus the page's own cache).
+Readings dated before 1900 are not read. No 1991-2020 baseline or percentile indices yet (#992).
 
 `GET /api/v1/eregister/public/month-summary[?month=YYYY-MM]` is anonymous, rate
 limited (60/minute per IP) and cached (`public, max-age=300,
@@ -3241,7 +3256,8 @@ back WIS2 or email. `GET /observations` takes `state=` (comma separated, for
 example `draft,qc_pending`), `reviewed=true|false` (the review queue is
 `state=accepted&reviewed=false`), `limit` and `offset`, and returns `total`.
 SYNOP rows carry `coded` (the FM 12 row), `issues` (validation findings,
-warnings included) and `actor_name` (who recorded it).
+warnings included) and `actor_name` (who recorded it: first and last
+name, or null when the account has none to show; never an email address).
 
 `POST /observations` validates a SYNOP: errors (including a keyed day or hour that
 differs from `observed_at` in UTC) are `422` with `detail.message` and

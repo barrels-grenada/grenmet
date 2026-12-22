@@ -110,6 +110,10 @@ import {
   down as down_20261222_044728_media_uploader,
   up as up_20261222_044728_media_uploader,
 } from "./20261222_044728_media_uploader";
+import {
+  down as down_20261222_211901_desk_pin_until,
+  up as up_20261222_211901_desk_pin_until,
+} from "./20261222_211901_desk_pin_until";
 
 export const migrations = [
   {
@@ -251,5 +255,10 @@ export const migrations = [
     up: up_20261222_044728_media_uploader,
     down: down_20261222_044728_media_uploader,
     name: "20261222_044728_media_uploader",
+  },
+  {
+    up: up_20261222_211901_desk_pin_until,
+    down: down_20261222_211901_desk_pin_until,
+    name: "20261222_211901_desk_pin_until",
   },
 ];

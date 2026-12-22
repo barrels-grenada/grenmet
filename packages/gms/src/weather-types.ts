@@ -161,8 +161,10 @@ function allowsCoverage(phenomenon: WeatherPhenomenon, coverage: string) {
 
 /** Known items in list order; unknown or repeated items are dropped. Legacy labels are read too. */
 export function parseWeather(value: string | undefined): WeatherItem[] {
-  const legacy = LEGACY_WEATHER_TYPES[value?.trim() ?? ""];
-  if (legacy) return [{ id: legacy }];
+  const label = value?.trim() ?? "";
+  if (Object.hasOwn(LEGACY_WEATHER_TYPES, label)) {
+    return [{ id: LEGACY_WEATHER_TYPES[label] as WeatherPhenomenonId }];
+  }
   const items = new Map<string, WeatherItem>();
   for (const part of (value ?? "").split(",")) {
     const [id = "", coverage = ""] = part.trim().split(":");
@@ -189,7 +191,9 @@ export function formatWeather(items: readonly WeatherItem[]): string {
 
 /** True when every stored item is a listed phenomenon with an allowed coverage word. */
 export function isValidWeather(value: string): boolean {
-  if (!value.trim() || LEGACY_WEATHER_TYPES[value.trim()]) return true;
+  if (!value.trim() || Object.hasOwn(LEGACY_WEATHER_TYPES, value.trim())) {
+    return true;
+  }
   return value.split(",").every((part) => {
     const [id = "", coverage, extra] = part.trim().split(":");
     const phenomenon = weatherPhenomenon(id);

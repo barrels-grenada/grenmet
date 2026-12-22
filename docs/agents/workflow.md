@@ -288,7 +288,8 @@ pass on that head found nothing open:
 Security review: no open findings (<reviewer>, <full 40-character head sha>)
 ```
 
-A new push changes the head, so review again and rewrite the line (plain form;
+A new push changes the head, so review again (a full review for a `risk:high` or
+agent-rules PR; otherwise the difference is enough) and rewrite the line (plain form;
 `scripts/agents/review-lines.mjs` defines what is accepted). Then merge like any
 other PR and send a phone alert naming the PR and the agent-rules files. If the
 pass cannot be made clean, leave the PR open, alert the owner with the blocker

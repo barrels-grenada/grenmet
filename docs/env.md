@@ -55,7 +55,7 @@ and thirteen public settings are read when the app runs, not when the image is b
   `scripts/guardrails/runtime-env.test.mjs` lists the apps that must serve the
   script and the one exception.
 - **Still build-time.** Pages prerendered at build keep the build's site address in
-  their `metadataBase` links; the report-only CSP Sentry endpoint in `next.config.ts`
+  their `metadataBase` links; the report-only CSP policy in `next.config.ts`
   and source-map upload also use build arguments in `build-web-images.yml`.
 - **Check after a deploy.** `/runtime-env.js` on each app shows that environment's
   site, API, environment, Sentry and Turnstile values.

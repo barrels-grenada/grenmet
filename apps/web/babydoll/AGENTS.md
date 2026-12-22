@@ -89,4 +89,4 @@ The rules below apply to `vercel.json` while it stays in the repo.
 - `scripts/guardrails/vercel-build-dist.test.mjs` fails when a Vercel app's
   `buildCommand` skips this step. Run `pnpm test:guardrails` after changing
   `package.json` dependencies or `vercel.json`.
-- CSP violation reports (#2901): `scripts/pages-headers.mjs` runs after `next build` and, when the build has `NEXT_PUBLIC_SENTRY_DSN`, adds `report-uri`, `report-to` and `Reporting-Endpoints` (shared `scripts/ops/csp-report-headers.mjs`) to `out/_headers`. No Sentry SDK runs here, no personal data; the policy stays Report-Only.
+- CSP violation reports (#2901, #2348): none for now. The policy names no report address, because a browser must not report straight to Sentry (ADR-0037); `scripts/ops/csp-report-headers.mjs` strips any at build time. Violations show in the browser console until there is a report intake of our own.

@@ -12,7 +12,7 @@
  * their policy uses `'unsafe-inline'` for scripts (Next inlines flight data).
  * Apps in `NONCE_APPS` set a nonce policy per request in their proxy instead.
  * The Report-Only header never blocks anything; an enforcing header is sent
- * only for apps in `ENFORCED_APPS`, after their report window is clean.
+ * only for apps in `ENFORCED_APPS`.
  *
  * Development (`isProduction: false`) emits no header: Next dev needs
  * `'unsafe-eval'` and websockets for HMR, and dev reports would only add noise.
@@ -319,8 +319,9 @@ export function sentryReporting(
 
 /**
  * Apps that send an enforcing `Content-Security-Policy`, in addition to the
- * Report-Only header. Add an app here only after its report window is clean
- * (docs/security.md).
+ * Report-Only header. Add an app here after a clean report window, or, before
+ * its first production traffic and with no third-party origin, after a browser
+ * walk of a production build (docs/security.md).
  */
 export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   "admin",
@@ -378,8 +379,8 @@ export const CSP_REPORT_PATH = "/csp-report";
  * server to run one. A report sent straight to Sentry carries the page's full
  * address (tokens in a query string, `/preview?token=`) and reaches it from the
  * visitor's own connection; neither may happen (ADR-0037). The static exports
- * (docs, signal, mbia, elections, babydoll) have no route handler and still
- * report directly (#2348).
+ * (docs, signal, mbia, elections, babydoll) have no route handler, so their
+ * policy names no report address until there is an intake of our own (#2348).
  */
 export const SAME_ORIGIN_REPORT_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   ...NONCE_APPS,
@@ -389,9 +390,9 @@ export const SAME_ORIGIN_REPORT_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   "gms",
 ]);
 
-/** Where an app's browser sends violation reports. */
-function reportTarget(app: CspApp, sentry: SentryReporting): string {
-  return SAME_ORIGIN_REPORT_APPS.has(app) ? CSP_REPORT_PATH : sentry.reportUrl;
+/** Where an app's browser sends violation reports; null when it has no intake. */
+function reportTarget(app: CspApp): string | null {
+  return SAME_ORIGIN_REPORT_APPS.has(app) ? CSP_REPORT_PATH : null;
 }
 
 export interface CspOptions {
@@ -425,6 +426,7 @@ export function buildContentSecurityPolicy({
 }: CspOptions): string {
   const extra = APP_SOURCES[app];
   const sentry = sentryReporting(dsn, environment);
+  const report = sentry && reporting ? reportTarget(app) : null;
   const directives: Record<string, readonly string[]> = {
     "default-src": ["'self'"],
     "script-src": nonce
@@ -455,9 +457,9 @@ export function buildContentSecurityPolicy({
     "base-uri": ["'self'"],
     "frame-ancestors": ["'self'"],
     "worker-src": ["'self'"],
-    ...(sentry && reporting
+    ...(report
       ? {
-          "report-uri": [reportTarget(app, sentry)],
+          "report-uri": [report],
           "report-to": ["csp-endpoint"],
         }
       : {}),
@@ -497,11 +499,11 @@ export function contentSecurityPolicyHeaders(
       value: buildContentSecurityPolicy(options),
     });
   }
-  const sentry = sentryReporting(options.dsn, options.environment);
-  if (sentry) {
+  const report = reportTarget(options.app);
+  if (report && sentryReporting(options.dsn, options.environment)) {
     headers.push({
       key: "Reporting-Endpoints",
-      value: `csp-endpoint="${reportTarget(options.app, sentry)}"`,
+      value: `csp-endpoint="${report}"`,
     });
   }
   return headers;

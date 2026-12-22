@@ -35,7 +35,6 @@ function expected(sentry: boolean, app: "docs" | "signal" = "docs"): string {
     "base-uri 'self'",
     "frame-ancestors 'self'",
     "worker-src 'self'",
-    ...(sentry ? [`report-uri ${REPORT}`, "report-to csp-endpoint"] : []),
   ].join("; ");
 }
 
@@ -113,7 +112,7 @@ describe("contentSecurityPolicyHeaders", () => {
     ).toEqual([]);
   });
 
-  it("emits Report-Only plus Reporting-Endpoints in production", () => {
+  it("emits only Report-Only, with no report address, for a static site", () => {
     expect(
       contentSecurityPolicyHeaders({
         app: "docs",
@@ -123,7 +122,6 @@ describe("contentSecurityPolicyHeaders", () => {
       })
     ).toEqual([
       { key: "Content-Security-Policy-Report-Only", value: expected(true) },
-      { key: "Reporting-Endpoints", value: `csp-endpoint="${REPORT}"` },
     ]);
   });
 
@@ -202,7 +200,6 @@ const GA_SCRIPT = "https://www.googletagmanager.com";
 const GA_IMG =
   "https://www.google-analytics.com https://www.googletagmanager.com";
 const SENTRY_CONNECT = "https://o1.ingest.sentry.io";
-const SENTRY_REPORTING = [`report-uri ${REPORT}`, "report-to csp-endpoint"];
 
 const MBIA_API = "https://api.barrels.gd https://api.staging.barrels.gd";
 
@@ -229,9 +226,7 @@ describe("mbia policy (GA4, the contact form's Turnstile and the API origins)", 
         dsn: DSN,
         environment: "production",
       })
-    ).toBe(
-      [...base(`${connect} ${SENTRY_CONNECT}`), ...SENTRY_REPORTING].join("; ")
-    );
+    ).toBe(base(`${connect} ${SENTRY_CONNECT}`).join("; "));
   });
 
   it("serialises the exact policy without reporting", () => {
@@ -262,7 +257,6 @@ describe("elections policy (GA4 only, no forms)", () => {
         "base-uri 'self'",
         "frame-ancestors 'self'",
         "worker-src 'self'",
-        ...SENTRY_REPORTING,
       ].join("; ")
     );
   });
@@ -371,7 +365,7 @@ const NEW_APP_EXTRAS: Record<
 function policyWith(
   extras: Extras,
   sentry: boolean,
-  report: string = REPORT
+  report: string | null = null
 ): string {
   const add = (base: string, extra: string) =>
     extra ? `${base} ${extra}` : base;
@@ -393,7 +387,9 @@ function policyWith(
     "base-uri 'self'",
     "frame-ancestors 'self'",
     "worker-src 'self'",
-    ...(sentry ? [`report-uri ${report}`, "report-to csp-endpoint"] : []),
+    ...(sentry && report
+      ? [`report-uri ${report}`, "report-to csp-endpoint"]
+      : []),
   ].join("; ");
 }
 
@@ -1488,16 +1484,21 @@ describe("same-origin report address for the nonce apps (#3462)", () => {
     }
   );
 
-  it("leaves the static apps pointing at Sentry", () => {
-    expect(
-      contentSecurityPolicyHeaders({
-        app: "docs",
+  it.each(["docs", "signal", "mbia", "elections", "babydoll"] as const)(
+    "names no report address for %s, which has no intake (#2348)",
+    (app) => {
+      const text = contentSecurityPolicyHeaders({
+        app,
         dsn: DSN,
         environment: "production",
         isProduction: true,
-      }).find((h) => h.key === "Reporting-Endpoints")?.value
-    ).toBe(`csp-endpoint="${REPORT}"`);
-  });
+      })
+        .map((h) => h.value)
+        .join("\n");
+      expect(text).not.toContain("report-");
+      expect(text).not.toContain("sentry_key");
+    }
+  );
 });
 
 describe("same-origin report apps (ADR-0037)", () => {

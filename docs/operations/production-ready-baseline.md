@@ -61,7 +61,7 @@ One GET per URL, no sign-in, no writes. The health URLs are those in [infrastruc
 | `/api/health` on admin | 302 (Cloudflare Access gate, expected) |
 | Roots of barrels.gd, commit, elections, status | 200 (static sites have no health route) |
 | `Strict-Transport-Security` | `max-age=31536000` on weather and barrels.gd (item 7 HSTS part) |
-| barrels.gd `Content-Security-Policy` | Enforced, with a Sentry report endpoint (items 3 and 7) |
+| barrels.gd `Content-Security-Policy` | Enforced; no report address until our own intake exists, #2348 (items 3 and 7) |
 
 Repository evidence on dev (test files under each app directory; a count is a map, not a measure): gms 136, cap 87, auth 82, account 102, admin 87, cms 48, elections 50, signal 22, mbia 21, gmsdash 14, commit 14, babydoll 13, docs 12, barrels 0. Runbooks in `docs/operations/`: account, admin, auth, elections, gmsdash, mbia, signal; none yet for gms, cap, cms, docs, barrels.gd, Commit or Babydoll (the CMS has an [editor guide](cms-editor-guide.md)).
 

@@ -59,6 +59,8 @@ export interface AlertFormState {
   categories: CapCategory[];
   colour: GmsColour | null;
   fields: AlertFields;
+  /** An imported draft's retired product, sent back as it came until one is chosen. */
+  importedLevel?: CapNameValue[];
   product: GmsProduct | null;
   /** The saved draft had Advisory, which is why no product is chosen. */
   retiredProduct?: boolean;
@@ -256,6 +258,21 @@ function carriedInfo(info: CapInfoPublic, imported: boolean): CapInfoCreate {
       };
 }
 
+/** Another service's retired product and its colour, to send back as they came. */
+function importedLevel(
+  parameters: CapNameValue[],
+  importSource: string | null | undefined
+): CapNameValue[] | undefined {
+  if (!(importSource && parameters.some(isRetiredProduct))) {
+    return;
+  }
+  return parameters.filter(
+    (item) =>
+      item.value_name === PRODUCT_PARAMETER ||
+      item.value_name === AWARENESS_PARAMETER
+  );
+}
+
 /** A saved draft back into the form, plus what the form must carry over untouched. */
 export function formFromAlert(
   alert: CapAlertPublic,
@@ -293,6 +310,7 @@ export function formFromAlert(
         web: first?.web ?? "",
       },
       product,
+      importedLevel: importedLevel(parameters, alert.import_source),
       retiredProduct: parameters.some(isRetiredProduct),
       sectors: parseSectors(parameterValue(parameters, SECTORS_PARAMETER)),
       sourceParameters: parameters.filter((item) =>
@@ -337,13 +355,13 @@ export function blockingError(
   if (form.categories.length === 0) {
     return "Select at least one CAP category.";
   }
-  if (!form.product) {
+  if (!(form.product || form.importedLevel)) {
     const choose = "Choose the product: Outlook, Watch or Warning.";
     return form.retiredProduct
       ? `This draft had Advisory, which is no longer offered. ${choose} For a green advisory, issue a green GMS alert in the GMS portal.`
       : choose;
   }
-  if (needsColour(catalogue, form.product) && !form.colour) {
+  if (form.product && needsColour(catalogue, form.product) && !form.colour) {
     return `Choose a colour for this ${form.product}.`;
   }
   return null;
@@ -355,7 +373,6 @@ function buildInfo(
   carryOver: EditCarryOver | null
 ): CapInfoCreate {
   const { fields } = form;
-  const product = form.product as GmsProduct;
   return {
     ...(carryOver?.infoExtras ?? {}),
     areas: form.areas,
@@ -371,7 +388,9 @@ function buildInfo(
     language: fields.language.trim() || "en",
     onset: toIsoOrNull(fields.onset),
     parameters: [
-      ...levelParameters(catalogue, product, form.colour),
+      ...(form.product
+        ? levelParameters(catalogue, form.product, form.colour)
+        : (form.importedLevel ?? [])),
       ...sectorParameters(form.sectors),
       ...form.sourceParameters,
       ...(carryOver?.otherParameters ?? []),

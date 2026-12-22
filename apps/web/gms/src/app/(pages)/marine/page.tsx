@@ -43,9 +43,9 @@ export default function MarinePage() {
               description: "Significant height, period and direction",
             },
             {
-              name: "Small craft advisories",
+              name: "Small craft alerts and warnings",
               href: "/marine/small-craft",
-              description: "Advisories in effect for small vessels",
+              description: "Marine alerts and warnings for small vessels",
             },
             {
               name: "Tide information",

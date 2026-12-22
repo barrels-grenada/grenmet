@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -173,14 +173,15 @@ test("the worst case ends before the calling step is cut off", () => {
     for (const step of steps) {
       const limit = Number(STEP_SECONDS.exec(step)?.[1] ?? fallback);
       // Two phases of two attempts, 10s to kill each, 70s of package repair.
-      const worst = 4 * (limit + 10) + 70;
+      // Two ldd calls and one font check can take 3s each.
+      const worst = 4 * (limit + 10) + 70 + 3 * 3;
       assert.ok(worst + 30 <= Number(STEP_MINUTES.exec(step)?.[1]) * 60, name);
     }
   }
 });
 
 /** Runs the script against a fake Playwright whose body is `body`. */
-function install(t, body, seconds = "1") {
+function install(t, body, seconds = "1", probe = null) {
   const dir = mkdtempSync(join(tmpdir(), "install-chromium-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const bin = join(dir, "bin");
@@ -193,6 +194,27 @@ function install(t, body, seconds = "1") {
   };
   executable("sudo", 'exec "$@"');
   executable("dpkg", 'echo "repair" >> "$TEST_LOG"');
+  if (probe) {
+    for (const path of [
+      "chromium-1/chrome-linux64/chrome",
+      "chromium_headless_shell-1/chrome-headless-shell-linux64/chrome-headless-shell",
+    ]) {
+      const binary = join(dir, "browsers", path);
+      mkdirSync(dirname(binary), { recursive: true });
+      writeFileSync(binary, "", { mode: 0o755 });
+    }
+    executable(
+      "ldd",
+      `basename "$1" >> "$TEST_LOG"
+echo "libc.so => /lib/libc.so"
+${probe.ldd ?? ""}`
+    );
+    executable(
+      "fc-list",
+      probe.fonts ??
+        '[ "$1" = "Liberation Sans:lang=en" ] && echo "Liberation Sans"'
+    );
+  }
   const log = join(dir, "log");
   writeFileSync(log, "");
   const result = spawnSync("bash", [script], {
@@ -212,6 +234,36 @@ function install(t, body, seconds = "1") {
   });
   return { result, calls: readFileSync(log, "utf8").trim().split("\n") };
 }
+
+const checked = ["install chromium", "chrome", "chrome-headless-shell"];
+
+test("resolved libraries and a text font skip install-deps", (t) => {
+  const { result, calls } = install(t, "exit 0", "1", {});
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(calls, checked);
+  assert.ok(result.stdout.includes("skipping install-deps"));
+});
+
+test("missing dependencies and inconclusive checks use install-deps", (t) => {
+  for (const [reason, probe] of [
+    ["binary", undefined],
+    [
+      "not found",
+      { ldd: 'case "$1" in *shell) echo "libx => not found" ;; esac' },
+    ],
+    ["ldd failed", { ldd: 'case "$1" in *shell) exit 1 ;; esac' }],
+    ["font", { fonts: "exit 0" }],
+    ["font", { fonts: "exit 1" }],
+  ]) {
+    const { result, calls } = install(t, "exit 0", "1", probe);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(calls, [
+      ...(probe ? checked : ["install chromium"]),
+      "install-deps chromium",
+    ]);
+    assert.ok(result.stdout.includes(reason), reason);
+  }
+});
 
 test("a limit that is not a whole number is refused before any install", (t) => {
   for (const seconds of ["0", "1.5", "2m", "-1"]) {

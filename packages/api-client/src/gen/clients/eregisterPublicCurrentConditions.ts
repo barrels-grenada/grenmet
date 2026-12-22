@@ -16,7 +16,7 @@ type EregisterPublicCurrentConditionsResponses = {
 
 /**
  * `GET /api/v1/eregister/public/current`
- * @description Anonymous. The newest SYNOP for station 78958 that has not been rejected or superseded, decoded into public units and labelled provisional until accepted. Returns 503 when the register is unavailable.
+ * @description Anonymous. The newest accepted SYNOP for station 78958 from the last 7 days, decoded into public units. A saved hour that is not accepted is left out, and so is a correction until it is accepted: the approved version stays. A reopened hour is left out until accepted again. An hour made by the hourly-sheet import is shown as provisional until accepted. `observation` is null when there is none. Returns 503 when the register is unavailable.
  * @summary Latest public observation at MBIA
  */
 export function eregisterPublicCurrentConditions<

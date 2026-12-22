@@ -31,7 +31,7 @@ import io
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import ValidationError
@@ -42,6 +42,10 @@ from .schemas import SynopValidationIssue, SynopWorkbook
 
 STATION_ID = "78958"
 IMPORT_NOTE_PREFIX = "Imported from the hourly sheet"
+# What a person's save or correction turns the mark into: one character shorter, so
+# no length limit breaks, and neither the importer nor the public rule takes it for
+# an imported row.
+EDITED_NOTE_PREFIX = "Edited, from the hourly sheet"
 # Hosts that are this machine or the local compose Postgres; anything else is remote.
 LOCAL_HOSTS = frozenset(
     {"localhost", "127.0.0.1", "::1", "host.docker.internal", "grenmet-postgres"}
@@ -581,6 +585,23 @@ def local_register_problem(
     if parts.path.lstrip("/") != expected_db:
         return f"The database is {parts.path.lstrip('/')!r}, expected {expected_db!r}."
     return None
+
+
+def without_import_mark(body: dict[str, Any]) -> dict[str, Any]:
+    """The body with a leading import mark in its notes turned into the edited mark.
+
+    The mark is text a client can send; the routes that a person uses call this so a
+    hand-saved hour is never taken for the importer's own row. A body without the
+    mark comes back as it is. Notes may sit flat or in a nested ``workbook``.
+    """
+    changed = dict(body)
+    if isinstance(changed.get("workbook"), dict):
+        changed["workbook"] = dict(changed["workbook"])
+    for holder in (changed, changed.get("workbook")):
+        if isinstance(holder, dict) and is_imported(holder.get("notes")):
+            marked = str(holder["notes"])
+            holder["notes"] = EDITED_NOTE_PREFIX + marked[len(IMPORT_NOTE_PREFIX) :]
+    return changed
 
 
 def is_imported(notes: object) -> bool:

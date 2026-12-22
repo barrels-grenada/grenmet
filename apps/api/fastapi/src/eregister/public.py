@@ -1,8 +1,13 @@
 """Latest MBIA SYNOP decoded for the public site.
 
-Readings go public when saved and are labelled provisional until accepted
-(real-time practice); rejected and superseded readings never appear. Only the
-decoded fields in ``PublicObservation`` leave this module.
+An hour goes public once it is accepted (owner, 22 Dec 2026). One exception keeps
+the pages from going empty: an hour the hourly-sheet importer made (its notes begin
+with ``IMPORT_NOTE_PREFIX``) is public while still a draft, labelled provisional
+until accepted. Archive (``historical``) hours are official as recorded. A
+correction that is not approved yet changes nothing: the version it replaces stays
+public until the correction is accepted. ``PUBLIC_ROW`` holds the rule once;
+every public query reads it. Rejected readings never appear. Only the decoded fields
+in ``PublicObservation`` leave this module.
 """
 
 import calendar
@@ -13,10 +18,11 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 
-from sqlalchemy import text
+from sqlalchemy import TextClause, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import derive, value_limits
+from .cl1_import import IMPORT_NOTE_PREFIX
 from .code_tables import FOUR_DIGIT_GROUP, RAIN_PERIOD_HOURS, THREE_DIGIT_GROUP
 from .rules import HUMIDITY_SIGN, MAX_PERCENT
 from .schemas import PressureTrend, PublicMonthSummary, PublicObservation
@@ -371,22 +377,90 @@ def decode(row: dict[str, Any]) -> PublicObservation:
     )
 
 
+# The one place that decides which stored rows may be shown, written as a test
+# on one row so that a query keeps walking the station-time index and stops at
+# the first hit. A row is public when its own state is accepted or historical, or
+# it is an imported draft or qc_pending row (its notes start with the import mark).
+# "Its own state" is ``superseded_from`` for a row a correction replaced, so an
+# approved version stays public until its correction is accepted; a keyed draft,
+# a reopened hour (no longer accepted) and a legacy superseded row that remembers
+# no earlier state are not shown. And no later version of the same hour (by
+# ``created_at``, then ``id``) is public itself or has been decided and reopened
+# (``_HIDES``), so a correction takes the hour over once it is accepted and the old
+# value does not come back when that correction is reopened. A query names the row ``o``, binds ``:station`` and
+# ``:import_mark`` (``IMPORT_NOTE_PREFIX``), and writes ``%PUBLIC_ROW%`` for the test
+# and ``%PUBLIC_STATE%`` for the state to show (see ``public_query``).
+_OWN_STATE = """CASE WHEN {a}.state = 'superseded'
+                 THEN CAST({a}.superseded_from AS text)
+                 ELSE CAST({a}.state AS text) END"""
+_OWN_NOTES = """COALESCE(
+               CASE WHEN jsonb_typeof({a}.body -> 'workbook') = 'object'
+                    THEN {a}.body -> 'workbook' -> 'notes'
+                    ELSE {a}.body -> 'notes' END #>> '{}', '')"""
+# The import mark counts only on a row nobody has corrected into existence: a
+# correction (``supersedes_id``) is a person's work, whatever its notes say.
+_SHOWN = """(({own} IN ('accepted', 'historical'))
+          OR ({own} IN ('draft', 'qc_pending')
+              AND {a}.supersedes_id IS NULL
+              AND starts_with({notes}, :import_mark)))"""
+# A later version also hides the older ones when it was decided once and is open
+# again: ``qc_at`` is written by accept, reject and reopen only, never by a save,
+# so a draft or qc_pending row that has it was approved or refused before. A value
+# that was officially replaced does not come back while its replacement is reopened.
+_HIDES = """({shown}
+          OR ({own} IN ('draft', 'qc_pending') AND {a}.qc_at IS NOT NULL))"""
+
+
+def _shown(alias: str) -> str:
+    return (_SHOWN.replace("{own}", _OWN_STATE).replace("{notes}", _OWN_NOTES)).replace(
+        "{a}", alias
+    )
+
+
+def _hides(alias: str) -> str:
+    return (
+        _HIDES.replace("{shown}", _shown(alias)).replace("{own}", _OWN_STATE)
+    ).replace("{a}", alias)
+
+
+PUBLIC_STATE = _OWN_STATE.replace("{a}", "o")
+_NO_LATER_VERSION = """(%SHOWN_O%
+      AND NOT EXISTS (
+        SELECT 1 FROM register_observations n
+        WHERE n.station_id = o.station_id AND n.kind = o.kind
+          AND n.observed_at = o.observed_at
+          AND (n.created_at, n.id) > (o.created_at, o.id)
+          AND %HIDES_N%))"""
+PUBLIC_ROW = _NO_LATER_VERSION.replace("%SHOWN_O%", _shown("o")).replace(
+    "%HIDES_N%", _hides("n")
+)
+
+
+def public_query(sql: str) -> TextClause:
+    """``sql`` with ``%PUBLIC_ROW%`` and ``%PUBLIC_STATE%`` filled in, as a query."""
+    return text(
+        sql.replace("%PUBLIC_ROW%", PUBLIC_ROW).replace("%PUBLIC_STATE%", PUBLIC_STATE)
+    )
+
+
+# An hour older than this is no current condition. The bound also keeps the query
+# from walking the archive; the page has its notice for "no reading".
+LATEST_LOOKBACK = timedelta(days=7)
+
+
 # /public/current never shows archive data: historical rows are left out of
 # the newest reading and of the day's extremes (the month summary keeps them).
 async def latest(session: AsyncSession, now: datetime) -> PublicObservation | None:
     result = await session.execute(
-        text(
+        public_query(
             """
-            SELECT o.station_id, o.station_name, o.observed_at, o.state, o.body
+            SELECT o.station_id, o.station_name, o.observed_at,
+                   %PUBLIC_STATE% AS state, o.body
             FROM register_observations o
-            WHERE o.kind = 'SYNOP'
-              AND o.station_id = :station
-              AND o.state NOT IN ('rejected', 'superseded', 'historical')
-              AND o.observed_at <= :latest
-              AND NOT EXISTS (
-                SELECT 1 FROM register_observations newer
-                WHERE newer.supersedes_id = o.id AND newer.state <> 'rejected'
-              )
+            WHERE o.kind = 'SYNOP' AND o.station_id = :station
+              AND o.observed_at <= :latest AND o.observed_at >= :oldest
+              AND %PUBLIC_ROW%
+              AND %PUBLIC_STATE% <> 'historical'
             ORDER BY o.observed_at DESC, o.created_at DESC
             LIMIT 1
             """
@@ -394,7 +468,9 @@ async def latest(session: AsyncSession, now: datetime) -> PublicObservation | No
         # A reading timed in the future is a typo; never show it as current.
         {
             "station": MBIA_STATION,
+            "import_mark": IMPORT_NOTE_PREFIX,
             "latest": now.astimezone(UTC) + timedelta(minutes=15),
+            "oldest": now.astimezone(UTC) - LATEST_LOOKBACK,
         },
     )
     row = result.mappings().first()
@@ -437,24 +513,21 @@ async def _day_extremes(
     reported extremes instead of dropping them (owner, 10 Nov 2026).
     """
     result = await session.execute(
-        text(
+        public_query(
             """
             SELECT o.body
             FROM register_observations o
-            WHERE o.kind = 'SYNOP'
-              AND o.station_id = :station
-              AND o.state NOT IN ('rejected', 'superseded', 'historical')
+            WHERE o.kind = 'SYNOP' AND o.station_id = :station
               AND o.observed_at >= :start AND o.observed_at < :before
-              AND NOT EXISTS (
-                SELECT 1 FROM register_observations newer
-                WHERE newer.supersedes_id = o.id AND newer.state <> 'rejected'
-              )
+              AND %PUBLIC_ROW%
+              AND %PUBLIC_STATE% <> 'historical'
             ORDER BY o.observed_at DESC, o.created_at DESC
             LIMIT 24
             """
         ),
         {
             "station": MBIA_STATION,
+            "import_mark": IMPORT_NOTE_PREFIX,
             "start": grenada_day_start(observed_at),
             "before": observed_at,
         },
@@ -482,21 +555,16 @@ RAIN_DAY_MM = Decimal("0.2")
 HEAVY_RAIN_MM = Decimal(10)
 DRY_DAY_MM = Decimal(1)
 
-_MONTH_SQL = text(
+_MONTH_SQL = public_query(
     """
     WITH usable AS (
-      SELECT o.station_name, o.observed_at, o.state,
+      SELECT o.station_name, o.observed_at, %PUBLIC_STATE% AS state,
              CASE WHEN jsonb_typeof(o.body -> 'workbook') = 'object'
                   THEN o.body -> 'workbook' ELSE o.body END AS wb
       FROM register_observations o
-      WHERE o.kind = 'SYNOP'
-        AND o.station_id = :station
-        AND o.state NOT IN ('rejected', 'superseded')
+      WHERE o.kind = 'SYNOP' AND o.station_id = :station
         AND o.observed_at >= :start AND o.observed_at < :stop
-        AND NOT EXISTS (
-          SELECT 1 FROM register_observations newer
-          WHERE newer.supersedes_id = o.id AND newer.state <> 'rejected'
-        )
+        AND %PUBLIC_ROW%
     ),
     raw AS (
       SELECT station_name, observed_at, state,
@@ -569,20 +637,15 @@ _MONTH_SQL = text(
 
 # The workbook of every usable reading, for wind (decoded in Python with the
 # same ``wind`` and ``gust`` the latest-observation card uses).
-_WIND_SQL = text(
+_WIND_SQL = public_query(
     """
     SELECT o.observed_at,
            CASE WHEN jsonb_typeof(o.body -> 'workbook') = 'object'
                 THEN o.body -> 'workbook' ELSE o.body END AS wb
     FROM register_observations o
-    WHERE o.kind = 'SYNOP'
-      AND o.station_id = :station
-      AND o.state NOT IN ('rejected', 'superseded')
+    WHERE o.kind = 'SYNOP' AND o.station_id = :station
       AND o.observed_at >= :start AND o.observed_at < :stop
-      AND NOT EXISTS (
-        SELECT 1 FROM register_observations newer
-        WHERE newer.supersedes_id = o.id AND newer.state <> 'rejected'
-      )
+      AND %PUBLIC_ROW%
     ORDER BY o.observed_at
     """
 )
@@ -694,7 +757,12 @@ async def month_summary(
         return None
     # A reading timed in the future is a typo (same guard as ``latest``).
     cutoff = min(stop, now + timedelta(minutes=15))
-    window = {"station": MBIA_STATION, "start": start, "stop": cutoff}
+    window = {
+        "station": MBIA_STATION,
+        "import_mark": IMPORT_NOTE_PREFIX,
+        "start": start,
+        "stop": cutoff,
+    }
     result = await session.execute(
         _MONTH_SQL,
         {

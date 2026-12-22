@@ -65,7 +65,7 @@
  "tests/auth/test_token_ttl.py": 0.1,
  "tests/auth/test_user_management.py": 2.0,
  "tests/auth/test_utils.py": 0.0,
- "tests/aviation_reports/test_aviation_rules.py": 0.5,
+ "tests/test_aviation_rules.py": 0.5,
  "tests/baseline/test_approval_safety.py": 0.7,
  "tests/baseline/test_balance_import.py": 2.4,
  "tests/baseline/test_baseline.py": 8.4,

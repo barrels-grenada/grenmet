@@ -148,6 +148,7 @@ function Summary({
       {(alert.info ?? []).map((info) => (
         <InfoFacts info={info} key={info.id} />
       ))}
+      {alert.note ? <Fact term="Public note">{alert.note}</Fact> : null}
       {goesOut ? (
         <Fact term="Who will get it">{audience(alert, emergency)}</Fact>
       ) : null}
@@ -465,6 +466,11 @@ function EmergencyForm({
           value={reason}
         />
       </div>
+      <p className="text-body-sm">
+        The desk first checks whether someone changed this warning. If it cannot
+        read the saved warning within 3 seconds, it publishes without that
+        check.
+      </p>
       {askImport ? (
         <ImportTick checked={importChecked} onChange={setImportChecked} />
       ) : null}

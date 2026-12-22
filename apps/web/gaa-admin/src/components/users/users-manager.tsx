@@ -1,11 +1,7 @@
 "use client";
 "use no memo";
 
-import {
-  useAuthGetRoleAssignments,
-  useAuthGetRoles,
-  useAuthGetUsers,
-} from "@barrelsgd/api-client";
+import { useAuthGetRoleAssignments } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
@@ -58,11 +54,14 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { TableSkeleton } from "@/components/data-table/table-skeleton";
 import { AddStaffDialog } from "./add-staff-dialog";
 import { CreateAccountDialog } from "./create-account-dialog";
 import { CreateUserDialog } from "./create-user-dialog";
+import { PagesNotice } from "./pages-notice";
+import { useAllRoles, useAllUsers } from "./use-all-pages";
 import { usersColumns } from "./users-columns";
 import {
   roleFilterOptions,
@@ -71,21 +70,49 @@ import {
 } from "./users-row";
 import { UsersTable } from "./users-table";
 
+// With part of the list missing, "no match" would not be known to be true.
+const notAllLoaded = (
+  <Empty className="p-6" role="status">
+    <EmptyHeader>
+      <EmptyTitle>Not everything is loaded</EmptyTitle>
+      <EmptyDescription>
+        A person who is not shown here may still have an account.
+      </EmptyDescription>
+    </EmptyHeader>
+  </Empty>
+);
+
+function countLabel(loaded: number, total: number): string {
+  if (loaded < total) return `${loaded} of ${total} people loaded`;
+  return `${total} ${total === 1 ? "person" : "people"}`;
+}
+
+/** Step back to the last page when the one being shown no longer exists. */
+function useLastPageLimit(
+  matching: number,
+  setPagination: Dispatch<SetStateAction<PaginationState>>
+) {
+  useEffect(() => {
+    setPagination((current) => {
+      const last = Math.max(Math.ceil(matching / current.pageSize) - 1, 0);
+      return current.pageIndex > last
+        ? { ...current, pageIndex: last }
+        : current;
+    });
+  }, [matching, setPagination]);
+}
+
 export function UsersManager() {
   const actor = useSessionUser();
-  const usersQuery = useAuthGetUsers({
-    query: { page: 1, size: 100 },
-  });
-  const rolesQuery = useAuthGetRoles({
-    query: { page: 1, size: 100 },
-  });
+  const usersQuery = useAllUsers();
+  const rolesQuery = useAllRoles();
   const assignmentsQuery = useAuthGetRoleAssignments({});
 
-  const roles = useMemo(() => rolesQuery.data?.data ?? [], [rolesQuery.data]);
+  const roles = useMemo(() => rolesQuery.data?.items ?? [], [rolesQuery.data]);
   const rows = useMemo(
     () =>
       toUserRows(
-        usersQuery.data?.data ?? [],
+        usersQuery.data?.items ?? [],
         roles,
         assignmentsQuery.data?.data ?? []
       ),
@@ -130,6 +157,14 @@ export function UsersManager() {
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
   });
+
+  // A refreshed list can be shorter than the page being shown.
+  useLastPageLimit(table.getFilteredRowModel().rows.length, setPagination);
+
+  const peopleGap = usersQuery.data?.gap ?? null;
+  const rolesGap = rolesQuery.data?.gap ?? null;
+  const incomplete = Boolean(peopleGap || rolesGap);
+  const peopleCount = countLabel(rows.length, usersQuery.data?.total ?? 0);
 
   const roleOptions = roleFilterOptions(roles);
   const searchQuery =
@@ -272,6 +307,22 @@ export function UsersManager() {
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 px-0">
+        {incomplete && (
+          <div className="px-4">
+            <PagesNotice
+              busy={usersQuery.isFetching || rolesQuery.isFetching}
+              gaps={[
+                ["staff", peopleGap],
+                ["roles", rolesGap],
+              ]}
+              onRetry={() => {
+                usersQuery.refetch();
+                rolesQuery.refetch();
+              }}
+            />
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-3 px-4">
           <div className="flex flex-wrap items-center gap-3">
             <Select
@@ -316,7 +367,7 @@ export function UsersManager() {
 
         <div className="flex items-center justify-between gap-3 px-4">
           <div className="text-muted-foreground text-sm tabular-nums">
-            {selectedCount} selected
+            {peopleCount} · {selectedCount} selected
           </div>
 
           <Tabs defaultValue="list">
@@ -331,7 +382,10 @@ export function UsersManager() {
           </Tabs>
         </div>
 
-        <UsersTable emptyState={emptyState} table={table} />
+        <UsersTable
+          emptyState={incomplete ? notAllLoaded : emptyState}
+          table={table}
+        />
       </CardContent>
     </Card>
   );

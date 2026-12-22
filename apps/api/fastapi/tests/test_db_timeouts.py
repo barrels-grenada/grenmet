@@ -4,6 +4,7 @@ import ast
 import time
 import uuid
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from alembic.operations import Operations
@@ -40,6 +41,29 @@ def test_idle_in_transaction_args_follow_seconds() -> None:
         "server_settings": {"idle_in_transaction_session_timeout": "300000"}
     }
     assert db_timeouts.idle_in_transaction_connect_args(0) == {}
+
+
+async def test_secondary_idle_limit_can_be_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.wxproducts import database as weather
+
+    monkeypatch.setattr(settings, "DB_IDLE_IN_TRANSACTION_TIMEOUT", 0)
+    monkeypatch.setattr(settings, "DB_STATEMENT_TIMEOUT_SECONDS", 9)
+    monkeypatch.setattr(weather, "_engine", None)
+    monkeypatch.setattr(
+        weather.wxproducts_settings, "DATABASE_URL", "postgresql:///pool_test"
+    )
+    engine = weather.get_engine()
+    assert engine is not None
+    connect = Mock(side_effect=RuntimeError("stop before connect"))
+    monkeypatch.setattr(engine.dialect, "connect", connect)
+    with pytest.raises(RuntimeError, match="stop before connect"):
+        await engine.connect()
+    startup = connect.call_args.kwargs["server_settings"]
+    assert "idle_in_transaction_session_timeout" not in startup
+    assert startup["statement_timeout"] == "9000"
+    assert startup["application_name"] == f"{settings.ENVIRONMENT}.api"
 
 
 @pytest.mark.usefixtures("db_async")

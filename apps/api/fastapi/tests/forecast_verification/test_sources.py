@@ -203,7 +203,7 @@ async def _reading(
     *,
     state: str = "accepted",
     supersedes: UUID | None = None,
-    **workbook: str,
+    **workbook: object,
 ) -> UUID:
     identifier = uuid4()
     await session.execute(
@@ -264,6 +264,18 @@ async def test_only_approved_recorded_values_count(register: AsyncSession) -> No
     day = found[DAY]
     assert day.max_c == Decimal("31.8")
     assert day.min_c == Decimal("24.1")
+    assert day.rain_mm == Decimal("12.3")
+
+
+async def test_a_stored_value_that_is_not_text_does_not_count(
+    register: AsyncSession,
+) -> None:
+    await _reading(register, at(10, 10), s3_max_temp="312", s3_rainfall_24h="0123")
+    await _reading(
+        register, at(10, 22), s3_max_temp=450, s3_min_temp=100, s3_rainfall_24h=9998
+    )
+    (day,) = await register_source.observed_days("78958", DAY, DAY)
+    assert (day.max_c, day.min_c) == (Decimal("31.2"), None)
     assert day.rain_mm == Decimal("12.3")
 
 

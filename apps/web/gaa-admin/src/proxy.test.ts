@@ -68,6 +68,14 @@ describe("proxy matcher", () => {
     expect(runsProxyOn("/wxwatch/2026/02/06/12/wg8conv.GIF")).toBe(false);
   });
 
+  it("keeps the API proxy route out of the proxy, so its body is not copied first (#2351)", () => {
+    expect(runsProxyOn("/api/v1/x")).toBe(false);
+    expect(runsProxyOn("/api/v1/hr/documents")).toBe(false);
+    // The lookahead needs the slash: only the real prefix is exempt.
+    expect(runsProxyOn("/api")).toBe(true);
+    expect(runsProxyOn("/apiary")).toBe(true);
+  });
+
   it("still lets the framework and app assets through", () => {
     expect(runsProxyOn("/_next/static/chunk.js")).toBe(false);
     expect(runsProxyOn("/favicon.ico")).toBe(false);
@@ -102,6 +110,64 @@ it("routes archive downloads to FastAPI without stripping their path", () => {
   );
   expect(response.headers.get("x-middleware-rewrite")).toBe(
     "http://trusted-api:8000/api/v1/wxwatch/images/cimss/chart.gif"
+  );
+});
+
+describe("address headers on the rewrites to FastAPI", () => {
+  const paths = [
+    "/_backend/browser-session",
+    "/_backend/weather/products",
+    "/_backend/wxwatch/assets/asset-1",
+  ];
+  const call = (path: string) =>
+    proxy(
+      new NextRequest(`https://admin.test${path}`, {
+        headers: {
+          "cf-connecting-ip": "198.51.100.9",
+          cookie: "test-session=abc",
+          "x-forwarded-for": "203.0.113.7, 198.51.100.9",
+          "x-real-ip": "203.0.113.7",
+        },
+      })
+    );
+
+  it.each(paths)("sends only Cloudflare's address on a Worker: %s", (path) => {
+    vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+    const { headers } = call(path);
+    vi.unstubAllGlobals();
+
+    const kept = headers.get("x-middleware-override-headers")?.split(",");
+    expect(kept).not.toContain("x-forwarded-for");
+    expect(kept).toContain("cookie");
+    expect(headers.get("x-middleware-request-x-real-ip")).toBe("198.51.100.9");
+  });
+
+  it.each(paths)("drops both headers without Cloudflare's: %s", (path) => {
+    vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+    const { headers } = proxy(
+      new NextRequest(`https://admin.test${path}`, {
+        headers: {
+          cookie: "test-session=abc",
+          "x-forwarded-for": "203.0.113.7",
+          "x-real-ip": "203.0.113.7",
+        },
+      })
+    );
+    vi.unstubAllGlobals();
+
+    const kept = headers.get("x-middleware-override-headers")?.split(",");
+    expect(kept).toContain("cookie");
+    expect(kept).not.toContain("x-forwarded-for");
+    expect(kept).not.toContain("x-real-ip");
+  });
+
+  it.each(paths)(
+    "leaves the headers to our own proxy elsewhere: %s",
+    (path) => {
+      expect(
+        call(path).headers.get("x-middleware-override-headers")
+      ).toBeNull();
+    }
   );
 });
 

@@ -1098,6 +1098,16 @@ async def opslog_entry(w: World) -> Params:
     }
 
 
+async def opslog_handover(w: World) -> Params:
+    log_id = (await _made(w, "/opslog/org/logs", {"name": "Matrix handover"}))["id"]
+    made = await _made(
+        w,
+        f"/opslog/org/logs/{log_id}/handovers",
+        {"period_from": "2026-11-25T00:00:00Z", "period_to": "2026-11-25T08:00:00Z"},
+    )
+    return {"log_id": log_id, "handover_id": made["id"]}
+
+
 def _warning_body() -> dict[str, Any]:
     start = datetime.now(UTC) - timedelta(minutes=5)
     return {
@@ -1817,6 +1827,25 @@ CASES: list[Case] = [
     Case("GET", f"{OL}/categories", opslog_entry),
     Case("POST", f"{OL}/categories", opslog_entry, {"name": "Taken over"}),
     Case("GET", f"{OL}/entries", opslog_entry),
+    Case("PUT", f"{OE}/follow-up", opslog_entry, {"open": True}),
+    Case("GET", f"{OL}/handovers", opslog_handover),
+    Case(
+        "POST",
+        f"{OL}/handovers",
+        opslog_handover,
+        # The next shift: the factory already handed the first one over.
+        {"period_from": "2026-11-25T08:00:00Z", "period_to": "2026-11-25T16:00:00Z"},
+    ),
+    Case("GET", "/opslog/org/handovers/{handover_id}", opslog_handover),
+    Case("GET", "/opslog/org/handovers/{handover_id}/pdf", opslog_handover),
+    Case("POST", "/opslog/org/handovers/{handover_id}/take-back", opslog_handover),
+    # A's owner made it, so A's own call is a 409: someone else acknowledges.
+    Case(
+        "POST",
+        "/opslog/org/handovers/{handover_id}/acknowledge",
+        opslog_handover,
+        control_ok=False,
+    ),
     Case("POST", f"{OL}/entries", opslog_entry, {"text": "Matrix probe"}),
     Case("GET", f"{OL}/summary-subscription", opslog_entry),
     Case("PUT", f"{OL}/summary-subscription", opslog_entry, {"subscribed": True}),

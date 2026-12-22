@@ -45,6 +45,9 @@ function Entries({ base, page }: { base: string; page: OpsLogEntryPage }) {
             {entry.author_name ?? entry.source}
             {entry.location ? `, ${entry.location}` : ""}
             {entry.private ? ", private" : ""}
+            {entry.follow_up_at && !entry.follow_up_closed_at
+              ? ", open item"
+              : ""}
             {entry.comment_count > 0
               ? `, ${entry.comment_count} update${entry.comment_count === 1 ? "" : "s"}`
               : ""}
@@ -91,12 +94,20 @@ export default async function LogPage({
         result.kind === "ok" ? `${result.organisationName}, ops log` : "Ops log"
       }
     >
-      <a
-        className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
-        href={base}
-      >
-        Back to Now
-      </a>
+      <div className="flex flex-wrap gap-2">
+        <a
+          className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+          href={base}
+        >
+          Back to Now
+        </a>
+        <a
+          className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+          href={`${base}/log/handovers`}
+        >
+          Shift handover
+        </a>
+      </div>
       {result.kind === "ok" ? (
         <>
           <form

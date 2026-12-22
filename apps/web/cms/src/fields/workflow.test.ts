@@ -40,6 +40,36 @@ describe("scheduled show and take-off times", () => {
   });
 });
 
+describe("the author name saved on a post", () => {
+  const stamp = (args: Record<string, unknown>) =>
+    stampPublication({ data: { status: "draft" }, ...args } as never);
+  const account = { id: 3, username: "asha.example", email: "a@example.test" };
+
+  it("is the name the API gives for the author", () => {
+    const user = { ...account, shownName: "Asha Example" };
+    expect(stamp({ operation: "create", req: { user } })).toMatchObject({
+      authorName: "Asha Example",
+    });
+  });
+  it("is empty with no name, never the username or address", () => {
+    for (const shownName of [null, undefined, " "])
+      expect(
+        stamp({ operation: "create", req: { user: { ...account, shownName } } })
+      ).toMatchObject({ authorName: null });
+  });
+  it("does not change when someone else edits the post", () => {
+    const user = { ...account, id: 4, shownName: "Kim Example" };
+    for (const authorName of ["Asha Example", "asha.example", null])
+      expect(
+        stamp({
+          operation: "update",
+          originalDoc: { author: 3, authorName },
+          req: { user },
+        })
+      ).toMatchObject({ author: 3, authorName });
+  });
+});
+
 const hook = enforceReview("cms.publish.stories");
 const run = (data: Record<string, unknown>, original: unknown, user: unknown) =>
   hook({ data, originalDoc: original, req: { user } } as never);

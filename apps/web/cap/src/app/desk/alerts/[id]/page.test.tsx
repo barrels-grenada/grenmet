@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deskAlert } from "@/test/desk-alert.fixture";
 import {
   DISSEMINATION_RECORDER_ID,
+  DISSEMINATION_RECORDER_NAME,
   disseminationEntry,
   disseminationLog,
   postEventReview,
@@ -242,7 +243,7 @@ describe("/desk/alerts/[id] who was told", () => {
       expect(section).toHaveTextContent("Duty officer, airport tower");
       expect(section).toHaveTextContent("Airport duty desk confirmed receipt");
       expect(section).toHaveTextContent("21 Dec 2026, 14:30 AST");
-      expect(section).toHaveTextContent("Staff member");
+      expect(section).toHaveTextContent(DISSEMINATION_RECORDER_NAME);
       expect(section).not.toHaveTextContent(DISSEMINATION_RECORDER_ID);
       view.unmount();
     }
@@ -403,7 +404,7 @@ describe("/desk/alerts/[id] review notes", () => {
       const view = render(await page());
       const section = screen.getByRole("region", NOTES);
       expect(section).toHaveTextContent("21 Dec 2026, 14:35 AST");
-      expect(section).toHaveTextContent("Staff member");
+      expect(section).toHaveTextContent(DISSEMINATION_RECORDER_NAME);
       expect(section).toHaveTextContent(
         "Rain gauges passed the warning level twice."
       );

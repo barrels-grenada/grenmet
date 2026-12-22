@@ -1,7 +1,8 @@
 """WIS2 side of the eRegister browser journey (#3071, ADR-0081 step 5).
 
-The journeys stack has no wis2box and no worker. Two steps stand in for them,
-both only against a database on this machine:
+The journeys stack has no wis2box, and its worker leaves out the WIS2 transfer job
+(``scripts/e2e_worker.py``, #4632), so only ``drain`` moves a file and the journey
+knows when. These steps run only against a database on this machine:
 
     create-database  creates the separate eRegister database if it is missing
                      (``scripts/verification/e2e-api.sh prepare`` then migrates it);

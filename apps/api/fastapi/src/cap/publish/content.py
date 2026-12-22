@@ -77,26 +77,30 @@ async def _info_for(session: AsyncSession, alert_id: uuid.UUID) -> CapInfo | Non
     ).first()
 
 
+async def referenced_alert(session: AsyncSession, alert: CapAlert) -> CapAlert | None:
+    """The warning a message refers to (its first reference)."""
+    reference = (
+        await session.scalars(
+            select(CapReference)
+            .where(CapReference.alert_id == alert.id)
+            .order_by(CapReference.sequence)
+        )
+    ).first()
+    if reference is None:
+        return None
+    referenced: CapAlert | None = await session.scalar(
+        select(CapAlert).where(CapAlert.identifier == reference.identifier)
+    )
+    return referenced
+
+
 async def load_content(
     *, session: AsyncSession, alert: CapAlert
 ) -> AlertContent | None:
     """Content for an alert; a Cancel borrows the text of the alert it cancels."""
     info = await _info_for(session, alert.id)
     if info is None:
-        reference = (
-            await session.scalars(
-                select(CapReference)
-                .where(CapReference.alert_id == alert.id)
-                .order_by(CapReference.sequence)
-            )
-        ).first()
-        referenced = (
-            await session.scalar(
-                select(CapAlert).where(CapAlert.identifier == reference.identifier)
-            )
-            if reference
-            else None
-        )
+        referenced = await referenced_alert(session, alert)
         info = await _info_for(session, referenced.id) if referenced else None
     if info is None:
         return None

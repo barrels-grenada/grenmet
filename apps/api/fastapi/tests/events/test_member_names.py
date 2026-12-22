@@ -2,9 +2,12 @@
 
 import re
 import uuid
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from limits.storage import MemoryStorage, memory
+from limits.strategies import MovingWindowRateLimiter
 from sqlalchemy import select, update
 
 from src.auth.models import User
@@ -145,6 +148,48 @@ def test_an_own_name_that_also_starts_the_email_address(
         email=f"{email}@example.test",
     )
     assert (member.handle, member.name) == shown
+
+
+@pytest.mark.parametrize("email", ["old.name", "old--name", "old.-name", "Old__Name"])
+@pytest.mark.parametrize(
+    "handle", ["old-name", "old--name", "old-name-", "old---name--", "old--name--3f9a"]
+)
+def test_more_hyphens_make_no_other_address(handle: str, email: str):
+    for saved in ("Asha", "Spice Runner"):
+        member = member_names.shown_member(
+            ID,
+            handle,
+            saved,
+            first="Asha",
+            last="Example",
+            email=f"{email}@example.test",
+        )
+        assert (member.handle, member.name) == (NEUTRAL, saved)
+
+
+@pytest.mark.parametrize(
+    ("handle", "start", "shown"),
+    [
+        ("old--name-of-the-long-road", "old.name.of.the.long.road", NEUTRAL),
+        ("old-name--of-the-long", "old.name.of.the.long.road", NEUTRAL),
+        # Long only because of its hyphens, so it says no more than "old-n".
+        ("old" + "-" * 19 + "n", "old.name.of.the.long.road", None),
+        # The member's own name, typed with more hyphens.
+        ("asha--example", "asha--example", None),
+    ],
+)
+def test_an_address_is_as_long_as_it_is_without_extra_hyphens(
+    handle: str, start: str, shown: str | None
+):
+    member = member_names.shown_member(
+        ID,
+        handle,
+        "Asha",
+        first="Asha",
+        last="Example",
+        email=f"{start}@example.test",
+    )
+    assert (member.handle, member.name) == (shown or handle, "Asha")
 
 
 def test_long_names_are_compared_as_they_were_shortened():
@@ -307,6 +352,18 @@ async def test_an_older_profile_is_neutral_everywhere_and_its_address_still_work
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("handle", ["asha--example", "asha-example-"])
+async def test_an_older_address_with_more_hyphens_is_neutral_too(events_db, handle):
+    asha = _nameless()
+    await _older_member(events_db, asha, handle=handle, display_name="Spice Runner")
+    async with client_as(None) as client:
+        person = await client.get(f"{BASE}/people/{handle}")
+    assert person.status_code == 200, person.text
+    assert person.json()["handle"] == member_names.neutral_handle(asha.id)
+    assert await _saved(events_db, asha) == (handle, "Spice Runner")
+
+
+@pytest.mark.asyncio
 async def test_a_name_added_to_the_account_is_not_published(events_db):
     asha = _nameless()
     await _older_member(
@@ -380,6 +437,8 @@ async def test_a_chosen_name_is_shown_or_refused_never_swapped(events_db):
             {"display_name": "A.Example"},
             {"display_name": "asha@example.test"},
             {"handle": "a-example"},
+            {"handle": "a--example"},
+            {"handle": "a-example-"},
             {"handle": "member-3f9a21bc"},
             {"handle": member_names.neutral_handle(asha.id)},
         ):
@@ -508,6 +567,48 @@ def limits(monkeypatch):
     limiter.reset()
     yield
     limiter.reset()
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """A clock for the limiter alone, whose counts are kept in memory for the test."""
+    clock = SimpleNamespace(now=1_800_000_000.0)
+    monkeypatch.setattr(memory, "time", SimpleNamespace(time=lambda: clock.now))
+    counts = MovingWindowRateLimiter(MemoryStorage())
+    monkeypatch.setattr(limiter, "_limiter", counts)
+    monkeypatch.setattr(limiter, "_fallback_limiter", counts)
+    return clock
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("limits")
+@pytest.mark.parametrize(
+    ("method", "path", "body", "a_minute", "an_hour"),
+    [
+        ("GET", "people/dana", None, 60, 600),
+        ("PATCH", "me/profile", {"headline": "Runner"}, 10, 60),
+    ],
+)
+async def test_the_hour_is_counted_over_many_minutes(
+    events_db, clock, method: str, path: str, body: Any, a_minute: int, an_hour: int
+):
+    await profiles(events_db, ALEX, DANA)
+    async with client_as(ALEX) as client:
+
+        async def status() -> int:
+            answer = await client.request(method, f"{BASE}/{path}", json=body)
+            return answer.status_code
+
+        for minute in range(an_hour // a_minute):
+            answers = {await status() for _ in range(a_minute)}
+            assert answers == {200}, minute
+            # Refused for this minute, and not counted for the hour.
+            assert await status() == 429
+            clock.now += 61
+        # A new minute, but the hour is used up.
+        assert await status() == 429
+        clock.now += 60 * 60
+        assert await status() == 200
 
 
 @pytest.mark.asyncio

@@ -108,14 +108,16 @@ class ShownMember:
 
 def _spells(handle: str, text: str) -> bool:
     """Whether an address is the one made from this text, or a longer one that a member
-    typed from it."""
-    return handle == handle_base(text) or (
-        len(handle) > _MADE_LENGTH and _in_address_form(text).startswith(handle)
+    typed from it. Both are compared in the same form, however many hyphens were typed."""
+    typed = _in_address_form(handle)
+    return typed == handle_base(text).strip("-") or (
+        len(typed) > _MADE_LENGTH and _in_address_form(text).startswith(typed)
     )
 
 
 def _made_from(handle: str, text: str) -> bool:
-    return _spells(handle, text) or _spells(_TAKEN_SUFFIX.sub("", handle), text)
+    whole = _in_address_form(handle)
+    return _spells(whole, text) or _spells(_TAKEN_SUFFIX.sub("", whole), text)
 
 
 def _made_from_own_name(handle: str, name: str, start_of_email: str) -> bool:

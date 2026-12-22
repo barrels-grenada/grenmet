@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const getManaged = vi.fn();
+const getPerson = vi.fn();
 const chosen = vi.fn();
 
 vi.mock("react", async (importOriginal) => ({
@@ -15,9 +16,21 @@ vi.mock("./organiser-choice", () => ({ chosenOrganiser: () => chosen() }));
 vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
   eventsGetManagedOrganiser: (...args: unknown[]) => getManaged(...args),
+  eventsGetPerson: (...args: unknown[]) => getPerson(...args),
 }));
 
-const { getManagedAccess, getManagedOrganiser } = await import("./events-api");
+const { getManagedAccess, getManagedOrganiser, getPersonByHandle } =
+  await import("./events-api");
+
+function refused(status: number) {
+  return new ResponseError({
+    data: {},
+    status,
+    statusText: "",
+    request: new Request("http://api.test"),
+    response: new Response(),
+  });
+}
 
 function forbidden(detail: string, code?: string) {
   return new ResponseError({
@@ -31,6 +44,23 @@ function forbidden(detail: string, code?: string) {
 
 const reject = (error: unknown) => ({
   unwrap: async () => Promise.reject(error),
+});
+
+describe("getPersonByHandle", () => {
+  it.each([
+    [404, null],
+    [429, "busy"],
+  ])("reads a %i as %s, not as a failure", async (status, expected) => {
+    getPerson.mockReturnValue(reject(refused(status)));
+    expect(await getPersonByHandle("dana")).toBe(expected);
+  });
+
+  it("lets any other failure throw to the error boundary", async () => {
+    getPerson.mockReturnValue(reject(refused(503)));
+    await expect(getPersonByHandle("dana")).rejects.toMatchObject({
+      status: 503,
+    });
+  });
 });
 
 describe("getManagedAccess", () => {

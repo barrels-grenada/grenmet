@@ -52,12 +52,12 @@ allowedDeprecatedVersions:
 
 catalog:
   # GMS editorial CMS (keep Payload packages on the same exact version)
-  payload: 3.96.0
-  "@payloadcms/next": 3.96.0
-  "@payloadcms/db-postgres": 3.96.0
-  "@payloadcms/ui": 3.96.0
-  "@payloadcms/email-resend": 3.96.0
-  "@payloadcms/richtext-lexical": 3.96.0
+  payload: 3.97.0
+  "@payloadcms/next": 3.97.0
+  "@payloadcms/db-postgres": 3.97.0
+  "@payloadcms/ui": 3.97.0
+  "@payloadcms/email-resend": 3.97.0
+  "@payloadcms/richtext-lexical": 3.97.0
   # Payload 3.90.2 supports GraphQL 16; revisit when its peer range allows 17.
   graphql: ^16.15.0
   react-markdown: "^10.1.0"
@@ -65,7 +65,7 @@ catalog:
   # Core
   react: ^19.3.1
   react-dom: ^19.3.1
-  next: 16.5.1
+  next: 16.5.3
   babel-plugin-react-compiler: "^1.0.0"
   server-only: "0.0.1"
   # Barcode reading where the browser has no BarcodeDetector (iPhone Safari):
@@ -99,10 +99,10 @@ catalog:
   "@turf/boolean-point-in-polygon": "^7.5.1"
 
   # Data fetching
-  "@tanstack/react-query": ^5.108.7
+  "@tanstack/react-query": ^5.108.8
 
   # UI
-  lucide-react: ^1.92.0
+  lucide-react: ^1.94.0
 
   # Brand marks for the GMS footer social links (CC0). Pinned exactly.
   simple-icons: 16.41.0
@@ -114,14 +114,14 @@ catalog:
   sonner: "^2.0.8"
   recharts: "^3.11.3"
   vaul: "^1.1.2"
-  react-resizable-panels: "^4.27.3"
+  react-resizable-panels: "^4.27.5"
   input-otp: "^1.5.0"
   qrcode: "^1.5.4"
   "@types/qrcode": "^1.5.6"
   embla-carousel-react: "^8.6.0"
 
   # Studio demo dashboards (kanban/invoice drag-drop, logistics map)
-  "@fullcalendar/react": "^7.1.4"
+  "@fullcalendar/react": "^7.2.0"
   "@types/geojson": "^7946.0.16"
 
   # Tables — admin-gms (data tables + virtualised lists)
@@ -163,10 +163,10 @@ catalog:
 
   # Repository tooling
   "@biomejs/biome": "2.6.10"
-  turbo: "^2.11.14"
+  turbo: "^2.11.17"
   ultracite: "8.3.2"
   husky: "^9.1.7"
-  knip: "^6.56.0"
+  knip: "^6.56.2"
   lint-staged: 17.6.2
 
   # MDX — content-collections stack (docs, signal)
@@ -185,7 +185,7 @@ catalog:
   "react-day-picker": "^10.0.3"
 
   # Error tracking
-  "@sentry/nextjs": ^11.24.0
+  "@sentry/nextjs": ^11.28.0
 
   # Next.js on Cloudflare Workers (ADR-0073 phase 2, #2652). Owner approved
   # 9 Dec 2026. Exact versions, each at least two weeks old when added, except
@@ -198,8 +198,8 @@ catalog:
   "@simplewebauthn/browser": ^14.2.0
 
   # Analytics
-  "posthog-js": ^1.461.1
-  "posthog-node": ^6.10.0
+  "posthog-js": ^1.467.0
+  "posthog-node": ^6.12.0
 
   # Testing
   vitest: ^5.1.2
@@ -213,7 +213,7 @@ catalog:
   "@testing-library/jest-dom": "^8.0.0"
   "@testing-library/dom": ^10.4.2
   jsdom: ^31.0.1
-  "@playwright/test": "^1.66.0"
+  "@playwright/test": "^1.66.1"
   # Accessibility checks in the staging journeys (owner approved, 11 Nov 2026).
   "@axe-core/playwright": "^4.14.1"
 

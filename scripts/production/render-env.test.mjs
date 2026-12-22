@@ -2934,6 +2934,8 @@ const NOT_APPROVED = {
   "an image after a carriage return": `# note\r${RECOVERY_IMAGE}\n`,
   "an image after a form feed": `# note\f${RECOVERY_IMAGE}\n`,
   "an image after a Unicode line break": `# note\u2028${RECOVERY_IMAGE}\n`,
+  "a zero byte in a comment": `# note\u0000\n${RECOVERY_IMAGE}\n`,
+  "a tab in a comment": `# note\t\n${RECOVERY_IMAGE}\n`,
 };
 for (const [label, approved] of Object.entries(NOT_APPROVED)) {
   test(`recovery on is refused while the reviewed file holds ${label}`, () => {

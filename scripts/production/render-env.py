@@ -226,11 +226,11 @@ PITR_PUBLIC_KEY = re.compile(
 
 def approved_recovery_image():
     """The one image recovery may run: from the reviewed file, never from a setting."""
-    text = Path(__file__).resolve().with_name("recovery-image.txt").read_bytes()
-    # Only a line feed ends a line, as for recovery-image-scan.yml, which scans this image.
-    lines = text.decode("ascii", "replace").split("\n")
-    images = [line for line in lines if line and not line.startswith("#")]
-    if len(images) != 1 or not RECOVERY_IMAGE.fullmatch(images[0]):
+    # One character per byte: plain text only, so that every reader sees the same lines.
+    text = Path(__file__).resolve().with_name("recovery-image.txt").read_bytes().decode("latin-1")
+    images = [line for line in text.split("\n") if line and not line.startswith("#")]
+    plain = not re.search(r"[^\n -~]", text)
+    if not plain or len(images) != 1 or not RECOVERY_IMAGE.fullmatch(images[0]):
         raise ValueError(
             "PITR_ENABLED needs one approved image in scripts/production/recovery-image.txt, "
             "as ghcr.io/barrels-grenada/postgres-walg@sha256:<digest>"

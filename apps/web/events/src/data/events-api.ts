@@ -158,14 +158,15 @@ export async function getGroupBySlug(
   return group ? toGroupDetail(group) : null;
 }
 
-export async function getPersonByHandle(
-  handle: string
-): Promise<PersonProfile | null> {
-  const person = await orNull(
-    eventsGetPerson({ ...(await options()), path: { handle } }).unwrap()
-  );
-  return person ? toPersonProfile(person) : null;
-}
+/** Metadata and the page share one request against the visitor's limit. */
+export const getPersonByHandle = cache(
+  async (handle: string): Promise<PersonProfile | null> => {
+    const person = await orNull(
+      eventsGetPerson({ ...(await options()), path: { handle } }).unwrap()
+    );
+    return person ? toPersonProfile(person) : null;
+  }
+);
 
 /** The signed-in member's going, saved, groups and followed organisers. */
 export async function getMyPlans(): Promise<Plans> {

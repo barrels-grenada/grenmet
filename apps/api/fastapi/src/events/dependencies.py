@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +18,7 @@ from src.organisations.dependencies import (
     require_staff_session_mfa,
     resolve_org_caller,
 )
+from src.rate_limit import remember_account
 
 from .exceptions import EventsForbidden
 
@@ -37,6 +38,16 @@ optional_member = optional_app_user("events")
 EventsSession = Annotated[AsyncSession, Depends(get_session)]
 EventsMember = Annotated[User, Depends(require_member)]
 EventsViewer = Annotated[User | None, Depends(optional_member)]
+
+
+async def member_page_viewer(request: Request, viewer: EventsViewer) -> User | None:
+    """Count a signed-in viewer's account, a guest's visitor address."""
+    if viewer is not None:
+        remember_account(request, viewer.id)
+    return viewer
+
+
+MemberPageViewer = Annotated[User | None, Depends(member_page_viewer)]
 
 
 async def _require_superuser_mfa(

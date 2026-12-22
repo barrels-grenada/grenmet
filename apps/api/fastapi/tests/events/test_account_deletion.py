@@ -239,6 +239,8 @@ async def test_deleted_member_cannot_be_found(
 
     async with client_as(stay) as client:
         assert (await client.get(f"{BASE}/people/gone")).status_code == 404
+        taken = await client.patch(f"{BASE}/me/profile", json={"handle": "gone"})
+        assert taken.status_code == 409
         network = (await client.get(f"{BASE}/me/network")).json()
         handles = [row["handle"] for row in network["suggestions"]]
         handles += [row["person"]["handle"] for row in network["connections"]]

@@ -14,7 +14,7 @@ from src import idempotency
 from src.dependencies import StepUpAdminUser
 from src.models import ApiError, Message
 from src.openapi_responses import UNAUTHENTICATED, RateLimitedBody
-from src.rate_limit import limiter
+from src.rate_limit import account_address, limiter
 from src.turnstile import events_turnstile_policy, require_turnstile
 
 from . import schemas, service
@@ -24,6 +24,7 @@ from .dependencies import (
     EventsOrganiser,
     EventsSession,
     EventsViewer,
+    MemberPageViewer,
     OrganiserScope,
 )
 from .service import org_orders
@@ -197,9 +198,15 @@ async def get_group(
     description="Respects profile visibility and blocks; restricted profiles show only name and headline.",
     responses=_NOT_FOUND,
 )
+@limiter.limit("60/minute", key_func=account_address, scope="events-member-page")
 async def get_person(
-    *, session: EventsSession, viewer: EventsViewer, handle: Handle
+    *,
+    request: Request,
+    session: EventsSession,
+    viewer: MemberPageViewer,
+    handle: Handle,
 ) -> schemas.ProfilePublic:
+    _ = request
     return await service.get_person(session, handle, _viewer_id(viewer))
 
 

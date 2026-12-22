@@ -8,9 +8,11 @@ import pytest
 from sqlalchemy import select, update
 
 from src.auth.models import User
+from src.config import settings
 from src.events import member_names
 from src.events.models import MemberProfile
 from src.events.schemas import ConnectionCreate
+from src.rate_limit import limiter
 from tests.events.support import (
     ALEX,
     BASE,
@@ -152,6 +154,17 @@ def test_a_neutral_address_leads_back_to_its_member_and_hides_the_id():
     assert member_names.neutral_handle(near)[:8] != NEUTRAL[:8]
     for text in ("asha", "member-3f9a", "m-asha", NEUTRAL[:-1]):
         assert member_names.neutral_handle_owner(text) is None
+
+
+def test_all_neutral_shapes_are_reserved_but_only_base32_is_decoded():
+    for char in "0189-":
+        handle = "m-" + char * 26
+        assert member_names.is_reserved_handle(handle)
+        assert member_names.neutral_handle_owner(handle) is None
+    assert member_names.is_reserved_handle(NEUTRAL)
+    assert not member_names.is_reserved_handle(NEUTRAL[:-1])
+    assert not member_names.is_reserved_handle(NEUTRAL + "a")
+    assert not member_names.is_reserved_handle("x-" + "0" * 26)
 
 
 @pytest.mark.parametrize(
@@ -407,6 +420,7 @@ async def test_a_new_name_needs_a_new_address_when_the_saved_one_is_not_shown(
             refused = await client.patch(url, json=body)
             assert refused.status_code == 422
             assert "handle" in refused.json()["detail"]
+            assert "reserved" in refused.json()["detail"]
             assert await _saved(events_db, asha) == ("old-name", "old.name")
         for handle in ("old-name", neutral):
             person = await client.get(f"{BASE}/people/{handle}")
@@ -417,9 +431,46 @@ async def test_a_new_name_needs_a_new_address_when_the_saved_one_is_not_shown(
         changed = await client.patch(url, json=chosen)
         assert changed.status_code == 200, changed.text
         assert {key: changed.json()[key] for key in chosen} == chosen
+        for handle in ("old-name", neutral):
+            assert (await client.get(f"{BASE}/people/{handle}")).status_code == 404
         # From here the name can change by itself.
         renamed = await client.patch(url, json={"display_name": "Spice Runner"})
         assert renamed.json()["handle"] == "asha"
+
+
+@pytest.mark.asyncio
+async def test_released_addresses_cannot_be_chosen_or_generated(events_db):
+    owner = make_user("Host")
+    await _older_member(events_db, owner, handle="runner", display_name="Runner")
+    url = f"{BASE}/me/profile"
+    async with client_as(owner) as client:
+        for handle in ("coast", "trail"):
+            changed = await client.patch(url, json={"handle": handle})
+            assert changed.status_code == 200, changed.text
+
+    async with client_as(make_user("Runner")) as client:
+        mine = (await client.get(url)).json()
+        assert re.fullmatch(r"runner-[0-9a-f]{4}", mine["handle"])
+        for old in ("runner", "coast"):
+            refused = await client.patch(url, json={"handle": old})
+            assert refused.status_code == 409, refused.text
+            assert (await client.get(f"{BASE}/people/{old}")).status_code == 404
+        assert (await client.get(url)).json() == mine
+
+
+@pytest.mark.asyncio
+async def test_random_addresses_skip_released_handles(events_db, monkeypatch):
+    owner = make_user("Host")
+    old = "member-12345678"
+    await _older_member(events_db, owner, handle=old, display_name="Host")
+    async with client_as(owner) as client:
+        changed = await client.patch(f"{BASE}/me/profile", json={"handle": "trail"})
+        assert changed.status_code == 200
+    candidates = iter([old, "member-abcdef01"])
+    monkeypatch.setattr(member_names, "random_handle", lambda: next(candidates))
+    async with client_as(_nameless()) as client:
+        mine = (await client.get(f"{BASE}/me/profile")).json()
+        assert mine["handle"] == "member-abcdef01"
 
 
 @pytest.mark.asyncio
@@ -467,3 +518,28 @@ async def test_a_neutral_address_belongs_to_one_member(events_db):
             select(MemberProfile.handle).where(MemberProfile.user_id == ALEX.id)
         )
     assert saved == "alex"
+
+
+@pytest.mark.asyncio
+async def test_member_page_limit_counts_all_handles_per_visitor(events_db, monkeypatch):
+    await profiles(events_db, make_user("Host"))
+    secret = "s" * 32
+    monkeypatch.setattr(settings, "TRUSTED_WEB_SECRET", secret)
+    monkeypatch.setattr(limiter, "enabled", True)
+    limiter.reset()
+    first, second = (
+        {"X-Visitor-IP": address, "X-Visitor-Secret": secret}
+        for address in ("192.0.2.1", "192.0.2.2")
+    )
+    url = f"{BASE}/people"
+    try:
+        async with client_as(None) as client:
+            for i in range(60):
+                response = await client.get(f"{url}/missing-{i}", headers=first)
+                assert response.status_code == 404
+            assert (await client.get(f"{url}/host", headers=first)).status_code == 429
+            assert (await client.get(f"{url}/host", headers=second)).status_code == 200
+        async with client_as(make_user("Viewer")) as client:
+            assert (await client.get(f"{url}/host", headers=first)).status_code == 200
+    finally:
+        limiter.reset()

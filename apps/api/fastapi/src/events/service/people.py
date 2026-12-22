@@ -23,19 +23,27 @@ from ..transitions import ConnectionStatus, GroupMemberStatus
 # --- Profiles and people ----------------------------------------------------------
 
 
-async def _unique_handle(db: AsyncSession, seed: str) -> str:
-    base = member_names.handle_base(seed)
-    candidate = base
+async def _claim_handle(db: AsyncSession, handle: str) -> bool:
+    # Profiles from before the reservation table still own their saved address.
+    taken = await db.scalar(
+        select(MemberProfile.user_id).where(MemberProfile.handle == handle)
+    )
+    return taken is None and await member_names.reserve_handle(db, handle)
+
+
+async def _unique_handle(db: AsyncSession, seed: str | None) -> str:
+    if seed:
+        base = member_names.handle_base(seed)
+        candidate = base
+        for _ in range(6):
+            if await _claim_handle(db, candidate):
+                return candidate
+            candidate = f"{base}-{secrets.token_hex(2)}"
     for _ in range(6):
-        if (
-            await db.scalar(
-                select(MemberProfile.user_id).where(MemberProfile.handle == candidate)
-            )
-            is None
-        ):
+        candidate = member_names.random_handle()
+        if await _claim_handle(db, candidate):
             return candidate
-        candidate = f"{base}-{secrets.token_hex(2)}"
-    return member_names.random_handle()
+    raise EventsConflict("Could not choose a free handle. Try again")
 
 
 async def get_or_create_profile(db: AsyncSession, user: User) -> MemberProfile:
@@ -45,7 +53,7 @@ async def get_or_create_profile(db: AsyncSession, user: User) -> MemberProfile:
     seed, name = member_names.new_names(user)
     profile = MemberProfile(
         user_id=user.id,
-        handle=await _unique_handle(db, seed) if seed else member_names.random_handle(),
+        handle=await _unique_handle(db, seed),
         display_name=name,
         interests=[],
         intents=[],
@@ -173,12 +181,12 @@ async def update_profile(
         )
     if "handle" in changes:
         await _require_free_handle(db, changes["handle"], shown=after.handle)
+        await member_names.reserve_handle(db, profile.handle)
     elif "display_name" in changes and before.handle != profile.handle:
-        # The saved name says why the saved address isn't shown, so the two change
-        # together. Links to the old address stop working then, as the member asked.
+        # The saved name says why the saved address isn't shown.
         raise EventsInvalid(
-            "Choose a handle for your page as well. Links to your old one will stop "
-            "working"
+            "Choose a new handle as well. Your old address will stay reserved, "
+            "but links to it will no longer open your page."
         )
     for key, value in changes.items():
         setattr(profile, key, value)
@@ -191,15 +199,12 @@ async def update_profile(
 async def _require_free_handle(db: AsyncSession, handle: str, *, shown: str) -> None:
     if member_names.is_reserved_handle(handle):
         raise EventsInvalid("That handle is reserved. Choose another")
-    taken = await db.scalar(
-        select(MemberProfile.user_id).where(MemberProfile.handle == handle)
-    )
-    if taken is not None:
-        raise EventsConflict("That handle is taken")
     if shown != handle:
         raise EventsInvalid(
             "Choose a handle that isn't taken from your email address or sign-in name"
         )
+    if not await _claim_handle(db, handle):
+        raise EventsConflict("That handle is taken")
 
 
 async def my_profile(db: AsyncSession, profile: MemberProfile) -> schemas.MyProfile:

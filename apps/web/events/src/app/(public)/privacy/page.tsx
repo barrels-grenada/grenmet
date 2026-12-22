@@ -77,11 +77,13 @@ export default function PrivacyPage() {
       <section className="space-y-2">
         <h2 className="text-body-base font-semibold">How long we keep it</h2>
         <p className="text-body-base text-muted-foreground">
-          Account, RSVP and message data is kept while your account exists.
-          Across Barrels Grenada sites, email signups that are never confirmed
-          are deleted 7 days after the last confirmation email, unsubscribed
-          addresses are kept only as a one-way code, and page-feedback comments
-          are deleted after 24 months.
+          Account, RSVP and message data is kept while your account exists. If
+          you change your page address or delete your account, we keep a one-way
+          code for the old address so nobody can reuse it. Across Barrels
+          Grenada sites, email signups that are never confirmed are deleted 7
+          days after the last confirmation email, unsubscribed addresses are
+          kept only as a one-way code, and page-feedback comments are deleted
+          after 24 months.
         </p>
       </section>
       <section className="space-y-2">

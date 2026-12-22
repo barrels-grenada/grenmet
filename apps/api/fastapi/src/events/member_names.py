@@ -14,6 +14,7 @@ way. A name added to the account later is not published here.
 """
 
 import base64
+import hashlib
 import re
 import secrets
 from collections.abc import Collection
@@ -22,6 +23,7 @@ from uuid import UUID
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import shown_names
@@ -30,7 +32,7 @@ from src.auth.models import User
 from src.utils import signed_token
 
 from . import schemas
-from .models import MemberProfile
+from .models import MemberProfile, ReservedMemberHandle
 
 #: Shown to other members when a person has no name to show.
 NO_NAME = "Member"
@@ -86,7 +88,20 @@ def neutral_handle_owner(handle: str) -> UUID | None:
 
 def is_reserved_handle(handle: str) -> bool:
     """Whether only this module gives out addresses of this form."""
-    return handle.startswith("member-") or _NEUTRAL_HANDLE.fullmatch(handle) is not None
+    return handle.startswith("member-") or (
+        handle.startswith("m-") and len(handle) == len("m-") + 26
+    )
+
+
+async def reserve_handle(db: AsyncSession, handle: str) -> bool:
+    """Claim once in the profile transaction. Also covers older handles on release."""
+    claim = (
+        insert(ReservedMemberHandle)
+        .values(digest=hashlib.sha256(handle.encode()).digest())
+        .on_conflict_do_nothing()
+        .returning(ReservedMemberHandle.digest)
+    )
+    return await db.scalar(claim) is not None
 
 
 @dataclass(frozen=True)

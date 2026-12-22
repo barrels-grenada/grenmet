@@ -90,6 +90,13 @@ class OrganiserMember(EventsModel):
     user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
 
 
+class ReservedMemberHandle(EventsModel):
+    """Permanent claims, with no link to a member or their current address."""
+
+    __tablename__ = "reserved_member_handles"
+    digest: Mapped[bytes] = mapped_column(primary_key=True)
+
+
 class MemberProfile(EventsModel):
     __tablename__ = "member_profiles"
     user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)

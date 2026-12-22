@@ -191,7 +191,7 @@ describe("editing a saved draft", () => {
     render(<AlertEditor alert={alert} catalogs={CATALOGS} mode="edit" />);
     expect(
       screen.getByText(
-        "This alert has 2 information blocks. The desk edits the first. Advisory was removed from the other blocks; the rest is saved unchanged."
+        "This alert has 2 information blocks. The desk edits the first. Saving removes Advisory from the other blocks and keeps the rest unchanged."
       )
     ).toBeVisible();
   });

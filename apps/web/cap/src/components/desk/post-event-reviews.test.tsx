@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   DISSEMINATION_RECORDER_ID,
+  DISSEMINATION_RECORDER_NAME,
   postEventReview,
 } from "@/test/desk-dissemination.fixture";
 
@@ -62,12 +63,27 @@ describe("PostEventReviews", () => {
     );
     const section = screen.getByRole("region", NOTES);
     expect(section).toHaveTextContent("21 Dec 2026, 14:35 AST");
-    expect(section).toHaveTextContent("Staff member");
+    expect(section).toHaveTextContent(
+      `Recorded by: ${DISSEMINATION_RECORDER_NAME}`
+    );
     expect(section).toHaveTextContent(
       "Rain gauges passed the warning level twice."
     );
     expect(section).not.toHaveTextContent(DISSEMINATION_RECORDER_ID);
     expect(screen.queryByRole("button", NOTE_FORM)).toBeNull();
+  });
+
+  it("says 'Staff member' when the API knows no name for the writer", () => {
+    render(
+      <PostEventReviews
+        alertId={ALERT_ID}
+        canRecord={false}
+        reviews={[postEventReview({ recorded_by_name: null })]}
+      />
+    );
+    expect(screen.getByRole("region", NOTES)).toHaveTextContent(
+      "Recorded by: Staff member"
+    );
   });
 
   it("shows the note form only when canRecord is true, and the notes either way", () => {

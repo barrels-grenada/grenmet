@@ -227,6 +227,10 @@ async def transition(
     reason: str | None,
 ) -> RegisterObservationRead:
     clean_reason = _reason(action, reason)
+    if action == "reopen":
+        # The only way out of ``accepted`` besides a correction. Taken before the send
+        # check, so a WIS2 file being queued is seen and refuses the reopen (#2597).
+        await sends.lock_hour_of(app_session, register, observation_id)
     row = await _lock(register, observation_id)
     target = transitions.fixed_target(action)
     previous: RegisterState = row["state"]

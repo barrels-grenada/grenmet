@@ -173,14 +173,17 @@ case "${1:-}" in
     exec "${run[@]}" python scripts/e2e_wis2.py reset
     ;;
   drain-wis2)
-    # Runs the worker's WIS2 transfer once; prints the count, then the drop directory.
+    # Runs the WIS2 transfer once (the stack's worker does not); prints the count,
+    # then the drop directory.
     exec "${run[@]}" python scripts/e2e_wis2.py drain
     ;;
   serve)
     # The API's worker runs beside it: booking emails go through the outbox and
-    # only the worker sends them (to the mail catcher). E2E_WORKER=0, false or no
-    # leaves it out. Each process runs in its own group (setsid) so the trap can
-    # stop uvicorn and the worker with everything `uv run` started under them.
+    # only the worker sends them (to the mail catcher). It leaves out one job, the
+    # WIS2 transfer, which the eRegister journey runs itself (`drain-wis2`; #4632).
+    # E2E_WORKER=0, false or no leaves the worker out. Each process runs in its own
+    # group (setsid) so the trap can stop uvicorn and the worker with everything
+    # `uv run` started under them.
     pids=()
     stop_all() {
       trap - EXIT INT TERM
@@ -194,7 +197,7 @@ case "${1:-}" in
     case "${E2E_WORKER:-1}" in
       0 | false | no | FALSE | NO) ;;
       *)
-        setsid "${run[@]}" arq src.worker.main.WorkerSettings &
+        setsid "${run[@]}" arq scripts.e2e_worker.WorkerSettings &
         pids+=("$!")
         ;;
     esac

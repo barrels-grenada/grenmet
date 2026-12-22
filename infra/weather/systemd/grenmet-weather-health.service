@@ -1,0 +1,16 @@
+[Unit]
+Description=Weather server health check (SURFACE, wis2box, Elasticsearch)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=deploy
+# GH_TOKEN (issues write on the repository) for the alert; optional
+# WEATHER_HEALTH_PUBLIC=staging, PROBE_ACCESS_CLIENT_ID and PROBE_ACCESS_CLIENT_SECRET.
+EnvironmentFile=/etc/grenmet/weather-health.env
+Environment=WEATHER_HEALTH_STATE_DIR=/var/lib/grenmet-weather-health
+ExecStart=/usr/bin/python3 /opt/grenmet/scripts/monitoring/weather_health.py
+StateDirectory=grenmet-weather-health
+TimeoutStartSec=2min
+UMask=0077

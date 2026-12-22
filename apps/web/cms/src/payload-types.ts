@@ -105,10 +105,12 @@ export interface Config {
   globals: {
     'weather-now': WeatherNow;
     homepage: Homepage;
+    'card-pictures': CardPicture;
   };
   globalsSelect: {
     'weather-now': WeatherNowSelect<false> | WeatherNowSelect<true>;
     homepage: HomepageSelect<false> | HomepageSelect<true>;
+    'card-pictures': CardPicturesSelect<false> | CardPicturesSelect<true>;
   };
   locale: null;
   widgets: {
@@ -1434,6 +1436,107 @@ export interface Homepage {
   createdAt?: string | null;
 }
 /**
+ * One picture for each kind of card on the weather homepage. It stays when a new issue goes out. A pinned desk post about an issue still shows its own picture.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "card-pictures".
+ */
+export interface CardPicture {
+  id: number;
+  briefing?: {
+    /**
+     * Its Alt text in the media library is the description read to screen readers.
+     */
+    image?: (number | null) | Media;
+    /**
+     * Printed under the picture, e.g. "Photo: GMS / A. Example". Needed with a picture.
+     */
+    credit?: string | null;
+    /**
+     * Optional. Empty: from now.
+     */
+    showFrom?: string | null;
+    /**
+     * Optional. Empty: until you change it.
+     */
+    showUntil?: string | null;
+  };
+  marine?: {
+    /**
+     * Its Alt text in the media library is the description read to screen readers.
+     */
+    image?: (number | null) | Media;
+    /**
+     * Printed under the picture, e.g. "Photo: GMS / A. Example". Needed with a picture.
+     */
+    credit?: string | null;
+    /**
+     * Optional. Empty: from now.
+     */
+    showFrom?: string | null;
+    /**
+     * Optional. Empty: until you change it.
+     */
+    showUntil?: string | null;
+  };
+  outlook?: {
+    /**
+     * Its Alt text in the media library is the description read to screen readers.
+     */
+    image?: (number | null) | Media;
+    /**
+     * Printed under the picture, e.g. "Photo: GMS / A. Example". Needed with a picture.
+     */
+    credit?: string | null;
+    /**
+     * Optional. Empty: from now.
+     */
+    showFrom?: string | null;
+    /**
+     * Optional. Empty: until you change it.
+     */
+    showUntil?: string | null;
+  };
+  climate?: {
+    /**
+     * Its Alt text in the media library is the description read to screen readers.
+     */
+    image?: (number | null) | Media;
+    /**
+     * Printed under the picture, e.g. "Photo: GMS / A. Example". Needed with a picture.
+     */
+    credit?: string | null;
+    /**
+     * Optional. Empty: from now.
+     */
+    showFrom?: string | null;
+    /**
+     * Optional. Empty: until you change it.
+     */
+    showUntil?: string | null;
+  };
+  week?: {
+    /**
+     * Its Alt text in the media library is the description read to screen readers.
+     */
+    image?: (number | null) | Media;
+    /**
+     * Printed under the picture, e.g. "Photo: GMS / A. Example". Needed with a picture.
+     */
+    credit?: string | null;
+    /**
+     * Optional. Empty: from now.
+     */
+    showFrom?: string | null;
+    /**
+     * Optional. Empty: until you change it.
+     */
+    showUntil?: string | null;
+  };
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "weather-now_select".
  */
@@ -1457,6 +1560,55 @@ export interface WeatherNowSelect<T extends boolean = true> {
  */
 export interface HomepageSelect<T extends boolean = true> {
   hiddenSections?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "card-pictures_select".
+ */
+export interface CardPicturesSelect<T extends boolean = true> {
+  briefing?:
+    | T
+    | {
+        image?: T;
+        credit?: T;
+        showFrom?: T;
+        showUntil?: T;
+      };
+  marine?:
+    | T
+    | {
+        image?: T;
+        credit?: T;
+        showFrom?: T;
+        showUntil?: T;
+      };
+  outlook?:
+    | T
+    | {
+        image?: T;
+        credit?: T;
+        showFrom?: T;
+        showUntil?: T;
+      };
+  climate?:
+    | T
+    | {
+        image?: T;
+        credit?: T;
+        showFrom?: T;
+        showUntil?: T;
+      };
+  week?:
+    | T
+    | {
+        image?: T;
+        credit?: T;
+        showFrom?: T;
+        showUntil?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

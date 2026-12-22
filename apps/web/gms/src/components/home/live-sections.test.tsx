@@ -739,3 +739,26 @@ it("hides only desk posts that have no place left in the row", () => {
   expect(deskPostVisibility(3, 0)).toBe("md:max-lg:hidden");
   expect(deskPostVisibility(4, 0)).toBe("md:hidden");
 });
+
+it("shows the CMS card pictures where no desk post has its own", async () => {
+  const picture = (name: string) => ({
+    src: `http://localhost:3006/api/media/file/${name}.png`,
+    alt: `An invented ${name} picture`,
+    credit: `Photo: ${name}`,
+  });
+  vi.mocked(fetchHomeContent).mockResolvedValue({
+    ...hidden([]),
+    deskUpdates: { status: "ok", articles: [post({})] },
+    cardPictures: { briefing: picture("forecast"), week: picture("week") },
+  });
+  vi.mocked(fetchPublishedProducts).mockResolvedValue({
+    status: "ok",
+    products: [MIDDAY],
+  });
+  render(await ForecastDesk());
+  expect(
+    screen.getByAltText("An invented forecast picture")
+  ).toBeInTheDocument();
+  expect(screen.getByAltText("An invented week picture")).toBeInTheDocument();
+  expect(screen.queryByAltText(STOCK_PICTURES.briefing.alt)).toBeNull();
+});

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
@@ -114,11 +115,11 @@ function tooLarge(
   );
 }
 
-/** Secure unless the proxy says the request came in over plain http (dev); default true in production. */
+/** Secure in production and on any https request; only plain-http local development gets a non-Secure cookie. The visitor-sent X-Forwarded-Proto is never consulted. */
 function isSecure(request: Request): boolean {
-  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  if (proto) return proto === "https";
-  return env.NODE_ENV === "production";
+  return (
+    env.NODE_ENV === "production" || new URL(request.url).protocol === "https:"
+  );
 }
 
 /** 303 back to the page the form is on; the outcome rides in a flash cookie, not the address. */
@@ -128,7 +129,7 @@ function redirectBack(
   code: string,
   back: string
 ) {
-  const target = new URL(back, request.url);
+  const target = new URL(back, getRequestOrigin(request.headers));
   const response = NextResponse.redirect(target, 303);
   response.cookies.set(FLASH_COOKIE, flashValue(code, form), {
     httpOnly: true,

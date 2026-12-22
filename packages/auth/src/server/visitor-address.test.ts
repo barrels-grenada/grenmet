@@ -36,13 +36,13 @@ describe("visitorAddressFromHeaders", () => {
     expect(visitorAddressFromHeaders(incoming, 1)).toBe("198.51.100.9");
   });
 
-  it("falls back to x-forwarded-for on Workers when cf-connecting-ip is not an address", () => {
+  it("reads no other header on Workers when cf-connecting-ip is not an address", () => {
     vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
     const incoming = headers({
       "cf-connecting-ip": "nonsense",
       "x-forwarded-for": "203.0.113.7",
     });
-    expect(visitorAddressFromHeaders(incoming, 1)).toBe("203.0.113.7");
+    expect(visitorAddressFromHeaders(incoming, 1)).toBeNull();
   });
 
   it("never reads cf-connecting-ip on Node.js, where a visitor could forge it", () => {

@@ -121,7 +121,7 @@ describe("hr proxy content security policy (nonce, enforced, #2348)", () => {
     "answers a client fetch of %s without a cross-origin redirect",
     (path, extra) => {
       const response = call(path, { extra });
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(204);
       expect(response.headers.get("location")).toBeNull();
       expect(response.headers.get(POLICY_HEADER)).toContain("'nonce-");
     }

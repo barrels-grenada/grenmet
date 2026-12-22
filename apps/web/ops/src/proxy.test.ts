@@ -75,7 +75,7 @@ describe("proxy content security policy", () => {
     "answers a client fetch of %s without a cross-origin redirect",
     (path) => {
       const response = proxy(request(path));
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(204);
       expect(response.headers.get("location")).toBeNull();
     }
   );

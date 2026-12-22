@@ -160,10 +160,16 @@ def test_active_language_selection_does_not_use_expired_first_info():
     )
 
 
-@pytest.mark.parametrize("status", ["Exercise", "Test", "System", "Draft"])
+@pytest.mark.parametrize("status", ["Actual", "Exercise", "Test"])
 def test_status_is_preserved(status):
     result = service.select_public_warnings([alert(status=status)], NOW)
     assert next(g for g in result.groups if g.alerts).alerts[0].status == status
+
+
+@pytest.mark.parametrize("status", ["System", "Draft"])
+def test_draft_and_system_are_never_selected(status):
+    result = service.select_public_warnings([alert(status=status)], NOW)
+    assert not any(g.alerts for g in result.groups)
 
 
 def test_unknown_status_is_not_actual():

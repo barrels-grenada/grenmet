@@ -245,15 +245,11 @@ async def test_the_weather_site_feed_labels_practice_messages_and_drops_them_whe
     assert entries((await async_client.get("/api/cap/warnings")).json()) == {}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="finding: /api/cap/warnings has no status filter, so Draft and System "
-    "messages reach the weather site (src/cap/public_queries.py public_warnings)",
-)
 @pytest.mark.parametrize("status", ["Draft", "System"])
 async def test_the_weather_site_feed_never_shows_draft_or_system_messages(
     async_client: httpx.AsyncClient, db_async: AsyncSession, status: str
 ) -> None:
+    """The feed shows only Actual, Test and Exercise messages."""
     user = await make_user(db_async, superuser=True)
     message, _ = await publish_new(db_async, user, status=status)
 

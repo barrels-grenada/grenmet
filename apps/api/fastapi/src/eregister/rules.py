@@ -1115,13 +1115,14 @@ def _check_weather_indicator(
 
 
 def _decode_dew_point(
-    c: _Checker, air: float | None
+    c: _Checker, air: float | None, *, calculated: bool
 ) -> tuple[float | None, int | None]:
     """Group 2: dew point snTTT, or sign 9 for relative humidity (2 9UUU).
 
     A station that reports humidity instead of a dew point keys 9UUU (Code table 3845
     sign 9). The humidity is returned as it is, and the dew point is calculated from it
     and the air temperature, so the report still validates and decodes.
+    ``calculated``: the group comes from the dry and wet bulb, so a refusal names them.
     """
     value = c.raw("dew_point")
     if not (
@@ -1130,7 +1131,8 @@ def _decode_dew_point(
         and len(value) == FOUR_DIGIT_GROUP
         and value[0] == HUMIDITY_SIGN
     ):
-        return c.signed_tenths("dew_point", "Dew point"), None
+        source = " (from the dry and wet bulb)" if calculated else ""
+        return c.signed_tenths("dew_point", f"Dew point{source}"), None
     percent = int(value[1:])
     if percent > MAX_PERCENT:
         c.add(
@@ -1312,7 +1314,12 @@ def validate_synop_expected(
     _, hour = _check_identification(c)
     direction, speed, gust = _check_wind(c)
     air = c.signed_tenths("air_temp", "Air temperature")
-    dew, humidity_group = _decode_dew_point(c, air)
+    dew, humidity_group = _decode_dew_point(
+        c,
+        air,
+        calculated=recompute
+        and derive.humidity_from_workbook(workbook.model_dump()) is not None,
+    )
     wet = c.signed_tenths("wet_bulb", "Wet bulb")
     if air is not None and dew is not None and dew > air:
         c.add("dew_point", "dew_above_air", "Dew point cannot exceed air temperature.")
@@ -1420,6 +1427,8 @@ def validate_synop_expected(
                 history.get(1),
             )
         )
+    # A NIL report too: an entry with only a METAR typed counts as one.
+    c.issues.extend(metar.impossible(workbook))
     want = None if is_nil else metar.expected(workbook, decoded)
     if want is not None:
         c.issues.extend(metar.compare(workbook, decoded, want))

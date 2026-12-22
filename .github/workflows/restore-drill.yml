@@ -6,10 +6,11 @@ name: Restore Drill
 # production backup set and the latest release; a failed scheduled run opens an issue.
 # A second monthly run (the 15th, same time) restores the oldest complete backup set
 # still kept instead, so the whole retention window is proven restorable (#1416).
-# Dispatch it by hand to pick a ref, the staging set, the oldest set or the API check. It reads backups
+# Dispatch it by hand to pick a ref, the staging set or the oldest set. It reads backups
 # with a read-only credential, restores into a tmpfs-backed throwaway PostgreSQL container, and never
 # connects to a live database. Recovery time is not proven end to end until the API
-# check (ADR-0021 step 4, opt-in via api_check) has also passed on real backups.
+# check (ADR-0021 step 4) has also passed on real backups. Run that one on another
+# machine, not from here: docs/operations/restore-drill.md, "Optional API check".
 on:
   schedule:
     - cron: "30 5 1 * *"
@@ -42,7 +43,7 @@ on:
           - "postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553"
           - "postgis/postgis:18-3.7@sha256:c5d1ba4292ff7b4471ff41cd515c677633797b72cdd2a7bb691cadaab91f1a1f"
       api_check:
-        description: "Also start the release's API image against the restored databases and require health plus authenticated reads (production only; leave off for the first human-timed run)"
+        description: "Also start the release's API image against the restored databases and require health plus authenticated reads (production only). Leave off: run it by hand on another machine, see docs/operations/restore-drill.md"
         required: false
         default: false
         type: boolean
@@ -197,13 +198,35 @@ jobs:
           if [[ "$DRILL_API_CHECK" == true ]]; then
             api_flags=(--api-check --api-image "$DRILL_API_IMAGE")
           fi
-          python3 drill-tooling/scripts/production/restore-drill.py "$DRILL_ENVIRONMENT" \
+          # A cancelled job signals only this shell. With `exec` the drill takes its place,
+          # so it gets the signal and cleans up before the next step starts.
+          exec python3 drill-tooling/scripts/production/restore-drill.py "$DRILL_ENVIRONMENT" \
             --pick "$DRILL_PICK" \
             --heads heads.json \
             --floors drill-tooling/docs/operations/restore-drill-floors.json \
             --image "$DRILL_IMAGE" \
             --result-file restore-drill-result.json \
             "${api_flags[@]}"
+
+      # The drill cleans up after itself, but a cancelled or timed-out job kills it when that
+      # takes too long. Its label holds this run's id, so nothing else on the host can match.
+      - name: Remove what a killed drill left
+        if: always()
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          mine="label=gd.barrels.restore-drill=${GITHUB_RUN_ID:?}"
+          for pass in {1..16}; do
+            sleep 2 # Docker may still be finishing the drill's last request
+            containers="$(docker ps --all --quiet --filter "$mine")" || continue
+            networks="$(docker network ls --quiet --filter "$mine")" || continue
+            [[ -n "$containers$networks" ]] || exit 0
+            [[ "$pass" -lt 16 ]] || break # the last pass only looks
+            xargs -r docker rm --force --volumes <<<"$containers" || true
+            xargs -r docker network rm <<<"$networks" || true
+          done
+          echo "::error::A container or network of this drill may still be on the host. It may hold restored data: list it with docker ps --all --filter $mine" >&2
+          exit 1
 
       # Counts and timings only; the result never contains row contents.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

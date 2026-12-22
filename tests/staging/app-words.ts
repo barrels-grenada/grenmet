@@ -112,21 +112,14 @@ export const EXERCISE_NOTICE =
   /status: exercise\. this is not a live warning/iu;
 export const HUB_TITLE = /grenada weather alerts/iu;
 
-// The warning cycle on the desk (apps/web/cap/src/components/desk/alert-actions.tsx).
-export const DRAFT_STATE = "Draft. Validate it";
-export const SUBMITTED_STATE = "Awaiting approval.";
-export const APPROVED_STATE = "Approved. Publishing issues";
-export const VALIDATE_BUTTON = "Validate";
+// The warning cycle on the desk (apps/web/cap/src/components/desk).
 export const VALIDATION_PASSED = "Validation passed.";
-export const REVIEWED_CHECKBOX =
-  "I have reviewed this saved alert and its validation results.";
-export const REQUEST_REVIEW_BUTTON = "Request review";
-export const REVIEW_REQUESTED = "Review requested.";
-export const APPROVE_BUTTON = "Approve";
-export const APPROVED_MESSAGE = "Approved.";
-export const PUBLISH_BUTTON = "Publish";
-export const PUBLISH_NOW_BUTTON = "Publish now";
+export const APPROVE_AND_PUBLISH_BUTTON = "Approve and publish";
+export const PRACTICE_NOTICE = "Practice: nobody is notified";
+export const CHECKED_TICK = "I have checked this warning";
+export const CONFIRM_PUBLISH_BUTTON = "Approve and publish now";
 export const PUBLISHED_MESSAGE = "Published.";
+export const REVIEW_PENDING = "Self-approved — review pending";
 export const CANCEL_ALERT_BUTTON = "Cancel alert";
 export const CANCEL_REASON = "Cancellation reason";
 export const CONFIRM_CANCEL_BUTTON = "Confirm cancellation";
@@ -158,6 +151,10 @@ const GMSDASH_HOME = "apps/web/gmsdash/src/app/(site)/page.tsx";
 const ADMIN_HOME = "apps/web/admin/src/app/(console)";
 const CAP_DESK = "apps/web/cap/src/app/desk/page.tsx";
 const CAP_ACTIONS = "apps/web/cap/src/components/desk/alert-actions.tsx";
+const CAP_CHECK = "apps/web/cap/src/components/desk/alert-check.tsx";
+const CAP_DIALOG = "apps/web/cap/src/components/desk/publish-dialog.tsx";
+const CAP_PANELS = "apps/web/cap/src/components/desk/desk-panels.tsx";
+const CAP_STEPS = "apps/web/cap/src/lib/desk/publish-steps.ts";
 const SIGNAL_FRONT = "apps/web/signal/src/app/page.tsx";
 
 const ORG_TEMPLATE = `\`Sign in or create an account for ${hole("label")}\``;
@@ -481,69 +478,39 @@ export const APP_WORDS: AppWord[] = [
     ],
   },
   {
-    name: "DRAFT_STATE",
-    pattern: DRAFT_STATE,
-    sources: [at(CAP_ACTIONS, '"Draft. Validate it,')],
-  },
-  {
-    name: "SUBMITTED_STATE",
-    pattern: SUBMITTED_STATE,
-    sources: [at(CAP_ACTIONS, '"Awaiting approval. You')],
-  },
-  {
-    name: "APPROVED_STATE",
-    pattern: APPROVED_STATE,
-    sources: [at(CAP_ACTIONS, '"Approved. Publishing issues')],
-  },
-  {
-    name: "VALIDATE_BUTTON",
-    pattern: VALIDATE_BUTTON,
-    sources: [at(CAP_ACTIONS, 'variant="outline"> Validate <')],
-  },
-  {
     name: "VALIDATION_PASSED",
     pattern: VALIDATION_PASSED,
-    sources: [at(CAP_ACTIONS, '"Validation passed." : "Validation failed."')],
+    sources: [at(CAP_CHECK, '"Validation passed." : "Validation failed."')],
   },
   {
-    name: "REVIEWED_CHECKBOX",
-    pattern: REVIEWED_CHECKBOX,
-    sources: [at(CAP_ACTIONS, REVIEWED_CHECKBOX)],
+    name: "APPROVE_AND_PUBLISH_BUTTON",
+    pattern: APPROVE_AND_PUBLISH_BUTTON,
+    sources: [at(CAP_STEPS, 'choice("Approve and publish", ["submit"')],
   },
   {
-    name: "REQUEST_REVIEW_BUTTON",
-    pattern: REQUEST_REVIEW_BUTTON,
-    sources: [at(CAP_ACTIONS, "Request review </Button>")],
+    name: "PRACTICE_NOTICE",
+    pattern: PRACTICE_NOTICE,
+    sources: [at(CAP_DIALOG, '"Practice: nobody is notified"')],
   },
   {
-    name: "REVIEW_REQUESTED",
-    pattern: REVIEW_REQUESTED,
-    sources: [at(CAP_ACTIONS, 'message: "Review requested."')],
+    name: "CHECKED_TICK",
+    pattern: CHECKED_TICK,
+    sources: [at(CAP_DIALOG, "I have checked this warning </Tick>")],
   },
   {
-    name: "APPROVE_BUTTON",
-    pattern: APPROVE_BUTTON,
-    sources: [at(CAP_ACTIONS, "Approve </Button>")],
-  },
-  {
-    name: "APPROVED_MESSAGE",
-    pattern: APPROVED_MESSAGE,
-    sources: [at(CAP_ACTIONS, 'message: "Approved."')],
-  },
-  {
-    name: "PUBLISH_BUTTON",
-    pattern: PUBLISH_BUTTON,
-    sources: [at(CAP_ACTIONS, "Publish </Button>")],
-  },
-  {
-    name: "PUBLISH_NOW_BUTTON",
-    pattern: PUBLISH_NOW_BUTTON,
-    sources: [at(CAP_ACTIONS, 'action="Publish now"')],
+    name: "CONFIRM_PUBLISH_BUTTON",
+    pattern: CONFIRM_PUBLISH_BUTTON,
+    sources: [at(CAP_DIALOG, 'action: "Approve and publish now"')],
   },
   {
     name: "PUBLISHED_MESSAGE",
     pattern: PUBLISHED_MESSAGE,
-    sources: [at(CAP_ACTIONS, ': "Published."')],
+    sources: [at(CAP_ACTIONS, 'publish: "Published."')],
+  },
+  {
+    name: "REVIEW_PENDING",
+    pattern: REVIEW_PENDING,
+    sources: [at(CAP_PANELS, "Self-approved — review pending </span>")],
   },
   {
     name: "CANCEL_ALERT_BUTTON",

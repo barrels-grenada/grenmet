@@ -32,9 +32,10 @@ workflow is `.github/workflows/restore-drill.yml`; the logic is
 3. Compares each database's Alembic revision with the head in the code of the latest
    release (the oldest set only needs a recorded revision), and checks that every
    database restored with data and meets the row floors.
-4. Records time per phase and fails if the total exceeds 2 hours.
-5. Always removes the container and the downloaded dumps. The log and the result file
-   hold table names, row counts and timings only, never row contents.
+4. Records time per phase and fails if the total exceeds 2 hours. A drill that hangs is
+   stopped much earlier (see "Time limits and cleanup").
+5. Always removes the container and the downloaded dumps, and fails if it cannot. The log
+   and the result file hold table names, row counts and timings only, never row contents.
 
 ## Encrypted backups
 
@@ -251,6 +252,36 @@ really grew, then:
   the memory at least 256 MB above the data, and compare it with the
   [memory baseline](../infrastructure.md#memory-baseline-and-limits) of the host first.
 
+## Time limits and cleanup
+
+| Limit | Value | Why |
+| --- | --- | --- |
+| Choosing and downloading the backup | 15 minutes | It takes seconds |
+| Restoring and checking, with the API check | 30 minutes | It takes a minute or two, and a drill holds up deploys and backups |
+| Output of one command | 4 MiB | The drill keeps it in memory; the longest real one is about 30 KB |
+
+At a limit the drill stops, cleans up and says which limit it was. The time limits are
+`DOWNLOAD_SECONDS` and `RESTORE_SECONDS` in `scripts/production/restore-drill.py`.
+
+It also cleans up when it is told to stop: by a cancelled job, Ctrl+C, SIGTERM or a closed
+terminal. A cancelled job gives it only a few seconds. So the step after it in the workflow,
+"Remove what a killed drill left", removes the containers and network that are left, and
+fails if one stays.
+
+A drill that you started by hand and that was killed outright (`kill -9`) cannot clean up:
+
+- The database container ends and removes itself after 35 minutes, and the restored data
+  goes with it.
+- The decrypted dumps stay in a `restore-drill-*` folder in the temporary directory. Delete it.
+- With the API check, its container and network stay. Find them with
+  `docker ps --all --filter label=gd.barrels.restore-drill=local` and
+  `docker network ls --filter label=gd.barrels.restore-drill=local`, and remove them soon: the
+  API's log can quote restored data.
+
+"**… was not removed**" means a container or network is still there after a minute of
+trying, and the line ends with the command that removes it. Run it on the host that ran the
+drill. If it was the database container, it still holds restored data and up to 1 GB of memory.
+
 ## How it relates to the manual restore
 
 `scripts/production/restore-core.sh` restores downloaded dumps by hand onto an isolated
@@ -266,13 +297,31 @@ pass proves restoration, migration match and row floors only, not recovery of th
 running application, and the recovery time stays unverified. **Do the first human-timed
 run without it**, so the proven path is measured on its own, then try it as a second run.
 
-Enable it with the `api_check` input (production backup set only), or locally with
-`--api-check --api-image <image>`. After the restore and the migration and row checks
-pass, the drill:
+Run it by hand with `--api-check --api-image <image>`, on a machine that may hold the data, with
+Docker 28 or later and 3 GB of memory free. Leave the workflow's `api_check` input off: its job runs on the
+production host, where the API and the database may take 2 GB together, more than is free
+there, and it has no private key for the encrypted dumps.
 
-1. Pulls the release's API image (`ghcr.io/<repo>:production-sha-<commit>`, the tag
-   `build-api-image.yml` publishes), refuses one whose revision or environment label
-   does not match, and starts it on an `--internal` Docker network shared only with the
+**Check the image yourself first.** Only the workflow pulls the release's image and refuses a wrong
+one. The script starts whatever `--api-image` names, next to the restored data, and does not look
+at its labels. So by hand, in a checkout that has the release's tag:
+
+```bash
+release=<tag of the release in production>
+image="ghcr.io/barrels-grenada/grenmet:production-sha-$(git rev-parse "$release^{commit}")"
+docker pull "$image"   # if it is refused: docker login ghcr.io, with a token of scope read:packages
+revision=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
+git merge-base --is-ancestor "${revision:-none}" "$release" && echo "1. its commit is part of this release"
+[ "$(docker image inspect --format '{{index .Config.Labels "gd.barrels.build-once"}}' "$image")" = true ] && echo "2. it is a release build"
+docker image inspect --format '{{index .RepoDigests 0}}' "$image"
+```
+
+Go on only if lines 1 and 2 are both there. Pass the last line, the image by its digest, as
+`--api-image`: a tag can point to another image later, a digest cannot.
+
+After the restore and the migration and row checks pass, the drill:
+
+1. Starts the API image on an `--internal` Docker network shared only with the
    throwaway PostgreSQL. The network has no route out, so nothing can reach production
    services or the internet. No volume is mounted and no port is published.
 2. Points it at the restored databases with the variable names the deploy stack uses
@@ -292,10 +341,22 @@ pass, the drill:
    the 2-hour total, and a pass or fail line per check in the summary and result file.
 6. Always removes the API container and the network, including after a failure. Only
    paths, status codes and timings are logged; the token and secrets are passed by
-   environment variable and never printed.
+   environment variable and never printed. Of an API that stopped, the log says the exit
+   code, whether it was over its memory limit, the known kinds of error (such as `ValueError`)
+   and the settings it named. The rest of its log is not shown, because a database error
+   can quote restored data. To read it, start the same image by hand with the settings
+   of the deploy file and an empty database. A fault that only the restored data causes
+   does not show there: restore the dumps by hand as well, on a machine that may hold them.
+
+The API container has limits of its own, on top of the [database's](#database-limits):
+1 GB of memory without swap, as in the deploy, half a CPU, 100 processes, a read-only disk with 64 MB of
+`/tmp` in memory, and a log of at most 10 MB. It ends itself after 35 minutes, as the
+database does. Measured on 22 December 2026 with a development image and empty databases, on a
+laptop, with the token and the reads: a peak of 650 MiB, 21 processes, and up to 66 seconds
+until healthy (the limit is 5 minutes). Not measured: the production image, and restored data.
 
 What it needs: the production API image for the release must exist in GHCR (the job gets
-`packages: read` for the pull), the runner needs Docker and about 1 GB of extra disk
+`packages: read` for the pull), the machine needs Docker and about 1 GB of extra disk
 for the image, and the databases must be restored as `app_prod`, `events`, `eregister`
 and `wxwatch` (a database that is not restored is simply not configured). It connects
 as the throwaway `postgres` user, so the production runtime role and its grants are not

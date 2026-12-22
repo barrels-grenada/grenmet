@@ -249,6 +249,54 @@ def test_hourly_air_reads_the_coded_temperature() -> None:
     assert found == {NOON: 30.2}
 
 
+@pytest.mark.parametrize("body", [["302"], "302", 302])
+def test_a_stored_entry_that_is_not_an_object_is_left_alone_and_listed(
+    body: object,
+) -> None:
+    assert daily_import.hourly_air({NOON: body, NOON.replace(hour=13): {}}) == {}
+    odd = daily_import.LiveRow(**DRAFT, review_outcome=None, body=body)
+    (plan,) = daily_import.plan_merge([row(rainfall_24h_mm="12.3")], {NOON: odd})
+    assert (plan.action, plan.body) == ("skip", None)
+    assert plan.reason == "its stored entry cannot be read"
+
+
+@pytest.mark.parametrize(
+    "cell", ["1e5000", "-1e5000", "1e6", "1e999999999999", "sNaN", "9" * 5000]
+)
+def test_a_number_too_long_to_handle_is_listed_as_unreadable(cell: str) -> None:
+    gust = row("", strongest_gust_kt=cell, gust_time_local="2026-10-05 14:00")
+    assert codes(gust) == {"wind_gust": "unreadable_cell"}
+    assert codes(row(highest_temp_c=cell)) == {"s3_max_temp": "unreadable_cell"}
+    rain = row(rainfall_24h_mm=cell)
+    assert codes(rain)["s3_rainfall_24h"] == "unreadable_cell"
+    assert len(rain.issues[0].message) < 100
+
+
+@pytest.mark.parametrize("time", ["9999-12-31 23:00", "0001-01-01 00:00"])
+def test_a_time_at_the_end_of_the_calendar_is_listed_as_unreadable(time: str) -> None:
+    whole_row = row(time, rainfall_24h_mm="12.3")
+    assert (whole_row.status, codes(whole_row)) == (
+        "unreadable",
+        {"local_time": "unreadable_time"},
+    )
+    gust = row("", strongest_gust_kt="28", gust_time_local=time)
+    assert codes(gust) == {"gust_time_local": "gust_time"}
+
+
+def test_a_cell_too_long_for_a_csv_file_is_named_not_raised() -> None:
+    text = "local_time,rainfall_24h_mm\n," + "9" * 200_000
+    with pytest.raises(daily_import.DailyFormatError, match="Not a CSV file"):
+        daily_import.read_daily(text)
+
+
+def test_a_long_cell_is_cut_short_in_the_sentence() -> None:
+    long = "1." + "2" * 500
+    for report in (row(rainfall_24h_mm=long), row(highest_temp_c=long)):
+        (issue,) = report.issues
+        assert issue.code == "too_precise"
+        assert len(issue.message) < 160
+
+
 def test_the_gust_is_coded_in_the_entrys_wind_unit() -> None:
     assert daily_import.gust_code(28, "4") == "28"
     assert daily_import.gust_code(28, "3") == "28"
@@ -287,6 +335,16 @@ def test_a_gust_below_the_mean_wind_is_listed_as_a_warning() -> None:
     assert plan.action == "update"
     assert len(plan.warnings) == 1
     assert "below the mean wind" in plan.warnings[0]
+
+
+@pytest.mark.parametrize("stored", ["²", "\N{ARABIC-INDIC DIGIT ONE}5", "9" * 5000])
+def test_a_stored_wind_that_is_not_a_coded_group_does_not_stop_the_import(
+    stored: str,
+) -> None:
+    report = row("", strongest_gust_kt="28", gust_time_local="2026-10-05 14:00")
+    at = next(iter(report.gusts))
+    (plan,) = daily_import.plan_merge([report], {at: live(wind_speed=stored)})
+    assert (plan.action, plan.warnings) == ("update", [])
 
 
 def test_a_gust_already_in_the_910_group_is_not_sent_twice() -> None:

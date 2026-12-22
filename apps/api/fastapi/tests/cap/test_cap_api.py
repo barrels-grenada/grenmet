@@ -31,6 +31,38 @@ async def test_duplicate_preserves_stored_utc_times(
         assert duplicate.json()["info"][0][key] == original["info"][0][key]
 
 
+@pytest.mark.parametrize(
+    ("original_status", "copy_status"),
+    [
+        ("Exercise", "Exercise"),
+        ("Test", "Test"),
+        # A copy of a real warning starts as Draft, so nobody issues one by accident.
+        ("Actual", "Draft"),
+        ("System", "Draft"),
+        ("Draft", "Draft"),
+    ],
+)
+async def test_duplicate_keeps_a_drill_a_drill_and_never_copies_actual(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    original_status: str,
+    copy_status: str,
+) -> None:
+    created = await async_client.post(
+        "/api/v1/cap/alerts",
+        headers=superuser_token_headers_async,
+        json={**_alert_payload(), "status": original_status},
+    )
+    assert created.status_code == 201, created.text
+    duplicate = await async_client.post(
+        f"/api/v1/cap/alerts/{created.json()['id']}/duplicate",
+        headers=superuser_token_headers_async,
+    )
+    assert duplicate.status_code == 200, duplicate.text
+    assert duplicate.json()["status"] == copy_status
+    assert duplicate.json()["lifecycle_state"] == "DRAFT"
+
+
 async def test_cap_mixed_offsets_return_validation_error(
     async_client: httpx.AsyncClient,
     superuser_token_headers_async: dict[str, str],
@@ -121,6 +153,10 @@ async def test_cap_workflow_publish_public_outputs_and_jobs(
     kinds = {item["kind"] for item in integrations_response.json()["job_events"]}
     assert len(kinds) == 7
     assert not kinds & {"publish.mqtt", "publish.wis2box"}
+    # The board links a failed job to its alert and says when it failed.
+    for item in integrations_response.json()["job_events"]:
+        assert item["alert_id"]
+        assert item["updated_at"]
 
 
 def _alert_payload() -> dict[str, Any]:

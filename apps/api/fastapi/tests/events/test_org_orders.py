@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.events.models import Listing, Order, Ticket
+from src.events.models import Listing, MemberProfile, Order, Ticket
 from src.main import app
 from src.organisations.models import MembershipRole
 from src.payments.models import LedgerEntry
@@ -132,6 +132,33 @@ async def test_orders_and_attendees_list_and_detail(
             params={"status": "refunded"},
         )
         assert none.json()["count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_orders_and_attendees_leave_out_a_name_the_shared_rule_hides(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop_with_events(db_async, events_db)
+    order_id = await _paid(db_async, shop)
+    async with events_db() as events:
+        order = await events.get(Order, uuid.UUID(order_id))
+        assert order is not None
+        assert order.user_id is not None
+        profile = await events.get(MemberProfile, order.user_id)
+        if profile is None:
+            profile = MemberProfile(user_id=order.user_id, interests=[], intents=[])
+            events.add(profile)
+        profile.handle, profile.display_name = "asha-example", "asha.example"
+        await events.commit()
+    async with await _desk() as client:
+        base = f"{ORG}/events/{shop.listing_id}"
+        orders = await client.get(f"{base}/orders", headers=_h(shop))
+        attendees = await client.get(f"{base}/attendees", headers=_h(shop))
+        detail = await client.get(f"{ORG}/orders/{order_id}", headers=_h(shop))
+    assert [row["buyer_name"] for row in orders.json()["data"]] == [None]
+    assert [row["holder_name"] for row in attendees.json()["data"]] == [None]
+    assert detail.json()["buyer_name"] is None
+    assert "asha" not in (orders.text + attendees.text + detail.text)
 
 
 @pytest.mark.asyncio

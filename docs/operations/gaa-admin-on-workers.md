@@ -20,7 +20,7 @@ mechanics, Sentry on workerd, known risks); this page lists what differs.
 - Security headers: HSTS, nosniff, X-Frame-Options and Referrer-Policy come from `next.config.ts` (pages) and `public/_headers` (static files, which the platform serves before the Worker runs); a test keeps both equal to `baselineSecurityHeaders()`. The Report-Only CSP is sent by the app. Check with the commands in the Events runbook (item 2 and 3 of its cutover checklist) before cutover.
 - The MapLibre worker (`public/maplibre-gl-worker.mjs`) is copied by `build-for-workers.mjs` before `next build`, as `pnpm build` does.
 - Staging access is the Cloudflare Access gate over `*.staging.barrels.gd` (Tofu also manages an application for `gms.staging.barrels.gd`): check it covers the host before attaching the domain.
-- Workflow: `.github/workflows/deploy-gaa-admin-workers.yml` (a copy of the gmsdash one: staging when the `staging` branch moves, production on a published `v*` release behind the `production` reviewer; manual run from `staging` or a tag). Without the Cloudflare token the deploy step fails and changes nothing. The Sentry DSN is the optional variable `SENTRY_DSN_GAA_ADMIN` in each GitHub environment.
+- Workflow: `.github/workflows/deploy-gaa-admin-workers.yml` (a copy of the gmsdash one: staging when the `staging` branch moves, production as part of the `Production Pipeline` run of a published `v*` release, behind its one `production` approval; manual run from `staging` or a tag). Without the Cloudflare token the deploy step fails and changes nothing. The Sentry DSN is the optional variable `SENTRY_DSN_GAA_ADMIN` in each GitHub environment.
 
 ## Owner steps
 

@@ -238,23 +238,30 @@ def collect_metric_counts(
 
 
 def job_failures(source: str, jobs: dict[str, Any]) -> int:
-    """Failed runs of the source's tracked jobs; every tracked job must have run."""
-    parsed: dict[str, dict[str, int]] = {}
+    """Failed runs on the day; every tracked job must have run.
+
+    The worker counts more jobs than the tracked ones (`JOBS` in the API's
+    `src/operational_metrics.py`). A row for another job is normal: its failures
+    count for `worker-jobs`, but the report does not need it to have run, so
+    counting a new job never makes the report incomplete (#646).
+    """
+    failed: dict[str, int] = {}
     for field, count in jobs.items():
         if not isinstance(field, str) or "|" not in field:
             raise Unavailable("telemetry labels invalid")
         job, outcome = field.rsplit("|", 1)
-        if job not in TRACKED_JOBS or outcome not in {"completed", "failed"}:
-            raise Unavailable("telemetry labels incomplete")
+        if outcome not in {"completed", "failed"}:
+            raise Unavailable("telemetry labels invalid")
         if isinstance(count, bool) or not isinstance(count, int) or count < 0:
             raise Unavailable("telemetry counts invalid")
-        parsed.setdefault(job, {})[outcome] = count
+        failed[job] = failed.get(job, 0) + (count if outcome == "failed" else 0)
     expected = (
         {"run_notification_sweeps"} if source == "notification-sweeps" else TRACKED_JOBS
     )
-    if not expected.issubset(parsed):
+    if not expected.issubset(failed):
         raise Unavailable("telemetry job coverage incomplete")
-    return sum(parsed[job].get("failed", 0) for job in expected)
+    counted = expected if source == "notification-sweeps" else failed
+    return sum(failed[job] for job in counted)
 
 
 def collect_backup_counts(

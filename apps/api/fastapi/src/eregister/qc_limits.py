@@ -13,7 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.models import User
+from src.exceptions import AppException
 
+from . import obs_qc
 from .schemas import QcFlaggedObservation, QcLimitsRead, QcLimitsUpdate
 
 AUDIT_ENTITY: Final = "eregister_qc_limits"
@@ -72,6 +74,23 @@ async def station_exists(register: AsyncSession, station_id: str) -> bool:
     return (
         await register.execute(_STATION, {"station": station_id})
     ).first() is not None
+
+
+def refuse_unsuited(element: str, data: QcLimitsUpdate) -> None:
+    """422 when a limit is given for a check that does not suit the element."""
+    names = obs_qc.unsuited_checks(
+        element,
+        step=data.max_step is not None,
+        stuck=data.stuck_count is not None,
+        spike=data.spike_window is not None,
+    )
+    if not names:
+        return
+    listed = " and ".join([", ".join(names[:-1]), names[-1]] if names[1:] else names)
+    verb = "checks do" if names[1:] else "check does"
+    raise AppException(
+        f"The {listed} {verb} not suit {element}. Leave those limits blank.", 422
+    )
 
 
 async def set_limits(

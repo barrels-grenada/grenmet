@@ -8,8 +8,8 @@ from src.hazard_library.levels import GmsColour
 from src.models import BaseModel, UtcDateTime
 from src.utils import risk_matrix as ibf
 
-# The GMS products a profile can template. "Advisory" is kept for the marine
-# Small Craft Advisory; see src/hazard_library/levels.py.
+# The GMS products a stored profile can hold. "Advisory" is retired but stays so
+# that older versions remain readable; see src/hazard_library/levels.py.
 ProfileLevel = Literal["Outlook", "Watch", "Warning", "Advisory"]
 
 # The axes of the impact-based forecasting matrix (src/utils/risk_matrix.py).

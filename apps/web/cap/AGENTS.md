@@ -30,8 +30,8 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   (`lib/desk/proxy-rules.ts`), a same-origin check for changes, minimal
   headers, the token added server-side. Add a rule there before using a new
   endpoint from the desk. Server reads live in `lib/desk/`.
-- **Desk scope.** Board (`app/desk/page.tsx`: outbound channel chips from `GET /cap/integrations` when the account holds `cap.integrations.read`, then columns Drafts, Awaiting approval, Approved, In effect and Ended; mapping in `lib/desk/board.ts`), new warning, edit draft (PATCH), validate, submit,
-  review, approve, publish, emergency publish, cancel, expire and Issue update
+- **Desk scope.** Board (`app/desk/page.tsx`: outbound channel chips from `GET /cap/integrations` when the account holds `cap.integrations.read`, then columns Drafts, Awaiting approval, Approved, In effect and Ended; mapping in `lib/desk/board.ts`), new warning, edit draft (PATCH), an automatic check,
+  "Approve and publish" (submit, approve, publish in one go; `lib/desk/publish-steps.ts`) or each step alone, review, emergency publish, cancel, expire and Issue update
   (`POST /cap/alerts/{id}/updates`). Imported alerts are flagged and need the
   "checked against the source" tick (`confirm_imported`). The editor reads the
   GMS catalogue from `/cap/gms-catalogue`; `lib/desk/alert-form.ts` turns a

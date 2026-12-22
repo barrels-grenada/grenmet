@@ -340,6 +340,49 @@ function windowErrors(
   return out;
 }
 
+function hourOf(time: Date): Date {
+  return new Date(Math.floor(time.getTime() / HOUR_MS) * HOUR_MS);
+}
+
+/** A time that is not given has its own message. */
+function isWholeHour(time: Date | null): boolean {
+  return time === null || time.getTime() % HOUR_MS === 0;
+}
+
+interface ChangeTimes {
+  end: Date | null;
+  from: Date | null;
+  /** The text of a TEMPO, BECMG or PROB gives hours only; an FM gives minutes. */
+  hoursOnly: boolean;
+  start: Date | null;
+  to: Date | null;
+}
+
+function fromTimeError(times: ChangeTimes): string | null {
+  const { end, from, hoursOnly, start, to } = times;
+  if (!start) return "Give the start time in UTC";
+  if (hoursOnly && !(isWholeHour(start) && isWholeHour(end))) {
+    return "TEMPO, BECMG and PROB times are whole hours";
+  }
+  if (!(from && to)) return null;
+  // A group may begin in the hour the TAF begins: an amendment begins now, not on
+  // the hour.
+  const earliest = hoursOnly ? hourOf(from) : from;
+  if (start < earliest || (end ?? start) > to) {
+    return "A change group must lie inside the TAF's validity";
+  }
+  return null;
+}
+
+function toTimeError(times: ChangeTimes, given: boolean): string | null {
+  const { end, hoursOnly, start } = times;
+  if (!hoursOnly) return given ? "FM has a start time only" : null;
+  if (end === null || (start && end <= start)) {
+    return "A change group needs an end time after its start";
+  }
+  return null;
+}
+
 function changeErrors(
   change: ChangeValues,
   from: Date | null,
@@ -349,20 +392,11 @@ function changeErrors(
   const errors = { ...result.errors };
   const start = parseUtcInput(change.fromTime);
   const end = change.toTime === "" ? null : parseUtcInput(change.toTime);
-  if (!start) errors.fromTime = "Give the start time in UTC";
-  if (change.indicator === "FM") {
-    if (change.toTime !== "") errors.toTime = "FM has a start time only";
-  } else if (end === null) {
-    errors.toTime = "A change group needs an end time after its start";
-  } else if (start && end <= start) {
-    errors.toTime = "A change group needs an end time after its start";
-  }
-  if (start && from && to) {
-    const last = end ?? start;
-    if (start < from || last > to) {
-      errors.fromTime = "A change group must lie inside the TAF's validity";
-    }
-  }
+  const times = { end, from, hoursOnly: change.indicator !== "FM", start, to };
+  const fromTime = fromTimeError(times);
+  const toTime = toTimeError(times, change.toTime !== "");
+  if (fromTime) errors.fromTime = fromTime;
+  if (toTime) errors.toTime = toTime;
   if (Object.keys(errors).length > 0 || !(start && result.group)) {
     return { errors };
   }

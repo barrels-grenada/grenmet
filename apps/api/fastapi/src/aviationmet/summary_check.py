@@ -111,6 +111,12 @@ def _structured(token: str, kinds: Kinds) -> bool:
     return False
 
 
+#: A validity or change period that ends at midnight (1800/1824), and its last day.
+_ENDS_AT_24 = re.compile(r"^\d{4}/(\d{2})24$")
+MAX_DAY = 31
+MIN_LAST_DAY = 28
+
+
 def allowed_by_kind(*reports: str) -> Kinds:
     """Every number a faithful summary may use for these reports, by what it measures."""
     kinds: Kinds = {"time": {_num(0)}}
@@ -118,6 +124,13 @@ def allowed_by_kind(*reports: str) -> Kinds:
         for token in normalise(report).split():
             if _structured(token, kinds):
                 continue
+            if match := _ENDS_AT_24.match(token):
+                # Hour 24 is hour 00 of the next day, the 1st after a month's last.
+                day = int(match.group(1))
+                if day < MAX_DAY:
+                    _add(kinds, "time", day + 1)
+                if day >= MIN_LAST_DAY:
+                    _add(kinds, "time", 1)
             # Time and validity groups (191600Z, 1912/2012, FM201800, PROB30):
             # the whole run, and the day, hour and minute pairs inside it.
             for run in re.findall(r"\d+", token):

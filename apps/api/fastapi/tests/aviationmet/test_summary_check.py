@@ -64,6 +64,32 @@ def test_an_invented_value_or_advice_is_rejected(
     assert summary_check.rejection_reason(summary, taf=TAF, metar=METAR) == reason
 
 
+@pytest.mark.parametrize(
+    ("period", "day", "reason"),
+    [
+        ("1900/1924", 20, None),
+        ("1900/1924", 21, "number not in report"),
+        # The report does not name the month, so both days after the 30th may be right.
+        ("3000/3024", 31, None),
+        ("3000/3024", 1, None),
+        ("3100/3124", 1, None),
+        ("3100/3124", 32, "number not in report"),
+    ],
+)
+def test_a_period_that_ends_at_midnight_may_name_the_next_day(
+    period: str, day: int, reason: str | None
+) -> None:
+    taf = f"TAF TGPY 191100Z {period} 07010KT 9999 FEW020="
+    # model_construct: the limits of SummaryText are not what is under test here.
+    summary = SummaryText.model_construct(
+        headline="Fine",
+        now="Fine",
+        next_hours=[f"Wind of 10 knots until 00:00 UTC on day {day}."],
+        hazards=[],
+    )
+    assert summary_check.rejection_reason(summary, taf=taf, metar=METAR) == reason
+
+
 def test_a_converted_unit_is_not_a_number_of_the_report() -> None:
     # 12 knots is about 14 mph; the model must not convert.
     summary = _summary(now="Wind 14 mph from 060 degrees.")

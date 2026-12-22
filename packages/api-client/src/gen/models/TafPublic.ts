@@ -29,6 +29,9 @@ export type TafPublic = {
   } | null;
   revision: number;
   text: string;
+  /**
+   * @description What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked.
+   */
   findings: AviationIssue[] | null;
   /**
    * Format: `uuid`

@@ -6,8 +6,10 @@ write is in ``transitions.py``; the row lock taken here settles concurrent moves
 """
 
 import logging
+import traceback
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
@@ -102,6 +104,12 @@ def text_of(taf: Taf) -> str:
     return taf.issued_text or rendering_taf.render_taf(taf, now=utc_now())
 
 
+def fault_place(exc: Exception) -> str:
+    """Where in the code it was raised, without the values an error text can hold."""
+    last = traceback.extract_tb(exc.__traceback__)[-1]
+    return f"{Path(last.filename).name}:{last.lineno}"
+
+
 def findings_of(taf: Taf, text: str) -> list[AviationIssue] | None:
     """What the coding rules say about the text (#4102). Advice for the forecaster:
     no finding stops a check or an issue, so a wrong rule never holds back a TAF. For the
@@ -120,10 +128,11 @@ def findings_of(taf: Taf, text: str) -> list[AviationIssue] | None:
             valid_to=taf.valid_to,
         )
     except Exception as exc:
-        # The TAF id is enough to run the rules again; the text stays out of the log.
+        # The TAF id and the place are enough to find it; the text stays out of the log.
         logger.error(
-            "aviationmet TAF %s coding check failed",
+            "aviationmet TAF %s coding check failed at %s",
             taf.id,
+            fault_place(exc),
             extra={"area": "aviationmet", "error_type": type(exc).__name__},
         )
         return [CODING_CHECK_FAILED]

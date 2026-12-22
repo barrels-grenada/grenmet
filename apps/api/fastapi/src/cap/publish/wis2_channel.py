@@ -17,13 +17,23 @@ from datetime import UTC, datetime
 from typing import Any
 from xml.etree.ElementTree import ParseError
 
+import httpx
 from defusedxml import ElementTree as safe_et
 from defusedxml.common import DefusedXmlException
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import provider_health
 from src.cap.config import Wis2boxCapConfig, wis2box_cap_config
-from src.cap.models import CapMessageType, CapScope, CapStatus
-from src.cap.publish.publishers import PublishError
+from src.cap.models import (
+    CapJobEvent,
+    CapLifecycleState,
+    CapMessageType,
+    CapScope,
+    CapSnapshot,
+    CapStatus,
+)
+from src.cap.publish.publishers import PublishError, _resolve_alert
 from src.storage.wis2box_incoming import (
     Sink,
     Wis2boxIncomingConfig,
@@ -85,22 +95,53 @@ def build_key(
     return f"{prefix}/{msg_type.value.lower()}_{when:%Y%m%dT%H%M%S}_{_slug(identifier)}.xml"
 
 
-def _own_fields(xml: str) -> dict[str, str] | None:
-    """The top-level identifier, status, scope and msgType the document itself states.
+_CAP_NS = "urn:oasis:names:tc:emergency:cap:1.2"
+_FIELDS = ("identifier", "status", "scope", "msgType", "sent")
+_DECLARED_ENCODING = re.compile(
+    r"\A<\?xml[^>]*?\sencoding\s*=\s*[\"']([^\"']+)[\"']", re.IGNORECASE
+)
 
-    Read with defusedxml (no DTD, no entities); ``None`` when it cannot be parsed.
+
+def _own_fields(xml: str) -> dict[str, str] | str | None:
+    """The identifier, status, scope, msgType and sent the document itself states.
+
+    Read with defusedxml (no DTD, no entities) from the bytes that will be written.
+    Returns ``None`` when it cannot be used as a CAP 1.2 ``alert`` (not XML, a byte-order
+    mark, a declared encoding other than UTF-8, another root), or the name of the first
+    field that appears more than once. Only the root's own children in the CAP 1.2
+    namespace count; the text is kept exactly, with no stripping.
     """
+    if xml.startswith("\ufeff"):
+        return None
+    declared = _DECLARED_ENCODING.match(xml)
+    if declared is not None and declared.group(1).lower() != "utf-8":
+        return None
     try:
         root = safe_et.fromstring(xml.encode("utf-8"), forbid_dtd=True)
     except ParseError, DefusedXmlException, ValueError:
         return None
-    wanted = ("identifier", "status", "scope", "msgType")
+    if root.tag != f"{{{_CAP_NS}}}alert":
+        return None
     found: dict[str, str] = {}
     for child in root:
-        name = child.tag.rsplit("}", 1)[-1]
-        if name in wanted and name not in found:
-            found[name] = (child.text or "").strip()
+        for name in _FIELDS:
+            if child.tag == f"{{{_CAP_NS}}}{name}":
+                if name in found:
+                    return name
+                found[name] = child.text or ""
     return found
+
+
+def _same_instant(text: str | None, sent: datetime) -> bool:
+    """Whether the document's ``sent`` is the argument, to the second, in UTC."""
+    try:
+        own = datetime.fromisoformat(text or "")
+    except ValueError:
+        return False
+    if own.tzinfo is None:
+        return False
+    when = sent.replace(tzinfo=UTC) if sent.tzinfo is None else sent
+    return own.astimezone(UTC) == when.astimezone(UTC).replace(microsecond=0)
 
 
 def _document_mismatch(
@@ -110,20 +151,28 @@ def _document_mismatch(
     msg_type: CapMessageType,
     status: CapStatus,
     scope: CapScope,
+    sent: datetime,
 ) -> str | None:
-    """The name of the first field where the document differs from the arguments."""
+    """The name of the first field where the document differs from the arguments.
+
+    ``"document"`` when it cannot be used at all. An identifier, status, scope or
+    msgType with spaces at its edges does not match (nothing is stripped).
+    """
     own = _own_fields(xml)
     if own is None:
         return "document"
+    if isinstance(own, str):
+        return own
     expected = {
         "identifier": identifier,
         "status": status.value,
         "scope": scope.value,
         "msgType": msg_type.value,
     }
-    return next(
-        (name for name, value in expected.items() if own.get(name) != value), None
-    )
+    for name, value in expected.items():
+        if own.get(name) != value:
+            return name
+    return None if _same_instant(own.get("sent"), sent) else "sent"
 
 
 def _skipped(reason: str) -> dict[str, Any]:
@@ -147,7 +196,7 @@ async def publish_wis2box(
     Returns ``{"skipped": True, "reason": ...}`` when wis2box is not configured or the
     message is not an Actual, Public Alert, Update or Cancel; otherwise
     ``{"key": ..., "bytes": n, "kind": ...}``. The document must itself state the same
-    identifier, status, scope and msgType, else ``PublishError`` (``XmlMismatch``) and
+    identifier, status, scope, msgType and sent, else ``PublishError`` (``XmlMismatch``) and
     nothing is written.
 
     Order: (1) status, scope and message type guards (skip); (2) no prefix: skip
@@ -166,22 +215,31 @@ async def publish_wis2box(
     if sink is None:
         return _skipped("not configured")
     mismatch = _document_mismatch(
-        xml, identifier=identifier, msg_type=msg_type, status=status, scope=scope
+        xml,
+        identifier=identifier,
+        msg_type=msg_type,
+        status=status,
+        scope=scope,
+        sent=sent,
     )
     if mismatch is not None:
         # Never the body: only which field disagrees.
         raise PublishError(
-            {"error": "XmlMismatch", "identifier": identifier, "field": mismatch}
+            {
+                "error": "XmlMismatch",
+                "identifier": identifier,
+                "field": mismatch,
+                "permanent": True,
+            }
         )
     try:
         key = build_key(
             prefix=prefix, msg_type=msg_type, sent=sent, identifier=identifier
         )
     except UnsafeKeyError as exc:
-        # Cannot succeed on retry. The dispatcher has no notion of a permanent
-        # failure, so it retries and records the same error each time.
+        # Cannot succeed on retry: ``permanent`` tells the dispatcher not to retry.
         raise PublishError(
-            {"error": "UnsafeKeyError", "identifier": identifier}
+            {"error": "UnsafeKeyError", "identifier": identifier, "permanent": True}
         ) from exc
     # The same bytes the public XML route serves: the stored text, UTF-8, untouched.
     body = xml.encode("utf-8")
@@ -199,3 +257,50 @@ async def publish_wis2box(
         ) from exc
     provider_health.record_success("wis2box", "cap")
     return {"key": key, "bytes": len(body), "kind": KIND}
+
+
+_UNPUBLISHED = (
+    CapLifecycleState.DRAFT,
+    CapLifecycleState.SUBMITTED,
+    CapLifecycleState.APPROVED,
+)
+
+
+async def publish_wis2box_job(
+    *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
+) -> dict[str, Any]:
+    """The ``publish.wis2box`` job: hand the alert's stored snapshot to wis2box.
+
+    Status, scope, message type, identifier and sent come from the database row and
+    the snapshot is the one the job names (the latest of the alert when it names none);
+    nothing comes from the job payload. An imported alert and an unpublished one are
+    skipped.
+    """
+    _ = http_client
+    alert = await _resolve_alert(session=session, job=job)
+    if alert.import_source is not None:
+        return _skipped("imported alerts are not handed to wis2box")
+    if alert.lifecycle_state in _UNPUBLISHED:
+        return _skipped("alert is not published")
+    snapshot = (
+        await session.get(CapSnapshot, job.snapshot_id) if job.snapshot_id else None
+    )
+    if snapshot is None and job.snapshot_id is None:
+        snapshot = await session.scalar(
+            select(CapSnapshot)
+            .where(CapSnapshot.alert_id == alert.id)
+            .order_by(CapSnapshot.generated_at.desc())
+            .limit(1)
+        )
+    if snapshot is None or snapshot.alert_id != alert.id:
+        raise PublishError(
+            {"error": "snapshot not found", "identifier": alert.identifier}
+        )
+    return await publish_wis2box(
+        xml=snapshot.xml,
+        identifier=alert.identifier,
+        msg_type=alert.msg_type,
+        status=alert.status,
+        scope=alert.scope,
+        sent=alert.sent,
+    )

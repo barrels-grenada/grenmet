@@ -1,3 +1,4 @@
+import ast
 import contextlib
 import io
 import json
@@ -100,17 +101,35 @@ DUMP_DATABASES = (
 HEALTH_CHECK = "/opt/grenmet/pitr/pitr-health.sh"
 
 
+def dump_key(name, age, suffix=".dump.age"):
+    taken = NOW - age
+    return f"production/{taken:%Y/%m/%d}/{name}_{taken:%Y%m%d_%H%M%S}{suffix}"
+
+
 class DumpRunner(FakeRunner):
     """Answers `aws s3api list-objects-v2` with the nightly dump keys (#3403).
 
-    `ages` gives single databases an age of their own.
+    `ages` and `sizes` give single databases an age or size of their own, `extra` adds
+    [key, size] pairs, and `listing` replaces the answer (an exception is raised).
     """
 
-    def __init__(self, age=timedelta(hours=3), skip=(), ages=None, **kwargs):
+    def __init__(
+        self,
+        age=timedelta(hours=3),
+        skip=(),
+        ages=None,
+        sizes=None,
+        extra=(),
+        listing=None,
+        **kwargs,
+    ):
         super().__init__(**kwargs)
         self.age = age
         self.skip = set(skip)
         self.ages = ages or {}
+        self.sizes = sizes or {}
+        self.extra = list(extra)
+        self.listing = listing
 
     def __call__(self, args, **kwargs):
         if args[:3] != ["aws", "s3api", "list-objects-v2"]:
@@ -118,17 +137,20 @@ class DumpRunner(FakeRunner):
         self.calls.append({"args": args, "input": None, "env": kwargs.get("env") or {}})
         if "aws" in self.fail:
             return subprocess.CompletedProcess(args, 1, "", "private stderr")
+        if isinstance(self.listing, Exception):
+            raise self.listing
+        if self.listing is not None:
+            return subprocess.CompletedProcess(args, 0, self.listing, "")
+        if args[args.index("--query") + 1] != "Contents[].[Key,Size]":
+            raise AssertionError("the listing must ask for names and sizes")
         prefix = args[args.index("--prefix") + 1]
-        keys = []
-        for name in DUMP_DATABASES:
-            if name in self.skip:
-                continue
-            taken = NOW - self.ages.get(name, self.age)
-            keys.append(
-                f"production/{taken:%Y/%m/%d}/{name}_{taken:%Y%m%d_%H%M%S}.dump.age"
-            )
-        keys = [key for key in keys if key.startswith(prefix)]
-        return subprocess.CompletedProcess(args, 0, json.dumps(keys or None), "")
+        dumps = [
+            [dump_key(name, self.ages.get(name, self.age)), self.sizes.get(name, 40960)]
+            for name in DUMP_DATABASES
+            if name not in self.skip
+        ]
+        dumps = [d for d in [*dumps, *self.extra] if d[0].startswith(prefix)]
+        return subprocess.CompletedProcess(args, 0, json.dumps(dumps or None), "")
 
 
 def fake_sentry(pages):
@@ -298,6 +320,96 @@ class DailyReceiptTests(unittest.TestCase):
                     self.dumps(DumpRunner(ages={name: late})),
                     {"complete": True, "failures": 1},
                 )
+
+    def test_a_dump_dated_more_than_five_minutes_ahead_is_a_failure(self):
+        limit = timedelta(minutes=5)
+        self.assertEqual(
+            self.dumps(DumpRunner(ages={"wxwatch": -limit})),
+            {"complete": True, "failures": 0},
+        )
+        for ahead in (limit + timedelta(seconds=1), timedelta(days=1)):
+            for name in DUMP_DATABASES:
+                # Next to a good dump: it must not count as the newest one either.
+                extra = [[dump_key(name, -ahead), 40960]]
+                with self.subTest(name, ahead=ahead):
+                    self.assertEqual(
+                        self.dumps(DumpRunner(extra=extra)),
+                        {"complete": True, "failures": 1},
+                    )
+
+    def test_a_plaintext_dump_is_a_failure_even_next_to_encrypted_ones(self):
+        for age in (timedelta(hours=1), timedelta(hours=40)):
+            extra = [[dump_key("eregister", age, ".dump"), 40960]]
+            with self.subTest(age=age):
+                self.assertEqual(
+                    self.dumps(DumpRunner(extra=extra)),
+                    {"complete": True, "failures": 1},
+                )
+
+    def test_a_dump_far_smaller_than_any_real_one_is_a_failure(self):
+        for name in DUMP_DATABASES:
+            for size, failures in ((0, 1), (9_999, 1), (10_000, 0)):
+                with self.subTest(name, size=size):
+                    self.assertEqual(
+                        self.dumps(DumpRunner(sizes={name: size})),
+                        {"complete": True, "failures": failures},
+                    )
+        # Only the newest dump of a database counts.
+        for age, failures in ((timedelta(hours=1), 1), (timedelta(hours=12), 0)):
+            extra = [[dump_key("eregister", age), 200]]
+            with self.subTest(age=age):
+                self.assertEqual(
+                    self.dumps(DumpRunner(extra=extra)),
+                    {"complete": True, "failures": failures},
+                )
+
+    def test_a_listing_in_another_form_is_a_gap(self):
+        key = dump_key("app_prod", timedelta(hours=1))
+        for listing in (
+            "not json",
+            "5",
+            '{"key": 1}',
+            json.dumps([key]),
+            json.dumps([[key]]),
+            json.dumps([[key, "40960"]]),
+            json.dumps([[key, True]]),
+            json.dumps([[None, 40960]]),
+        ):
+            with self.subTest(listing):
+                self.assertEqual(
+                    self.dumps(DumpRunner(listing=listing)),
+                    {"complete": False, "reason": "backup marker invalid"},
+                )
+
+    def test_a_backup_that_cannot_be_read_never_hides_the_failure_of_another(self):
+        unreadable = (
+            "not json",
+            "[" * 200_000,
+            daily_receipts.Unavailable("source command unavailable"),
+            UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
+            OSError("private"),
+        )
+        for kinds in ("core,dumps", "dumps,core"):
+            for age, complete in ((3, False), (30, True)):
+                for listing in unreadable:
+                    with self.subTest(kinds, age=age, listing=str(listing)[:40]):
+                        marker = core_marker("production", timedelta(hours=age))
+                        env = {**ENV, "MONITORING_BACKUP_KINDS": kinds}
+                        receipt = daily_receipts.collect(
+                            "production",
+                            env,
+                            DumpRunner(marker=marker, listing=listing),
+                            fake_sentry([[], []]),
+                            NOW,
+                        )
+                        result = receipt["sources"]["backups"]
+                        self.assertEqual(result["complete"], complete)
+                        self.assertEqual(
+                            result.get("failures"), 1 if complete else None
+                        )
+                        self.assertNotIn("private", json.dumps(receipt))
+                        # The other sources are still reported.
+                        self.assertTrue(receipt["sources"]["worker-jobs"]["complete"])
 
     def test_unknown_backup_kind_is_a_gap_and_reads_nothing(self):
         # A misspelt kind must never leave the backups unchecked without a word.
@@ -608,6 +720,17 @@ class DailyReceiptTests(unittest.TestCase):
                 summary.read_text(),
             )
             self.assertIn("6/7 sources complete, 1 not applicable.", stdout.getvalue())
+
+    def test_the_collector_has_no_syntax_newer_than_the_droplets_python(self):
+        for module in (
+            daily_receipts,
+            daily_receipts.ops,
+            daily_receipts.backup_age,
+            daily_receipts.restore_drill,
+        ):
+            with self.subTest(module.__name__):
+                source = Path(module.__file__).read_text(encoding="utf-8")
+                ast.parse(source, feature_version=(3, 11))
 
     def test_main_writes_a_private_receipt_and_summary(self):
         with tempfile.TemporaryDirectory() as directory:

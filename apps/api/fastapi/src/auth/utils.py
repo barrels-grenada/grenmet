@@ -18,7 +18,6 @@ ACCESS_TOKEN_TYPE = "access"
 #: Tokens minted before #2185 have no ``typ``. They are accepted until every one has
 #: expired (one ``ACCESS_TOKEN_EXPIRE_MINUTES`` after the deploy); then set this to
 #: False so a missing ``typ`` is refused too. Any other ``typ`` is refused already.
-#: They also lack ``kid``, so ``signed_jwt.LEGACY_CLAIMS_ACCEPTED_UNTIL`` ends them.
 ACCEPT_UNTYPED_ACCESS_TOKENS = True
 
 
@@ -26,17 +25,18 @@ def decode_access_token(token: str) -> dict[str, Any]:
     """The verified claims of an access token. Raises ``jwt.InvalidTokenError``.
 
     The one way ``src`` verifies an access token (``tests/auth/test_token_types.py``):
-    it checks the key id, issuer, audience of the token's app and type (#2919)."""
-    legacy_types: tuple[str | None, ...] = (ACCESS_TOKEN_TYPE,)
+    it refuses another type and, for the new form, checks the key id, the issuer and
+    the audience of the token's own app (#2919)."""
+    current_types: tuple[str | None, ...] = (ACCESS_TOKEN_TYPE,)
     if ACCEPT_UNTYPED_ACCESS_TOKENS:
-        legacy_types += (None,)
+        current_types += (None,)
     claims = signed_jwt.verify(
         token,
         typ=ACCESS_TOKEN_TYPE,
         audience=lambda found: signed_jwt.access_audience(found.get("app")),
-        legacy_types=legacy_types,
+        current_types=current_types,
     )
-    if "exp" not in claims:
+    if "aud" in claims and "exp" not in claims:
         raise jwt.InvalidTokenError("Access tokens expire")
     return claims
 
@@ -74,7 +74,7 @@ def create_access_token(
         to_encode["sid"] = session_id
     if app is not None:
         to_encode["app"] = app
-    return signed_jwt.sign(to_encode, audience=signed_jwt.access_audience(app))
+    return signed_jwt.sign(to_encode)
 
 
 def get_password_hash(password: str) -> str:
@@ -151,6 +151,5 @@ def generate_password_reset_token(email: str) -> str:
     now = datetime.now(UTC)
     expires = now + timedelta(hours=email_settings.EMAIL_RESET_TOKEN_EXPIRE_HOURS)
     return signed_jwt.sign(
-        {"exp": expires.timestamp(), "nbf": now, "sub": email, "typ": "password-reset"},
-        audience=signed_jwt.PASSWORD_RESET_AUDIENCE,
+        {"exp": expires.timestamp(), "nbf": now, "sub": email, "typ": "password-reset"}
     )

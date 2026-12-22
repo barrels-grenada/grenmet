@@ -203,7 +203,7 @@ class AuthConfig(BaseSettings):
             raise ValueError(
                 f"{var_name} is required in {self.ENVIRONMENT} environment"
             )
-        min_lengths = {"SECRET_KEY": 32, "AUTH_PREVIOUS_SECRET_KEYS": 32}
+        min_lengths = {"SECRET_KEY": 32}
         min_length = min_lengths.get(var_name, 8)
         if len(value) < min_length:
             raise ValueError(
@@ -217,6 +217,15 @@ class AuthConfig(BaseSettings):
         weak_passwords = ["password", "123456", "admin", "test", "secret"]
         if value.lower() in weak_passwords:
             raise ValueError(f"{var_name} uses a common weak password")
+
+    def _check_previous_keys(self) -> None:
+        """Retired keys are optional; a listed one must still be a strong key."""
+        if self.ENVIRONMENT == "local":
+            return
+        if any(len(k.get_secret_value()) < 32 for k in self.AUTH_PREVIOUS_SECRET_KEYS):
+            raise ValueError(
+                "Every AUTH_PREVIOUS_SECRET_KEYS value must be at least 32 characters"
+            )
 
     def sso_client_secret(self, field: str) -> str:
         """The plain value of one ``*_SSO_CLIENT_SECRET`` field ("" when unset)."""
@@ -270,10 +279,7 @@ class AuthConfig(BaseSettings):
         secret_key = self.SECRET_KEY.get_secret_value()
         self._check_default_secret("SECRET_KEY", secret_key)
         self._validate_secret_strength("SECRET_KEY", secret_key)
-        for previous in self.AUTH_PREVIOUS_SECRET_KEYS:
-            value = previous.get_secret_value()
-            self._check_default_secret("AUTH_PREVIOUS_SECRET_KEYS", value)
-            self._validate_secret_strength("AUTH_PREVIOUS_SECRET_KEYS", value)
+        self._check_previous_keys()
         if self.ENVIRONMENT != "local" and self.BCRYPT_ROUNDS < 12:
             raise ValueError(
                 f"BCRYPT_ROUNDS must be at least 12 in the {self.ENVIRONMENT} "

@@ -18,7 +18,6 @@ import pytest
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import signed_jwt
 from src.auth.app_dependencies import user_for_app
 from src.auth.config import auth_settings
 from src.auth.signed_jwt import ALGORITHM
@@ -31,35 +30,33 @@ from src.organisations.dependencies import decode_bearer
 from tests.auth.test_token_session_revocation import _account, _me, _sign_in
 
 SRC = Path(__file__).resolve().parents[2] / "src"
-#: Modules allowed to call PyJWT: the shared signer for ``SECRET_KEY`` tokens, and
+#: The shared signer for ``SECRET_KEY`` tokens, and the one other call allowed:
 #: the Google ID token check, which verifies Google's signature.
-CODECS = {"auth/signed_jwt.py", "auth/modern_service.py"}
+SIGNER = "auth/signed_jwt.py"
+GOOGLE_ID_TOKEN_CHECK = ("auth/modern_service.py", "google_claims", "decode")
 
 
 def _claims(token: str) -> dict[str, object]:
-    return jwt.decode(token, options={"verify_signature": False})
-
-
-def _sign(claims: dict[str, object]) -> str:
-    """A current token with exactly these claims (key id, issuer and audience set)."""
-    app = claims.get("app")
-    return signed_jwt.sign(
-        {"typ": ACCESS_TOKEN_TYPE, **claims},
-        audience=signed_jwt.access_audience(None if app is None else str(app)),
+    return jwt.decode(
+        token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=[ALGORITHM]
     )
 
 
-def _untyped(claims: dict[str, object]) -> str:
-    """A token from before #2185 and #2919: no ``typ``, key id, issuer or audience."""
-    old = {k: v for k, v in claims.items() if k not in {"typ", "iss", "aud"}}
+def _sign(claims: dict[str, object]) -> str:
     return jwt.encode(
-        old, auth_settings.SECRET_KEY.get_secret_value(), algorithm=ALGORITHM
+        claims, auth_settings.SECRET_KEY.get_secret_value(), algorithm=ALGORITHM
     )
 
 
 def _reshaped(token: str, **changes: object) -> str:
     """The same live claims (user, session, expiry) with ``typ`` changed or removed."""
-    return _sign({**_claims(token), **changes})
+    claims = _claims(token)
+    for key, value in changes.items():
+        if value is None:
+            claims.pop(key, None)
+        else:
+            claims[key] = value
+    return _sign(claims)
 
 
 @pytest.mark.asyncio
@@ -84,18 +81,11 @@ async def test_a_token_of_another_type_is_refused(
 
 @pytest.mark.asyncio
 async def test_untyped_tokens_still_work_while_they_drain(
-    async_client: httpx.AsyncClient,
-    db_async: AsyncSession,
-    monkeypatch: pytest.MonkeyPatch,
+    async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    monkeypatch.setattr(
-        signed_jwt,
-        "LEGACY_CLAIMS_ACCEPTED_UNTIL",
-        datetime.now(UTC) + timedelta(days=1),
-    )
     user = await _account(db_async)
     tokens = await _sign_in(async_client, user.email)
-    assert await _me(async_client, _untyped(_claims(tokens["access"]))) == 200
+    assert await _me(async_client, _reshaped(tokens["access"], typ=None)) == 200
 
 
 def test_organisation_verifier_refuses_another_type() -> None:
@@ -138,14 +128,24 @@ async def test_app_verifier_refuses_another_type(db_async: AsyncSession) -> None
         await user_for_app(db_async, bearer("subscription"), "events")
 
 
-def _calls_jwt_codec(call: ast.Call) -> bool:
-    target = call.func
-    return (
-        isinstance(target, ast.Attribute)
-        and target.attr in {"decode", "encode"}
-        and isinstance(target.value, ast.Name)
-        and target.value.id == "jwt"
-    )
+def _jwt_codec_calls(
+    node: ast.AST, function: str | None = None
+) -> list[tuple[str | None, str, int]]:
+    """``(enclosing function, attribute, line)`` of each ``jwt.encode``/``decode``."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        function = node.name
+    found = []
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in {"decode", "encode"}
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "jwt"
+    ):
+        found.append((function, node.func.attr, node.lineno))
+    for child in ast.iter_child_nodes(node):
+        found.extend(_jwt_codec_calls(child, function))
+    return found
 
 
 def test_only_the_shared_signer_signs_and_verifies() -> None:
@@ -154,13 +154,13 @@ def test_only_the_shared_signer_signs_and_verifies() -> None:
     offenders = []
     for path in sorted(SRC.rglob("*.py")):
         module = path.relative_to(SRC).as_posix()
-        if module in CODECS:
+        if module == SIGNER:
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         offenders.extend(
-            f"{module}:{node.lineno}"
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Call) and _calls_jwt_codec(node)
+            f"{module}:{line}"
+            for function, attribute, line in _jwt_codec_calls(tree)
+            if (module, function, attribute) != GOOGLE_ID_TOKEN_CHECK
         )
     assert not offenders, (
         "Sign and verify with src.auth.signed_jwt (access tokens: "

@@ -358,13 +358,13 @@ async def test_removed_membership_is_404_and_suspended_organisation_is_403(
 
 
 def _forged(user: User, *, app: str = "bookings") -> dict[str, object]:
-    """Current-form claims, so each forgery is refused for its own fault only."""
+    """New-form claims, so each forgery is refused for its own fault only."""
     return {
         "sub": str(user.id),
         "exp": datetime.now(UTC) + timedelta(minutes=5),
         "typ": "access",
         "app": app,
-        "iss": signed_jwt.ISSUER,
+        "iss": signed_jwt.issuer(),
         "aud": signed_jwt.access_audience(app),
     }
 

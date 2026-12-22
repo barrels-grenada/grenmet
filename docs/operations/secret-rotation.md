@@ -3,7 +3,7 @@
 **Status:** Written from the repository, not yet practised. No rotation has been run from this page. Do the drill in "Order to practise" first.  
 **Owner:** Barrels Grenada engineering (the steps are the repository owner's)  
 **Last updated:** 2026-12-22  
-**Issues:** [#2484](https://github.com/barrels-grenada/grenmet/issues/2484) (yearly reminder), [#2919](https://github.com/barrels-grenada/grenmet/issues/2919) (two-key signing window, not built yet)
+**Issues:** [#2484](https://github.com/barrels-grenada/grenmet/issues/2484) (yearly reminder), [#2919](https://github.com/barrels-grenada/grenmet/issues/2919) (retired keys are accepted by the API; the deployment does not pass them through yet)
 
 This page tells the owner how to change a secret, alone, in order, and how to check it
 worked. It lists names only. It never holds a value, and you must never paste one into
@@ -132,13 +132,12 @@ It does **not** sign password-reset links: the only reset token signed with it
 (`generate_password_reset_token` in `auth/utils.py`) is redeemed by nothing, and real
 resets use a one-time challenge (`auth/modern.py` does not use `SECRET_KEY`).
 
-**Key id, issuer and audience (#2919).** Every JWT signed with `SECRET_KEY` (access
-tokens, subscription links, the password-reset preview) carries a key id (`kid`), an issuer
-and an audience (`src/auth/signed_jwt.py`). Only `SECRET_KEY` signs. Verification also
-accepts the retired values listed in `AUTH_PREVIOUS_SECRET_KEYS` (a JSON array). Tokens
-minted before #2919 carry none of the three and are accepted until 31 January 2027 (UTC);
-unsubscribe links, which never expire, stay accepted while their key is `SECRET_KEY` or
-listed.
+**Key id, issuer and audience (#2919).** The API accepts JWTs (access tokens and
+subscription links) in two forms: today's, and a new one carrying a key id (`kid`), an
+issuer bound to the environment and an audience, each checked when present
+(`src/auth/signed_jwt.py`). It still issues today's form; switching to the new form is a
+later release. Only `SECRET_KEY` signs. Verification also accepts the retired values listed
+in `AUTH_PREVIOUS_SECRET_KEYS` (a JSON array).
 
 **Not wired into the deployment yet.** `render-env.py`, `deploy.yml` and the deploy compose
 file do not pass `AUTH_PREVIOUS_SECRET_KEYS` to the API, so setting it has no effect on
@@ -159,15 +158,12 @@ derived from the key, so a page loaded before the deploy may need a reload befor
 change request (`auth/browser.py`; the reload need is from the code, not from a drill).
 Rotate at a quiet hour and tell staff.
 
-**Retiring a listed key.** A listed key can still sign a token the API accepts. After a
-suspected leak, do not list the leaked value at all. After a routine rotation, access tokens
-and confirmation links signed by the old key have expired after
-`SUBSCRIPTIONS_CONFIRM_TTL_DAYS`; removing the key then also ends the unsubscribe links it
-signed, so choose between keeping those links and retiring the key.
-
-**Rolling back the release that added #2919.** The older code refuses a token with an
-audience. Browsers get a new access token from their session; subscription links mailed by
-the newer release fail until it is redeployed.
+**Retiring a listed key.** A listed key verifies every token type, access tokens
+included, so it must not stay listed. Remove it no later than one day after the longest
+confirmation-link lifetime has passed since the rotation: `SUBSCRIPTIONS_CONFIRM_TTL_DAYS`
+plus one, 8 days at the default of 7. It must not stay listed after that. Unsubscribe links
+have no expiry, so those the old key signed stop working when it is removed. After a
+suspected leak, do not list the leaked value at all.
 
 1. Once the deployment passes it through, first set `AUTH_PREVIOUS_SECRET_KEYS` to a JSON
    array holding the current value. Then do the common procedure on staging (steps 1 to 4)

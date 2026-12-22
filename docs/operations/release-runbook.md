@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-15  
+**Last updated:** 2026-12-22
 
 Running this alone? The [run-it-alone guide](run-it-alone.md) lists the eight critical operations (deploy, roll back, restore, rotate a secret, add a permission key, issue and cancel a warning, diagnose CI, add a station) in one place.
 
@@ -428,6 +428,8 @@ afresh, and gives the owner one plan with at most five actions, each with one
 owner, a date and a check. At least one is something only a person can do. An
 action not started twice in a row is dropped. Private notes are never quoted in
 this repository.
+
+- Add a row for this release to [Corrective work by release](release-reverts.md).
 
 ## Irreversible data migrations need a verified backup first
 

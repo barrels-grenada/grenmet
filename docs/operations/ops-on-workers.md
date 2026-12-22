@@ -91,7 +91,9 @@ does not exempt the host. The production Worker `ops-web` exists since 22 Decemb
 2026 but has no public address yet. `dev`, `main` and
 the release tag `v1.28.1` list `hr` and `ops` in the allowlist in
 `scripts/production/cloudflare-hosts.json` (commit 2b117c1fd; `v1.28.0` does not).
-The rule is applied from a release tag that lists them, `v1.28.1` or later (step 6).
+The go-live release is the first release after `v1.28.1` at the earliest: it must
+contain their production deploy jobs. The rule is applied from that release's tag
+(step 6).
 
 This list is the source of truth for hr and ops (`hr-on-workers.md` and
 `ops-on-workers.md` carry the same order). Nothing here is run by an agent.
@@ -145,7 +147,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 2. **Sentry.** Set `SENTRY_DSN_HR` in the `production` GitHub environment so HR reports
    errors. Ops has no Sentry (`apps/web/ops/AGENTS.md`): the owner decides whether to accept
    that for day one or defer ops by a day.
-3. **Release.** Cut the next tag after the change that lets one approval release everything, approve
+3. **Release.** Cut the first release after `v1.28.1`, or a later one (it must contain their
+   production deploy jobs), approve
    `production` once on the `Production Pipeline` run (the Docker deploy and every Worker), and wait for
    all to finish ([Actions](https://github.com/barrels-grenada/grenmet/actions)). Check: the
    `Worker hr` and `Worker ops` jobs green; `hr-web` and `ops-web` appear in

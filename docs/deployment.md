@@ -73,7 +73,8 @@ Images are built once, when a change lands on `dev`, and promoted by digest
   `PULL_PARALLEL=2` and `ROLLOUT_PARALLEL=1`, so both environments roll one
   service at a time today.
 - A manual **Deploy** dispatch redeploys existing images; it does not build them.
-  Supply an explicit image tag. The **Deploy to Production** entry point requires it.
+  Supply an explicit image tag: `sha-<full commit>` of the branch or release tag you run
+  from. The **Deploy to Production** entry point requires it.
 
 Both environments use `infra/docker/docker-compose.deploy.yml`, layered with
 `staging.env` or `production.env` and a temporary `runtime/.env.local` that
@@ -397,9 +398,10 @@ The production runner needs label `production`, its own GitHub environment
 secrets, and the external volumes named in `production.env`. Bootstrap those
 volumes only on a fresh droplet; preserve existing data on an established server.
 
-To retry an existing release, use **Actions → Deploy → Run workflow**, select
-`environment=production`, and supply the existing release image tag. Select the
-matching release as the workflow ref, especially when the Compose layout changed.
+To retry an existing release, use **Actions → Deploy → Run workflow**, use the
+workflow from that release's tag (`vX.Y.Z`), and set `environment=production` and
+`image_tag=sha-<commit>` (the full commit of that tag). To find the commit of a tag: 
+`git fetch --tags`, then `git rev-parse vX.Y.Z^{commit}`.
 The **Deploy to Production** wrapper delegates to this same workflow.
 
 ---
@@ -593,8 +595,10 @@ Most likely cause: a required env var is missing from the compose file or GitHub
 
 ### Rollback to previous version (production)
 
-Dispatch **Deploy** with `environment=production` and the previous release tag
-as both the workflow ref and image tag. This keeps image names, Compose layout,
+Dispatch **Deploy** from the previous release's tag (`vX.Y.Z`) with
+`environment=production` and `image_tag=sha-<commit>` (the full commit of that tag).
+To find the commit of a tag: `git fetch --tags`, then `git rev-parse vX.Y.Z^{commit}`. This
+keeps image names, Compose layout,
 and code from the same release together. Do not republish an old release to retry it.
 See the [release runbook](operations/release-runbook.md#rollback--redeploy).
 
@@ -1219,7 +1223,8 @@ longer in the deployment file; for containers from another Compose project or
 a hand-started one, follow the retirement procedure below after verifying ownership.
 Database and uploaded-data volumes retain their existing names and contents.
 Rollback uses the previous release's committed workflow and Compose definition:
-select the previous release tag as both the workflow ref and image tag.
+run it from the previous release's tag, with `image_tag=sha-<commit>` (the full commit
+of that tag).
 
 MBIA's flight board shows labelled sample rows until the API reports live ones
 (`apps/web/mbia/AGENTS.md`). The Hono API (`hapi`) was retired on

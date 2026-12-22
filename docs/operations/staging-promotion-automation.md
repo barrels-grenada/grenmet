@@ -180,14 +180,17 @@ and repeat step 2.
   `gh pr merge <num> --disable-auto`. Clear the hold with
   `gh variable delete PROMOTE_STAGING_HOLD`.
 - **Turn off:** `gh variable set PROMOTE_STAGING_ENABLED --body false`.
-- **Smoke gate:** before it opens a PR, the workflow reads the newest completed
-  Staging Smoke run. If that run did not succeed, the promotion fails with
-  "Promotion blocked". Re-run the smoke until it is green
-  (`gh run rerun <run-id> --failed`). When the fix itself must ship through a
+- **Smoke gate:** before it opens a PR, the workflow reads the newest finished
+  automatic Staging Smoke run. If that run did not succeed, the promotion fails with
+  "Promotion blocked". Only automatic runs count: a smoke run started by hand does not
+  clear the gate. When there is no finished automatic run at all, the cut goes on.
+  Re-run the failed run until it is green (`gh run rerun <run-id> --failed`). When the fix
+  itself must ship through a
   promotion, the owner sets the gate off for that cut
   (`gh variable set PROMOTE_STAGING_SMOKE_GATE --body off`) and removes it
   afterwards (`gh variable delete PROMOTE_STAGING_SMOKE_GATE`). Only the value
-  `off` turns the gate off. A dry run, a held run and a switched-off workflow do
+  `off` turns the gate off. An agent never changes this setting. A dry run, a held run and a
+  switched-off workflow do
   not run the gate.
 - **Run once by hand:** `gh workflow run promote-staging.yml` (add
   `-f dry_run=true` to only print the body). `dry_run` is the workflow's only

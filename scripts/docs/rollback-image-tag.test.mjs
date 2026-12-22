@@ -15,13 +15,16 @@ const commitPlaceholder = /<commit>/gu;
 // The registry has `production-sha-<commit>` tags too. They are not what the
 // Deploy box takes, so no guide may tell a reader to use one as "the tag".
 const registryTagAsInput = /production-sha-<commit>` tag/u;
+// The same wrong instruction in words: "the release tag as ... image tag".
+const releaseTagInWords = /release tag[^.]{0,80}?\bas\b[^.]{0,60}?image tag/iu;
 const historyFolders = /^(?:archive|releases)\//u;
 const whitespace = /\s+/gu;
 const rollbackGuides = [
-  "incident-runbook.md",
-  "launch-day-run-sheet.md",
-  "release-runbook.md",
-  "run-it-alone.md",
+  "deployment.md",
+  "operations/incident-runbook.md",
+  "operations/launch-day-run-sheet.md",
+  "operations/release-runbook.md",
+  "operations/run-it-alone.md",
 ];
 
 const guides = readdirSync(`${root}docs`, { recursive: true })
@@ -62,9 +65,19 @@ test("every image_tag value in the guides is one the script accepts", () => {
   }
 });
 
+test("no guide offers the release tag as the image tag", () => {
+  for (const { file, text } of guides) {
+    assert.ok(
+      !releaseTagInWords.test(text),
+      `docs/${file}: offers the release tag as the image tag`
+    );
+  }
+});
+
 test("each rollback guide names the image_tag value", () => {
   for (const name of rollbackGuides) {
-    const guide = guides.find(({ file }) => file === `operations/${name}`);
+    const guide = guides.find(({ file }) => file === name);
     assert.ok(guide?.text.includes("image_tag=sha-<commit>"), name);
+    assert.ok(guide.text.includes("git rev-parse vX.Y.Z^{commit}"), name);
   }
 });

@@ -10,12 +10,14 @@ How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR is automatic
 (owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the hourly
-weekday cuts (08:17 to 17:17 Grenada) (`PROMOTE_STAGING_ENABLED=true`; `docs/scrum.md` → Daily release
-train). Agents never open, edit or merge it by hand while that is on, and do
+weekday cuts (08:17 to 17:17 Grenada) (while `PROMOTE_STAGING_ENABLED` is `true`,
+read with `gh variable get PROMOTE_STAGING_ENABLED`; `docs/scrum.md` → Daily release train).
+Agents never open, edit or merge it by hand while that is on, and do
 not arm auto-merge; a manual cut (section 2) happens only when the owner asks
 with the automation off or held. Production has one owner approval a day (owner,
 15 Dec 2026, replacing the 21:00 nightly call): see "Daily release approval"
-below. Automatic rollback is on. Main merges and
+below. Automatic rollback depends on
+`AUTO_ROLLBACK_ENABLED` ("Automatic rollback" below). Main merges and
 production publication or deployment require separate explicit authorization
 (see `AGENTS.md`).
 
@@ -351,7 +353,8 @@ job and nothing writes the new tag. To let that release through:
 ## 4. Publish the release (deploys prod)
 
 - Tag convention: `vX.Y.Z`, strictly increasing (v1.0.0, v1.0.1, …). Releases
-  before v1.0.0 used `vN.M` (up to v0.31). The tag IS the image tag — it must be new.
+  before v1.0.0 used `vN.M` (up to v0.31). The tag IS the image tag (not the `image_tag` of
+  Deploy) — it must be new.
 - Easiest: run the **Draft Release** workflow (`gh workflow run draft-release.yml`).
   It picks the next `vX.Y.Z` (patch plus one, also for a nightly release; the
   owner passes `-f tag=vX.Y.Z` for a minor or major release, `docs/scrum.md` → Release), creates a **draft** release on `main` with notes
@@ -673,7 +676,8 @@ fallback: merge it into dev first.
 
 1. Find the last good release and its promotion run: `gh release list --limit 3`,
    then `gh run list --workflow=pipeline-prod.yml --limit 5`. The run summary lists
-   the image digests it deployed.
+   the image digests it deployed. To find the commit of a tag: `git fetch --tags`, then 
+   `git rev-parse vX.Y.Z^{commit}`.
 2. Dispatch **Deploy** (`deploy.yml`) from the last good release's tag (`vX.Y.Z`) with
    `environment=production`, `image_tag=sha-<commit>` (the full commit of that tag;
    the images already exist) and `image_digests` copied from that run summary. Only when no digest list
@@ -725,9 +729,9 @@ by correcting the GitHub environment variable and redeploying; no rebuild.
 
 When a published release passes container health but fails external acceptance
 (the `smoke` phase of `core.sh`), the `rollback` job of `pipeline-prod.yml` can
-redeploy the previous release (issue #2338). It is **on**: the owner set the
-repository variable `AUTO_ROLLBACK_ENABLED` to `true` on 2 Dec 2026
-(`gh variable get AUTO_ROLLBACK_ENABLED`). To turn it off, delete the
+redeploy the previous release (issue #2338). It runs only while the
+repository variable `AUTO_ROLLBACK_ENABLED` is `true` (read it with
+`gh variable get AUTO_ROLLBACK_ENABLED`). To turn it off, delete the
 variable or set it to anything else; a failed release then waits for a person,
 as before.
 

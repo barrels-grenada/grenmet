@@ -272,13 +272,16 @@ Rules:
    says no, nothing ships from that window and the next summary replaces it. There is no
    queue and no standing approval. The 21:00 nightly go or no-go is retired.
    Production still takes the readiness gate (rule 4) on the exact commit.
-2. While `PROMOTE_STAGING_ENABLED` is `true` (on since 2 December 2026),
+2. While `PROMOTE_STAGING_ENABLED` is `true`
+   (`gh variable get PROMOTE_STAGING_ENABLED`),
    agents never open, merge or arm auto-merge on the staging pull request.
    Merges into `dev` carry on at any time, with one exception (decided
    22 December 2026): **when Staging Smoke has been red for more than two
    hours, only three things enter the merge queue: the fix for the smoke
    failure, a repair of a red `dev`, and a hotfix the owner has called**;
-   everything else waits until it is green. The lead session watches Staging
+   everything else waits until it is green. Each of the three still needs every review and
+   check, and an agent never changes the smoke gate setting. The lead session watches
+   Staging
    Smoke and holds the queue; a merge already in the queue may finish.
 
    The owner allowed the lead to start the promotion out of schedule on

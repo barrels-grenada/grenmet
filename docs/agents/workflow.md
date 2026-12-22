@@ -124,7 +124,9 @@ push `dev`.
 **While Staging Smoke is red.** Once it has been red for more than two hours,
 only three things enter the merge queue: the fix for the smoke failure, a repair
 of a red `dev`, and a hotfix the owner has called. Everything else waits until it
-is green; a merge already in the queue may finish. No script checks this, so look
+is green; a merge already in the queue may finish. Each of the three still needs every
+review and check,
+and an agent never changes the smoke gate setting. No script checks this, so look
 before you enqueue: `gh run list --workflow staging-smoke.yml --limit 10`
 (`docs/scrum.md` → Release).
 

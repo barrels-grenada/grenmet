@@ -129,7 +129,8 @@ Do it before you debug. **How long.** Not measured; it is one redeploy.
    deploy job runs only from a `v*` tag, so a run from the default branch does
    nothing; `.github/workflows/deploy.yml`, `deployment.md`, "Rollback to
    previous version"). Set `environment=production`,
-   `image_tag=sha-<commit>` (the full commit of that release tag), and
+   `image_tag=sha-<commit>` (the full commit of that release tag:
+   `git fetch --tags`, then `git rev-parse vX.Y.Z^{commit}`), and
    `image_digests` copied from that run summary. Tick `manual_redeploy` only when
    no digest list exists (`release-runbook.md`, "Rollback by digest"). **[phone]**
 5. Approve the deployment as in section 1, step 4. **[phone]**
@@ -141,7 +142,8 @@ Do it before you debug. **How long.** Not measured; it is one redeploy.
    server stays on the failed release, leave the Workers there until you decide
    (`release-runbook.md`, "Automatic rollback").
 
-Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). It acts only when the
+Automatic rollback runs only while `AUTO_ROLLBACK_ENABLED` is `true`
+(`gh variable get AUTO_ROLLBACK_ENABLED`). It then acts only when the
 `smoke` phase fails; any other failed phase opens an incident issue and waits for
 you (`release-runbook.md`, "Automatic rollback").
 
@@ -251,8 +253,8 @@ What the docs give today is a skeleton, not a runbook:
    [secret rotation schedule](../env.md#secret-rotation-schedule). Rotation is
    the owner's step.
 2. Redeploy with **Actions → Deploy → Run workflow**, the same environment and
-   the current release image tag (`deployment.md`, Part 4, "To retry an existing
-   release"). For production, **Use workflow from: Tag `vX.Y.Z`** of the
+   `image_tag=sha-<commit>` of what is running now (`deployment.md`, Part 4, "To retry an
+   existing release"). For production, **Use workflow from: Tag `vX.Y.Z`** of the
    release now live (a run from the default branch skips the deploy job), then
    approve the deployment as in section 1, step 4. For staging, use workflow
    from the `staging` branch (`.github/workflows/deploy.yml`). **[phone]**

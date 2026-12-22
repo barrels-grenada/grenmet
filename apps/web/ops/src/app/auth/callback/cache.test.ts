@@ -16,6 +16,7 @@ describe("GET /auth/callback", () => {
     const response = await GET(
       new NextRequest("https://ops.barrels.test/auth/callback?code=c&state=s")
     );
+    expect(response.status).toBe(503);
     expect(response.headers.get("cache-control")).toContain("no-store");
   });
 });

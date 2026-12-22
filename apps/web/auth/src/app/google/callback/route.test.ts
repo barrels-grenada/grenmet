@@ -355,3 +355,25 @@ it("ignores a bare google_return planted by a sibling subdomain (#3133)", async 
     "https://auth.staging.barrels.gd/"
   );
 });
+
+it.each([
+  ["a finished sign-in", CALLBACK],
+  [
+    "a cancelled one",
+    "http://0.0.0.0:3000/google/callback?error=access_denied",
+  ],
+])("is not stored after %s", async (_name, url) => {
+  const response = await GET(new NextRequest(url));
+  expect(response.status).toBe(307);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+});
+
+it("is not stored when a code is still needed", async () => {
+  vi.mocked(googleComplete).mockResolvedValueOnce({
+    challenge: "challenge",
+    requires_totp: true,
+  });
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(response.headers.get("location")).toContain("/google/confirm");
+  expect(response.headers.get("cache-control")).toBe("no-store");
+});

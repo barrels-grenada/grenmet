@@ -66,7 +66,9 @@ function finish(
     new URL(path, getRequestOrigin(request.headers))
   );
   response.cookies.set(stateCookieName(config), "", stateCookieOptions(0));
-  // The callback URL carries a one-use code; never leak it onward.
+  // The callback URL carries a one-use code. The apps' shared headers (and our
+  // own proxy) replace this with strict-origin-when-cross-origin, which still
+  // sends no path or query to another origin.
   response.headers.set("Referrer-Policy", "no-referrer");
   response.headers.set("Cache-Control", "no-store");
   return response;

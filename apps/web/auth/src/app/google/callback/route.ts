@@ -19,12 +19,19 @@ import { writeSessionCookie } from "@/lib/session";
 /** The styled page that explains the failure and offers the next steps. */
 const FAILURE_PAGE = "/google/sign-in-failed";
 
+/** Every answer of this route follows a one-use code: none is stored. */
+function redirect(destination: URL): NextResponse {
+  return NextResponse.redirect(destination, {
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
 function failureRedirect(reason: GoogleSignInFailure): NextResponse {
   // One line with the fixed reason only, so each cause can be counted.
   process.stdout.write(`auth-google sign-in failed reason=${reason}\n`);
   const destination = new URL(FAILURE_PAGE, env.AUTH_APP_URL);
   destination.searchParams.set("reason", reason);
-  return NextResponse.redirect(destination);
+  return redirect(destination);
 }
 
 export async function GET(request: NextRequest) {
@@ -63,7 +70,7 @@ export async function GET(request: NextRequest) {
       );
       const destination = new URL("/google/confirm", env.AUTH_APP_URL);
       destination.searchParams.set("mfa", "1");
-      return NextResponse.redirect(destination);
+      return redirect(destination);
     }
     // No code needed: finish here and go straight back to the app.
     const returnTo = getSafeReturnTo(
@@ -82,9 +89,7 @@ export async function GET(request: NextRequest) {
       finished.access_token,
       returnTo
     );
-    return NextResponse.redirect(
-      new URL(upgrade ?? returnTo ?? "/", env.AUTH_APP_URL)
-    );
+    return redirect(new URL(upgrade ?? returnTo ?? "/", env.AUTH_APP_URL));
   } catch (error) {
     const outcome = classifyGoogleFailure(error);
     if (outcome === "unexpected") {

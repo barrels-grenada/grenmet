@@ -18,6 +18,7 @@ describe("GET /auth/callback", () => {
         "https://gmsdash.barrels.test/auth/callback?code=c&state=s"
       )
     );
+    expect(response.status).toBe(503);
     expect(response.headers.get("cache-control")).toContain("no-store");
   });
 });

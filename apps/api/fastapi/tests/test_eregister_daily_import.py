@@ -168,6 +168,16 @@ def test_temperatures_with_too_many_decimals_text_or_impossible_are_refused() ->
     assert codes(row(highest_temp_c="75")) == {"s3_max_temp": "out_of_range"}
 
 
+def test_a_warning_does_not_repeat_a_long_cell_in_full() -> None:
+    cells = {
+        "rainfall_24h_mm": "0" * 300 + "310.0",
+        "highest_temp_c": "0" * 300 + "45.0",
+    }
+    report = row(**cells)
+    assert report.status == "ready"
+    assert [len(issue.message) < 150 for issue in report.issues] == [True, True]
+
+
 def test_an_unusual_temperature_is_a_warning_only() -> None:
     report = row(highest_temp_c="45.0")
     assert report.status == "ready"

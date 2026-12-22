@@ -176328,7 +176328,7 @@
               }
             ],
             "title": "Metar Text",
-            "description": "The METAR typed or copied by the observer; each element is compared with the observation (warnings only)."
+            "description": "The METAR typed or copied by the observer. An element that differs from the observation is a warning. A wind or temperature that is not possible, or that cannot be read, is an error."
           },
           "observer_initials": {
             "anyOf": [

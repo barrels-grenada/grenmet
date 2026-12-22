@@ -3069,7 +3069,9 @@ an observation value). With `observed_at` the endpoint also compares the
 observation with the saved ones 1 and 3 hours earlier (hour-to-hour warnings).
 It returns `expected_metar`, the METAR the observation implies, and when the
 workbook carries a typed `metar_text` it warns (field `metar_text`, codes
-`metar_*`) on every element that disagrees; these never change `valid`. The
+`metar_*`) on every element that disagrees; these never change `valid`. A typed
+wind or temperature that is not possible (`out_of_range`) or that cannot be read
+(`invalid_format`) is an error, also in a NIL report. The
 METAR dew point is the decoded one (so a `2 9UUU` humidity group works), and
 cloud is not compared when N is above 0 but no layer group is keyed. Group 908
 is a warning (`unused_supplementary`) until it is confirmed against Vol. I.1. The

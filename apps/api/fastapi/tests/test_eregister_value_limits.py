@@ -18,6 +18,8 @@ send_client = send_tests.send_client
 
 LIMIT_C = "the limit is -10 to 50 °C."
 LIMIT_KT = "the limit is 250 kt."
+LIKE_A_WIND = "Type it like 09015KT or 09015G25KT."
+LIKE_A_TEMPERATURE = "Type it like 28/21."
 
 # The change to a good report, the field, and the sentence that is shown next to it.
 IMPOSSIBLE = [
@@ -154,22 +156,30 @@ def test_the_metar_of_a_report_without_values_is_checked_too() -> None:
 @pytest.mark.parametrize(
     ("group", "sentence"),
     [
-        ("090300KTS", f"METAR wind (090300KTS) 300 kt is not possible: {LIMIT_KT}"),
         ("090300 KT", f"METAR wind 300 kt is not possible: {LIMIT_KT}"),
-        ("0903000KT", f"METAR wind (0903000KT) 3000 kt is not possible: {LIMIT_KT}"),
-        ("300KT", f"METAR wind (300KT) 300 kt is not possible: {LIMIT_KT}"),
-        ("090P300KT", f"METAR wind (090P300KT) 300 kt is not possible: {LIMIT_KT}"),
-        (
-            "09015GP300KT",
-            f"METAR gust (09015GP300KT) 300 kt is not possible: {LIMIT_KT}",
+        *(
+            (typed, f"METAR {read} is not possible: {LIMIT_KT} {LIKE_A_WIND}")
+            for typed, read in (
+                ("090300KTS", "wind (090300KTS) 300 kt"),
+                ("0903000KT", "wind (0903000KT) 3000 kt"),
+                ("300KT", "wind (300KT) 300 kt"),
+                ("090P300KT", "wind (090P300KT) 300 kt"),
+                ("///300KT", "wind (///300KT) 300 kt"),
+                ("09015GP300KT", "gust (09015GP300KT) 300 kt"),
+                ("///15G300KT", "gust (///15G300KT) 300 kt"),
+                ("090//G300KT", "gust (090//G300KT) 300 kt"),
+                ("090200MPS", "wind (090200MPS) 200 m/s (389 kt)"),
+            )
         ),
-        (
-            "090200MPS",
-            f"METAR wind (090200MPS) 200 m/s (389 kt) is not possible: {LIMIT_KT}",
+        *(
+            (typed, f"METAR {read} is not possible: {LIMIT_C} {LIKE_A_TEMPERATURE}")
+            for typed, read in (
+                ("280/21", "temperature (280/21) 280.0 °C"),
+                ("28/213", "dew point (28/213) 213.0 °C"),
+                ("-15/21", "temperature (-15/21) -15.0 °C"),
+                ("///60", "dew point (///60) 60.0 °C"),
+            )
         ),
-        ("280/21", f"METAR temperature (280/21) 280.0 °C is not possible: {LIMIT_C}"),
-        ("28/213", f"METAR dew point (28/213) 213.0 °C is not possible: {LIMIT_C}"),
-        ("-15/21", f"METAR temperature (-15/21) -15.0 °C is not possible: {LIMIT_C}"),
     ],
 )
 @pytest.mark.parametrize("day_only", [False, True])
@@ -189,23 +199,109 @@ def test_an_impossible_number_is_refused_in_any_form_of_the_group(
         "09015KTS",
         "09015 KT",
         "15KT",
-        "0905KT",
-        "9015KT",
-        "2510G20KT",
-        "0510 KT",
+        "15G25KT",
         "140P99KT",
+        "140P99GP99KT",
         "09012MPS",
+        "/////KT",
+        "///15KT",
+        "090//KT",
         "8/1",
         "1/2",
+        "28/",
+        "28///",
+        "///21",
+        "/////",
         "9" * 390,
     ],
 )
 def test_a_possible_number_in_another_form_is_not_refused(group: str) -> None:
+    assert errors(group) == []
+
+
+@pytest.mark.parametrize(
+    "report",
+    [
+        "METAR TGPY 191200Z 09015G25KT 060V120 9999 VCSH FEW018CB SCT030 28/21 Q1013=",
+        "SPECI TGPY 191217Z AUTO VRB02KT 0800 R10/1200U +TSRA BKN008/// OVC///CB ///// Q////",
+        "METAR TGPY 191200Z 00000KT 4000 1200NE R10L/P2000N R28R/0600V1000D HZ NSC 28/21 Q1013",
+        "METAR TGPY 191200Z 09015KT CAVOK 28/21 Q1013 RERA WS R10 WS RWY10 W28/S4 R10/290150",
+        "METAR TGPY 191200Z 09015KT 1/2SM P6SM M1/4SM 1 1/2SM WS020/09045KT 28/21 A2992",
+        "METAR K2G4 191200Z AUTO 09015KT 10SM CLR 28/21 A3004",
+        "METAR TGPY 191200Z 09015KT 9999 ///015 //////CB 28/21 Q1013 RMK T0280/021 090300KT.",
+    ],
+)
+def test_every_other_group_of_a_report_is_left_alone(report: str) -> None:
+    assert errors(report) == []
+
+
+@pytest.mark.parametrize(
+    "group",
+    [
+        "0905KT",
+        "9015KT",
+        "2510G20KT",
+        "0510 KT",
+        "0915G300KT",
+        "G300KT",
+        "090/15KT",
+        "0901OKT",
+        "VRB05",
+        "09015G300",
+        "09015KT9999",
+        "090300KT.",
+        "09030000KT",
+        "9" * 390 + "KT",
+    ],
+)
+def test_a_wind_that_cannot_be_read_is_refused(group: str) -> None:
+    shown = group.replace(" ", "")
+    shown = shown if len(shown) <= 20 else f"{shown[:20]}…"
+    assert errors(group) == [
+        (
+            "invalid_format",
+            f"METAR group {shown} cannot be read as a wind. {LIKE_A_WIND}",
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    "group",
+    [
+        "28/21Q1013",
+        "60//",
+        "28//",
+        "28/21.",
+        "28/21/",
+        "28C/21C",
+        "28.5/21.3",
+        "28/2I",
+        "FEW01828/21",
+        "/21",
+        "\N{MINUS SIGN}15/21",
+        "28/21" + "0" * 380,
+    ],
+)
+def test_a_temperature_that_cannot_be_read_is_refused(group: str) -> None:
+    shown = group if len(group) <= 20 else f"{group[:20]}…"
+    assert errors(group) == [
+        (
+            "invalid_format",
+            f"METAR group {shown} cannot be read as a temperature and dew point. "
+            f"{LIKE_A_TEMPERATURE}",
+        )
+    ]
+
+
+def errors(typed: str) -> list[tuple[str, str]]:
+    """The errors of a good report with this typed METAR."""
     workbook = rules_tests.SynopWorkbook.model_validate(
-        {**rules_tests.PAPER_ROW, "metar_text": group}
+        {**rules_tests.PAPER_ROW, "metar_text": typed}
     )
     issues, _ = rules_tests.rules.validate_synop(workbook)
-    assert [i.code for i in issues if i.severity == "error"] == []
+    found = [i for i in issues if i.severity == "error"]
+    assert {i.field for i in found} <= {"metar_text"}
+    return [(i.code, i.message) for i in found]
 
 
 def test_a_repeated_metar_group_is_named_once() -> None:

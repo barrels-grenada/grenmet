@@ -291,26 +291,28 @@ class Rehearsal:
             ]
         return wrong
 
-    async def checks(self, say: Say) -> bool:
-        passed = True
-        for title, check in (
-            ("Check 1, sending is still off", self.check_switch),
-            ("Check 2, all 24 hours are recorded and accepted", self.check_hours),
-            ("Check 3, nothing was sent or queued", self.check_nothing_sent),
-            ("Check 5, the export holds the 24 hours as recorded", self.check_export),
+    async def checks(self, say: Say) -> set[int]:
+        """Say how each check went. Returns the numbers of those that failed."""
+        failed: set[int] = set()
+        for number, title, check in (
+            (1, "sending is still off", self.check_switch),
+            (2, "all 24 hours are recorded and accepted", self.check_hours),
+            (3, "nothing was sent or queued", self.check_nothing_sent),
+            (5, "the export holds the 24 hours as recorded", self.check_export),
         ):
             try:
                 wrong = await check()
             except Stopped as stop:
                 wrong = [str(stop)]
-            passed = passed and not wrong
+            if wrong:
+                failed.add(number)
             more = f" and {len(wrong) - 3} more" if len(wrong) > 3 else ""
             say(
-                f"FAIL  {title}: {'; '.join(wrong[:3])}{more}."
+                f"FAIL  Check {number}, {title}: {'; '.join(wrong[:3])}{more}."
                 if wrong
-                else f"PASS  {title}."
+                else f"PASS  Check {number}, {title}."
             )
-        return passed
+        return failed
 
 
 async def run(
@@ -322,7 +324,7 @@ async def run(
     """The whole rehearsal. Returns the exit status."""
     session = ""
     rehearsal: Rehearsal | None = None
-    filled = False
+    nothing_went_out = False
     try:
         check_day(day, datetime.now(UTC))
         account = credentials(environ)
@@ -339,9 +341,10 @@ async def run(
         except Stopped as stop:
             raise Refused(str(stop)) from stop
         await rehearsal.record_and_approve()
-        filled = True
         say(f"Recorded and approved {len(rehearsal.saved)} made-up hours for {day}.")
-        return 0 if await rehearsal.checks(say) else 1
+        failed = await rehearsal.checks(say)
+        nothing_went_out = failed.isdisjoint({1, 3})
+        return 1 if failed else 0
     except Refused as refusal:
         say(f"REFUSED  {refusal} No hour was recorded.")
         return 2
@@ -350,7 +353,7 @@ async def run(
         return 1
     finally:
         # Also after Ctrl+C or an error nobody expected: say what is left behind.
-        if rehearsal and rehearsal.writing and not filled:
+        if rehearsal and rehearsal.writing and not nothing_went_out:
             say(
                 f"At least {len(rehearsal.saved)} hours of {day} stay in staging's register."
                 " On staging, make sure that sending is off, look at the sends of these"

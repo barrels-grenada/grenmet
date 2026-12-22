@@ -232,7 +232,7 @@ def _rain(report: RowReport, cells: Mapping[str, str], at: datetime | None) -> N
                 report,
                 name,
                 "very_wet_day",
-                f"{cell} mm in one day is very high; please confirm it.",
+                f"{_shown(cell)} mm in one day is very high; please confirm it.",
                 "warning",
             )
     report.fields.setdefault(at, {})[name] = code
@@ -268,7 +268,7 @@ def _temperature(
             report,
             name,
             "unusual_temperature",
-            f"{cell} °C is outside the usual {low}–{high} °C for Grenada; please "
+            f"{_shown(cell)} °C is outside the usual {low}–{high} °C for Grenada; please "
             "check the thermometer reading.",
             "warning",
         )

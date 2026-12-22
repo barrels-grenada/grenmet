@@ -68,14 +68,28 @@ _LAYER = re.compile(r"^(FEW|SCT|BKN|OVC)(\d{3}|///)(CB|TCU)?$")
 _VERTICAL = re.compile(r"^VV(\d{3}|///)$")
 _TEMPERATURE = re.compile(r"^(M?\d{2})/(M?\d{2}|//)?$")
 _QNH = re.compile(r"^Q(\d{4})$")
-# A wind or temperature in any form it is typed in, right or not: only for its number.
-# Without a direction only two or three digits are a speed: 0905KT is 09005KT with a digit
-# left out, not 905 kt.
+# A wind or temperature in any form that can be read, right or not: only for its number.
+# Slashes are an element that was not observed. Without a direction only two or three
+# digits are a speed: 0905KT is 09005KT with a digit left out, not 905 kt.
 _ANY_WIND = re.compile(
-    r"^(?:(?:VRB|\d{3})P?(\d{2,99})|P?(\d{2,3}))(?:GP?(\d{2,99}))?(KTS?|MPS)$"
+    r"^(?:(?:VRB|///|\d{3})(?:P?(\d{2,4})|//)|P?(\d{2,3}))"
+    r"(?:G(?:P?(\d{2,4})|//))?(KTS?|MPS)$"
 )
-_ANY_TEMPERATURE = re.compile(r"^([M-]?\d{1,99})/([M-]?\d{1,99}|//)?$")
+_ANY_TEMPERATURE = re.compile(
+    r"^(?:([M-]?\d{1,4})/([M-]?\d{1,4}|//)?|///([M-]?\d{1,2}))$"
+)
 _SPACE_BEFORE_UNIT = re.compile(r"(?<=\d) (?=(?:KTS?|MPS)\b)")
+# What only a wind has: a unit with a number, a gust between digits, VRB with a number.
+_LIKE_WIND = re.compile(r"\d(?:KT|MPS)|\d.*(?:KTS?|MPS)\W*$|\d\dGP?\d\d|^VRB\d")
+# What only a temperature and dew point has: a number beside a slash.
+_LIKE_TEMPERATURE = re.compile(
+    r"\d/[M-]?\d|^[M-]?\d[^/]*/.*\d|^[M-]?\d{1,3}/|^/[M-]?\d"
+)
+# The other groups of a report with the same marks: runway, wind shear, visibility.
+_OTHER_GROUP = re.compile(r"^(?:R(?:WY)?\d\d|WS\d{3}/|[PM]?\d{1,2}/\d{1,2}SM$)")
+_WIND_FORM = "Type it like 09015KT or 09015G25KT."
+_TEMPERATURE_FORM = "Type it like 28/21."
+SHOWN_GROUP = 20
 
 
 @dataclass(frozen=True)
@@ -417,42 +431,64 @@ def _typed_tokens(workbook: SynopWorkbook) -> list[str]:
     return _main_body([t for t in re.split(r"[\s=]+", typed) if t])
 
 
+def _unreadable(token: str, element: str, form: str) -> tuple[str, str]:
+    shown = token if len(token) <= SHOWN_GROUP else f"{token[:SHOWN_GROUP]}…"
+    return (
+        "invalid_format",
+        f"METAR group {shown} cannot be read as a {element}. {form}",
+    )
+
+
+def _group_problems(token: str) -> list[tuple[str, str]]:
+    """(code, sentence) for a typed wind or temperature that cannot be saved."""
+    if _OTHER_GROUP.match(token):
+        return []
+    standard = _WIND.match(token) or _TEMPERATURE.match(token)
+    named = "" if standard else f" ({token})"
+    problems: list[str | None]
+    if wind := _ANY_WIND.match(token):
+        directed, alone, gust, unit = wind.groups()
+        indicator = "1" if unit == "MPS" else ""
+        form = _WIND_FORM
+        problems = [
+            value_limits.wind_problem(f"METAR {label}{named}", int(typed), indicator)
+            for label, typed in (("wind", directed or alone), ("gust", gust))
+            if typed is not None
+        ]
+    elif pair := _ANY_TEMPERATURE.match(token):
+        air, dew, dew_alone = pair.groups()
+        form = _TEMPERATURE_FORM
+        problems = [
+            value_limits.temperature_problem(
+                f"METAR {label}{named}", _whole_degrees(typed)
+            )
+            for label, typed in (("temperature", air), ("dew point", dew or dew_alone))
+            if typed not in (None, "//")
+        ]
+    elif _LIKE_WIND.search(token):
+        return [_unreadable(token, "wind", _WIND_FORM)]
+    elif _LIKE_TEMPERATURE.search(token):
+        return [_unreadable(token, "temperature and dew point", _TEMPERATURE_FORM)]
+    else:
+        return []
+    hint = "" if standard else f" {form}"
+    return [("out_of_range", f"{problem}{hint}") for problem in problems if problem]
+
+
 def impossible(workbook: SynopWorkbook) -> list[SynopValidationIssue]:
-    """Errors for a typed wind or temperature outside ``value_limits``.
+    """Errors for a typed wind or temperature outside ``value_limits`` or unreadable.
 
     Apart from ``compare``, which needs an observation to compare with: a report without
     one is checked too. A group that is not in the standard form is read for its number
-    and named in the sentence; with a possible number it stays a warning.
+    and named in the sentence; with a possible number it stays a warning. A group that
+    looks like a wind or a temperature and cannot be read is refused, because its number
+    cannot be checked.
     """
-    problems: list[str | None] = []
     typed_text = _SPACE_BEFORE_UNIT.sub("", " ".join(_typed_tokens(workbook)))
-    for token in typed_text.split():
-        standard = _WIND.match(token) or _TEMPERATURE.match(token)
-        named = "" if standard else f" ({token})"
-        if wind := _ANY_WIND.match(token):
-            directed, alone, gust, unit = wind.groups()
-            indicator = "1" if unit == "MPS" else ""
-            for label, typed in (("wind", directed or alone), ("gust", gust)):
-                if typed is not None:
-                    problems.append(
-                        value_limits.wind_problem(
-                            f"METAR {label}{named}", int(typed), indicator
-                        )
-                    )
-        elif pair := _ANY_TEMPERATURE.match(token):
-            for label, typed in zip(
-                ("temperature", "dew point"), pair.groups(), strict=True
-            ):
-                if typed not in (None, "//"):
-                    problems.append(
-                        value_limits.temperature_problem(
-                            f"METAR {label}{named}", _whole_degrees(typed)
-                        )
-                    )
+    found = [p for token in typed_text.split() for p in _group_problems(token)]
     return [
-        SynopValidationIssue(field=FIELD, code="out_of_range", message=problem)
-        for problem in dict.fromkeys(problems)
-        if problem
+        SynopValidationIssue(field=FIELD, code=code, message=message)
+        for code, message in dict.fromkeys(found)
     ]
 
 

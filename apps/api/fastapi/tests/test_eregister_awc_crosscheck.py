@@ -337,6 +337,22 @@ async def test_a_stored_metar_that_is_not_text_does_not_count(
     assert (await _outcomes(register_session))["TGPY"][0] == "missing_gms"
 
 
+async def test_the_metar_of_the_workbook_that_was_checked_is_compared(
+    staff_client: httpx.AsyncClient, register_session: AsyncSession
+) -> None:
+    """An entry with its groups under ``workbook``: a METAR beside them was not checked."""
+    await _observe(staff_client, metar_text=TYPED.replace("Q1014", "Q1011"))
+    await register_session.execute(
+        text("UPDATE register_observations SET body = body || CAST(:nested AS jsonb)"),
+        {"nested": json.dumps({"workbook": {"metar_text": TYPED}})},
+    )
+    await register_session.commit()
+    client, _ = _client(_ok(_payload(_report())))
+    async with client:
+        await crosscheck.run(register=register_session, client=client, now=NOW)
+    assert await _outcomes(register_session) == {"TGPY": ("match", {})}
+
+
 async def test_a_rejected_observation_does_not_count(
     staff_client: httpx.AsyncClient, register_session: AsyncSession
 ) -> None:

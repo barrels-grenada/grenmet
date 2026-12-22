@@ -56,6 +56,7 @@ const MAY_SKIP =
 const CHANGED_AFTER = /This warning was changed after you opened it/u;
 const COULD_NOT_CHECK = /could not check whether the warning was changed/u;
 const NOTE = /^Note/u;
+const REASON_AS_TYPED = /Issued in error No rain fell/u;
 const AUTHOR = "author-id";
 
 const ALL: DeskPermissions = {
@@ -1143,6 +1144,39 @@ describe("a published alert", () => {
       body: { note: "Issued in error" },
       path: { alert_id: published.id },
     });
+  });
+
+  it("shows the reason that goes out before the cancellation is confirmed", async () => {
+    show(published);
+    fireEvent.change(screen.getByLabelText("Cancellation reason"), {
+      target: { value: "Issued in error\nNo rain fell" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel alert" }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.getByText("Public reason")).toBeVisible();
+    expect(dialog.getByText(REASON_AS_TYPED)).toHaveClass(
+      "whitespace-pre-line"
+    );
+  });
+
+  it("never fills the public reason with the note for the audit history", async () => {
+    api.capSubmitAlert.mockReturnValue(refused(409, "Wrong state"));
+    const { rerender } = show(own(), ALL, AUTHOR);
+    fireEvent.change(screen.getByLabelText(NOTE), {
+      target: { value: "Ask the radar team" },
+    });
+    await take("Approve and publish", "Approve and publish now");
+    await screen.findByRole("alert");
+    // A colleague had published it meanwhile, and the page gets that state.
+    rerender(
+      <AlertActions
+        alert={own({ lifecycle_state: "PUBLISHED" })}
+        permissions={ALL}
+        userId={AUTHOR}
+      />
+    );
+    expect(screen.getByLabelText("Cancellation reason")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Cancel alert" })).toBeDisabled();
   });
 
   it("marks it expired without a public message", async () => {

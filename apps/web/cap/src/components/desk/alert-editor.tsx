@@ -585,7 +585,8 @@ export function AlertEditor(props: AlertEditorProps) {
               >
                 Goes out with the warning, so people outside the service can
                 read it. Write internal remarks in the note for the audit
-                history, on the page of the saved warning.
+                history, on the page of the saved warning. That note is kept
+                with the next step you take there.
               </p>
             </Field>
           </Section>

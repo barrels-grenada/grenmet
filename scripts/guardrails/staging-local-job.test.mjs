@@ -49,6 +49,9 @@ const JOURNEYS_UNTOUCHED =
 const SMOKE_NEEDS = /needs: \[journeys\]/u;
 const PHASE_LINE = /phase\(\) \{ echo "== \[\$\{SECONDS\}s\]/u;
 const LOG_DIR_DEFAULT = /CI_LOCAL_LOG_DIR:-reports\/ci-local\/manual/u;
+const LINE_CONTINUATION = /\\\n +/gu;
+const EXERCISE_JOURNEY =
+  /^export STAGING_LOCAL_DESK_STARTS_AS_EXERCISE=1\nSTAGING_TARGET=local pnpm exec playwright test /mu;
 // The next job, or the comment block that introduces it.
 const NEXT_JOB = /\n\n {2}#|\n {2}[a-z][a-z0-9-]*:\n/u;
 
@@ -212,4 +215,22 @@ test("the script keeps working on a laptop and prints the time of each phase", (
   const script = read("scripts/testing/staging-local.sh");
   assert.match(script, PHASE_LINE);
   assert.match(script, LOG_DIR_DEFAULT);
+});
+
+test("only the warning desk uses staging to start warnings as Exercise", () => {
+  const script = read("scripts/testing/staging-local.sh");
+  const commands = script.replaceAll(LINE_CONTINUATION, "").split("\n");
+  assert.deepEqual(
+    commands.filter(
+      (line) =>
+        line.includes("NEXT_PUBLIC_SENTRY_ENVIRONMENT") ||
+        line.includes("--filter=@barrelsgd/web-cap") ||
+        line.startsWith("start_app cap ")
+    ),
+    [
+      "NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging pnpm exec turbo run build --concurrency=1 --filter=@barrelsgd/web-cap",
+      "start_app cap 3010 NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging",
+    ]
+  );
+  assert.match(script, EXERCISE_JOURNEY);
 });

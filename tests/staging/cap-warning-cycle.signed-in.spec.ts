@@ -177,8 +177,9 @@ test.describe("CAP desk, warning cycle", {
       "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set (#4343, review by 2027-01-31)"
     );
     test.skip(
-      IS_LOCAL_TARGET,
-      "Only staging starts a new warning as Exercise; the local stack starts it as Actual"
+      IS_LOCAL_TARGET &&
+        processEnv.STAGING_LOCAL_DESK_STARTS_AS_EXERCISE !== "1",
+      "The local stack has not confirmed that new warnings start as Exercise"
     );
     if (!account) return;
     const errors = watchPageErrors(page);

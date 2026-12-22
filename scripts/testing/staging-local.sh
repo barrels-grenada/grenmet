@@ -180,10 +180,12 @@ pnpm exec turbo run build --concurrency=1 \
   --filter=@barrelsgd/web-account \
   --filter=@barrelsgd/web-auth \
   --filter=@barrelsgd/web-bookings \
-  --filter=@barrelsgd/web-cap \
   --filter=@barrelsgd/web-gaa-admin \
   --filter=@barrelsgd/web-gms \
   --filter=@barrelsgd/web-games
+# Only the desk needs staging to start warnings as Exercise. Other apps use this setting in their proxies.
+NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging pnpm exec turbo run build --concurrency=1 \
+  --filter=@barrelsgd/web-cap
 
 phase "Chromium"
 # Browser only: system libraries need sudo and are installed once by the owner.
@@ -249,7 +251,7 @@ start_app account 3018 AUTH_APP_URL=http://localhost:3000 ACCOUNT_APP_URL=https:
 # does not exist there; a non-loopback name keeps the links absolute (they are not followed).
 start_app gaa-admin 3001 CAP_DESK_URL=http://cap.e2e.test:3010
 start_app gms 3003
-start_app cap 3010
+start_app cap 3010 NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging
 start_app bookings 3015
 # Games is a static export (output: "export", for Pages): serve its files the way
 # Pages does, /bingo from bingo.html.
@@ -280,4 +282,5 @@ for pid in "${app_pids[@]}"; do
 done
 
 phase "tests/staging against the local stack"
+export STAGING_LOCAL_DESK_STARTS_AS_EXERCISE=1
 STAGING_TARGET=local pnpm exec playwright test -c tests/staging/playwright.config.ts --trace off "$@"

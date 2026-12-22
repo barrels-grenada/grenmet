@@ -46,26 +46,29 @@ Decisions this runbook relies on:
 - Sending is a per-station switch, `sends_enabled`, on by default (PR #4261). It is
   turned off for 78958 before the run and on at cutover.
 - With sending off, approving an hour attempts no send, so the WIS2 and email settings
-  (`WIS2BOX_*`, `EREGISTER_OBS_RECIPIENTS`) are not needed for the run. They are needed
-  before sending goes on (section 5).
+  are not needed for the run. They are needed before sending goes on (section 5, step 2,
+  names them).
 - Observers are trained in sessions on staging, before 4 January.
 
 ## 1. Roles used here
 
 | Role | Does |
 | --- | --- |
-| Platform runtime (Barrels) | Deploys, checks the worker and the API, asks a switch holder for the flip on the GMS lead's word, runs the comparison script (check 5, it needs a copy of the repository), keeps the daily record of the checks |
+| Platform runtime (Barrels) | Deploys, checks the worker and the API, asks a switch holder for the flip on the GMS lead's word, does the whole comparison with the old record (check 5), keeps the daily record of the checks |
 | Switch holder | Any account with `eregister.stations.sending` (granted with `eregister-qc`). Two people hold it, so the flip never waits for one person |
 | Reviewer (duty or senior forecaster, `eregister-qc`) | Does daily checks 1 and 3, reviews the day (check 4), explains each difference of check 5 and logs the results |
 | Observers (`eregister-observer`) | Enter and approve each hour as in the observers' guide |
-| GMS lead (`gms-lead`) | Does daily check 2 and the QC flags of check 4; gives the platform runtime the old sheet and the export for check 5; weekly review, calls rollback, recommends go or no-go |
+| GMS lead (`gms-lead`) | Does daily check 2 and the QC flags of check 4; hands the platform runtime the old sheet for check 5; weekly review, calls rollback, recommends go or no-go |
 | Owner | Approves the go decision and the cutover hour |
 
-**A GMS lead does three of the daily checks.** Missing hours (check 2) needs
-`eregister.missing_hours.read`, the QC flags (check 4) `eregister.qc_limits.read`, and the
-export (check 5) `eregister.observations.export`. Only the `gms-lead` role holds these, and no
-role is widened for the run, so a GMS lead must be available every day of it. **The owner
-confirms this before 4 January.**
+**A GMS lead does two of the daily checks and hands over the old sheet for a third.** Missing
+hours (check 2) needs `eregister.missing_hours.read` and the QC flags (check 4)
+`eregister.qc_limits.read`. Only the `gms-lead` role holds these, and no role is widened for
+the run, so a GMS lead must be available every day of it. **The owner confirms this before
+4 January.** The export of check 5 needs `eregister.observations.export`, also a `gms-lead`
+key: if the platform runtime has no account with it, the GMS lead saves the export too.
+
+**Nobody at GMS needs the repository or a script.**
 
 ## 2. Before the first hour (Saturday 2 to Sunday 3 January)
 
@@ -75,7 +78,7 @@ confirms this before 4 January.**
 | --- | --- | --- |
 | 1 | Ask GMS whether the old system reports 78958 to WMO today | Before the switch goes off |
 | 2 | Have sending turned off for 78958 in production (step 2 below) | 27 December if hours are being approved there now, else before 20:00 on 3 January |
-| 3 | Confirm that a GMS lead does checks 2, 4 (QC flags) and 5 (export) every day of the run (section 1) | 2 January |
+| 3 | Confirm that a GMS lead does checks 2 and 4 (QC flags) and hands over the old sheet (check 5) every day of the run (section 1) | 2 January |
 | 4 | Decide whether the missing-hour alert is on from the first hour (recommended), and create its flag (plan, section 4.3) | 2 January |
 | 5 | Set the WIS2 and email values in production (plan, section 1.2) | Before cutover, not before the run |
 
@@ -95,8 +98,9 @@ with the evidence kept in the issue:
    approved in production before the run, switch off at least seven days before it.
 3. Prove it on staging first (Wednesday 30 December rehearsal): approve a test hour with
    the switch off and check that no send row of any kind appears (`GET /observations/{id}/sends`:
-   neither WIS2 nor email) and no file reaches the staging sink. Then press publish and
-   email by hand and check both refusals.
+   neither WIS2 nor email). Then press publish and email by hand and check both refusals.
+   Staging has no wis2box storage and no recipients, on purpose, so the rehearsal proves
+   recording and the refusals only, never a real send.
 4. Confirm the missing-hour alert flag decision (plan, section 4.3) and that the observers
    know approval does not send anything.
 
@@ -105,9 +109,9 @@ and a restart does not reset it.
 
 ## 3. Daily checks (each UTC day, after 00:30 UTC for the day before)
 
-The reviewer does them, except check 2, the QC flags of check 4 and the export of check 5,
-which a GMS lead does. The platform runtime runs the script of check 5 and does check 6
-(section 1). 00:30 UTC is 20:30 in Grenada on the day itself.
+The reviewer does them, except check 2 and the QC flags of check 4, which a GMS lead does,
+and checks 5 and 6, which the platform runtime does (section 1). 00:30 UTC is 20:30 in
+Grenada on the day itself.
 
 Log each check as pass or fail with the date. A fail needs a reason in the log.
 
@@ -147,13 +151,16 @@ Log each check as pass or fail with the date. A fail needs a reason in the log.
    04:00 UTC of that date up to, not including, 04:00 UTC of the next date. Run it after
    04:30 UTC for the local day just ended, and note that it covers hours 00 to 03 UTC of
    the following UTC day, so one local day never lines up with the UTC day of checks 2, 3
-   and 5. Open `GET /org/qc-flags` and the AWC cross-check
-   (`GET /awc-crosscheck`); both are advisory. Note anything an observer should be
-   coached on.
-5. **Comparison with the old record.** Run the compare script of
+   and 5. The GMS lead reads the QC flags (GMS Admin, `/quality-limits`); they are advisory.
+   Note anything an observer should be coached on. The comparison with the US aviation
+   weather data (`GET /awc-crosscheck`) is not a daily check: it has no page and is an
+   optional read when a METAR looks wrong.
+5. **Comparison with the old record.** The platform runtime does this every day; GMS only
+   hands over the old sheet, privately. Run the compare script of
    `eregister-parallel-run-comparison.md` for the day:
-   1. Keep the old sheet (CSV) and the export outside the repository. Hand them and the
-      differences file over privately; never attach them to an issue or a pull request.
+   1. Keep the old sheet (CSV) and the export outside the repository. The differences file
+      goes to the reviewer privately; never attach any of the three to an issue or a pull
+      request.
    2. Export accepted hours: `GET /api/v1/eregister/export?station_id=78958&format=json&start=<day>T00:00:00Z&end=<next day>T00:00:00Z`
       (UTC dates), saved as a `.json` file.
    3. From `apps/api/fastapi`, on the host:
@@ -213,11 +220,14 @@ daily checks 1 to 3 go on.
    route stops sending for 78958. Write both in the issue. The GMS lead tells every observer,
    reviewer and switch holder this hour before the flip. **Observers record both ways up to
    it**, and on paper until the week in step 7 ends.
-2. **Preconditions** (plan, section 1.2): production `WIS2BOX_*` set and a test file reaches
-   wis2box, `EREGISTER_OBS_RECIPIENTS` set, `EREGISTER_SEND_REQUIRE_ACCEPTED` true, worker
-   job `send_wis2_publications` running, the `eregister-sends` and `wis2-sends` monitors
-   configured. Do not switch on without them: every approval would then store refused sends
-   and alert duty, and no report would go out.
+2. **Preconditions** (plan, section 1.2): in production, `WIS2BOX_S3_ENDPOINT_URL`,
+   `WIS2BOX_S3_BUCKET`, `WIS2BOX_TOPIC_HIERARCHY`, `WIS2BOX_S3_ACCESS_KEY_ID` and
+   `WIS2BOX_S3_SECRET_ACCESS_KEY` set and a test file reaches wis2box.
+   **`WIS2BOX_CAP_TOPIC_HIERARCHY` stays unset**: it is the switch for handing CAP warnings
+   to wis2box, which uses the same storage settings. Also `EREGISTER_OBS_RECIPIENTS` set,
+   `EREGISTER_SEND_REQUIRE_ACCEPTED` true, worker job `send_wis2_publications` running, the
+   `eregister-sends` and `wis2-sends` monitors configured. Do not switch on without them:
+   every approval would then store refused sends and alert duty, and no report would go out.
 3. **Close the earlier hours first.** Every hour before the agreed one is approved, from the
    run and from the days after it: check 2 shows no missing, draft or waiting hour. **After
    the flip, approving any earlier hour sends it**, also a leftover draft or an hour keyed

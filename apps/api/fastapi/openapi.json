@@ -56782,7 +56782,7 @@
           "profile-images"
         ],
         "summary": "Remove someone's profile photo",
-        "description": "For an unsuitable photo. Requires hr.employment.manage over the person (or superuser). Recorded in their employee history. Staff cannot upload a photo for someone else.",
+        "description": "For an unsuitable photo. Requires hr.profile_photo.remove over the person (or superuser). Recorded in their employee history. Staff cannot upload a photo for someone else.",
         "operationId": "profileImagesRemove",
         "security": [
           {

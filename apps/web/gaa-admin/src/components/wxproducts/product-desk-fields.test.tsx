@@ -7,8 +7,9 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GmsCatalogueProvider } from "@/components/cap/gms-catalogue";
 import { gmsCatalogueFixture } from "@/test/cap-gms-catalogue.fixture";
 import { ProductDesk } from "./product-desk";
@@ -46,6 +47,8 @@ const COLOUR_LEVEL = /Colour level/u;
 const VALIDITY_TEXT = /Validity description/u;
 const ARCHIVE_REFERENCE = /Archive reference/u;
 const ALL_CLEAR_HELP = /All clear: the hazard has ended/u;
+const ISSUE_DATE = /Issue date and time/u;
+const OPEN_FLOOD = /^Open Flood/u;
 
 function render(ui: ReactElement) {
   return baseRender(
@@ -66,9 +69,17 @@ function render(ui: ReactElement) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
-  actions.loadProductsAction.mockResolvedValue({ ok: true, products: [] });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-09T16:00:00Z"));
 });
-async function open(kinds: Parameters<typeof ProductDesk>[0]["kinds"]) {
+afterEach(() => {
+  vi.useRealTimers();
+});
+async function open(
+  kinds: Parameters<typeof ProductDesk>[0]["kinds"],
+  products: StoredProduct[] = []
+) {
+  actions.loadProductsAction.mockResolvedValue({ ok: true, products });
   render(<ProductDesk description="Test desk." kinds={kinds} title="Desk" />);
   const button = await screen.findByRole("button", {
     name: "Validate and preview",
@@ -120,26 +131,29 @@ it("shows the marine forecast in knots with the wave range on one line", async (
   ).toHaveAttribute("type", "date");
 });
 
-it("hides an alert's level and validity text and proposes the next number", async () => {
-  const today = new Date(Date.now() - 4 * 3_600_000).toISOString().slice(0, 10);
-  const previous: StoredProduct = {
-    id: "previous",
-    kind: "marine",
+function bulletin(
+  kind: "flood" | "marine",
+  bulletinNumber: string,
+  time: string,
+  notice = "Advisory"
+): StoredProduct {
+  return {
+    id: `${kind}-${bulletinNumber}`,
+    kind,
     revision: 1,
     publishedRevision: 1,
-    updatedAt: "2026-11-09T00:00:00Z",
+    updatedAt: `2026-11-09T${time}:00-04:00`,
     values: {
-      issuedAt: `${today}T01:00`,
-      validTo: `${today}T23:00`,
-      bulletinNumber: "2",
-      notice: "Advisory",
+      issuedAt: `2026-11-09T${time}`,
+      validTo: "2026-11-09T15:00",
+      bulletinNumber,
+      notice,
     },
   };
-  actions.loadProductsAction.mockResolvedValue({
-    ok: true,
-    products: [previous],
-  });
-  await open(["marine"]);
+}
+
+it("hides an alert's level and validity text and proposes the next number", async () => {
+  await open(["marine"], [bulletin("marine", "2", "01:00")]);
   await waitFor(() =>
     expect(screen.getByLabelText("Bulletin number")).toHaveValue("3")
   );
@@ -148,4 +162,160 @@ it("hides an alert's level and validity text and proposes the next number", asyn
   expect(screen.queryByLabelText(ARCHIVE_REFERENCE)).toBeNull();
   expect(screen.getByLabelText("Bulletin purpose *")).toBeInTheDocument();
   expect(screen.getByText(ALL_CLEAR_HELP)).toBeInTheDocument();
+});
+
+it("offers a new flood the next number without an unsaved change, and a stored one keeps its own", async () => {
+  const user = userEvent.setup();
+  await open(["flood"], [bulletin("flood", "4", "11:00")]);
+  expect(screen.getByLabelText(ISSUE_DATE)).toHaveValue("");
+  expect(screen.getByLabelText("Bulletin number")).toHaveValue("5");
+  expect(screen.queryByText("Unsaved changes")).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: OPEN_FLOOD }));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
+    target: { value: "2026-11-09T16:00" },
+  });
+  expect(screen.getByLabelText("Bulletin number")).toHaveValue("4");
+});
+
+it("updates the Small Craft number and keeps the text, focus and discard guard", async () => {
+  const user = userEvent.setup();
+  await open(
+    ["marine", "flood"],
+    [bulletin("marine", "2", "11:00"), bulletin("marine", "1", "01:00")]
+  );
+  const issue = screen.getByLabelText(ISSUE_DATE);
+  const number = screen.getByLabelText("Bulletin number");
+  expect(issue).toHaveValue("2026-11-09T05:00");
+  expect(number).toHaveValue("2");
+  await user.type(screen.getByLabelText("Synopsis *"), "High seas");
+  await user.click(issue);
+  fireEvent.change(issue, { target: { value: "2026-11-09T12:00" } });
+  expect(number).toHaveValue("3");
+  expect(issue).toHaveFocus();
+  expect(screen.getByLabelText("Synopsis *")).toHaveValue("High seas");
+  expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+  await user.click(screen.getByRole("tab", { name: "Flood / Heavy Rain" }));
+  expect(
+    await screen.findByText("Discard unsaved changes?")
+  ).toBeInTheDocument();
+});
+
+it("starts at 1 after an All clear even before its expiry", async () => {
+  await open(
+    ["marine"],
+    [
+      bulletin("marine", "2", "11:00", "All clear"),
+      bulletin("marine", "1", "01:00"),
+    ]
+  );
+  const number = screen.getByLabelText("Bulletin number");
+  expect(number).toHaveValue("2");
+  fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
+    target: { value: "2026-11-09T12:00" },
+  });
+  expect(number).toHaveValue("1");
+});
+
+it("restarts after expiry and uses the opening time again when cleared", async () => {
+  await open(["marine"], [bulletin("marine", "2", "01:00")]);
+  const issue = screen.getByLabelText(ISSUE_DATE);
+  const number = screen.getByLabelText("Bulletin number");
+  expect(number).toHaveValue("3");
+  fireEvent.change(issue, { target: { value: "2026-11-09T16:00" } });
+  expect(number).toHaveValue("1");
+  vi.setSystemTime(new Date("2026-11-09T20:00:00Z"));
+  fireEvent.change(issue, { target: { value: "" } });
+  expect(number).toHaveValue("3");
+});
+
+it("keeps a typed number when the time changes and offers one again once it is cleared", async () => {
+  const user = userEvent.setup();
+  await open(["marine"], [bulletin("marine", "2", "11:00")]);
+  const issue = screen.getByLabelText(ISSUE_DATE);
+  const number = screen.getByLabelText("Bulletin number");
+  await user.clear(number);
+  await user.type(number, "7");
+  fireEvent.change(issue, { target: { value: "2026-11-09T12:00" } });
+  expect(number).toHaveValue("7");
+  await user.clear(number);
+  fireEvent.change(issue, { target: { value: "2026-11-09T13:00" } });
+  expect(number).toHaveValue("3");
+});
+
+function savesDrafts() {
+  actions.saveProductAction.mockImplementation(
+    async ({ id, kind, values }) => ({
+      ok: true,
+      product: {
+        id,
+        kind,
+        revision: 1,
+        publishedRevision: null,
+        updatedAt: "2026-11-09T12:00:00-04:00",
+        values,
+      },
+    })
+  );
+}
+
+it("follows the time in a saved draft and shows the new number as unsaved", async () => {
+  const user = userEvent.setup();
+  savesDrafts();
+  await open(
+    ["marine"],
+    [bulletin("marine", "2", "11:00"), bulletin("marine", "1", "01:00")]
+  );
+  expect(screen.getByLabelText("Bulletin number")).toHaveValue("2");
+  await user.click(screen.getByRole("button", { name: "Save draft" }));
+  expect(await screen.findByText("Draft saved.")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByLabelText(ISSUE_DATE)).toBeEnabled());
+  expect(screen.queryByText("Unsaved changes")).toBeNull();
+
+  fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
+    target: { value: "2026-11-09T12:00" },
+  });
+  expect(screen.getByLabelText("Bulletin number")).toHaveValue("3");
+  expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+});
+
+it("does not fill a cleared number again when the draft is saved", async () => {
+  const user = userEvent.setup();
+  savesDrafts();
+  await open(["marine"], [bulletin("marine", "2", "01:00")]);
+  await user.clear(screen.getByLabelText("Bulletin number"));
+  await user.click(screen.getByRole("button", { name: "Save draft" }));
+  expect(await screen.findByText("Draft saved.")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByLabelText(ISSUE_DATE)).toBeEnabled());
+  expect(screen.getByLabelText("Bulletin number")).toHaveValue("");
+  expect(screen.queryByText("Unsaved changes")).toBeNull();
+});
+
+it("keeps the number while older pages of the archive are read", async () => {
+  const user = userEvent.setup();
+  const newest = Array.from({ length: 50 }, (_, index) => ({
+    ...bulletin("marine", "2", "01:00"),
+    id: `newest-${index}`,
+  }));
+  await open(["marine"], newest);
+  expect(screen.getByLabelText("Bulletin number")).toHaveValue("3");
+  actions.loadProductsAction.mockResolvedValue({ ok: true, products: [] });
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  expect(
+    await screen.findByText("No saved products on this page.")
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText("Bulletin number")).toHaveValue("3");
+});
+
+it("offers no number while the last issues are unknown", async () => {
+  actions.loadProductsAction.mockResolvedValue({
+    ok: false,
+    error: "Could not load products.",
+  });
+  render(
+    <ProductDesk description="Test desk." kinds={["flood"]} title="Desk" />
+  );
+  await screen.findByText("Could not load products.");
+  expect(screen.getByLabelText("Bulletin number")).toHaveValue("");
 });

@@ -111,7 +111,7 @@ which a GMS lead does. The platform runtime runs the script of check 5 and does 
 
 Log each check as pass or fail with the date. A fail needs a reason in the log.
 
-1. **Switch still off** (this check ends at the agreed cutover hour). The hourly register shows the yellow "Sending is switched off"
+1. **Switch still off** (this check ends at the flip, section 5, step 4). The hourly register shows the yellow "Sending is switched off"
    banner. If it does not, reload once and read `sends_enabled` in
    `GET /api/v1/eregister/stations/78958/settings`: the page also says "on" when it could
    not read the setting. If it is `true`, **a switch holder turns sending off at once**,
@@ -217,12 +217,14 @@ daily checks 1 to 3 go on.
 4. **Flip.** A switch holder, on the GMS lead's word, after the hour before the agreed one is
    approved and before the agreed hour itself: **Turn sending on** on the Sending card in GMS
    Admin. Then read `sends_enabled: true` in `GET /api/v1/eregister/stations/78958/settings`.
-   The card alone is not proof: it also says "on" when it could not read the setting.
+   The card alone is not proof: it also says "on" when it could not read the setting. The
+   GMS lead then tells the observer on duty and the reviewer that sending is on.
 5. **Do not send any hour before the agreed one.** The old route already reported it, and
    WMO would get a duplicate. Nothing in eRegister stops this yet (section 9, item 6). So after
    the flip, for any earlier hour: never press publish, email or Recover, and do not key,
    approve, correct or reopen one without asking the platform runtime first.
-6. **Watch the first three hours.** For each: accepted, then `GET /observations/{id}/sends`
+6. **Watch the first three hours.** If the agreed hour was approved before the flip, nothing
+   was sent for it: check that the old route did not send it, then send it by hand. For each: accepted, then `GET /observations/{id}/sends`
    shows WIS2 `sent` within 30 minutes and email `sent`, and `wmo-deliveries` counts the hour
    on time (this is where on time is first measurable). Platform runtime confirms the file is on wis2box and the old route sent nothing
    for these hours.
@@ -276,10 +278,11 @@ If eRegister sent an hour by mistake:
    - was corrected, and the latest correction has no `sent` row.
 
    The deliveries page is no proof: such an hour may show as "Sending off" or as missing. The
-   platform runtime checks wis2box for each. The old route then reports every hour that is not
-   there, and sends the correction for every hour whose latest correction was not sent. A
-   correction has the same file name as the original, so a file on wis2box does not prove that
-   the correction arrived.
+   platform runtime checks wis2box for each. A correction has the same file name as the
+   original, so a file there does not prove that the correction arrived. Approve or reject any
+   open correction first. The old route then sends **one** report for each of these hours: the
+   latest approved values if nothing arrived, or the latest approved correction if only the
+   original did.
 3. Hours entered in eRegister while the old route was down are checked with the comparison
    script, and any hour that was not sent by either route is raised with the GMS lead.
 4. Wrong data is never deleted. A draft is rejected (`.../reject`); an approved hour is
@@ -300,10 +303,11 @@ If eRegister sent an hour by mistake:
 | Daily | Reviewer | GMS lead | Log of checks, only on a fail | Issue comment |
 | Weekly (Sunday evening) | Reviewer | GMS lead, owner | Weekly table and recommendation | Issue comment |
 | Monday 18 January | GMS lead | Owner | Go or no-go recommendation against section 4 | Issue comment |
-| Before the cutover hour | GMS lead | Observers, reviewers, switch holders | The first hour eRegister sends. Record both ways up to it, with every earlier hour approved; then ask before entering or changing an earlier one. Sending stays on from the flip, so check 1 ends | Staff notice |
+| Before the cutover hour | GMS lead | Observers, reviewers, switch holders | The first hour eRegister sends. Record both ways up to it, and approve every hour as soon as it is observed | Staff notice |
+| At the flip | GMS lead | Observer on duty, reviewers, switch holders | Sending is on and stays on, so check 1 ends. Ask before entering or changing an earlier hour | In person or by phone, then staff notice |
 | Cutover hour | Platform runtime | GMS lead, reviewers, switch holders, old-route operators, wis2box operator | Switch flipped, first hour reference | Issue comment, plus a call at the first hour |
-| Any rollback | GMS lead | Owner, observers, old-route operators | Reason, hour the old route resumes | Same day, issue comment and staff notice |
-| After declaring | GMS lead | Observers | eRegister is the only method; paper record is fallback only | Staff notice |
+| Any rollback | GMS lead | Owner, observers, reviewers, switch holders, platform runtime, old-route operators | Reason, hour the old route resumes | Same day, issue comment and staff notice |
+| After declaring | GMS lead | Observers | eRegister is the method that sends; keep the paper record until the GMS lead says to stop | Staff notice |
 
 Messages about WMO or other external parties go through the GMS lead; Barrels does not
 contact them.
@@ -321,21 +325,21 @@ contact them.
 > - **The two weeks that are checked** end with the 19:00 observation on Sunday 17 January,
 >   Grenada time (23:00 UTC).
 > - **Do not stop there.** Keep recording both ways, every hour, up to the first hour that the
->   eRegister sends. Your GMS lead will tell you beforehand which hour that is. After it, keep
->   the old record until your GMS lead says to stop.
+>   eRegister sends. Your GMS lead will tell you beforehand which hour that is. From that hour
+>   on, keep recording in the eRegister, which then sends the report, and also keep the old
+>   record until your GMS lead says to stop.
 >
 > How to do it:
 >
-> - Every hour counts, day and night. Press **Save and approve** for each one: a draft does
->   not count.
+> - Every hour counts, day and night. Press **Save and approve** for each one as soon as
+>   you have observed it: a draft does not count.
 > - The old way stays the official record. If the eRegister does not work, keep recording the
 >   old way and tell your GMS lead.
-> - While you record twice, the eRegister sends nothing out. Do not press its send buttons or
->   Recover.
+> - Until your GMS lead says that sending is on, the eRegister sends nothing out. Do not press
+>   its send buttons or Recover.
 > - If you miss an hour in the eRegister, enter it as soon as you can and tell your GMS lead.
-> - Every hour before the first one that the eRegister sends must be approved before that hour
->   starts. After that, ask your GMS lead before you enter or change one of those earlier hours,
->   and never press a send button for one.
+> - Once your GMS lead says that sending is on, ask them before you enter or change any earlier
+>   hour, and never press a send button for one. It would send a second report.
 > - Before the first hour, sign in once with your own account and come to a practice session.
 >   Your GMS lead will give you the times. Practise only in that session, not in the real
 >   eRegister.

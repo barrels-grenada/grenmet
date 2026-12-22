@@ -496,3 +496,73 @@ async def test_a_person_without_a_name_never_shows_part_of_their_email(
     for shown in (made.text, taken.text, listed.text, html):
         assert maker not in shown
         assert taker not in shown
+
+
+async def test_the_caps_keep_the_oldest_open_and_the_latest_closed(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(handover, "MAX_OPEN_ITEMS", 1)
+    monkeypatch.setattr(handover, "MAX_CLOSED_ITEMS", 2)
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    oldest = await _item(async_client, world, log_id, "Open one")
+    await _item(async_client, world, log_id, "Open two", private=True)
+    closed = [
+        await _item(async_client, world, log_id, f"Closed {n}") for n in (1, 2, 3)
+    ]
+    for entry_id in closed:
+        await _follow_up(async_client, world, entry_id, world.writer, False)
+
+    made = (await _hand_over(async_client, world, log_id, user=world.owner)).json()
+    assert _ids(made["open_items"]) == [oldest]
+    assert _ids(made["closed_items"]) == closed[1:]
+    assert (made["open_count"], made["open_omitted"]) == (2, 1)
+    assert (made["closed_count"], made["closed_omitted"]) == (3, 1)
+    assert made["private_item_count"] == 1
+    hidden = await _read(async_client, world, made["id"], world.writer)
+    assert (hidden["open_count"], hidden["open_omitted"]) == (1, 0)
+
+
+async def test_a_long_entry_is_cut_in_the_pdf_only(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    text = "a" * handover_pdf.MAX_PRINTED_CHARS + "THE-END"
+    entry = await _item(async_client, world, log_id, text)
+    await async_client.post(
+        f"{API}/entries/{entry}/comments",
+        headers=world.h(world.writer),
+        json={"text": text},
+    )
+    made = (await _hand_over(async_client, world, log_id)).json()
+    assert made["open_items"][0]["text"] == text
+    html = _html(made)
+    assert "THE-END" not in html
+    assert html.count("cut here; the log has the rest") == 2
+
+
+async def test_taking_back_while_someone_acknowledges_lets_only_one_through(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    made = (await _hand_over(async_client, world, log_id)).json()
+    url = f"{API}/handovers/{made['id']}"
+    maker, taker = world.h(world.writer), world.h(world.owner)
+
+    await db_async.execute(
+        select(OpsLogHandover).where(OpsLogHandover.id == made["id"]).with_for_update()
+    )
+    calls = [
+        asyncio.create_task(async_client.post(f"{url}/take-back", headers=maker)),
+        asyncio.create_task(async_client.post(f"{url}/acknowledge", headers=taker)),
+    ]
+    await wait_until_blocked(count=2)
+    await db_async.commit()
+    both = await asyncio.gather(*calls)
+    assert sorted(r.status_code for r in both) == [200, 409]
+    read = await _read(async_client, world, made["id"], world.writer)
+    assert (read["withdrawn_at"] is None) != (read["acknowledged_at"] is None)

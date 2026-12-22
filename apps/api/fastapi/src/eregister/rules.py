@@ -16,7 +16,7 @@ observed" and decodes to missing. Pure functions only: no I/O.
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 
-from . import derive, hourly, metar
+from . import derive, hourly, metar, value_limits
 from .code_tables import (
     FOUR_DIGIT_GROUP as FOUR_DIGIT_GROUP,
 )
@@ -121,12 +121,6 @@ from .synop_checker import (
 )
 from .synop_checker import (
     SYNOP_NOON_HOUR as SYNOP_NOON_HOUR,
-)
-from .synop_checker import (
-    TEMPERATURE_MAX_C as TEMPERATURE_MAX_C,
-)
-from .synop_checker import (
-    TEMPERATURE_MIN_C as TEMPERATURE_MIN_C,
 )
 
 
@@ -249,10 +243,17 @@ def _check_wind(c: _Checker) -> tuple[int | None, float | None, float | None]:
 
 
 def _check_visibility_km(c: _Checker) -> None:
-    if (
-        c.present("visibility_km")
-        and derive.parse_visibility_km(c.raw("visibility_km")) is None
-    ):
+    typed = c.raw("visibility_km")
+    if not c.present("visibility_km") or derive.parse_visibility_km(typed) is not None:
+        return
+    if derive.KILOMETRES_FORMAT.fullmatch(typed):
+        c.add(
+            "visibility_km",
+            "out_of_range",
+            f"Visibility {typed} km is not possible: the limit is "
+            f"{value_limits.VISIBILITY_MAX_KM} km.",
+        )
+    else:
         c.add(
             "visibility_km",
             "invalid_km",
@@ -850,7 +851,13 @@ def _check_supplementary(c: _Checker, speed: int | None) -> None:
                 and len(token) == SUPPLEMENTARY_DIGITS
                 and token.startswith(WIDE_SPEED_PREFIX)
             ):
-                continue  # the 00fff group that follows ff = 99
+                # the 00fff group that follows ff = 99
+                problem = value_limits.wind_problem(
+                    f"{owner} {token}:", int(token[2:]), c.raw("wind_indicator")
+                )
+                if problem:
+                    c.add(field, "out_of_range", problem)
+                continue
             c.add(
                 field,
                 "speed_needs_fff",
@@ -1134,7 +1141,17 @@ def _decode_dew_point(
         return None, None
     if air is None or percent == 0:
         return None, percent
-    return derive.dew_point_from_humidity(air, percent), percent
+    dew = derive.dew_point_from_humidity(air, percent)
+    problem = value_limits.temperature_problem("Dew point", dew)
+    if problem:
+        c.add(
+            "dew_point",
+            "out_of_range",
+            f"Relative humidity {percent} per cent is too low for this air "
+            f"temperature. {problem}",
+        )
+        return None, percent
+    return dew, percent
 
 
 def _check_fog_visibility(c: _Checker, visibility_code: int | None) -> None:

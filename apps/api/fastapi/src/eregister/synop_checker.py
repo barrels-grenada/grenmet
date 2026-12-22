@@ -7,6 +7,7 @@ Pure: no I/O.
 from collections.abc import Collection
 from typing import Literal
 
+from . import value_limits
 from .code_tables import FOUR_DIGIT_GROUP, THREE_DIGIT_GROUP, TWO_DIGIT_GROUP
 from .schemas import SynopValidationIssue, SynopWorkbook
 
@@ -77,8 +78,6 @@ LAYER_MINIMUM_OKTAS = {1: 3, 2: 5}
 MAX_PERCENT = 100
 STATION_ID_DIGITS = 5
 SYNOP_NOON_HOUR = 12
-TEMPERATURE_MIN_C = -90
-TEMPERATURE_MAX_C = 60
 # Code table 4377 (VV) class boundaries: 00..50 are 100 m steps, 51..55 unused,
 # 56..80 are 1 km steps from 6 km (code - 50), 81..88 are 5 km steps from 35 km,
 # 89 is over 70 km.
@@ -230,6 +229,10 @@ class _Checker:
                 "(group 00fff) when known.",
                 "warning",
             )
+        problem = value_limits.wind_problem(label, number, self.raw("wind_indicator"))
+        if problem:
+            self.add(field, "out_of_range", problem)
+            return None
         return number
 
     def percent(self, field: str, label: str) -> int | None:
@@ -278,8 +281,9 @@ class _Checker:
                 f"{label}: 0.0 is coded with sign 0 (e.g. 0000), never 1000.",
                 "warning",
             )
-        if not TEMPERATURE_MIN_C <= degrees <= TEMPERATURE_MAX_C:
-            self.add(field, "out_of_range", f"{label} must be between -90 and 60 °C.")
+        problem = value_limits.temperature_problem(label, degrees)
+        if problem:
+            self.add(field, "out_of_range", problem)
             return None
         return degrees
 

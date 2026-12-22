@@ -16,7 +16,7 @@ from typing import Any, Literal
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import derive
+from . import derive, value_limits
 from .code_tables import FOUR_DIGIT_GROUP, RAIN_PERIOD_HOURS, THREE_DIGIT_GROUP
 from .rules import HUMIDITY_SIGN, MAX_PERCENT
 from .schemas import PressureTrend, PublicMonthSummary, PublicObservation
@@ -89,12 +89,6 @@ _WEATHER_RANGES: tuple[tuple[range, str], ...] = (
 
 # The longest group these decoders read is five digits; a longer run is no reading.
 MAX_GROUP_DIGITS = 5
-# The range the monthly totals and the climate indices accept.
-MAX_RAIN_MM = 1000.0
-# The strongest gust on record is 220 kt (WMO, Barrow Island 1996).
-MAX_WIND_KT = 250
-# Group 5appp: ppp is three digits in tenths of a hectopascal.
-MAX_PRESSURE_CHANGE_TENTHS = 999
 
 _PLAIN_NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)")
 
@@ -158,7 +152,9 @@ def temperature(text_value: str) -> float | None:
         value: float | None = sign * int(text_value[-3:]) / 10
     else:
         value = _number(text_value)
-    return value if value is not None and -10 <= value <= 50 else None
+    if value is None or not value_limits.possible_temperature(value):
+        return None
+    return value
 
 
 def humidity(temp: float | None, dew: float | None) -> int | None:
@@ -193,7 +189,8 @@ def dew_point_and_humidity(
         return None, None
     if air is None or percent == 0:
         return None, percent
-    return derive.dew_point_from_humidity(air, percent), percent
+    dew = derive.dew_point_from_humidity(air, percent)
+    return dew if value_limits.possible_temperature(dew) else None, percent
 
 
 def wind(workbook: dict[str, Any]) -> tuple[bool, int | None, int | None]:
@@ -217,16 +214,15 @@ def wind(workbook: dict[str, Any]) -> tuple[bool, int | None, int | None]:
 def _knots(workbook: dict[str, Any], key: str) -> int | None:
     """A wind group value in knots; the register keys it in m/s or knots (iw).
 
-    None for a value stronger than any wind can be, or in a unit that is not known.
+    None for a value stronger than any wind can be, or in a unit that is not text.
     """
     value = _code(_value(workbook, key))
     if not value:
         return value
     if _other_type(workbook, "wind_indicator"):
         return None
-    metres_per_second = _value(workbook, "wind_indicator") in {"0", "1"}
-    knots = round(value * 1.943844) if metres_per_second else value
-    return knots if knots <= MAX_WIND_KT else None
+    knots = value_limits.wind_knots(value, _value(workbook, "wind_indicator"))
+    return knots if knots <= value_limits.WIND_MAX_KT else None
 
 
 def gust(workbook: dict[str, Any]) -> tuple[int | None, int | None]:
@@ -277,7 +273,9 @@ def tendency(code: str) -> PressureTrend | None:
 def _millimetres(text_value: str) -> float | None:
     """A total saved as plain millimetres; none outside the possible range."""
     value = _number(text_value)
-    return value if value is not None and 0 <= value <= MAX_RAIN_MM else None
+    if value is None or not 0 <= value <= value_limits.RAIN_MAX_MM:
+        return None
+    return value
 
 
 def rain(text_value: str) -> tuple[float | None, bool]:
@@ -330,13 +328,16 @@ def decode(row: dict[str, Any]) -> PublicObservation:
     dew, relative_humidity = dew_point_and_humidity(_value(workbook, "dew_point"), temp)
     calm, direction, speed_kt = wind(workbook)
     change = _code(_value(workbook, "pressure_change"))
-    if change is not None and change > MAX_PRESSURE_CHANGE_TENTHS:
+    if change is not None and change > value_limits.PRESSURE_CHANGE_MAX_TENTHS:
         change = None
     amount, trace = rain(_value(workbook, "precip_amount"))
     rain_24h = rain_24h_mm(_value(workbook, "s3_rainfall_24h"))
     oktas = _code(_value(workbook, "total_cloud"))
     gust_kt, gust_mph = gust(workbook)
     base_min, base_max = cloud_base(_value(workbook, "cloud_base"), oktas)
+    if _other_type(workbook, "total_cloud"):
+        # The sky may have been clear, which has no base.
+        base_min = base_max = None
     return PublicObservation(
         station_id=row["station_id"],
         station_name=row["station_name"],
@@ -525,8 +526,7 @@ _MONTH_SQL = text(
         CASE WHEN tn ~ '^[01]?[0-9]{3}$' THEN
                CASE WHEN length(tn) = 4 AND left(tn, 1) = '1' THEN -1 ELSE 1 END
                * CAST(right(tn, 3) AS int) / 10.0 END AS tmin,
-        CASE WHEN ta ~ '^-?[0-9]{1,2}[.][0-9]{1,6}$' AND CAST(ta AS numeric) BETWEEN -10 AND 50
-             THEN CAST(ta AS numeric) END AS tair
+        CASE WHEN ta ~ '^-?[0-9]{1,2}[.][0-9]{1,6}$' THEN CAST(ta AS numeric) END AS tair
       FROM raw
     ),
     daily AS (
@@ -537,9 +537,14 @@ _MONTH_SQL = text(
     ),
     extremes AS (
       SELECT observed_at,
-             greatest(CASE WHEN tmax BETWEEN -10 AND 50 THEN tmax END, tair) AS hi,
-             least(CASE WHEN tmin BETWEEN -10 AND 50 THEN tmin END, tair) AS lo
+             greatest(CASE WHEN tmax BETWEEN low AND high THEN tmax END,
+                      CASE WHEN tair BETWEEN low AND high THEN tair END) AS hi,
+             least(CASE WHEN tmin BETWEEN low AND high THEN tmin END,
+                   CASE WHEN tair BETWEEN low AND high THEN tair END) AS lo
       FROM parsed
+      CROSS JOIN (
+        SELECT CAST(:coldest AS numeric) AS low, CAST(:hottest AS numeric) AS high
+      ) AS possible
     )
 
     SELECT
@@ -692,7 +697,13 @@ async def month_summary(
     window = {"station": MBIA_STATION, "start": start, "stop": cutoff}
     result = await session.execute(
         _MONTH_SQL,
-        {**window, "rain_day": RAIN_DAY_MM, "heavy_rain": HEAVY_RAIN_MM},
+        {
+            **window,
+            "rain_day": RAIN_DAY_MM,
+            "heavy_rain": HEAVY_RAIN_MM,
+            "coldest": value_limits.TEMPERATURE_MIN_C,
+            "hottest": value_limits.TEMPERATURE_MAX_C,
+        },
     )
     row = result.mappings().one()
     if not row["observation_count"]:

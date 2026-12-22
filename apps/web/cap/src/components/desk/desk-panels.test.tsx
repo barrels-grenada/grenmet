@@ -38,6 +38,13 @@ describe("desk panels render addresses in their own element (#1365)", () => {
     expect(screen.getByText("Cancelled by")).toBeTruthy();
   });
 
+  it("SavedAlert calls the note public, because the message carries it", () => {
+    render(<SavedAlert alert={deskAlert({ note: "Second of two" })} />);
+    expect(
+      screen.getByText("Public note").nextElementSibling
+    ).toHaveTextContent("Second of two");
+  });
+
   it("SavedAlert shows no Cancelled by row for a live alert", () => {
     render(<SavedAlert alert={deskAlert()} />);
     expect(screen.queryByText("Cancelled by")).toBeNull();

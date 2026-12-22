@@ -17,7 +17,7 @@ export default function MediaPage() {
         description="Broadcast-ready data, graphics and interviews."
         title="For media"
       />
-      <PlaceholderNotice product="The media feeds on this page" />
+      <PlaceholderNotice product="The media feeds" />
       <PageSection heading="What we can supply">
         <InfoTable
           headers={["Item", "Format", "Notes"]}

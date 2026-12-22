@@ -37,6 +37,17 @@ function monthName(month: string) {
     : month;
 }
 
+/** "2027-01-15" as "15 January 2027". */
+function dayName(day: string) {
+  const time = Date.parse(`${day}T12:00:00Z`);
+  return Number.isFinite(time)
+    ? new Intl.DateTimeFormat("en-GB", {
+        dateStyle: "long",
+        timeZone: "UTC",
+      }).format(time)
+    : day;
+}
+
 export default async function MonthlyPage() {
   const result = await fetchPublishedProducts("climate-bulletin");
   const bulletin =
@@ -74,7 +85,7 @@ export default async function MonthlyPage() {
         <p className="text-body-base text-gm-text-secondary leading-body-base">
           No Climate Bulletin is in force right now. Earlier bulletins stop
           appearing here when the next monthly issue is due; the next issue is
-          expected on {nextClimateIssue(grenadaDate())}.
+          expected on {dayName(nextClimateIssue(grenadaDate()))}.
         </p>
       ) : null}
       {bulletin ? (

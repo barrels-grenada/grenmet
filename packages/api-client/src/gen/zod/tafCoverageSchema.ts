@@ -22,6 +22,10 @@ export const tafCoverageSchema = z.object({
    */
   tafs_unreadable: z.int(),
   /**
+   * Reports Unreadable
+   */
+  reports_unreadable: z.int(),
+  /**
    * Observed Rate
    */
   observed_rate: z.union([z.number(), z.null().nullable()]),

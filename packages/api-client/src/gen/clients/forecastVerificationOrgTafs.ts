@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { TafStartHour } from "../models/TafStartHour.js";
 import type { TafVerification } from "../models/TafVerification.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -21,6 +22,7 @@ type ForecastVerificationOrgTafsResponses = {
   "401": ApiError;
   "403": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
   "503": ApiError;
 };
 

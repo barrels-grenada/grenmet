@@ -9,12 +9,14 @@ database that is not there raises (503): a missing store is not an unobserved da
 from datetime import UTC, datetime
 
 from src import alert_sources, verification_sources
+from src.exceptions import AppValidationError
 from src.verification_sources import ReportText
 
 from .observation_service import list_observations
 from .observations import ObservationKind
 
-#: Above a report every ten minutes of the longest period asked for.
+#: Above a report every ten minutes of the longest period asked for. As many as this
+#: is refused: the oldest would be missing without a word.
 MAX_REPORTS = 20_000
 MAX_REPORT_CHARS = 1000
 
@@ -26,14 +28,19 @@ async def reports_between(
     found: list[tuple[datetime, datetime, str]] = []
     async with alert_sources.open_weather_session() as session:
         for kind in kinds:
-            for row in await list_observations(
+            rows = await list_observations(
                 session,
                 kind=kind,
                 station=aerodrome,
                 start=start,
                 end=stop,
                 limit=MAX_REPORTS,
-            ):
+            )
+            if len(rows) >= MAX_REPORTS:
+                raise AppValidationError(
+                    "Too many reports in the period; ask for a shorter one"
+                )
+            for row in rows:
                 text = row.provenance.raw_tac
                 if row.observed_at is None or not text:
                     continue

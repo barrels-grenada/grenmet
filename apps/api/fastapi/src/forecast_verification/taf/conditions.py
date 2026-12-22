@@ -167,7 +167,11 @@ _UNKNOWN_CEILING = re.compile(r"^(?:(?:BKN|OVC)///|VV///|/{6})")
 
 
 def read_report(text: str) -> Conditions | None:
-    """The conditions a METAR or SPECI reports; ``None`` for NIL or an empty text."""
+    """The conditions a METAR or SPECI reports; ``None`` for NIL, an empty text or one
+    in which nothing could be read.
+
+    Weather stands before the cloud in a report, so its absence means fair weather
+    only when the report goes on to the cloud. A text cut short says nothing."""
     tokens = [t for t in re.split(r"[\s=]+", text.strip().upper()) if t]
     end = next((i for i, t in enumerate(tokens) if t in _TREND), len(tokens))
     body = tokens[:end]
@@ -176,7 +180,7 @@ def read_report(text: str) -> Conditions | None:
     wind: Wind | None = None
     visibility: int | None = None
     heights: list[int] = []
-    sky_stated = ceiling_unknown = False
+    sky_stated = ceiling_unknown = weather_stated = False
     weather_unknown = "//" in body
     weather: frozenset[TafPhenomenon] = NO_WEATHER
     for token in body:
@@ -204,7 +208,17 @@ def read_report(text: str) -> Conditions | None:
         elif _UNKNOWN_CEILING.match(token):
             ceiling_unknown = True
         elif _WEATHER.match(token):
+            weather_stated = True
             weather |= _phenomena(token)
+    past_weather = sky_stated or ceiling_unknown
+    if (
+        wind is None
+        and visibility is None
+        and not (past_weather or weather_stated or weather_unknown)
+    ):
+        return None
+    if not (weather_stated or past_weather):
+        weather_unknown = True
     ceiling = (
         None
         if ceiling_unknown or not sky_stated

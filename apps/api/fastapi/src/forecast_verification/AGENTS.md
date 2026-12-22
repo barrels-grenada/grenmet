@@ -28,10 +28,10 @@ Published forecasts scored against approved observations at MBIA (78958), issue
 Method, differences from the 2007 workbook, and limits: `docs/operations/taf-verification.md`.
 
 - `taf/` is pure (no database, network, clock or FastAPI) and is also used by `scripts/verify_tafs.py`: `conditions.py` (categories, report reading), `timeline.py` (five minute slots, variability), `groups.py` (TEMPO, PROB), `score.py` (counts). TAFs are read by the platform reader `src/iwxxm/taf.py`; do not write a second one.
-- `taf_service.py` turns counts into `schemas_taf.py`; computed on request, nothing stored, scoring runs in a worker thread, at most 92 days.
+- `taf_service.py` turns counts into `schemas_taf.py`; computed on request, nothing stored, scoring runs in a worker thread, one at a time per process and with the main database session released, at most 92 days, 10 requests a minute per account.
 - Only the caller's organisation's original TAFs, as issued; amendments are never scored and never remove the original. A TAF is never scored before its issue time.
 - Never add results by forecaster: that is staff data and needs the owner's decision first.
-- What a report leaves out is unknown, never fair weather; an unreadable TAF is counted as unreadable, never guessed at. No weather database is a 503, not an empty score.
+- What a report leaves out is unknown, never fair weather; an unreadable TAF or report is counted as unreadable, never guessed at; too many TAFs or reports are refused, never cut short. No weather database is a 503, not an empty score.
 - For every element justified + should be prevailing + benign + hurt = TEMPO slots (`test_taf_scoring.py`).
 
 ## Tests

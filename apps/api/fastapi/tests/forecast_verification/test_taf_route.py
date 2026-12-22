@@ -1,5 +1,6 @@
 """The TAF verification route and the two sources it reads (#4102)."""
 
+import asyncio
 from collections.abc import AsyncGenerator
 from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
@@ -20,6 +21,7 @@ from src.domains import run_registrations
 from src.exceptions import AppValidationError
 from src.forecast_verification import taf_service
 from src.organisations.models import MembershipRole, PlatformOrganisation
+from src.rate_limit import limiter
 from src.verification_sources import IssuedTaf, ReportText
 from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
@@ -97,6 +99,7 @@ async def test_the_route_scores_the_organisations_tafs(
         IssuedTaf(DAY - timedelta(hours=2), TAF),
         IssuedTaf(DAY - timedelta(hours=1), "TAF TGPY NONSENSE"),
     ]
+    sources.reports.append(ReportText(DAY + timedelta(hours=3), "METAR TGPY ????"))
     response = await async_client.get(
         URL, params=PERIOD, headers=headers_for(owner, org.id)
     )
@@ -111,6 +114,7 @@ async def test_the_route_scores_the_organisations_tafs(
         "tafs_expected": 4,
         "tafs_scored": 1,
         "tafs_unreadable": 1,
+        "reports_unreadable": 1,
         "observed_rate": 1.0,
     }
     overall = body["overall"]
@@ -234,6 +238,69 @@ async def test_a_missing_weather_database_is_an_error_not_an_empty_sky(
     assert response.status_code == 503
 
 
+async def test_ten_requests_a_minute_for_each_account(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, sources: Sources
+) -> None:
+    org, owner, _ = await _org(db_async)
+    other, other_owner, _ = await _org(db_async)
+
+    async def ask(user: User, organisation: PlatformOrganisation) -> int:
+        response = await async_client.get(
+            URL, params=PERIOD, headers=headers_for(user, organisation.id)
+        )
+        return response.status_code
+
+    limiter.reset()
+    limiter.enabled = True
+    try:
+        assert [await ask(owner, org) for _ in range(11)] == [200] * 10 + [429]
+        assert await ask(other_owner, other) == 200
+    finally:
+        limiter.enabled = False
+        limiter.reset()
+    assert len(sources.asked) == 11
+
+
+async def test_scores_are_worked_out_one_at_a_time_without_a_connection(
+    db_async: AsyncSession, sources: Sources, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sources.tafs["org"] = [IssuedTaf(DAY - timedelta(hours=2), TAF)]
+    running = most = 0
+    ended: list[bool] = []
+
+    async def slow_reports(
+        _aerodrome: str, _start: datetime, _stop: datetime
+    ) -> list[ReportText]:
+        nonlocal running, most
+        running += 1
+        most = max(most, running)
+        await asyncio.sleep(0.01)
+        running -= 1
+        return sources.reports
+
+    async def end(_session: AsyncSession) -> None:
+        ended.append(True)
+
+    monkeypatch.setattr(verification_sources, "_reports", slow_reports)
+    monkeypatch.setattr(taf_service, "end_transaction", end)
+
+    async def ask() -> int:
+        found = await taf_service.taf_verification(
+            db_async,
+            organisation_id="org",
+            aerodrome="TGPY",
+            start=DAY.date(),
+            end=DAY.date(),
+            start_hour=None,
+            use_groups=True,
+        )
+        return found.coverage.tafs_scored
+
+    assert list(await asyncio.gather(ask(), ask(), ask())) == [1, 1, 1]
+    assert most == 1
+    assert len(ended) == 3
+
+
 @pytest.mark.no_db_reset
 async def test_the_period_defaults_to_the_last_thirty_days_that_are_over() -> None:
     today = date(2026, 12, 22)
@@ -311,6 +378,20 @@ async def test_the_taf_source_gives_original_tafs_of_one_organisation(
     assert found == [IssuedTaf(DAY - timedelta(hours=2), TAF)]
 
 
+async def test_more_tafs_than_the_limit_are_refused(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    org, _, _ = await _org(db_async)
+    for _ in range(2):
+        await _store(db_async, org.id)
+    period = (DAY, DAY + timedelta(days=1))
+    monkeypatch.setattr(taf_source, "MAX_TAFS", 2)
+    assert len(await taf_source.issued_tafs(db_async, org.id, "TGPY", *period)) == 2
+    monkeypatch.setattr(taf_source, "MAX_TAFS", 1)
+    with pytest.raises(AppValidationError):
+        await taf_source.issued_tafs(db_async, org.id, "TGPY", *period)
+
+
 @pytest.fixture
 async def weather(
     weather_engine: Engine, monkeypatch: pytest.MonkeyPatch
@@ -331,7 +412,7 @@ async def weather(
 
 
 async def test_the_report_source_gives_metars_and_specis_in_time_order(
-    weather: async_sessionmaker[AsyncSession],
+    weather: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     rows = [
         ("TGPY", "METAR", "12:00", "12:01", "METAR first"),
@@ -363,3 +444,6 @@ async def test_the_report_source_gives_metars_and_specis_in_time_order(
     )
     assert [r.text for r in found] == ["SPECI", "METAR first", "METAR COR second"]
     assert found[0].observed_at == DAY + timedelta(hours=11, minutes=40)
+    monkeypatch.setattr(report_source, "MAX_REPORTS", 2)
+    with pytest.raises(AppValidationError):
+        await report_source.reports_between("TGPY", DAY, DAY + timedelta(days=1))

@@ -4,6 +4,7 @@ Computed on request and never stored: both sides are archived where they belong,
 a month takes well under a second.
 """
 
+import asyncio
 from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
@@ -12,6 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import verification_sources
+from src.db_io import end_transaction
 from src.exceptions import AppValidationError
 from src.utils.datetime import utc_now
 from src.verification_sources import IssuedTaf, ReportText
@@ -40,6 +42,9 @@ START_HOURS = (0, 6, 12, 18)
 #: The longest TAF, and how far outside the period a report can still matter.
 LONGEST_TAF = timedelta(hours=30)
 MARGIN = timedelta(hours=3)
+#: One score at a time per API process: it is pure Python and competes with every
+#: other request for the processor.
+_SCORING = asyncio.Semaphore(1)
 BASIS = (
     "Original TAFs as issued, compared every five minutes with the METAR or SPECI in "
     "force (NWS Aviation Verify, as adopted by CIMH in 2007). Amendments are not "
@@ -145,6 +150,7 @@ def summarise(
             tafs_expected=days * (len(START_HOURS) if start_hour is None else 1),
             tafs_scored=result.tafs_scored,
             tafs_unreadable=result.tafs_unreadable,
+            reports_unreadable=result.reports_unreadable,
             observed_rate=_rate(result.slots_observed, result.slots),
         ),
         overall=_score(result.overall()),
@@ -199,13 +205,16 @@ def score_texts(
 ) -> score.Result:
     """Score TAF texts against report texts. Pure; the script uses it on files."""
     read = [(r.observed_at, conditions.read_report(r.text)) for r in reports]
-    return score.score(
+    usable = [(at, seen) for at, seen in read if seen is not None]
+    result = score.score(
         tafs,
-        timeline.build([(at, seen) for at, seen in read if seen is not None]),
+        timeline.build(usable),
         until=until,
         start_hour=start_hour,
         use_groups=use_groups,
     )
+    result.reports_unreadable = len(read) - len(usable)
+    return result
 
 
 def period(
@@ -237,21 +246,24 @@ async def taf_verification(
     tafs = await verification_sources.issued_tafs(
         session, organisation_id, aerodrome, first, stop
     )
-    reports = (
-        await verification_sources.reports(
-            aerodrome, first - MARGIN, stop + LONGEST_TAF + MARGIN
+    # The main database has nothing more to give: hold no connection while waiting.
+    await end_transaction(session)
+    async with _SCORING:
+        reports = (
+            await verification_sources.reports(
+                aerodrome, first - MARGIN, stop + LONGEST_TAF + MARGIN
+            )
+            if tafs
+            else []
         )
-        if tafs
-        else []
-    )
-    result = await run_in_threadpool(
-        score_texts,
-        tafs,
-        reports,
-        until=datetime.now(UTC),
-        start_hour=start_hour,
-        use_groups=use_groups,
-    )
+        result = await run_in_threadpool(
+            score_texts,
+            tafs,
+            reports,
+            until=datetime.now(UTC),
+            start_hour=start_hour,
+            use_groups=use_groups,
+        )
     return summarise(
         result,
         aerodrome=aerodrome,

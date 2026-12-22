@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { forecastVerificationOrgTafs } from "../clients/forecastVerificationOrgTafs.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { TafStartHour } from "../models/TafStartHour.js";
 import type { TafVerification } from "../models/TafVerification.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -32,6 +33,8 @@ type ForecastVerificationOrgTafsOptions = {
     "X-Barrels-Organisation"?: string | null;
   };
 };
+
+type ForecastVerificationOrgTafsStatus429 = ApiError | ErrorMessage;
 
 export const forecastVerificationOrgTafsQueryKey = ({
   query,
@@ -61,7 +64,12 @@ export function forecastVerificationOrgTafsQueryOptions(
   return queryOptions<
     TafVerification,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ForecastVerificationOrgTafsStatus429
+      | ApiError
     >,
     TafVerification,
     typeof queryKey
@@ -105,7 +113,12 @@ export function useForecastVerificationOrgTafs<
       QueryObserverOptions<
         TafVerification,
         ResponseErrorConfig<
-          ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
+          | ForecastVerificationOrgTafsStatus429
+          | ApiError
         >,
         TData,
         TQueryData,
@@ -146,7 +159,12 @@ export function useForecastVerificationOrgTafs<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ForecastVerificationOrgTafsStatus429
+      | ApiError
     >
   > & { queryKey: TQueryKey };
 

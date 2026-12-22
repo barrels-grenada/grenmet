@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.forecast_verification import taf_service
 from src.forecast_verification.schemas_taf import TafCategoryScores, TafVerification
+from src.forecast_verification.taf import score as taf_score
 from src.iwxxm import taf as taf_reader
 from src.verification_sources import IssuedTaf, ReportText
 
@@ -101,11 +102,17 @@ def verify(
         start_hour=start_hour,
         use_groups=use_groups,
     )
+    # As on the route: the days on which validity began, not those of issue.
+    days = [
+        taf.valid_from.date()
+        for _, taf in taf_score.read_tafs(issued)[0]
+        if taf.valid_from is not None
+    ] or [item.issued_at.date() for item in issued]
     return taf_service.summarise(
         result,
         aerodrome=aerodrome,
-        start=issued[0].issued_at.date(),
-        end=issued[-1].issued_at.date(),
+        start=min(days),
+        end=max(days),
         start_hour=start_hour,
         use_groups=use_groups,
     )
@@ -122,6 +129,7 @@ def table(found: TafVerification) -> str:
         f"{found.aerodrome}  {found.start} to {found.end}",
         f"TAFs scored {cover.tafs_scored} (expected {cover.tafs_expected}), "
         f"unreadable {cover.tafs_unreadable}, "
+        f"reports left out {cover.reports_unreadable}, "
         f"hours with a report {_percent(cover.observed_rate)}",
         "",
         f"{'hours':>7} {'ceiling':>8} {'vis':>6} {'flight':>7} {'wind':>6} "

@@ -7,5 +7,6 @@ export type TafCoverage = {
   tafs_expected: number;
   tafs_scored: number;
   tafs_unreadable: number;
+  reports_unreadable: number;
   observed_rate: number | null;
 };

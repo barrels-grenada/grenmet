@@ -12,9 +12,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import verification_sources
+from src.exceptions import AppValidationError
 from src.verification_sources import IssuedTaf
 
 from .models import Taf, TafMessageType
+
+#: Well above four a day, with corrections, over the longest period asked for.
+MAX_TAFS = 1000
 
 
 def _naive(moment: datetime) -> datetime:
@@ -29,7 +33,8 @@ async def issued_tafs(
     start: datetime,
     stop: datetime,
 ) -> list[IssuedTaf]:
-    rows = await session.execute(
+    """More than ``MAX_TAFS`` is refused: part of a period would look like all of it."""
+    found = await session.execute(
         select(Taf.issued_at, Taf.issued_text)
         .where(
             Taf.organisation_id == organisation_id,
@@ -41,7 +46,11 @@ async def issued_tafs(
             Taf.valid_from < _naive(stop),
         )
         .order_by(Taf.issued_at, Taf.id)
+        .limit(MAX_TAFS + 1)
     )
+    rows = found.all()
+    if len(rows) > MAX_TAFS:
+        raise AppValidationError("Too many TAFs in the period; ask for a shorter one")
     return [
         IssuedTaf(issued_at.replace(tzinfo=UTC), text)
         for issued_at, text in rows

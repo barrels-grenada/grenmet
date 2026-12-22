@@ -36,8 +36,9 @@ SPEED_HIT_KT = 8
 GUST_HIT_KT = 10
 
 #: Observed category to the neighbour that counts as closer when the two forecasts
-#: miss by one category on either side: the one in the same flight category, or the
-#: safer one where both are outside it.
+#: miss by one category on either side. The manual is silent; these are the choices of
+#: the 2007 workbook. Mostly the neighbour in the same flight category; where neither
+#: is, the lower ceiling but the higher visibility.
 CEILING_TIES = {2: 1, 3: 2, 4: 5, 5: 4, 6: 7, 7: 6}
 VISIBILITY_TIES = {2: 1, 3: 4, 4: 3, 5: 6}
 
@@ -171,6 +172,12 @@ def _closer_gust(
     return _closer_value(observed, candidate, current)
 
 
+def _gust_right(observed: int | None, forecast: int | None) -> bool:
+    if observed is None or forecast is None:
+        return observed is forecast
+    return abs(observed - forecast) < GUST_HIT_KT
+
+
 class _Slot:
     """One slot under one group: what was seen, what counts so far, what is offered."""
 
@@ -251,7 +258,9 @@ class _Slot:
         return offered if used else current
 
     def wind(self) -> Wind | None:
-        """Direction and speed move together; the gust is an element of its own."""
+        """Direction and speed move together; the gust is an element of its own.
+
+        A TEMPO wind without a gust says the prevailing gusts stop for a time."""
         offered, current, seen = self.group.wind, self.current.wind, self.seen.wind
         if offered is None or current is None or seen is None:
             return current
@@ -285,15 +294,15 @@ class _Slot:
             ):
                 chosen = replace(offered, gust=current.gust)
         if (
-            offered.gust is not None
-            and offered.gust != current.gust
+            offered.gust != current.gust
+            and (offered.gust is not None or not self.probability)
             and self._offer(
                 TafGroupElement.GUST,
                 Element.GUST,
                 closer=_closer_gust(seen.gust, offered.gust, current.gust),
-                hit=seen.gust is not None
-                and abs(seen.gust - offered.gust) < GUST_HIT_KT,
-                worse=current.gust is None or offered.gust > current.gust,
+                hit=_gust_right(seen.gust, offered.gust),
+                worse=offered.gust is not None
+                and (current.gust is None or offered.gust > current.gust),
             )
         ):
             chosen = replace(chosen, gust=offered.gust)
@@ -322,12 +331,26 @@ class _Slot:
                 chosen.add(phenomenon)
             elif self._tempo_weather(phenomenon, right=phenomenon in seen, worse=True):
                 chosen.add(phenomenon)
-        if not offered and not self.probability:  # NSW: the weather pauses
-            for phenomenon in current:
-                right = phenomenon not in seen
-                if self._tempo_weather(phenomenon, right=right, worse=False):
-                    chosen.discard(phenomenon)
+        if not self.probability:
+            chosen -= self._paused(current - offered, seen)
         return frozenset(chosen)
+
+    def _paused(
+        self, unnamed: frozenset[TafPhenomenon], seen: frozenset[TafPhenomenon]
+    ) -> frozenset[TafPhenomenon]:
+        """The prevailing weather that stops for a time: what the group does not name,
+        all of it for NSW."""
+        scored = scored_weather(
+            self.current.weather or frozenset(), self.current.visibility
+        )
+        judged = unnamed & scored
+        stopped = frozenset(
+            p
+            for p in judged
+            if self._tempo_weather(p, right=p not in seen, worse=False)
+        )
+        # Mist that only the rain kept out of the score goes when the rain does.
+        return unnamed if stopped and stopped == judged else stopped
 
     def _tempo_weather(
         self, phenomenon: TafPhenomenon, *, right: bool, worse: bool

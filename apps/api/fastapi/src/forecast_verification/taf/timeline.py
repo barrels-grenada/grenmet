@@ -3,6 +3,7 @@
 A slot is counted from the Unix epoch, so reports and forecasts share one scale.
 """
 
+from bisect import bisect_right
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
@@ -109,14 +110,14 @@ def _changes(before: Conditions, after: Conditions) -> Iterable[Element]:
 
 
 def _varied(changes: list[int]) -> frozenset[int]:
-    """Slots around two or more changes that fall within the window.
+    """Slots around two or more changes (in time order) that fall within the window.
 
     The stretch runs from the first to the last of them, widened on each side by
     half its length: a shower that lowers the ceiling for an hour justifies a TEMPO
     for a while before and after it."""
     slots: set[int] = set()
-    for i, first in enumerate(changes):
-        last = max(c for c in changes[i:] if c - first <= VARIABILITY_WINDOW)
+    for first in changes:
+        last = changes[bisect_right(changes, first + VARIABILITY_WINDOW) - 1]
         if last > first:
             half = (last - first) // 2
             slots.update(range(first - half, last + half))

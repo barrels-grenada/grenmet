@@ -131,6 +131,8 @@ class TafCoverage(BaseModel):
     tafs_scored: int
     #: TAFs whose text could not be read; they are left out, never guessed at.
     tafs_unreadable: int
+    #: METARs and SPECIs left out: NIL, or nothing in them could be read.
+    reports_unreadable: int
     #: Share of the forecast hours that a METAR or SPECI covers.
     observed_rate: float | None
 

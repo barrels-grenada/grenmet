@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { tafStartHourSchema } from "./tafStartHourSchema.js";
 import { tafVerificationSchema } from "./tafVerificationSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -91,6 +92,14 @@ export const forecastVerificationOrgTafsStatus422Schema =
   validationErrorResponseSchema;
 
 /**
+ * Response 429 Forecastverificationorgtafs
+ */
+export const forecastVerificationOrgTafsStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
+/**
  * ApiError
  * Stable error envelope for documented API failures.
  */
@@ -104,6 +113,7 @@ export const forecastVerificationOrgTafsErrorSchema = z.union([
   forecastVerificationOrgTafsStatus401Schema,
   forecastVerificationOrgTafsStatus403Schema,
   forecastVerificationOrgTafsStatus422Schema,
+  forecastVerificationOrgTafsStatus429Schema,
   forecastVerificationOrgTafsStatus503Schema,
 ]);
 

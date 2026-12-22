@@ -105,6 +105,8 @@ class Result:
     tafs_scored: int = 0
     #: Texts the TAF reader refuses. They are counted, never guessed at.
     tafs_unreadable: int = 0
+    #: Reports left out: NIL, or nothing in them could be read.
+    reports_unreadable: int = 0
     slots: int = 0
     slots_observed: int = 0
 

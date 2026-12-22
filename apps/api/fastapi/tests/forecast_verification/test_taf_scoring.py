@@ -17,6 +17,7 @@ from src.forecast_verification.taf import conditions, score, timeline
 from src.forecast_verification.taf.conditions import TafPhenomenon, read_report
 from src.forecast_verification.taf.groups import (
     CEILING_TIES,
+    VISIBILITY_TIES,
     TafGroupElement,
     TempoTally,
     closer_category,
@@ -151,7 +152,12 @@ def test_what_a_report_leaves_out_is_unknown_not_fair() -> None:
     high_unknown = read_report("METAR TGPY 191800Z 09010KT 9999 BKN/// 30/25 Q1012")
     assert high_unknown is not None
     assert high_unknown.ceiling is None
+    cut_short = read_report("METAR TGPY 191800Z 09010KT 9999")
+    assert cut_short is not None
+    assert cut_short.visibility == 6
+    assert cut_short.weather is None
     assert read_report("METAR TGPY 191800Z NIL=") is None
+    assert read_report("METAR TGPY 191800Z XX?? 28/24 Q1013") is None
     assert read_report("  ") is None
 
 
@@ -355,11 +361,29 @@ def test_prob_rain_seen_two_hours_of_three() -> None:
     assert result.overall().weather[TafPhenomenon.RAIN].false_alarms == 12
 
 
-def test_ties_go_to_the_forecast_in_the_same_flight_category() -> None:
-    for observed, nearer in CEILING_TIES.items():
-        farther = 2 * observed - nearer
-        assert closer_category(observed, nearer, farther, CEILING_TIES) == 1
-        assert closer_category(observed, farther, nearer, CEILING_TIES) == -1
+@pytest.mark.parametrize(
+    ("ties", "observed", "closer", "other"),
+    [
+        (CEILING_TIES, 2, 1, 3),  # 300 ft: LIFR with below 200 ft, not IFR
+        (CEILING_TIES, 3, 2, 4),  # 700 ft: neither is IFR, the lower one
+        (CEILING_TIES, 4, 5, 3),  # 1500 ft: MVFR with 2500 ft
+        (CEILING_TIES, 5, 4, 6),
+        (CEILING_TIES, 6, 7, 5),  # 5000 ft: VFR with 9000 ft
+        (CEILING_TIES, 7, 6, 8),
+        (VISIBILITY_TIES, 2, 1, 3),  # half a mile: LIFR
+        (VISIBILITY_TIES, 3, 4, 2),  # a mile and a half: IFR with 2 miles
+        (VISIBILITY_TIES, 4, 3, 5),
+        (VISIBILITY_TIES, 5, 6, 4),  # 4 miles: neither is MVFR, the higher one
+    ],
+)
+def test_a_miss_by_one_on_either_side(
+    ties: dict[int, int], observed: int, closer: int, other: int
+) -> None:
+    assert closer_category(observed, closer, other, ties) == 1
+    assert closer_category(observed, other, closer, ties) == -1
+
+
+def test_a_miss_by_two_on_either_side_is_even() -> None:
     assert closer_category(4, 2, 6, CEILING_TIES) == 0
 
 
@@ -405,6 +429,54 @@ def test_tempo_wind_and_gust_are_judged_apart() -> None:
     gust = _tempo(result, TafGroupElement.GUST)
     assert gust.hurt == gust.slots == 6 * HOUR
     assert result.overall().gust.false_alarms == 6 * HOUR
+
+
+def test_a_tempo_wind_without_gusts_pauses_them() -> None:
+    gusty, plain = "09015G27KT 9999 FEW018", "09015KT 9999 FEW018"
+    lull = _run(
+        "09015G27KT 9999 FEW018 TEMPO 1005/1011 09015KT",
+        [(-1, gusty), (7, plain), (8, gusty)],
+    )
+    tally = _tempo(lull, TafGroupElement.GUST)
+    assert tally.slots == 6 * HOUR
+    assert tally.hits == HOUR
+    assert lull.overall().gust.false_alarms == 0
+    assert lull.overall().gust.misses == 0
+    steady = _tempo(
+        _run("09015G27KT 9999 FEW018 TEMPO 1005/1011 09015KT", [(-1, gusty)]),
+        TafGroupElement.GUST,
+    )
+    assert steady.benign == steady.slots == 6 * HOUR
+    # A PROB group never promises better, so it says nothing about the gusts.
+    prob = _run("09015G27KT 9999 FEW018 PROB30 1005/1011 09015KT", [(-1, gusty)])
+    assert prob.groups.prob[TafGroupElement.GUST].slots == 0
+    assert prob.overall().gust.hits == 24 * HOUR
+
+
+def test_a_tempo_that_names_only_the_rain_pauses_the_thunder() -> None:
+    storm, rain = "09010KT 9999 TSRA FEW018CB", "09010KT 9999 RA FEW018"
+    lull = _run(
+        "09010KT 9999 TSRA FEW018CB TEMPO 1005/1011 RA",
+        [(-1, storm), (7, rain), (8, storm)],
+    )
+    tally = _tempo(lull, TafGroupElement.WEATHER)
+    assert tally.slots == 6 * HOUR  # the thunder alone; the rain goes on
+    assert tally.hits == HOUR
+    weather = lull.overall().weather
+    assert weather[TafPhenomenon.THUNDERSTORM].false_alarms == 0
+    assert weather[TafPhenomenon.THUNDERSTORM].misses == 0
+    assert weather[TafPhenomenon.RAIN].hits == 24 * HOUR
+
+
+def test_mist_hidden_by_the_rain_goes_with_it() -> None:
+    wet, dry = "09010KT 6000 RA BR FEW018", "09010KT 6000 FEW018"
+    lull = _run(
+        "09010KT 6000 RA BR FEW018 TEMPO 1005/1011 NSW",
+        [(-1, wet), (7, dry), (8, wet)],
+    )
+    tally = _tempo(lull, TafGroupElement.WEATHER)
+    assert tally.slots == 6 * HOUR  # the rain; the mist was not scored
+    assert lull.overall().weather[TafPhenomenon.OBSCURATION].false_alarms == 0
 
 
 def test_tempo_direction_alone_is_never_the_worse_forecast() -> None:
@@ -645,7 +717,9 @@ def test_counts_add_up_for_any_weather() -> None:
             assert table.total() == 24 * HOUR
         assert total.wind.total == 24 * HOUR
         for element in TafGroupElement:
-            assert _tempo(result, element).slots <= 10 * HOUR
+            # Weather is counted per phenomenon: thunder, rain and mist.
+            each = len(TafPhenomenon) if element is TafGroupElement.WEATHER else 1
+            assert _tempo(result, element).slots <= each * 5 * HOUR
         for prob in result.groups.prob.values():
             assert prob.verified <= prob.slots <= 5 * HOUR
             assert prob.improved + prob.hurt <= prob.slots

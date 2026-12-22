@@ -9,12 +9,13 @@ from datetime import date, timedelta
 from enum import IntEnum
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request, status
 
 from src.dependencies import SessionDep
 from src.models import ApiError
-from src.openapi_responses import AUTHENTICATED
+from src.openapi_responses import AUTHENTICATED, RateLimitedBody
 from src.organisations.dependencies import OrgContext, require_org_permission
+from src.rate_limit import account_address, limiter, remember_account
 
 from . import service, taf_service
 from .schemas import ForecastVerification
@@ -63,6 +64,19 @@ EARLIEST_DAY = date(2000, 1, 1)
 LATEST_DAY = date(2100, 1, 1)
 
 
+#: Per account. A score takes up to a few seconds of processor time.
+TAF_LIMIT = "10/minute"
+
+
+async def _limited_reader(request: Request, org: Reader) -> OrgContext:
+    """``Reader`` that also keys the route's rate limit on the account."""
+    remember_account(request, org.user.id)
+    return org
+
+
+LimitedReader = Annotated[OrgContext, Depends(_limited_reader)]
+
+
 class TafStartHour(IntEnum):
     """UTC hour a routine TAF is valid from."""
 
@@ -87,13 +101,19 @@ class TafStartHour(IntEnum):
     operation_id="forecastVerificationOrgTafs",
     responses={
         **AUTHENTICATED,
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Too many requests; try again later",
+        },
         503: {"model": ApiError, "description": "The weather database is unavailable"},
     },
 )
+@limiter.limit(TAF_LIMIT, key_func=account_address)
 async def taf_verification(
     *,
+    request: Request,
     session: SessionDep,
-    org: Reader,
+    org: LimitedReader,
     aerodrome: Annotated[
         str, Query(pattern=r"^[A-Z]{4}$", description="ICAO location indicator")
     ] = "TGPY",
@@ -121,6 +141,7 @@ async def taf_verification(
         Query(description="Off scores the prevailing forecast without TEMPO and PROB"),
     ] = True,
 ) -> TafVerification:
+    _ = request  # the rate limiter reads it
     first, last = taf_service.period(start, end)
     return await taf_service.taf_verification(
         session,

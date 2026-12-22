@@ -24,7 +24,9 @@ in: the TAFs come from the TAF desk and the reports from the weather database.
 The route takes `aerodrome` (default TGPY), `start` and `end` (UTC days on which validity
 began; the last 30 that are over by default, at most 92), `start_hour` (0, 6, 12 or 18)
 and `include_groups` (off leaves out TEMPO and PROB). Results are computed on request and
-not stored. They name no forecaster, by design.
+not stored. They name no forecaster, by design. An account may ask 10 times a minute, and
+each API process works out one score at a time. A period with more than 1000 TAFs or 20,000
+METARs is refused, never cut short.
 
 For reports kept outside the platform, save the TAFs and the METARs of a month as two text
 files outside the repository, then from `apps/api/fastapi`:
@@ -70,6 +72,9 @@ the newest issued before it began counts. BECMG takes effect at the end of its p
 **TEMPO.** A TEMPO group is justified while the element changed category at least twice
 within three hours, widened by half that stretch on each side. While it is justified, the
 closer of the TEMPO and the prevailing forecast counts. While it is not, the worse counts.
+When both miss by one category, one above and one below, the workbook's choice is used; the
+manual is silent. A TEMPO wind without gusts, or weather that leaves out part of the
+prevailing weather, says that part stops for a time.
 
 | Result | Meaning |
 | --- | --- |
@@ -93,6 +98,10 @@ are not comparable one to one with old workbook results:
 | Time for two changes to justify a TEMPO | 3 hours | 2 hours |
 | Wind speed and gusts | Knots, less than 8 and less than 10 | Steps of 4 and 5 knots |
 | PROB verified while its weather was observed | The weather the group names | Weather codes mixed up |
+| TEMPO without the prevailing gusts, or without some of the prevailing weather | Scored | Skipped, except for NSW |
+
+The last row follows from the manual's rule that each element is judged with the better of
+the two forecasts; the manual does not spell the case out.
 
 GMS should confirm the three-hour rule: it decides how often a TEMPO is called justified.
 It is one constant, `VARIABILITY_WINDOW` in `timeline.py`.

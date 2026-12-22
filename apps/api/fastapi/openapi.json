@@ -109303,6 +109303,24 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests; try again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Forecastverificationorgtafs"
+                }
+              }
+            }
+          },
           "503": {
             "description": "The weather database is unavailable",
             "content": {
@@ -176794,6 +176812,10 @@
             "type": "integer",
             "title": "Tafs Unreadable"
           },
+          "reports_unreadable": {
+            "type": "integer",
+            "title": "Reports Unreadable"
+          },
           "observed_rate": {
             "anyOf": [
               {
@@ -176811,6 +176833,7 @@
           "tafs_expected",
           "tafs_scored",
           "tafs_unreadable",
+          "reports_unreadable",
           "observed_rate"
         ],
         "title": "TafCoverage"

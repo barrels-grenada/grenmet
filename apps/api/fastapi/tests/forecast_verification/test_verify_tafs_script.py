@@ -50,7 +50,9 @@ def test_the_script_prints_a_table_and_json(
     files = ["--tafs", str(tafs), "--metars", str(metars), "--month", "2026-11"]
     assert verify_tafs.main(files) == 0
     shown = capsys.readouterr().out
-    assert "TAFs scored 1" in shown
+    # Issued on 30 November for 1 December: one day of four TAFs.
+    assert "2026-12-01 to 2026-12-01" in shown
+    assert "TAFs scored 1 (expected 4)" in shown
     assert "all" in shown
     assert verify_tafs.main([*files, "--json"]) == 0
     body = json.loads(capsys.readouterr().out)

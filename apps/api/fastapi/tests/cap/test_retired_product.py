@@ -110,7 +110,7 @@ async def test_the_api_refuses_to_create_an_advisory_warning(
 
     assert response.status_code == 422, response.text
     assert "Outlook, Watch or Warning" in response.text
-    assert "GMS alert" in response.text
+    assert "green GMS alert" in response.text
 
 
 async def test_editing_a_draft_cannot_keep_or_choose_advisory(

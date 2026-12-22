@@ -96,6 +96,22 @@ describe("formFromAlert", () => {
 });
 
 describe("a draft that has Advisory", () => {
+  const advisory = { value: "Advisory", value_name: "GMS:product" };
+  const kept = { value: "kept", value_name: "partner:extra" };
+
+  it("can be saved when a later information block has it too", () => {
+    const alert = deskAlert({
+      info: [
+        deskInfo({ parameters: [advisory] }),
+        deskInfo({ id: "i2", language: "fr", parameters: [advisory, kept] }),
+      ],
+    });
+    const { carryOver, form } = formFromAlert(alert, catalogue);
+    form.product = "Watch";
+    const body = buildUpdatePayload(form, catalogue, carryOver);
+    expect(body.info?.[1]?.parameters).toEqual([kept]);
+  });
+
   it("opens with no product and asks for Outlook, Watch or Warning", () => {
     const alert = deskAlert({
       info: [
@@ -107,7 +123,7 @@ describe("a draft that has Advisory", () => {
     const { form } = formFromAlert(alert, catalogue);
     expect(form.product).toBeNull();
     expect(blockingError(form, catalogue)).toBe(
-      "Choose the product: Outlook, Watch or Warning."
+      "This draft had Advisory, which is no longer offered. Choose the product: Outlook, Watch or Warning."
     );
   });
 });

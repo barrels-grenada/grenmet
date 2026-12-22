@@ -60,6 +60,8 @@ export interface AlertFormState {
   colour: GmsColour | null;
   fields: AlertFields;
   product: GmsProduct | null;
+  /** The saved draft had Advisory, which is why no product is chosen. */
+  retiredProduct?: boolean;
   sectors: SectorKey[];
   /** Source bulletin parameters to save (empty: none linked). */
   sourceParameters: CapNameValue[];
@@ -233,6 +235,25 @@ export function infoToCreate(info: CapInfoPublic): CapInfoCreate {
   };
 }
 
+const isRetiredProduct = (item: CapNameValue) =>
+  item.value_name === PRODUCT_PARAMETER && item.value === "Advisory";
+
+/**
+ * An information block the desk does not edit, without a retired product the
+ * API would refuse on every save. Another service's warning is kept as sent.
+ */
+function carriedInfo(info: CapInfoPublic, imported: boolean): CapInfoCreate {
+  const block = infoToCreate(info);
+  return imported
+    ? block
+    : {
+        ...block,
+        parameters: (block.parameters ?? []).filter(
+          (item) => !isRetiredProduct(item)
+        ),
+      };
+}
+
 /** A saved draft back into the form, plus what the form must carry over untouched. */
 export function formFromAlert(
   alert: CapAlertPublic,
@@ -270,6 +291,7 @@ export function formFromAlert(
         web: first?.web ?? "",
       },
       product,
+      retiredProduct: parameters.some(isRetiredProduct),
       sectors: parseSectors(parameterValue(parameters, SECTORS_PARAMETER)),
       sourceParameters: parameters.filter((item) =>
         SOURCE_PARAMETERS.has(item.value_name)
@@ -282,7 +304,9 @@ export function formFromAlert(
         resources: first ? infoToCreate(first).resources : [],
         response_types: first?.response_types,
       },
-      otherInfo: rest.map(infoToCreate),
+      otherInfo: rest.map((info) =>
+        carriedInfo(info, Boolean(alert.import_source))
+      ),
       otherParameters: parameters.filter(
         (item) => !MANAGED_PARAMETERS.has(item.value_name)
       ),
@@ -309,7 +333,10 @@ export function blockingError(
     return "Select at least one CAP category.";
   }
   if (!form.product) {
-    return "Choose the product: Outlook, Watch or Warning.";
+    const choose = "Choose the product: Outlook, Watch or Warning.";
+    return form.retiredProduct
+      ? `This draft had Advisory, which is no longer offered. ${choose}`
+      : choose;
   }
   if (needsColour(catalogue, form.product) && !form.colour) {
     return `Choose a colour for this ${form.product}.`;

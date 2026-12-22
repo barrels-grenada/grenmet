@@ -1052,7 +1052,7 @@ never a value).
 | `CMS_DISTRIBUTION_SECRET`, `EMAIL_RENDER_SECRET` | 12 months | not recorded | Owner | Generate, update the environment secret, redeploy (both sides read the same value) |
 | `WXWATCH_INGEST_TOKEN`, `MONITORING_PROBE_TOKEN` | 12 months | not recorded | Owner | Update the environment secret and the collector or probe that sends it in the same window |
 | `POSTGRES_PASSWORD`, `FASTAPI_DB_PASSWORD`, `<DOMAIN>_DB_PASSWORD` | 12 months | not recorded | Owner | No runbook yet: the deploy never rotates an existing role password ([storage delivery](operations/storage-delivery.md)); change the role password in the database and the secret together |
-| `FIRST_SUPERUSER_PASSWORD`, `HASHED_PASSWORD` | 12 months | not recorded | Owner | Change the account password; regenerate the Traefik line with `htpasswd -nbB` |
+| `FIRST_SUPERUSER_PASSWORD`, `HASHED_PASSWORD` | 12 months | not recorded | Owner | Change the account password; regenerate the Traefik line with the stdin form in `docs/deployment.md` ("Generating `HASHED_PASSWORD`") |
 | `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET` | 12 months | not recorded | Owner | New key or signing secret in Resend, then the environment secret, redeploy, then revoke the old one |
 | `BILLING_STRIPE_*` / `PAYMENTS_STRIPE_*` secret and webhook keys | 12 months | not recorded | Owner | Roll the key in the Stripe dashboard (it allows an overlap), update the secret, redeploy |
 | `GOOGLE_CLIENT_SECRET`, `OPENSKY_CLIENT_SECRET` | 12 months | not recorded | Owner | New client secret in the provider console, update, redeploy, delete the old one |

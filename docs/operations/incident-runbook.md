@@ -108,5 +108,5 @@ same incident cannot recur silently.
 
 - Name the roles above in the private contact sheet and print a copy.
 - Decide who watches alerts out of hours; see [launch monitoring inputs](launch-monitoring-inputs.md#how-an-alert-reaches-the-owner).
-- Practise once on staging: a rollback, and a restore (the [restore drill](restore-drill.md) passed on 4 and 9 Nov 2026 and runs monthly).
+- Practise once on staging: a rollback, and a restore (the [restore drill](restore-drill.md) passed on 4 and 9 Nov 2026 and runs twice a month, on the 1st and the 15th).
 - Have a lawyer review the breach-notification step; this page contains no legal text.

@@ -51817,19 +51817,11 @@
             }
           },
           "422": {
-            "description": "The time is in the future or before the warning was published (`detail` says which), or the request is malformed",
+            "description": "The time is in the future or before the warning was published (`errors` says which), or the request is malformed",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ApiError"
-                    },
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    }
-                  ],
-                  "title": "Response 422 Caprecordalertdissemination"
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
                 }
               }
             }

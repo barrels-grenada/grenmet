@@ -308,6 +308,29 @@ async def test_a_warning_with_no_stored_publish_time_still_takes_entries(
     assert saved.disseminated_at == WHEN.replace(tzinfo=None)
 
 
+async def test_a_refused_time_answers_in_the_request_validation_shape(
+    async_client: AsyncClient,
+    db_async: AsyncSession,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    """One 422 shape on the route, so a client that reads `errors` keeps working."""
+    alert = await _published(db_async)
+    refused = await async_client.post(
+        f"/api/v1/cap/alerts/{alert.id}/dissemination",
+        headers=superuser_token_headers_async,
+        json={"channel": "radio", "disseminated_at": "2026-12-20T13:00:00Z"},
+    )
+    text = (
+        "That time is before this warning was published "
+        "(20 Dec 2026, 10:00 Grenada time). Check the date and time."
+    )
+    assert refused.status_code == 422, refused.text
+    assert refused.json() == {
+        "detail": text,
+        "errors": [{"type": "log_time", "loc": ["body"], "msg": text}],
+    }
+
+
 async def test_a_blank_review_note_is_refused(
     async_client: AsyncClient,
     db_async: AsyncSession,

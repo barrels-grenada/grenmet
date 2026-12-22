@@ -45,12 +45,11 @@ export const capRecordAlertDisseminationStatus404Schema = apiErrorSchema;
 export const capRecordAlertDisseminationStatus409Schema = apiErrorSchema;
 
 /**
- * Response 422 Caprecordalertdissemination
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
  */
-export const capRecordAlertDisseminationStatus422Schema = z.union([
-  apiErrorSchema,
-  validationErrorResponseSchema,
-]);
+export const capRecordAlertDisseminationStatus422Schema =
+  validationErrorResponseSchema;
 
 export const capRecordAlertDisseminationResponseSchema =
   capRecordAlertDisseminationStatus201Schema;

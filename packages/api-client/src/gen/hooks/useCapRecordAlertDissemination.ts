@@ -16,8 +16,6 @@ import type { CapDisseminationCreate } from "../models/CapDisseminationCreate.js
 import type { CapDisseminationEntryPublic } from "../models/CapDisseminationEntryPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-type CapRecordAlertDisseminationStatus422 = ApiError | ValidationErrorResponse;
-
 type CapRecordAlertDisseminationOptions = {
   body: CapDisseminationCreate;
   path: {
@@ -42,11 +40,7 @@ export function capRecordAlertDisseminationMutationOptions<TContext = unknown>(
   return mutationOptions<
     CapDisseminationEntryPublic,
     ResponseErrorConfig<
-      | ApiError
-      | ApiError
-      | ApiError
-      | ApiError
-      | CapRecordAlertDisseminationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapRecordAlertDisseminationOptions,
     TContext
@@ -73,11 +67,7 @@ export function useCapRecordAlertDissemination<TContext>(
     mutation?: UseMutationOptions<
       CapDisseminationEntryPublic,
       ResponseErrorConfig<
-        | ApiError
-        | ApiError
-        | ApiError
-        | ApiError
-        | CapRecordAlertDisseminationStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapRecordAlertDisseminationOptions,
       TContext
@@ -106,11 +96,7 @@ export function useCapRecordAlertDissemination<TContext>(
   ) as UseMutationOptions<
     CapDisseminationEntryPublic,
     ResponseErrorConfig<
-      | ApiError
-      | ApiError
-      | ApiError
-      | ApiError
-      | CapRecordAlertDisseminationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapRecordAlertDisseminationOptions,
     TContext
@@ -119,11 +105,7 @@ export function useCapRecordAlertDissemination<TContext>(
   return useMutation<
     CapDisseminationEntryPublic,
     ResponseErrorConfig<
-      | ApiError
-      | ApiError
-      | ApiError
-      | ApiError
-      | CapRecordAlertDisseminationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapRecordAlertDisseminationOptions,
     TContext
@@ -137,11 +119,7 @@ export function useCapRecordAlertDissemination<TContext>(
   ) as UseMutationResult<
     CapDisseminationEntryPublic,
     ResponseErrorConfig<
-      | ApiError
-      | ApiError
-      | ApiError
-      | ApiError
-      | CapRecordAlertDisseminationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapRecordAlertDisseminationOptions,
     TContext

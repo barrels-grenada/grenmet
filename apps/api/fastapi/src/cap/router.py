@@ -87,9 +87,6 @@ public_router = APIRouter(prefix="/api/cap", tags=["cap-public"])
 # 2026-11-15, docs/operations/cloudflare-storm-cache.md). Browsers revalidate
 # every time. Errors raise before this header is sent, so they are never stored.
 PUBLIC_FEED_CACHE = "public, max-age=0, s-maxage=60, stale-if-error=86400"
-#: A refused log time answers ``{"detail": "<string>"}`` (ApiError), beside the
-#: request validation 422.
-DisseminationRefusedBody = ApiError | ValidationErrorResponse
 
 
 @router.get(
@@ -518,9 +515,9 @@ async def get_alert_dissemination(
         **NOT_FOUND,
         409: {"model": ApiError, "description": "Warning was never published"},
         422: {
-            "model": DisseminationRefusedBody,
+            "model": ValidationErrorResponse,
             "description": "The time is in the future or before the warning was "
-            "published (`detail` says which), or the request is malformed",
+            "published (`errors` says which), or the request is malformed",
         },
     },
 )

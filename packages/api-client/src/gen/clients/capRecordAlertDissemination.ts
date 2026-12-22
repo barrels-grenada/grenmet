@@ -21,7 +21,7 @@ type CapRecordAlertDisseminationResponses = {
   "403": ApiError;
   "404": ApiError;
   "409": ApiError;
-  "422": ApiError | ValidationErrorResponse;
+  "422": ValidationErrorResponse;
 };
 
 /**

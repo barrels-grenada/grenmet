@@ -9,11 +9,11 @@ const auth = vi.hoisted(() => {
     status: number;
     detail: string;
     errors: unknown[];
-    constructor(status: number, detail: string) {
+    constructor(status: number, detail: string, errors: unknown[] = []) {
       super(detail);
       this.status = status;
       this.detail = detail;
-      this.errors = [];
+      this.errors = errors;
     }
   }
   return { FakeApiError };
@@ -119,7 +119,9 @@ describe("recordDissemination", () => {
       "That time is before this warning was published (21 Dec 2026, 14:20 Grenada time). Check the date and time.",
     ]) {
       writes.recordCapDissemination.mockRejectedValue(
-        new auth.FakeApiError(422, text)
+        new auth.FakeApiError(422, text, [
+          { loc: ["body"], msg: text, type: "log_time" },
+        ])
       );
       const result = await recordDissemination(ALERT, entry());
       expect(result).toEqual({

@@ -4,6 +4,8 @@ Owner decision, 22 Dec 2026. A published Advisory warning can still be expired
 and cancelled, and imported warnings are unaffected.
 """
 
+from datetime import UTC
+
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,15 +16,20 @@ from src.cap.exceptions import CapValidationFailedError
 from src.cap.models import CapAlert, CapInfo, CapLifecycleState
 from src.cap.schemas import (
     CapAlertAction,
+    CapAlertCreate,
     CapAlertPublic,
     CapEmergencyPublish,
     CapPublishAction,
 )
 from tests.factories import make_user
 
-from .test_cap_state_machine import _create_alert_for_test, _publish_approved
+from .test_cap_state_machine import (
+    _VALID_PAYLOAD_DICT,
+    _create_alert_for_test,
+    _publish_approved,
+)
 
-SENTENCE = "Choose Outlook, Watch or Warning first."
+SENTENCE = "Open Edit draft, choose Outlook, Watch or Warning, and save."
 
 
 async def _make_advisory(db: AsyncSession, alert: CapAlertPublic) -> None:
@@ -148,3 +155,60 @@ async def test_a_published_advisory_can_still_be_expired(
     )
 
     assert expired.lifecycle_state == CapLifecycleState.EXPIRED
+
+
+async def test_an_imported_advisory_is_submitted_and_published(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    await _create_alert_for_test(db_async, user)  # sets the approval policy
+    imported = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=CapAlertCreate(**_VALID_PAYLOAD_DICT),
+        import_source="partner-feed",
+    )
+    await _make_advisory(db_async, imported)
+
+    await _publish_approved(
+        session=db_async,
+        current_user=user,
+        alert_id=imported.id,
+        payload=CapPublishAction(confirm_imported=True),
+    )
+
+    assert await _state(db_async, imported) == CapLifecycleState.PUBLISHED
+
+
+async def test_a_drafted_cancel_with_advisory_is_not_refused(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    original = await _published(db_async, user)
+    cancel = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=CapAlertCreate(
+            **{
+                **_VALID_PAYLOAD_DICT,
+                "msg_type": "Cancel",
+                "references": [
+                    {
+                        "identifier": original.identifier,
+                        "sender": original.sender,
+                        "sent": original.sent.replace(tzinfo=UTC),
+                    }
+                ],
+            }
+        ),
+    )
+    await _make_advisory(db_async, cancel)
+
+    await cap_service.submit_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=cancel.id,
+        payload=CapAlertAction(),
+    )
+
+    assert await _state(db_async, cancel) == CapLifecycleState.SUBMITTED

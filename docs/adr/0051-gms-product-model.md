@@ -133,11 +133,15 @@ Craft Advisory, as a warning product
 (`docs/archive/cap-warning-handoff-2026-09-24.md`, "Policy decisions made by GMS").
 
 - An advisory is a green GMS alert with the notice type Advisory.
-- The API refuses Advisory when staff create or edit a warning. Existing records,
-  their public pages, feeds and XML, cancellation, imported warnings and stored
-  hazard profile templates are unchanged, so the value stays in the stored types.
+- The API refuses Advisory when staff create or edit a warning, and refuses to
+  submit, publish or emergency publish a warning still saved with it. Existing
+  records, their public pages, feeds and XML, cancellation, imported warnings and
+  stored hazard profile templates are unchanged, so the value stays in the stored
+  types.
 - A copy or Issue Update of an old Advisory warning starts with no product. An
-  Update can go out that way: that is on purpose, so it is never held back.
+  Update can go out that way, on purpose, so that it is not held back. An Update
+  draft saved with Advisory before 22 December 2026 is refused at submit and
+  publish until a product is chosen; the original can still be cancelled.
 - "Small Craft Advisory" is no longer a suggested event; "Rough Seas" and
   "Hazardous Swell" stay.
 - Whether a marine hazard is tied to a colour is not decided.

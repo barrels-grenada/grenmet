@@ -917,7 +917,9 @@ async def _require_current_product(*, session: AsyncSession, alert: CapAlert) ->
             and item.get("value") == GmsProduct.ADVISORY.value
             for item in info.parameters or []
         ):
-            raise CapValidationFailedError(["Choose Outlook, Watch or Warning first."])
+            raise CapValidationFailedError(
+                ["Open Edit draft, choose Outlook, Watch or Warning, and save."]
+            )
 
 
 async def submit_alert(

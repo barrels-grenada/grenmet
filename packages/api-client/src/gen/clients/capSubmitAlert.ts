@@ -13,14 +13,13 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { CapAlertAction } from "../models/CapAlertAction.js";
 import type { CapAlertPublic } from "../models/CapAlertPublic.js";
-import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type CapSubmitAlertResponses = {
   "200": CapAlertPublic;
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "422": ValidationErrorResponse;
+  "422": ApiError;
 };
 
 /**

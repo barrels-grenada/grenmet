@@ -375,7 +375,15 @@ async def validate_alert(
     response_model=CapAlertPublic,
     summary="Submit a CAP alert",
     description="Submits a validated CAP alert for the next workflow review step.",
-    responses={**AUTHENTICATED, **NOT_FOUND},
+    responses={
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        422: {
+            "model": ApiError,
+            "description": "The warning fails the CAP checks, or still has the "
+            "retired Advisory product, or the request is malformed",
+        },
+    },
 )
 async def submit_alert(
     *,

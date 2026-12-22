@@ -7,7 +7,6 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { capAlertActionSchema } from "./capAlertActionSchema.js";
 import { capAlertPublicSchema } from "./capAlertPublicSchema.js";
-import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
  * Alert Id
@@ -38,10 +37,10 @@ export const capSubmitAlertStatus403Schema = apiErrorSchema;
 export const capSubmitAlertStatus404Schema = apiErrorSchema;
 
 /**
- * ValidationErrorResponse
- * Validation error envelope returned for malformed requests.
+ * ApiError
+ * Stable error envelope for documented API failures.
  */
-export const capSubmitAlertStatus422Schema = validationErrorResponseSchema;
+export const capSubmitAlertStatus422Schema = apiErrorSchema;
 
 export const capSubmitAlertResponseSchema = capSubmitAlertStatus200Schema;
 

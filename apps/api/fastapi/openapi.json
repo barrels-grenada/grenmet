@@ -51478,14 +51478,14 @@
             }
           },
           "422": {
+            "description": "The warning fails the CAP checks, or still has the retired Advisory product, or the request is malformed",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
-            },
-            "description": "Unprocessable Content"
+            }
           },
           "401": {
             "description": "Missing or invalid credentials",

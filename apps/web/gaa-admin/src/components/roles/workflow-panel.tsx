@@ -262,7 +262,11 @@ function WorkflowEditor({
         </p>
         <Button
           disabled={save.isPending || !steps.length}
-          onClick={() => save.mutate()}
+          onClick={() => {
+            // A prompt left by an earlier refusal must not send this save again.
+            stepUp.cancel();
+            save.mutate();
+          }}
         >
           Save workflow
         </Button>

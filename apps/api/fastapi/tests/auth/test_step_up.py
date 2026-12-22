@@ -596,6 +596,11 @@ async def test_no_gated_route_exempts_the_gms_portal_session(
         method, path, json=body, headers=admin.headers
     )
     assert response.status_code == 403, response.text
+    # Any other 403 would mean the gate never ran. This session passed two-step
+    # sign-in, so only a route that takes the console's session alone sends it back.
+    assert _needs_step_up(response) or response.json()["detail"].startswith(
+        "Sign in again with your authenticator"
+    ), response.text
 
 
 async def test_gms_portal_session_keeps_role_writes_after_step_up(

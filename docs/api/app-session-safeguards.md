@@ -92,10 +92,11 @@ staff app also admit holders of one permission key while a feature flag is on. O
   privileged, which covers a person who has just lost the key. `is_privileged` reads the
   person's roles once for all keys. `privileged_members=True` on `barrels-admin` makes
   holders privileged for authenticator enrolment (emailed code, other sessions ended).
-- **Step-up on role writes.** No superuser session skips it (#4203). A superuser on the GMS
-  portal's own session steps up there for the legacy role and role-assignment routes. Only the
-  admin console's own step-up is accepted when the write names a `console-*` role, a role that
-  carries `app.barrels-admin.access`, or sets that key on a role (`step_up.require_step_up_for_console_roles`, called from the legacy
+- **Step-up on role writes.** A superuser needs a recent step-up on the legacy role and
+  role-assignment routes, on the admin console or the GMS portal session that sends the
+  write (#4203). Only the admin console's own step-up is accepted when the write names a
+  `console-*` role, a role that carries `app.barrels-admin.access`, or sets that key on a
+  role (`step_up.require_step_up_for_console_roles`, called from the legacy
   `/auth/roles`, `/auth/role-assignments` and `/hr/setup/roles/{id}` handlers).
 - **Flag cache.** Flag reads use the 30-second definition cache, so a flip takes up to 30
   seconds per API process. Existing access tokens stay valid until they expire; the next

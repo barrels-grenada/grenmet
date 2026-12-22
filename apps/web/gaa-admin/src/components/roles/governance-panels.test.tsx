@@ -255,6 +255,25 @@ describe("Governance panels", () => {
     expect(screen.queryByLabelText("Authenticator code")).toBeNull();
     expect(screen.queryByText(WORKFLOW_SAVE_FAILED)).toBeNull();
   });
+  it("closes the code prompt when a later workflow save goes through without it", async () => {
+    let puts = 0;
+    server.use(
+      http.put(`${base}/api/v1/hr/setup/workflows/template-1`, () => {
+        puts += 1;
+        return puts === 1 ? stepUpRefusal() : HttpResponse.json(workflow);
+      })
+    );
+    show(<WorkflowPanel />);
+    await screen.findByText("gms · Leave request");
+    fireEvent.click(screen.getByLabelText("Allow self-approval"));
+    fireEvent.click(screen.getByRole("button", { name: "Save workflow" }));
+    await screen.findByLabelText("Authenticator code");
+    fireEvent.click(screen.getByLabelText("Allow self-approval"));
+    fireEvent.click(screen.getByRole("button", { name: "Save workflow" }));
+    await screen.findByText("Workflow saved for future requests.");
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    expect(puts).toBe(2);
+  });
   it("blocks conflicting imports and displays uncertain counts", async () => {
     server.use(
       http.get(`${base}/api/v1/hr/setup/organisation`, () =>

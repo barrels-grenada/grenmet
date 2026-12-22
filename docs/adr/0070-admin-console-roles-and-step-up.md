@@ -143,9 +143,9 @@ where step-up applies.
 
 - **Endpoint.** `POST /api/v1/auth/sessions/me/step-up`. Body: an authenticator code;
   recovery codes are not accepted.
-- **Rules.** Rate-limited with the sign-in lockout. Accepted only on a `barrels-admin`
-  session that already has `mfa_verified_at`. On success it sets the new column
-  `session.step_up_verified_at`.
+- **Rules.** Rate-limited with the sign-in lockout. Accepted on a `barrels-admin`, `hr` or
+  `gaa-admin` session (#3934, #4203) that already has `mfa_verified_at`. On success it sets
+  that session's own column `session.step_up_verified_at`.
 - **Dependency.** `require_step_up(session, user, token, app_key="barrels-admin")`
   refuses when that timestamp is older than `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10).
   It returns 403 with body `code="step_up_required"`, the same pattern as
@@ -181,7 +181,7 @@ Gated by the rule (each answers 403 `step_up_required` without a fresh code):
 | `POST /printix/admin/events/{id}/pairings` | Creating a pairing issues a scanner credential. Revoking one stays open (below). |
 | `POST /printix/admin/events/{id}/organisation` | It assigns which organisation's people operate an event. Event-day operations do not need it, so a code prompt costs nothing then. |
 | `POST /auth/onboarding/{user_id}/admin-activate`, `POST .../activation` | Vouching for a person and issuing their activation link change who can sign in. The step-up may sit on the console or the GMS portal session (`PortalStepUpAdmin`, #3424). |
-| `PATCH`, `DELETE /auth/users/{id}` | A superuser's change to anything but names and titles (activation, email, `cms_access`, privilege fields, demotion) and a superuser's delete change who can sign in. Delegated `user.manage` holders are never asked (`require_step_up_on_console`). A GMS portal session steps up with its own code for a `PATCH` that sends nothing but `is_active`, `cms_access` and names (what its screens send, #4203); password, email, username and `is_superuser`, and every `DELETE`, need the console's step-up. |
+| `PATCH`, `DELETE /auth/users/{id}` | A superuser's change to anything but names and titles (activation, email, `cms_access`, privilege fields, demotion) and a superuser's delete change who can sign in. Delegated `user.manage` holders are not asked (`require_step_up_on_console`), except to set `cms_access`, which also needs `cms.access.assign` (#3424). A GMS portal session steps up with its own code for a `PATCH` that sends nothing but `is_active`, `cms_access` and names (what its screens send, #4203); password, email, username and `is_superuser`, reactivating a superuser or a holder of a console role (#3453), and every `DELETE`, need the console's step-up. |
 
 Left ungated, with the reason:
 

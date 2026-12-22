@@ -41,6 +41,14 @@ from pathlib import Path
 DB_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
 VERSION_TABLE = re.compile(r"(?:[a-z0-9_]+_)?alembic_version")
 REVISION = re.compile(r"[0-9A-Za-z_]+")
+TABLE = re.compile(r"[0-9A-Za-z_]+\.[0-9A-Za-z_]+")
+# What the log may repeat of an API container that stopped: the kind of an error,
+# and a setting that the deploy file, which is public, names as well.
+ERROR_KIND = re.compile(r"[A-Z][A-Za-z]*(?:Error|Exception)\b")
+SETTING = re.compile(r"\b[A-Z][A-Z0-9_]{3,}\b")
+DEPLOY_FILE = (
+    Path(__file__).resolve().parents[2] / "infra/docker/docker-compose.deploy.yml"
+)
 DEFAULT_MAX_SECONDS = 2 * 60 * 60
 DEFAULT_MAX_AGE_HOURS = 24
 MIB = 1024 * 1024
@@ -52,8 +60,8 @@ MAX_DATABASES = 50  # there are seven
 DOWNLOAD_SECONDS = 15 * 60
 # From starting the database to the last check; the real one takes a minute or two.
 RESTORE_SECONDS = 30 * 60
-# The database container ends itself after this, even when the drill was killed.
-DATABASE_SECONDS = RESTORE_SECONDS + 5 * 60
+# Each container ends itself after this, even when the drill was killed.
+CONTAINER_SECONDS = RESTORE_SECONDS + 5 * 60
 CLEANUP_SECONDS = 60  # for each container or network
 STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 # The drill holds a command's output in memory. The longest real one, the list of every
@@ -94,6 +102,10 @@ DEFAULT_TMPFS_SIZE = "768m"
 DEFAULT_MEMORY = "1g"
 DATABASE_CPUS = "1"
 DATABASE_PIDS = "100"
+# The API check's container, on top of the database.
+API_MEMORY = "768m"
+API_CPUS = "0.5"
+API_PIDS = "100"
 # The only images the drill may run: the core PostgreSQL 18 and PostGIS 18 images the
 # repo already pins by digest (ci-api.yml, ci-web.yml, docker-compose*.yml). Keep in
 # step with the options of postgres_image in .github/workflows/restore-drill.yml.
@@ -1016,7 +1028,7 @@ class ThrowawayPostgres:
                 "timeout",
                 self.image,
                 "--kill-after=30",
-                str(DATABASE_SECONDS),
+                str(CONTAINER_SECONDS),
                 "docker-entrypoint.sh",
                 "postgres",
                 "-c",
@@ -1087,6 +1099,7 @@ class ThrowawayPostgres:
         run(
             ["docker", "exec", self.name, "createdb", "-U", "postgres", database],
             stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
         )
         with Path(dump).open("rb") as source:
             result = run(
@@ -1129,7 +1142,13 @@ class ThrowawayPostgres:
             database,
             "SELECT schemaname || '.' || relname, n_live_tup FROM pg_stat_user_tables",
         ):
-            table, rows = line.rsplit("|", 1)
+            table, _, rows = line.rpartition("|")
+            # Both go into the log or the result file, and the names come from the
+            # backup.
+            if not (TABLE.fullmatch(table) and rows.isascii() and rows.isdigit()):
+                raise ValueError(
+                    f"{database} has a table without a plain name or row count"
+                )
             counts[table] = int(rows)
         version_table = version_table_of(version_tables)
         revision = None
@@ -1235,8 +1254,28 @@ class ApiUnderTest:
             "drill-db",
         ]
 
+    def image_command(self):
+        """What the image itself would run."""
+        inspected = run(
+            [
+                "docker",
+                "image",
+                "inspect",
+                "--format",
+                "[{{json .Config.Entrypoint}}, {{json .Config.Cmd}}]",
+                self.image,
+            ],
+            capture_output=True,
+            text=True,
+        )
+        entrypoint, command = json.loads(inspected.stdout)
+        if not (entrypoint or command):
+            raise RuntimeError("The API image names no command")
+        return [*(entrypoint or []), *(command or [])]
+
     def start(self):
         plain, secret = self._environment()
+        image_command = self.image_command()
         command = [
             "docker",
             "run",
@@ -1249,12 +1288,29 @@ class ApiUnderTest:
             DRILL_LABEL,
             "--network",
             self.network,
+            "--memory",
+            API_MEMORY,
+            "--memory-swap",  # the same value: no swap on top
+            API_MEMORY,
+            "--cpus",
+            API_CPUS,
+            "--pids-limit",
+            API_PIDS,
             "--cap-drop",
             "ALL",
             "--security-opt",
             "no-new-privileges",
+            # Nothing on the host's disk but a small log.
+            "--read-only",
             "--tmpfs",
-            "/tmp",
+            "/tmp:rw,size=64m",
+            "--log-opt",
+            "max-size=10m",
+            "--log-opt",
+            "max-file=1",
+            # Its own time limit, as for the database.
+            "--entrypoint",
+            "timeout",
         ]
         for key, value in plain.items():
             command += ["-e", f"{key}={value}"]
@@ -1262,7 +1318,13 @@ class ApiUnderTest:
             command += ["-e", key]
         self.created = True
         run(
-            [*command, self.image],
+            [
+                *command,
+                self.image,
+                "--kill-after=30",
+                str(CONTAINER_SECONDS),
+                *image_command,
+            ],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             env={**os.environ, **secret},
@@ -1277,24 +1339,47 @@ class ApiUnderTest:
         )
         return result.returncode == 0 and result.stdout.strip() == "true"
 
+    def why_it_stopped(self):
+        """The exit code, and what the log says that cannot be restored data."""
+        state = run(
+            [
+                "docker",
+                "inspect",
+                "-f",
+                "{{.State.ExitCode}} {{.State.OOMKilled}}",
+                self.name,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        code, _, out_of_memory = state.stdout.strip().partition(" ")
+        why = [f"exit {code}" if code.isdigit() else "exit code unknown"]
+        # 137: killed. Docker does not always say that it was for the memory.
+        if out_of_memory == "true" or code == "137":
+            why.append(f"probably over its {API_MEMORY} memory limit")
+        logs = run(
+            ["docker", "logs", "--tail", "200", self.name],
+            capture_output=True,
+            check=False,
+        )
+        text = (logs.stdout + b"\n" + logs.stderr).decode(errors="replace")
+        public = set(SETTING.findall(DEPLOY_FILE.read_text()))
+        kinds = dict.fromkeys(ERROR_KIND.findall(text))
+        settings = dict.fromkeys(s for s in SETTING.findall(text) if s in public)
+        for label, found in (("errors", kinds), ("settings named", settings)):
+            if found:
+                why.append(f"{label}: {', '.join(list(found)[-10:])}")
+        return "; ".join(why)
+
     def wait_healthy(self, timeout):
         deadline = time.monotonic() + timeout
         while True:
             if not self.running():
-                # Show why it stopped: the last log lines (settings errors name the
-                # missing variable, never its value).
-                logs = run(
-                    ["docker", "logs", "--tail", "40", self.name],
-                    capture_output=True,
-                    text=True,
-                    check=False,
+                raise RuntimeError(
+                    "API container exited before it became healthy "
+                    f"({self.why_it_stopped()})"
                 )
-                print(
-                    "API container log (last 40 lines):\n"
-                    + (logs.stdout + logs.stderr)[-6000:],
-                    file=sys.stderr,
-                )
-                raise RuntimeError("API container exited before it became healthy")
             result = run(
                 [
                     "docker",

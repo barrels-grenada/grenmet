@@ -312,8 +312,19 @@ elif head == "ps" or args[:2] == ["network", "ls"]:
     if late or os.environ.get("FAKE_REMOVAL") == "stuck":
         print("0123456789ab")
     sys.exit(1 if os.environ.get("FAKE_REMOVAL") == "unknown" else 0)
+elif head == "image" and ".Config.Cmd" in joined:
+    print(os.environ.get("FAKE_IMAGE_COMMAND", '[null, ["uvicorn", "src.main:app"]]'))
 elif head == "image" and "inspect" in args:
     print(os.environ.get("FAKE_IMAGE_VOLUMES", '{"/var/lib/postgresql/data":{}}'))
+elif head == "inspect" and ".ExitCode" in joined:
+    print(os.environ.get("FAKE_ENDED", "1 false"))
+elif head == "logs":
+    print(os.environ.get("FAKE_API_LOG", ""))
+    print(os.environ.get("FAKE_API_LOG", ""), file=sys.stderr)
+elif head == "exec" and "createdb" in args:
+    if os.environ.get("FAKE_CREATEDB_ERROR"):
+        print(os.environ["FAKE_CREATEDB_ERROR"], file=sys.stderr)
+        sys.exit(1)
 elif head == "inspect" and ".Mounts" in joined:
     print(os.environ.get("FAKE_MOUNTS", "[]"))
 elif head == "run" and any(a.startswith("/var/lib/postgresql") for a in args):
@@ -345,7 +356,7 @@ elif head == "exec" and "psql" in args:
         print("alembic_version")
     elif "pg_stat_user_tables" in sql:
         flood("psql", sys.stdout)
-        print("public.staff|5")
+        print(os.environ.get("FAKE_COUNTS", "public.staff|5"))
     elif "version_num" in sql:
         print(os.environ.get("FAKE_REVISION", "h1"))
 elif head == "inspect":
@@ -1626,6 +1637,66 @@ test("the database container ends and removes itself when the drill was killed",
   python(`assert drill.RESTORE_SECONDS < ${seconds} <= 60 * 60`);
 });
 
+test("the API container is bounded, and ends itself as well", () => {
+  const start = apiRunCommand(drillRun({ flags: API }));
+  const [memory] = valuesOf(start, "--memory");
+  if (
+    !(memory && inMib(memory) <= 768) ||
+    valuesOf(start, "--memory-swap")[0] !== memory
+  ) {
+    fail(`memory ${memory}, with swap ${valuesOf(start, "--memory-swap")}`);
+  }
+  // With the database's one CPU, half of one is left to production.
+  if (valuesOf(start, "--cpus")[0] !== "0.5") {
+    fail(`CPUs: ${valuesOf(start, "--cpus")}`);
+  }
+  const pids = Number(valuesOf(start, "--pids-limit")[0]);
+  if (!(pids > 0 && pids <= 200)) {
+    fail(`processes: ${pids}`);
+  }
+  if (
+    !start.includes("--read-only") ||
+    valuesOf(start, "--tmpfs").join(" ") !== "/tmp:rw,size=64m" ||
+    valuesOf(start, "--log-opt").join(" ") !== "max-size=10m max-file=1"
+  ) {
+    fail("the API may fill the host's disk");
+  }
+  const image = start.indexOf("ghcr.io/x/y:production-sha-1");
+  const [kill, seconds, ...command] = start.slice(image + 1);
+  if (
+    valuesOf(start.slice(0, image), "--entrypoint")[0] !== "timeout" ||
+    kill !== "--kill-after=30" ||
+    command.join(" ") !== "uvicorn src.main:app"
+  ) {
+    fail(start.join(" "));
+  }
+  python(`assert drill.RESTORE_SECONDS < ${seconds} <= 60 * 60`);
+});
+
+test("the API container runs what its image runs", () => {
+  for (const [config, expected] of [
+    ['[["/start"], ["--port", "8000"]]', "/start --port 8000"],
+    ['[["/start"], null]', "/start"],
+  ]) {
+    const start = apiRunCommand(
+      drillRun({ flags: API, env: { FAKE_IMAGE_COMMAND: config } })
+    );
+    if (!start.join(" ").endsWith(` ${expected}`)) {
+      fail(start.join(" "));
+    }
+  }
+  const run = drillRun({
+    flags: API,
+    env: { FAKE_IMAGE_COMMAND: "[null, null]" },
+  });
+  if (
+    run.code === 0 ||
+    !run.stdout.includes("The API image names no command")
+  ) {
+    fail(run.stdout);
+  }
+});
+
 test("the drill waits for the real server, not the image's setup server", () => {
   const run = drillRun();
   const asked = run.argv.filter((a) => a.includes("pg_isready"));
@@ -1924,6 +1995,81 @@ test("an exited container fails fast and a refused start is redacted", () => {
   }
   if (!(removedApi(refused) && removedNetwork(refused))) {
     fail("cleanup skipped after a failed start");
+  }
+});
+
+const API_LOG_WORDS = /hunter2|someone|psycopg|undefined/iu;
+const TABLE_LINE_WORDS = /ter2|\u0665/u;
+
+test("a stopped API says why without repeating its log", () => {
+  const log = [
+    '{"message": "failed\\nValueError: hunter2", "level": "ERROR"}',
+    "sqlalchemy.exc.ProgrammingError: (psycopg.errors.UndefinedTable) hunter2",
+    "DETAIL:  Key (email)=(someone@example.com) HUNTER2_SECRET",
+    "EMAIL_HASH_PEPPER is required [input_value='hunter2']",
+  ].join("\n");
+  const run = drillRun({
+    flags: API,
+    env: { FAKE_EXITED: "1", FAKE_API_LOG: log, FAKE_ENDED: "1 true" },
+  });
+  const said = run.stdout + run.stderr;
+  if (
+    run.code === 0 ||
+    !said.includes(
+      "exited before it became healthy (exit 1; probably over its 768m memory limit; " +
+        "errors: ValueError, ProgrammingError; settings named: EMAIL_HASH_PEPPER)"
+    )
+  ) {
+    fail(said);
+  }
+  if (API_LOG_WORDS.test(said)) {
+    fail("the API's log reached the drill's log");
+  }
+  const killed = drillRun({
+    flags: API,
+    env: { FAKE_EXITED: "1", FAKE_ENDED: "137 false" },
+  });
+  if (!killed.stdout.includes("(exit 137; probably over its 768m")) {
+    fail(killed.stdout);
+  }
+  const quiet = drillRun({ flags: API, env: { FAKE_EXITED: "1" } });
+  if (!quiet.stdout.includes("became healthy (exit 1)")) {
+    fail(quiet.stdout);
+  }
+});
+
+test("a database that cannot be created is reported without the tool's words", () => {
+  const run = drillRun({ env: { FAKE_CREATEDB_ERROR: "hunter2" } });
+  if (run.code === 0 || !run.stdout.includes("docker exited with 1")) {
+    fail(run.stdout);
+  }
+  if ((run.stdout + run.stderr).includes("hunter2") || !removedDatabase(run)) {
+    fail("createdb's error was printed, or the database was left");
+  }
+});
+
+test("only plain table names and row counts are reported", () => {
+  for (const line of [
+    "public.hunter2 <b>|5",
+    'public."hunter2"|5',
+    "public.staff|hunter2",
+    "public.staff|-5",
+    "public.staff|\u0665",
+    "hunter2|5",
+    "public.staff",
+    "public.hun\nter2|5",
+  ]) {
+    const run = drillRun({ env: { FAKE_COUNTS: line } });
+    if (
+      run.code === 0 ||
+      !run.stdout.includes("has a table without a plain name or row count")
+    ) {
+      fail(`${line}: ${run.stdout}`);
+    }
+    const said = run.stdout + run.stderr + JSON.stringify(run.result);
+    if (TABLE_LINE_WORDS.test(said)) {
+      fail(`${line} was repeated`);
+    }
   }
 });
 

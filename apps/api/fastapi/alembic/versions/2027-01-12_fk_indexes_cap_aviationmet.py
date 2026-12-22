@@ -10,7 +10,9 @@ on every edit, approval and delivery, so none is left unindexed.
 The two ``supersedes_id`` indexes are separate from ``taf_one_open_amendment`` and
 ``warning_one_open_amendment``: those are partial (open amendments only) and cannot
 serve the foreign key's lookup. Each build is CONCURRENTLY and re-runnable: an invalid
-index left by an interrupted build is rebuilt. Downgrade drops the indexes only.
+index left by an interrupted build is rebuilt. Downgrade drops the indexes only; it
+drops all ten in one transaction and holds an exclusive lock on each table until the
+end, so do not run it during a live warning event.
 
 Revision ID: fkindexescapaviationmet20270112
 Revises: opsloghandover20270111

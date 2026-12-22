@@ -1,7 +1,7 @@
 """Rehearse the cap and aviationmet foreign-key index migration (#2196).
 
-The downgrade runs in a rolled-back transaction; the upgrade's CONCURRENTLY builds
-cannot, so the migrated test database itself proves the upgrade.
+Checks index names only (not table or column). The downgrade runs in a rolled-back
+transaction; the upgrade's CONCURRENTLY builds cannot, so the migrated test database itself proves the upgrade.
 """
 
 import os
@@ -56,11 +56,11 @@ async def connection_at_head(db_async):
             transaction.rollback()
 
 
-def test_the_migrated_database_has_every_index(connection_at_head):
+def test_the_migrated_database_has_every_named_index(connection_at_head):
     assert _present(connection_at_head) == set(INDEXES)
 
 
-def test_downgrade_drops_exactly_these_indexes(connection_at_head):
+def test_downgrade_drops_the_named_indexes(connection_at_head):
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     target = scripts.get_revision(REVISION)
     assert target is not None

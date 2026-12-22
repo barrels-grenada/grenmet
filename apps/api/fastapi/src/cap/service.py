@@ -58,6 +58,7 @@ from src.cap.feed_links import MAX_FEED_ENTRIES, entry_links
 from src.cap.import_coerce import coerce_for_import
 from src.cap.levels import (
     INTERNAL_PARAMETERS,
+    PRODUCT_PARAMETER,
     RETIRED_PRODUCT_MESSAGE,
     is_retired_product,
 )
@@ -151,6 +152,7 @@ from src.cap.xsd import first_schema_error, gate_cap_xml
 from src.config import settings as app_config
 from src.feature_flags.keys import CAP_OASIS_EVENT_TERMS
 from src.feature_flags.service import is_enabled as is_flag_enabled
+from src.hazard_library.levels import GmsProduct
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
@@ -264,6 +266,7 @@ async def list_alerts(
     current_user: User,
     lifecycle_state: CapLifecycleState | None = None,
     review_pending: bool | None = None,
+    exclude_cancel: bool = False,
     skip: int = 0,
     limit: int = 100,
 ) -> tuple[list[CapAlertPublic], int]:
@@ -275,6 +278,8 @@ async def list_alerts(
         base = base.where(
             CapAlert.self_approved.is_(True), CapAlert.reviewed_at.is_(None)
         )
+    if exclude_cancel:
+        base = base.where(CapAlert.msg_type != CapMessageType.CANCEL)
     total = await session.scalar(select(sa.func.count()).select_from(base.subquery()))
     stmt = (
         base.order_by(CapAlert.sent.desc())
@@ -914,6 +919,28 @@ async def _recent_repeat_warnings(
     return []
 
 
+async def _require_current_product(*, session: AsyncSession, alert: CapAlert) -> None:
+    """A draft saved with the retired Advisory product is not issued (22 Dec 2026).
+
+    Cancel messages and another service's warnings go out as they are.
+    """
+    if alert.import_source or alert.msg_type == CapMessageType.CANCEL:
+        return
+    for info in await _info_rows(session=session, alert_id=alert.id):
+        if any(
+            item.get("value_name") == PRODUCT_PARAMETER
+            and item.get("value") == GmsProduct.ADVISORY.value
+            for item in info.parameters or []
+        ):
+            raise CapValidationFailedError(
+                [
+                    "This draft still has the retired product Advisory. Open Edit "
+                    "draft, choose Outlook, Watch or Warning, and save, or ask a "
+                    "colleague who can edit."
+                ]
+            )
+
+
 async def submit_alert(
     *,
     session: AsyncSession,
@@ -933,6 +960,8 @@ async def submit_alert(
             "Configure the CAP approval policy in HR Setup before submitting", 409
         )
     alert.allow_self_approval = policy.allow_self_approval
+    if can_transition(alert.lifecycle_state, "submit"):
+        await _require_current_product(session=session, alert=alert)
     return await _transition(
         session=session,
         current_user=current_user,
@@ -1113,6 +1142,7 @@ async def publish_alert(
     if not await _has_approval(session=session, alert=alert):
         raise CapStateError("This alert has no recorded approval.")
     _require_imported_confirmation(alert, payload.confirm_imported)
+    await _require_current_product(session=session, alert=alert)
     return await _publish(
         session=session, current_user=current_user, alert=alert, note=payload.note
     )
@@ -1143,6 +1173,7 @@ async def emergency_publish_alert(
             "Only a draft, submitted or approved alert can be published."
         )
     _require_imported_confirmation(alert, payload.confirm_imported)
+    await _require_current_product(session=session, alert=alert)
     return await _publish(
         session=session,
         current_user=current_user,

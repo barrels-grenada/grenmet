@@ -96,8 +96,13 @@ WHERE p.prokind IN ('f', 'p')
         AND d.deptype = 'e'
   )
   AND NOT EXISTS (
+      -- Pinned means a search_path that ends with pg_temp (so a temporary
+      -- object is looked up last) and does not list public (so nothing a role
+      -- can create there stands in for an application or built-in object).
       SELECT 1 FROM unnest(coalesce(p.proconfig, '{}'::text[])) AS setting
       WHERE setting LIKE 'search\\_path=%'
+        AND setting ~* '[[:space:]=,"]pg_temp"?$'
+        AND setting !~* '[=,[:space:]"]public"?([,[:space:]]|$)'
   )
 ORDER BY 1
 """

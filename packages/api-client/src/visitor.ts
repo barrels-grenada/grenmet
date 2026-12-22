@@ -33,10 +33,10 @@ export function visitorAddressFromForwardedFor(
 /**
  * The visitor address to forward. When `cloudflareWorker` is true the platform
  * sets cf-connecting-ip itself and overwrites any value the visitor sent, so it
- * is the visitor; it is never read otherwise, where a visitor could forge it.
- * Otherwise (and when it is not an address) the right-most x-forwarded-for
- * entry the trusted proxies appended is used. x-real-ip is deliberately not
- * consulted: nothing here vouches for it.
+ * is the only source: without one valid address there, the result is null.
+ * Elsewhere it is never read (a visitor could forge it) and the right-most
+ * x-forwarded-for entry the trusted proxies appended is used. x-real-ip is
+ * deliberately not consulted: nothing here vouches for it.
  */
 export function visitorAddress(
   incoming: HeaderReader,
@@ -45,9 +45,7 @@ export function visitorAddress(
 ): string | null {
   if (cloudflareWorker) {
     const connecting = incoming.get("cf-connecting-ip")?.trim();
-    if (connecting && isIP(connecting)) {
-      return connecting;
-    }
+    return connecting && isIP(connecting) ? connecting : null;
   }
   return visitorAddressFromForwardedFor(incoming.get("x-forwarded-for"), hops);
 }

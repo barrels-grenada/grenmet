@@ -46,8 +46,8 @@ describe("wrangler vars", () => {
   });
 
   // The staging password gate (#3638) is the staging entry point only.
-  it("gates staging through its own entry and leaves production plain", () => {
-    expect(config.main).toBe(".open-next/worker.js");
+  it("gates staging through its own entry and production through the body limit entry", () => {
+    expect(config.main).toBe("body-limit-worker.mjs");
     expect(config.assets.run_worker_first).toBeUndefined();
     expect(config.env.staging.main).toBe("staging-worker.mjs");
     expect(config.env.staging.assets.run_worker_first).toBe(true);

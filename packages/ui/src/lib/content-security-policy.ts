@@ -228,12 +228,21 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
   // newsletter and data-request forms: the widget is a frame, so the host is in
   // frame-src as well as script-src and connect-src (#2726). The other iframes
   // are the click-to-load media embeds (YouTube no-cookie, Facebook video,
-  // SoundCloud). Unoptimised images load straight from the CMS on staging
-  // (cms-images.ts), so the staging CMS media host is listed.
+  // SoundCloud). Unoptimised images load straight from the CMS host: on
+  // staging today, and in production once the site runs on Workers (its build
+  // sets `images.unoptimized`, next.config.ts), so both CMS media hosts are
+  // listed (cms-images.ts). The same build loads the stock picture for posts
+  // without one (editorial.ts) straight from Unsplash, so that host is listed
+  // too.
   gms: {
     script: [...GA_SCRIPT, TURNSTILE],
     connect: [...GA_CONNECT, TURNSTILE],
-    img: [...GA_IMG, "https://cms.staging.barrels.gd"],
+    img: [
+      ...GA_IMG,
+      "https://cms.staging.barrels.gd",
+      "https://cms.barrels.gd",
+      "https://images.unsplash.com",
+    ],
     frame: [
       "https://www.youtube-nocookie.com",
       "https://www.facebook.com",
@@ -323,6 +332,9 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   // report was a Facebook script that should stay blocked).
   "cap",
   "events",
+  // The public weather site: static policy, no production CSP report for 14
+  // days with public traffic, checked 21 Dec 2026 (#2348).
+  "gms",
 ]);
 
 /**
@@ -356,9 +368,21 @@ export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
  */
 export const CSP_REPORT_PATH = "/csp-report";
 
+/**
+ * Apps whose browser reports to their own `/csp-report` route. The nonce apps,
+ * plus `gms`: it keeps its static policy (a nonce would make the cached
+ * `/alerts` pages dynamic) but its page addresses carry tokens
+ * (`/climate/newsletter/preferences?token=`, `/preview?token=`), which must
+ * never reach Sentry (ADR-0037).
+ */
+export const SAME_ORIGIN_REPORT_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
+  ...NONCE_APPS,
+  "gms",
+]);
+
 /** Where an app's browser sends violation reports. */
 function reportTarget(app: CspApp, sentry: SentryReporting): string {
-  return NONCE_APPS.has(app) ? CSP_REPORT_PATH : sentry.reportUrl;
+  return SAME_ORIGIN_REPORT_APPS.has(app) ? CSP_REPORT_PATH : sentry.reportUrl;
 }
 
 export interface CspOptions {

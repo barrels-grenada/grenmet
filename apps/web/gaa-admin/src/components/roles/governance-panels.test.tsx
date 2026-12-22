@@ -12,6 +12,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { STEP_UP_AGAIN_MESSAGE } from "../users/superuser-action-error";
 import { OrganisationPanel } from "./organisation-panel";
 import { PermissionSetsPanel } from "./permission-sets-panel";
 import { WorkflowPanel } from "./workflow-panel";
@@ -21,6 +22,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const MANAGEMENT_SUMMARY = /management · 1 permissions/u;
+const WORKFLOW_SAVE_FAILED = /Unable to save/u;
 const base = "http://localhost";
 const role = {
   id: "role-1",
@@ -83,6 +85,12 @@ function show(component: React.ReactNode) {
     >
       {component}
     </QueryClientProvider>
+  );
+}
+function stepUpRefusal() {
+  return HttpResponse.json(
+    { detail: "Step-up required", code: "step_up_required" },
+    { status: 403 }
   );
 }
 describe("Governance panels", () => {
@@ -192,6 +200,79 @@ describe("Governance panels", () => {
         ],
       })
     );
+  });
+  it("asks for the authenticator code when weakening approval needs step-up, then saves", async () => {
+    const saved: unknown[] = [];
+    server.use(
+      http.put(
+        `${base}/api/v1/hr/setup/workflows/template-1`,
+        async ({ request }) => {
+          saved.push(await request.json());
+          return saved.length === 1
+            ? stepUpRefusal()
+            : HttpResponse.json(workflow);
+        }
+      ),
+      http.post(`${base}/api/v1/auth/sessions/me/step-up`, () =>
+        HttpResponse.json({ step_up_verified_at: "2026-12-17T10:00:00Z" })
+      )
+    );
+    show(<WorkflowPanel />);
+    await screen.findByText("gms · Leave request");
+    fireEvent.click(screen.getByLabelText("Allow self-approval"));
+    fireEvent.click(screen.getByRole("button", { name: "Save workflow" }));
+    fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+      target: { value: "123456" },
+    });
+    expect(screen.queryByText(WORKFLOW_SAVE_FAILED)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await screen.findByText("Workflow saved for future requests.");
+    expect(saved).toHaveLength(2);
+    expect(saved[1]).toEqual(saved[0]);
+    expect(saved[1]).toMatchObject({ allow_self_approval: true });
+  });
+  it("says so, and stops, when a workflow is refused again after the code", async () => {
+    let puts = 0;
+    server.use(
+      http.put(`${base}/api/v1/hr/setup/workflows/template-1`, () => {
+        puts += 1;
+        return stepUpRefusal();
+      }),
+      http.post(`${base}/api/v1/auth/sessions/me/step-up`, () =>
+        HttpResponse.json({ step_up_verified_at: "2026-12-17T10:00:00Z" })
+      )
+    );
+    show(<WorkflowPanel />);
+    await screen.findByText("gms · Leave request");
+    fireEvent.click(screen.getByLabelText("Allow self-approval"));
+    fireEvent.click(screen.getByRole("button", { name: "Save workflow" }));
+    fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await screen.findByText(STEP_UP_AGAIN_MESSAGE);
+    expect(puts).toBe(2);
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    expect(screen.queryByText(WORKFLOW_SAVE_FAILED)).toBeNull();
+  });
+  it("closes the code prompt when a later workflow save goes through without it", async () => {
+    let puts = 0;
+    server.use(
+      http.put(`${base}/api/v1/hr/setup/workflows/template-1`, () => {
+        puts += 1;
+        return puts === 1 ? stepUpRefusal() : HttpResponse.json(workflow);
+      })
+    );
+    show(<WorkflowPanel />);
+    await screen.findByText("gms · Leave request");
+    fireEvent.click(screen.getByLabelText("Allow self-approval"));
+    fireEvent.click(screen.getByRole("button", { name: "Save workflow" }));
+    await screen.findByLabelText("Authenticator code");
+    fireEvent.click(screen.getByLabelText("Allow self-approval"));
+    fireEvent.click(screen.getByRole("button", { name: "Save workflow" }));
+    await screen.findByText("Workflow saved for future requests.");
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    expect(puts).toBe(2);
   });
   it("blocks conflicting imports and displays uncertain counts", async () => {
     server.use(

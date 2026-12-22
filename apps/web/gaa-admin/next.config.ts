@@ -4,6 +4,7 @@ import { baselineSecurityHeaders } from "@barrelsgd/ui/lib/security-headers";
 import { withContentCollections } from "@content-collections/next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { PROXY_BODY_LIMIT_BYTES } from "./src/lib/proxy-body-limit";
 
 const SVG_REGEX = /\.svg$/u;
 
@@ -14,6 +15,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactCompiler: true,
   output: "standalone",
+  // Next copies each request body for src/proxy.ts before the proxy runs, up to
+  // this limit (default 10 MB). /api is outside the proxy, and the largest body
+  // the proxy still sees is a Server Action (1 MB default), so 2 MB covers it.
+  experimental: { proxyClientMaxBodySize: PROXY_BODY_LIMIT_BYTES },
   ...(process.env.NODE_ENV === "production" && {
     outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   }),

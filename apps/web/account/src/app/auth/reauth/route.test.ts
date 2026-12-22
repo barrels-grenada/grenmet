@@ -1,4 +1,5 @@
 import { AuthApiError } from "@barrelsgd/auth";
+import type * as AuthServer from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,7 +11,9 @@ const mocks = vi.hoisted(() => ({
   sameOrigin: vi.fn(),
 }));
 
-vi.mock("@barrelsgd/auth/server", () => ({
+vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
+  getRequestOrigin: (await importOriginal<typeof AuthServer>())
+    .getRequestOrigin,
   clearSessionCookieOnResponse: mocks.clear,
   logoutAllSessions: mocks.logoutAll,
   readSessionCookie: mocks.read,
@@ -48,6 +51,26 @@ beforeEach(() => {
 });
 
 describe("POST /auth/reauth", () => {
+  it.each([
+    ["restarting sign-in", undefined, "/auth/start"],
+    ["a failed sign-out", new Error("API down"), "/delete-account"],
+  ])(
+    "redirects %s to the public host, not the server's bind address",
+    async (_case, failure, pathname) => {
+      if (failure) mocks.logoutAll.mockRejectedValue(failure);
+      const response = await POST(
+        new Request("https://0.0.0.0:3018/auth/reauth", {
+          body: new URLSearchParams(),
+          headers: { host: "account.barrels.test" },
+          method: "POST",
+        })
+      );
+      const location = new URL(response.headers.get("location") ?? "");
+      expect(location.origin).toBe("https://account.barrels.test");
+      expect(location.pathname).toBe(pathname);
+    }
+  );
+
   it("refuses a request from another origin and changes nothing", async () => {
     mocks.sameOrigin.mockReturnValue(false);
     const response = await POST(request());

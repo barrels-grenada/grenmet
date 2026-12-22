@@ -93,20 +93,20 @@ catalog:
   react-error-boundary: ^6.1.7
 
   # Weather and GIS maps
-  "maplibre-gl": ^6.22.0
+  "maplibre-gl": ^6.23.0
   "react-map-gl": "^8.1.3"
   "pmtiles": "^4.5.0"
   "@turf/boolean-point-in-polygon": "^7.5.1"
 
   # Data fetching
-  "@tanstack/react-query": ^5.108.8
+  "@tanstack/react-query": ^5.108.9
 
   # UI
   lucide-react: ^1.94.0
 
   # Brand marks for the GMS footer social links (CC0). Pinned exactly.
   simple-icons: 16.41.0
-  "@base-ui/react": "^1.9.0"
+  "@base-ui/react": "^1.10.0"
   class-variance-authority: "^0.7.1"
   cn: ^0.5.2
   tw-animate-css: "^1.5.0"
@@ -198,8 +198,8 @@ catalog:
   "@simplewebauthn/browser": ^14.2.0
 
   # Analytics
-  "posthog-js": ^1.467.0
-  "posthog-node": ^6.12.0
+  "posthog-js": ^1.467.2
+  "posthog-node": ^6.13.1
 
   # Testing
   vitest: ^5.1.2

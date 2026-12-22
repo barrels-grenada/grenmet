@@ -25,7 +25,7 @@ from src.eregister.exceptions import ObservationNotFoundError
 from src.exceptions import AppException
 from src.iwxxm import document as iwxxm_document
 
-from . import cl1_import, derive, rules, stations, transitions
+from . import cl1_import, derive, observation_date, rules, stations, transitions
 from .encoders import bufr, encode
 from .models import STATUS_QUEUED, STATUS_SENT, ERegisterSend
 from .schemas import (
@@ -137,7 +137,11 @@ def require_valid_synop(
     stored: bool = False,
 ) -> None:
     """422 with the issues when the coded workbook has errors; warnings pass."""
-    issues = validation_issues(body, observed_at, station, history, stored=stored)
+    refuse_errors(validation_issues(body, observed_at, station, history, stored=stored))
+
+
+def refuse_errors(issues: list[SynopValidationIssue]) -> None:
+    """422 with the issues when any is an error."""
     errors = [issue for issue in issues if issue.severity == "error"]
     if errors:
         summary = "; ".join(f"{i.field}: {i.message}" for i in errors[:ISSUE_PREVIEW])
@@ -300,8 +304,14 @@ async def create(
     """Save an observation. Returns the row and whether it was newly inserted.
 
     ``state`` is ``draft`` for every API save. Only the archive importer passes
-    ``historical``; it may also refresh its own unsent historical row in place.
+    ``historical``; it may also refresh its own unsent historical row in place, and
+    may load older years (``observation_date``).
     """
+    refuse_errors(
+        observation_date.check(
+            data.observed_at, now=datetime.now(UTC), archive=state == "historical"
+        )
+    )
     station, notes = await _saved_station(register, data.station_id)
     if data.kind == "SYNOP":
         history = await history_for(register, data.station_id, data.observed_at)
@@ -385,6 +395,16 @@ async def correct(
         # Release the row lock before the refusal, as before the guard existed.
         await register.rollback()
         raise
+    # The replacement keeps the old date, so an impossible one would be saved again.
+    # The archive limit: a correct archive record must stay correctable.
+    refuse_errors(
+        observation_date.check(
+            old["observed_at"],
+            now=datetime.now(UTC),
+            archive=True,
+            advice=observation_date.ENTER_AGAIN,
+        )
+    )
     station, notes = await _saved_station(register, old["station_id"])
     if old["kind"] == "SYNOP":
         history = await history_for(register, old["station_id"], old["observed_at"])

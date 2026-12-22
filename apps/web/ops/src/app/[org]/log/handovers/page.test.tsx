@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -37,15 +37,18 @@ vi.mock("@/lib/handover", () => ({
 import { draftCookies } from "@/lib/draft";
 import HandoverListPage from "./page";
 
+const NOT_HANDED_OVER = /Not handed over/u;
 const NOTE_LABEL = /Note for the next shift/u;
 
-async function shownNote(about: string) {
+async function shownNote(about: string, flash = "conflict.entry") {
+  cleanup();
   jar.clear();
+  if (flash) jar.set("ops_flash", flash);
   for (const [name, value] of draftCookies({
     about,
     by: "user-a",
     fields: { note: "Kept note" },
-    reason: "Refused.",
+    reason: "This log is archived",
   })) {
     jar.set(name, value);
   }
@@ -63,11 +66,18 @@ async function shownNote(about: string) {
 describe("the handover list page", () => {
   it("fills the form from this log's refused post", async () => {
     expect(await shownNote("olg_1")).toBe("Kept note");
-    expect(screen.getByRole("alert").textContent).toContain("Refused.");
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Not handed over. This log is archived"
+    );
+  });
+
+  it("keeps the fields but says it once, not after a reload", async () => {
+    expect(await shownNote("olg_1", "")).toBe("Kept note");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("ignores a draft for a different log", async () => {
     expect(await shownNote("olg_2")).toBe("");
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(NOT_HANDED_OVER)).toBeNull();
   });
 });

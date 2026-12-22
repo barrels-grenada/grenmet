@@ -42,7 +42,10 @@ scoped: the airport authority is one organisation like any other.
   items and those closed in the period into `handover.items` (capped, and it says
   how many it left out). One per shift start, under a lock on the log row.
   Afterwards it is only acknowledged (by someone else) or taken back (by its
-  maker, before that), under a row lock. People are stored as ids and named at
+  maker, before that), under a row lock. A gap or overlap is recorded on the
+  handover that starts later, from those that exist when it is made: an earlier
+  record is never rewritten, so one made afterwards for an earlier period shows
+  no warning on either. People are stored as ids and named at
   read. Private items are filtered at read. Open incidents are not pulled in:
   mark the incident's automatic entry.
 - **Not built yet** (issue #1875): category notifications and structured logs.

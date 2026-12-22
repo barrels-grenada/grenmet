@@ -71,3 +71,21 @@ describe("proxy content security policy", () => {
     }
   });
 });
+
+describe("the handover notice", () => {
+  const cookies = "ops_session=abc; ops_flash=conflict.entry";
+
+  it("is spent as the handover list is served, so a reload has none", () => {
+    const response = proxy(request("/gaa/log/handovers", cookies));
+    expect(response.headers.get("set-cookie")).toContain(
+      "ops_flash=; Path=/gaa/log/handovers; Max-Age=0"
+    );
+  });
+
+  it("is left alone on other pages", () => {
+    for (const path of ["/gaa/log", "/a;Domain=x/log/handovers"]) {
+      const response = proxy(request(path, cookies));
+      expect(response.headers.get("set-cookie")).toBeNull();
+    }
+  });
+});

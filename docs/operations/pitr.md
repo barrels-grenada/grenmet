@@ -153,7 +153,7 @@ Settings (names only; values go in the environment's variables and secrets, neve
 
 ## Cloudflare details
 
-1. Create the R2 buckets at [R2 overview](https://dash.cloudflare.com/?to=/:account/r2/overview), Create bucket: `grenmet-pitr-staging` and `grenmet-pitr-production`. Public access off. No lifecycle (expiration) rules: an expiry on `pitr/` would delete WAL that base backups need.
+1. Create the R2 buckets at [R2 overview](https://dash.cloudflare.com/?to=/:account/r2/overview), Create bucket: `grenmet-pitr-staging` and `grenmet-pitr-production`. Public access off. Add no lifecycle (expiration) rule: an expiry on `pitr/` would delete WAL that base backups need. Keep the default rule that ends unfinished uploads after 7 days.
 2. Bucket lock (bucket, Settings, Bucket lock rules, Add rule): prefix `<environment>/pitr/`, retain for **28 days**. This stops anyone with the host token from deleting or overwriting archives younger than 28 days. It is a lock, not an expiry: nothing is deleted by it. 28 days is shorter than the 5-week (35-day) base backup window, so `wal-g delete` can still trim the oldest backups. Per Cloudflare's [bucket lock documentation](https://developers.cloudflare.com/r2/buckets/bucket-locks/), a lock blocks deleting and overwriting any object under the rule, whatever its content. PGP output differs on every push, so pushing a segment twice is always refused; `walg-archive.sh` therefore treats a segment already in the bucket as archived, unless the stored copy is older than the segment (see stuck archive below).
 3. Create two tokens per bucket at [R2 API tokens](https://dash.cloudflare.com/?to=/:account/r2/api-tokens), Create API token, each scoped to that one bucket:
    - `pitr-<env>-host`: **Object Read & Write**. This goes on the db host. R2 has no write-only permission, and `wal-push` needs to read to check for duplicates, so this is the narrowest that works; the bucket lock above is what limits the damage.
@@ -547,7 +547,8 @@ Repeat from the oldest kept base backup, with a target just after it, once a mon
 A real production recovery follows the same fetch, then stops the app containers,
 swaps the volume in the [upgrade runbook's](postgres-18-upgrade-runbook.md) way,
 runs readiness checks and reopens only after the smoke checks. The database is then on a new
-timeline: take a new base backup at once, before you rely on an older one.
+timeline: raise `PITR_WALG_GENERATION` ([why](#config-in-the-repository)) and take a new base
+backup at once, before you rely on an older one.
 
 ### When the folder check stops
 
@@ -569,7 +570,7 @@ way.
    same time and only replays more WAL.
 4. If no older one passes either, the owner can try to repair one. With the token replaced, lift
    the bucket's lock rule and open this backup's own folder, `basebackups_005/<backup>/`, in the
-   Cloudflare dashboard. Delete only files there that were stored after
+   Cloudflare dashboard, with its subfolder `tar_partitions/`. Delete only files there that were stored after
    `basebackups_005/<backup>_backup_stop_sentinel.json`, whatever the lines above name or cannot
    read. Never delete an older file, or one in another folder. Put the rule back,
    [test it](#restore-to-a-timestamp-staging-test-procedure) (pass criterion 5) and run the check

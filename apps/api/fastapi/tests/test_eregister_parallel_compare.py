@@ -106,6 +106,59 @@ def _records(hours: Iterable[int]) -> dict[datetime, dict[str, str]]:
     return {DAY_START + timedelta(hours=hour): matching_fields() for hour in hours}
 
 
+def _january_from_excel(later: list[str]) -> str:
+    """The month's sheet as Excel's "CSV UTF-8" writes it when 4 January UTC is over.
+
+    A byte-order mark, Windows line ends, the values as the cells show them (the October
+    2026 sheet's columns), and the rest of the month still to be filled in.
+    """
+    shown = [str(round(float(c))) if c[:1].isdigit() else c for c in row()[4:]]
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\r\n")
+    writer.writerow(HEADER)
+    first = datetime(2027, 1, 1, tzinfo=timezone(timedelta(hours=-4)))
+    for hour in range(31 * 24):
+        at = first + timedelta(hours=hour)
+        kept = shown if at < DAY_END else later
+        writer.writerow([at.year, at.month, at.day, at.hour, *kept])
+    return "\ufeff" + out.getvalue()
+
+
+@pytest.mark.parametrize(
+    "later",
+    [
+        [""] * 33,
+        ["0"] * 33,
+        [""] * 11 + ["#VALUE!", "#NUM!", "#DIV/0!"] + [""] * 19,
+    ],
+    ids=["still empty", "zeros", "formulas show an error"],
+)
+def test_a_month_in_progress_saved_by_excel_is_compared_for_its_utc_day(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], later: list[str]
+) -> None:
+    """A UTC day is the sheet's 20 to 23 of the evening before and 0 to 19 of the day."""
+    old, unreadable = parallel_compare.old_hours(_january_from_excel(later))
+    assert unreadable == []
+    day = {at: dict(old[at]) for at in old if DAY_START <= at < DAY_END}
+    assert len(day) == 24
+    day[DAY_START + timedelta(hours=3)]["wind_speed"] = "12"  # 23:00 on 3 January
+    hours = [export_row(fields, at.isoformat()) for at, fields in day.items()]
+    sheet_file, export = tmp_path / "january.csv", tmp_path / "export.json"
+    sheet_file.write_bytes(_january_from_excel(later).encode())
+    export.write_text(json.dumps(hours), encoding="utf-8")
+    args = ["--sheet", str(sheet_file), "--export", str(export)]
+    args += ["--start", DAY_START.isoformat(), "--end", DAY_END.isoformat()]
+    assert compare_parallel_run.main(args) == 1
+    printed = capsys.readouterr().out.splitlines()
+    assert printed[0].startswith(
+        "Hours in both records: 24 of 24; identical: 23; differences: 1;"
+        " sheet rows unreadable: 0;"
+    )
+    assert printed[1].startswith(
+        "  2027-01-04T03:00Z wind_speed: excel='09' eregister='12'"
+    )
+
+
 def test_an_hour_in_neither_record_is_a_difference() -> None:
     """A missed observation is missed in both, so it must not read as a match."""
     records = _records(hour for hour in range(24) if hour != 6)
@@ -162,7 +215,7 @@ def _files(tmp_path: Path, old: str, rows: list[dict]) -> list[str]:
     old_file.write_text(old, encoding="utf-8")
     export = tmp_path / "export.json"
     export.write_text(json.dumps(rows), encoding="utf-8")
-    return ["--old", str(old_file), "--export", str(export)]
+    return ["--sheet", str(old_file), "--export", str(export)]
 
 
 def _period(start: str, end: str) -> list[str]:
@@ -181,7 +234,7 @@ def test_script_fails_a_period_with_an_hour_in_neither_record(
     assert compare_parallel_run.main([*args, *period]) == 1
     printed = capsys.readouterr().out
     assert "Hours in both records: 1 of 2; identical: 1; differences: 1" in printed
-    assert "2027-01-04T17:00Z -: old='' eregister=''" in printed
+    assert "2027-01-04T17:00Z -: excel='' eregister=''" in printed
     assert parallel_compare.NEITHER in printed
     assert compare_parallel_run.main([*args, *ONE_HOUR]) == 0
 
@@ -394,7 +447,7 @@ def test_what_a_rule_let_pass_is_shown_and_reported(
     printed = capsys.readouterr().out
     assert "identical: 1; differences: 0" in printed
     assert (
-        "past_wx_1: old='2' eregister='' "
+        "past_wx_1: excel='2' eregister='' "
         f"({parallel_compare.PASSED_PLAIN_WEATHER}); hours: 1" in printed
     )
     assert f"dew_point ({parallel_compare.PASSED_TOLERANCE}); hours: 1" in printed
@@ -471,7 +524,7 @@ def test_script_exit_status_and_report(
     export = tmp_path / "export.json"
     report = tmp_path / "report.csv"
     export.write_text(json.dumps([export_row(matching_fields())]), encoding="utf-8")
-    args = ["--old", str(old), "--export", str(export), "--report", str(report)]
+    args = ["--sheet", str(old), "--export", str(export), "--report", str(report)]
     args += ONE_HOUR
     assert compare_parallel_run.main(args) == 0
     export.write_text(
@@ -480,7 +533,7 @@ def test_script_exit_status_and_report(
     )
     assert compare_parallel_run.main(args) == 1
     assert "msl_pressure" in report.read_text(encoding="utf-8")
-    assert "old='0140' eregister='0150'" in capsys.readouterr().out
+    assert "excel='0140' eregister='0150'" in capsys.readouterr().out
     export.write_text("{}", encoding="utf-8")
     assert compare_parallel_run.main(args) == 2
 
@@ -553,7 +606,7 @@ def test_report_cells_that_look_like_formulas_are_quoted(tmp_path: Path) -> None
     fields = matching_fields() | {"present_wx": "=cmd"}
     export.write_text(json.dumps([export_row(fields)]), encoding="utf-8")
     report = tmp_path / "r.csv"
-    args = ["--old", str(old), "--export", str(export), "--report", str(report)]
+    args = ["--sheet", str(old), "--export", str(export), "--report", str(report)]
     args += ONE_HOUR
     assert compare_parallel_run.main(args) == 1
     assert "'=cmd" in report.read_text(encoding="utf-8")
@@ -564,5 +617,5 @@ def test_export_item_that_is_not_an_object_exits_with_2(tmp_path: Path) -> None:
     old.write_text(sheet(row()), encoding="utf-8")
     export = tmp_path / "export.json"
     export.write_text("[1]", encoding="utf-8")
-    args = ["--old", str(old), "--export", str(export), *ONE_HOUR]
+    args = ["--sheet", str(old), "--export", str(export), *ONE_HOUR]
     assert compare_parallel_run.main(args) == 2

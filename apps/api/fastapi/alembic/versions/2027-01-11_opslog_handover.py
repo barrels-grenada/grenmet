@@ -4,7 +4,7 @@ Additive only: a new ``opslog.handover`` table and four nullable columns on
 ``opslog.entry``. Nothing existing changes.
 
 Revision ID: opsloghandover20270111
-Revises: capauditalertindex20270110
+Revises: pinfunctionsearchpath20270111
 """
 
 import sqlalchemy as sa
@@ -13,7 +13,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "opsloghandover20270111"
-down_revision = "capauditalertindex20270110"
+down_revision = "pinfunctionsearchpath20270111"
 branch_labels = None
 depends_on = None
 

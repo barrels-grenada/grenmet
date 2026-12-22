@@ -18,10 +18,12 @@ import {
   checkIncidents,
   checkJourneySkips,
   checkNew,
+  checkParked,
   checkSmoke,
   grenadaDate,
   latestPerName,
   notesPath,
+  parkedAt,
   parseJourneysLog,
   postPath,
   renderReport,
@@ -197,7 +199,7 @@ test("run wires the gh calls and treats a missing file as not present", () => {
   const { checks } = run({ version: "v1.0.1", sha: SHA, gh });
   assert.deepEqual(
     checks.map((check) => check.ok),
-    [true, false, true, true, true, true]
+    [true, false, true, true, true, true, true]
   );
   assert.throws(() => run({ version: "1.0", sha: SHA, gh }), RE_VERSION);
   assert.throws(() => run({ version: "v1.0.1", sha: "abc", gh }), RE_SHA);
@@ -606,4 +608,63 @@ test("a review date is a real date no more than 120 days ahead", () => {
 test("the review day ends at midnight in Grenada", () => {
   assert.equal(grenadaDate(new Date("2027-02-01T03:59:00Z")), "2027-01-31");
   assert.equal(grenadaDate(new Date("2027-02-01T04:00:00Z")), "2027-02-01");
+});
+
+const PARKED_TITLE = "desktop > games-bingo.spec.ts > a game";
+const GAMES_ONLY = () => new Set(["games-bingo.spec.ts"]);
+const warnedLog = (counts) =>
+  [
+    `warning, parked product: ${PARKED_TITLE}`,
+    `journey counts: ${counts}`,
+    "run passed",
+  ].join("\n");
+const WARNED = warnedLog("passed 1, skipped 0, warned 1, total 2");
+
+test("a parked warning is named, and refused when the journey is not listed", () => {
+  const listed = checkParked(WARNED, GAMES_ONLY);
+  assert.deepEqual([listed.ok, listed.warn], [true, true]);
+  assert.ok(
+    listed.detail.includes(`${PARKED_TITLE} (warning, parked product)`)
+  );
+  const unlisted = checkParked(
+    WARNED,
+    () => new Set(["salesbus-today.spec.ts"])
+  );
+  assert.equal(unlisted.ok, false);
+  assert.ok(unlisted.detail.includes("NOT PARKED"));
+});
+
+test("a list that cannot be read at the judged commit parks nothing", () => {
+  const unreadable = () => {
+    throw new Error("gh: Not Found (HTTP 404)");
+  };
+  assert.equal(checkParked(WARNED, unreadable).ok, false);
+});
+
+test("an old log, no report and a short report never invent a pass", () => {
+  const old = checkParked(journeysLog([]), GAMES_ONLY);
+  assert.deepEqual([old.ok, old.warn], [true, false]);
+  assert.equal(old.detail, "no parked journey failed");
+  const none = checkParked("", GAMES_ONLY);
+  assert.ok(none.detail.startsWith("not read"));
+  assert.equal(checkJourneySkips("", [], "2026-12-22").ok, false);
+  const short = warnedLog("passed 0, skipped 0, warned 1, total 5");
+  assert.equal(checkParked(short, () => new Set()).ok, false);
+  assert.equal(checkJourneySkips(short, [], "2026-12-22").ok, false);
+});
+
+test("the list of the judged commit is read and validated", () => {
+  const asked = [];
+  const served = (list) => (path) => {
+    asked.push(path);
+    return { content: Buffer.from(JSON.stringify(list)).toString("base64") };
+  };
+  const entry = { spec: "games-bingo.spec.ts", reason: "parked" };
+  assert.deepEqual([...parkedAt(served([entry]), "o/r", SHA)], [entry.spec]);
+  assert.equal(
+    asked[0],
+    `repos/o/r/contents/scripts/ops/parked-journeys.json?ref=${SHA}`
+  );
+  const bad = [entry, { spec: "gms-desk.spec.ts", reason: "parked" }];
+  assert.equal(parkedAt(served(bad), "o/r", SHA).size, 0);
 });

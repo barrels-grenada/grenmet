@@ -7310,6 +7310,25 @@ export {
   forecastVerificationOrgMbiaStatus403Schema,
   forecastVerificationOrgMbiaStatus422Schema,
 } from "./forecastVerificationOrgMbiaSchema.js";
+export {
+  forecastVerificationOrgTafsErrorSchema,
+  forecastVerificationOrgTafsHeadersSchema,
+  forecastVerificationOrgTafsHeaderXBarrelsOrganisationSchema,
+  forecastVerificationOrgTafsQueryAerodromeSchema,
+  forecastVerificationOrgTafsQueryEndSchema,
+  forecastVerificationOrgTafsQueryIncludeGroupsSchema,
+  forecastVerificationOrgTafsQuerySchema,
+  forecastVerificationOrgTafsQueryStartHourSchema,
+  forecastVerificationOrgTafsQueryStartSchema,
+  forecastVerificationOrgTafsResponseSchema,
+  forecastVerificationOrgTafsStatus200Schema,
+  forecastVerificationOrgTafsStatus400Schema,
+  forecastVerificationOrgTafsStatus401Schema,
+  forecastVerificationOrgTafsStatus403Schema,
+  forecastVerificationOrgTafsStatus422Schema,
+  forecastVerificationOrgTafsStatus429Schema,
+  forecastVerificationOrgTafsStatus503Schema,
+} from "./forecastVerificationOrgTafsSchema.js";
 export { forecastVerificationSchema } from "./forecastVerificationSchema.js";
 export { frequencySchema } from "./frequencySchema.js";
 export { freshnessReportSchema } from "./freshnessReportSchema.js";
@@ -14162,18 +14181,34 @@ export { tableStateSchema } from "./tableStateSchema.js";
 export { tableStateUpdateSchema } from "./tableStateUpdateSchema.js";
 export { tafAmendSchema } from "./tafAmendSchema.js";
 export { tafCancelSchema } from "./tafCancelSchema.js";
+export { tafCategoryScoreSchema } from "./tafCategoryScoreSchema.js";
+export { tafCategoryScoresSchema } from "./tafCategoryScoresSchema.js";
 export { tafChangeSchema } from "./tafChangeSchema.js";
 export { tafCheckSchema } from "./tafCheckSchema.js";
+export { tafCoverageSchema } from "./tafCoverageSchema.js";
 export { tafCreateSchema } from "./tafCreateSchema.js";
+export { tafEventScoreSchema } from "./tafEventScoreSchema.js";
 export { tafForecastSchema } from "./tafForecastSchema.js";
+export { tafGroupElementSchema } from "./tafGroupElementSchema.js";
 export { tafGroupSchema } from "./tafGroupSchema.js";
+export { tafGustScoreSchema } from "./tafGustScoreSchema.js";
+export { tafHitScoreSchema } from "./tafHitScoreSchema.js";
 export { tafIwxxmSchema } from "./tafIwxxmSchema.js";
 export { tafMessageTypeSchema } from "./tafMessageTypeSchema.js";
 export { tafNextWindowSchema } from "./tafNextWindowSchema.js";
 export { tafPageSchema } from "./tafPageSchema.js";
+export { tafPhenomenonSchema } from "./tafPhenomenonSchema.js";
+export { tafProbScoreSchema } from "./tafProbScoreSchema.js";
+export { tafProbWeatherScoreSchema } from "./tafProbWeatherScoreSchema.js";
+export { tafProjectionScoreSchema } from "./tafProjectionScoreSchema.js";
 export { tafPublicSchema } from "./tafPublicSchema.js";
+export { tafScoreSchema } from "./tafScoreSchema.js";
+export { tafStartHourSchema } from "./tafStartHourSchema.js";
 export { tafStatusSchema } from "./tafStatusSchema.js";
+export { tafTempoScoreSchema } from "./tafTempoScoreSchema.js";
 export { tafUpdateSchema } from "./tafUpdateSchema.js";
+export { tafVerificationSchema } from "./tafVerificationSchema.js";
+export { tafWeatherScoreSchema } from "./tafWeatherScoreSchema.js";
 export { taskCreateSchema } from "./taskCreateSchema.js";
 export { taskUpdateSchema } from "./taskUpdateSchema.js";
 export { taskViewSchema } from "./taskViewSchema.js";

@@ -29,7 +29,8 @@ export function DuplicateAlertButton({
       <h2 className="font-semibold">Use this as a starting point</h2>
       <p className="text-muted-foreground" id={noteId}>
         A copy is a new draft with its own identifier. It is not an Update of
-        this warning and cannot replace it.
+        this warning and cannot replace it. A copy of an Exercise or Test stays
+        one; any other copy starts with status Draft.
       </p>
       {canCreate ? (
         <Button

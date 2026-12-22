@@ -408,7 +408,7 @@ The issue covers `worker-jobs` and `notification-sweeps`.
 | Field           | Detail                                                                                                                                                                                                                     |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Inputs          | `TELEMETRY_ENABLED=true` in the deploy environments (step 6). No Redis credential: the runner reads one key, `telemetry:v1:<environment>:jobs:<previous UTC day>`, from the Redis container with a single `HGETALL`.       |
-| What is counted | Failed runs of the four tracked jobs on the previous full UTC day. The report is complete only when all four recorded an outcome; rows for the other jobs the worker counts are ignored. Counters are best effort (a dropped increment is possible), so a count is a lower bound. |
+| What is counted | Failed runs of every job the worker counts (`notification-sweeps`: of that one job) on the previous full UTC day. The report is complete only when the four tracked jobs recorded an outcome. Counters are best effort (a dropped increment is possible), so a count is a lower bound. |
 | Alert to owner  | Better Stack worker heartbeat (1 minute period, 2 minute grace) by email; Sentry cron monitors if `SENTRY_CRONS_ENABLED=true` reaches the worker; #646 as a GitHub issue.                                                  |
 
 ### #647 secrets

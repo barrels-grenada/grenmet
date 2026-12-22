@@ -11,6 +11,11 @@ import { errorBoxClass, noticeBoxClass } from "@/components/form-styles";
 import { PasswordField } from "@/components/password-field";
 import type { ConfirmResult } from "@/lib/delete-account";
 
+/** The button that asked is locked now, so the focus goes to the box. */
+function focusBox(box: HTMLElement | null) {
+  box?.focus();
+}
+
 /**
  * "Confirm it's you" (#3083), on the page, with no sign-out. Shared by deleting the
  * account, changing the email or password, and the two-step changes. A password account
@@ -54,7 +59,9 @@ export function ConfirmItsYou({
   return (
     <section
       aria-label="Confirm it's you"
-      className={`${noticeBoxClass} space-y-4`}
+      className={`${noticeBoxClass} space-y-4 outline-none`}
+      ref={focusBox}
+      tabIndex={-1}
     >
       <div className="space-y-1">
         <h2 className="text-foreground text-base font-semibold">

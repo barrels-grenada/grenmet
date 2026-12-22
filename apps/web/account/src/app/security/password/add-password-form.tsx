@@ -65,9 +65,14 @@ export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
   function requestCode() {
     setError("");
     startSending(async () => {
-      const result = await sendAddPasswordCodeAction();
-      setCodeSent(result.codeSent);
-      setError(result.error ?? "");
+      try {
+        const result = await sendAddPasswordCodeAction();
+        setCodeSent(result.codeSent);
+        setError(result.error ?? "");
+      } catch (error) {
+        reportError(error, "account-security-password-code");
+        setError("Unable to send a code. Try again.");
+      }
     });
   }
 

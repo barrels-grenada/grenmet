@@ -9,6 +9,7 @@ const SENT_NOTICE = /We sent a 6-digit code to me@example.test/u;
 
 const CONFIRM_LABEL = /Confirm/u;
 
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("../actions", () => ({
   addAccountPassword: vi.fn(),
   sendAddPasswordCodeAction: vi.fn(),
@@ -83,6 +84,21 @@ describe("AddPasswordForm", () => {
       )
     );
     expect(await screen.findByText("Password added")).toBeVisible();
+  });
+
+  it("keeps the form and says so when the code cannot be sent", async () => {
+    vi.mocked(sendAddPasswordCodeAction).mockRejectedValueOnce(
+      new Error("offline")
+    );
+    render(<AddPasswordForm email="me@example.test" proofFresh={false} />);
+    fillPasswords();
+    fireEvent.click(screen.getByRole("button", { name: CODE_BUTTON }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unable to send a code. Try again."
+    );
+    expect(screen.getByLabelText("New password")).toHaveValue(
+      "a-brand-new-passphrase-01"
+    );
   });
 
   it("shows the code step when the proof ran out while the form was open", async () => {

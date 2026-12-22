@@ -197,9 +197,11 @@ function ConfirmDialog({
   error,
   footer,
   gate,
+  locked,
   onConfirm,
   onOpenChange,
   open,
+  running,
   submitLabel,
   title,
   destructive = false,
@@ -212,14 +214,15 @@ function ConfirmDialog({
   /** Shown under the button, e.g. a way out when the usual proof is lost. */
   footer?: ReactNode;
   gate: ReactNode;
+  /** The change runs or waits for its confirmation: its button is locked. */
+  locked: boolean;
   onConfirm: () => Promise<void>;
   onOpenChange: (open: boolean) => void;
   open: boolean;
+  running: boolean;
   submitLabel: string;
   title: string;
 }) {
-  const [busy, setBusy] = useState(false);
-
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent className="sm:max-w-md">
@@ -228,12 +231,7 @@ function ConfirmDialog({
             className="space-y-5"
             onSubmit={async (event) => {
               event.preventDefault();
-              setBusy(true);
-              try {
-                await onConfirm();
-              } finally {
-                setBusy(false);
-              }
+              await onConfirm();
             }}
           >
             <DialogHeader>
@@ -252,10 +250,10 @@ function ConfirmDialog({
                   ? "bg-destructive hover:bg-destructive/90 w-full rounded-lg px-5 py-3 text-sm font-medium text-white transition disabled:opacity-60"
                   : primaryButtonClass
               }
-              disabled={busy}
+              disabled={locked}
               type="submit"
             >
-              {busy ? "Working…" : submitLabel}
+              {running ? "Working…" : submitLabel}
             </button>
             {footer}
           </form>
@@ -285,9 +283,14 @@ function LostAuthenticatorForm({
 
   async function sendCode() {
     setError("");
-    const result = await sendDisableCodeAction();
-    setCodeSent(result.codeSent);
-    if (result.error) setError(result.error);
+    try {
+      const result = await sendDisableCodeAction();
+      setCodeSent(result.codeSent);
+      if (result.error) setError(result.error);
+    } catch (error) {
+      reportError(error, "auth-two-step");
+      setError("Unable to send a code. Try again.");
+    }
   }
 
   return (
@@ -407,14 +410,31 @@ export function TwoStepSettings({
   const [enabled, setEnabled] = useState(initiallyEnabled);
   const [remaining, setRemaining] = useState(recoveryCodesRemaining);
   const [setup, setSetup] = useState<SetupStep | null>(null);
-  const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"replace" | "disable" | null>(null);
   const [newCodes, setNewCodes] = useState<string[]>([]);
   const [changeError, setChangeError] = useState("");
   const [lostApp, setLostApp] = useState(false);
   // Two-step is on once it is enabled: "Confirm it's you" then also asks for the app's code.
-  const { gate, run } = useConfirmGate({ hasPassword, twoStep: enabled });
+  const { drop, gate, locked, run, running } = useConfirmGate({
+    hasPassword,
+    twoStep: enabled,
+  });
+
+  /** Open one dialog or close it. A change that waits in the other one ends. */
+  function showDialog(next: "replace" | "disable" | null) {
+    drop();
+    setChangeError("");
+    setLostApp(false);
+    setNewCodes([]);
+    setDialog(next);
+  }
+
+  function turnedOff() {
+    setEnabled(false);
+    setRemaining(0);
+    showDialog(null);
+  }
 
   /** Run a guarded change; `onOk` runs on success, a failure shows its sentence. */
   async function change<T>(
@@ -458,39 +478,34 @@ export function TwoStepSettings({
           action={
             <button
               className={outlineButton}
-              disabled={starting || !storageReady}
+              disabled={locked || !storageReady}
               onClick={async () => {
-                setStarting(true);
                 setStartError(null);
-                try {
-                  await run(
-                    beginMfa,
-                    (result) => {
-                      if (result.status === "ok") {
-                        setSetup({
-                          kind: "scan",
-                          secret: result.value.secret,
-                          uri: result.value.provisioning_uri,
-                          emailCodeRequired:
-                            result.value.email_code_required === true,
-                        });
-                      } else {
-                        setStartError(result.message);
-                      }
-                    },
-                    () => {
-                      setStartError(
-                        "Unable to start authenticator setup. If you have tried several times, wait 30 minutes or try again tomorrow."
-                      );
+                await run(
+                  beginMfa,
+                  (result) => {
+                    if (result.status === "ok") {
+                      setSetup({
+                        kind: "scan",
+                        secret: result.value.secret,
+                        uri: result.value.provisioning_uri,
+                        emailCodeRequired:
+                          result.value.email_code_required === true,
+                      });
+                    } else {
+                      setStartError(result.message);
                     }
-                  );
-                } finally {
-                  setStarting(false);
-                }
+                  },
+                  () => {
+                    setStartError(
+                      "Unable to start authenticator setup. If you have tried several times, wait 30 minutes or try again tomorrow."
+                    );
+                  }
+                );
               }}
               type="button"
             >
-              Set up
+              {running ? "Starting…" : "Set up"}
             </button>
           }
           description="Ask for a code from your phone each time you sign in. Administrators should turn this on."
@@ -515,7 +530,7 @@ export function TwoStepSettings({
         action={
           <button
             className={dangerButton}
-            onClick={() => setDialog("disable")}
+            onClick={() => showDialog("disable")}
             type="button"
           >
             Turn off
@@ -535,11 +550,7 @@ export function TwoStepSettings({
         action={
           <button
             className={outlineButton}
-            onClick={() => {
-              setNewCodes([]);
-              setChangeError("");
-              setDialog("replace");
-            }}
+            onClick={() => showDialog("replace")}
             type="button"
           >
             {remaining > 0 ? "Re-generate" : "Create"}
@@ -557,8 +568,11 @@ export function TwoStepSettings({
         description="Your old recovery codes stop working."
         error={changeError}
         gate={gate}
+        locked={locked}
         onConfirm={() =>
           change(replaceRecoveryCodes, (result) => {
+            // The old codes are gone: show the new ones even if this was closed.
+            showDialog("replace");
             setNewCodes(result.codes);
             setRemaining(result.codes.length);
           })
@@ -566,10 +580,10 @@ export function TwoStepSettings({
         onOpenChange={(open) => {
           // Shown once: the codes stay until "I've saved my codes".
           if (!open && newCodes.length > 0) return;
-          setChangeError("");
-          setDialog(open ? "replace" : null);
+          showDialog(open ? "replace" : null);
         }}
         open={dialog === "replace"}
+        running={running}
         submitLabel="Create new codes"
         title="New recovery codes"
       >
@@ -583,10 +597,7 @@ export function TwoStepSettings({
             <RecoveryCodes codes={newCodes} />
             <button
               className={primaryButtonClass}
-              onClick={() => {
-                setNewCodes([]);
-                setDialog(null);
-              }}
+              onClick={() => showDialog(null)}
               type="button"
             >
               I've saved my codes
@@ -606,26 +617,21 @@ export function TwoStepSettings({
         footer={
           <button
             className="text-muted-foreground w-full text-center text-sm underline"
-            onClick={() => setLostApp(true)}
+            onClick={() => {
+              drop();
+              setLostApp(true);
+            }}
             type="button"
           >
             Lost your authenticator?
           </button>
         }
         gate={gate}
-        onConfirm={() =>
-          change(disableMfa, () => {
-            setEnabled(false);
-            setRemaining(0);
-            setDialog(null);
-          })
-        }
-        onOpenChange={(open) => {
-          setChangeError("");
-          setLostApp(false);
-          setDialog(open ? "disable" : null);
-        }}
+        locked={locked}
+        onConfirm={() => change(disableMfa, turnedOff)}
+        onOpenChange={(open) => showDialog(open ? "disable" : null)}
         open={dialog === "disable"}
+        running={running}
         submitLabel="Turn off two-step verification"
         title="Turn off two-step verification?"
       >
@@ -633,12 +639,7 @@ export function TwoStepSettings({
           <LostAuthenticatorForm
             hasPassword={hasPassword}
             onBack={() => setLostApp(false)}
-            onDone={() => {
-              setEnabled(false);
-              setRemaining(0);
-              setLostApp(false);
-              setDialog(null);
-            }}
+            onDone={turnedOff}
           />
         ) : undefined}
       </ConfirmDialog>

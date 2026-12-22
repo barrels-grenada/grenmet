@@ -89,6 +89,27 @@ describe("ChangePasswordForm", () => {
     ).toBeEnabled();
   });
 
+  it("sends the password that the field shows when Confirm it's you is accepted", async () => {
+    vi.mocked(changeAccountPassword)
+      .mockResolvedValueOnce({ status: "confirm", message: "Confirm first." })
+      .mockResolvedValueOnce({ status: "ok", value: {} } as never);
+    vi.mocked(confirmItsYouAction).mockResolvedValue({ ok: true });
+    render(<ChangePasswordForm twoStep={false} />);
+    fill("New password", "new-password-4567");
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await screen.findByRole("region", { name: "Confirm it's you" });
+    expect(
+      screen.getByRole("button", { name: "Change password" })
+    ).toBeDisabled();
+    fill("New password", "another-password-89");
+    fill("Account password", "old-password-123");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    expect(await screen.findByText("Password changed")).toBeVisible();
+    expect(changeAccountPassword).toHaveBeenLastCalledWith(
+      "another-password-89"
+    );
+  });
+
   it("shows the refusal and does not claim success", async () => {
     vi.mocked(changeAccountPassword).mockResolvedValue({
       status: "error",

@@ -6,7 +6,8 @@ the key that also edits employment. Removing someone's photo now needs
 ``hr.employment.manage``, so nobody gains or loses access on deploy and an
 organisation can later take the new key off a role without touching employment
 editing. Role seeding never adds a key to an existing role, hence this data
-migration. Additive; re-running is harmless.
+migration. One ``MIGRATION_GRANT`` audit row is written per role granted; the
+downgrade keeps those rows (audit is append-only). Additive; re-running is harmless.
 
 Revision ID: hrprofilephotoremove20270112
 Revises: opsloghandover20270111
@@ -49,13 +50,33 @@ def upgrade() -> None:
     op.execute(
         sa.text(
             """
-            INSERT INTO role_permission (role_id, permission_id)
-            SELECT DISTINCT role_permission.role_id, new_permission.id
-            FROM role_permission
-            JOIN permission AS held ON held.id = role_permission.permission_id
-            CROSS JOIN permission AS new_permission
-            WHERE held.key = :source AND new_permission.key = :key
-            ON CONFLICT DO NOTHING
+            WITH granted AS (
+                INSERT INTO role_permission (role_id, permission_id)
+                SELECT DISTINCT role_permission.role_id, new_permission.id
+                FROM role_permission
+                JOIN permission AS held ON held.id = role_permission.permission_id
+                CROSS JOIN permission AS new_permission
+                WHERE held.key = :source AND new_permission.key = :key
+                ON CONFLICT DO NOTHING
+                RETURNING role_id, permission_id
+            )
+            INSERT INTO audit_entry (
+                id, entity_type, entity_id, record_type, record_id,
+                organisation_id, action, changes, created_at
+            )
+            SELECT gen_random_uuid(), 'role', CAST(granted.role_id AS text),
+                'role_permission', permission.key, NULL, 'MIGRATION_GRANT',
+                CAST(
+                    json_build_array(
+                        json_build_object(
+                            'field', 'permission', 'old', NULL,
+                            'new', permission.key, 'sensitive', false
+                        )
+                    ) AS json
+                ),
+                NOW()
+            FROM granted
+            JOIN permission ON permission.id = granted.permission_id
             """
         ).bindparams(source=SOURCE, key=KEY)
     )

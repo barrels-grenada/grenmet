@@ -35,6 +35,20 @@ def _run(connection: Connection, step: Callable[[], None]) -> None:
     connection.commit()
 
 
+# audit_entry is append-only in the database, so these rows stay; each test uses new
+# role ids and reads only its own.
+def _grants_audited(connection: Connection, role_id: uuid.UUID) -> list[tuple]:
+    rows = connection.execute(
+        text(
+            "SELECT record_type, record_id, changes FROM audit_entry "
+            "WHERE action = 'MIGRATION_GRANT' AND entity_type = 'role' "
+            "AND entity_id = :id"
+        ),
+        {"id": str(role_id)},
+    )
+    return [tuple(row) for row in rows]
+
+
 def _held(connection: Connection, role_id: uuid.UUID) -> set[str]:
     rows = connection.execute(
         text(
@@ -141,3 +155,44 @@ def test_the_downgrade_takes_the_new_key_back_and_leaves_the_old_one(
     for old, role_id in by_old.items():
         assert _held(connection, role_id) == {old}, old
     assert _held(connection, bystander) == set()
+
+
+def test_one_audit_row_per_role_granted_and_none_for_a_bystander(
+    holders: tuple[Connection, ModuleType, dict[str, uuid.UUID], uuid.UUID],
+) -> None:
+    connection, migration, by_old, bystander = holders
+    _run(connection, migration.upgrade)
+    for role_id in by_old.values():
+        rows = _grants_audited(connection, role_id)
+        assert len(rows) == 1
+        record_type, record_id, changes = rows[0]
+        assert (record_type, record_id) == ("role_permission", NEW_KEYS[0])
+        assert changes == [
+            {
+                "field": "permission",
+                "old": None,
+                "new": NEW_KEYS[0],
+                "sensitive": False,
+            }
+        ]
+    assert _grants_audited(connection, bystander) == []
+
+
+def test_a_second_run_adds_no_duplicate_audit_rows(
+    holders: tuple[Connection, ModuleType, dict[str, uuid.UUID], uuid.UUID],
+) -> None:
+    connection, migration, by_old, _bystander = holders
+    _run(connection, migration.upgrade)
+    _run(connection, migration.upgrade)
+    for role_id in by_old.values():
+        assert len(_grants_audited(connection, role_id)) == 1
+
+
+def test_the_downgrade_keeps_the_audit_rows(
+    holders: tuple[Connection, ModuleType, dict[str, uuid.UUID], uuid.UUID],
+) -> None:
+    connection, migration, by_old, _bystander = holders
+    _run(connection, migration.upgrade)
+    _run(connection, migration.downgrade)
+    for role_id in by_old.values():
+        assert len(_grants_audited(connection, role_id)) == 1

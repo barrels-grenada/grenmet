@@ -65,7 +65,7 @@ export const tafPublicSchema = z.object({
   /**
    * Findings
    */
-  findings: z.array(aviationIssueSchema),
+  findings: z.union([z.array(aviationIssueSchema), z.null().nullable()]),
   report_check: z.union([tafReportCheckSchema, z.null().nullable()]),
   /**
    * Drafted By

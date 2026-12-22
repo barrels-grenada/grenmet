@@ -105,8 +105,16 @@ function Summary({
       </section>
       {isOpen ? (
         <section aria-label="Coding check" className="space-y-1">
-          <CodingFindings issues={taf.findings} />
-          {taf.findings.length > 0 ? (
+          {taf.findings ? (
+            <CodingFindings issues={taf.findings} />
+          ) : (
+            // During a release the page can be newer than the API.
+            <p className="text-xs">
+              Coding check: not available. Read the text yourself before you
+              issue.
+            </p>
+          )}
+          {taf.findings?.length ? (
             <p className="text-muted-foreground text-xs">
               Findings are advice. You can still check and issue this TAF.
             </p>

@@ -306,9 +306,8 @@ nothing is sent, and whether a difference will last, and so whether to amend, is
 forecaster. An open desk looks again every five minutes. Code: `iwxxm/taf_watch.py`.
 
 **Where the findings show.** The message composer (the route above) and, since
-December 2026, the TAF desk: every TAF answer carries `findings` for its text
-(`service_taf.findings_of`), and the desk lists them under the text of a draft or a
-checked TAF. They never block a check or an issue. `tests/test_aviation_real_corpus.py`
+December 2026, the TAF desk: a draft or checked TAF carries `findings` for its text
+(`service_taf.findings_of`), and the desk lists them under the text. They never block a check or an issue. `tests/test_aviation_real_corpus.py`
 holds the rules against 218 real TAFs of twelve aerodromes: an error appears on exactly
 the messages the IWXXM reader refuses.
 

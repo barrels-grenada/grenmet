@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Literal
 
-from src.models import BaseModel
+from pydantic import BaseModel
 
 from . import aviation_changes as changes
 
@@ -132,6 +132,7 @@ def _rule(code: str) -> str:
 class _Report:
     kind: Kind
     issues: list[AviationIssue] = field(default_factory=list)
+    _seen: set[tuple[str, str, str, str | None]] = field(default_factory=set)
 
     def add(
         self,
@@ -140,16 +141,20 @@ class _Report:
         message: str,
         group: str | None = None,
     ) -> None:
-        issue = AviationIssue(
-            severity=severity,
-            code=code,
-            group=group,
-            message=message,
-            rule=_rule("taf" if self.kind == "TAF" else "metar"),
-        )
         # The same fault in two groups reads the same; once is enough.
-        if issue not in self.issues:
-            self.issues.append(issue)
+        key = (severity, code, message, group)
+        if key in self._seen:
+            return
+        self._seen.add(key)
+        self.issues.append(
+            AviationIssue(
+                severity=severity,
+                code=code,
+                group=group,
+                message=message,
+                rule=_rule("taf" if self.kind == "TAF" else "metar"),
+            )
+        )
 
     def error(self, code: str, message: str, group: str | None = None) -> None:
         self.add("error", code, message, group)
@@ -1281,9 +1286,11 @@ def _check_validity_inputs(
             "Validity start differs from the draft's validity start.",
             token,
         )
-    # Hour 24 of a day is hour 00 of the next.
+    # Hour 24 of a day is hour 00 of the next (year 1 has no day before its first).
     last_hour = (
-        valid_to - timedelta(hours=1) if valid_to and h2 == MAX_END_HOUR else None
+        valid_to - timedelta(hours=1)
+        if valid_to and valid_to.year > 1 and h2 == MAX_END_HOUR
+        else None
     )
     ends = (last_hour.day, last_hour.hour + 1) if last_hour else None
     if valid_to and (ends or (valid_to.day, valid_to.hour)) != (d2, h2):
@@ -1399,7 +1406,8 @@ class _Span:
 
 def _check_overlap(r: _Report, spans: list[_Span], new: _Span) -> None:
     """Two groups of one kind that state the same element at the same time leave the
-    reader to guess which applies."""
+    reader to guess which applies. Each group is named once, with the first it overlaps:
+    a finding for every pair would let one long message fill the answer."""
     for other in spans:
         both = sorted(new.stated & other.stated)
         if (
@@ -1414,6 +1422,7 @@ def _check_overlap(r: _Report, spans: list[_Span], new: _Span) -> None:
                 "a reader cannot tell which applies.",
                 new.name,
             )
+            break
     spans.append(new)
 
 

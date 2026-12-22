@@ -72,8 +72,13 @@ async def _check(taf: Taf) -> TafReportCheck:
         if report is None or report.observed_at < taf.valid_from:
             return NO_REPORT
         return compare(taf, report)
-    except Exception:
-        logger.exception("aviationmet TAF %s could not be compared", taf.id)
+    except Exception as exc:
+        # The TAF id is enough to run it again; the texts stay out of the log.
+        logger.error(
+            "aviationmet TAF %s could not be compared",
+            taf.id,
+            extra={"area": "aviationmet", "error_type": type(exc).__name__},
+        )
         return NO_REPORT
 
 

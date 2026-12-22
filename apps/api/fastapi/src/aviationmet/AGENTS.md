@@ -88,7 +88,7 @@ processes it. Module notes and what is not built yet: `__init__.py`.
 - Issue records `issued_at` and `lead_time_minutes` (valid start minus issue; negative when late).
   Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
   and archives the CNL row. No expiry job, no integration events.
-- **Coding findings** (`service_taf.findings_of`, #4102): every TAF answer carries `findings`, what the platform's coding rules say about its text. Advice only: no finding, and no fault in the rules, may stop a check or an issue.
+- **Coding findings** (`service_taf.findings_of`, #4102): a draft or checked TAF carries `findings`, what the platform's coding rules say about its text; null for any other TAF. Advice only: no finding, and no fault in the rules, may stop a check or an issue.
 - **Watch on the TAF in force** (`service_taf_watch.py`, #4102): reads carry `report_check` for the one TAF in force at each aerodrome (began last; a cancellation in its place leaves none): how the newest METAR or SPECI of the last 90 minutes (`src.aerodrome_reports`, never a new fetch) differs from it, by `iwxxm/taf_watch.py`. Advice only: it sends and stores nothing, and a fault reads as "no report", never as a failed request.
 - **Text form**: a period that ends at midnight ends at hour 24 (`1800/1824`); a cancellation reads `TAF AMD <icao> ... CNL` (rows issued before 23 Dec 2026 read `TAF CNL <icao> ...`).
 - **Verification** (`verification_source.py`, #4102): gives issued original TAFs (time and text only, one organisation) to forecast_verification through `src/verification_sources.py`; no author, checker or issuer leaves the module.

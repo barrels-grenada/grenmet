@@ -57,12 +57,18 @@ describe("proxy", () => {
   it("answers a client fetch of sign-in with a plain page, never a cross-origin redirect (#2348)", () => {
     for (const path of ["/signin", "/auth/start?returnTo=%2F"]) {
       const response = proxy(request(path, undefined, { rsc: "1" }));
-      expect(response.status, path).toBe(200);
+      expect(response.status, path).toBe(204);
       expect(response.headers.get("location"), path).toBeNull();
-      expect(response.headers.get("content-type"), path).toContain(
-        "text/plain"
-      );
+      expect(response.body, path).toBeNull();
     }
+  });
+
+  it("knows a router fetch from Sec-Fetch-Dest, all that Next leaves a proxy (#2348)", () => {
+    const response = proxy(
+      request("/signin", undefined, { "sec-fetch-dest": "empty" })
+    );
+    expect(response.status).toBe(204);
+    expect(response.headers.get("location")).toBeNull();
   });
 
   it("lets a request with the account session cookie through", () => {

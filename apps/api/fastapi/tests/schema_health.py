@@ -75,6 +75,7 @@ WHERE i.indisvalid
   AND __OUR_RELATION__
 GROUP BY n.nspname, c.relname, c.oid, ic.relam, i.indkey::text,
          i.indclass::text, i.indcollation::text, i.indoption::text,
+         i.indnullsnotdistinct, i.indimmediate,
          coalesce(pg_get_expr(i.indexprs, i.indrelid), ''),
          coalesce(pg_get_expr(i.indpred, i.indrelid), '')
 HAVING count(*) > 1
@@ -118,12 +119,42 @@ FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE c.relkind = 'v'
   AND __OUR_RELATION__
-  AND NOT coalesce(
-      c.reloptions && ARRAY['security_invoker=true', 'security_invoker=on',
-                            'security_invoker=1', 'security_invoker=yes'],
-      false)
+  AND NOT EXISTS (
+      -- PostgreSQL keeps the option text as typed and accepts any unique
+      -- prefix of true/yes, plus on and 1, in any letter case.
+      SELECT 1 FROM unnest(coalesce(c.reloptions, '{}'::text[])) AS opt
+      WHERE split_part(opt, '=', 1) = 'security_invoker'
+        AND lower(split_part(opt, '=', 2)) IN
+            ('t', 'tr', 'tru', 'true', 'y', 'ye', 'yes', 'on', '1')
+  )
 ORDER BY 1
 """
+
+# SECURITY DEFINER functions run with their owner's rights, so an unpinned
+# search_path lets a caller shadow objects. Never allowlistable.
+SECURITY_DEFINER_FUNCTIONS_UNPINNED = """
+SELECT n.nspname || '.' || p.proname || '(' ||
+       pg_get_function_identity_arguments(p.oid) || ')'
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE p.prosecdef
+  AND p.prokind IN ('f', 'p')
+  AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+  AND n.nspname NOT LIKE 'pg\\_toast%'
+  AND NOT EXISTS (
+      SELECT 1 FROM pg_depend d
+      WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid
+        AND d.deptype = 'e'
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM unnest(coalesce(p.proconfig, '{}'::text[])) AS setting
+      WHERE setting LIKE 'search\\_path=%'
+  )
+ORDER BY 1
+"""
+
+#: Checks that fail outright: no allowlist line can excuse a finding.
+NON_ALLOWLISTABLE = frozenset({"security_definer_function_unpinned"})
 
 #: Check name -> query. The names are the first column of the allowlist.
 CHECKS: dict[str, str] = {
@@ -133,6 +164,7 @@ CHECKS: dict[str, str] = {
         "no_primary_key": TABLES_WITHOUT_PRIMARY_KEY,
         "duplicate_index": DUPLICATE_INDEXES,
         "mutable_search_path": FUNCTIONS_WITHOUT_SEARCH_PATH,
+        "security_definer_function_unpinned": SECURITY_DEFINER_FUNCTIONS_UNPINNED,
         "extension_in_public": EXTENSIONS_IN_SCHEMA,
         "security_definer_view": SECURITY_DEFINER_VIEWS,
     }.items()

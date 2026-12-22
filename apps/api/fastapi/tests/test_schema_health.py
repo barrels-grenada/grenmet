@@ -24,7 +24,7 @@ from sqlalchemy.engine import Connection, Engine, make_url
 
 from alembic import command
 from src.config import settings
-from tests.schema_health import CHECKS, run_check
+from tests.schema_health import CHECKS, NON_ALLOWLISTABLE, run_check
 
 ROOT = Path(__file__).resolve().parents[1]
 ALLOWLIST = Path(__file__).with_name("schema_health_allowlist.txt")
@@ -43,9 +43,10 @@ def _migrate(engine: Engine, domain: str) -> None:
 
 @pytest.fixture(scope="module")
 def migrated_databases(
-    test_database: None,  # noqa: ARG001  (builds the main database)
+    test_database: None,
 ) -> Generator[dict[str, Engine]]:
     """Engines for the main test database and one migrated database per domain."""
+    assert test_database is None  # builds the main database
     from src.database import engine as main_engine
 
     base_url = make_url(str(settings.SQLALCHEMY_DATABASE_URI))
@@ -106,8 +107,10 @@ def load_allowlist(path: Path = ALLOWLIST) -> tuple[dict[Finding, str], list[str
             )
             continue
         check, database, identifier, reason = parts
-        if check not in CHECKS:
-            problems.append(f"line {number}: unknown check {check!r}")
+        if check not in CHECKS or check in NON_ALLOWLISTABLE:
+            problems.append(
+                f"line {number}: unknown or non-allowlistable check {check!r}"
+            )
             continue
         if (check, database, identifier) in entries:
             problems.append(f"line {number}: listed twice")
@@ -126,10 +129,19 @@ def test_allowlist_is_well_formed() -> None:
 
 def test_no_new_schema_problems(findings: set[Finding]) -> None:
     allowed, _ = load_allowlist()
-    new = findings - set(allowed)
+    new = {f for f in findings if f[0] not in NON_ALLOWLISTABLE} - set(allowed)
     assert new == set(), (
         "schema health: fix the migration, or (only with a real reason) add to "
         f"tests/schema_health_allowlist.txt:\n{_format(new)}"
+    )
+
+
+def test_no_unpinned_security_definer_functions(findings: set[Finding]) -> None:
+    """No allowlist can excuse this one."""
+    bad = {f for f in findings if f[0] in NON_ALLOWLISTABLE}
+    assert bad == set(), (
+        "SECURITY DEFINER functions need SET search_path (no exceptions):\n"
+        + "\n".join(f"{d}: {i}" for _, d, i in sorted(bad))
     )
 
 
@@ -150,11 +162,12 @@ def test_allowlist_loader_rejects_missing_reasons(tmp_path: Path) -> None:
         "no_primary_key | main | public.b | \n"
         "no_primary_key | main | public.c\n"
         "bogus | main | public.d | x\n"
+        "security_definer_function_unpinned | main | public.f() | no\n"
         "no_primary_key | main | public.a | again\n"
     )
     entries, problems = load_allowlist(path)
     assert list(entries) == [("no_primary_key", "main", "public.a")]
-    assert len(problems) == 4
+    assert len(problems) == 5
 
 
 # --- Self-tests: every check fires on a deliberately bad object -------------
@@ -224,6 +237,9 @@ def test_detects_duplicate_index(probe: Connection) -> None:
             CREATE INDEX t_b_lower ON {PROBE}.t (lower(b));
             CREATE INDEX t_b_upper ON {PROBE}.t (upper(b));
             CREATE INDEX t_a_partial ON {PROBE}.t (a) WHERE a > 0;
+            CREATE TABLE {PROBE}.n (a int);
+            CREATE UNIQUE INDEX n_plain ON {PROBE}.n (a);
+            CREATE UNIQUE INDEX n_nnd ON {PROBE}.n (a) NULLS NOT DISTINCT;
             CREATE INDEX t_b_ops ON {PROBE}.t (b);
             CREATE INDEX t_b_pattern ON {PROBE}.t (b text_pattern_ops);
             """
@@ -244,6 +260,24 @@ def test_detects_function_without_fixed_search_path(probe: Connection) -> None:
         )
     )
     assert _probe_findings(probe, "mutable_search_path") == [f"{PROBE}.loose()"]
+
+
+def test_detects_unpinned_security_definer_function(probe: Connection) -> None:
+    probe.execute(
+        text(
+            f"""
+            CREATE FUNCTION {PROBE}.risky() RETURNS int LANGUAGE sql
+                SECURITY DEFINER AS 'SELECT 1';
+            CREATE FUNCTION {PROBE}.safe() RETURNS int LANGUAGE sql
+                SECURITY DEFINER SET search_path = pg_catalog AS 'SELECT 1';
+            CREATE FUNCTION {PROBE}.invoker() RETURNS int LANGUAGE sql
+                AS 'SELECT 1';
+            """
+        )
+    )
+    assert _probe_findings(probe, "security_definer_function_unpinned") == [
+        f"{PROBE}.risky()"
+    ]
 
 
 def test_detects_extension_in_public(probe: Connection) -> None:
@@ -270,6 +304,8 @@ def test_detects_security_definer_view(probe: Connection) -> None:
             f"""
             CREATE VIEW {PROBE}.definer AS SELECT 1 AS one;
             CREATE VIEW {PROBE}.invoker WITH (security_invoker = true)
+                AS SELECT 1 AS one;
+            CREATE VIEW {PROBE}.invoker_t WITH (security_invoker = T)
                 AS SELECT 1 AS one;
             """
         )

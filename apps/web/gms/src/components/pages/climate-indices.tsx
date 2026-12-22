@@ -1,50 +1,29 @@
-import type { ClimateIndices, ClimateIndicesYear } from "@barrelsgd/api-client";
+import type {
+  ClimateIndices,
+  ClimateIndicesRecordYear,
+  ClimateIndicesYear,
+} from "@barrelsgd/api-client";
+import { YearlyValues } from "@/components/pages/climate-yearly";
 import { InfoTable } from "@/components/pages/info-table";
 import type { ClimateIndicesResult } from "@/lib/climate-indices";
+import type { Metric, Variable } from "@/lib/climate-metrics";
+import {
+  daysReported,
+  isWithheld,
+  metricText,
+  metricTitle,
+  RAIN_METRICS,
+  TEMPERATURE_METRICS,
+} from "@/lib/climate-metrics";
 
-/** An unreported figure is a dash, never zero. */
-export const NOT_REPORTED = "—";
 const MONTH_PERIOD = /^\d{4}-(\d{2})$/u;
 const FOUR_DIGITS = /^\d{4}$/u;
 const FIRST_YEAR = 2015;
+const MAX_MISSING_YEAR = 15;
 const MONTH_FORMAT = new Intl.DateTimeFormat("en-GB", {
   month: "long",
   timeZone: "UTC",
 });
-const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-
-function periodLabel(period: string): string {
-  const month = MONTH_PERIOD.exec(period);
-  if (!month) return period;
-  const when = new Date(`${period}-01T00:00:00Z`);
-  return Number.isNaN(when.getTime()) ? period : MONTH_FORMAT.format(when);
-}
-
-function onLabel(date: string | null | undefined): string {
-  if (!date) return "";
-  const when = new Date(`${date}T00:00:00Z`);
-  return Number.isNaN(when.getTime()) ? "" : ` (${DAY_FORMAT.format(when)})`;
-}
-
-function withDate(
-  value: number | null | undefined,
-  digits: number,
-  on?: string | null
-): string {
-  return typeof value === "number"
-    ? `${value.toFixed(digits)}${onLabel(on)}`
-    : NOT_REPORTED;
-}
-
-type Variable = "rain" | "tx" | "tn" | "tm";
-
-/** A value withheld for too few days reported reads as words, not as a number. */
-export const INCOMPLETE = "Incomplete";
-const MAX_MISSING_YEAR = 15;
 const VARIABLE_NAMES: Record<Variable, string> = {
   rain: "rainfall",
   tm: "days with both temperatures",
@@ -52,67 +31,33 @@ const VARIABLE_NAMES: Record<Variable, string> = {
   tx: "maximum temperature",
 };
 
-function daysReported(indices: ClimateIndices, variable: Variable): number {
-  if (variable === "rain") return indices.rain_days_reported;
-  if (variable === "tx") return indices.tx_days;
-  if (variable === "tn") return indices.tn_days;
-  return indices.tmm_days;
+export interface Group {
+  days: (indices: ClimateIndices) => string;
+  metrics: readonly Metric[];
+  name: "Rain" | "Temperature";
 }
 
-function isWithheld(indices: ClimateIndices, variable: Variable): boolean {
-  return (
-    indices.incomplete.includes(variable) && daysReported(indices, variable) > 0
-  );
-}
+export const RAIN_GROUP: Group = {
+  days: (indices) =>
+    `${indices.rain_days_reported} of ${indices.expected_days}`,
+  metrics: RAIN_METRICS,
+  name: "Rain",
+};
 
-function count(
-  value: number | null | undefined,
-  indices: ClimateIndices,
-  variable: Variable
-): string {
-  if (typeof value === "number") return String(value);
-  return isWithheld(indices, variable) ? INCOMPLETE : NOT_REPORTED;
-}
+export const TEMPERATURE_GROUP: Group = {
+  days: (indices) =>
+    `Maximum ${indices.tx_days}, minimum ${indices.tn_days}, both ${indices.tmm_days}, of ${indices.expected_days}`,
+  metrics: TEMPERATURE_METRICS,
+  name: "Temperature",
+};
 
-function fixed(
-  value: number | null | undefined,
-  indices: ClimateIndices,
-  variable: Variable
-): string {
-  if (typeof value === "number") return value.toFixed(1);
-  return isWithheld(indices, variable) ? INCOMPLETE : NOT_REPORTED;
-}
+const GROUPS: readonly Group[] = [RAIN_GROUP, TEMPERATURE_GROUP];
 
-function dated(
-  value: number | null | undefined,
-  on: string | null | undefined,
-  indices: ClimateIndices,
-  variable: Variable
-): string {
-  if (typeof value === "number") return withDate(value, 1, on);
-  return isWithheld(indices, variable) ? INCOMPLETE : NOT_REPORTED;
-}
-
-export function climateIndexRow(
-  label: string,
-  indices: ClimateIndices
-): string[] {
-  return [
-    label,
-    dated(indices.txx, indices.txx_on, indices, "tx"),
-    dated(indices.tnn, indices.tnn_on, indices, "tn"),
-    dated(indices.rx1day, indices.rx1day_on, indices, "rain"),
-    count(indices.r10mm, indices, "rain"),
-    count(indices.cdd, indices, "rain"),
-    count(indices.cwd, indices, "rain"),
-    count(indices.r20mm, indices, "rain"),
-    fixed(indices.prcptot, indices, "rain"),
-    fixed(indices.sdii, indices, "rain"),
-    fixed(indices.rx5day, indices, "rain"),
-    count(indices.txge30, indices, "tx"),
-    count(indices.txge35, indices, "tx"),
-    fixed(indices.tmm, indices, "tm"),
-  ];
+function periodLabel(period: string): string {
+  const month = MONTH_PERIOD.exec(period);
+  if (!month) return period;
+  const when = new Date(`${period}-01T00:00:00Z`);
+  return Number.isNaN(when.getTime()) ? period : MONTH_FORMAT.format(when);
 }
 
 /**
@@ -155,14 +100,23 @@ export function incompleteNotes(data: ClimateIndicesYear): string[] {
   return notes;
 }
 
-/** One row per month, then the year. */
-export function climateIndexRows(data: ClimateIndicesYear): string[][] {
-  return [
-    ...data.months.map((month) =>
-      climateIndexRow(periodLabel(month.period), month)
-    ),
-    climateIndexRow(`Year ${data.year}`, data.annual),
+/** One row per month, then the year, for one group of indices. */
+export function climateIndexRows(
+  data: ClimateIndicesYear,
+  { days, metrics }: Group
+): string[][] {
+  const periods: [string, ClimateIndices][] = [
+    ...data.months.map((month): [string, ClimateIndices] => [
+      periodLabel(month.period),
+      month,
+    ]),
+    [`Year ${data.year}`, data.annual],
   ];
+  return periods.map(([label, indices]) => [
+    label,
+    ...metrics.map((metric) => metricText(metric, indices)),
+    days(indices),
+  ]);
 }
 
 /** Years offered by the picker, newest first. */
@@ -184,8 +138,8 @@ export function parseYear(
 }
 
 /**
- * Grenada climate indices (13 of the Climpact list that need no baseline period) from the
- * eRegister, per month and for the year (#992). The year picker is a plain GET
+ * Grenada climate indices (the Climpact ones that need no baseline period) from
+ * the eRegister, grouped as rain and temperature, per month and year (#992). The year picker is a plain GET
  * form, so it works before hydration and with scripts off.
  */
 export function ClimateIndicesSection({
@@ -236,7 +190,7 @@ export function ClimateIndicesSection({
         </button>
       </form>
       {result.status === "ok" ? (
-        <Body data={result.data} />
+        <Body data={result.data} years={result.years} />
       ) : (
         <p
           className="rounded-gm-card border-gm-border text-body leading-body text-gm-text-secondary border p-4"
@@ -247,30 +201,61 @@ export function ClimateIndicesSection({
             : "Climate indices are not available right now. Check back later."}
         </p>
       )}
+      {result.status === "no-data" && result.years.length > 0 && (
+        <Yearly years={result.years} />
+      )}
     </section>
   );
 }
 
-function Body({ data }: { data: ClimateIndicesYear }) {
+function Yearly({ years }: { years: readonly ClimateIndicesRecordYear[] }) {
+  return (
+    <div className="space-y-4">
+      <h3 className="text-gm-heading text-body leading-body font-bold">
+        Yearly values
+      </h3>
+      {years.some((row) => row.provisional) && (
+        <p className="text-body-sm leading-body-sm text-gm-text-secondary">
+          Provisional years:{" "}
+          {years
+            .filter((row) => row.provisional)
+            .map((row) => row.year)
+            .join(", ")}
+          . These figures may change.
+        </p>
+      )}
+      {GROUPS.map((group) => (
+        <YearlyValues
+          group={group.name}
+          key={group.name}
+          metrics={group.metrics}
+          years={years}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Body({
+  data,
+  years,
+}: {
+  data: ClimateIndicesYear;
+  years: readonly ClimateIndicesRecordYear[];
+}) {
   return (
     <>
       <p className="text-body leading-body text-gm-text-secondary">
-        Calculated from the daily register at the airport station. TXx is the
-        highest daily maximum and TNn the lowest daily minimum (°C); Rx1day is
-        the highest one-day rainfall (mm); R10mm counts days with 10 mm or more;
-        CDD and CWD are the longest runs of dry and wet days. R20mm counts days
-        with 20 mm or more. Wet days are days with 1 mm or more: PRCPTOT is the
-        rain total on wet days (mm), SDII the average rain on a wet day (mm),
-        and Rx5day the most rain in five days in a row (mm). TXge30 and TXge35
-        count days with a daily maximum of 30 °C or more and 35 °C or more, and
-        TMm is the average of the daily mean temperature (°C). A dash means the
-        figure was not reported, not zero. Incomplete means too many days are
-        missing to publish the figure: following the WMO ETCCDI rule, a month
-        needs at most 3 missing days and a year at most 15, with no incomplete
-        month. The current year therefore reads incomplete until it is nearly
-        over. Rx5day is the highest total of five days in a row ending in the
-        period, so a window may start in the previous month; a window with a
-        missing day is skipped and the largest complete window is shown.
+        Calculated from the daily register at the airport station, using the
+        Climpact definitions. A wet day has 1 mm of rain or more. A dash means
+        the figure was not reported, not zero. A total or count made from fewer
+        days than the period has says how many days it is from. Incomplete means
+        too many days are missing to publish the figure: following the WMO
+        ETCCDI rule, a month needs at most 3 missing days and a year at most 15,
+        with no incomplete month. The current year therefore reads incomplete
+        until it is nearly over. The wettest five days in a row may start in the
+        previous month; a run with a missing day is skipped and the largest
+        complete run is shown.
       </p>
       {data.provisional && (
         <p
@@ -281,28 +266,20 @@ function Body({ data }: { data: ClimateIndicesYear }) {
           for {data.year} has been accepted yet, so these figures may change.
         </p>
       )}
-      <InfoTable
-        caption={`Climate indices by month, ${data.year}, with the year as the last row`}
-        headers={[
-          "Period",
-          "TXx (°C)",
-          "TNn (°C)",
-          "Rx1day (mm)",
-          "R10mm (days)",
-          "CDD (days)",
-          "CWD (days)",
-          "R20mm (days)",
-          "PRCPTOT (mm)",
-          "SDII (mm per wet day)",
-          "Rx5day (mm)",
-          "TXge30 (days)",
-          "TXge35 (days)",
-          "TMm (°C)",
-        ]}
-        monoColumns={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]}
-        rows={climateIndexRows(data)}
-      />
+      {GROUPS.map((group) => (
+        <div className="space-y-2" key={group.name}>
+          <h3 className="text-gm-heading text-body leading-body font-bold">
+            {group.name}
+          </h3>
+          <InfoTable
+            caption={`${group.name} by month, ${data.year}, with the year as the last row`}
+            headers={["Period", ...group.metrics.map(metricTitle), "Days read"]}
+            rows={climateIndexRows(data, group)}
+          />
+        </div>
+      ))}
       <IncompleteNotes notes={incompleteNotes(data)} />
+      <Yearly years={years} />
     </>
   );
 }

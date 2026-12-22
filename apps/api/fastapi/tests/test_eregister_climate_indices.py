@@ -264,9 +264,10 @@ async def test_year_route(register_db):
         ) as client:
             assert (await client.get(URL)).status_code == 422
             assert (await client.get(URL, params={"year": 1800})).status_code == 422
-            assert (await client.get(URL, params={"year": 2024})).json() == {
-                "climate": None
-            }
+            empty = (await client.get(URL, params={"year": 2024})).json()
+            assert empty["climate"] is None
+            # A year with no readings still lists the years that have some.
+            assert [y["year"] for y in empty["years"]] == [2025, 2026]
             result = await client.get(URL, params={"year": 2026})
             assert "max-age=900" in result.headers["cache-control"]
             body = result.json()["climate"]
@@ -298,6 +299,12 @@ async def test_year_route(register_db):
             assert len(body["months"]) == 12
             assert body["months"][2]["txx_on"] is None
             assert "PRIVATE" not in result.text
+            record = result.json()["years"]
+            assert record[1]["annual"] == body["annual"]
+            assert record[1]["provisional"] is True
+            # One 2025 reading, rejected rows ignored: listed, nothing published.
+            assert record[0]["annual"]["tx_days"] == 1
+            assert record[0]["annual"]["txx"] is None
 
         async def unavailable():
             yield None
@@ -321,7 +328,7 @@ async def test_future_timed_reading_is_excluded(register_db):
     await public_tests.put(
         register_db, datetime(2026, 6, 20, 12, tzinfo=UTC), s3_max_temp="499"
     )
-    result = await climate_public.climate_year(register_db, 2026, now)
+    result, _ = await climate_public.climate_record(register_db, 2026, now)
     assert result is not None
     assert result.annual.tx_days == 1  # the 20 Jun typo is not counted
 
@@ -425,7 +432,7 @@ async def test_complete_year_publishes_with_window_from_previous_december(regist
             state="accepted",
             s3_rainfall_24h="0300",
         )
-    result = await climate_public.climate_year(
+    result, _ = await climate_public.climate_record(
         register_db, 2025, datetime(2026, 6, 1, tzinfo=UTC)
     )
     assert result is not None
@@ -442,3 +449,23 @@ async def test_complete_year_publishes_with_window_from_previous_december(regist
     assert annual.tmm == 27.0
     # The January total counts only January days, not the December ones.
     assert months[0].prcptot == 60.0
+
+
+async def test_record_keeps_provisional_and_rx5day_per_year(register_db):
+    for day, group, state in (
+        (datetime(2024, 12, 31, 12, tzinfo=UTC), "0100", "draft"),
+        (datetime(2023, 6, 1, 12, tzinfo=UTC), "0100", "accepted"),
+        (datetime(2025, 1, 1, 12, tzinfo=UTC), "0100", "accepted"),
+    ):
+        await public_tests.put(register_db, day, state=state, s3_rainfall_24h=group)
+    asked, years = await climate_public.climate_record(
+        register_db, 2023, datetime(2026, 1, 1, tzinfo=UTC)
+    )
+    assert asked is not None
+    assert asked.year == 2023
+    assert [(y.year, y.provisional) for y in years] == [
+        (2023, False),
+        (2024, True),
+        (2025, True),  # a draft in the Rx5day window reaching into 2025
+    ]
+    assert [y.annual.rain_days_reported for y in years] == [1, 1, 1]

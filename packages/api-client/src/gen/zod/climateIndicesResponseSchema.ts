@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { climateIndicesRecordYearSchema } from "./climateIndicesRecordYearSchema.js";
 import { climateIndicesYearSchema } from "./climateIndicesYearSchema.js";
 
 /**
@@ -11,4 +12,9 @@ import { climateIndicesYearSchema } from "./climateIndicesYearSchema.js";
  */
 export const climateIndicesResponseSchema = z.object({
   climate: z.union([climateIndicesYearSchema, z.null().nullable()]).optional(),
+  /**
+   * Years
+   * Whole-year values for every year with readings, oldest first, with the same missing-data rule as `climate.annual`.
+   */
+  years: z.array(climateIndicesRecordYearSchema).optional(),
 });

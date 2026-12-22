@@ -23,11 +23,13 @@ from .climate_indices import (
     compute,
 )
 from .code_tables import FOUR_DIGIT_GROUP, THREE_DIGIT_GROUP
-from .schemas import ClimateIndices, ClimateIndicesYear
+from .schemas import ClimateIndices, ClimateIndicesRecordYear, ClimateIndicesYear
 
 _ROWS_SQL = text(
     """
-    SELECT o.observed_at, o.state,
+    SELECT DISTINCT
+           (o.observed_at AT TIME ZONE 'UTC')::date AS day,
+           o.state NOT IN ('accepted', 'historical') AS pending,
            wb ->> 's3_max_temp' AS s3_max_temp,
            wb ->> 's3_min_temp' AS s3_min_temp,
            wb ->> 's3_rainfall_24h' AS s3_rainfall_24h
@@ -39,12 +41,12 @@ _ROWS_SQL = text(
     WHERE o.kind = 'SYNOP'
       AND o.station_id = :station
       AND o.state NOT IN ('rejected', 'superseded')
-      AND o.observed_at >= :start AND o.observed_at < :stop
+      AND o.observed_at < :stop
       AND NOT EXISTS (
         SELECT 1 FROM register_observations newer
         WHERE newer.supersedes_id = o.id AND newer.state <> 'rejected'
       )
-    ORDER BY o.observed_at
+    ORDER BY day
     """
 )
 
@@ -71,13 +73,12 @@ def rain_total_mm(raw: str) -> float | None:
     return value
 
 
-def daily_values(rows: list[tuple[datetime, dict[str, Any]]]) -> list[DailyValue]:
+def daily_values(rows: list[tuple[date, dict[str, Any]]]) -> list[DailyValue]:
     """One value per UTC date: highest Tx, lowest Tn, highest 24 h rainfall."""
     tx: dict[date, float] = {}
     tn: dict[date, float] = {}
     rain: dict[date, float] = {}
-    for observed_at, workbook in rows:
-        day = observed_at.astimezone(UTC).date()
+    for day, workbook in rows:
         high = public.temperature(_field(workbook, "s3_max_temp"))
         low = public.temperature(_field(workbook, "s3_min_temp"))
         total = rain_total_mm(_field(workbook, "s3_rainfall_24h"))
@@ -97,33 +98,9 @@ def _read(period: str, indices: Indices) -> ClimateIndices:
     return ClimateIndices(period=period, **indices.__dict__)
 
 
-async def climate_year(
-    session: AsyncSession, year: int, now: datetime
-) -> ClimateIndicesYear | None:
-    start = datetime(year, 1, 1, tzinfo=UTC)
-    # Rx5day windows ending in the first days reach into the previous year.
-    fetch_from = start - timedelta(days=RX_WINDOW_DAYS - 1)
-    now = now.astimezone(UTC)
-    if start > now:
-        return None
-    # A reading timed in the future is a typo (same guard as the month summary).
-    stop = min(datetime(year + 1, 1, 1, tzinfo=UTC), now + timedelta(minutes=15))
-    result = await session.execute(
-        _ROWS_SQL, {"station": public.MBIA_STATION, "start": fetch_from, "stop": stop}
-    )
-    records = result.mappings().all()
-    if not any(r["observed_at"] >= start for r in records):
-        return None
-    days = daily_values(
-        [
-            (
-                r["observed_at"],
-                {k: r[k] for k in ("s3_max_temp", "s3_min_temp", "s3_rainfall_24h")},
-            )
-            for r in records
-        ]
-    )
-    provisional = any(r["state"] not in ("accepted", "historical") for r in records)
+def _year_indices(
+    year: int, days: list[DailyValue], provisional: bool
+) -> ClimateIndicesYear:
     months = []
     for m in range(1, 13):
         first = date(year, m, 1)
@@ -151,3 +128,49 @@ async def climate_year(
         months=months,
         provisional=provisional,
     )
+
+
+async def climate_record(
+    session: AsyncSession, year: int, now: datetime
+) -> tuple[ClimateIndicesYear | None, list[ClimateIndicesRecordYear]]:
+    """The asked year in full (None with no readings) and every year's totals."""
+    now = now.astimezone(UTC)
+    # A reading timed in the future is a typo (same guard as the month summary).
+    result = await session.execute(
+        _ROWS_SQL,
+        {"station": public.MBIA_STATION, "stop": now + timedelta(minutes=15)},
+    )
+    records = result.mappings().all()
+    days = daily_values(
+        [
+            (
+                r["day"],
+                {k: r[k] for k in ("s3_max_temp", "s3_min_temp", "s3_rainfall_24h")},
+            )
+            for r in records
+        ]
+    )
+    pending = {r["day"] for r in records if r["pending"]}
+    asked: ClimateIndicesYear | None = None
+    years: list[ClimateIndicesRecordYear] = []
+    for found in sorted({r["day"].year for r in records}):
+        if found > now.year:
+            continue
+        # Rx5day windows ending in the first days reach into the previous year.
+        first = date(found, 1, 1) - timedelta(days=RX_WINDOW_DAYS - 1)
+        last = date(found, 12, 31)
+        summary = _year_indices(
+            found,
+            [d for d in days if first <= d.day <= last],
+            any(first <= day <= last for day in pending),
+        )
+        years.append(
+            ClimateIndicesRecordYear(
+                year=found,
+                annual=summary.annual,
+                provisional=summary.provisional,
+            )
+        )
+        if found == year:
+            asked = summary
+    return asked, years

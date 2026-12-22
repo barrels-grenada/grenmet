@@ -643,8 +643,21 @@ class ClimateIndicesYear(BaseModel):
     provisional: bool
 
 
+class ClimateIndicesRecordYear(BaseModel):
+    year: int
+    annual: ClimateIndices
+    provisional: bool
+
+
 class ClimateIndicesResponse(BaseModel):
     climate: ClimateIndicesYear | None = None
+    years: list[ClimateIndicesRecordYear] = Field(
+        default_factory=list,
+        description=(
+            "Whole-year values for every year with readings, oldest first, with "
+            "the same missing-data rule as `climate.annual`."
+        ),
+    )
 
 
 SendTarget = Literal["email", "wis2"]

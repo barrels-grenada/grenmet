@@ -2872,8 +2872,10 @@ The current, unfinished year therefore reads incomplete, not low. This changed t
 first six indices too (TXx, TNn, Rx1day, R10mm, CDD, CWD): a sparse month or year that
 used to publish a value now returns `null` with the variable in `incomplete`.
 `provisional` is true unless every contributing
-reading is `accepted` or `historical`; `climate` is `null` with no readings. No
-1991-2020 baseline or percentile indices yet (#992).
+reading is `accepted` or `historical`; `climate` is `null` with no readings for the
+year. `years` (added for the yearly chart) lists every year with readings, oldest
+first, as `{year, annual, provisional}` under the same rules, whichever `year` was
+asked for. No 1991-2020 baseline or percentile indices yet (#992).
 
 `GET /api/v1/eregister/public/month-summary[?month=YYYY-MM]` is anonymous, rate
 limited (60/minute per IP) and cached (`public, max-age=300,

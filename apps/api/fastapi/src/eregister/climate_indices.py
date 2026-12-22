@@ -1,7 +1,11 @@
 """Core ETCCDI / Climpact indices from daily station values (#992, pure functions).
 
 No I/O. A day is a ``DailyValue``; any element may be ``None`` (not reported).
-Definitions follow the ETCCDI list used by Climpact:
+Definitions and units follow the Climpact user guide, appendix A (table A1;
+the missing-data limits are appendix E, question 3):
+https://github.com/ARCCSS-extremes/climpact/blob/master/www/user_guide/Climpact_user_guide.md
+Appendix A lists CDD, CWD and SDII as annual only; they are also given per month
+here with the same formula, inside that month.
 
 - TXx: highest daily maximum temperature (degC).
 - TNn: lowest daily minimum temperature (degC).
@@ -23,7 +27,7 @@ Definitions follow the ETCCDI list used by Climpact:
 
 An index with no usable input is ``None``, never zero.
 
-Completeness (ETCCDI / climdex missing-data rule, applied to all thirteen): a
+Completeness (Climpact appendix E missing-data rule, applied to all thirteen): a
 monthly value is missing when more than 3 days of the variable it needs are
 missing in the month; an annual value when more than 15 days are missing in the
 year or any month is missing for that variable. Variables: ``rain`` (all rain

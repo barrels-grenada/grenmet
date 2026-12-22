@@ -1509,7 +1509,8 @@ async def public_month_summary(
         "variable is listed in `incomplete`; `*_days` and `expected_days` give "
         "coverage, so the current year reads incomplete, not low. "
         "Provisional until every contributing reading is accepted. `climate` is "
-        "null with no readings. Returns 503 when the register is unavailable."
+        "null with no readings for the year; `years` holds the whole-year values "
+        "of every year with readings. Returns 503 when the register is unavailable."
     ),
     responses={
         429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
@@ -1532,13 +1533,15 @@ async def public_climate_indices(
     if session is None:
         return unavailable
     try:
-        climate = await climate_public.climate_year(session, year, datetime.now(UTC))
+        climate, years = await climate_public.climate_record(
+            session, year, datetime.now(UTC)
+        )
     except SQLAlchemyError, OSError, TimeoutError:
         return unavailable
     response.headers["Cache-Control"] = (
         "public, max-age=900, stale-while-revalidate=3600"
     )
-    return ClimateIndicesResponse(climate=climate)
+    return ClimateIndicesResponse(climate=climate, years=years)
 
 
 @router.get(

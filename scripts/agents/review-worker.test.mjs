@@ -1876,6 +1876,25 @@ test("after three failed advisory reviews the head stays skipped until head, bas
   assert.equal(stuck.outcome.outcome, "skipped");
   assert.deepEqual(stuck.calls, []);
 
+  const relabelledSettled = new Map([[588, { ...settled.get(588) }]]);
+  const beforeRelabel = { ...relabelledSettled.get(588) };
+  assert.equal(beforeRelabel.failures, 3);
+  assert.equal(beforeRelabel.labels, "");
+  const relabelled = advisoryRun(
+    relabelledSettled,
+    at,
+    {},
+    { labels: [{ name: "risk:low" }] }
+  );
+  assert.ok(relabelled.calls.includes("claim"));
+  assert.deepEqual(relabelledSettled.get(588), {
+    ...beforeRelabel,
+    labels: "risk:low",
+    attempts: 0,
+    failures: 0,
+    retryAt: null,
+  });
+
   const newHead = advisoryRun(
     settled,
     at,
@@ -1892,20 +1911,81 @@ test("after three failed advisory reviews the head stays skipped until head, bas
     });
   assert.equal(failedAgain.get(588).failures, 1);
 
-  const relabelled = advisoryRun(
-    settled,
-    at,
-    {},
-    { labels: [{ name: "risk:low" }] }
-  );
-  assert.ok(relabelled.calls.includes("claim"));
-
   const retried = advisoryRun(settled, at, { options: { retry: true } });
   assert.equal(retried.outcome.outcome, "reviewed");
 
   const otherBase = new Map(settled);
   otherBase.get(588).base = "f".repeat(40);
   assert.ok(advisoryRun(otherBase, at).calls.includes("claim"));
+});
+
+test("a failing settled-state write does not replace the review failure or lift the one-attempt limit", () => {
+  const settled = new Map();
+  const { api, reviewed } = queueApi();
+  const original = api.review;
+  api.review = (number, kind, info) => {
+    original(number, kind, info);
+    return failingReview(kind, info);
+  };
+  const logged = [];
+  const realError = console.error;
+  console.error = (...args) => logged.push(args.join(" "));
+  const lines = [];
+  let errors;
+  try {
+    errors = processQueue(
+      [1, 2],
+      { advisory: true, settled, now: T0 },
+      api,
+      [],
+      (line) => lines.push(line),
+      {
+        settled,
+        persistSettled: () => {
+          throw new Error("disk full");
+        },
+      }
+    );
+  } finally {
+    console.error = realError;
+  }
+  assert.equal(errors, 1);
+  assert.deepEqual(reviewed, ["1:code"]);
+  const failure = JSON.parse(lines[0]);
+  assert.equal(failure.outcome, "error");
+  assert.notEqual(failure.reason, "disk full");
+  assert.deepEqual(logged, [
+    "PR 1: could not write the settled state: disk full",
+  ]);
+});
+
+test("a failing settled-state write after a completed review does not become an unmarked error", () => {
+  const settled = new Map();
+  const { api, reviewed } = queueApi();
+  const logged = [];
+  const realError = console.error;
+  console.error = (...args) => logged.push(args.join(" "));
+  const lines = [];
+  let errors;
+  try {
+    errors = processQueue(
+      [1, 2],
+      { advisory: true, settled, now: T0 },
+      api,
+      [],
+      (line) => lines.push(line),
+      {
+        persistSettled: () => {
+          throw new Error("disk full");
+        },
+      }
+    );
+  } finally {
+    console.error = realError;
+  }
+  assert.equal(errors, 0);
+  assert.deepEqual(reviewed, ["1:code"]);
+  assert.equal(logged[0], "PR 1: could not write the settled state: disk full");
 });
 
 test("an incomplete advisory review (exit 0, receipt not completed) backs off too", () => {
@@ -2035,7 +2115,7 @@ test("three failed attempts with a posted review are final and say so once", () 
   });
   assert.equal(settled.get(588).retryAt, null);
   assert.deepEqual(lines, [
-    "PR 588: 3 advisory reviews failed on this head; no more attempts until the head, base or labels change, or --pr 588 --retry.",
+    "PR 588: 3 advisory reviews failed on this head; no more attempts by the queue until the head, base or labels change. A hand run with --pr 588 --retry is one forced attempt and leaves this count unchanged.",
   ]);
 });
 

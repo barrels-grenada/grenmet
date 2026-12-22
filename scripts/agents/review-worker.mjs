@@ -139,7 +139,8 @@ const MINUTE_MS = 60_000;
 const BACKOFF_FIRST_MS = 5 * MINUTE_MS;
 const BACKOFF_MAX_MS = 60 * MINUTE_MS;
 // Failed advisory reviews of one head, base and label set before the worker
-// stops trying until something changes or --retry is used.
+// stops trying until something changes. A hand run with --pr N --retry is one
+// forced attempt: it neither reads nor changes the stored count.
 const MAX_FAILED_REVIEWS = 3;
 const DIFF_TOO_LARGE_REASON = "The diff is too large for the advisory review.";
 const DIFF_TOO_LARGE_OUTCOME = {
@@ -276,9 +277,24 @@ function recordFailedReview(settled, pr, options, now, failure) {
   });
   if (final)
     console.error(
-      `PR ${pr.number}: ${MAX_FAILED_REVIEWS} advisory reviews failed on this head; no more attempts until the head, base or labels change, or --pr ${pr.number} --retry.`
+      `PR ${pr.number}: ${MAX_FAILED_REVIEWS} advisory reviews failed on this head; no more attempts by the queue until the head, base or labels change. A hand run with --pr ${pr.number} --retry is one forced attempt and leaves this count unchanged.`
     );
-  options.persistSettled?.();
+  persistSettledState(pr, options);
+}
+
+/**
+ * Write the settled file. A write error is logged and dropped so it cannot
+ * replace the review outcome or failure, which carries the reviewAttempted
+ * mark that stops the queue after one review per run.
+ */
+function persistSettledState(pr, options) {
+  try {
+    options.persistSettled?.();
+  } catch (error) {
+    console.error(
+      `PR ${pr.number}: could not write the settled state: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
 }
 
 /** Remember a no-op result: permanent when final, else doubling back-off. */
@@ -313,7 +329,7 @@ function recordSettled(settled, pr, options, result, now) {
         now + Math.min(BACKOFF_FIRST_MS * 2 ** (attempts - 1), BACKOFF_MAX_MS),
     });
   } else settled.delete(pr.number);
-  options.persistSettled?.();
+  persistSettledState(pr, options);
 }
 
 export function branchSyncConflictsPath(root, spawn = spawnSync) {

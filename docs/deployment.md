@@ -523,16 +523,23 @@ The disk phase also requires 2 GB free in the runner's temp directory
 Each deploy pulls a full set of `sha-…` images and used to leave the old ones
 behind, which filled the staging disk on 2026-10-11 (`failed to extract layer …
 no space left on device`). `core.sh` now prunes unused images older than 72 hours
-(`IMAGE_PRUNE_AGE`) before it pulls, then stops with `Not enough free disk space
-to pull images` if less than 6 GB is free (`DEPLOY_MIN_FREE_GB`). That check runs
-before anything is pulled or restarted, so the running stack is untouched.
+(`IMAGE_PRUNE_AGE`) before it pulls. If less than 6 GB is then free
+(`DEPLOY_MIN_FREE_GB`), it removes every image no container uses, whatever its
+age: several deploys in one day leave every old image younger than the age limit
+(staging, 2026-12-22: 3 GB free, nothing old enough to prune). The running
+release keeps its images, a rollback pulls its own by digest again, and volumes
+are never touched. Only if space is still short does it stop with `Not enough
+free disk space to pull images`. That check runs before anything is pulled or
+restarted, so the running stack is untouched.
 
-If you still hit it, free space on the runner host and re-run the failed deploy:
+A re-run of a failed deploy uses that run's commit, so a deploy that failed
+before this fallback reached its branch still needs space freed by hand. Free
+space on the runner host and re-run the failed deploy:
 
 ```bash
 df -h /
 docker system df
-docker image prune -a -f --filter "until=72h"   # never prune volumes: they hold data
+docker image prune -a -f   # unused images only; never prune volumes: they hold data
 gh run rerun <run-id> --failed
 ```
 

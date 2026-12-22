@@ -91,7 +91,7 @@ describe("proxy: event pages", () => {
     ]);
   });
 
-  it("answers a client fetch of a sign-in address with a plain 200, never a redirect", async () => {
+  it("answers a client fetch of a sign-in address with a bare 204, never a redirect", async () => {
     for (const [address, headers] of [
       ["/sign-in?returnTo=%2Fme", { RSC: "1" }],
       ["/sign-in?returnTo=%2Fme&_rsc=abc", {}],
@@ -100,10 +100,8 @@ describe("proxy: event pages", () => {
       ["/sign-in", { "sec-fetch-dest": "empty" }],
     ] as const) {
       const response = await proxy(request(address, headers));
-      expect(response.status, address).toBe(200);
-      expect(response.headers.get("content-type"), address).toContain(
-        "text/plain"
-      );
+      expect(response.status, address).toBe(204);
+      expect(response.body, address).toBeNull();
       expect(response.headers.get("cache-control"), address).toBe("no-store");
     }
   });

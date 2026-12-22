@@ -53,7 +53,7 @@ describe("isClientFetch behind Next's proxy adapter", () => {
       "/signin?_rsc=abc12"
     );
     expect(seen).toEqual({ rsc: false, search: "", clientFetch: true });
-    expect(await response.text()).toBe("Load this address as a full page.");
+    expect(response.status).toBe(204);
   });
 
   it("leaves a browser navigation alone", async () => {

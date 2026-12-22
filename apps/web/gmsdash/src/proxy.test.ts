@@ -70,23 +70,21 @@ describe("proxy", () => {
     expect(response.status).toBe(200);
   });
 
-  it("answers a client fetch of /signin or /auth/start with a plain 200, not the auth redirect", () => {
+  it("answers a client fetch of /signin or /auth/start with a bare 204, not the auth redirect", () => {
     for (const path of ["/signin?returnTo=%2Fx", "/auth/start"]) {
       const response = call(path, undefined, false, { rsc: "1" });
-      expect(response.status, path).toBe(200);
+      expect(response.status, path).toBe(204);
       expect(response.headers.get("location"), path).toBeNull();
-      expect(response.headers.get("content-type"), path).toContain(
-        "text/plain"
-      );
+      expect(response.body, path).toBeNull();
     }
     // All that Next leaves a proxy of a router fetch.
     const stripped = call("/signin", undefined, false, {
       "sec-fetch-dest": "empty",
     });
-    expect(stripped.status).toBe(200);
+    expect(stripped.status).toBe(204);
     expect(stripped.headers.get("location")).toBeNull();
     const prefetch = call("/signin?_rsc=abc");
-    expect(prefetch.status).toBe(200);
+    expect(prefetch.status).toBe(204);
     expect(prefetch.headers.get("location")).toBeNull();
   });
 

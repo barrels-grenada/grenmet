@@ -361,7 +361,7 @@ const NEW_APP_EXTRAS: Record<
   gms: {
     script: `${GA_SCRIPT} ${TURNSTILE}`,
     connect: `${GA_CONNECT} ${TURNSTILE}`,
-    img: `${GA_IMG} https://cms.staging.barrels.gd https://cms.barrels.gd`,
+    img: `${GA_IMG} https://cms.staging.barrels.gd https://cms.barrels.gd https://images.unsplash.com`,
     frame: `https://www.youtube-nocookie.com https://www.facebook.com https://w.soundcloud.com ${TURNSTILE}`,
   },
   gmsdash: NO_EXTRAS,
@@ -462,13 +462,13 @@ describe("Report-Only policies for auth, cap, cms, events, gaa-admin, gms and gm
     );
   });
 
-  it("gms allows the three click-to-load embeds, the Turnstile frame and the staging CMS image host", () => {
+  it("gms allows the three click-to-load embeds, the Turnstile frame, both CMS image hosts and the stock-picture host", () => {
     const policy = buildContentSecurityPolicy({ app: "gms" });
     expect(policy).toContain(
       "frame-src https://www.youtube-nocookie.com https://www.facebook.com https://w.soundcloud.com https://challenges.cloudflare.com;"
     );
     expect(policy).toContain(
-      "img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com https://cms.staging.barrels.gd https://cms.barrels.gd;"
+      "img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com https://cms.staging.barrels.gd https://cms.barrels.gd https://images.unsplash.com;"
     );
   });
 
@@ -1303,6 +1303,7 @@ const HOSTS_BY_APP: Record<CspApp, AppHosts> = {
       ...GA_IMG_HOSTS,
       "https://cms.staging.barrels.gd",
       "https://cms.barrels.gd",
+      "https://images.unsplash.com",
     ],
     frame: [
       "https://www.youtube-nocookie.com",
@@ -1481,7 +1482,13 @@ describe("same-origin report apps (ADR-0037)", () => {
 });
 
 describe("gms CMS images", () => {
-  it.each(["https://cms.staging.barrels.gd", "https://cms.barrels.gd"])(
+  // The Workers build serves every image unoptimised, so the browser loads the
+  // stock fallback picture (editorial.ts) straight from its host too.
+  it.each([
+    "https://cms.staging.barrels.gd",
+    "https://cms.barrels.gd",
+    "https://images.unsplash.com",
+  ])(
     "allows %s in img-src (unoptimised images load straight from it)",
     (host) => {
       const policy = buildContentSecurityPolicy({ app: "gms" });

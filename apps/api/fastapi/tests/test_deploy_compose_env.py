@@ -253,28 +253,35 @@ def test_closure_separates_api_only_settings() -> None:
     assert "src.push.config" in reachable
 
 
+def _segments_match(pattern: list[str], parts: list[str]) -> bool:
+    """Match path segments the way Docker does: `*` and `?` stay in one segment
+    (Go filepath.Match), a `**` segment stands for any number of segments."""
+    if not pattern:
+        return not parts
+    head, rest = pattern[0], pattern[1:]
+    if head == "**":
+        return any(_segments_match(rest, parts[i:]) for i in range(len(parts) + 1))
+    return (
+        bool(parts)
+        and fnmatch.fnmatchcase(parts[0], head)
+        and _segments_match(rest, parts[1:])
+    )
+
+
 def _ignored(patterns: list[str], name: str) -> bool:
+    """Last matching rule wins; a rule matches the path or any parent folder."""
     ignored = False
+    parts = name.split("/")
     for raw in patterns:
         pattern = raw.strip()
         if not pattern or pattern.startswith("#"):
             continue
         negate = pattern.startswith("!")
-        pattern = pattern.lstrip("!").removeprefix("/")
-        if pattern.startswith("**/"):
-            # Any depth: match the path itself or any tail after a slash.
-            rest = pattern.removeprefix("**/")
-            parts = name.split("/")
-            matched = any(
-                fnmatch.fnmatchcase("/".join(parts[i:]), rest)
-                for i in range(len(parts))
-            )
-        else:
-            # Anchored at the build context root; `*` does not cross a slash.
-            matched = fnmatch.fnmatchcase(name, pattern) and pattern.count(
-                "/"
-            ) == name.count("/")
-        if matched:
+        pattern = pattern.removeprefix("!").strip("/")
+        segments = pattern.split("/")
+        if any(
+            _segments_match(segments, parts[:end]) for end in range(1, len(parts) + 1)
+        ):
             ignored = not negate
     return ignored
 
@@ -310,3 +317,41 @@ def test_ignored_matches_docker_depth_rules() -> None:
     assert not _ignored([".env.*"], "apps/web/gms/.env.local")
     assert _ignored([".env.*"], ".env.local")
     assert not _ignored([".env", "!.env"], ".env")
+
+
+@pytest.mark.parametrize(
+    "ignore_file",
+    [
+        API_ROOT / "Dockerfile.dockerignore",
+        API_ROOT / "Dockerfile.prod.dockerignore",
+    ],
+    ids=lambda p: p.name,
+)
+def test_gms_ingest_reinclude_keeps_safety_exclusions(ignore_file: Path) -> None:
+    patterns = ignore_file.read_text().splitlines()
+    base = "scripts/gms-ingest/src/gms_ingest"
+    for name in (
+        f"{base}/.env",
+        f"{base}/.env.local",
+        f"{base}/local.env",
+        f"{base}/db.dump",
+        f"{base}/cache.sqlite",
+        f"{base}/cache.sqlite3-wal",
+        f"{base}/backups/old.py",
+        "scripts/gms-ingest/src/backups/x.txt",
+    ):
+        assert _ignored(patterns, name), f"{ignore_file.name} lets {name} in"
+    for name in (
+        f"{base}/main.py",
+        f"{base}/sub/module.py",
+        "scripts/gms-ingest/pyproject.toml",
+    ):
+        assert not _ignored(patterns, name), f"{ignore_file.name} drops {name}"
+
+
+def test_ignored_handles_double_star_in_the_middle() -> None:
+    assert _ignored(["a/**/b"], "a/b")
+    assert _ignored(["a/**/b"], "a/x/y/b")
+    assert not _ignored(["a/**/b"], "a/x/c")
+    assert _ignored(["**/backups/"], "src/backups/f.py")
+    assert not _ignored(["x/**/*.dump", "!x/**"], "x/y/f.dump")

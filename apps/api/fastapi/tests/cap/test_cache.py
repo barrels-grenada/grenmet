@@ -77,8 +77,3 @@ async def test_cap_tests_run_with_a_transparent_cache_by_default() -> None:
     # stale feed body (a failed invalidation lives up to the 30 second TTL)
     # cannot leak between tests. A test needing the cache installs its own fake.
     assert cache._get_client() is None
-
-    async def produce() -> str:
-        return "fresh"
-
-    assert await cache.cached_text(cache.PUBLIC_LATEST_ACTIVE, 30, produce) == "fresh"

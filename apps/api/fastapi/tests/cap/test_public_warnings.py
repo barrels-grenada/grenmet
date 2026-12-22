@@ -470,7 +470,11 @@ NOW_NAIVE = datetime.now(UTC).replace(tzinfo=None)
 async def test_sql_filter_matches_python_selection(
     db_async: AsyncSession, infos, msg_type, shown: bool, status: CapStatus
 ) -> None:
-    # Draft and System messages are never public, whatever their time window.
+    # Test and Exercise stay on /api/cap/warnings by contract (labelled as
+    # practice; WARNINGS_FEED_STATUSES in src/cap/public_queries.py and
+    # src/cap/AGENTS.md). The SQL filter and the Python reference share that
+    # constant, so the hard-coded expectation below is the independent check
+    # that Draft and System are never public, whatever their time window.
     shown = shown and status not in (CapStatus.DRAFT, CapStatus.SYSTEM)
     creator = await make_user(db_async)
     identifier = f"edge-{uuid4()}"
@@ -535,3 +539,73 @@ async def test_cancel_and_publish_invalidate_the_cached_warnings(
     )
     assert response.status_code == 200, response.text
     assert await fake.get(cache.PUBLIC_WARNINGS) is None, "cancel left the cache"
+
+
+async def test_cached_public_feeds_serve_a_hit_like_a_miss_and_cancel_clears_them(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    superuser_token_headers_async: dict[str, str],
+    second_superuser_headers_async: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.baseline.models import ApprovalPolicy
+    from tests.cap.test_cap_lineage import cancel_message_for
+    from tests.cap.test_cap_public_scope import _publish_alert
+
+    fake = FakeAsyncRedis(decode_responses=True)
+    monkeypatch.setattr(cache, "_get_client", lambda: fake)
+    db_async.add(ApprovalPolicy(key="cap", allow_self_approval=True))
+    await db_async.commit()
+    identifier = await _publish_alert(
+        async_client,
+        superuser_token_headers_async,
+        second_superuser_headers_async,
+        scope="Public",
+    )
+    xml_key = cache.public_xml_key(identifier)
+    routes = {
+        "/api/cap/latest-active": cache.PUBLIC_LATEST_ACTIVE,
+        "/api/cap/alerts.geojson": cache.PUBLIC_GEOJSON,
+        "/api/cap/active-map": cache.PUBLIC_GEOJSON,
+        "/api/cap/rss.xml": cache.PUBLIC_RSS,
+        f"/api/cap/{identifier}.xml": xml_key,
+    }
+
+    for url, key in routes.items():
+        miss = await async_client.get(url)
+        assert miss.status_code == 200, url
+        assert identifier in miss.text, url
+        assert await fake.get(key) is not None, f"{url} did not fill {key}"
+        hit = await async_client.get(url)
+        assert hit.status_code == miss.status_code, url
+        assert hit.headers["content-type"] == miss.headers["content-type"], url
+        assert hit.text == miss.text, url
+
+    alert_id = (
+        await db_async.execute(
+            select(CapAlert.id).where(CapAlert.identifier == identifier)
+        )
+    ).scalar_one()
+    cancelled = await async_client.post(
+        f"/api/v1/cap/alerts/{alert_id}/cancel",
+        headers=superuser_token_headers_async,
+        json={"note": "Withdrawn in error"},
+    )
+    assert cancelled.status_code == 200, cancelled.text
+    for key in (*cache.PUBLIC_FEED_KEYS, xml_key):
+        assert await fake.get(key) is None, f"cancel left {key} in the cache"
+
+    # As the practice-never-public tests assert for a cancelled warning.
+    for url in (
+        "/api/cap/latest-active",
+        "/api/cap/alerts.geojson",
+        "/api/cap/active-map",
+    ):
+        response = await async_client.get(url)
+        assert response.status_code == 200, url
+        assert identifier not in response.text, url
+    # The RSS feed keeps the Actual Cancel message for 24 hours.
+    cancel_message = await cancel_message_for(db_async, identifier)
+    rss = await async_client.get("/api/cap/rss.xml")
+    assert rss.status_code == 200
+    assert cancel_message.identifier in rss.text

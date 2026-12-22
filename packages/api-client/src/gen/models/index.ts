@@ -1081,6 +1081,7 @@ export type { OnboardingStatus } from "./OnboardingStatus.js";
 export type { OpsLogAttachmentCreate } from "./OpsLogAttachmentCreate.js";
 export type { OpsLogAttachmentPublic } from "./OpsLogAttachmentPublic.js";
 export type { OpsLogCategoryCreate } from "./OpsLogCategoryCreate.js";
+export type { OpsLogCategoryFollow } from "./OpsLogCategoryFollow.js";
 export type { OpsLogCategoryList } from "./OpsLogCategoryList.js";
 export type { OpsLogCategoryPublic } from "./OpsLogCategoryPublic.js";
 export type { OpsLogCategoryUpdate } from "./OpsLogCategoryUpdate.js";

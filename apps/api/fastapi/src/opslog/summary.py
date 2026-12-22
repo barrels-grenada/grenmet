@@ -102,10 +102,10 @@ async def set_subscribed(
     return subscribed
 
 
-async def _readers(
+async def readers(
     session: AsyncSession, *, organisation_id: str, user_ids: list[uuid.UUID]
 ) -> list[uuid.UUID]:
-    """The subscribers who are still active members holding the read key."""
+    """Those of ``user_ids`` who are still active members holding the read key."""
     memberships = await session.scalars(
         select(Membership).where(
             Membership.organisation_id == organisation_id,
@@ -219,7 +219,7 @@ async def _send_for_log(
             )
         )
     ).all()
-    recipients = await _readers(
+    recipients = await readers(
         session, organisation_id=log.organisation_id, user_ids=list(subscribers)
     )
     if not recipients:

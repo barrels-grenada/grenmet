@@ -11249,6 +11249,7 @@ export { onboardingStatusSchema } from "./onboardingStatusSchema.js";
 export { opsLogAttachmentCreateSchema } from "./opsLogAttachmentCreateSchema.js";
 export { opsLogAttachmentPublicSchema } from "./opsLogAttachmentPublicSchema.js";
 export { opsLogCategoryCreateSchema } from "./opsLogCategoryCreateSchema.js";
+export { opsLogCategoryFollowSchema } from "./opsLogCategoryFollowSchema.js";
 export { opsLogCategoryListSchema } from "./opsLogCategoryListSchema.js";
 export { opsLogCategoryPublicSchema } from "./opsLogCategoryPublicSchema.js";
 export { opsLogCategoryUpdateSchema } from "./opsLogCategoryUpdateSchema.js";
@@ -11384,6 +11385,20 @@ export {
   opslogCreateLogStatus422Schema,
 } from "./opslogCreateLogSchema.js";
 export {
+  opslogGetCategoryFollowErrorSchema,
+  opslogGetCategoryFollowHeadersSchema,
+  opslogGetCategoryFollowHeaderXBarrelsOrganisationSchema,
+  opslogGetCategoryFollowPathCategoryIdSchema,
+  opslogGetCategoryFollowPathSchema,
+  opslogGetCategoryFollowResponseSchema,
+  opslogGetCategoryFollowStatus200Schema,
+  opslogGetCategoryFollowStatus400Schema,
+  opslogGetCategoryFollowStatus401Schema,
+  opslogGetCategoryFollowStatus403Schema,
+  opslogGetCategoryFollowStatus404Schema,
+  opslogGetCategoryFollowStatus422Schema,
+} from "./opslogGetCategoryFollowSchema.js";
+export {
   opslogGetEntryErrorSchema,
   opslogGetEntryHeadersSchema,
   opslogGetEntryHeaderXBarrelsOrganisationSchema,
@@ -11509,6 +11524,22 @@ export {
   opslogListLogsStatus404Schema,
   opslogListLogsStatus422Schema,
 } from "./opslogListLogsSchema.js";
+export {
+  opslogSetCategoryFollowBodySchema,
+  opslogSetCategoryFollowErrorSchema,
+  opslogSetCategoryFollowHeadersSchema,
+  opslogSetCategoryFollowHeaderXBarrelsOrganisationSchema,
+  opslogSetCategoryFollowPathCategoryIdSchema,
+  opslogSetCategoryFollowPathSchema,
+  opslogSetCategoryFollowResponseSchema,
+  opslogSetCategoryFollowStatus200Schema,
+  opslogSetCategoryFollowStatus400Schema,
+  opslogSetCategoryFollowStatus401Schema,
+  opslogSetCategoryFollowStatus403Schema,
+  opslogSetCategoryFollowStatus404Schema,
+  opslogSetCategoryFollowStatus409Schema,
+  opslogSetCategoryFollowStatus422Schema,
+} from "./opslogSetCategoryFollowSchema.js";
 export {
   opslogSetEntryFollowUpBodySchema,
   opslogSetEntryFollowUpErrorSchema,

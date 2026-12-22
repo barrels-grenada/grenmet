@@ -1813,6 +1813,13 @@ CASES: list[Case] = [
         opslog_entry,
         {"name": "Taken over"},
     ),
+    Case("GET", "/opslog/org/categories/{category_id}/follow", opslog_entry),
+    Case(
+        "PUT",
+        "/opslog/org/categories/{category_id}/follow",
+        opslog_entry,
+        {"following": True},
+    ),
     Case("GET", OE, opslog_entry),
     Case("PATCH", OE, opslog_entry, {"text": "Taken over"}),
     Case(

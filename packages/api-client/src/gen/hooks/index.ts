@@ -4577,6 +4577,12 @@ export {
   opslogCreateLogMutationOptions,
   useOpslogCreateLog,
 } from "./useOpslogCreateLog.js";
+export type { OpslogGetCategoryFollowQueryKey } from "./useOpslogGetCategoryFollow.js";
+export {
+  opslogGetCategoryFollowQueryKey,
+  opslogGetCategoryFollowQueryOptions,
+  useOpslogGetCategoryFollow,
+} from "./useOpslogGetCategoryFollow.js";
 export type { OpslogGetEntryQueryKey } from "./useOpslogGetEntry.js";
 export {
   opslogGetEntryQueryKey,
@@ -4625,6 +4631,11 @@ export {
   opslogListLogsQueryOptions,
   useOpslogListLogs,
 } from "./useOpslogListLogs.js";
+export {
+  opslogSetCategoryFollowMutationKey,
+  opslogSetCategoryFollowMutationOptions,
+  useOpslogSetCategoryFollow,
+} from "./useOpslogSetCategoryFollow.js";
 export {
   opslogSetEntryFollowUpMutationKey,
   opslogSetEntryFollowUpMutationOptions,

@@ -172,6 +172,12 @@ class OpsLogSummarySubscription(BaseModel):
     subscribed: bool
 
 
+class OpsLogCategoryFollow(BaseModel):
+    """Whether you follow this category directly."""
+
+    following: bool
+
+
 class OpsLogFollowUpUpdate(BaseModel):
     """``open: true`` carries the entry to every following handover until it is
     closed with ``open: false``."""

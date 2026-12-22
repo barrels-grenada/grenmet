@@ -1638,7 +1638,7 @@ UNCLASSIFIED: dict[Call, str] = {
         "take_back_handover",
         "opslog.entries.private",
     ): "the maker marks their own unacknowledged handover as withdrawn",
-    ("src/opslog/summary.py", "_readers", "opslog.entries.read"): GUARD,
+    ("src/opslog/summary.py", "readers", "opslog.entries.read"): GUARD,
     ("src/organisations/team.py", "my_capabilities", "events.door.scan"): READ_ONLY,
     ("src/rewards/audit.py", "_program_manager", "rewards.manage"): GUARD,
     ("src/rewards/audit.py", "_rewards_manager", "rewards.manage"): GUARD,

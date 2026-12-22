@@ -45,7 +45,11 @@ DOMAIN = Domain(
     ),
     schemas=("opslog",),
     model_modules=("src.opslog.models",),
-    registrations=("src.opslog.audit", "src.opslog.summary"),
+    registrations=(
+        "src.opslog.audit",
+        "src.opslog.summary",
+        "src.opslog.category_follow",
+    ),
     worker_modules=("src.opslog.outbox_handlers",),
     jobs=(
         # Daily summaries at 10:05 UTC, just after 06:00 in the Eastern Caribbean.

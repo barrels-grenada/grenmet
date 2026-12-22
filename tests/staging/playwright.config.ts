@@ -13,22 +13,13 @@ import { LOCAL_DOMAIN } from "./staging";
 
 /**
  * STAGING_TARGET=local runs these journeys against the locally built journeys
- * stack (e2e-api.sh and the app builds of e2e.yml): no basic auth, no
- * Cloudflare Access token, no authenticator, the seeded superuser, loopback
+ * stack (e2e-api.sh and the app builds of e2e.yml): no Cloudflare
+ * Access token, no authenticator, the seeded superuser, loopback
  * hosts, and the specs tagged @staging-only left out. Unset, nothing changes.
  */
 const localTarget = process.env.STAGING_TARGET === "local";
 
-/** The staging basic-auth gate, from STAGING_BASIC_AUTH ("user:password"). */
-function basicAuth(): { username: string; password: string } | undefined {
-  if (localTarget) return undefined;
-  const value = process.env.STAGING_BASIC_AUTH;
-  const index = value?.indexOf(":") ?? -1;
-  if (!value || index < 0) return undefined;
-  return { username: value.slice(0, index), password: value.slice(index + 1) };
-}
-
-/** The Cloudflare Access service token for the Events site; unset sends nothing. */
+/** The Cloudflare Access service token for the staging hosts; unset sends nothing. */
 function cloudflareAccess(): StagingOptions["cloudflareAccess"] {
   if (localTarget) return undefined;
   const clientId = process.env.CF_ACCESS_CLIENT_ID;
@@ -184,6 +175,11 @@ function projects(): NonNullable<
           // Every spec that signs in: no traces, screenshots or video (they
           // would capture passwords, codes and page content on failure).
           name: "signed-in",
+          // Results of signed-in journeys go where no upload step reads
+          // (artifact-guard.test.mjs, #3535). This does NOT keep them out of
+          // the HTML report, which copies attachments into its own folder; the
+          // report is never uploaded either.
+          outputDir: SIGNED_IN_OUTPUT_DIR,
           use: { ...devices["Desktop Chrome"], ...SIGNED_IN_ARTIFACTS },
           testMatch: signedInSpecs,
         },
@@ -193,12 +189,16 @@ function projects(): NonNullable<
 /**
  * Journeys against the deployed staging stack (owner decision, 11 Nov 2026):
  * run after each staging deploy by .github/workflows/staging-smoke.yml, or by
- * hand with `pnpm e2e:staging` (needs STAGING_BASIC_AUTH). Read-only: no
+ * hand with `pnpm e2e:staging` (needs CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET). Read-only: no
  * journey issues, sends or deletes anything.
  */
+const SIGNED_IN_OUTPUT_DIR = "test-results-signed-in";
+
 const REQUIRE_FLAGS = {
   requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
   requireAdminAccount: process.env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1",
+  // The GitHub job summary; the skip report writes there (#3535).
+  summaryFile: process.env.GITHUB_STEP_SUMMARY,
 };
 
 export default defineConfig<StagingOptions>({
@@ -213,11 +213,10 @@ export default defineConfig<StagingOptions>({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   // Flake policy (ADR-0081 step 7, docs/testing.md "Flaky tests"): CI retries
-  // twice and keeps a trace of the first retry; a test that passes only after a
+  // twice (no trace here, see `use`); a test that passes only after a
   // retry fails the run (failOnFlakyTests) and gets an issue. Quarantined tests are skipped in CI.
   retries: process.env.CI ? 2 : 0,
-  // A run where a test passed only after a retry fails: the retry keeps the
-  // trace, it must not hide an intermittent real failure.
+  // A run where a test passed only after a retry fails: a retry must not hide an intermittent real failure.
   failOnFlakyTests: Boolean(process.env.CI),
   // Only the full tag form skips a test (check-browser-tests.mjs enforces it).
   // The production Pages sites (@production-site, #3306) are outside the
@@ -229,13 +228,15 @@ export default defineConfig<StagingOptions>({
   metadata: { stagingSha: process.env.STAGING_SHA },
   reporter: process.env.CI
     ? [
-        ["list"],
+        // Not `list`: that prints every failure's full message, which for a
+        // signed-in journey can hold staff names (#3535). See the file.
+        ["./safe-list-reporter.ts"],
         ["html", { open: "never", outputFolder: "playwright-report" }],
         // Names the journeys skipped for a missing secret; fails the run when
         // that secret is required (#4343).
         ["./skip-report.ts", REQUIRE_FLAGS],
       ]
-    : [["list"], ["./skip-report.ts", REQUIRE_FLAGS]],
+    : [["./safe-list-reporter.ts"], ["./skip-report.ts", REQUIRE_FLAGS]],
   // A committed .only must fail the CI run, not skip the other tests.
   forbidOnly: Boolean(process.env.CI),
   use: {
@@ -244,7 +245,6 @@ export default defineConfig<StagingOptions>({
     requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
     requireAdminAccount: process.env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1",
     stagingDomain,
-    basicAuth: basicAuth(),
     cloudflareAccess: cloudflareAccess(),
     printixRehearsal: printixRehearsal(),
     // The privacy prompt (#2703) has its own tests. These journeys start with
@@ -272,8 +272,10 @@ export default defineConfig<StagingOptions>({
       ],
       origins: [],
     },
-    httpCredentials: basicAuth(),
-    trace: "on-first-retry",
+    // The browser never holds the token (access-headers.ts adds it in Node);
+    // the suite still keeps no trace, as a trace records requests. Screenshots
+    // hold pixels only, so they stay.
+    trace: "off",
     screenshot: "only-on-failure",
   },
   projects: projects(),

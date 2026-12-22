@@ -91,6 +91,17 @@ Environment URLs:
 
 Deployment requires FastAPI liveness and the health checks for every routed web container (`/api/health`). External web-root checks are logged but non-fatal. FastAPI readiness (`/utils/ready/`) gates traffic: the API container's Compose healthcheck and Traefik's load-balancer check both use it, so a container that is not ready leaves rotation. It answers 503 when the database is unreachable or its schema is behind the release, and 200 when the schema is current or ahead (an older image during a deploy or a rollback, which additive migrations keep working).
 
+### Workers web apps without a Docker service (hr, ops)
+
+HR and Ops are Cloudflare Workers only (ADR-0073); `deploy-hr-workers.yml` and `deploy-ops-workers.yml` deploy them, and nothing in the Compose deploy health-checks them. Check them from outside once the owner attaches the Worker domains (staging sits behind Cloudflare Access, so send the Access service-token headers):
+
+| Service | Staging check | Production check | Expected |
+| --- | --- | --- | --- |
+| HR | `https://hr.staging.barrels.gd/api/health` | `https://hr.barrels.gd/api/health` | `{"service":"web-hr","status":"ok"}`; `/` answers 307 to `/signin` |
+| Ops | `https://ops.staging.barrels.gd/api/health` | `https://ops.barrels.gd/api/health` | `{"service":"web-ops","status":"ok"}`; `/` answers 307 to `/signin` |
+
+Rollback is `wrangler rollback` per Worker (runbooks: [HR](operations/hr-on-workers.md), [Ops](operations/ops-on-workers.md)).
+
 ### Database PITR (once enabled)
 
 | Check | Command | Expected |
@@ -110,9 +121,11 @@ SURFACE and a local wis2box run on the home server behind a Cloudflare Tunnel (o
 
 Staging names `surface.staging.barrels.gd` and `wis2box.staging.barrels.gd` are the running staging copies.
 
-### Staging browser gate on the Pages hosts
+A timer on marcus100 runs the local checks (and, with a service token, the staging names) every five minutes and alerts on the `factory-landed` issue after two failures in a row, and on recovery: `scripts/monitoring/weather_health.py`, install steps in [weather-marcus100](operations/weather-marcus100.md#scheduled-health-check-4083). Not installed until the owner runs them.
 
-`janitor`, `salesbus`, `shopkeeper` and `scan` (`.staging.barrels.gd`) are Cloudflare Pages, not Traefik. Their staging builds carry a `_worker.js` that asks for basic auth (realm "GrenMet staging") using the Pages variable `STAGING_BASIC_AUTH`, and send `X-Robots-Tag: noindex, nofollow`. Production builds have neither. Unset variable: 503. Setup and secret name: `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
+### Staging access and noindex on the Pages hosts
+
+`janitor`, `salesbus`, `shopkeeper` and `scan` (`.staging.barrels.gd`) are Cloudflare Pages, not Traefik. Access is the one Cloudflare Access gate over `*.staging.barrels.gd`; their staging builds only add `X-Robots-Tag: noindex, nofollow` to `out/_headers` and ship no `_worker.js`. Production builds have neither. Details: `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 
 ## Incident Triage
 
@@ -165,6 +178,7 @@ Every host that runs a backup needs the `age` binary, because each backup stops 
 | Staging core runner | `backup-core.py` before a staging deploy and the staging monitoring backups |
 | Both weather droplets (staging and production) | `weather-backup.py`, run by `scripts/production/weather.py` before every weather deploy |
 | Hosts that run object backups (`core.sh backup`, or the `grenmet-files-backup@objects` timer) | `backup-files.py` (objects) |
+| The app droplet of each environment (`grenmet-files-backup@cms-media` timer, config `/etc/grenmet/cms-media.json`) | `backup-files.py` (kind `cms-media`: the `cms-media` Docker volume, i.e. Payload CMS uploads; needs Docker and `age`). Before the CMS media backup change this volume had no backup at all |
 | The Sutron edge host | `backup-files.py` (Sutron SQLite and handoff files, `grenmet-files-backup@sutron` timer): needs `age` too, or its backup stops |
 
 On each host, once, as a sudo user (Ubuntu package, no unpinned download), then check it:
@@ -191,13 +205,13 @@ Checked against the code on 2026-11-29 (`backup-database.yml`, `backup-core.py`,
 | Daily dump files on the runner | 30 days (`BACKUP_RETENTION_DAYS`) in `/var/backups/grenmet` | None | Same |
 | Core backup sets (`backup-core.py`) | `production/core/<batch>/` with a `success.json` per set. The script refuses to run unless an enabled 30-day expiration rule covers the prefix, so 30 days. Runs only when started by hand (`core.sh backup`, or a manual monitoring-maintenance dispatch) | `staging/core/<batch>/`, 30 days, enforced the same way. Daily at 02:17 UTC by monitoring-maintenance, only once `MONITORING_MAINTENANCE_ENABLED=true` in `staging-backup` | Replaced by base backups |
 | Core set files on the host | 30 days under `/var/backups/grenmet/production/` | 30 days under `/var/backups/grenmet/staging/` | Same |
-| Object, Sutron and weather snapshots (`backup-files.py`, `weather-backup.py`) | `production/objects/`, `production/sutron/` and `production/weather/`; each script refuses to run without a 30-day expiration rule, so 30 days. Objects with `core.sh backup` (by hand); Sutron with its `grenmet-files-backup@sutron` timer; weather before each weather deploy. Archives are age-encrypted before upload (#3486), see [restore drill](operations/restore-drill.md#file-sutron-and-weather-archives-3486). The weather Elasticsearch snapshot and MinIO copies are archived and encrypted too (#3678). Old plaintext archives from before 2026-12-11 stay in the bucket until the 30-day rule expires them | Same prefixes under `staging/`, 30 days | Weekly, keep 5 weeks (media tier) |
+| Object, Sutron, CMS media and weather snapshots (`backup-files.py`, `weather-backup.py`) | `production/objects/`, `production/sutron/`, `production/cms-media/` and `production/weather/`; CMS media with its `grenmet-files-backup@cms-media` timer (daily 02:30 UTC); each script refuses to run without a 30-day expiration rule, so 30 days. Objects with `core.sh backup` (by hand); Sutron with its `grenmet-files-backup@sutron` timer; weather before each weather deploy. Archives are age-encrypted before upload (#3486), see [restore drill](operations/restore-drill.md#file-sutron-and-weather-archives-3486). The weather Elasticsearch snapshot and MinIO copies are archived and encrypted too (#3678). Old plaintext archives from before 2026-12-11 stay in the bucket until the 30-day rule expires them | Same prefixes under `staging/`, 30 days | Weekly, keep 5 weeks (media tier) |
 | Weekly full base backup (WAL-G) | Designed, not enabled ([PITR runbook](operations/pitr.md), R2) | Same | Keep 5 weeks |
 | Continuous write-ahead logs | Designed, not enabled ([PITR runbook](operations/pitr.md)) | Same | Keep from the oldest kept base backup to now |
 | Restore drill, newest copy | 1st of the month (`restore-drill.yml`, [restore drill](operations/restore-drill.md)) | Weekly on Sunday at 04:17 UTC by monitoring-maintenance, once enabled; or dispatch `restore-drill.yml` with `environment: staging` | Same |
 | Restore drill, oldest kept copy | 15th of the month (`restore-drill.yml`, `pick: oldest`) | Dispatch `restore-drill.yml` with `environment: staging` and `pick: oldest` | Restore the oldest base backup plus its logs |
 
-The WAL-G rows are designed and configured behind a disabled overlay; they are enabled per the [PITR runbook](operations/pitr.md) once the owner approves the image and the R2 buckets.
+The WAL-G rows are designed and configured behind a disabled overlay; they are enabled per the [PITR runbook](operations/pitr.md) once the image is published, the R2 buckets exist and deploys keep the overlay.
 Retention values are a policy choice and stay proposals until the owner confirms them. The 30-day rules are checked by the scripts each time they run; the daily dump prefix has no such check. Its coverage rests on the single bucket rule `production-30-days` (prefix `production/`, 30 days, set 9 Dec 2026), which also covers the core, objects, sutron and weather prefixes; if the rule is ever changed, re-read it in the Spaces console.
 
 Until a shorter schedule is implemented, the practical RPO is at most 24 hours for data covered by this workflow. RTO must be proven by restore drills; the internal programme target is under 2 hours, but that should not be treated as verified until a timed restore has passed.
@@ -243,4 +257,4 @@ These are not implemented as repo-level controls yet:
 - On-call paging. External uptime monitoring is in place with Better Stack (ADR-0037): monitors and heartbeats are defined in `scripts/monitoring/betterstack.json`, alerts go by email and the Better Stack phone app (`docs/operations/analytics-monitoring.md`); which monitors are switched on is a dashboard fact.
 - OpenTelemetry for the FastAPI app. It uses Sentry plus request logs.
 - Verified Redis-backed rate limiting in each environment. `src/rate_limit.py` uses `REDIS_URL` (set in `docker-compose.deploy.yml`); only a deployed check is missing.
-- Timed, end-to-end recovery drills proving application recovery and RTO. The backup workflow already restores each database dump into a temporary database and checks for tables. The [restore drill](operations/restore-drill.md) (ADR-0021) now restores every database into a throwaway container and checks migrations and row floors; it passed against the production backup on 2026-11-04 and end to end on 2026-11-09 ([#926](https://github.com/barrels-grenada/grenmet/issues/926)). It now runs monthly (the 1st, 05:30 UTC) and a failed run opens an issue. Still open: the opt-in `api_check` that starts the application, which is built but unrun.
+- Timed, end-to-end recovery drills proving application recovery and RTO. The backup workflow already restores each database dump into a temporary database and checks for tables. The [restore drill](operations/restore-drill.md) (ADR-0021) now restores every database into a throwaway container and checks migrations and row floors; it passed against the production backup on 2026-11-04 and end to end on 2026-11-09 ([#926](https://github.com/barrels-grenada/grenmet/issues/926)). It now runs twice a month (the 1st and the 15th, 05:30 UTC; the scheduled runs of 1 and 15 December 2026 succeeded) and a failed run opens an issue. Still open: the opt-in `api_check` that starts the application, which is built but unrun.

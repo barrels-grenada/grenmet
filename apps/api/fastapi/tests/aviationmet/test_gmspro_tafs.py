@@ -49,6 +49,7 @@ async def _get(client: httpx.AsyncClient, db: AsyncSession) -> httpx.Response:
     return await client.get(LATEST, headers=app_headers(user, org_id))
 
 
+@pytest.mark.no_db_reset
 async def test_signed_out_is_401(async_client: httpx.AsyncClient) -> None:
     assert (await async_client.get(LATEST)).status_code == 401
 

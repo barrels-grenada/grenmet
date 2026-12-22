@@ -1,10 +1,11 @@
 """Permission management endpoints.
 
-Reads require superuser privileges. Creating a permission defines a key that roles can
+Reads need the global key ``auth.permissions.read`` (a superuser holds it; #3424 slice 3).
+Creating a permission defines a key that roles can
 carry, so it is a role definition write (ADR-0070 section 3): it needs the global key
 ``auth.permissions.create`` (a superuser holds it) and the admin console's recent
-step-up (#3424 B3). No other client creates permissions, so the GMS portal exemption of
-``/auth/roles`` does not apply.
+step-up (#3424 B3). No other client creates permissions, so a GMS portal session is
+refused here even with its own step-up, unlike on ``/auth/roles``.
 """
 
 import uuid
@@ -14,10 +15,13 @@ from fastapi import APIRouter, Depends, status
 
 from src.auth import admin_service, service
 from src.auth.constants import ERROR_PERMISSION_NOT_FOUND
-from src.auth.dependencies import get_current_active_superuser
 from src.auth.models import User
 from src.auth.schemas import PermissionCreate, PermissionPublic
-from src.dependencies import SessionDep, require_global_permission_step_up
+from src.dependencies import (
+    SessionDep,
+    require_global_permission,
+    require_global_permission_step_up,
+)
 from src.exceptions import NotFoundError
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED
@@ -28,15 +32,15 @@ router = APIRouter(prefix="/auth/permissions", tags=["permissions"])
 PermissionCreator = Annotated[
     User, Depends(require_global_permission_step_up("auth.permissions.create"))
 ]
-_SUPERUSER = [Depends(get_current_active_superuser)]
+_CATALOGUE_READER = [Depends(require_global_permission("auth.permissions.read"))]
 
 
 @router.get(
     "",
-    dependencies=_SUPERUSER,
+    dependencies=_CATALOGUE_READER,
     response_model=PaginatedResponse[PermissionPublic],
     summary="List permissions",
-    description="Return permissions (superuser only).",
+    description="Return permissions. Needs auth.permissions.read (a superuser holds it); a key holder who is not a superuser also needs a two-step session.",
     responses={
         **AUTHENTICATED,
         status.HTTP_200_OK: {"description": "Permissions returned"},
@@ -62,10 +66,10 @@ async def read_permissions(
 
 @router.get(
     "/{permission_id}",
-    dependencies=_SUPERUSER,
+    dependencies=_CATALOGUE_READER,
     response_model=PermissionPublic,
     summary="Get permission by ID",
-    description="Return a permission by ID (superuser only).",
+    description="Return a permission by ID. Needs auth.permissions.read (a superuser holds it); a key holder who is not a superuser also needs a two-step session.",
     responses={
         status.HTTP_200_OK: {"description": "Permission returned"},
         status.HTTP_404_NOT_FOUND: {

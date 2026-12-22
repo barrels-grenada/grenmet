@@ -127,31 +127,28 @@ impact-based matrix read: the `CapSeverity` and `CapCategory` code lists
 table `cap.hazard_profile`, no migration), the GMS product and colour rules
 (`levels.py`), the hazard profile and matrix schemas (`schemas.py`, was
 `cap/profile_schemas.py`) and the approved-library lookup (`matrix.py`).
-`cap.models`, `cap.levels` and `cap.ibf_suggest` re-export the moved names as the
-same objects, so callers and OpenAPI component names do not change, and
 `cap/escalation.py` reads the library through `hazard_library.matrix` instead of
 `ibf_suggest`. The CAP-parameter half of `levels.py` stays in `cap`. No allowlist
 entry was added.
 
-This is slice 0, a transitional stage, and it carries two stated exceptions to
-this ADR:
+21 Dec amendment (#3002, IBF slice): `ibf_suggest` and `ibf_router` moved into
+`hazard_library`, with no `cap.ibf_suggest` shim. `cap/router.py` still includes
+the IBF router (product imports platform), because `openapi.json` lists the two
+`/cap/ibf/*` paths between the GMS Pro and CAP alert routes and a manifest slot
+cannot sit there. Consequence: leaving `cap` out of `DOMAINS` removes the IBF
+routes, unlike the profile routes, which `hazard_library` mounts itself.
 
-- **`cap` still uses the library's table.** `cap/profiles.py` reads and writes
-  `CapHazardProfile` rows and `cap/transitions.py` holds the profile state
-  machine (`PROFILE_TRANSITIONS`), although modules do not use another module's
-  tables. It is acceptable for now because the code and the table were one module
-  until this change, nothing else writes the table, and moving the writers in the
-  same change would have moved routes and permission keys too. Slice 2 of #3002
-  ends it: `profiles.py`, `profile_router.py` and `PROFILE_TRANSITIONS` move into
-  `hazard_library`, and `cap` keeps only `create_draft`.
-- **Only `cap` imports the library today.** The rule above is "product unless
-  several unrelated products need it". The library is platform now because a
-  product package would make the `cap` shims product-to-product imports, which
-  the ratchet refuses. Slice 1 of #3002 ends it: the library gets a manifest and
-  mounts the IBF routes, which both the CAP desk and the wxproducts desk call.
-
-Slice 3 deletes the shims. If slices 1 and 2 are dropped, this amendment is
-revisited, not left standing.
+21 Dec amendment (#3002, final slice): the transitional exceptions are closed.
+`profiles.py`, the profile router and `PROFILE_TRANSITIONS` live in
+`hazard_library`, which has a `register.py` that mounts the profile routes before
+`cap.cap` and declares `cap.library.manage` and `cap.library.approve` (names
+unchanged, so no permission change). The `cap.models` and `cap.levels` shims are
+deleted and every importer reads `src.hazard_library` directly. `cap` keeps only
+`create_draft` (`profile_draft.py`), which calls `profiles.read_for_draft`. Only
+product-to-platform imports remain, so the allowlist did not grow. Left out of
+`DOMAINS`, `hazard_library` takes the profile routes and the two library keys with
+it and `cap` still starts; the one exception is the IBF routes above, which stay
+included from `cap/router.py`.
 
 ## Consequences
 

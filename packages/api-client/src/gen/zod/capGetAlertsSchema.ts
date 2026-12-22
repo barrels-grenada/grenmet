@@ -17,6 +17,14 @@ export const capGetAlertsQueryLifecycleStateSchema = z
   .optional();
 
 /**
+ * Review Pending
+ * True lists only self-approved warnings no colleague has marked reviewed yet.
+ */
+export const capGetAlertsQueryReviewPendingSchema = z
+  .union([z.boolean(), z.null().nullable()])
+  .optional();
+
+/**
  * Page
  * Page number (1-indexed)
  */
@@ -71,6 +79,7 @@ export const capGetAlertsErrorSchema = z.union([
 
 export const capGetAlertsQuerySchema = z.object({
   lifecycle_state: capGetAlertsQueryLifecycleStateSchema,
+  review_pending: capGetAlertsQueryReviewPendingSchema,
   page: capGetAlertsQueryPageSchema,
   size: capGetAlertsQuerySizeSchema,
 });

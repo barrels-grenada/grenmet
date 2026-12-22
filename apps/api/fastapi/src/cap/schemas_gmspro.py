@@ -3,7 +3,8 @@
 No staff fields (who created or approved), no notes, addresses or webhook data.
 """
 
-from src.cap.models import CapCategory, CapCertainty, CapSeverity, CapUrgency
+from src.cap.models import CapCertainty, CapUrgency
+from src.hazard_library.cap_codes import CapCategory, CapSeverity
 from src.models import BaseModel, UtcDateTime
 
 

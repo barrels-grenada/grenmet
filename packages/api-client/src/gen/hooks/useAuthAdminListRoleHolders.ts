@@ -75,7 +75,7 @@ export function authAdminListRoleHoldersQueryOptions(
 
 /**
  * `GET /api/v1/auth/admin/roles/{role_id}/holders`
- * @description Plain links and live organisation assignments, name order. Superusers only. Every read is audited as people_read.
+ * @description Plain links and live organisation assignments, name order. Needs auth.role_holders.read (a superuser holds it). Every read is audited as people_read.
  * @summary List the holders of a role
  */
 export function useAuthAdminListRoleHolders<

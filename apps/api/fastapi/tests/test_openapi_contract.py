@@ -278,6 +278,8 @@ def _missing_response_models(application: FastAPI) -> list[str]:
         "get_scalar_docs",
         "read_rss",
         "read_cap_xml",
+        # Staff download of one alert's CAP XML from the warning desk.
+        "read_alert_xml",
         "preview_product_pdf",
         "product_revision_pdf",
         # The public sheet of an issued product (its permanent page links it).
@@ -413,6 +415,20 @@ def test_every_bearer_route_declares_401_and_account_routes_403() -> None:
         if "OAuth2PasswordBearer" in schemes and ("403" not in operation["responses"]):
             missing.append(f"{method.upper()} {path} 403")
     assert not missing, missing
+
+
+def test_portal_access_reads_declare_the_refused_account_403() -> None:
+    """An unapproved account, or a session without its second step, gets 403 here (#4517)."""
+    paths = app.openapi()["paths"]
+    for path in (
+        "/api/v1/janitorial/access",
+        "/api/v1/transport/access",
+        "/api/v1/transport/timetable/current",
+    ):
+        refused = paths[path]["get"]["responses"]["403"]
+        assert refused["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/ApiError"
+        }, path
 
 
 def test_declared_shared_errors_have_the_error_body() -> None:

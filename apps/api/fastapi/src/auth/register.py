@@ -130,6 +130,35 @@ DOMAIN = Domain(
             "Define a new permission key in the admin console (needs two-step sign-in and a fresh step-up)",
             risk="elevated",
         ),
+        # Access governance reads (#3424 slice 3): were superuser-only. A superuser holds
+        # every global key; granted to nobody by default. ``auth.roles.read`` above is the
+        # organisation list of assignable roles and hr-admin holds it, so role definitions
+        # have their own key.
+        PermissionDef(
+            "auth.access_reviews.read",
+            "Read the access review list: every person's roles and permissions in every organisation, the superusers, and past decisions with the reasons reviewers wrote (audited; needs two-step sign-in)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "auth.role_definitions.read",
+            "Read every role definition with its permission keys and number of holders (needs two-step sign-in)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "auth.role_holders.read",
+            "List the people who hold a role, with their email, in every organisation (audited; needs two-step sign-in)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "auth.role_assignments.read",
+            "List one person's role assignments in every organisation (audited; needs two-step sign-in)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "auth.permissions.read",
+            "Read the catalogue of permission keys (needs two-step sign-in)",
+            risk="elevated",
+        ),
         # Date of birth (ADR-0085 s5, #3425): global keys, one action each.
         PermissionDef(
             "user.date_of_birth.read",
@@ -244,7 +273,8 @@ DOMAIN = Domain(
             "Post the Weather now forecaster's note (published immediately)",
         ),
         PermissionDef(
-            "cms.homepage.manage", "Choose featured and hidden homepage sections"
+            "cms.homepage.manage",
+            "Choose featured and hidden homepage sections and card pictures",
         ),
         PermissionDef("cms.article.unpublish", "Unpublish CMS articles"),
         PermissionDef("cms.article.social.manage", "Manage CMS social publishing"),

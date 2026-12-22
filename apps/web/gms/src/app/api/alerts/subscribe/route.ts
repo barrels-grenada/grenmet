@@ -1,6 +1,7 @@
 import { ResponseError, subscriptionsSubscribe } from "@barrelsgd/api-client";
 import { NextResponse } from "next/server";
 import { ALERTS_LIST_KEY, parseAlertEmail } from "@/lib/alert-signup";
+import { readJsonBody, rejectCrossOrigin } from "@/lib/read-json-body";
 import { redactRequest } from "@/lib/redact-request";
 import { visitorClient } from "@/lib/visitor-client";
 
@@ -10,7 +11,15 @@ import { visitorClient } from "@/lib/visitor-client";
  * limits. The reply never reveals whether an address is already subscribed.
  */
 export async function POST(request: Request) {
-  const body: unknown = await request.json().catch(() => null);
+  const refused = rejectCrossOrigin(request);
+  if (refused) {
+    return refused;
+  }
+  const read = await readJsonBody(request);
+  if (!read.ok) {
+    return read.response;
+  }
+  const body = read.body;
   const parsed = parseAlertEmail(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -22,7 +31,13 @@ export async function POST(request: Request) {
   try {
     const accepted = await subscriptionsSubscribe({
       client: await visitorClient(),
-      body: { list_key: ALERTS_LIST_KEY, email: parsed.data.email },
+      body: {
+        list_key: ALERTS_LIST_KEY,
+        email: parsed.data.email,
+        ...(parsed.data.turnstileToken
+          ? { turnstile_token: parsed.data.turnstileToken }
+          : {}),
+      },
     })
       .unwrap()
       .catch(redactRequest);
@@ -31,6 +46,15 @@ export async function POST(request: Request) {
       { status: 202 }
     );
   } catch (error) {
+    if (error instanceof ResponseError && error.status === 400) {
+      return NextResponse.json(
+        {
+          error:
+            "We could not verify the security check. Please complete it and try again.",
+        },
+        { status: 400 }
+      );
+    }
     if (error instanceof ResponseError && error.status === 429) {
       return NextResponse.json(
         { error: "Too many attempts. Please try again in a minute." },

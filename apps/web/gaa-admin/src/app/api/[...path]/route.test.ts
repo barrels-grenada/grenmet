@@ -5,6 +5,16 @@ const readSessionCookie = vi.fn();
 const exchangeSessionForAccessToken = vi.fn();
 
 vi.mock("server-only", () => ({}));
+const mode = vi.hoisted(() => ({ nodeEnv: "test" }));
+vi.mock("@/lib/env", () => ({
+  env: {
+    get NODE_ENV() {
+      return mode.nodeEnv;
+    },
+    NEXT_PUBLIC_SENTRY_DSN: undefined,
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT: undefined,
+  },
+}));
 vi.mock("@/lib/auth-config", () => ({
   getAuthApiBaseUrl: () => "http://fastapi.test",
 }));
@@ -18,6 +28,9 @@ vi.mock("@/lib/server-session", () => ({
 }));
 
 import { DELETE, GET, PATCH, POST } from "./route";
+
+const POLICY = "content-security-policy-report-only";
+const NONCE = /'nonce-([A-Za-z0-9+/=]+)'/u;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -148,11 +161,28 @@ describe("API proxy route: forwarded request headers", () => {
     expect(second.get("x-barrels-organisation")).toBeNull();
   });
 
+  it("forwards the organisation header for forecast verification (#4102)", async () => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    signedIn(fetcher);
+
+    await GET(
+      request("/api/v1/forecast-verification/org/mbia", {
+        headers: { "x-barrels-organisation": "org-1" },
+      })
+    );
+
+    const sent = new Headers(fetcher.mock.calls[0]?.[1].headers);
+    expect(sent.get("x-barrels-organisation")).toBe("org-1");
+  });
+
   it.each([
     "/api/v1/aviationmet/../hr/roster",
     "/api/v1/aviationmet/%2e%2e/hr/roster",
     "/api/v1/aviationmetx/org/warnings",
     "/api/v1/aviationmet%2Forg/warnings",
+    "/api/v1/forecast-verification/../hr/roster",
+    "/api/v1/forecast-verification/%2e%2e/hr/roster",
+    "/api/v1/forecast-verificationx/org/mbia",
   ])("never sends the organisation header on %s", async (path) => {
     const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
     signedIn(fetcher);
@@ -288,5 +318,187 @@ describe("API proxy route: refused paths", () => {
       expect(response.status).toBe(400);
     }
     expect(fetcher).not.toHaveBeenCalled();
+  });
+});
+
+const LIMIT_BYTES = 26 * 1024 * 1024;
+
+function streamedRequest(path: string, chunks: number, chunkBytes: number) {
+  let sent = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent === chunks) {
+        controller.close();
+        return;
+      }
+      sent += 1;
+      controller.enqueue(new Uint8Array(chunkBytes));
+    },
+  });
+  return new NextRequest(`http://admin.test${path}`, {
+    body,
+    duplex: "half",
+    headers: {
+      cookie: "admin_session=session-token",
+      ...SAME_ORIGIN,
+      "content-type": "application/octet-stream",
+    },
+    method: "POST",
+  } as ConstructorParameters<typeof NextRequest>[1]);
+}
+
+describe("API proxy route: request body limit", () => {
+  it("passes a body under the limit through", async () => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    signedIn(fetcher);
+
+    const response = await POST(
+      request("/api/v1/hr/documents", {
+        body: "x".repeat(1024),
+        method: "POST",
+      })
+    );
+
+    expect(response.status).toBe(200);
+    const [, init] = fetcher.mock.calls[0] ?? [];
+    expect((init.body as ArrayBuffer).byteLength).toBe(1024);
+  });
+
+  it("answers 413 with no-store when Content-Length is over the limit", async () => {
+    const fetcher = vi.fn();
+    signedIn(fetcher);
+
+    const response = await POST(
+      request("/api/v1/hr/documents", {
+        body: "x",
+        headers: { "content-length": String(LIMIT_BYTES + 1) },
+        method: "POST",
+      })
+    );
+
+    expect(response.status).toBe(413);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      detail: "The request is too large.",
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("bounds a streamed body that has no Content-Length", async () => {
+    const fetcher = vi.fn();
+    signedIn(fetcher);
+
+    const response = await POST(
+      streamedRequest("/api/v1/hr/documents", 27, 1024 * 1024)
+    );
+
+    expect(response.status).toBe(413);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("passes a streamed body under the limit through", async () => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    signedIn(fetcher);
+
+    const response = await POST(
+      streamedRequest("/api/v1/hr/documents", 3, 1024 * 1024)
+    );
+
+    expect(response.status).toBe(200);
+    const [, init] = fetcher.mock.calls[0] ?? [];
+    expect((init.body as ArrayBuffer).byteLength).toBe(3 * 1024 * 1024);
+  });
+});
+
+describe("API proxy route: response caching", () => {
+  it("marks a response with no Cache-Control as private, no-store", async () => {
+    signedIn(vi.fn().mockResolvedValue(Response.json({ id: "u1" })));
+
+    const response = await GET(request("/api/v1/users/me"));
+
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it("keeps a Cache-Control the upstream set", async () => {
+    signedIn(
+      vi.fn().mockResolvedValue(
+        new Response("{}", {
+          headers: { "cache-control": "public, max-age=60" },
+        })
+      )
+    );
+
+    const response = await GET(request("/api/v1/apps/public"));
+
+    expect(response.headers.get("cache-control")).toBe("public, max-age=60");
+  });
+
+  it("passes a redirect through without following it", async () => {
+    signedIn(
+      vi
+        .fn()
+        .mockResolvedValue(Response.redirect("https://storage.test/p.jpg", 307))
+    );
+
+    const response = await GET(request("/api/v1/users/me/photo"));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("https://storage.test/p.jpg");
+  });
+});
+
+describe("API proxy route: policy on files the API sends (#2351)", () => {
+  async function answer(body: string, contentType: string, upstream = {}) {
+    mode.nodeEnv = "production";
+    signedIn(
+      vi.fn().mockResolvedValue(
+        new Response(body, {
+          headers: { "content-type": contentType, ...upstream },
+        })
+      )
+    );
+    return await GET(request("/api/v1/hr/files/x"));
+  }
+
+  afterEach(() => {
+    mode.nodeEnv = "test";
+  });
+
+  it.each([
+    ["HTML", "<script>alert(1)</script>", "text/html"],
+    [
+      "SVG",
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>',
+      "image/svg+xml",
+    ],
+  ])(
+    "puts the app's nonce policy on an %s answer",
+    async (_name, body, type) => {
+      const response = await answer(body, type);
+      const policy = response.headers.get(POLICY) ?? "";
+      expect(policy).toContain("frame-ancestors 'self'");
+      expect(policy).toContain("object-src 'none'");
+      expect(NONCE.exec(policy)?.[1]).toBeTruthy();
+      expect(await response.text()).toBe(body);
+    }
+  );
+
+  it("uses a fresh nonce for each answer", async () => {
+    const a = NONCE.exec(
+      (await answer("<p/>", "text/html")).headers.get(POLICY) ?? ""
+    );
+    const b = NONCE.exec(
+      (await answer("<p/>", "text/html")).headers.get(POLICY) ?? ""
+    );
+    expect(a?.[1]).not.toBe(b?.[1]);
+  });
+
+  it("keeps a policy the API sent, next to the app's", async () => {
+    const response = await answer("<p/>", "text/html", {
+      "content-security-policy-report-only": "default-src 'none'",
+    });
+    const policy = response.headers.get(POLICY) ?? "";
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain("frame-ancestors 'self'");
   });
 });

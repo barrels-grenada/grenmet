@@ -21,9 +21,8 @@ from src.cap import (
 )
 from src.cap.geo import alerts_to_feature_collection
 from src.cap.gmspro_router import router as gmspro_router
-from src.cap.ibf_router import router as ibf_router
 from src.cap.models import CapLifecycleState, CapMessageType, CapStatus
-from src.cap.profile_router import router as profile_router
+from src.cap.profile_draft_router import router as profile_draft_router
 from src.cap.schemas import (
     CapAlertAction,
     CapAlertCreate,
@@ -72,13 +71,14 @@ from src.cap.schemas import (
 )
 from src.config import settings
 from src.dependencies import CurrentUser, SessionDep
-from src.models import ApiError
+from src.hazard_library.ibf_router import router as ibf_router
+from src.models import ApiError, ValidationErrorResponse
 from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 from src.rate_limit import limiter
 
 router = APIRouter(prefix="/cap", tags=["cap"])
-router.include_router(profile_router)
+router.include_router(profile_draft_router)
 router.include_router(gmspro_router)
 router.include_router(ibf_router)
 public_router = APIRouter(prefix="/api/cap", tags=["cap-public"])
@@ -102,11 +102,21 @@ async def read_alerts(
     current_user: CurrentUser,
     pagination: PaginationDep,
     lifecycle_state: Annotated[CapLifecycleState | None, Query()] = None,
+    review_pending: Annotated[
+        bool | None,
+        Query(
+            description=(
+                "True lists only self-approved warnings no colleague has "
+                "marked reviewed yet."
+            )
+        ),
+    ] = None,
 ) -> CapAlertListPublic:
     alerts, total = await service.list_alerts(
         session=session,
         current_user=current_user,
         lifecycle_state=lifecycle_state,
+        review_pending=review_pending,
         skip=pagination.skip,
         limit=pagination.limit,
     )
@@ -241,6 +251,35 @@ async def read_alert(
     )
 
 
+@router.get(
+    "/alerts/{alert_id}/xml",
+    response_class=Response,
+    summary="Get the CAP XML of an alert for the desk",
+    description=(
+        "The CAP 1.2 XML of one alert whatever its status (Actual, Exercise, "
+        "Test, System) and scope, for signed-in desk users. The public XML "
+        "feed serves Actual, Public alerts only. An alert never published "
+        "returns an unsigned preview. Requires `cap.alert.read`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        200: {"description": "CAP XML document", "content": {"application/xml": {}}},
+    },
+)
+async def read_alert_xml(
+    *, session: SessionDep, current_user: CurrentUser, alert_id: uuid.UUID
+) -> Response:
+    body = await service.get_alert_xml(
+        session=session, current_user=current_user, alert_id=alert_id
+    )
+    return Response(
+        content=body,
+        media_type="application/xml; charset=utf-8",
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
 @router.patch(
     "/alerts/{alert_id}",
     response_model=CapAlertPublic,
@@ -360,7 +399,9 @@ async def submit_alert(
     description=(
         "Records an optional review by someone other than the author: "
         "`reviewed` or `changes_requested`, with a note. Never changes the "
-        "alert's state. Requires `cap.alert.review`. Audited."
+        "alert's state. On a self-approved warning, `reviewed` also records who "
+        "reviewed it and when, and ends its review pending. Requires "
+        "`cap.alert.review`. Audited."
     ),
     responses={
         **AUTHENTICATED,
@@ -444,7 +485,8 @@ async def retry_alert_delivery(
     summary="Read a warning's dissemination log and review notes",
     description=(
         "The channels, times and people recorded for one warning, and the "
-        "post-event review notes. Requires `cap.alert.read`."
+        "post-event review notes, each with the name of the person who recorded it. "
+        "Requires `cap.alert.read`."
     ),
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
@@ -464,12 +506,19 @@ async def get_alert_dissemination(
     description=(
         "Appends one line to the warning's dissemination log: channel, time and "
         "recipient. The recorder is the signed-in user. Needs a published, "
-        "expired or cancelled warning. Requires `cap.dissemination.record`. Audited."
+        "expired or cancelled warning. The time may be at most five minutes ahead "
+        "and not before the minute the warning was published. "
+        "Requires `cap.dissemination.record`. Audited."
     ),
     responses={
         **AUTHENTICATED,
         **NOT_FOUND,
         409: {"model": ApiError, "description": "Warning was never published"},
+        422: {
+            "model": ValidationErrorResponse,
+            "description": "The time is in the future or before the warning was "
+            "published (`errors` says which), or the request is malformed",
+        },
     },
 )
 async def record_alert_dissemination(
@@ -493,7 +542,8 @@ async def record_alert_dissemination(
     status_code=status.HTTP_201_CREATED,
     summary="Add a post-event review note to a closed warning",
     description=(
-        "Adds a review note once the warning has expired or been cancelled. "
+        "Adds a review note once the warning has expired or been cancelled. A blank "
+        "note is refused. "
         "Nobody else has to sign it off. Requires `cap.postevent.record`. Audited."
     ),
     responses={
@@ -523,9 +573,25 @@ async def record_alert_post_event_review(
     summary="Approve a CAP alert",
     description=(
         "Approves a submitted CAP alert and advances it toward publication. "
-        "The author may approve their own alert; a colleague review is optional."
+        "The author, or anyone who edited the content, may approve it only while "
+        "the CAP approval policy allows self-approval: the alert is then marked "
+        "self-approved with its review pending, and publishing is not delayed. "
+        "With the policy off that approval is refused (403, code "
+        "`CAP_SELF_APPROVAL_NOT_ALLOWED`). A colleague who did not edit it is "
+        "never affected."
     ),
-    responses={**AUTHENTICATED, **NOT_FOUND},
+    responses={
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        403: {
+            "model": ApiError,
+            "description": (
+                "Missing `cap.alert.approve`, or the approval policy does not "
+                "allow approving your own warning "
+                "(code `CAP_SELF_APPROVAL_NOT_ALLOWED`)."
+            ),
+        },
+    },
 )
 async def approve_alert(
     *,

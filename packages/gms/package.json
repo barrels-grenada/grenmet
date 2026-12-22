@@ -18,6 +18,7 @@
     "./linkable-pages": "./src/linkable-pages.ts",
     "./link-recognition": "./src/link-recognition.ts",
     "./sectors": "./src/sectors.ts",
+    "./card-pictures": "./src/card-pictures.ts",
     "./weather-types": "./src/weather-types.ts",
     "./warning-levels": "./src/warning-levels.ts"
   },

@@ -31,6 +31,7 @@ from src.auth.utils import create_access_token
 from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.factories import make_user
+from tests.totp_codes import wrong_authenticator_code
 
 pytestmark = pytest.mark.real_step_up
 
@@ -130,7 +131,9 @@ async def test_a_wrong_code_is_refused_counted_and_audited(
 ) -> None:
     admin = await make_admin(db_async)
     response = await async_client.post(
-        STEP_UP, json={"code": "000000"}, headers=admin.headers
+        STEP_UP,
+        json={"code": wrong_authenticator_code(admin.secret)},
+        headers=admin.headers,
     )
     assert response.status_code == 400
     assert await stamp(db_async, admin) is None
@@ -218,6 +221,7 @@ async def test_an_hr_session_steps_up_with_its_own_code_and_a_stamp_stays_in_its
     assert getattr(caught.value, "status_code", None) == 403
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_the_endpoint_needs_a_sign_in(async_client) -> None:
     response = await async_client.post(STEP_UP, json={"code": "123456"})
     assert response.status_code == 401
@@ -229,7 +233,9 @@ async def test_repeated_wrong_codes_lock_the_account_even_for_the_right_one(
     admin = await make_admin(db_async)
     for _ in range(auth_settings.LOGIN_MAX_FAILED_ATTEMPTS):
         response = await async_client.post(
-            STEP_UP, json={"code": "000000"}, headers=admin.headers
+            STEP_UP,
+            json={"code": wrong_authenticator_code(admin.secret)},
+            headers=admin.headers,
         )
         assert response.status_code == 400
     locked = await async_client.post(
@@ -243,7 +249,11 @@ async def test_a_right_code_clears_the_failure_count(
     async_client, db_async: AsyncSession
 ) -> None:
     admin = await make_admin(db_async)
-    await async_client.post(STEP_UP, json={"code": "000000"}, headers=admin.headers)
+    await async_client.post(
+        STEP_UP,
+        json={"code": wrong_authenticator_code(admin.secret)},
+        headers=admin.headers,
+    )
     await async_client.post(STEP_UP, json={"code": admin.code()}, headers=admin.headers)
     key = factor_lockout._fail_key(str(admin.user.id))
     assert await factor_lockout._client.get(key) is None
@@ -568,6 +578,10 @@ ROLE_WRITES = [
 ]
 
 
+# The account update and delete routes, called directly with any session (#2274 step 6).
+USER_WRITES = [r for r in ROUTES if r[1].startswith("/api/v1/auth/users/")]
+
+
 @pytest.mark.parametrize(("method", "path", "body"), ROLE_WRITES)
 async def test_gms_portal_session_needs_step_up_for_role_writes(
     async_client, db_async: AsyncSession, method: str, path: str, body: object
@@ -578,6 +592,24 @@ async def test_gms_portal_session_needs_step_up_for_role_writes(
         method, path, json=body, headers=admin.headers
     )
     assert _needs_step_up(response), response.text
+
+
+@pytest.mark.parametrize(("method", "path", "body"), ROUTES)
+async def test_no_gated_route_exempts_the_gms_portal_session(
+    async_client, db_async: AsyncSession, method: str, path: str, body: object
+) -> None:
+    """Every gated route refuses a portal session with no fresh step-up (#2274 step 6):
+    some take the portal's own step-up, the rest the admin console's only."""
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    response = await async_client.request(
+        method, path, json=body, headers=admin.headers
+    )
+    assert response.status_code == 403, response.text
+    # Any other 403 would mean the gate never ran. This session passed two-step
+    # sign-in, so only a route that takes the console's session alone sends it back.
+    assert _needs_step_up(response) or response.json()["detail"].startswith(
+        "Sign in again with your authenticator"
+    ), response.text
 
 
 async def test_gms_portal_session_keeps_role_writes_after_step_up(
@@ -635,7 +667,7 @@ async def _session_headers(
 
 
 @pytest.mark.parametrize("kind", ["bookings", "events", "hr", "sid-less", "gaa-admin"])
-@pytest.mark.parametrize(("method", "path", "body"), ROLE_WRITES)
+@pytest.mark.parametrize(("method", "path", "body"), ROLE_WRITES + USER_WRITES)
 async def test_superuser_on_other_apps_and_sid_less_tokens_needs_step_up(
     async_client,
     db_async: AsyncSession,
@@ -974,7 +1006,7 @@ async def test_console_role_writes_through_the_legacy_routes_demand_step_up(
     async_client, db_async: AsyncSession
 ) -> None:
     """The legacy routes now write through the audited admin service (#2580, #2699).
-    A console-role write is still refused first, on the portal's exempt session and on
+    A console-role write is still refused first, on the portal's session and on
     a console session with no recent step-up, and a refused write changes nothing and
     leaves no audit entry."""
     console = await _console_role(db_async)
@@ -1362,7 +1394,7 @@ WIDENED_UNGATED_WRITES: dict[tuple[str, str], str] = {
     (
         "POST",
         "/api/v1/utils/test-email/",
-    ): "sends one test email to the superuser's chosen address; changes nothing",
+    ): "sends one fixed test email to an address of the caller's choice (key operations.test_email.send, five a minute); changes nothing",
 }
 
 _GUARDED_MODULES = {
@@ -1431,9 +1463,9 @@ def _admin_write_routes() -> dict[tuple[str, str], set[str]]:
             or "/admin" in path
             or "/hr/setup" in path
             or "is_superuser" in source
-            # The organisations control plane was superuser-only and is keyed now (#3424).
+            # These were superuser-only and are keyed now (#3424).
             or (
-                module[0] == "organisations"
+                module[0] in {"organisations", "operations"}
                 and "require_global_permission" in _gate_names(route.dependant)
             )
         ):

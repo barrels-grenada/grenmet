@@ -1,7 +1,14 @@
 import { readFile } from "node:fs/promises";
 import type { Browser, BrowserContext, Download, Page } from "@playwright/test";
 import { chromium, devices, webkit } from "@playwright/test";
-import { expect, host, isOnApp, signInWithPassword, test } from "./staging";
+import {
+  expect,
+  host,
+  installStagingAccess,
+  isOnApp,
+  signInWithPassword,
+  test,
+} from "./staging";
 
 /**
  * Staging rehearsal of the Printix printed-ticket flow (#2802, part of #2538).
@@ -12,7 +19,7 @@ import { expect, host, isOnApp, signInWithPassword, test } from "./staging";
  *
  *   PRINTIX_REHEARSAL=1
  *   PRINTIX_TOTP_FILE=<path to the file holding the base32 authenticator secret>
- *   STAGING_BASIC_AUTH=<user:password>
+ *   CF_ACCESS_CLIENT_ID=<Access service token id> CF_ACCESS_CLIENT_SECRET=<its secret>
  *   STAGING_E2E_EMAIL=<organiser email> STAGING_E2E_PASSWORD=<password>
  *
  * The organiser's session token lives in sessionStorage, so the organiser keeps
@@ -101,13 +108,11 @@ const TRAILING_SLASHES = /\/+$/u;
 async function phoneContext(
   browser: Browser,
   device: (typeof devices)[string],
-  httpCredentials: { username: string; password: string } | undefined
+  access: Parameters<typeof installStagingAccess>[1]
 ): Promise<BrowserContext> {
   const { defaultBrowserType: _ignored, ...options } = device;
-  const context = await browser.newContext({
-    ...options,
-    httpCredentials,
-  });
+  const context = await browser.newContext(options);
+  await installStagingAccess(context, access);
   await context.addInitScript(FAKE_CAMERA);
   context.setDefaultTimeout(30_000);
   return context;
@@ -159,7 +164,9 @@ async function downloadText(download: Download): Promise<string> {
 
 function parseCsv(text: string): Record<string, string>[] {
   const [header, ...rows] = text.trim().split(LINE_BREAK);
-  expect(header).toBe(CSV_HEADER);
+  expect(header === CSV_HEADER, "the CSV header is not the expected one").toBe(
+    true
+  );
   const names = (header ?? "").split(",");
   return rows.map((row) => {
     const cells = row.split(",");
@@ -177,7 +184,7 @@ test("Printix printed-ticket flow on staging", {
   browser,
   account,
   stagingDomain,
-  basicAuth,
+  cloudflareAccess,
   printixRehearsal,
 }) => {
   test.skip(
@@ -314,7 +321,7 @@ test("Printix printed-ticket flow on staging", {
         .getByRole("button", { name: "Make gate code", exact: true })
         .click();
       const body = (await (await created).json()) as { secret?: string };
-      expect(body.secret).toBeTruthy();
+      expect(Boolean(body.secret), "the response has no secret").toBe(true);
       secrets[gate] = body.secret ?? "";
       await expect(
         page.getByRole("heading", {
@@ -332,11 +339,15 @@ test("Printix printed-ticket flow on staging", {
     : webkit
   ).launch();
   try {
-    const gateA = await phoneContext(browser, devices["Pixel 7"], basicAuth);
+    const access = {
+      credentials: cloudflareAccess,
+      domain: stagingDomain,
+    };
+    const gateA = await phoneContext(browser, devices["Pixel 7"], access);
     const gateB = await phoneContext(
       iphone,
       devices[secondGateBrowser === "chromium" ? "iPhone 13" : "iPhone 15"],
-      basicAuth
+      access
     );
     contexts.push(gateA, gateB);
     const phoneA = await gateA.newPage();
@@ -415,17 +426,27 @@ test("Printix printed-ticket flow on staging", {
           (row) => row.outcome === outcome && row.printed_number === printed
         );
       const first = tickets.numbers[0] ?? "";
-      expect(outcomes("admitted", first)).toHaveLength(1);
-      expect(outcomes("already_admitted", first)).toHaveLength(2);
-      expect(outcomes("void", voidNumber)).toHaveLength(1);
-      expect(outcomes("admitted", voidNumber)).toHaveLength(0);
+      expect(outcomes("admitted", first).length, "outcome count").toBe(1);
+      expect(outcomes("already_admitted", first).length, "outcome count").toBe(
+        2
+      );
+      expect(outcomes("void", voidNumber).length, "outcome count").toBe(1);
+      expect(outcomes("admitted", voidNumber).length, "outcome count").toBe(0);
       for (const number of offlineNumbers) {
         const admitted = outcomes("admitted", number);
-        expect(admitted).toHaveLength(1);
-        expect(admitted[0]?.offline).toBe("yes");
-        expect(outcomes("already_admitted", number)).toHaveLength(1);
+        expect(admitted.length, "admitted count").toBe(1);
+        expect(admitted[0]?.offline === "yes", "the scan was not offline").toBe(
+          true
+        );
+        expect(
+          outcomes("already_admitted", number).length,
+          "outcome count"
+        ).toBe(1);
       }
-      expect(rows.filter((row) => row.outcome === "admitted")).toHaveLength(3);
+      expect(
+        rows.filter((row) => row.outcome === "admitted").length,
+        "admitted count"
+      ).toBe(3);
     });
   } finally {
     for (const context of contexts) {

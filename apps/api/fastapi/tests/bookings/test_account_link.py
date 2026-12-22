@@ -270,6 +270,7 @@ async def test_me_bookings_upcoming_filter_splits_past_and_future(
     assert ids(history) == {past}
 
 
+@pytest.mark.no_db_reset
 async def test_me_bookings_needs_a_signed_in_account(
     async_client: httpx.AsyncClient,
 ) -> None:

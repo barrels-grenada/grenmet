@@ -40,7 +40,7 @@ export function authUpdateRoleMutationOptions<TContext = unknown>(
   return mutationOptions<
     RolePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateRoleOptions,
     TContext
@@ -59,7 +59,7 @@ export function authUpdateRoleMutationOptions<TContext = unknown>(
 
 /**
  * `PATCH /api/v1/auth/roles/{role_id}`
- * @description Update a role's name or description (superuser only; the admin console also needs a recent step-up).
+ * @description Update a role's name or description (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).
  * @summary Update role
  */
 export function useAuthUpdateRole<TContext>(
@@ -67,7 +67,7 @@ export function useAuthUpdateRole<TContext>(
     mutation?: UseMutationOptions<
       RolePublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthUpdateRoleOptions,
       TContext
@@ -96,7 +96,7 @@ export function useAuthUpdateRole<TContext>(
   ) as UseMutationOptions<
     RolePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateRoleOptions,
     TContext
@@ -105,7 +105,7 @@ export function useAuthUpdateRole<TContext>(
   return useMutation<
     RolePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateRoleOptions,
     TContext
@@ -119,7 +119,7 @@ export function useAuthUpdateRole<TContext>(
   ) as UseMutationResult<
     RolePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateRoleOptions,
     TContext

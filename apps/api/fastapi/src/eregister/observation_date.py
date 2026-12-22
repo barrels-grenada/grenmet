@@ -1,0 +1,70 @@
+"""Whether an observation date is possible. Pure: the caller passes the current time.
+
+``rules.check_observation_time`` compares the keyed day and hour with the date; this
+checks the date itself. Used wherever a reading enters the register (``entries.create``
+and ``entries.correct``) and in the previews before a save.
+"""
+
+from datetime import UTC, datetime, timedelta
+from typing import Final
+
+from .schemas import SynopValidationIssue
+
+CODE: Final = "impossible_date"
+#: The form dates a report keyed just before the hour up to an hour ahead
+#: (``eregister-time.ts``), so the register accepts the same.
+AHEAD: Final = timedelta(hours=1)
+#: An entry or a draft import. The register's own day views start here too
+#: (``missing_hours.EARLIEST_DAY``, ``qms.EARLIEST_DAY``).
+EARLIEST_ENTRY: Final = datetime(2000, 1, 1, tzinfo=UTC)
+#: An archive load (``historical``). The airport where 78958 stands opened in October
+#: 1984; the station's first day of record is not confirmed, so the whole year passes.
+EARLIEST_ARCHIVE: Final = datetime(1984, 1, 1, tzinfo=UTC)
+#: For the form and for a sheet, where the year is typed.
+CHECK_DATE: Final = (
+    "Check the year, month, day and hour. The entry form takes the month and year from "
+    "this computer's clock."
+)
+#: "If the register allows it": not an archive record, nor one whose WIS2 file is
+#: queued or sent (``transitions``).
+ENTER_AGAIN: Final = (
+    "A correction cannot change the date. Enter the reading again with the right date, "
+    "then reject this one if the register allows it. An accepted reading must be "
+    "reopened first."
+)
+
+
+def _utc_text(moment: datetime) -> str:
+    try:
+        utc = moment.astimezone(UTC)
+    except OverflowError:  # the first or last hours a date can hold
+        return moment.isoformat()
+    # Not strftime for the year: it does not pad years before 1000 on every platform.
+    return f"{utc.year:04d}-{utc:%m-%d %H:%M} UTC"
+
+
+def check(
+    observed_at: datetime,
+    *,
+    now: datetime,
+    archive: bool = False,
+    advice: str = CHECK_DATE,
+) -> list[SynopValidationIssue]:
+    """One error when the date is too far ahead, or before the register's records."""
+    if observed_at.tzinfo is None:  # the validate route takes a time without a zone
+        observed_at = observed_at.replace(tzinfo=UTC)
+    earliest = EARLIEST_ARCHIVE if archive else EARLIEST_ENTRY
+    if observed_at > now + AHEAD:
+        problem = "is in the future"
+    elif observed_at < earliest:
+        problem = f"is before {earliest.year}, when these records start"
+    else:
+        return []
+    return [
+        SynopValidationIssue(
+            field="day",
+            code=CODE,
+            message=f"The observation date {_utc_text(observed_at)} {problem}. {advice}",
+            severity="error",
+        )
+    ]

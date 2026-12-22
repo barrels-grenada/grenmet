@@ -108,6 +108,26 @@ export const capAlertPublicSchema = z.object({
    */
   expired_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   /**
+   * Author User Ids
+   */
+  author_user_ids: z.array(z.uuid()).optional(),
+  /**
+   * Self Approved
+   */
+  self_approved: z.boolean().optional().default(false),
+  /**
+   * Review Pending
+   */
+  review_pending: z.boolean().optional().default(false),
+  /**
+   * Reviewed By User Id
+   */
+  reviewed_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Reviewed At
+   */
+  reviewed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
    * Created At
    */
   created_at: z.iso.datetime(),
@@ -135,6 +155,12 @@ export const capAlertPublicSchema = z.object({
    * Replaced By Identifier
    */
   replaced_by_identifier: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Cancelled By Identifier
+   */
+  cancelled_by_identifier: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
   /**
    * Cancellation Reason
    */

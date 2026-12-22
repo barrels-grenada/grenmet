@@ -7,7 +7,7 @@ import {
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 
-// `GET /auth/access-reviews` is superuser-only; `POST /auth/access-reviews/{id}` needs the
+// `GET /auth/access-reviews` needs `auth.access_reviews.read`; `POST /auth/access-reviews/{id}` needs the
 // `auth.access_reviews.decide` key and a fresh step-up to revoke. FastAPI decides all of it.
 
 export function readAccessReviews(accessToken: string) {

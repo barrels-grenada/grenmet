@@ -23,6 +23,33 @@ class CapStateError(AppException):
         super().__init__(message, 409)
 
 
+class CapDisseminationTimeError(AppException):
+    """A dissemination log time that cannot be right (422). The desk shows this text.
+
+    The body is the request-validation envelope, so the route keeps one 422 shape.
+    """
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"That time is {reason}. Check the date and time.", 422)
+        self.extra = {
+            "errors": [{"type": "log_time", "loc": ["body"], "msg": self.message}]
+        }
+
+
+class SelfApprovalRefusedError(AppException):
+    """The CAP approval policy does not let an author approve their own warning (403)."""
+
+    CODE = "CAP_SELF_APPROVAL_NOT_ALLOWED"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The CAP approval policy does not allow you to approve your own "
+            "warning. Ask a colleague who holds cap.alert.approve to approve it.",
+            403,
+        )
+        self.extra["code"] = self.CODE
+
+
 class CapValidationFailedError(AppException):
     def __init__(self, errors: list[str]) -> None:
         super().__init__(f"Validation failed: {'; '.join(errors)}", 422)

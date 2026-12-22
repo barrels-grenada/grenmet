@@ -63,8 +63,9 @@ to SI).
 
 Save-time checks (`POST /observations`, `.../correct`, accept): a SYNOP with
 errors is refused with `422`; the keyed day (YY) and hour (GG) must equal the
-UTC day and hour of `observed_at` (`time_mismatch`, an error). Warnings never
-block saving.
+UTC day and hour of `observed_at` (`time_mismatch`, an error). The observation
+date itself is checked too (`impossible_date`, an error; limits in
+`docs/api/eregister-reference.md`). Warnings never block saving.
 
 Not covered: the dd rounding rule for directions ending in 5 degrees
 (fff + 500), 4E'sss (ground with snow), 5EEEiE evaporation and the other

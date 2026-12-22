@@ -296,6 +296,7 @@ async def test_another_organisations_items_never_appear(
     assert ids == ["mine"]
 
 
+@pytest.mark.no_db_reset
 async def test_it_is_refused_without_a_session(
     async_client: httpx.AsyncClient,
 ) -> None:

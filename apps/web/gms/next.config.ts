@@ -7,7 +7,7 @@ import { plannedRewrites } from "./src/lib/planned-routes";
 import { routeMoveRedirects } from "./src/lib/route-moves";
 import { STORM_CACHE_CONTROL } from "./src/lib/storm-cache";
 
-// CSP is Report-Only until a clean report window (docs/security.md). Outside
+// CSP is enforced, with a Report-Only copy (ENFORCED_APPS, docs/security.md). Outside
 // production the helper returns no headers, so the rule is left out.
 const CSP_HEADERS = contentSecurityPolicyHeaders({
   app: "gms",
@@ -56,7 +56,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { hostname: "images.unsplash.com" },
       // Production CMS media; matches src/lib/cms-images.ts. The staging CMS
-      // sits behind basic auth, so the server-side optimiser would get a 401
+      // sits behind Cloudflare Access, so the server-side optimiser would not get through
       // there; staging pictures load directly.
       {
         protocol: "https",

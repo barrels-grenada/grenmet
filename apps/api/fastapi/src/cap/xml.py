@@ -7,15 +7,9 @@ from defusedxml.common import DefusedXmlException
 from pydantic import ValidationError
 
 from src.cap.exceptions import CapImportError
+from src.cap.geo import circle_values
 from src.cap.levels import INTERNAL_PARAMETERS
-from src.cap.models import (
-    CapCertainty,
-    CapMessageType,
-    CapScope,
-    CapSeverity,
-    CapStatus,
-    CapUrgency,
-)
+from src.cap.models import CapCertainty, CapMessageType, CapScope, CapStatus, CapUrgency
 from src.cap.schemas import (
     CapAlertCreate,
     CapAlertPublic,
@@ -25,6 +19,7 @@ from src.cap.schemas import (
     CapReferencePublic,
     CapResourcePublic,
 )
+from src.hazard_library.cap_codes import CapSeverity
 
 CAP_NS = "urn:oasis:names:tc:emergency:cap:1.2"
 
@@ -178,15 +173,7 @@ def _format_point(point: list[float]) -> str:
 
 
 def _format_circle(circle: dict[str, float]) -> str:
-    lat = circle.get("lat")
-    lon = circle.get("lon")
-    radius = circle.get("radius")
-    if lat is None and "latitude" in circle:
-        lat = circle.get("latitude")
-    if lon is None and "longitude" in circle:
-        lon = circle.get("longitude")
-    if radius is None:
-        radius = circle.get("radius_km", 0)
+    lat, lon, radius = circle_values(circle)
     return f"{_format_number(lat or 0)},{_format_number(lon or 0)} {_format_number(radius or 0)}"
 
 

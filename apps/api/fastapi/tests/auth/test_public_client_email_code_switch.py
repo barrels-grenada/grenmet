@@ -32,6 +32,7 @@ def test_the_phone_apps_are_the_public_clients():
 
 
 @pytest.mark.parametrize("app", PHONE_APPS)
+@pytest.mark.usefixtures("db_async")
 async def test_the_routes_answer_by_default(async_client, app):
     response = await async_client.post(
         f"{base(app)}/email-code/start", json={"email": "someone@example.com"}
@@ -96,6 +97,7 @@ async def test_off_a_known_person_gets_no_code_issued(
     assert await db_async.scalar(select(AuthChallenge.token_hash)) is None
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_off_a_web_app_with_a_server_keeps_its_routes(async_client, monkeypatch):
     monkeypatch.setattr(auth_settings, "PUBLIC_CLIENT_EMAIL_CODE_ENABLED", False)
 
@@ -106,6 +108,7 @@ async def test_off_a_web_app_with_a_server_keeps_its_routes(async_client, monkey
     assert response.status_code == 200
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_off_the_account_email_code_sign_in_is_untouched(
     async_client, monkeypatch
 ):

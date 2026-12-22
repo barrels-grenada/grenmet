@@ -58,8 +58,8 @@ everything else under `/api/`, every other host, and router aliases such as
    `stale-while-revalidate` from the origin on cached responses. Also enable
    *Always Online* (Caching > Configuration) as a backstop for pages the origin
    never marked cacheable.
-2. After applying, check a path twice on production (staging's basic-auth
-   header bypasses the cache):
+2. After applying, check a path twice on production (staging sits behind Cloudflare Access and
+   may not cache like production):
    `curl -sI https://weather.barrels.gd/api/alerts/rss | grep -i 'cf-cache-status\|cache-control'`.
    Expect `MISS` then `HIT`, and `BYPASS` or `DYNAMIC` with
    `-H 'Cookie: weather_session=probe'`.

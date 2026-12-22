@@ -1,13 +1,23 @@
 # wxRegister hourly entry: observer quick guide (78958 parallel run)
 
-**Status:** Active guide for the parallel run (from Monday 4 January 2027)
+**Status:** Active guide for the parallel run (3 to 17 January 2027, Grenada time)
 **Owner:** GMS (operational content); maintained by Barrels Grenada
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-22
 **Issue:** #4226 (plan: `eregister-78958-cutover.md`, #3041)
 
+**When you start.** The eRegister counts days in UTC, so the run starts on Sunday evening:
+
+| | Grenada time | UTC |
+| --- | --- | --- |
+| First hour of the run | **20:00, Sunday 3 January 2027** | 00:00, Monday 4 January |
+| Last hour of the run | 19:00, Sunday 17 January 2027 | 23:00, Sunday 17 January |
+
 One page for the observer on duty. For the two weeks of the run you record every
-hour of station 78958 twice: the old way, and here. The old method stays the
-record and the fallback. This guide names no person and no contact: your GMS lead
+hour of station 78958 twice: the old way, and here. **Do not stop after the last hour:**
+keep recording both ways, every hour, up to the first hour that the eRegister sends. Your
+GMS lead tells you beforehand which hour that is. From that hour on, keep recording here,
+and also keep the old record until your GMS lead says to stop. Until then the old method
+stays the record and the fallback. This guide names no person and no contact: your GMS lead
 gives you those.
 
 ## Before your first hour
@@ -46,7 +56,8 @@ gives you those.
   every observer, without pressing anything else. **During the record-only parallel
   run, sending is switched off for station 78958, so approving records the hour and
   nothing is sent.** The GMS Admin banner says so (#4263), and any send that is
-  refused is logged. Do not press the send buttons during the run.
+  refused is logged. Do not press the send buttons until your GMS lead says
+  that sending is on.
 - The **Send last obs** and **Email observation** buttons are hidden if your role
   does not allow them. Only the email button explains why it is blocked, and only
   before the hour is approved.
@@ -78,13 +89,17 @@ gives you those.
 - **When it is back:** key the missed hours in order from your paper record, with
   the right observation hour, then Save and approve each. Tell your GMS lead which
   hours were entered late so the daily check can explain them.
+- **Once your GMS lead says that sending is on:** ask them before you enter or change any
+  earlier hour, and never press a send button for one. Approving it would send a second
+  report.
 - **Something looks wrong in the numbers** (a derived value, a warning that makes
   no sense): do not change the entry to make it go away. Note the hour and the
   warning and tell your GMS lead.
 
 ## At the end of each day
 
-- Every hour of the UTC day has an approved entry (nothing left as a draft).
+- Every hour of the UTC day has an approved entry (nothing left as a draft). The UTC day
+  ends with the 19:00 hour in Grenada.
 - Any difference between the old record and eRegister is written down with the
   hour, the element, both values and the reason. The daily comparison is
   described in the cutover plan.

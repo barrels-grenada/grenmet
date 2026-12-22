@@ -86,6 +86,48 @@ class FakeRunner:
         raise AssertionError(f"unexpected command {args[0]}")
 
 
+DUMP_DATABASES = (
+    "app_prod",
+    "wxwatch",
+    "wxproducts",
+    "janitorial",
+    "transport",
+    "eregister",
+    "gms_cms",
+)
+
+
+class DumpRunner(FakeRunner):
+    """Answers `aws s3api list-objects-v2` with the nightly dump keys (#3403).
+
+    `ages` gives single databases an age of their own.
+    """
+
+    def __init__(self, age=timedelta(hours=3), skip=(), ages=None, **kwargs):
+        super().__init__(**kwargs)
+        self.age = age
+        self.skip = set(skip)
+        self.ages = ages or {}
+
+    def __call__(self, args, **kwargs):
+        if args[:3] != ["aws", "s3api", "list-objects-v2"]:
+            return super().__call__(args, **kwargs)
+        self.calls.append({"args": args, "input": None, "env": kwargs.get("env") or {}})
+        if "aws" in self.fail:
+            return subprocess.CompletedProcess(args, 1, "", "private stderr")
+        prefix = args[args.index("--prefix") + 1]
+        keys = []
+        for name in DUMP_DATABASES:
+            if name in self.skip:
+                continue
+            taken = NOW - self.ages.get(name, self.age)
+            keys.append(
+                f"production/{taken:%Y/%m/%d}/{name}_{taken:%Y%m%d_%H%M%S}.dump.age"
+            )
+        keys = [key for key in keys if key.startswith(prefix)]
+        return subprocess.CompletedProcess(args, 0, json.dumps(keys or None), "")
+
+
 def fake_sentry(pages):
     calls = []
 
@@ -199,6 +241,83 @@ class DailyReceiptTests(unittest.TestCase):
         receipt, _, _ = self.collect(runner=runner)
         self.assertEqual(
             receipt["sources"]["backups"], {"complete": True, "failures": 1}
+        )
+
+    def dumps(self, runner):
+        env = {**ENV, "MONITORING_BACKUP_KINDS": "dumps"}
+        receipt = daily_receipts.collect(
+            "production", env, runner, fake_sentry([[], []]), NOW
+        )
+        return receipt["sources"]["backups"]
+
+    def test_fresh_nightly_dumps_of_every_database_pass(self):
+        self.assertEqual(self.dumps(DumpRunner()), {"complete": True, "failures": 0})
+
+    def test_stale_or_missing_nightly_dump_is_a_failure(self):
+        self.assertEqual(
+            self.dumps(DumpRunner(age=timedelta(hours=30))),
+            {"complete": True, "failures": 1},
+        )
+        self.assertEqual(
+            self.dumps(DumpRunner(skip=("gms_cms",))),
+            {"complete": True, "failures": 1},
+        )
+
+    def test_a_missing_dump_of_any_one_database_is_a_failure(self):
+        for name in DUMP_DATABASES:
+            with self.subTest(name):
+                self.assertEqual(
+                    self.dumps(DumpRunner(skip=(name,))),
+                    {"complete": True, "failures": 1},
+                )
+
+    def test_dumps_in_yesterdays_folder_still_count(self):
+        # The check runs at 04:50 UTC. When the 02:00 backup is late or failed, the
+        # newest dumps are from 14:00 the day before, in the previous day's folder.
+        age = timedelta(hours=14)
+        self.assertNotEqual((NOW - age).date(), NOW.date())
+        self.assertEqual(
+            self.dumps(DumpRunner(age=age)), {"complete": True, "failures": 0}
+        )
+
+    def test_dumps_count_for_24_hours_and_no_longer(self):
+        limit = timedelta(hours=24)
+        late = limit + timedelta(seconds=1)
+        self.assertEqual(
+            self.dumps(DumpRunner(age=limit)), {"complete": True, "failures": 0}
+        )
+        self.assertEqual(
+            self.dumps(DumpRunner(age=late)), {"complete": True, "failures": 1}
+        )
+        for name in DUMP_DATABASES:
+            with self.subTest(name):
+                self.assertEqual(
+                    self.dumps(DumpRunner(ages={name: late})),
+                    {"complete": True, "failures": 1},
+                )
+
+    def test_unknown_backup_kind_is_a_gap_and_reads_nothing(self):
+        # A misspelt kind must never leave the backups unchecked without a word.
+        for kinds in ("dump", "Dumps", "dumps,cores", "core,dumps,dumps"):
+            with self.subTest(kinds):
+                runner = DumpRunner(marker=core_marker("production"))
+                env = {**ENV, "MONITORING_BACKUP_KINDS": kinds}
+                receipt = daily_receipts.collect(
+                    "production", env, runner, fake_sentry([[], []]), NOW
+                )
+                self.assertEqual(
+                    receipt["sources"]["backups"],
+                    {
+                        "complete": False,
+                        "reason": "backup coverage config unavailable",
+                    },
+                )
+                self.assertFalse(any(c["args"][0] == "aws" for c in runner.calls))
+
+    def test_unreadable_dump_listing_is_a_gap_not_a_pass(self):
+        self.assertEqual(
+            self.dumps(DumpRunner(fail=("aws",))),
+            {"complete": False, "reason": "backup marker unavailable"},
         )
 
     def test_missing_sources_are_incomplete_with_fixed_reasons(self):

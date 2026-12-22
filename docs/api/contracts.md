@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-22
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -31,7 +31,7 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 **Write-fuzz input limits (#4156 to #4161).** Bad input answers 4xx, never 500. `POST /api/v1/auth/roles` and `/auth/admin/roles` (also `PATCH`) bound `name` to 100 and `description` to 500 characters; `POST /api/v1/auth/permissions` bounds `key` to 120, `action`, `entity` and `access` to 50 and `description` to 500; `POST`/`PUT /api/v1/hr/rosters/public-holidays` bound `name` to 150, `country_code` to 3 and `source` to 200. NUL is refused in all of them. Over the limit is 422. The limits are enforced by a validator (`bounded_text`), not published as `maxLength`, so the OpenAPI request schema is unchanged and the oasdiff check sees no break. `PATCH /api/v1/auth/users/me`, `PATCH /api/v1/auth/admin/roles/{role_id}` and the `roster_preferences` of `PATCH /api/v1/hr/profile/me` treat an explicit `null` for a required field as "unchanged". `PUT /api/v1/hr/rosters/organisations/{organisation_id}/rule-set` answers 404 for an unknown organisation.
 
-`GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. Role definition reads by ID and all definition mutations remain superuser-only. `POST /api/v1/auth/permissions` needs `auth.permissions.create` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3) and an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
+`GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. On `/auth/roles`, role definition reads by ID and all definition mutations remain superuser-only, and the mutations need a recent step-up on the admin console or GMS portal session that sends them (403 `step_up_required`, see Step-up below). `GET /api/v1/auth/permissions` and `/{permission_id}` need `auth.permissions.read` (elevated global key, same rules as below, #3424 slice 3). `POST /api/v1/auth/permissions` needs `auth.permissions.create` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3) and an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
 
 **Confirm it's you (#3083).** `POST /api/v1/auth/users/me/confirm` takes `{password?, email_code?, code?}` and stamps the request's own session (`identity_confirmed_at`, the confirm stamp the account checks read, valid for `AUTH_STEP_UP_MAX_AGE_MINUTES` and answered as `expires_at`; it also writes the ADR-0070 `step_up_verified_at` with no passkey named, which never satisfies an admin step-up on an account with no authenticator) without signing anyone out. Turning two-step on clears every confirm stamp of the account, and the step-up stamp a confirmation wrote, so a proof made without the new factor no longer counts (#3679). A password account sends its password; an account with none sends `email_code` from `POST /auth/users/me/confirm/code` (single use, sign-in mailbox cooldown and hourly cap); an account with two-step on also sends an authenticator `code` (recovery codes are refused). Wrong proofs count on the sign-in and factor lockouts (429 when locked, 5 a minute per account). `DELETE /auth/users/me` accepts a fresh stamp in place of a sign-in under ten minutes old; the 403 `recent_sign_in_required` body is unchanged. A fresh sign-in or stamp (same 403) is also required by `PATCH /auth/users/me` when it changes the email, `PATCH /auth/users/me/password`, `POST /auth/users/me/security/2fa/setup` and `POST /auth/users/me/email-change/code`. `POST .../2fa/disable` and `POST /auth/users/me/security/recovery-codes` need the confirm stamp itself (a recent sign-in alone gets the same 403; a passkey stamp does not count) or, instead of it, the full proof in the body: the password and an authenticator or recovery code (`code` sent; an account with no password also sends `email_code`, the code from `POST /auth/users/me/security/2fa/code`, on both routes), so someone who signed in with a recovery code after losing the app can still turn two-step off or replace the codes. Their old proofs are optional and still checked when sent: `password`, `code` and `email_code` (disable answers 422 for a password or emailed code with no authenticator code), `current_password` (password change). A password or email change keeps the requesting session signed in and ends every other one; `PATCH /auth/users/me/password` answers 400 for an account with no password. **New email:** `POST /auth/users/me/email-change/code` takes `{email}` and mails a 6-digit code to that NEW address (the reply is the same for an address another account uses; nothing is sent then). `PATCH /auth/users/me` with a different `email` needs that code as `email_code` (400 `email_change_proof_required` without it, 400 for a wrong, expired or used code, 409 if the address was taken meanwhile); the old address stays the sign-in and reset address until then, the proven address is marked verified and the old address is told. Sends and changes share 10 attempts an hour per account (429). The per-mailbox code cooldown and hourly cap answer the same 200 as a sent code and send nothing, so they say nothing about a mailbox. A completed change deletes the account's other pending email-change codes. `current_password` is no longer read for an email change. Studio sessions (#3618): an `app="bookings"` token may call `GET /auth/users/me/security`, `POST /auth/users/me/confirm/code` and `POST /auth/users/me/confirm` (`CONFIRM_IDENTITY_APPS`) and no other own-account route; `GET /auth/users/me/security` then returns only `has_password`, `totp_enabled` and `email_verified` (empty `sessions`, zero counts, no google or role flags).
 
@@ -148,6 +148,11 @@ tax, NIS or bank field exists in any request, response or export.
   the first and last name of that user, or null when no user is linked. They are
   additive display fields for the same readers; no other personal detail is sent.
   The rule state is snapshotted onto deduction lines when a period computes.
+- Tax bands: every band except the last needs a width above zero, and the last
+  band has none. The rule is checked when a table is created and again when it
+  is confirmed (`OWNER_CONFIRMED` or `CONFIRMED`), so a table stored before the
+  rule cannot be confirmed with a missing width. A breach is a 400 whose message
+  says which band: its number, or the last band.
 - Deduction types follow the same gate as tax tables and schemes: created
   `PROVISIONAL`, confirmed by someone else with `hr.payroll.tables.confirm`, and
   an unconfirmed type blocks issue. `requires_authorisation` is not settable on
@@ -865,8 +870,8 @@ they administer only (offboarding needs `hr.staff.offboard`, registration approv
 department or employee it acts on), and anything else gets 404, while a missing
 organisation gets 403 (the OpenAPI 403 and 404 descriptions on these operations say the same).
 Superusers keep every organisation. Role bundles
-(`/hr/setup/roles`) and product-access policies stay superuser-only because they are
-shared across organisations (issue #1080).
+(`/hr/setup/roles`) stay superuser-only because they are shared across organisations
+(issue #1080), and changing one needs a recent step-up (#4203); product-access policies need `wxproducts.access.manage` (#3424).
 `POST /auth/token` (machine clients) still requires staff approval.
 `POST /auth/email-code/start` and `/verify` sign in to the account with a
 6-digit emailed code (the first verified code creates the account when sign-up is
@@ -2295,7 +2300,7 @@ CAP XML signing (ADR-0089, #914) is off unless `CAP_SIGNING_CERT` and `CAP_SIGNI
 
 `sent` is the time an alert went out: publish (normal and emergency) stamps it, and so do cancellations. The drafting time is not kept. The CAP settings `wmo_oid` must be a WMO OID of the form `2.49.0.1.<country>.<authority>` (digits and dots only); anything else is a 422.
 
-The public routes (`/api/cap/alerts`, `/alerts/{identifier}`, `/past`, `/latest-active`) return `CapAlertPublicView`, which drops `schema_conformant`, `schema_error`, `import_source`, `created_by_user_id` and `updated_by_user_id` (who created or changed an alert is not public). `note` stays: the CAP XML publishes it too. Staff routes return the full `CapAlertPublic`. `GET /api/v1/cap/alerts/by-identifier/{identifier}` (`cap.alert.read`) is the staff detail lookup by CAP identifier, including drafts and imports. Staff alerts carry `allowed_actions`: the actions their `lifecycle_state` allows (`submit`, `approve`, `publish`, `emergency_publish`, `cancel`, `expire`), from the table in `src/cap/transitions.py`. It depends on the state only, so the permission and approval-policy checks still apply when an action is requested.
+The public routes (`/api/cap/alerts`, `/alerts/{identifier}`, `/past`, `/latest-active`) return `CapAlertPublicView`, which drops `schema_conformant`, `schema_error`, `import_source`, `created_by_user_id` and `updated_by_user_id` (who created or changed an alert is not public). `note` stays: the CAP XML publishes it too. Staff routes return the full `CapAlertPublic`. `GET /api/v1/cap/alerts/by-identifier/{identifier}` (`cap.alert.read`) is the staff detail lookup by CAP identifier, including drafts and imports. `GET /api/v1/cap/alerts/{alert_id}/xml` (`cap.alert.read`) returns the CAP XML of any alert, whatever its status or scope (the public XML feed serves Actual, Public only); the latest snapshot, or an unsigned preview for an alert never published. `GET /api/v1/cap/alerts/{alert_id}` also fills `cancelled_by_identifier` (and `replaced_by_identifier`) from the published Cancel or Update message that references the alert. Staff alerts carry `allowed_actions`: the actions their `lifecycle_state` allows (`submit`, `approve`, `publish`, `emergency_publish`, `cancel`, `expire`), from the table in `src/cap/transitions.py`. It depends on the state only, so the permission and approval-policy checks still apply when an action is requested. Staff alerts also carry `self_approved`, `review_pending`, `reviewed_by_user_id` and `reviewed_at` (ADR-0023 amendment, 2026-12-20): the author approving their own warning is allowed only while the `cap` approval policy sets `allow_self_approval`, otherwise 403 with code `CAP_SELF_APPROVAL_NOT_ALLOWED`; a self-approved warning publishes at once and `POST /api/v1/cap/alerts/{alert_id}/reviews` with `reviewed` from someone other than the author (`cap.alert.review`) ends `review_pending`, also after it is published. `GET /api/v1/cap/alerts?review_pending=true` lists the warnings still waiting. Everyone who saved an edit counts as an author, like the creator: they may approve only while the policy allows and may not review; `GET /api/v1/cap/alerts/{alert_id}` returns them as `author_user_ids`.
 
 Feeds and URL imports are fetched only over https (plain http only for a registered feed that uses it), through a helper that connects to the address the host check validated, rebuilds the URL from parsed components, does not follow redirects, and caps the body at 5 MB.
 
@@ -2311,8 +2316,9 @@ Only Public alerts with `status=Actual` create CAP publish side-effect jobs. The
 worker also skips previously queued jobs for any other status or scope, so an
 Exercise/Test/System or Restricted/Private message cannot reach webhook or other
 publish handlers through the job outbox. Public
-JSON alert routes retain CAP status so the GMS site can label drills. XML remains
-retrievable by identifier for a public Exercise message; RSS and GeoJSON omit it.
+JSON alert routes retain CAP status so the GMS site can label drills. The XML by
+identifier is served for Actual messages only (a public Exercise, Test or System
+message answers 404), and RSS and GeoJSON omit them too.
 RSS cancellation retention is 24 hours, so consumers needing guaranteed complete
 message history must use a durable CAP delivery integration rather than treat RSS
 as an event log.
@@ -2429,7 +2435,7 @@ readiness still requires a staff credential and complete active employment.
 
 Authenticated `GET /api/v1/auth/access/me` returns effective role names, permission keys and the independent superuser flag. `GET /api/v1/hr/organisation` returns the source organisation catalogue without employee identities.
 
-Superuser-only endpoints: `GET`/`POST /api/v1/hr/setup/organisation` preview/apply an additive import; `GET /api/v1/hr/setup/workflows` and `PUT /api/v1/hr/setup/workflows/{template_id}` read/save future workflow configurations (they moved to the elevated global keys `hr.workflows.read` and `hr.workflows.manage`, #3424: a non-superuser holder needs an MFA session and sees or saves only the templates of organisations where they hold the key organisation-wide (ALL scope; employment, training or a scoped role does not count), 403 otherwise, and a named approver must have live employment or an active role assignment there (400); weakening approval rules still needs `hr.approval_policy.weaken` and a step-up); `GET /api/v1/auth/access-reviews` lists scoped and legacy grants plus review history; `POST /api/v1/auth/access-reviews/{assignment_id}` records RETAIN or REVOKE with a reason and needs `auth.access_reviews.decide` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3). Self-review is forbidden. Workflow inbox items expose purpose, label, blocking status and step ID; action requests may identify the exact step so nonblocking recording remains addressable after final approval.
+Governance endpoints, superuser-only unless a key is named: `GET`/`POST /api/v1/hr/setup/organisation` preview/apply an additive import; `GET /api/v1/hr/setup/workflows` and `PUT /api/v1/hr/setup/workflows/{template_id}` read/save future workflow configurations (they moved to the elevated global keys `hr.workflows.read` and `hr.workflows.manage`, #3424: a non-superuser holder needs an MFA session and sees or saves only the templates of organisations where they hold the key organisation-wide (ALL scope; employment, training or a scoped role does not count), 403 otherwise, and a named approver must have live employment or an active role assignment there (400); weakening approval rules still needs `hr.approval_policy.weaken` and a step-up); `GET /api/v1/auth/access-reviews` lists scoped and legacy grants plus review history and needs `auth.access_reviews.read` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session; each read is audited as `people_read`, #3424 slice 3); `POST /api/v1/auth/access-reviews/{assignment_id}` records RETAIN or REVOKE with a reason and needs `auth.access_reviews.decide` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3). Self-review is forbidden. Workflow inbox items expose purpose, label, blocking status and step ID; action requests may identify the exact step so nonblocking recording remains addressable after final approval.
 
 See the [GAA governance launch procedure](../operations/gaa-governance-launch.md) for scope semantics, source uncertainties and preservation guarantees.
 
@@ -2854,7 +2860,7 @@ ADR-0025; the same station 78958 data as `/public/month-summary`), rate limited
 indices for the year and each month: TXx and TNn (highest section 3 Tx, lowest Tn;
 spot air temperatures are not used), Rx1day (highest 24 h rainfall), R10mm (days of
 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day with no total
-or a calendar gap ends a run), R20mm (days of 20 mm or more), PRCPTOT (rain total on
+or a calendar gap ends a run; the annual value counts the runs ending in the year, so one may start the year before, and a month looks only inside itself), R20mm (days of 20 mm or more), PRCPTOT (rain total on
 wet days, 1 mm or more), SDII (PRCPTOT over the number of wet days; `null` with none),
 Rx5day (highest total over 5-day windows ENDING in the period, ETCCDI RR_kj: a window
 ending on days 1 to 4 counts for that month and may start in the previous month or
@@ -2872,8 +2878,15 @@ The current, unfinished year therefore reads incomplete, not low. This changed t
 first six indices too (TXx, TNn, Rx1day, R10mm, CDD, CWD): a sparse month or year that
 used to publish a value now returns `null` with the variable in `incomplete`.
 `provisional` is true unless every contributing
-reading is `accepted` or `historical`; `climate` is `null` with no readings. No
-1991-2020 baseline or percentile indices yet (#992).
+reading is `accepted` or `historical`; `climate` is `null` with no readings for the
+year. `years` (added for the yearly chart) lists every year with readings, oldest
+first, as `{year, annual, provisional, to_date}` under the same rules, whichever
+`year` was asked for; `to_date` (also on `climate`) is true until the year is over.
+`years` is `null` when it cannot be calculated within the wait (2.5 s; a failure is
+remembered for 15 s), and the answer is then cached `public, max-age=15`. The API
+skips a reading it can't parse. The API caches the yearly values for up to 15 minutes, so `years` can lag
+a newly accepted or corrected reading by that long (plus the page's own cache).
+Readings dated before 1900 are not read. No 1991-2020 baseline or percentile indices yet (#992).
 
 `GET /api/v1/eregister/public/month-summary[?month=YYYY-MM]` is anonymous, rate
 limited (60/minute per IP) and cached (`public, max-age=300,
@@ -3241,7 +3254,8 @@ back WIS2 or email. `GET /observations` takes `state=` (comma separated, for
 example `draft,qc_pending`), `reviewed=true|false` (the review queue is
 `state=accepted&reviewed=false`), `limit` and `offset`, and returns `total`.
 SYNOP rows carry `coded` (the FM 12 row), `issues` (validation findings,
-warnings included) and `actor_name` (who recorded it).
+warnings included) and `actor_name` (who recorded it: first and last
+name, or null when the account has none to show; never an email address).
 
 `POST /observations` validates a SYNOP: errors (including a keyed day or hour that
 differs from `observed_at` in UTC) are `422` with `detail.message` and
@@ -4089,18 +4103,27 @@ is no longer checked by any route, bundles still hold it).
   them, no default role does) and a fresh step-up; a non-superuser holder also needs an
   MFA session (#3424 B3). A non-superuser holder is also refused (403) creating,
   renaming to, renaming or deleting a role whose name a notification setting lists in
-  `recipient_roles`, so a key holder cannot redirect or drop notifications.
-- `GET /auth/admin/roles/{role_id}/holders`: superuser only. Plain links plus
+  `recipient_roles`, so a key holder cannot redirect or drop notifications. Everyone,
+  superusers included, is refused (400) a role name the audit log uses as a label
+  (`superuser`, `none`), alone or as one part of a comma-separated name, on these routes
+  and on `/auth/roles`. A role that already has such a name keeps it until renamed.
+- `GET /auth/admin/roles` and `/{role_id}` need `auth.role_definitions.read`,
+  `GET /auth/admin/role-assignments` needs `auth.role_assignments.read` and
+  `GET /auth/admin/organisations` needs `organisations.platform.read` (elevated global
+  keys; a superuser holds them, the `auth.*` ones are in no default role; a
+  non-superuser holder needs an MFA session, #3424 slice 3).
+- `GET /auth/admin/roles/{role_id}/holders`: needs `auth.role_holders.read` (same
+  rules). Plain links plus
   organisation assignments inside their effective window, in one SQL union with
   paging. A plain link has no recorded date, so `since` is null for it.
 - `GET /auth/admin/people/{user_id}`: same admission as the people list
   (superuser while `admin-console-roles` is off, `user.read.all` while on). Adds
   `role_links` and live `assignments` to the list fields; unknown id is 404.
-- `GET /auth/admin/organisations?search=`: superuser only; `id` and `name` of
+- `GET /auth/admin/organisations?search=`: `id` and `name` of
   organisations that have an HR employer row (the only ones an assignment can
   name), for the grant picker.
-- The holder and person reads write a `people_read` audit row (ids and counts,
-  never search text). The organisation picker reads no personal data and is not
+- The holder, role assignment and person reads, and `GET /auth/access-reviews`, write a
+  `people_read` audit row (ids and counts, never search text). The organisation picker reads no personal data and is not
   audited.
 
 ## Passkeys (`/auth/passkeys`, ADR-0082, #3092)

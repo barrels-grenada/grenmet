@@ -35,7 +35,7 @@ export function transportGetAccessQueryOptions(
   const queryKey = transportGetAccessQueryKey();
   return queryOptions<
     TransportAccess,
-    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     TransportAccess,
     typeof queryKey
   >({
@@ -64,7 +64,7 @@ export function useTransportGetAccess<
     query?: Partial<
       QueryObserverOptions<
         TransportAccess,
-        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
@@ -97,7 +97,7 @@ export function useTransportGetAccess<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<ApiError | ValidationErrorResponse>
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
   return withQueryKey(queryResult, queryKey as TQueryKey);

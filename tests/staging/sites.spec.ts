@@ -1,7 +1,12 @@
 import type { Page } from "@playwright/test";
 import { formatReport, watchContextHealth } from "./page-health";
 import type { Site, SitePage } from "./sites";
-import { CONSOLE_ERROR_ALLOWLIST, SITES } from "./sites";
+import {
+  ANALYTICS,
+  CONSOLE_ERROR_ALLOWLIST,
+  isAbortedAnalyticsLoad,
+  SITES,
+} from "./sites";
 import { expect, host, test } from "./staging";
 
 /**
@@ -30,14 +35,7 @@ function collectConsoleErrors(page: Page): string[] {
   return errors;
 }
 
-/**
- * Analytics hosts the sites load (CSP in apps/web/barrels/vercel.json, PostHog
- * and Google Analytics in packages/ui). The production runs abort these so the
- * smoke never counts as a visitor; aborted requests are not console errors.
- */
-const ANALYTICS =
-  /(?:cloudflareinsights\.com|\/cdn-cgi\/rum|posthog\.com|googletagmanager\.com|google-analytics\.com|analytics\.google\.com|doubleclick\.net)/iu;
-
+/** Chrome logs each aborted request as a console error; see isAbortedAnalyticsLoad. */
 async function blockAnalytics(page: Page): Promise<void> {
   await page.route(ANALYTICS, (route) => route.abort());
 }
@@ -93,9 +91,9 @@ for (const site of SITES) {
       stagingDomain,
     }) => {
       // The Pages sites are production hosts. The configured `page` carries the
-      // staging basic-auth credentials and consent cookie (a test.use override
-      // of undefined falls back to the config value, so it cannot drop them),
-      // so these sites run in a fresh context created without either.
+      // staging consent cookie and the Access routing (a test.use override of
+      // undefined falls back to the config value, so it cannot drop them), so
+      // these sites run in a fresh context created without either.
       const fresh =
         site.host.kind === "pages" ? await browser.newContext() : undefined;
       try {
@@ -118,7 +116,12 @@ for (const site of SITES) {
           })
           .toBe(true);
         expect(errors, `${site.name}: console errors`).toEqual([]);
-        expect(formatReport(health), `${site.name}: page health`).toBe("");
+        expect(
+          formatReport(
+            health.filter((issue) => !isAbortedAnalyticsLoad(issue))
+          ),
+          `${site.name}: page health`
+        ).toBe("");
       } finally {
         await fresh?.close();
       }

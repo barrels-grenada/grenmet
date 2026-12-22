@@ -508,9 +508,8 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY}
       EMAIL_HASH_PEPPER: ${EMAIL_HASH_PEPPER:-}
       # Optional integrations (2026-10-18); empty values fall back to defaults.
-      MBIA_CONTACT_RECIPIENT: ${MBIA_CONTACT_RECIPIENT:-}
-      BARRELS_CONTACT_RECIPIENT: ${BARRELS_CONTACT_RECIPIENT:-}
-      GMS_DATA_REQUEST_RECIPIENT: ${GMS_DATA_REQUEST_RECIPIENT:-}
+      # Contact-form inboxes (MBIA, Barrels, GMS data requests) stay on the API: only
+      # src/contact_forms/service.py reads them and the worker never imports it (#2373).
       EREGISTER_OBS_RECIPIENTS: ${EREGISTER_OBS_RECIPIENTS:-}
       EREGISTER_SEND_REQUIRE_ACCEPTED: ${EREGISTER_SEND_REQUIRE_ACCEPTED:-}
       WIS2BOX_S3_ENDPOINT_URL: ${WIS2BOX_S3_ENDPOINT_URL:-}
@@ -532,7 +531,6 @@ services:
       WEBPUSH_VAPID_PRIVATE_KEY: ${WEBPUSH_VAPID_PRIVATE_KEY:-}
       WEBPUSH_CONTACT: ${WEBPUSH_CONTACT:-}
       PAYMENTS_STRIPE_SECRET_KEY: ${PAYMENTS_STRIPE_SECRET_KEY:-}
-      PAYMENTS_STRIPE_WEBHOOK_SECRET: ${PAYMENTS_STRIPE_WEBHOOK_SECRET:-}
       PAYMENTS_STRIPE_SUCCESS_URL: ${PAYMENTS_STRIPE_SUCCESS_URL:-}
       PAYMENTS_STRIPE_CANCEL_URL: ${PAYMENTS_STRIPE_CANCEL_URL:-}
       META_PAGE_ID: ${META_PAGE_ID:-}
@@ -546,6 +544,10 @@ services:
       EMAIL_RENDER_URL: ${EMAIL_RENDER_URL:-}
       EMAIL_RENDER_SECRET: ${EMAIL_RENDER_SECRET:-}
       NOTIFICATIONS_WEB_BASE_URL: https://gms.${BASE_DOMAIN}
+      # Notification emails keep a link only to the portal or a registered app
+      # (notifications/dispatch.py link_url); without this, an HR app link (flag
+      # hr-app-notification-links) is dropped from the email (#4265).
+      HR_APP_URL: https://hr.${BASE_DOMAIN}
       NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS: ${NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS?Render notification policy before deployment}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-false}
@@ -1515,7 +1517,7 @@ services:
       - "traefik.http.middlewares.unused-redirect${ROUTER_SUFFIX}.redirectregex.regex=^.*"
       - "traefik.http.middlewares.unused-redirect${ROUTER_SUFFIX}.redirectregex.replacement=https://barrels.gd/"
       - "traefik.http.middlewares.unused-redirect${ROUTER_SUFFIX}.redirectregex.permanent=false"
-      # Staging keeps its basic auth and noindex in front, like every web host.
+      # Staging keeps its noindex in front, like every web host.
       - "traefik.http.middlewares.edge-unused${ROUTER_SUFFIX}.chain.middlewares=${STAGING_WEB_MIDDLEWARES:-}${STAGING_WEB_MIDDLEWARES:+,}unused-redirect${ROUTER_SUFFIX}"
       # Request body limit for the routers that accept uploads (API, CMS, Adminer;
       # 413 above it). Largest API upload: an HR document (25 MiB,
@@ -1537,11 +1539,9 @@ services:
       - "traefik.http.middlewares.edge-api-intake${ROUTER_SUFFIX}.chain.middlewares=body-intake${ROUTER_SUFFIX}${STAGING_API_MIDDLEWARES:+,}${STAGING_API_MIDDLEWARES:-}"
       - "traefik.http.middlewares.edge-cms${ROUTER_SUFFIX}.chain.middlewares=body-upload${ROUTER_SUFFIX}${STAGING_WEB_MIDDLEWARES:+,}${STAGING_WEB_MIDDLEWARES:-}"
       # Staging protection (referenced only through STAGING_*_MIDDLEWARES; unused
-      # and unbuilt in production). Web hosts: basic auth + noindex. The API gets
-      # noindex only: browser apps call it cross-origin.
-      - "traefik.http.middlewares.staging-auth${ROUTER_SUFFIX}.basicauth.users=${STAGING_BASIC_AUTH_USERS:-}"
-      - "traefik.http.middlewares.staging-auth${ROUTER_SUFFIX}.basicauth.realm=GrenMet staging"
-      - "traefik.http.middlewares.staging-auth${ROUTER_SUFFIX}.basicauth.removeheader=true"
+      # and unbuilt in production). Access is one Cloudflare Access gate in front of
+      # every staging host (the API host is open by an Access bypass: browser apps
+      # call it cross-origin), so Traefik only marks responses noindex.
       - "traefik.http.middlewares.staging-noindex${ROUTER_SUFFIX}.headers.customResponseHeaders.X-Robots-Tag=noindex, nofollow"
     networks:
       - grenmet

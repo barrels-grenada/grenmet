@@ -17,6 +17,7 @@ import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.
 
 type AuthCreateRoleResponses = {
   "201": RolePublic;
+  "400": ApiError;
   "401": ApiError;
   "403": ApiError;
   "422": ValidationErrorResponse;
@@ -24,7 +25,7 @@ type AuthCreateRoleResponses = {
 
 /**
  * `POST /api/v1/auth/roles`
- * @description Create a role (superuser only; the admin console also needs a recent step-up).
+ * @description Create a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).
  * @summary Create role
  */
 export function authCreateRole<ThrowOnError extends boolean = true>(

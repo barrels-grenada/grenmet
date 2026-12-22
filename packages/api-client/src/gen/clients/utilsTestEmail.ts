@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { Message } from "../models/Message.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -19,11 +20,13 @@ type UtilsTestEmailResponses = {
   "401": ApiError;
   "403": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "502": ApiError;
 };
 
 /**
  * `POST /api/v1/utils/test-email/`
- * @description Sends a test email to the requested address. This administrative endpoint requires an active superuser.
+ * @description Sends a fixed test email to the requested address, at most five a minute for each account and five an hour to each mailbox (failed attempts count). Needs operations.test_email.send (a superuser holds it, no default role does).
  * @summary Send a test email
  */
 export function utilsTestEmail<ThrowOnError extends boolean = true>(

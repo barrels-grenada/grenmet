@@ -69,7 +69,7 @@ export function capGetAlertDisseminationQueryOptions(
 
 /**
  * `GET /api/v1/cap/alerts/{alert_id}/dissemination`
- * @description The channels, times and people recorded for one warning, and the post-event review notes. Requires `cap.alert.read`.
+ * @description The channels, times and people recorded for one warning, and the post-event review notes, each with the name of the person who recorded it. Requires `cap.alert.read`.
  * @summary Read a warning's dissemination log and review notes
  */
 export function useCapGetAlertDissemination<

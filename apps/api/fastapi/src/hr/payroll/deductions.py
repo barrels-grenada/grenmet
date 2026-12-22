@@ -771,12 +771,22 @@ async def _refuse_overlap(
         )
 
 
+def _check_band_widths(widths: list[int | None]) -> None:
+    """Every band but the last has a width above zero; the last has none."""
+    if not widths or widths[-1] is not None:
+        raise AppException("The last tax band must have no upper limit", 400)
+    for number, width in enumerate(widths[:-1], start=1):
+        if width is None or width <= 0:
+            raise AppException(
+                f"Tax band {number} must have a width greater than zero", 400
+            )
+
+
 async def create_tax_table(
     session: AsyncSession, actor: User, payload: TaxTableCreate, *, token: str
 ) -> TaxTable:
     await _require_writer(session, actor, payload.organisation_id, token)
-    if not payload.bands or payload.bands[-1].width_minor is not None:
-        raise AppException("The last tax band must have no upper limit", 400)
+    _check_band_widths([band.width_minor for band in payload.bands])
     await _refuse_overlap(
         session,
         TaxTable,
@@ -881,6 +891,13 @@ async def set_table_state(
         raise AppException(
             "Someone other than the table's creator must confirm it", 403
         )
+    if kind == "tax" and payload.rule_state is not TableState.PROVISIONAL:
+        stored = await session.scalars(
+            select(TaxBand.width_minor)
+            .where(TaxBand.tax_table_id == record.id)
+            .order_by(TaxBand.sort_order)
+        )
+        _check_band_widths(list(stored))
     previous = record.rule_state
     transitions.set_table_state(
         record, payload.rule_state, confirmer_id=actor.id, at=utc_now()

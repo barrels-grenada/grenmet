@@ -11,6 +11,8 @@ export interface StaffIdentity {
   fastapiUserId: string;
   isSuperuser: boolean;
   permissionKeys?: string[];
+  /** The name to show beside their work, or null; the API decides. Never stored. */
+  shownName?: string | null;
   username: string;
 }
 export async function readFastApiIdentity(
@@ -60,6 +62,7 @@ export async function readFastApiIdentity(
       email: user.email,
       isSuperuser: Boolean(user.is_superuser),
       permissionKeys: user.permission_keys,
+      shownName: user.shown_name ?? null,
     };
   } catch (error) {
     if (

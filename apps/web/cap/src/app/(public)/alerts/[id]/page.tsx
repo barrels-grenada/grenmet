@@ -1,3 +1,4 @@
+import { EventIconsCredit } from "@barrelsgd/gms/components/event-icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +8,7 @@ import { PrintButton } from "@/components/print-button";
 import { ShareAlertButton } from "@/components/share-alert-button";
 import { formatWhen, isInForce, toAlertView } from "@/lib/alerts";
 import { fetchAlert } from "@/lib/cap-api";
+import { fetchEventIcons } from "@/lib/event-icons";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +53,7 @@ export default async function AlertPage({
   const { id } = await params;
   const identifier = safeDecode(id);
   const now = new Date();
+  const iconsRequest = fetchEventIcons();
   const result = await fetchAlert(identifier);
 
   if (result.status === "not-found") {
@@ -78,6 +81,7 @@ export default async function AlertPage({
     ? { ...baseView, endedAt: replacementSent }
     : baseView;
 
+  const icons = await iconsRequest;
   const ended = !isInForce(view, now);
   const xmlHref = `/feeds/alerts/${encodeURIComponent(view.identifier)}.xml`;
 
@@ -85,7 +89,7 @@ export default async function AlertPage({
     <article className="space-y-5">
       <FeedStatus now={now} result={result} />
       <div className="rounded-gm-card border-gm-border overflow-hidden border">
-        <LevelStrip ended={ended} view={view} />
+        <LevelStrip ended={ended} icons={icons} view={view} />
         <div className="space-y-4 p-4">
           <h1 className="text-gm-heading text-heading-lg font-semibold">
             {view.headline}
@@ -171,6 +175,10 @@ export default async function AlertPage({
           All active alerts
         </Link>
       </div>
+      <EventIconsCredit
+        catalogue={icons}
+        className="text-body-sm text-gm-text-secondary"
+      />
     </article>
   );
 }

@@ -18,7 +18,7 @@ def restore(manifest, destination):
     for artifact in manifest["artifacts"]:
         key = artifact["key"]
         parts = Path(key).parts
-        if len(parts) < 4 or parts[0] != manifest["environment"] or parts[1] not in {"objects", "sutron", "weather"} or ".." in parts:
+        if len(parts) < 4 or parts[0] != manifest["environment"] or parts[1] not in {"objects", "sutron", "weather", "cms-media"} or ".." in parts:
             raise ValueError("Invalid backup artifact path")
         path = destination.joinpath(*parts[3:])
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

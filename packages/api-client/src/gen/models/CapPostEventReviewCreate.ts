@@ -5,6 +5,7 @@
 
 export type CapPostEventReviewCreate = {
   /**
+   * @description A blank note is refused.
    * @minLength 1
    * @maxLength 4000
    */

@@ -2,7 +2,7 @@
 
 import logging
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import literal, select
@@ -167,6 +167,12 @@ async def create_session(
             mfa_credential_id = source.mfa_credential_id
             sign_in_credential_id = source.sign_in_credential_id
             privileged_floor = privileged_floor or source.privileged
+    # The columns are timestamptz: a naive stamp would be read in the database
+    # session's zone, not UTC, so it is made aware here (a caller meant UTC).
+    if mfa_verified_at is not None and mfa_verified_at.tzinfo is None:
+        mfa_verified_at = mfa_verified_at.replace(tzinfo=UTC)
+    if step_up_verified_at is not None and step_up_verified_at.tzinfo is None:
+        step_up_verified_at = step_up_verified_at.replace(tzinfo=UTC)
     if mfa_verified_at is None:
         # A step-up stands on the factor check; without one it cannot be carried.
         step_up_verified_at = None

@@ -86,3 +86,24 @@ available and are recorded; the audited emergency publish and the privileged-MFA
 requirement for anyone who can approve or publish are unchanged. This supersedes
 decision 1's "different person" rule only. Recorded on 2026-10-23 as an owner
 decision and confirmed here for the split landing PR (part 1 of the GMS/GAA work).
+
+## Amendment (2026-12-20): self-approval follows the policy, with a follow-up review
+
+Decided by the project owner on 20 December 2026.
+
+- Self-approval is no longer unconditional. The author may approve their own
+  warning only while the `cap` approval policy (`ApprovalPolicy.allow_self_approval`,
+  set in HR Setup) is on; the default for GMS is on. With it off the author's
+  approval is refused (403, code `CAP_SELF_APPROVAL_NOT_ALLOWED`). An approver
+  who is not the author is never affected. Until now the flag was stored and
+  never read.
+- A self-approved warning is recorded as such (`self_approved`) and shows
+  "review pending". Publishing is not delayed.
+- Someone other than the author who holds `cap.alert.review` (default role
+  `cap-approver`) marks it reviewed, also after it is published, expired or
+  cancelled. Who and when are stored (`reviewed_by_user_id`, `reviewed_at`) and
+  a `reviewed` audit event is written. The author cannot review their own warning.
+- Unchanged: the lifecycle, the separate approve and publish keys, privileged
+  MFA, the audited emergency publish.
+- Consequence: the desk lists review-pending warnings; GMS decides who holds
+  `cap.alert.review`.

@@ -45,8 +45,11 @@ SETUP_RESPONSES: dict[int | str, dict[str, Any]] = {
     409: {"model": ApiError, "description": "Setup conflict"},
 }
 
-# Deciding an access review needs the global key (a superuser holds it); reading the
-# review list stays superuser-only (#3424 B3).
+# Reading the review list and deciding a review each need their own global key; a
+# superuser holds both (#3424 B3 and slice 3).
+ReviewReader = Annotated[
+    User, Depends(require_global_permission("auth.access_reviews.read"))
+]
 ReviewDecider = Annotated[
     User, Depends(require_global_permission("auth.access_reviews.decide"))
 ]
@@ -72,10 +75,10 @@ async def read_effective_access(
     response_model=access.AccessReviewData,
     status_code=200,
     summary="Review staff access",
-    description="Administrators review assignments, permission bundles and historical decisions.",
+    description="Assignments, permission bundles and historical decisions in every organisation. Needs the auth.access_reviews.read key (a superuser holds it) and, for a key holder who is not a superuser, a two-step session. Every read is audited as people_read.",
 )
 async def read_access_reviews(
-    *, session: SessionDep, current_user: AdminUser
+    *, session: SessionDep, current_user: ReviewReader
 ) -> access.AccessReviewData:
     return await access.read_reviews(session, current_user)
 
@@ -127,7 +130,7 @@ async def read_role_configuration(
     response_model=RoleConfiguration,
     summary="Edit a role permission bundle",
     status_code=200,
-    description="Edit a role permission bundle.",
+    description="Replace the permission keys of a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console). 403 `step_up_required` without it.",
 )
 async def update_role_configuration(
     *,

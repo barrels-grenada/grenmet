@@ -19,6 +19,7 @@ from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.utils import verify_password
 from tests.factories import make_user
+from tests.totp_codes import wrong_authenticator_code
 
 ROUTE = "/api/v1/auth/password/reset/sign-in"
 NEW_PASSWORD = "a-fresh-unlisted-phrase-7"
@@ -117,7 +118,11 @@ async def test_two_step_account_must_give_its_authenticator_code_first(
     assert missing.json()["detail"] == MFA_REQUIRED
     wrong = await async_client.post(
         ROUTE,
-        json={"token": token, "new_password": NEW_PASSWORD, "totp_code": "000000"},
+        json={
+            "token": token,
+            "new_password": NEW_PASSWORD,
+            "totp_code": wrong_authenticator_code(secret),
+        },
     )
     assert wrong.status_code == 400
     # Nothing changed and the link is still good.
@@ -148,6 +153,7 @@ async def test_the_link_works_once(
     assert (await async_client.post(ROUTE, json=body)).status_code == 400
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_a_made_up_link_is_refused(async_client: httpx.AsyncClient) -> None:
     response = await async_client.post(
         ROUTE, json={"token": "made-up", "new_password": NEW_PASSWORD}

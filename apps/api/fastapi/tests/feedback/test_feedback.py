@@ -59,6 +59,7 @@ async def test_comment_is_optional_and_blank_becomes_none(
         {"helpful": "maybe"},
     ],
 )
+@pytest.mark.usefixtures("db_async")
 async def test_invalid_input_is_rejected(
     async_client: httpx.AsyncClient, overrides: dict[str, object]
 ) -> None:

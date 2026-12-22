@@ -17,6 +17,7 @@ import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.
 type TransportGetAccessResponses = {
   "200": TransportAccess;
   "401": ApiError;
+  "403": ApiError;
   "422": ValidationErrorResponse;
 };
 

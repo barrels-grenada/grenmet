@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import logging
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 
@@ -51,6 +52,7 @@ from src.cap.exceptions import (
     CapSigningFailedError,
     CapStateError,
     CapValidationFailedError,
+    SelfApprovalRefusedError,
 )
 from src.cap.feed_links import MAX_FEED_ENTRIES, entry_links
 from src.cap.import_coerce import coerce_for_import
@@ -123,9 +125,10 @@ from src.cap.sign import (
     sign_and_verify,
     signing_key_ref,
 )
-from src.cap.tasks import enqueue_publish_side_effects
+from src.cap.tasks import enqueue_picture_redraws, enqueue_publish_side_effects
 from src.cap.transitions import (
     CANCELLATION_STATE,
+    EVER_PUBLISHED_STATES,
     OPEN_STATES,
     REVIEWABLE_STATES,
     TRANSITIONS,
@@ -256,6 +259,7 @@ async def list_alerts(
     session: AsyncSession,
     current_user: User,
     lifecycle_state: CapLifecycleState | None = None,
+    review_pending: bool | None = None,
     skip: int = 0,
     limit: int = 100,
 ) -> tuple[list[CapAlertPublic], int]:
@@ -263,6 +267,10 @@ async def list_alerts(
     base = select(CapAlert)
     if lifecycle_state is not None:
         base = base.where(CapAlert.lifecycle_state == lifecycle_state)
+    if review_pending:
+        base = base.where(
+            CapAlert.self_approved.is_(True), CapAlert.reviewed_at.is_(None)
+        )
     total = await session.scalar(select(sa.func.count()).select_from(base.subquery()))
     stmt = (
         base.order_by(CapAlert.sent.desc())
@@ -300,10 +308,63 @@ async def get_alert(
     *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.read")
-    return await _to_public(
-        session=session,
-        alert=await get_alert_or_404(session=session, alert_id=alert_id),
+    alert = await get_alert_or_404(session=session, alert_id=alert_id)
+    public = await _to_public(session=session, alert=alert)
+    # Everyone counted as an author, so the desk hides the buttons the server
+    # would refuse (the server still enforces it).
+    public.author_user_ids = sorted(
+        await _content_authors(session=session, alert=alert), key=str
     )
+    # The desk shows where a cancelled or updated alert went, so a forecaster
+    # can follow the cycle forward. Any status and scope: the desk sees all.
+    successors = await session.execute(
+        select(CapAlert.identifier, CapAlert.msg_type)
+        .join(CapReference, CapReference.alert_id == CapAlert.id)
+        .where(
+            CapReference.identifier == alert.identifier,
+            CapAlert.msg_type.in_({CapMessageType.UPDATE, CapMessageType.CANCEL}),
+            CapAlert.lifecycle_state.in_(EVER_PUBLISHED_STATES),
+        )
+        .order_by(CapAlert.sent.desc())
+    )
+    for identifier, msg_type in successors.all():
+        if msg_type == CapMessageType.CANCEL:
+            public.cancelled_by_identifier = (
+                public.cancelled_by_identifier or identifier
+            )
+        else:
+            public.replaced_by_identifier = public.replaced_by_identifier or identifier
+    return public
+
+
+async def get_alert_xml(
+    *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
+) -> str:
+    """The CAP XML of one alert for a signed-in desk user, whatever its status.
+
+    The public XML feed serves Actual, Public alerts only; the desk also needs
+    to read Exercise, Test and System messages. The latest published snapshot
+    is returned; an alert never published has none, so the XML is rendered from
+    the saved alert (a preview, unsigned). CAP has no per-organisation owner:
+    ``cap.alert.read`` is the whole gate, as on ``GET /cap/alerts/{id}``.
+    """
+    require_permission(current_user=current_user, permission_key="cap.alert.read")
+    alert = await get_alert_or_404(session=session, alert_id=alert_id)
+    snapshot = (
+        (
+            await session.execute(
+                select(CapSnapshot)
+                .where(CapSnapshot.alert_id == alert.id)
+                .order_by(CapSnapshot.generated_at.desc())
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if snapshot is not None:
+        return snapshot.xml
+    public = await _to_public(session=session, alert=alert)
+    return alert_to_cap_xml(await _with_flagged_event_terms(session, public))
 
 
 # The whole fetch of a CAP document (host lookup included), not each read: a server sending a byte at a
@@ -498,6 +559,9 @@ async def update_alert(
     if can_transition(alert.lifecycle_state, "revert_to_draft"):
         _set_lifecycle(alert, "revert_to_draft")
         alert.approved_at = None
+        alert.self_approved = False
+        alert.reviewed_by_user_id = None
+        alert.reviewed_at = None
     alert.updated_by_user_id = current_user.id
     alert.updated_at = utc_now()
     session.add(alert)
@@ -856,9 +920,28 @@ async def approve_alert(
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.approve")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
-    # Owner decision 2026-10-23 (ADR-0023 amendment): the author may approve
-    # their own alert; an independent review is optional (record_review) and
-    # always audited.
+    from src.baseline.models import ApprovalPolicy
+
+    # ADR-0023 amendments (2026-10-23, 2026-12-20): the author may approve their
+    # own warning only while the CAP approval policy allows it. Publishing is not
+    # delayed; the warning is recorded as self-approved and waits for someone
+    # else to mark it reviewed (``record_review``).
+    # Everyone who wrote or edited the content counts as an author, not only the
+    # creator: otherwise a colleague could edit a warning and approve their own text.
+    self_approving = current_user.id in await _content_authors(
+        session=session, alert=alert
+    )
+    if self_approving:
+        policy = await session.get(ApprovalPolicy, "cap")
+        if policy is None or not policy.allow_self_approval:
+            raise SelfApprovalRefusedError()
+
+    def record_self_approval(row: CapAlert) -> None:
+        # Runs after the state check, so a refused transition changes nothing.
+        row.self_approved = self_approving
+        row.reviewed_by_user_id = None
+        row.reviewed_at = None
+
     return await _transition(
         session=session,
         current_user=current_user,
@@ -866,7 +949,33 @@ async def approve_alert(
         action="approve",
         note=payload.note,
         timestamp_field="approved_at",
+        after_state_check=record_self_approval,
     )
+
+
+async def _content_authors(*, session: AsyncSession, alert: CapAlert) -> set[uuid.UUID]:
+    """The creator plus every user who saved an edit of the alert's content.
+
+    Derived from the append-only ``update`` audit events rather than a stored
+    list: the audit trail cannot be edited, is written in the same transaction as
+    every edit, and needs no migration. It is deliberately the whole history, a
+    superset of "since the last return to Draft", so it can only refuse more.
+    """
+    editors = (
+        (
+            await session.execute(
+                select(CapAuditEvent.actor_user_id).where(
+                    CapAuditEvent.alert_id == alert.id,
+                    CapAuditEvent.action == "update",
+                    CapAuditEvent.actor_user_id.is_not(None),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    # A null actor (a system or deleted user) is dropped: it must never match anyone.
+    return {alert.created_by_user_id, *(editor for editor in editors if editor)}
 
 
 async def _has_approval(*, session: AsyncSession, alert: CapAlert) -> bool:
@@ -898,10 +1007,15 @@ async def record_review(
     """
     require_permission(current_user=current_user, permission_key="cap.alert.review")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
-    if alert.created_by_user_id == current_user.id:
+    if current_user.id in await _content_authors(session=session, alert=alert):
         from src.exceptions import AppException
 
         raise AppException("A review must come from someone other than the author", 403)
+    if payload.outcome == "reviewed" and alert.self_approved and not alert.reviewed_at:
+        # The follow-up review of a self-approved warning: who and when.
+        alert.reviewed_by_user_id = current_user.id
+        alert.reviewed_at = utc_now()
+        session.add(alert)
     return await _record_review_event(
         session=session,
         current_user=current_user,
@@ -919,7 +1033,9 @@ async def _record_review_event(
     action: str,
     note: str | None,
 ) -> CapAlertPublic:
-    if alert.lifecycle_state not in REVIEWABLE_STATES:
+    # A self-approved warning is reviewed after the fact, so it stays reviewable
+    # once published, expired or cancelled.
+    if alert.lifecycle_state not in REVIEWABLE_STATES and not alert.self_approved:
         raise CapStateError("Only a submitted or approved alert can be reviewed.")
     state = alert.lifecycle_state.value
     _record_audit(
@@ -1106,6 +1222,8 @@ async def _publish(
         signed=alert.signed,
         signing_failed=alert.signing_failed,
     )
+    for predecessor in replaced:
+        enqueue_picture_redraws(session=session, alert=predecessor)
     await notify_warning_changed(session=session, alert=alert, actor=current_user)
     await publish_alert_step(session, public)
     audit_payload: dict[str, object] = {"snapshot_id": str(snapshot.id)}
@@ -1258,6 +1376,7 @@ async def cancel_alert(
         signed=cancellation.signed,
         signing_failed=cancellation.signing_failed,
     )
+    enqueue_picture_redraws(session=session, alert=alert)
     _record_audit(
         session=session,
         alert_id=alert.id,
@@ -1431,9 +1550,12 @@ async def _transition(
     action: CapAction,
     note: str | None,
     timestamp_field: str,
+    after_state_check: Callable[[CapAlert], None] | None = None,
 ) -> CapAlertPublic:
     previous_state = alert.lifecycle_state.value
     _set_lifecycle(alert, action)
+    if after_state_check is not None:
+        after_state_check(alert)
     next_state = alert.lifecycle_state
     setattr(alert, timestamp_field, utc_now())
     alert.updated_by_user_id = current_user.id

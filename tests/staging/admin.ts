@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expectUrl } from "./signed-in-safe";
 import type { StagingAccount } from "./staging";
 import { appUrl, expect, host, signInWithPassword, test } from "./staging";
 
@@ -19,11 +20,14 @@ export async function openAdminConsole(
   path: string
 ): Promise<void> {
   await page.goto(host(stagingDomain, "admin", path));
-  await expect(page).toHaveURL(AUTH_HOST_URL);
+  await expectUrl(page, AUTH_HOST_URL);
   await signInWithPassword(page, account);
-  await expect(page).toHaveURL(ADMIN_HOST_URL, { timeout: 30_000 });
+  await expectUrl(page, ADMIN_HOST_URL, { timeout: 30_000 });
   const response = await page.goto(host(stagingDomain, "admin", path));
-  expect(response?.status(), path).toBeLessThan(400);
+  expect(
+    response?.status(),
+    "the admin page answered with an error"
+  ).toBeLessThan(400);
 }
 
 /**

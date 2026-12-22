@@ -4,6 +4,8 @@ Routers stay thin: admission, SQL listing and audit rows live here. Superuser-on
 writes keep ``require_superuser_mfa`` in the router dependency.
 """
 
+import re
+import unicodedata
 import uuid
 from collections.abc import Sequence
 
@@ -37,6 +39,7 @@ from src.auth.admin_schemas import (
 from src.auth.constants import (
     ERROR_INSUFFICIENT_PRIVILEGES,
     ERROR_ROLE_ASSIGNMENT_NOT_FOUND,
+    ERROR_ROLE_NAME_RESERVED,
     ERROR_ROLE_NOT_FOUND,
     ERROR_USER_NOT_FOUND,
 )
@@ -66,8 +69,15 @@ from src.organisations.models import Membership, MembershipStatus, PlatformOrgan
 from src.utils.datetime import utc_now
 
 PEOPLE_READ_PERMISSION = "user.read.all"
+ROLE_HOLDERS_READ_PERMISSION = "auth.role_holders.read"
+ROLE_ASSIGNMENTS_READ_PERMISSION = "auth.role_assignments.read"
 #: Audit entity for admin console reads and writes; ids and counts only.
 AUDIT_ENTITY = "admin_console"
+#: What ``acting_role`` writes when the actor used no role. No role may have these names.
+SUPERUSER_LABEL = "superuser"
+NO_ROLE_LABEL = "none"
+AUDIT_LABELS = frozenset({SUPERUSER_LABEL, NO_ROLE_LABEL})
+_ACTING_AS_LENGTH = 100
 
 
 async def console_roles_enabled(
@@ -93,13 +103,17 @@ async def require_people_reader(session: AsyncSession, user: User) -> None:
 def acting_role(actor: User, key: str | None = None) -> str:
     """Who the actor was: ``superuser``, or the console roles that carry ``key``."""
     if actor.is_superuser:
-        return "superuser"
+        return SUPERUSER_LABEL
     names = sorted(
         role.name
         for role in actor.roles
         if key is None or any(p.key == key for p in role.permissions)
     )
-    return ",".join(names)[:100] or "none"
+    label = ",".join(names) or NO_ROLE_LABEL
+    if len(label) <= _ACTING_AS_LENGTH:
+        return label
+    # Marked, so a name cut short never reads as a whole one.
+    return label[: _ACTING_AS_LENGTH - 1] + "…"
 
 
 async def _audit(
@@ -124,6 +138,28 @@ async def _audit(
         action=action,
         changes=changes,
     )
+
+
+async def audit_people_read(
+    session: AsyncSession,
+    actor: User,
+    *,
+    key: str,
+    entity_id: str,
+    changes: dict[str, tuple[object, object]],
+) -> None:
+    """One ``people_read`` entry for a read that shows who has access (ids and counts
+    only, never a person), then commit. ``key`` names the roles the actor used."""
+    await _audit(
+        session,
+        actor,
+        action="people_read",
+        entity_id=entity_id,
+        acting_as=acting_role(actor, key),
+        changes=changes,
+    )
+    # commit: a read changes nothing else, so this saves only its audit entry
+    await session.commit()
 
 
 # Roles ----------------------------------------------------------------------
@@ -214,6 +250,16 @@ def _is_reserved_role_name(name: str) -> bool:
     return lowered in _reserved_role_names() or lowered.startswith("console-")
 
 
+def _require_not_an_audit_label(name: str) -> None:
+    """Refuse, for superusers too, a role name the audit log writes as a label of its own.
+    ``acting_as`` lists role names separated by commas, so each part is checked. Only
+    ASCII letters and digits are compared, so case, spacing and invisible characters make no
+    difference."""
+    for part in unicodedata.normalize("NFKC", name).casefold().split(","):
+        if re.sub(r"[^a-z0-9]", "", part) in AUDIT_LABELS:
+            raise AppException(ERROR_ROLE_NAME_RESERVED, 400)
+
+
 def _require_unreserved_name(actor: User, name: str | None) -> None:
     """A role name is a privilege: renaming a role to a name the code grants by
     (an app's default role, staff) would hand its keys to everyone who gets that name.
@@ -245,6 +291,7 @@ async def _require_not_notification_recipient(
 async def create_role(
     session: AsyncSession, actor: User, role_in: RoleCreate
 ) -> uuid.UUID:
+    _require_not_an_audit_label(role_in.name)
     _require_unreserved_name(actor, role_in.name)
     await _require_not_notification_recipient(session, actor, role_in.name)
     role = Role(**role_in.model_dump())
@@ -274,6 +321,10 @@ async def update_role(
         raise NotFoundError(ERROR_ROLE_NOT_FOUND)
     if not actor.is_superuser and _is_reserved_role_name(role.name):
         raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
+    # An unchanged name passes, so a role that already has such a name can be edited. The
+    # console sends the name trimmed.
+    if role_in.name is not None and role_in.name.strip() != role.name.strip():
+        _require_not_an_audit_label(role_in.name)
     _require_unreserved_name(actor, role_in.name)
     await _require_not_notification_recipient(session, actor, role.name, role_in.name)
     changes: dict[str, tuple[object, object]] = {}
@@ -752,15 +803,13 @@ async def list_role_holders(
         )
         for uid, first, last, email, org_id, org_name, aid, since in rows
     ]
-    await _audit(
+    await audit_people_read(
         session,
         actor,
-        action="people_read",
+        key=ROLE_HOLDERS_READ_PERMISSION,
         entity_id=str(role_id),
-        acting_as=acting_role(actor),
         changes={"returned": (None, len(holders)), "role_holders": (None, True)},
     )
-    await session.commit()
     return holders, total
 
 

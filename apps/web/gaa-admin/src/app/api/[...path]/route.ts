@@ -1,8 +1,13 @@
+import {
+  contentSecurityPolicyNonceHeaders,
+  generateNonce,
+} from "@barrelsgd/ui/lib/content-security-policy";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { buildApiProxyUrl } from "@/lib/api-proxy-target";
 import { getAuthApiBaseUrl } from "@/lib/auth-config";
 import { isBackgroundRequest } from "@/lib/background-request";
+import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
 import { isSameOrigin, isWriteMethod } from "@/lib/request-guards";
 import {
@@ -11,6 +16,14 @@ import {
   isAuthApiError,
   readSessionCookie,
 } from "@/lib/server-session";
+
+/**
+ * Largest request body the proxy will read. The biggest upload staff make
+ * through this proxy is an HR document (the API accepts up to 25 MB and answers
+ * with its own 413 message above that). The extra 1 MB covers multipart framing,
+ * so that message stays reachable while an unbounded body is still stopped here.
+ */
+const MAX_REQUEST_BYTES = 26 * 1024 * 1024;
 
 const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
   "connection",
@@ -45,7 +58,10 @@ const FORWARDED_REQUEST_HEADERS = [
  * Organisation-zone modules that read `X-Barrels-Organisation`. The header is
  * forwarded for these paths only; FastAPI re-checks membership on every call.
  */
-const ORGANISATION_HEADER_PATHS = ["/api/v1/aviationmet/"] as const;
+const ORGANISATION_HEADER_PATHS = [
+  "/api/v1/aviationmet/",
+  "/api/v1/forecast-verification/",
+] as const;
 
 function buildUpstreamHeaders(
   request: NextRequest,
@@ -74,16 +90,49 @@ function buildUpstreamHeaders(
   return upstreamHeaders;
 }
 
-function buildUpstreamBody(
-  request: NextRequest
-): Promise<ArrayBuffer | undefined> {
+type BoundedBody =
+  | { status: "ok"; body: ArrayBuffer | undefined }
+  | { status: "too-large" };
+
+/** Reads the body up to MAX_REQUEST_BYTES, never more than that into memory. */
+async function readBoundedBody(request: NextRequest): Promise<BoundedBody> {
   if (request.method === "GET" || request.method === "HEAD") {
-    return Promise.resolve(undefined);
+    return { status: "ok", body: undefined };
+  }
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_REQUEST_BYTES) {
+    return { status: "too-large" };
+  }
+  if (!request.body) {
+    return { status: "ok", body: undefined };
   }
 
-  return request
-    .arrayBuffer()
-    .then((body) => (body.byteLength > 0 ? body : undefined));
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    total += value.byteLength;
+    if (total > MAX_REQUEST_BYTES) {
+      await reader.cancel();
+      return { status: "too-large" };
+    }
+    chunks.push(value);
+  }
+  if (total === 0) {
+    return { status: "ok", body: undefined };
+  }
+
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { status: "ok", body: body.buffer };
 }
 
 function buildProxyResponse(upstreamResponse: Response): NextResponse {
@@ -91,6 +140,27 @@ function buildProxyResponse(upstreamResponse: Response): NextResponse {
 
   for (const headerName of HOP_BY_HOP_RESPONSE_HEADERS) {
     responseHeaders.delete(headerName);
+  }
+  // The API sets no global no-store, and these responses are personal: a
+  // response with no Cache-Control of its own is never cached by a shared cache.
+  if (!responseHeaders.has("cache-control")) {
+    responseHeaders.set("cache-control", "private, no-store");
+  }
+
+  // src/proxy.ts no longer sees /api (its body would be copied first, #2351), so
+  // the app's policy is set here, as the proxy used to set it: a file the API
+  // sends and a person opens at its address (HTML, SVG) still gets the same
+  // nonce policy, with `frame-ancestors 'self'` so the PDF previews that frame
+  // these answers keep working. Appended, so a policy the API sent stays too and
+  // the browser applies both.
+  for (const { key, value } of contentSecurityPolicyNonceHeaders({
+    app: "gaa-admin",
+    dsn: env.NEXT_PUBLIC_SENTRY_DSN,
+    environment: env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
+    isProduction: env.NODE_ENV === "production",
+    nonce: generateNonce(),
+  })) {
+    responseHeaders.append(key, value);
   }
 
   return new NextResponse(upstreamResponse.body, {
@@ -157,8 +227,16 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  const bounded = await readBoundedBody(request);
+  if (bounded.status === "too-large") {
+    return NextResponse.json(
+      { detail: "The request is too large." },
+      { headers: { "cache-control": "no-store" }, status: 413 }
+    );
+  }
+
   const upstreamResponse = await fetch(upstreamUrl, {
-    body: await buildUpstreamBody(request),
+    body: bounded.body,
     cache: "no-store",
     headers: buildUpstreamHeaders(request, accessToken, upstreamUrl),
     method: request.method,

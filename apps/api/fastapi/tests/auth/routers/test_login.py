@@ -1,12 +1,18 @@
+import re
+
 import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.modern_service import issue
+from src.auth.permissions import ALL_PERMISSION_KEYS
 from src.auth.schemas import UserCreate
 from src.auth.service import create_user
 from src.auth.utils import verify_password
 from src.config import settings
+from tests.auth.test_sign_in_setup import encryption_keys as encryption_keys
+from tests.auth.test_sign_in_setup import mfa_headers
+from tests.factories import make_role_with_permission, make_user
 from tests.utils.utils import random_email, random_lower_string
 
 
@@ -207,6 +213,7 @@ async def test_logout_all_revokes_every_session(
     assert second_exchange.status_code == 401
 
 
+@pytest.mark.usefixtures("db_async")
 async def test_get_access_token_incorrect_password(
     async_client: httpx.AsyncClient,
 ) -> None:
@@ -267,6 +274,48 @@ async def test_recovery_preview_takes_email_in_body(
     assert r.status_code == 404
 
 
+@pytest.mark.parametrize("route", ["reset", "reset/sign-in"])
+async def test_the_previewed_reset_link_resets_nothing(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    route: str,
+) -> None:
+    """The preview stores no challenge, so its link is not a working one. That is why it
+    needs no step-up (docs/security.md); a preview that minted a live link would."""
+    monkeypatch.setattr(settings, "FRONTEND_HOST", "https://auth.example.test")
+    preview = await async_client.post(
+        f"{settings.API_V1_STR}/auth/password/recovery/preview",
+        headers=superuser_token_headers_async,
+        json={"email": settings.FIRST_SUPERUSER},
+    )
+    links = re.findall(r"token=([^\"&<\s]+)", preview.text)
+    assert links, "the preview shows no reset link: this test proves nothing"
+    response = await async_client.post(
+        f"{settings.API_V1_STR}/auth/password/{route}",
+        json={"token": links[0], "new_password": "a-new-long-password-9"},
+    )
+    assert response.status_code == 400, response.text
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_no_permission_key_opens_the_recovery_preview(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Superuser-only on purpose (#3424 slice 4): it says whether an address has an account."""
+    holder = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, *sorted(ALL_PERMISSION_KEYS))
+    holder.roles = [role]
+    await db_async.commit()
+    response = await async_client.post(
+        f"{settings.API_V1_STR}/auth/password/recovery/preview",
+        headers=await mfa_headers(db_async, holder),
+        json={"email": settings.FIRST_SUPERUSER},
+    )
+    assert response.status_code == 403
+
+
+@pytest.mark.usefixtures("db_async")
 async def test_reset_password_invalid_token(
     async_client: httpx.AsyncClient,
 ) -> None:

@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import { AlertEditor } from "@/components/desk/alert-editor";
 import { DeskRefused, DeskUnavailable } from "@/components/desk/desk-panels";
 import { GmsCatalogueProvider } from "@/components/desk/gms-catalogue";
+import { defaultAlertStatus } from "@/lib/desk/alert-form";
 import { getCatalogs, getGmsCatalogue, getSettings } from "@/lib/desk/api";
 import { requireDeskGate } from "@/lib/desk/gate";
+import { env } from "@/lib/env";
+import { fetchEventIcons } from "@/lib/event-icons";
 import { reportError } from "@/lib/report-error";
 
 export const metadata: Metadata = { title: "New warning" };
@@ -33,10 +36,18 @@ export default async function NewWarningPage() {
     reportError(error, "cap-desk-settings");
     return null;
   });
+  // Icons are decoration and the term is added by the server: no failure blocks the desk.
+  const eventTerms = await fetchEventIcons();
   const [catalogs, catalogue] = loaded;
   return (
     <GmsCatalogueProvider catalogue={catalogue}>
-      <AlertEditor catalogs={catalogs} mode="create" settings={settings} />
+      <AlertEditor
+        catalogs={catalogs}
+        defaultStatus={defaultAlertStatus(env.NEXT_PUBLIC_SENTRY_ENVIRONMENT)}
+        eventTerms={eventTerms}
+        mode="create"
+        settings={settings}
+      />
     </GmsCatalogueProvider>
   );
 }

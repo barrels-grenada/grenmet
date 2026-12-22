@@ -15,6 +15,7 @@ import {
 import { includeInNewsletterField } from "../fields/common";
 import { enforceReview } from "../fields/workflow";
 import { isNoteScope, NOTE_KIND, stampDutyNote } from "../lib/duty-note";
+import { FORECAST_ISSUE_TIMES_TEXT } from "../lib/issue-slots";
 import type { MediaKind } from "../lib/media-links";
 import { checkMediaLink } from "../lib/media-links";
 import { PUBLISHED } from "../lib/publication-status";
@@ -178,8 +179,7 @@ export const LivePosts = editorialCollection({
       type: "date",
       admin: {
         date: { pickerAppearance: "dayAndTime" },
-        description:
-          "Optional. The post leaves the homepage at this time. A note defaults to the next forecast issue (07:00, 12:00 or 18:00).",
+        description: `Optional. The post leaves the homepage at this time. A note defaults to the next forecast issue (${FORECAST_ISSUE_TIMES_TEXT}).`,
       },
     },
     // Only a general update has a page of its own to link to; videos, audio and

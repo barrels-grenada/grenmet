@@ -132,12 +132,13 @@ GMS or GAA.
 | `scripts/production` | Barrels engineering database provisioning | Active | Apply reviewed migrations and repeatable baseline seeds without overwriting recorded operational data |
 | `scripts/sutron-collector` | GMS observation operations delivered by Barrels | Active development | Prove hardware collection, durable spool, SURFACE export, monitoring, and recovery |
 | `scripts/gnc-collector` | GMS satellite imagery from the GeoNetCast receiver, delivered by Barrels | Active development | Survey the receiver, deploy the timer, and prove freshness, storage and failure alerting before operational acceptance |
-| `tools` | Barrels engineering per-PR review page: key-flow capture, filmstrip and PR comment (`tools/review-page`) | Active | Captures seeded or staging data only; staging basic auth is read from the factory config and never printed or stored in the output |
+| `tools` | Barrels engineering per-PR review page: key-flow capture, filmstrip and PR comment (`tools/review-page`) | Active | Captures seeded or staging data only; the staging Cloudflare Access service token is read from the environment or the factory config, sent only to staging hosts, and never printed or stored in the output |
 | `scripts/scrapy-wxwatch` | GMS forecast-support operations delivered by Barrels | Active | Deploy bounded schedules with freshness, storage, database, and alert ownership |
 | `scripts/wis2-setup` | GMS/WIS2 integration artifacts | Active pilot | Complete local soak and separately approved global publication gates |
 | `scripts/wxregister` | GMS data migration/extraction utility | Reference utility | Retain until migration need is resolved; promote or retire explicitly |
 | `tests` | Barrels engineering cross-app checks against deployed environments (`tests/staging`: browser journeys and WCAG 2.1 AA checks after each staging deploy) | Active | Read-only against staging; never mutates records; credentials come from CI secrets and never appear in output |
 | `scripts/docs` | Barrels engineering documentation guardrails | Active | Enforce links, portfolio coverage, and document-system integrity |
+| `scripts/metrics` | Barrels engineering flow metrics | Active | Read-only daily scrum flow report from `gh` and `git` |
 | `scripts/design-system` | Barrels engineering design-system automation | Active | Separate brand-neutral enforcement from GMS-specific contracts |
 | `scripts/ops` | Barrels engineering staging promotion automation and post-deploy staging smoke test | Active | Owner enables the promotion workflow and token; failures stay loud and the dev to staging PR is never merged by the script itself |
 | `scripts/ci` | Barrels engineering CI image selection | Active | Select affected images conservatively and retain full verification on promotion PRs |

@@ -37,7 +37,9 @@ export function authCreateRoleMutationOptions<TContext = unknown>(
   const mutationKey = authCreateRoleMutationKey();
   return mutationOptions<
     RolePublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     AuthCreateRoleOptions,
     TContext
   >({
@@ -50,14 +52,16 @@ export function authCreateRoleMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/auth/roles`
- * @description Create a role (superuser only; the admin console also needs a recent step-up).
+ * @description Create a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).
  * @summary Create role
  */
 export function useAuthCreateRole<TContext>(
   options: {
     mutation?: UseMutationOptions<
       RolePublic,
-      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+      ResponseErrorConfig<
+        ApiError | ApiError | ApiError | ValidationErrorResponse
+      >,
       AuthCreateRoleOptions,
       TContext
     > & { client?: QueryClient };
@@ -84,14 +88,18 @@ export function useAuthCreateRole<TContext>(
     config
   ) as UseMutationOptions<
     RolePublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     AuthCreateRoleOptions,
     TContext
   >;
 
   return useMutation<
     RolePublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     AuthCreateRoleOptions,
     TContext
   >(
@@ -103,7 +111,9 @@ export function useAuthCreateRole<TContext>(
     queryClient
   ) as UseMutationResult<
     RolePublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     AuthCreateRoleOptions,
     TContext
   >;

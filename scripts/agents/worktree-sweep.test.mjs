@@ -1,27 +1,43 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { judge, parseArgs, run } from "./worktree-sweep.mjs";
+import {
+  blockingFiles,
+  judge,
+  knownOutput,
+  parseArgs,
+  run,
+  scanGenerated,
+} from "./worktree-sweep.mjs";
 
 const TIP = "tip";
+const COVERAGE_KEEP = /coverage\/keep\//u;
 
 /** Fake git keyed by worktree name. */
 function fakeGit(state, calls) {
   return (cwd, args) => {
     calls.push([cwd, ...args]);
     const name = cwd.split("/").pop();
-    const wt = state[name] ?? state[(args[2] ?? "").split("/").pop()] ?? Object.values(state).find((w) => w.head === args[2]);
+    const wt =
+      state[name] ??
+      state[(args[2] ?? "").split("/").pop()] ??
+      Object.values(state).find((w) => w.head === args[2]);
     const cmd = args.join(" ");
     if (cmd === "fetch -q origin dev") return { status: 0, stdout: "" };
     if (cmd === "rev-parse origin/dev") return { status: 0, stdout: TIP };
-    if (cmd.includes("--git-common-dir")) return { status: 0, stdout: wt?.foreign ? "/other/.git" : "/main/.git" };
-    if (cmd.startsWith("reflog")) return { status: 0, stdout: `${wt.head}\n${wt.created ?? "base"}` };
+    if (cmd.includes("--git-common-dir"))
+      return { status: 0, stdout: wt?.foreign ? "/other/.git" : "/main/.git" };
+    if (cmd.startsWith("reflog"))
+      return { status: 0, stdout: `${wt.head}\n${wt.created ?? "base"}` };
     if (cmd === "rev-parse HEAD") return { status: 0, stdout: wt.head };
-    if (cmd.startsWith("status")) return { status: 0, stdout: wt.status ?? (wt.dirty ? " M file" : "") };
-    if (cmd.startsWith("merge-base")) return { status: wt.merged ? 0 : 1, stdout: "" };
-    if (cmd.startsWith("worktree remove")) return { status: wt.refuse ? 1 : 0, stdout: "" };
+    if (cmd.startsWith("status"))
+      return { status: 0, stdout: wt.status ?? (wt.dirty ? " M file" : "") };
+    if (cmd.startsWith("merge-base"))
+      return { status: wt.merged ? 0 : 1, stdout: "" };
+    if (cmd.startsWith("worktree remove"))
+      return { status: wt.refuse ? 1 : 0, stdout: "" };
     return { status: 1, stdout: "" };
   };
 }
@@ -44,8 +60,16 @@ const STATE = {
   open: { head: "c", merged: false },
   fresh: { head: TIP, merged: true },
   unused: { head: "e", created: "e", merged: true },
-  envfile: { head: "f", merged: true, status: "!! .env.local\n!! node_modules/" },
-  generated: { head: "g", merged: true, status: "!! node_modules/\n!! apps/web/x/.next/" },
+  envfile: {
+    head: "f",
+    merged: true,
+    status: "!! .env.local\n!! node_modules/",
+  },
+  generated: {
+    head: "g",
+    merged: true,
+    status: "!! node_modules/\n!! apps/web/x/.next/",
+  },
   foreign: { head: "h", merged: true, foreign: true },
   stuck: { head: "d", merged: true, refuse: true },
 };
@@ -54,29 +78,89 @@ test("dry run removes nothing and says why each is kept", () => {
   const root = setup(Object.keys(STATE));
   const calls = [];
   const lines = [];
-  assert.equal(run(["--root", root, "--repo-dir", root], { base: baseOf(root), git: fakeGit(STATE, calls), out: (l) => lines.push(l) }), 0);
-  assert.ok(lines.includes("would remove gone: merged into origin/dev, no tracked changes"));
-  assert.ok(lines.some((l) => l.startsWith("keep dirty: has changed, untracked or ignored files")));
+  assert.equal(
+    run(["--root", root, "--repo-dir", root], {
+      base: baseOf(root),
+      git: fakeGit(STATE, calls),
+      out: (l) => lines.push(l),
+    }),
+    0
+  );
+  assert.ok(
+    lines.includes(
+      "would remove gone: merged into origin/dev, no tracked changes"
+    )
+  );
+  assert.ok(
+    lines.some((l) =>
+      l.startsWith("keep dirty: has changed, untracked or ignored files")
+    )
+  );
   assert.ok(lines.some((l) => l.startsWith("keep open: HEAD not merged")));
-  assert.ok(lines.some((l) => l.startsWith("keep fresh: no commits of its own")));
-  assert.ok(lines.some((l) => l.startsWith("keep unused: no commits of its own")));
-  assert.ok(lines.some((l) => l.startsWith("keep envfile:") && l.includes(".env.local")));
-  assert.ok(lines.some((l) => l.startsWith("keep foreign: gitdir does not belong")));
+  assert.ok(
+    lines.some((l) => l.startsWith("keep fresh: no commits of its own"))
+  );
+  assert.ok(
+    lines.some((l) => l.startsWith("keep unused: no commits of its own"))
+  );
+  assert.ok(
+    lines.some((l) => l.startsWith("keep envfile:") && l.includes(".env.local"))
+  );
+  assert.ok(
+    lines.some((l) => l.startsWith("keep foreign: gitdir does not belong"))
+  );
   assert.ok(!lines.some((l) => l.includes("claude-managed")));
   assert.ok(!calls.some((c) => c.includes("remove")));
 });
 
-test("--apply removes only merged clean worktrees and never forces", () => {
+const NO_GATE = () => null;
+
+test("--apply quarantines only merged clean worktrees and never deletes or forces", () => {
   const root = setup(Object.keys(STATE));
   const calls = [];
   const lines = [];
-  assert.equal(run(["--apply", "--root", root, "--repo-dir", root], { base: baseOf(root), git: fakeGit(STATE, calls), out: (l) => lines.push(l) }), 1);
-  const removes = calls.filter((c) => c.includes("remove"));
-  assert.equal(removes.length, 3);
-  for (const r of removes) assert.ok(!r.some((a) => a.includes("force") || a === "-f"));
-  assert.ok(lines.includes("removed gone"));
-  assert.ok(lines.includes("removed generated"));
-  assert.ok(lines.some((l) => l.startsWith("keep stuck: git refused")));
+  const moved = [];
+  const quarantine = ({ name }) => {
+    moved.push(name);
+    return name === "stuck"
+      ? { ok: false, why: "quarantine is on a different filesystem" }
+      : { ok: true, dest: `/q/${name}` };
+  };
+  assert.equal(
+    run(["--apply", "--root", root, "--repo-dir", root], {
+      base: baseOf(root),
+      git: fakeGit(STATE, calls),
+      out: (l) => lines.push(l),
+      gate: NO_GATE,
+      quarantine,
+    }),
+    1
+  );
+  assert.deepEqual(moved.sort(), ["generated", "gone", "stuck"]);
+  assert.equal(
+    calls.filter((c) => c.includes("remove")).length,
+    0,
+    "git worktree remove is never called"
+  );
+  assert.ok(lines.some((l) => l.startsWith("quarantined gone: /q/gone")));
+  assert.ok(
+    lines.some((l) => l.startsWith("keep stuck: quarantine is on a different"))
+  );
+});
+
+test("--apply without the idle gate is refused", () => {
+  const root = setup(["gone"]);
+  const calls = [];
+  assert.equal(
+    run(["--apply", "--root", root, "--repo-dir", root], {
+      base: baseOf(root),
+      git: fakeGit(STATE, calls),
+      out: () => undefined,
+      quarantine: () => assert.fail("must not quarantine"),
+    }),
+    2
+  );
+  assert.equal(calls.length, 0);
 });
 
 test("judge and parseArgs", () => {
@@ -88,5 +172,312 @@ test("judge and parseArgs", () => {
 test("--root outside the allowed base is refused", () => {
   const root = setup(["gone"]);
   const other = mkdtempSync(join(tmpdir(), "elsewhere-"));
-  assert.equal(run(["--root", other, "--repo-dir", root], { base: root, git: fakeGit(STATE, []), out() {} }), 2);
+  assert.equal(
+    run(["--root", other, "--repo-dir", root], {
+      base: root,
+      git: fakeGit(STATE, []),
+      out: () => undefined,
+    }),
+    2
+  );
+});
+
+test("ignored files under a private folder block removal, even inside generated folders", () => {
+  assert.deepEqual(blockingFiles("!! node_modules/\n!! .next/cache/x"), []);
+  for (const path of [
+    "private/notes.txt",
+    "dist/private/key.txt",
+    "coverage/a/private/b",
+    "apps/x/private/",
+  ]) {
+    assert.equal(blockingFiles(`!! ${path}`).length, 1, path);
+  }
+});
+
+const PROGRESS = /^progress: (\d+) of (\d+) worktrees checked$/u;
+
+test("git status runs once per candidate, not once per worktree", () => {
+  const state = {};
+  const candidates = 6;
+  const other = (i) =>
+    i % 2 ? { head: `o${i}`, merged: false } : { head: TIP, merged: true };
+  for (let i = 0; i < 340; i++) {
+    const name = `wt${String(i).padStart(3, "0")}`;
+    state[name] = i < candidates ? { head: `m${i}`, merged: true } : other(i);
+  }
+  const root = setup(Object.keys(state));
+  const calls = [];
+  const lines = [];
+  run(["--root", root, "--repo-dir", root], {
+    base: baseOf(root),
+    git: fakeGit(state, calls),
+    out: (l) => lines.push(l),
+  });
+  const statuses = calls.filter((c) => c[1] === "status");
+  assert.equal(statuses.length, candidates);
+  // one fetch and one origin/dev lookup for the whole run
+  assert.equal(calls.filter((c) => c[1] === "fetch").length, 1);
+  assert.equal(
+    calls.filter((c) => c.slice(1).join(" ") === "rev-parse origin/dev").length,
+    1
+  );
+  const progress = lines.filter((l) => PROGRESS.test(l));
+  assert.equal(progress.length, Math.floor(340 / 25));
+  assert.deepEqual(PROGRESS.exec(progress[0]).slice(1), ["25", "340"]);
+});
+
+test("the idle gate runs after the cheap checks and before git status", () => {
+  const state = {
+    busy: { head: "a", merged: true },
+    unmerged: { head: "b", merged: false },
+    idle: { head: "c", merged: true },
+  };
+  const root = setup(Object.keys(state));
+  const calls = [];
+  const gated = [];
+  const lines = [];
+  run(["--root", root, "--repo-dir", root], {
+    base: baseOf(root),
+    git: fakeGit(state, calls),
+    out: (l) => lines.push(l),
+    gate: (dir) => {
+      gated.push(dir.split("/").pop());
+      return dir.endsWith("busy") ? "process 1 is running inside" : null;
+    },
+  });
+  assert.deepEqual(gated.sort(), ["busy", "idle"]);
+  assert.ok(lines.includes("keep busy: active (process 1 is running inside)"));
+  const statusFor = calls.filter((c) => c[1] === "status").map((c) => c[0]);
+  assert.deepEqual(
+    statusFor.map((d) => d.split("/").pop()),
+    ["idle"]
+  );
+});
+
+test("status uses directory-level ignored listing", () => {
+  const calls = [];
+  judge(fakeGit(STATE, calls), "/m", "/x/gone");
+  const status = calls.find((c) => c[1] === "status");
+  assert.ok(status.includes("--ignored=matching"));
+  assert.ok(!status.includes("--ignored"));
+});
+
+test("a private or secret-like file inside dist still blocks, heavy folders are not entered", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-dist-"));
+  mkdirSync(join(dir, "dist", "assets"), { recursive: true });
+  mkdirSync(join(dir, "coverage", "lcov"), { recursive: true });
+  mkdirSync(join(dir, "build", "node_modules", "pkg"), { recursive: true });
+  writeFileSync(join(dir, "dist", "assets", "app.js"), "x");
+  writeFileSync(join(dir, "coverage", "lcov", "base.css"), "x");
+  writeFileSync(join(dir, "build", "node_modules", "pkg", ".env"), "x");
+  // clean small folders and a package's own .env inside node_modules pass
+  assert.deepEqual(
+    blockingFiles("!! dist/\n!! coverage/\n!! build/\n!! node_modules/", dir),
+    []
+  );
+  mkdirSync(join(dir, "dist", "private"));
+  assert.equal(blockingFiles("!! dist/", dir).length, 1);
+  assert.deepEqual(scanGenerated(dir, "dist"), ["dist/private"]);
+  mkdirSync(join(dir, "coverage", "keep"));
+  writeFileSync(join(dir, "coverage", "keep", ".env.local"), "x");
+  writeFileSync(join(dir, "coverage", "keep", "credentials.json"), "x");
+  assert.equal(scanGenerated(dir, "coverage").length, 2);
+  assert.match(blockingFiles("!! coverage/", dir)[0], COVERAGE_KEEP);
+});
+
+test("an ignored .env or key file outside a heavy folder blocks, inside one does not", () => {
+  assert.equal(blockingFiles("!! dist/.env").length, 1);
+  assert.equal(blockingFiles("!! dist/server.pem").length, 1);
+  assert.deepEqual(blockingFiles("!! node_modules/pkg/.env"), []);
+  assert.equal(blockingFiles("!! .env.production").length, 1);
+  assert.equal(blockingFiles("!! tmp/").length, 1);
+});
+
+const TOO_MANY = /\(too many files\)/u;
+
+test("a loose ignored file under build must look like build output", () => {
+  assert.equal(blockingFiles("!! build/debug.log").length, 1);
+  assert.equal(blockingFiles("!! dist/notes.txt").length, 1);
+  assert.deepEqual(
+    blockingFiles("!! build/app.js\n!! dist/types.d.ts\n!! coverage/lcov.info"),
+    []
+  );
+});
+
+test("key stores, SSH keys and service-account files block", () => {
+  for (const name of [
+    "release.jks",
+    "app.keystore",
+    "AuthKey_X.p8",
+    "cert.p12",
+    "cert.pfx",
+    "id_ed25519",
+    "id_rsa_work",
+    "id_ed25519.pub",
+    "my-service-account.json",
+    "service_account-prod.json",
+    "gcp-credentials.json",
+  ])
+    assert.equal(blockingFiles(`!! dist/${name}`).length, 1, name);
+  assert.deepEqual(blockingFiles("!! dist/app.js"), []);
+});
+
+test("a folder past the walk cap keeps the worktree", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-cap-"));
+  mkdirSync(join(dir, "dist"));
+  for (let i = 0; i < 20_001; i++)
+    writeFileSync(join(dir, "dist", `f${i}.js`), "");
+  const hits = scanGenerated(dir, "dist");
+  assert.equal(hits.length, 1);
+  assert.match(hits[0], TOO_MANY);
+  const state = {
+    [dir.split("/").pop()]: { head: "z", merged: true, status: "!! dist/" },
+  };
+  const verdict = judge(fakeGit(state, []), "/m", dir);
+  assert.equal(verdict.remove, false);
+  assert.match(verdict.why, TOO_MANY);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("the idle check is repeated right before each removal", () => {
+  const state = {
+    quiet: { head: "a", merged: true },
+    late: { head: "b", merged: true },
+  };
+  const root = setup(Object.keys(state));
+  const calls = [];
+  const lines = [];
+  run(["--apply", "--root", root, "--repo-dir", root], {
+    base: baseOf(root),
+    git: fakeGit(state, calls),
+    out: (l) => lines.push(l),
+    gate: (dir, options) =>
+      options?.fresh && dir.endsWith("late")
+        ? "process 9 is running inside"
+        : null,
+    quarantine: ({ name }) => ({ ok: true, dest: `/q/${name}` }),
+  });
+  assert.ok(lines.some((l) => l.startsWith("quarantined quiet")));
+  assert.ok(lines.includes("keep late: active (process 9 is running inside)"));
+  assert.equal(lines.filter((l) => l.startsWith("quarantined")).length, 1);
+});
+
+const BUILD_LOG = /build\/debug\.log/u;
+
+test("a wholly ignored dist folder is walked: a csv or log inside keeps the worktree", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-whole-"));
+  try {
+    mkdirSync(join(dir, "dist", "assets"), { recursive: true });
+    mkdirSync(join(dir, "build"));
+    writeFileSync(join(dir, "dist", "assets", "app.js"), "x");
+    assert.deepEqual(blockingFiles("!! dist/", dir), []);
+    writeFileSync(join(dir, "dist", "export.csv"), "x");
+    assert.equal(blockingFiles("!! dist/", dir).length, 1);
+    writeFileSync(join(dir, "build", "debug.log"), "x");
+    assert.match(blockingFiles("!! build/", dir)[0], BUILD_LOG);
+    const state = {
+      [dir.split("/").pop()]: { head: "z", merged: true, status: "!! dist/" },
+    };
+    const verdict = judge(fakeGit(state, []), "/m", dir);
+    assert.equal(verdict.remove, false);
+    assert.ok(verdict.why.includes("dist/export.csv"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("json and html in build output pass only for a folder a package declares", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-known-"));
+  try {
+    // no package: the folder name alone proves nothing
+    mkdirSync(join(dir, "build"));
+    writeFileSync(join(dir, "build", "report.html"), "x");
+    assert.equal(blockingFiles("!! build/report.html", dir).length, 1);
+    assert.equal(blockingFiles("!! build/", dir).length, 1);
+    // never by name: token and service-account files block even when declared
+    mkdirSync(join(dir, "pkg", "dist"), { recursive: true });
+    writeFileSync(
+      join(dir, "pkg", "package.json"),
+      JSON.stringify({ main: "./dist/index.js" })
+    );
+    writeFileSync(join(dir, "pkg", "dist", "manifest.json"), "{}");
+    writeFileSync(join(dir, "pkg", "dist", "index.html"), "x");
+    assert.deepEqual(blockingFiles("!! pkg/dist/", dir), []);
+    assert.deepEqual(blockingFiles("!! pkg/dist/manifest.json", dir), []);
+    for (const name of [
+      "token.json",
+      "my-adminsdk-abc.json",
+      "service-account.json",
+    ]) {
+      writeFileSync(join(dir, "pkg", "dist", name), "{}");
+      assert.equal(blockingFiles(`!! pkg/dist/${name}`, dir).length, 1, name);
+    }
+    // a patients export is not declared build output of another folder
+    mkdirSync(join(dir, "pkg", "build"));
+    writeFileSync(join(dir, "pkg", "build", "patients-export.json"), "{}");
+    assert.equal(
+      blockingFiles("!! pkg/build/patients-export.json", dir).length,
+      1
+    );
+    // tsconfig outDir declares a second package's output
+    mkdirSync(join(dir, "lib", "out"), { recursive: true });
+    writeFileSync(join(dir, "lib", "package.json"), "{}");
+    writeFileSync(
+      join(dir, "lib", "tsconfig.build.json"),
+      '{ "compilerOptions": { "outDir": "./out" } }'
+    );
+    assert.equal(knownOutput(dir, "lib/out"), true);
+    assert.equal(knownOutput(dir, "lib/build"), false);
+    // a coverage folder is known by its report files, not its name
+    mkdirSync(join(dir, "coverage"));
+    writeFileSync(join(dir, "coverage", "summary.json"), "{}");
+    assert.equal(blockingFiles("!! coverage/summary.json", dir).length, 1);
+    writeFileSync(join(dir, "coverage", "coverage-final.json"), "{}");
+    assert.equal(blockingFiles("!! coverage/summary.json", dir).length, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("only ignored entries may pass as generated: untracked, modified or staged ones block", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-code-"));
+  try {
+    mkdirSync(join(dir, "dist"));
+    writeFileSync(join(dir, "dist", "app.js"), "x");
+    assert.deepEqual(blockingFiles("!! node_modules/\n!! dist/", dir), []);
+    for (const line of [
+      "?? node_modules/",
+      "?? node_modules/pkg/index.js",
+      "?? .venv/",
+      "?? .next/",
+      "?? .turbo/x",
+      "?? .pnpm-store/v3/x",
+      "?? ms-playwright/chromium",
+      " M node_modules/pkg/index.js",
+      "M  dist/app.js",
+      "A  build/out.js",
+      "AM coverage/lcov.info",
+      "R  dist/a.js -> dist/b.js",
+      " D dist/app.js",
+      "?? dist/",
+      "?? build/x.js",
+    ])
+      assert.equal(blockingFiles(line, dir).length, 1, line);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a worktree the quarantine keeps by policy (locked, copied) is not a failure", () => {
+  const root = setup(["locked"]);
+  const lines = [];
+  const code = run(["--apply", "--root", root, "--repo-dir", root], {
+    base: baseOf(root),
+    git: fakeGit({ locked: { head: "a", merged: true } }, []),
+    out: (l) => lines.push(l),
+    gate: () => null,
+    quarantine: () => ({ ok: false, keep: true, why: "locked worktree" }),
+  });
+  assert.equal(code, 0);
+  assert.ok(lines.includes("keep locked: locked worktree"));
 });

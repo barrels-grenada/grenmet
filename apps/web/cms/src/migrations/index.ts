@@ -102,6 +102,14 @@ import {
   down as down_20261102_101957_desk_pin_and_platform_images,
   up as up_20261102_101957_desk_pin_and_platform_images,
 } from "./20261102_101957_desk_pin_and_platform_images";
+import {
+  down as down_20261222_001655_card_pictures,
+  up as up_20261222_001655_card_pictures,
+} from "./20261222_001655_card_pictures";
+import {
+  down as down_20261222_044728_media_uploader,
+  up as up_20261222_044728_media_uploader,
+} from "./20261222_044728_media_uploader";
 
 export const migrations = [
   {
@@ -233,5 +241,15 @@ export const migrations = [
     up: up_20261102_101957_desk_pin_and_platform_images,
     down: down_20261102_101957_desk_pin_and_platform_images,
     name: "20261102_101957_desk_pin_and_platform_images",
+  },
+  {
+    up: up_20261222_001655_card_pictures,
+    down: down_20261222_001655_card_pictures,
+    name: "20261222_001655_card_pictures",
+  },
+  {
+    up: up_20261222_044728_media_uploader,
+    down: down_20261222_044728_media_uploader,
+    name: "20261222_044728_media_uploader",
   },
 ];

@@ -1,6 +1,7 @@
 import hashlib
 from uuid import uuid4
 
+import pytest
 from PIL import Image
 from pydantic import SecretStr
 from sqlalchemy import text
@@ -33,6 +34,7 @@ def seed_asset(engine, root, data, key=None):
     return asset, key
 
 
+@pytest.mark.no_db_reset
 async def test_asset_delivery(
     async_client, image_database, weather_engine, tmp_path, monkeypatch
 ):
@@ -98,6 +100,7 @@ async def test_asset_delivery(
         app.dependency_overrides.pop(get_browser_or_token_user, None)
 
 
+@pytest.mark.no_db_reset
 async def test_derivation_identity_and_validation(
     async_client, image_database, weather_engine, tmp_path, monkeypatch
 ):

@@ -26,7 +26,7 @@ type HrUpdateRoleConfigurationResponses = {
 
 /**
  * `PUT /api/v1/hr/setup/roles/{role_id}`
- * @description Edit a role permission bundle.
+ * @description Replace the permission keys of a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console). 403 `step_up_required` without it.
  * @summary Edit a role permission bundle
  */
 export function hrUpdateRoleConfiguration<ThrowOnError extends boolean = true>(

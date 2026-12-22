@@ -12,8 +12,11 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { utilsTestEmail } from "../clients/utilsTestEmail.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { Message } from "../models/Message.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type UtilsTestEmailStatus429 = ApiError | ErrorMessage;
 
 type UtilsTestEmailOptions = {
   body?: never;
@@ -38,7 +41,13 @@ export function utilsTestEmailMutationOptions<TContext = unknown>(
   const mutationKey = utilsTestEmailMutationKey();
   return mutationOptions<
     Message,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | UtilsTestEmailStatus429
+      | ApiError
+    >,
     UtilsTestEmailOptions,
     TContext
   >({
@@ -51,14 +60,20 @@ export function utilsTestEmailMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/utils/test-email/`
- * @description Sends a test email to the requested address. This administrative endpoint requires an active superuser.
+ * @description Sends a fixed test email to the requested address, at most five a minute for each account and five an hour to each mailbox (failed attempts count). Needs operations.test_email.send (a superuser holds it, no default role does).
  * @summary Send a test email
  */
 export function useUtilsTestEmail<TContext>(
   options: {
     mutation?: UseMutationOptions<
       Message,
-      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+      ResponseErrorConfig<
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | UtilsTestEmailStatus429
+        | ApiError
+      >,
       UtilsTestEmailOptions,
       TContext
     > & { client?: QueryClient };
@@ -85,14 +100,26 @@ export function useUtilsTestEmail<TContext>(
     config
   ) as UseMutationOptions<
     Message,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | UtilsTestEmailStatus429
+      | ApiError
+    >,
     UtilsTestEmailOptions,
     TContext
   >;
 
   return useMutation<
     Message,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | UtilsTestEmailStatus429
+      | ApiError
+    >,
     UtilsTestEmailOptions,
     TContext
   >(
@@ -104,7 +131,13 @@ export function useUtilsTestEmail<TContext>(
     queryClient
   ) as UseMutationResult<
     Message,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | UtilsTestEmailStatus429
+      | ApiError
+    >,
     UtilsTestEmailOptions,
     TContext
   >;

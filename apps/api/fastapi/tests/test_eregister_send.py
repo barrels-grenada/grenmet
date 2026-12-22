@@ -48,7 +48,12 @@ from src.eregister.schemas import EregisterValidationError, SynopWorkbook
 from src.main import app
 from src.notifications.models import OutboundEmail
 from tests.eregister_split_keys import keys_after_split
-from tests.factories import assign_role, make_role_with_permission, make_user
+from tests.factories import (
+    assign_role,
+    drop_name,
+    make_role_with_permission,
+    make_user,
+)
 from tests.iwxxm_support import require_schemas
 from tests.utils.lock_waits import wait_until_blocked
 
@@ -1216,6 +1221,18 @@ async def test_queue_filters_by_state_and_pages(
     assert row["coded"].startswith("AAXX 30124 78958")
     assert row["actor_name"]
     assert isinstance(row["issues"], list)
+
+
+async def test_a_recorder_without_a_name_never_shows_an_email(
+    db_async: AsyncSession,
+) -> None:
+    named, unnamed = await make_user(db_async), await make_user(db_async)
+    await drop_name(db_async, unnamed)
+    ids = {str(named.id), str(unnamed.id), "not-an-id"}
+    assert await entries.actor_names(db_async, ids) == {
+        str(named.id): "Test User",
+        str(unnamed.id): None,
+    }
 
 
 @pytest.mark.usefixtures("incoming")
@@ -2683,6 +2700,32 @@ async def test_override_reason_must_be_10_to_500_characters_after_cleaning(
 
 
 @pytest.mark.usefixtures("incoming", "recipients")
+async def test_an_override_never_shows_an_email_as_the_reviewers_name(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    observation = await accepted_with_failed_bufr(client, monkeypatch)
+    reviewer = await as_staff(db_async, "eregister.qc")
+    await drop_name(db_async, reviewer)
+    body = {"reason": OVERRIDE_REASON}
+    response = await client.post(override_url(observation), json=body)
+    assert response.status_code == 200, response.text
+    override = response.json()["bufr"]["override"]
+    assert (override["by"], override["by_name"]) == (str(reviewer.id), None)
+    assert (await stored_bufr(observation))["override"]["by_name"] is None
+
+    # An older record saved the address itself: it stays stored and is not shown.
+    monkeypatch.setattr(qc.shown_names, "name_of", lambda _user: "asha@example.test")
+    response = await client.post(override_url(observation), json=body)
+    assert response.status_code == 200, response.text
+    assert response.json()["bufr"]["override"]["by_name"] is None
+    stored = (await stored_bufr(observation))["override"]
+    assert stored["by_name"] == "asha@example.test"
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
 async def test_override_keeps_the_cleaned_reason_and_the_reviewer(
     send_client: tuple[httpx.AsyncClient, User],
     db_async: AsyncSession,
@@ -2696,6 +2739,7 @@ async def test_override_keeps_the_cleaned_reason_and_the_reviewer(
     assert response.status_code == 200, response.text
     override = response.json()["bufr"]["override"]
     assert override["by"] == str(reviewer.id)
+    assert override["by_name"] == "Test User"
     assert override["reason"] == OVERRIDE_REASON
     assert override["at"]
     stored = await stored_bufr(observation)
@@ -3198,6 +3242,105 @@ async def test_a_correction_that_drops_an_element_removes_its_stored_value(
     elements = {r["element"] for r in await register_rows(STORED)}
     assert "wind_gust" not in elements
     assert "air_temperature" in elements
+
+
+async def _accepted_original_and_correction(client: httpx.AsyncClient) -> str:
+    """An accepted SYNOP and its draft correction: warmer air, no wind gust."""
+    original = await save(client)
+    assert (await client.post(qc_url(original, "accept"))).status_code == 200
+    body = {**FULL_ROW, "air_temp": "0290", "source": "eregister-workbook"}
+    body.pop("wind_gust")
+    fixed = await client.post(
+        qc_url(original, "correct"), json={"body": body, "reason": "typo"}
+    )
+    assert fixed.status_code == 201, fixed.text
+    return str(fixed.json()["id"])
+
+
+def _fail_the_third_upsert(monkeypatch: pytest.MonkeyPatch) -> list[None]:
+    real = ingest.store.upsert_observation
+    calls: list[None] = []
+
+    async def fail_on_third(*args: Any, **kwargs: Any) -> None:
+        calls.append(None)
+        if len(calls) == 3:
+            raise RuntimeError("store down")
+        await real(*args, **kwargs)
+
+    monkeypatch.setattr(ingest.store, "upsert_observation", fail_on_third)
+    return calls
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_a_correction_that_fails_part_way_keeps_all_the_old_values(
+    send_client: tuple[httpx.AsyncClient, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = send_client
+    correction = await _accepted_original_and_correction(client)
+    before = await register_rows(STORED)
+    assert before
+    calls = _fail_the_third_upsert(monkeypatch)
+    accepted = await client.post(qc_url(correction, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["state"] == "accepted"
+    assert len(calls) == 3
+    assert await register_rows(STORED) == before
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_a_first_acceptance_that_fails_part_way_stores_nothing(
+    send_client: tuple[httpx.AsyncClient, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = send_client
+    observation = await save(client)
+    calls = _fail_the_third_upsert(monkeypatch)
+    accepted = await client.post(qc_url(observation, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["state"] == "accepted"
+    assert len(calls) == 3
+    assert await register_rows(STORED) == []
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_a_failed_removal_of_dropped_elements_keeps_all_the_old_values(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    correction = await _accepted_original_and_correction(client)
+    before = await register_rows(STORED)
+    assert "wind_gust" in {r["element"] for r in before}
+    # The database itself refuses the removal, whatever code asks for it.
+    await register_exec(
+        "CREATE FUNCTION refuse_delete() RETURNS trigger LANGUAGE plpgsql AS"
+        " $$ BEGIN RAISE EXCEPTION 'delete refused'; END $$"
+    )
+    await register_exec(
+        "CREATE TRIGGER refuse_delete BEFORE DELETE ON observations.observations"
+        " FOR EACH ROW EXECUTE FUNCTION refuse_delete()"
+    )
+    accepted = await client.post(qc_url(correction, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["state"] == "accepted"
+    assert await register_rows(STORED) == before
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_an_accepted_correction_stores_all_its_values_and_no_old_ones(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    correction = await _accepted_original_and_correction(client)
+    assert (await client.post(qc_url(correction, "accept"))).status_code == 200
+    [row] = await register_rows(
+        "SELECT body FROM register_observations WHERE id = :i", i=correction
+    )
+    book = encode.workbook_from_body(row["body"])
+    _, decoded = rules.validate_synop(book, recompute=False)
+    expected = {element: value for element, _, value in ingest.station_values(decoded)}
+    stored = {r["element"]: r["value"] for r in await register_rows(STORED)}
+    assert "wind_gust" not in stored
+    assert stored["air_temperature"] == pytest.approx(29.0)
+    assert stored == pytest.approx(expected)
 
 
 async def test_rejecting_a_correction_stores_the_restored_originals_values(

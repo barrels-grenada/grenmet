@@ -37,7 +37,8 @@ mechanics, Sentry on workerd, known risks). This page lists what differs.
    pnpm exec wrangler secret put TRUSTED_WEB_SECRET            # production
    pnpm exec wrangler secret put BOOKINGS_SSO_CLIENT_SECRET    # production
    ```
-4. Run the workflow for staging, create a Cloudflare Access application for `bookings.staging.barrels.gd` (replaces Traefik's staging gate), then attach the Custom Domain to `bookings-web-staging`. Check `/api/health`, the home page, a storefront, the booking form with Turnstile, a manage link, `/studio` (redirects to sign-in), sign-in, and a missing storefront (404). Check that two networks get separate rate-limit buckets at the API (same open item as Events).
+4. Run the workflow for staging, check `bookings.staging.barrels.gd` is covered by the staging Cloudflare Access gate, then attach the Custom Domain to `bookings-web-staging`. Check `/api/health`, the home page, a storefront, the booking form with Turnstile, a manage link, `/studio` (redirects to sign-in), sign-in, and a missing storefront (404). Check that two networks get separate rate-limit buckets at the API (same open item as Events).
+4a. **Request body limit check, before the production domain is attached.** Do not attach the production domain until the released version answers 413 to an oversized request (#2351). Run the check on the staging Worker, after confirming the staging deploy run built the release commit (Actions, the `staging` run of `deploy-bookings-workers.yml`; its sha equals the tag's). Staging is behind Cloudflare Access: send the staging service token the same way the staging smoke does (`docs/env.md`, the staging Access service token row). POST a body of 2 MiB + 1 byte (`head -c 2097153 /dev/zero`) to `https://bookings.staging.barrels.gd/csp-report`; expect 413. Any other answer means the release is not the expected one: stop, do not attach. A 403 or an Access login page means the service token was not sent.
 5. Production: first get the production bundle onto `bookings-web`. Setting secrets can create an empty placeholder Worker, and staging passing does not deploy production. Run the workflow for production (a published `v*` release from `main`, approved by the `production` reviewer, or a manual run from the tag) and wait for it to succeed. Only then attach the Custom Domain `bookings.barrels.gd` to `bookings-web`, at a quiet hour. Keep Docker `web-bookings` for one release.
 
 ## Rollback
@@ -46,7 +47,7 @@ Remove the Custom Domain from the Worker and re-create the DNS record for `booki
 
 ## Not verified
 
-A production deploy, the staging Worker behind its domain, R2 cache population, a real booking end to end (needs the API and a Turnstile key), sign-in and the studio on workerd, the origin gate for Worker calls to the API (see the Events runbook), and that Traefik's staging gate and Access treat the private-link paths the same.
+A production deploy, the staging Worker behind its domain, R2 cache population, a real booking end to end (needs the API and a Turnstile key), sign-in and the studio on workerd, the origin gate for Worker calls to the API (see the Events runbook), and that the staging Access gate and any narrower Access application treat the private-link paths the same.
 
 ## Secret distinctness and the Worker flag (#3329)
 

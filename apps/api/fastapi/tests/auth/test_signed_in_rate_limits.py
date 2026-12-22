@@ -21,6 +21,7 @@ from src.auth.models import User
 from src.auth.utils import create_access_token
 from src.rate_limit import limiter
 from tests.factories import make_user
+from tests.totp_codes import wrong_authenticator_code
 
 # These tests are about what a change checks once allowed; the freshness gate has
 # its own tests in test_confirm_before_sensitive_changes.py (#3083).
@@ -77,13 +78,15 @@ async def test_activate_is_limited_per_account(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     user = await make_user(db_async)
-    user.totp_secret = totp.encrypt_secret(pyotp.random_base32())
+    secret = pyotp.random_base32()
+    user.totp_secret = totp.encrypt_secret(secret)
     db_async.add(user)
     await db_async.commit()
+    wrong = wrong_authenticator_code(secret)
     statuses = [
         (
             await async_client.post(
-                f"{TWOFA}/activate", headers=_headers(user), json={"code": "000000"}
+                f"{TWOFA}/activate", headers=_headers(user), json={"code": wrong}
             )
         ).status_code
         for _ in range(11)

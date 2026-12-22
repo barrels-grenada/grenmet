@@ -14,10 +14,12 @@ import { ReportNotes } from "./collections/report-notes";
 import { Stories } from "./collections/stories";
 import { Users } from "./collections/users";
 import { getEnv } from "./env";
+import { CardPictures } from "./globals/card-pictures";
 import { Homepage } from "./globals/homepage";
 import { WeatherNow } from "./globals/weather-now";
 import { brokenLinksEndpoint } from "./lib/broken-links";
 import { reportPayloadError } from "./lib/report-payload-error";
+import { limitSignedOut } from "./lib/signed-out";
 import { socialAttachmentEndpoint } from "./lib/social-attachments";
 
 const env = getEnv();
@@ -64,7 +66,7 @@ export default buildConfig({
     PublicationLog,
   ],
   // WeatherNow is legacy: hidden, locked, and kept so the schema matches the database.
-  globals: [WeatherNow, Homepage],
+  globals: [WeatherNow, Homepage, CardPictures],
   endpoints: [
     {
       path: "/social-attachment",
@@ -87,4 +89,4 @@ export default buildConfig({
     ],
     outputFile: path.resolve(baseDir, "payload-types.ts"),
   },
-});
+}).then(limitSignedOut);

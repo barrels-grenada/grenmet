@@ -398,31 +398,74 @@ async def retire_queued_wis2(session: AsyncSession, superseded: list[UUID]) -> N
         row.detail = {k: v for k, v in (row.detail or {}).items() if k != "content"}
 
 
+def _wis2_hour_key(station_id: str, observed_at: datetime) -> Any:
+    hour = gate.valid_hour(observed_at)
+    return func.hashtextextended(f"eregister-wis2:{station_id}:{hour.isoformat()}", 0)
+
+
 async def lock_wis2_hour(
     session: AsyncSession, station_id: str, observed_at: datetime
 ) -> None:
-    """Serialise WIS2 queueing for one station-hour across a correction chain.
+    """One at a time for an hour: queue, correct, reopen, hold, release, deliver.
 
     An original and its correction write one filename, so they must not interleave:
     without this an original paused after claiming the gate could commit its send row
     after the correction retired the originals, and be delivered over it. Held to the
-    commit of the send row.
+    next commit of ``session``.
+
+    Lock order: this lock first, then any ``register_observations`` or send row. A
+    request that waited for it while holding one of those could deadlock across the
+    two databases, which Postgres cannot see. The shared lock on the station's row
+    (the sending switch) may come first: nobody with the hour asks for more than that.
     """
-    hour = observed_at.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
     await session.execute(
-        select(
-            func.pg_advisory_xact_lock(
-                func.hashtextextended(
-                    f"eregister-wis2:{station_id}:{hour.isoformat()}", 0
-                )
-            )
-        )
+        select(func.pg_advisory_xact_lock(_wis2_hour_key(station_id, observed_at)))
     )
+
+
+async def try_lock_wis2_hour(
+    session: AsyncSession, station_id: str, observed_at: datetime
+) -> bool:
+    """``lock_wis2_hour`` without waiting; False when someone else holds the hour."""
+    got = await session.scalar(
+        select(func.pg_try_advisory_xact_lock(_wis2_hour_key(station_id, observed_at)))
+    )
+    return bool(got)
+
+
+async def lock_hour_of(
+    session: AsyncSession, register: AsyncSession, observation_id: UUID
+) -> None:
+    """Take the WIS2 hour lock of an observation about to be corrected or reopened.
+
+    A file being queued or delivered finishes first, so a reading never stops being
+    accepted in the register while its own file is on the way. The station and time of
+    a saved row never change, so they are read without a register lock. An unknown
+    observation locks nothing; the caller answers the 404.
+    """
+    row = (
+        await register.execute(
+            text(
+                "SELECT station_id, observed_at FROM register_observations"
+                " WHERE id = :id"
+            ),
+            {"id": str(observation_id)},
+        )
+    ).first()
+    if row is not None:
+        await lock_wis2_hour(session, row.station_id, row.observed_at)
 
 
 REPEAT_SEND_PREFIX = "This observation was already "
 HELD_UNTIL = datetime(9999, 12, 31)  # next_retry_at is a naive UTC column
 HELD_NOTE = "Held while a correction is pending"
+
+
+def hold_row(row: ERegisterSend) -> None:
+    """Hold one queued file; the caller holds the row lock and commits."""
+    row.next_retry_at = HELD_UNTIL
+    row.last_error = HELD_NOTE
+    row.detail = {**(row.detail or {}), "held_for_correction": True}
 
 
 async def hold_after_correction(
@@ -452,9 +495,7 @@ async def hold_after_correction(
         .with_for_update()
     )
     for row in held:
-        row.next_retry_at = HELD_UNTIL
-        row.last_error = HELD_NOTE
-        row.detail = {**(row.detail or {}), "held_for_correction": True}
+        hold_row(row)
     await session.commit()
 
 
@@ -505,6 +546,69 @@ async def release_held_wis2(
                 k: v for k, v in row.detail.items() if k != "held_for_correction"
             }
     await session.commit()
+
+
+async def release_lost_holds(session: AsyncSession, register: AsyncSession) -> int:
+    """Release held files whose observation is accepted; returns how many.
+
+    Rejecting a correction commits in the register, then ``release_held_wis2`` runs;
+    a crash between the two leaves the file of an accepted reading held for ever. The
+    publisher calls this before each run. The state is read without the hour lock:
+    a file released just as a new correction arrives is held again by the publisher,
+    which reads the state under the lock. A busy hour is left for the next run, and an
+    hour past the 31-day window stays held: like recover and publish, a late release
+    does not reach back further (#4291).
+    """
+    held = (
+        await session.execute(
+            select(
+                ERegisterSend.observation_id,
+                ERegisterSend.station_id,
+                ERegisterSend.observed_at,
+            ).where(
+                ERegisterSend.target == TARGET_WIS2,
+                ERegisterSend.status == STATUS_QUEUED,
+                ERegisterSend.next_retry_at == HELD_UNTIL,
+            )
+        )
+    ).all()
+    recent = {
+        row.observation_id: row
+        for row in held
+        if missing_hours.within_window(row.observed_at)
+    }
+    if not recent:
+        return 0
+    accepted = (
+        await register.scalars(
+            text(
+                "SELECT id FROM register_observations"
+                " WHERE id = ANY(CAST(:ids AS uuid[])) AND state = 'accepted'"
+            ),
+            {"ids": [str(key) for key in recent]},
+        )
+    ).all()
+    released = 0
+    for observation_id in accepted:
+        # No register lock is kept while the next hour's lock is taken.
+        await register.rollback()
+        row = recent[observation_id]
+        observed_at = row.observed_at.replace(tzinfo=UTC)
+        if not await try_lock_wis2_hour(session, row.station_id, observed_at):
+            continue
+        await release_held_wis2(
+            session,
+            station_id=row.station_id,
+            observed_at=observed_at,
+            original_id=observation_id,
+            register=register,
+        )
+        released += 1
+        logger.warning(
+            "Ended a hold left by a crash: the held observation is accepted",
+            extra={"observation_id": str(observation_id)},
+        )
+    return released
 
 
 SENDING_OFF_MESSAGE = (
@@ -671,14 +775,21 @@ async def queue_wis2(
         # A configured sink publishes its own station only.
         raise SendRefusedByPolicyError(reason)
     await lock_wis2_hour(session, item.station_id, item.observed_at)
-    # Recheck under the lock: a correction may have replaced this observation while
-    # this request waited.
-    current = await register.scalar(
-        text("SELECT state FROM register_observations WHERE id = :id"),
-        {"id": str(observation_id)},
-    )
-    if current in transitions.NOT_SENDABLE_STATES:
-        raise SendRefusedByPolicyError(f"A {current} observation cannot be sent")
+    # Recheck under the lock: this observation may have been replaced, reopened or
+    # edited while this request waited, and ``item`` was loaded before.
+    current = (
+        await register.execute(
+            text("SELECT state, body FROM register_observations WHERE id = :id"),
+            {"id": str(observation_id)},
+        )
+    ).first()
+    state = current.state if current else "missing"
+    if current is None or state not in SENDABLE_ACCEPTED_STATES:
+        raise SendRefusedByPolicyError(f"A {state} observation cannot be sent")
+    if current.body != item.row["body"]:
+        raise SendRefusedByPolicyError(
+            "The observation changed while it was being queued"
+        )
     # The gate comes first: an hour owned by the automatic source is never
     # queued, and a station-hour is claimed by one observation only. A WIS2
     # file is never queued twice, so `resend` does not apply here.

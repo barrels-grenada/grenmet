@@ -87,6 +87,7 @@ plain `user_role` links; no employment record is needed. Role names avoid the ap
 | `console-developer` | `app.barrels-admin.access`, `platform.health.read`, `platform.logs.read`, `organisations.api_keys.read` | `feature_flags.manage` |
 | `console-staff` | `app.barrels-admin.access`, `moderation.organisers.read`, `moderation.organisers.decide`, `user.read.all`, `user.support.manage`, `billing.invoice.read` | none |
 | `console-admin` | `app.barrels-admin.access`, `organisations.platform.manage`, `organisations.api_keys.read`, `organisations.api_keys.revoke`, `audit.entries.read` | `billing.manage` |
+| `console-auditor` | `app.barrels-admin.access` | `user.read.all`, `audit.entries.read` (read-only, for the automated staging checks, #4343; no write, manage, decide, revoke or support key) |
 | Superuser (`is_superuser`) | none: enforced in routes, as today | all of the above |
 
 Superuser-only actions stay route checks with `require_superuser_mfa` plus step-up:
@@ -98,6 +99,15 @@ definitions, organisation secrets (the Turnstile secret and other
 Payouts left that list (#3424, #3621): `payments.payouts.create` is a global, elevated key
 that needs a fresh step-up even for a holder who is not a superuser, and the platform
 payment reads need `payments.admin.read`. A superuser still holds both.
+
+Role definitions left it too (#3424): creating, renaming and deleting one takes
+`auth.roles.create`, `auth.roles.update` or `auth.roles.delete` with a fresh step-up, and
+reading them takes `auth.role_definitions.read`. Role holders, role assignments and the
+access review list have read keys of their own (`auth.role_holders.read`,
+`auth.role_assignments.read`, `auth.access_reviews.read`). All are global, elevated keys in
+no seeded role, and a superuser holds every one. Changing a role's permission keys and the
+grant and revoke routes of the admin console (`/auth/admin/role-assignments`,
+`/auth/admin/people/{user_id}/roles/{role_id}`) stay superuser-only.
 
 Notes: `user.support.manage` covers resending invitations and issuing sign-in setup
 links within the existing privilege ceiling. It never covers impersonation. No
@@ -133,9 +143,9 @@ where step-up applies.
 
 - **Endpoint.** `POST /api/v1/auth/sessions/me/step-up`. Body: an authenticator code;
   recovery codes are not accepted.
-- **Rules.** Rate-limited with the sign-in lockout. Accepted only on a `barrels-admin`
-  session that already has `mfa_verified_at`. On success it sets the new column
-  `session.step_up_verified_at`.
+- **Rules.** Rate-limited with the sign-in lockout. Accepted on a `barrels-admin`, `hr` or
+  `gaa-admin` session (#3934, #4203) that already has `mfa_verified_at`. On success it sets
+  that session's own column `session.step_up_verified_at`.
 - **Dependency.** `require_step_up(session, user, token, app_key="barrels-admin")`
   refuses when that timestamp is older than `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10).
   It returns 403 with body `code="step_up_required"`, the same pattern as
@@ -147,8 +157,8 @@ where step-up applies.
   approval (each approver steps up separately); the grant writes in the access rule
   below; and, added 2 Dec 2026 (#2368), permission create (`POST /auth/permissions`),
   which defines a key roles can carry and so is a role definition write. It uses the
-  full admin console gate (`StepUpAdminUser`); the GMS portal exemption of `/auth/roles`
-  does not apply because no other client creates permissions.
+  full admin console gate (`StepUpAdminUser`); a GMS portal session is refused there even
+  with its own step-up, because no other client creates permissions.
 
 #### The access rule (owner decision, 2 Dec 2026, #2331 and #2368)
 
@@ -161,7 +171,7 @@ Gated by the rule (each answers 403 `step_up_required` without a fresh code):
 | --- | --- |
 | `PUT /organisations/{id}/apps/{key}` | An app entitlement decides which apps the organisation's people can use (owner: yes). |
 | `POST /auth/access-reviews/{id}` with `decision` REVOKE | Revoking removes a role assignment, which decides who has access. RETAIN stays ungated. No session is exempt: the GMS portal screen moved to the admin console (#2274). |
-| `PUT /hr/setup/product-access/{kind}` | Sets which GMS grades may open an authored product. The GMS portal's own session is exempt until step 6 (#2274). |
+| `PUT /hr/setup/product-access/{kind}` | Sets which GMS grades may open an authored product. The GMS portal's own session needs its own step-up too (#4203). |
 | `PATCH /organisations/{id}` that sends `status` | Suspending or reactivating decides who can sign in to the organisation. A name, slug or kind edit stays ungated. |
 | `POST /organisations/{id}/verify` and `/unverify` | Verification gives an organiser publishing rights and tells its owners. |
 | `POST /admin/moderation/organisers/{id}/approve`, `PATCH /events/moderation/organisers/{id}` | The same verification through the Events queue, gated so the rule cannot be walked around by using the other door. |
@@ -170,7 +180,8 @@ Gated by the rule (each answers 403 `step_up_required` without a fresh code):
 | `POST /printix/admin/events` that sends an `organisation_id` (not null) | Creating an event for an organisation gives its organisers the event, the same grant as the route below. Creation without an organisation stays ungated. |
 | `POST /printix/admin/events/{id}/pairings` | Creating a pairing issues a scanner credential. Revoking one stays open (below). |
 | `POST /printix/admin/events/{id}/organisation` | It assigns which organisation's people operate an event. Event-day operations do not need it, so a code prompt costs nothing then. |
-| `PATCH`, `DELETE /auth/users/{id}` | A superuser's change to anything but names and titles (activation, email, `cms_access`, privilege fields, demotion) and a superuser's delete change who can sign in. Delegated `user.manage` holders are never asked (`require_step_up_on_console`). The GMS portal's own session keeps its temporary exemption only for a `PATCH` that sends nothing but `is_active`, `cms_access` and names (what its screens send); password, email, username and `is_superuser` need a real step-up, and `DELETE` always does (#2274 removes the rest). |
+| `POST /auth/onboarding/{user_id}/admin-activate`, `POST .../activation` | Vouching for a person and issuing their activation link change who can sign in. The step-up may sit on the console or the GMS portal session (`PortalStepUpAdmin`, #3424). |
+| `PATCH`, `DELETE /auth/users/{id}` | A superuser's change to anything but names and titles (activation, email, `cms_access`, privilege fields, demotion) and a superuser's delete change who can sign in. Delegated `user.manage` holders are not asked (`require_step_up_on_console`), except to set `cms_access`, which also needs `cms.access.assign` (#3424). A GMS portal session steps up with its own code for a `PATCH` that sends nothing but `is_active`, `cms_access` and names (what its screens send, #4203); password, email, username and `is_superuser`, reactivating a superuser or a holder of a console role (#3453), and every `DELETE`, need the console's step-up. |
 
 Left ungated, with the reason:
 
@@ -181,7 +192,7 @@ Left ungated, with the reason:
 - Webhook endpoint disable (`/webhooks-out/admin/endpoints/{id}/disable`): it only switches delivery off, which is the safe direction.
 - Rewards admin adjustments and flag resolution: stamp ledger entries with their own audit trail. Rewards points are non-monetary stamps: no cash-out, payout, transfer or purchase (ADR-0030, `src/rewards/AGENTS.md`), and a redemption is an organisation-provided reward, so neither route moves funds or grants sign-in (checked in #2449).
 - Widened guard scan (#2448): the guard test also covers hr, `/hr/setup`, payments, feature flags, cms, content distribution and inline `is_superuser` checks, and flags any admin write whose body names an organisation. The routes it found stay ungated, each with its reason in `WIDENED_UNGATED_WRITES` (`tests/auth/test_step_up.py`), except access-review revokes and product-access policy writes, which are gated in the table above. Three are delegated or accepted by decision: `POST /hr/setup/staff/{id}/approve-registration` and `PUT /hr/setup/staff/{id}` (a delegated HR action; the HR app cannot step up, and `StaffInput` sets department and grade but not email or roles) and `POST /auth/users` (superuser only; it accepts a password the superuser chooses, for an account with no roles). `POST /organisations` takes no owner or member field, `POST /organisations/admin/sites` is gated when it sets a secret and only configures a site, and `POST /billing/customers` (`BillingManager`) only makes an organisation billable.
-- Recovery email preview (`POST /auth/password/recovery/preview`): renders a preview, changes nothing.
+- Recovery email preview (`POST /auth/password/recovery/preview`): renders a preview, changes nothing. The link in it is not a working one.
 - Organisation site update (`PATCH /organisations/admin/sites/{id}`): already gated when it sets a Turnstile secret; other fields are plain edits.
 - Organiser rejection (`POST /admin/moderation/organisers/{id}/reject`): it keeps the
   organiser unverified, so it grants nothing.
@@ -189,10 +200,6 @@ Left ungated, with the reason:
   event-day operations with no console screen, bounded to one event; a pairing is revoked
   in an emergency, when a code prompt must not slow the response. Revisit if a console
   screen is added.
-- `POST /auth/onboarding/{user_id}/admin-activate` (changes who can sign in): its only
-  caller is the GMS portal's own session, which cannot step up. It follows the same
-  temporary exemption as role writes and is gated when the GMS portal exemption ends
-  (step 6, #2274).
 - Sending a verification email again (`resend-verification`): it sends mail only.
 
 ### 4. Second approver

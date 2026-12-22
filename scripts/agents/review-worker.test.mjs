@@ -25,6 +25,7 @@ import {
   ciBlockers,
   dependencyFirst,
   eligible,
+  MAX_TRUSTED_INSTRUCTIONS,
   ownerMergeRequired,
   processPull,
   processQueue,
@@ -40,6 +41,7 @@ import {
   run,
   safeCheckName,
   securityRequired,
+  securityReviewExcerpt,
   services,
   settledPath,
   statusDescription,
@@ -1773,4 +1775,37 @@ test("check names are made inert before they go into a comment", () => {
     "x team a(http://e) rm b"
   );
   assert.equal(safeCheckName("a".repeat(200)).length, 80);
+});
+
+test("trusted instruction bundles for each review kind fit under the cap", () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const widest = [
+    "apps/api/fastapi/src/auth/service.py",
+    "apps/api/fastapi/src/content_distribution/routes.py",
+    "apps/web/admin/src/app/page.tsx",
+    "packages/auth/src/index.ts",
+  ];
+  for (const role of ["code-reviewer", "security-reviewer"]) {
+    const text = trustedReviewInstructions(root, role, widest);
+    const bytes = Buffer.byteLength(text, "utf8");
+    assert.ok(
+      bytes < MAX_TRUSTED_INSTRUCTIONS * 0.9,
+      `${role} bundle is ${bytes} bytes, over 90% of the cap`
+    );
+  }
+});
+
+test("security excerpt drops reference sections and keeps the policy", () => {
+  const text = [
+    "# T",
+    "## Rules For Engineers",
+    "keep",
+    "## Image vulnerability policy",
+    "drop",
+    "## Authorization Model",
+    "keep2",
+  ].join("\n");
+  const out = securityReviewExcerpt(text);
+  assert.ok(out.includes("keep2") && !out.includes("drop\n"));
+  assert.ok(out.includes("Omitted from this trusted excerpt"));
 });

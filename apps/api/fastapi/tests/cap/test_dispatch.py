@@ -25,15 +25,15 @@ from src.cap.models import (
     CapLifecycleState,
     CapMessageType,
     CapScope,
-    CapSeverity,
     CapStatus,
     CapUrgency,
     CapWebhook,
 )
 from src.cap.publish import publishers
 from src.cap.publish.dispatch import KIND_HANDLERS, exhausted_jobs, process_due_jobs
-from src.cap.tasks import enqueue_publish_side_effects
+from src.cap.tasks import PUBLISH_JOB_KINDS, enqueue_publish_side_effects
 from src.config import settings
+from src.hazard_library.cap_codes import CapSeverity
 from src.storage.service import storage_service
 from src.utils.datetime import utc_now
 from src.webhooks_out import ssrf
@@ -367,6 +367,40 @@ async def test_render_jobs_store_artifact_for_published_alert(
     result_key = "pdf_url" if attachment == "pdf" else "image_url"
     assert "/api/cap/alerts/" in job.result[result_key]
     assert job.result[result_key].endswith(f"/attachments/{attachment}")
+
+
+async def test_static_map_is_drawn_after_everything_that_sends(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Drawing must never hold back the email or push of this or a later warning."""
+    ran: list[str] = []
+
+    async def record(*, job: CapJobEvent, **_: object) -> dict[str, object]:
+        ran.append(job.kind)
+        return {}
+
+    for kind in PUBLISH_JOB_KINDS:
+        monkeypatch.setitem(KIND_HANDLERS, kind, record)
+    for _ in range(2):
+        alert = await _add_published_alert(db_async)
+        await enqueue_publish_side_effects(
+            session=db_async,
+            alert_id=alert.id,
+            snapshot_id=None,
+            status=alert.status,
+            scope=alert.scope,
+        )
+        await db_async.commit()
+
+    assert PUBLISH_JOB_KINDS.index("publish.static_map") > max(
+        PUBLISH_JOB_KINDS.index(kind) for kind in ("publish.email", "publish.push")
+    )
+    async with _client(lambda _request: httpx.Response(200)) as client:
+        await process_due_jobs(session=db_async, http_client=client)
+
+    assert ran[-2:] == ["publish.static_map"] * 2
+    assert "publish.static_map" not in ran[:-2]
+    assert ran.count("publish.email") == ran.count("publish.push") == 2
 
 
 async def test_publish_batch_runs_every_side_effect_for_an_alert(

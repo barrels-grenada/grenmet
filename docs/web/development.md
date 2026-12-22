@@ -172,6 +172,7 @@ in production mode (`next start`) and runs its Playwright suite:
 | gaa-admin | `e2e/auth-redirect.spec.ts` | A signed-out visit goes to sign-in and keeps its path. |
 | gaa-admin | `e2e/eregister-wis2.signed-in.spec.ts` | An observer keys and approves a SYNOP in the eRegister; the file that reaches the stand-in wis2box drop has the dataset topic, station 78958, the observation hour and the keyed values; the register's send is `sent`. |
 | cap | `e2e/desk-a11y.spec.ts` | Every signed-in desk page has no serious or critical axe (WCAG 2.1 A/AA) violation (#3190). Read-only; not `@smoke`, so it runs on `dev` and release runs. |
+| cap | `e2e/cap-forecaster-cycle.signed-in.spec.ts` | `@smoke`. A forecaster who is not a superuser and holds only `cap-author`, `cap-approver` and `cap-publisher` (seeded by `scripts/seed_e2e_cap.py`) drafts, requests review, approves, publishes and cancels an Exercise warning on the desk (#4566). The superuser journey (`cap-publish`) cannot catch a missing role key. Local privileged two-step checks are off, so staging covers that. |
 | gaa-admin | `e2e/a11y.signed-in.spec.ts` | The same axe check on signed-in GMS portal pages (dashboard, users, roles, weather products, quality limits, HR) in light and dark (#3190). Shared helper: `tests/kit/axe.ts`. |
 | gms | `e2e/smoke.spec.ts` | The public pages render; missing pages answer 404 from the server. |
 
@@ -220,8 +221,9 @@ suite's setup project signs them in through the API. It needs a placeholder
 The eRegister journey needs two more things from the stack, both set up by
 `e2e-api.sh` itself: the separate register database (`barrels_e2e_eregister` on the same
 local server, created and migrated by `prepare`) and `WIS2BOX_INCOMING_DIR`, a
-drop directory that stands in for wis2box. There is no worker or broker in the
-stack, so the journey runs the worker's transfer once (`e2e-api.sh drain-wis2`,
+drop directory that stands in for wis2box. There is no broker in the stack, and its
+worker leaves out the WIS2 transfer job (`apps/api/fastapi/scripts/e2e_worker.py`), so
+the journey runs that transfer once itself (`e2e-api.sh drain-wis2`,
 `apps/api/fastapi/scripts/e2e_wis2.py`) and reads the file from the drop; nothing
 is published to a real wis2box or MQTT broker. `reset-wis2` empties the register
 and the send log so a retry starts clean. These commands refuse any database that

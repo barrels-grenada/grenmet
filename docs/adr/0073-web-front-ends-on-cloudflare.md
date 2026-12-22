@@ -5,8 +5,8 @@
 Accepted 4 December 2026 by the owner. Amends ADR-0036 (hosting split): rule 2
 no longer puts every Next.js app that signs people in on the droplets. Leaves
 ADR-0054 (the CAP desk stays on its own host on the droplets) and ADR-0061
-(browser-only sign-in) unchanged; this ADR builds on ADR-0061. Amended 10 Dec
-2026 (last section) together with
+(browser-only sign-in) unchanged; this ADR builds on ADR-0061. Amended 10 Dec and 20 Dec
+2026 together with
 [ADR-0083](0083-cloudflare-configuration-as-code.md). Progress per phase is in
 the phase sections below.
 
@@ -168,7 +168,7 @@ profile. After one clean release the service is removed in a follow-up PR.
 - Create the Cloudflare API token (Workers and Pages edit scope) and store it
   as a GitHub Actions secret.
 - Add DNS records and Workers Custom Domains for each moved host.
-- Carry Cloudflare Access rules (admin, staging basic-auth equivalents) over to
+- Carry Cloudflare Access rules (admin, and the staging gate, now one Access application over `*.staging.barrels.gd`) over to
   the new hosts.
 - Approve adding `@opennextjs/cloudflare` and `wrangler` to the
   `pnpm-workspace.yaml` catalog.
@@ -214,3 +214,47 @@ Refs #2697; configuration method in [ADR-0083](0083-cloudflare-configuration-as-
   desk, the weather hosts and Traefik. No D1, KV, Queues or Hyperdrive for
   domain data.
 - **Payload CMS on Workers** needs its own decision.
+
+## Amendment, 20 Dec 2026
+
+The owner asked for the best split between DigitalOcean and Cloudflare for
+speed, cost and growth. A review of this repository and current Cloudflare
+guidance confirmed the split above; nothing moves back. Recorded here:
+
+- **Rule of thumb.** Cloudflare takes everything a visitor touches and
+  everything that holds no data: front ends, static sites, sign-in gates, cache,
+  DNS and object storage. DigitalOcean keeps the API, its workers, Postgres and
+  Redis, next to each other.
+- **Rejected for now, with reasons:**
+  - FastAPI on Cloudflare Containers: an always-on 1 GiB container costs about
+    the same as the whole droplet and still needs a Worker and Durable Object in
+    front. Revisit only if the API needs to scale out.
+  - Workers reading Postgres through Hyperdrive: every read goes through the
+    API so permission checks stay in one place (decision 5 above).
+  - A Cloudflare Tunnel in front of Traefik (ADR-0083 slice 10): ports 80 and
+    443 already accept only Cloudflare's ranges, verified from outside on
+    6 Dec 2026, and the origin-gate header covers other Cloudflare accounts.
+    Stays optional.
+  - Rewriting the apps for vinext: Cloudflare recommends it for new apps; the
+    OpenNext apps here stay on OpenNext.
+- **Staging protection (decided, not yet in place).** One Cloudflare Access
+  gate over `*.staging.barrels.gd` (staff emails and the CI service token) will
+  replace the shared basic-auth password. The owner chose a one-month session
+  for staging, longer than the 24-hour default, for ease of access to throwaway
+  data. The API host stays open because browser apps call it cross-origin;
+  `X-Robots-Tag: noindex` stays on every staging host. Until the gate is live
+  and checked from outside, Traefik basic auth and the Worker and Pages
+  password gates stay; the PR that removes them also updates
+  `docs/operations/gmsdash-on-workers.md`.
+- **Progress on 20 Dec 2026.** Phase 1: Pages projects
+  `barrels-docs-staging`, `barrels-signal-staging` and `barrels-mbia-staging`
+  exist and build; the staging hostnames and production follow. Phases 2 to 4:
+  staging Workers exist for events, gms, gmsdash, account, bookings and
+  gaa-admin, but production still serves them from Docker. hr and ops are
+  Worker-only: they are the first production Workers, ahead of phases 2 to 4
+  (go-live planned 23 Dec, #4265); the dashboard attach is interim until the
+  ADR-0083 production tofu root exists. Phase 5 (auth) not started.
+- **Next, in order:** production cutovers for phases 1 to 4, one host at a
+  time; CMS media from the droplet's local volume to R2 (a single-disk copy
+  today, so it comes before the other storage moves); uploads and backups from
+  Spaces to R2; then rebuilding staging on a 2 GB droplet (ADR-0083).

@@ -107,27 +107,22 @@ class MonitoringTests(unittest.TestCase):
         self.assertEqual(check_scan_api(api, "production", dead)["status"], "down")
         self.assertEqual(check_scan_api(api, "development")["status"], "pending")
 
-    def test_staging_edge_credential_only_reaches_staging_web_hosts(self):
+    def test_staging_has_no_password_gate_so_no_authorization_is_sent(self):
         services = {s["id"]: s for s in json.loads(CATALOGUE.read_text())["services"]}
+        # A leftover variable from the old Traefik password must do nothing.
         with patch.dict(os.environ, {"STAGING_PROBE_CREDENTIALS": "probe:secret"}):
-            web = request_headers(services["auth"], "staging")
-            self.assertEqual(web["Authorization"], "Basic cHJvYmU6c2VjcmV0")
-            self.assertNotIn(
-                "Authorization", request_headers(services["api"], "staging")
-            )
-            self.assertNotIn(
-                "Authorization", request_headers(services["auth"], "production")
-            )
-        with patch.dict(os.environ, {"STAGING_PROBE_CREDENTIALS": ""}):
-            self.assertNotIn(
-                "Authorization", request_headers(services["auth"], "staging")
-            )
+            for service in services.values():
+                for environment in ("staging", "production"):
+                    self.assertNotIn(
+                        "Authorization",
+                        request_headers(service, environment),
+                        service["id"],
+                    )
         opener = Mock()
         opener.open.side_effect = OSError
-        with patch.dict(os.environ, {"STAGING_PROBE_CREDENTIALS": "probe:secret"}):
-            check(services["auth"], "staging", opener)
+        check(services["auth"], "staging", opener)
         sent = opener.open.call_args.args[0]
-        self.assertTrue(sent.get_header("Authorization").startswith("Basic "))
+        self.assertIsNone(sent.get_header("Authorization"))
 
     def _live(self, app):
         services = {s["id"]: s for s in json.loads(CATALOGUE.read_text())["services"]}
@@ -146,7 +141,7 @@ class MonitoringTests(unittest.TestCase):
         )
         return opener
 
-    def test_access_token_reaches_only_hosts_behind_cloudflare_access(self):
+    def test_access_token_reaches_only_staging_hosts_and_the_access_protected_one(self):
         token = {
             "PROBE_ACCESS_CLIENT_ID": "id.access",
             "PROBE_ACCESS_CLIENT_SECRET": "s",
@@ -156,14 +151,35 @@ class MonitoringTests(unittest.TestCase):
             self.assertEqual(sent["CF-Access-Client-Id"], "id.access")
             self.assertEqual(sent["CF-Access-Client-Secret"], "s")
             for app, environment in (
-                ("admin", "staging"),
                 ("auth", "production"),
                 ("api", "production"),
+                ("events", "production"),
             ):
                 service = self._live(app)
                 headers = request_headers(service, environment)
                 self.assertNotIn("CF-Access-Client-Id", headers)
                 self.assertNotIn("CF-Access-Client-Secret", headers)
+            # Every https host under the staging domain gets the token (one
+            # Access gate), the API and the Cloudflare Pages ones included.
+            for app in ("admin", "auth", "api", "events", "shopkeeper"):
+                headers = request_headers(self._live(app), "staging")
+                self.assertEqual(headers["CF-Access-Client-Id"], "id.access", app)
+                self.assertEqual(headers["CF-Access-Client-Secret"], "s", app)
+            # Never a host outside the staging domain, even in the staging column.
+            for origin in (
+                "https://admin.barrels.gd",
+                "https://admin.staging.barrels.gd.evil.example",
+                "https://evil-staging.barrels.gd",
+                "http://admin.staging.barrels.gd",
+                "https://admin.staging.barrels.gd:8443",
+                "",
+                None,
+            ):
+                service = self._live("admin")
+                service["environments"]["staging"]["origin"] = origin
+                headers = request_headers(service, "staging")
+                self.assertNotIn("CF-Access-Client-Id", headers, origin)
+                self.assertNotIn("CF-Access-Client-Secret", headers, origin)
         with patch.dict(
             os.environ,
             {"PROBE_ACCESS_CLIENT_ID": "id.access", "PROBE_ACCESS_CLIENT_SECRET": ""},
@@ -205,51 +221,6 @@ class MonitoringTests(unittest.TestCase):
         ):
             refused = check(self._live("admin"), "production", self._redirected(login))
             self.assertEqual(refused["status"], "down")
-
-    def test_staging_edge_credential_never_reaches_a_pages_host(self):
-        # Shop Keeper and Salesbus have staging hosts on Cloudflare Pages, which
-        # the staging Traefik does not serve and which ask for no credential.
-        services = {s["id"]: s for s in json.loads(CATALOGUE.read_text())["services"]}
-        with patch.dict(os.environ, {"STAGING_PROBE_CREDENTIALS": "probe:secret"}):
-            for app in ("shopkeeper", "salesbus"):
-                self.assertEqual(services[app]["platform"], "cloudflare-pages")
-                self.assertNotIn(
-                    "Authorization", request_headers(services[app], "staging")
-                )
-            # The same once the host is live and the check is really sent.
-            live = json.loads(json.dumps(services["shopkeeper"]))
-            live["environments"]["staging"]["deployment"] = "unverified"
-            opener = Mock()
-            opener.open.side_effect = OSError
-            check(live, "staging", opener)
-        sent = opener.open.call_args.args[0]
-        self.assertEqual(sent.full_url, "https://shopkeeper.staging.barrels.gd/")
-        self.assertIsNone(sent.get_header("Authorization"))
-
-    def test_staging_edge_credential_follows_the_platform_for_every_service(self):
-        # A wrong `platform` on any entry would send the credential to a public
-        # host or withhold it from the staging Traefik, so every service with a
-        # staging host is checked, not only the newest apps.
-        services = json.loads(CATALOGUE.read_text())["services"]
-        known = {"digitalocean", "cloudflare-pages", "vercel", "external"}
-        checked = 0
-        with patch.dict(os.environ, {"STAGING_PROBE_CREDENTIALS": "probe:secret"}):
-            for service in services:
-                self.assertIn(service["platform"], known, service["id"])
-                if not service["environments"]["staging"]["origin"]:
-                    continue
-                checked += 1
-                sent = "Authorization" in request_headers(service, "staging")
-                expected = (
-                    service["platform"] == "digitalocean" and service["id"] != "api"
-                )
-                self.assertEqual(sent, expected, service["id"])
-                self.assertNotIn(
-                    "Authorization",
-                    request_headers(service, "production"),
-                    service["id"],
-                )
-        self.assertGreater(checked, 10)
 
     def test_pages_apps_that_are_not_live_are_listed_and_never_requested(self):
         services = {s["id"]: s for s in json.loads(CATALOGUE.read_text())["services"]}

@@ -17,6 +17,7 @@ import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.
 
 type AuthUpdateRoleResponses = {
   "200": RolePublic;
+  "400": ApiError;
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
@@ -25,7 +26,7 @@ type AuthUpdateRoleResponses = {
 
 /**
  * `PATCH /api/v1/auth/roles/{role_id}`
- * @description Update a role's name or description (superuser only; the admin console also needs a recent step-up).
+ * @description Update a role's name or description (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).
  * @summary Update role
  */
 export function authUpdateRole<ThrowOnError extends boolean = true>(

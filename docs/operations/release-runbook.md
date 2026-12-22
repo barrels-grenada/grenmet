@@ -4,6 +4,8 @@
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-15  
 
+Running this alone? The [run-it-alone guide](run-it-alone.md) lists the eight critical operations (deploy, roll back, restore, rotate a secret, add a permission key, issue and cancel a warning, diagnose CI, add a station) in one place.
+
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR is automatic
@@ -26,10 +28,17 @@ check means no request.
 
 ## Daily release approval and the Sunday snapshot
 
-Owner decision, 15 December 2026 (Essential Scrum Ch 18 release planning, Ch 21
-review). Production has one approval a day:
+Owner decisions, 15 December 2026 (Essential Scrum Ch 18 release planning, Ch 21
+review) and 21 December 2026 (second window). Production has one approval per
+window, two windows a day (about 07:30 and 13:30 Grenada):
 
-1. **Morning summary, about 07:30 Grenada time, every day.** The release
+1. **Summaries, about 07:30 (morning) and about 13:30 (afternoon) Grenada time,
+   every day.** The afternoon run is skipped, and says why in its run log, when
+   nothing new reached staging since the morning summary (unless that summary was
+   NOT READY and readiness passes now), when a merged PR into `main` already
+   carries the staging sha, or when staging is not ahead of production
+   (decided by `scripts/ops/release-candidate-window.mjs`; manual runs choose the
+   window with the `window` input). The release
    candidate is the staging head at that moment. The summary gives the version
    (next patch, runbook section 4), the number of changes since the last tag,
    the staging journeys result (the `Staging Smoke` run for that exact commit)
@@ -45,6 +54,10 @@ review). Production has one approval a day:
    - it is a reply to a summary comment whose author is `github-actions[bot]`;
    - it names or quotes that summary's version and staging sha.
 
+   A yes counts only for the summary it replies to: a morning yes never
+   authorises the afternoon sha, and an afternoon yes never authorises the
+   morning one. Production still takes what is on staging, never newer.
+
    Agents must read the reply's `author.login` and the summary's author (for
    example `gh api repos/barrels-grenada/grenmet/issues/comments/<id> --jq .user.login`)
    before acting. Any other reply is ignored, whatever it says. One valid yes
@@ -57,14 +70,14 @@ review). Production has one approval a day:
    feature switch). Hotfixes and feature-switch turn-ons follow the same rule:
    a yes from `Marcus100` quoting the item, verified by `author.login`. A
    "no" or no reply means nothing ships.
-3. **A skipped day is dropped.** The next morning's summary replaces it; there
+3. **A skipped window is dropped.** The next summary replaces it; there
    is no queue and no carry-over approval. A summary whose readiness FAILS is
    still posted, marked NOT READY with the failing checks, and cannot be
    approved (rule "skip, never force" in `docs/scrum.md`).
 4. A hotfix or an extra release the owner calls follows the same readiness gate
-   and does not wait for the morning.
+   and does not wait for a window.
 
-**Sunday review snapshot (Ch 21).** On Sunday morning (the same 07:30 run) the
+**Sunday review snapshot (Ch 21).** On Sunday morning (the 07:30 morning run only) the
 current staging commit is recorded and frozen as the review tree, named
 `review-YYYY-MM-DD` (the Sunday's date). It is a reference written in the
 review pack and in a comment on the sprint tracking issue, not a pushed git
@@ -304,6 +317,11 @@ job and nothing writes the new tag. To let that release through:
 ## 3. Promote staging → main
 
 - `gh pr create --base main --head staging --title "chore: promote staging to main"`
+- The head is the moving `staging` branch, so an hourly cut can move an open
+  promotion PR past the sha the owner approved. The agent puts the exact merge
+  command in the PR body, and the owner merges with
+  `gh pr merge <n> --merge --match-head-commit <approved sha>`, which refuses if
+  staging has moved. A newer sha gets its own summary and its own yes.
 - The owner merges it. Agents do not merge it or arm auto-merge (`AGENTS.md`,
   Git). Merging to `main` does NOT deploy prod — prod is release-gated.
 
@@ -383,7 +401,8 @@ check.
 The `production` deploy environment holds the backup store's read keys
 (`DO_SPACES_READ_*` and the bucket settings; names checked on 11 Dec 2026), so
 the gate can verify. It lists the
-`production/YYYY/MM/DD/<database>_<timestamp>.dump` objects written by
+`production/YYYY/MM/DD/<database>_<timestamp>.dump.age` objects (encrypted since #2356;
+older plain `.dump` objects count until they expire) written by
 `backup-database.yml` and reuses the discovery logic of `restore-drill.py`; it
 does not read the `latest-success.json` markers (those are written by
 `backup-core.py` and the file backups, and read by `check-backup-age.py` and the
@@ -561,7 +580,7 @@ a settings change reaches browsers within a minute.
 | No dev commit with this tree | Something was pushed to `staging` or `main` that did not come from `dev` | Merge the change into `dev` first. Do not push around it. |
 | Required checks not green on the dev commit | CI failed or is still running on `dev` | Fix on `dev`, then promote again. Do not re-run blindly. |
 | Dev images missing for the tree | `dev-images.yml` failed or never ran | The pipeline dispatches **Dev Images** for that commit and waits up to 45 minutes. By hand: dispatch `dev-images.yml` with `sha` set to the dev commit, then re-run the pipeline. |
-| Production: no `staging-journeys-verified-tree` digests | Staging never deployed that tree, or its smoke or journeys were red or aborted on that commit (a deploy mid-run aborts them) | Open the `Staging Smoke` run for that commit. After a flaky or aborted run, re-run it on the same commit (`gh run rerun <run-id> --failed`) while staging still serves it, or use the run of the newer commit when one was deployed; when green its `verify` job tags the tree and `promote production` works. A real failure, or a wrong journey, is fixed on `dev` and rides the next cut: there is no override. |
+| Production: no `staging-journeys-verified-tree` digests | Staging never deployed that tree, or its smoke or journeys were red or aborted on that commit (a deploy mid-run aborts them) | Open the `Staging Smoke` run for that commit. After a flaky or aborted run, re-run it on the same commit (`gh run rerun <run-id> --failed`) while staging still serves it, or start a fresh run with `gh workflow run staging-smoke.yml -f sha=<staging commit>` (omit `sha` for the staging head; refused unless that commit is the newest green Staging Pipeline deploy, and production's gate still reads only the automatic runs), or use the run of the newer commit when one was deployed; when green its `verify` job tags the tree and `promote production` works. A real failure, or a wrong journey, is fixed on `dev` and rides the next cut: there is no override. |
 
 ## Rollback / redeploy
 
@@ -614,7 +633,8 @@ and remove old columns or tables only in a later release, once no deployed versi
 reads them. That is what lets the previous release keep running against the newer
 schema. A migration that cannot satisfy this needs a written recovery plan in the
 pull request before it merges. Do not run a migration `down` in production to roll
-back: restore from the backup named in the release notes only when data is wrong,
+back (the one exception is the owner-approved WiPay revert in "Reverting the WiPay
+migrations (payments)" below): restore from the backup named in the release notes only when data is wrong,
 with the owner (see [restore drill](restore-drill.md) and the backup gate above).
 
 How the older release starts on the newer schema: each prestart records its

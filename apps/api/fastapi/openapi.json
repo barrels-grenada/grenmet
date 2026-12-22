@@ -149215,11 +149215,20 @@
             },
             "type": "array",
             "title": "Data"
+          },
+          "following": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Following",
+            "description": "Ids of the listed categories that you follow directly."
           }
         },
         "type": "object",
         "required": [
-          "data"
+          "data",
+          "following"
         ],
         "title": "OpsLogCategoryList"
       },

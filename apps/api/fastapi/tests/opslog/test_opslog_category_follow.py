@@ -131,6 +131,28 @@ async def _emails(db: AsyncSession, note: Notification) -> int:
     )
 
 
+async def test_the_category_list_names_the_ones_i_follow(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, log_id, category = await _setup(async_client, db_async)
+    child = await _category(async_client, world, log_id, "Runway", category)
+
+    async def following(user: User) -> list[str]:
+        response = await async_client.get(
+            f"{API}/logs/{log_id}/categories", headers=world.h(user)
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert {row["id"] for row in body["data"]} == {category, child}
+        return list(body["following"])
+
+    # Only the direct choice, and only the caller's own.
+    assert await following(world.writer) == [category]
+    assert await following(world.owner) == []
+    await _follow(async_client, world, category, following=False)
+    assert await following(world.writer) == []
+
+
 async def test_a_follower_is_told_of_a_new_entry(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

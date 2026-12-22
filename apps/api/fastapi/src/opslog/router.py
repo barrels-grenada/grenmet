@@ -247,10 +247,14 @@ async def list_categories(
         log_id=log_id,
         include_archived=include_archived,
     )
+    followed = await category_follow.followed(
+        session, category_ids=[row.id for row in rows], user_id=org.user.id
+    )
     return OpsLogCategoryList(
         data=[
             OpsLogCategoryPublic.model_validate(r, from_attributes=True) for r in rows
-        ]
+        ],
+        following=[row.id for row in rows if row.id in followed],
     )
 
 

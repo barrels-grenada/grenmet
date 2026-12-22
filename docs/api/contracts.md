@@ -4048,6 +4048,8 @@ Another organisation's records are 404.
   share one unread notification per person and entry category. Private entries
   tell nobody. Authors get no notice of their own entries. Moving an entry or
   making a private entry visible sends nothing.
+  `GET /opslog/org/logs/{log_id}/categories` also returns `following`: the ids of
+  the listed categories that you follow directly.
 
 ## Case engine, safety programme (ADR-0069, issue #1877)
 

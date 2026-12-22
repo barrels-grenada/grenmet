@@ -1,6 +1,7 @@
 """Follow new entries in a category and its subcategories (#1875)."""
 
 import uuid
+from collections.abc import Sequence
 from urllib.parse import quote, urlsplit
 
 from sqlalchemy import and_, delete, select
@@ -49,6 +50,22 @@ async def is_following(
         )
     )
     return found is not None
+
+
+async def followed(
+    session: AsyncSession, *, category_ids: Sequence[str], user_id: uuid.UUID
+) -> set[str]:
+    """The categories among these that the person follows directly."""
+    if not category_ids:
+        return set()
+    return set(
+        await session.scalars(
+            select(OpsLogCategoryFollower.category_id).where(
+                OpsLogCategoryFollower.category_id.in_(category_ids),
+                OpsLogCategoryFollower.user_id == user_id,
+            )
+        )
+    )
 
 
 async def set_following(

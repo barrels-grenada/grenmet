@@ -222,7 +222,8 @@ repair.
    characters); rejected rows are never public or sent. Correct an approved hour
    (`.../correct`): reject is refused for it. Do not delete. Imported or
    archive data is `historical` and is unaffected.
-5. **After the cutover** (after 18 January): the same steps, plus the GMS lead names
+5. **After the cutover** (after 18 January): the same steps, plus the old route reports
+   every hour that was not sent (runbook, section 7, step 2), and the GMS lead names
    the date the old method resumes and the gap hours are entered later from the
    paper record through `POST /eregister/observations` (or the CL1 import,
    `docs/operations/eregister-csv-import.md`, which saves drafts only on a local

@@ -16,7 +16,7 @@ import { GET } from "./route";
 
 describe("GET /events/[slug]/ics", () => {
   it("links to the public host, not the server's bind address", async () => {
-    await GET(
+    const response = await GET(
       new Request("https://0.0.0.0:3009/events/regatta/ics", {
         headers: { host: "events.barrels.test" },
       }),
@@ -27,5 +27,6 @@ describe("GET /events/[slug]/ics", () => {
       "https://events.barrels.test/events/regatta",
       expect.any(Date)
     );
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
 });

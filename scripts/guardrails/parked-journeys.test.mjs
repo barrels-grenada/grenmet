@@ -4,13 +4,14 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  alwaysBlocks,
   judgeRun,
+  mayBeParked,
   PARKED_FILE,
   parkedSpecs,
 } from "../ops/parked-journeys.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const REVIEW_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const specExists = (spec) => existsSync(join(ROOT, "tests/staging", spec));
 const written = JSON.parse(readFileSync(join(ROOT, PARKED_FILE), "utf8"));
 
@@ -32,6 +33,13 @@ test("the written list is valid and holds only the decided journeys", () => {
   assert.equal(written.length, DECIDED.length);
 });
 
+test("each entry names an issue and a review date", () => {
+  for (const entry of written) {
+    assert.ok(Number.isInteger(entry.issue), entry.spec);
+    assert.match(entry.reviewBy, REVIEW_DATE, entry.spec);
+  }
+});
+
 const BLOCKING = [
   "gms-admin-signed-out.spec.ts",
   "gms-forecasts-desk.signed-in.spec.ts",
@@ -46,11 +54,13 @@ const BLOCKING = [
   "signed-in.spec.ts",
   "account-profile-security.spec.ts",
   "public.spec.ts",
+  "aviation-warnings.signed-in.spec.ts",
+  "weather-desk.spec.ts",
 ];
 
-test("a GMS, CAP, auth, admin or HR journey cannot be parked, and voids the list", () => {
+test("only a parked product's journey can be parked; anything else voids the list", () => {
   for (const spec of BLOCKING) {
-    assert.equal(alwaysBlocks(spec), true, spec);
+    assert.equal(mayBeParked(spec), false, spec);
     const list = [...written, { spec, reason: "parked" }];
     assert.equal(parkedSpecs(JSON.stringify(list)).size, 0, spec);
   }

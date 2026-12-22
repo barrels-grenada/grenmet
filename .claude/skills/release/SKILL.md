@@ -47,8 +47,8 @@ migrations first, and write the release notes while CI runs. Report findings.
 Stop and ask if anything is red.
 
 Merges into `dev` carry on at any time, except while Staging Smoke has been red
-for more than two hours, when only its fix is queued (`docs/scrum.md` → Release,
-rule 2). The automatic cuts take whatever is on `dev` at each hourly cut. In a manual
+for more than two hours, when only what rule 2 allows is queued (`docs/scrum.md`
+→ Release). The automatic cuts take whatever is on `dev` at each hourly cut. In a manual
 promotion, land the last PRs back to back before opening the promotion PR.
 
 **2. dev → staging**

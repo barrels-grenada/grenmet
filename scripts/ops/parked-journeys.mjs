@@ -11,39 +11,25 @@ export const PARKED_FILE = "scripts/ops/parked-journeys.json";
 export const PARKED_WARNING = "warning, parked product";
 
 const SPEC_NAME = /^[a-z0-9-]+(?:\.signed-in)?\.spec\.ts$/u;
-const WORD_BREAK = /[-.]/u;
-// Sign-in, admin, GMS, CAP, eRegister, gmsdash, HR and the shared public
-// journeys always block. A spec with one of these words cannot be parked.
-const BLOCKING_WORDS = new Set([
-  "a11y",
-  "account",
-  "admin",
-  "auth",
-  "cap",
-  "eregister",
-  "gms",
-  "gmsdash",
-  "hr",
-  "products",
-  "public",
-  "sign",
-  "signin",
-  "sites",
-  "workers",
-]);
+// Only these parked products may be parked: a spec is named `<product>-...`.
+const PARKED_PRODUCTS = [
+  "bookings",
+  "events",
+  "games",
+  "printix",
+  "salesbus",
+  "shopkeeper",
+];
 
-/** True for a journey that may never be parked. */
-export function alwaysBlocks(spec) {
-  return (
-    spec.startsWith("signed") ||
-    spec.split(WORD_BREAK).some((word) => BLOCKING_WORDS.has(word))
-  );
+/** True for a journey of a product that may be parked. */
+export function mayBeParked(spec) {
+  return PARKED_PRODUCTS.some((product) => spec.startsWith(`${product}-`));
 }
 
 /**
  * The parked spec names in the list's text. Empty (everything blocks) for a
- * parse error, anything but a list, or any entry that has no reason, names a
- * journey that always blocks, or fails `exists`.
+ * parse error, anything but a list, or any entry that has no reason, is not a
+ * parked product's journey, or fails `exists`.
  */
 export function parkedSpecs(text, exists = () => true) {
   let list;
@@ -59,7 +45,7 @@ export function parkedSpecs(text, exists = () => true) {
       SPEC_NAME.test(entry.spec) &&
       typeof entry.reason === "string" &&
       entry.reason.trim() !== "" &&
-      !alwaysBlocks(entry.spec) &&
+      mayBeParked(entry.spec) &&
       exists(entry.spec)
   );
   return new Set(valid ? list.map((entry) => entry.spec) : []);

@@ -344,7 +344,7 @@ export function checkParked(log, parked, link = "") {
   );
 }
 
-function parkedAt(api, repo, sha) {
+export function parkedAt(api, repo, sha) {
   const file = api(`repos/${repo}/contents/${PARKED_FILE}?ref=${sha}`);
   return parkedSpecs(Buffer.from(file.content, "base64").toString("utf8"));
 }

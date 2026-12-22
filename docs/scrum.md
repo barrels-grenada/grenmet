@@ -276,18 +276,26 @@ Rules:
    agents never open, merge or arm auto-merge on the staging pull request.
    Merges into `dev` carry on at any time, with one exception (decided
    22 December 2026): **when Staging Smoke has been red for more than two
-   hours, only the fix for it enters the merge queue**; everything else waits
-   until it is green. The lead session watches Staging Smoke and holds the
-   queue; a merge already in the queue may finish. The journeys run from the
-   deployed commit, so a test fix helps only after the next staging update: as
-   soon as the fix is in `dev` and `dev` is green, the lead starts the normal
-   staging promotion workflow (`gh workflow run promote-staging.yml`) instead
-   of waiting for the next hourly cut. Every check of that workflow still
-   applies, its smoke gate included: while the last completed Staging Smoke is
-   not green it refuses the cut, so a fix that has to ship through a promotion
-   also needs the owner to set `PROMOTE_STAGING_SMOKE_GATE` to `off`, and to
-   remove it afterwards. The owner can pause the automatic
-   cut with the `PROMOTE_STAGING_HOLD` repository variable. Details:
+   hours, only three things enter the merge queue: the fix for the smoke
+   failure, a repair of a red `dev`, and a hotfix the owner has called**;
+   everything else waits until it is green. The lead session watches Staging
+   Smoke and holds the queue; a merge already in the queue may finish.
+
+   The owner allowed the lead to start the promotion out of schedule on
+   21 December 2026 ("you can update staging whenever"): to staging only, when
+   `dev` is green and the last Staging Smoke passed, telling the owner
+   afterwards (`gh workflow run promote-staging.yml --ref main`), while `main`,
+   releases and production still need the owner's yes each time. The journeys
+   run from the deployed commit, so a test fix helps only after the next
+   staging update. Every check of the workflow still applies, its smoke gate
+   included: while the last completed Staging Smoke is not green it refuses the
+   cut, so a fix that has to ship through a promotion needs the owner to set
+   `PROMOTE_STAGING_SMOKE_GATE` to `off` for that cut and remove it afterwards.
+   The owner then starts the cut, or asks the lead to, as soon as the fix is in
+   `dev` and `dev` is green, without waiting for the next hourly slot.
+
+   The owner can pause the automatic cut with the `PROMOTE_STAGING_HOLD`
+   repository variable. Details:
    [operations/staging-promotion-automation.md](operations/staging-promotion-automation.md).
 3. Production takes what is on staging, never anything newer.
 4. **Skip, never force.** No release when staging has nothing new, or the

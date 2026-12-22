@@ -32,7 +32,13 @@ const spec = (title, body) =>
   `import { expect, test } from "@playwright/test";\n` +
   `test("${title}", async ({}, info) => { ${body} });\n`;
 
-function play({ parked = PASS, blocking = PASS, list = LIST, teardown }) {
+function play({
+  parked = PASS,
+  blocking = PASS,
+  list = LIST,
+  teardown,
+  flags = {},
+}) {
   const dir = mkdtempSync(join(tmpdir(), "parked-journeys-"));
   try {
     mkdirSync(join(dir, "specs"));
@@ -57,7 +63,7 @@ function play({ parked = PASS, blocking = PASS, list = LIST, teardown }) {
       retries: 1,
       failOnFlakyTests: true,
       ...(teardown ? { globalTeardown: "./teardown.mjs" } : {}),
-      reporter: [reporter, [join(STAGING, "skip-report.ts"), {}]],
+      reporter: [reporter, [join(STAGING, "skip-report.ts"), flags]],
     };
     writeFileSync(
       join(dir, "playwright.config.mjs"),
@@ -139,4 +145,13 @@ test("a blocking journey still fails the run, whatever else happens", () => {
     assert.equal(code, 1, `${name}\n${log}`);
     assert.ok(log.includes("run failed"), `${name}\n${log}`);
   }
+});
+
+test("a missing required secret still fails a run that only parked journeys failed", () => {
+  const skip = `test.skip(true, "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set");`;
+  const options = { parked: FAIL, blocking: skip };
+  // Without the requirement the run passes, so the requirement is what fails it.
+  assert.equal(play(options).code, 0);
+  const { code, log } = play({ ...options, flags: { requireAccount: true } });
+  assert.equal(code, 1, log);
 });

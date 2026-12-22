@@ -211,8 +211,8 @@ is how to recover from a bad one.
   the tree matches; a local full run is killed by the memory cap, use
   `turbo run <task> --concurrency=2` if one is ever needed).
 - Merges into `dev` carry on at any time, except while Staging Smoke has been
-  red for more than two hours, when only its fix is queued (`docs/scrum.md` →
-  Release, rule 2); the automatic cuts take whatever is on
+  red for more than two hours, when only what rule 2 allows is queued
+  (`docs/scrum.md` → Release); the automatic cuts take whatever is on
   `dev` at each hourly cut (`docs/scrum.md` → Release). In a manual promotion,
   land the last PRs back to back before opening the promotion PR.
 - Run the `land` skill's pre-merge checklist (types, lint, Docker names, env drift, API-client

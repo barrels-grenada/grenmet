@@ -189,6 +189,27 @@ test("an acceptance failure with expand-only migrations rolls back to the previo
   assert.deepEqual(result.contracts, []);
 });
 
+test("a new migration in another database stops the rollback and names the database", () => {
+  const eregister = DOMAIN.replace("wxwatch", "eregister");
+  const result = decide({
+    ...base,
+    git: fakeGit({ changed: [MAIN, eregister, DOMAIN, DOMAIN] }).git,
+  });
+  assert.equal(result.decision, "stop");
+  assert.equal(result.previousTag, "v1.16.0");
+  assert.ok(result.reason.includes("v1.16.0 does not start"));
+  assert.ok(result.reason.includes("(eregister, wxwatch)"));
+});
+
+test("a contract migration in another database is still reported as one", () => {
+  const result = decide({
+    ...base,
+    git: fakeGit({ changed: [DOMAIN], marked: [DOMAIN] }).git,
+  });
+  assert.equal(result.decision, "stop");
+  assert.deepEqual(result.contracts, [DOMAIN]);
+});
+
 test("a contract migration in range stops the rollback and names the file", () => {
   const result = decide({
     ...base,

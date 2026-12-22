@@ -8,6 +8,7 @@ import {
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
+import { readAllPages } from "@/lib/read-pages";
 import { isStepUpRequired } from "../users/superuser-action-error";
 import { useStepUpRetry } from "../users/use-step-up-retry";
 import type { CatalogPermission } from "./group-permissions";
@@ -130,20 +131,10 @@ export function PermissionSetsPanel() {
   });
   const permissions = useQuery({
     queryKey: ["permission-catalogue"],
-    queryFn: async () => {
-      const first = await authGetPermissions({
-        query: { page: 1, size: 100 },
-      }).unwrap();
-      const all = [...first.data];
-      for (let page = 2; all.length < first.count; page++) {
-        const next = await authGetPermissions({
-          query: { page, size: 100 },
-        }).unwrap();
-        if (!next.data.length) break;
-        all.push(...next.data);
-      }
-      return all;
-    },
+    queryFn: () =>
+      readAllPages((page, size) =>
+        authGetPermissions({ query: { page, size } }).unwrap()
+      ),
   });
   if (roles.isPending || permissions.isPending)
     return <p>Loading permissions…</p>;

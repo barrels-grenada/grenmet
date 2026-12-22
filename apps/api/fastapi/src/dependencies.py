@@ -141,17 +141,19 @@ def _token_session_claims(token: str) -> tuple[uuid.UUID | None, str | None]:
         raise _unauthorized(ERROR_INVALID_CREDENTIALS) from None
 
 
-async def require_live_token_session(session: AsyncSession, token: str) -> None:
-    """Refuse an access token whose session was signed out, revoked or deleted.
+async def require_live_token_session(
+    session: AsyncSession, token: str
+) -> LoginSession | None:
+    """Return the live session, refusing a signed-out, revoked or deleted one.
 
     Access tokens minted from a session carry its id (``sid``). Without this
     check a token kept working for its whole lifetime after logout, "sign out
     everywhere" or a password reset (break-test 28 Nov 2026, ASVS 7.4.1). The
     session must also belong to the token's user. Tokens without a ``sid``
-    (``POST /auth/token``) are not tied to a session and are unaffected."""
+    (``POST /auth/token``) are not tied to a session and return None."""
     session_id, subject = _token_session_claims(token)
     if session_id is None:
-        return
+        return None
     login_session = await session.get(LoginSession, session_id)
     if (
         login_session is None
@@ -164,9 +166,10 @@ async def require_live_token_session(session: AsyncSession, token: str) -> None:
     from src.auth.sessions import end_session_past_lifetime
 
     await end_session_past_lifetime(session=session, db_session=login_session)
+    return login_session
 
 
-async def require_fresh_account_session(session: AsyncSession, token: str) -> None:
+def require_fresh_staff_session(login_session: LoginSession) -> None:
     """Staff routes check the account session's sign-in time themselves (#3842).
 
     Staff tools open only through a handoff that needs a sign-in in the last
@@ -175,23 +178,8 @@ async def require_fresh_account_session(session: AsyncSession, token: str) -> No
     route accepts an account session (the hub's, a password sign-in's, any name that
     is not a registered staff app) only while its ``auth_time`` (``signed_in_at``,
     carried through every refresh) is that recent. A staff app's own session was
-    fresh at its handoff and lives its normal length. Run after
-    ``require_live_token_session``; a token with no ``sid`` cannot be minted in
-    ``src`` (``issue_access_token_for_user``) and is left to that check."""
-    session_id, _ = _token_session_claims(token)
-    if session_id is None:
-        return
-    login_session = await session.get(LoginSession, session_id)
-    if login_session is None:
-        raise _unauthorized(ERROR_SESSION_ENDED)
-    require_fresh_staff_session(login_session)
-
-
-def require_fresh_staff_session(login_session: LoginSession) -> None:
-    """The freshness rule of ``require_fresh_account_session`` for a loaded session.
-
-    Also used by the browser-cookie path (``browser.get_cookie_user``), which takes
-    the session secret itself rather than a token (#3842)."""
+    fresh at its handoff and lives its normal length. Both bearer and browser
+    cookie paths apply this rule to the validated session."""
     app = find_app(login_session.app_name)
     if app is not None and app.scope == "staff":
         return
@@ -223,11 +211,13 @@ async def get_current_user(session: SessionDep, token: TokenDep) -> User:
     This dependency is cached, so you can use it multiple times in
     chained dependencies without additional database queries."""
     user_id = _token_user_id(token)
-    await require_live_token_session(session, token)
-    await require_fresh_account_session(session, token)
+    login_session = await require_live_token_session(session, token)
+    if login_session is not None:
+        require_fresh_staff_session(login_session)
     user = await get_authenticated_user(session, user_id)
 
-    await require_privileged_mfa(session, user, token=token)
+    # Staff tokens carry no app claim. The session identifies a console sign-in.
+    await require_privileged_mfa(session, user, login_session=login_session)
     # ADR-0037: the opaque database ID only, never name or email.
     sentry_sdk.set_tag("user_id", str(user.id))
     return user

@@ -493,6 +493,91 @@ async def test_deduction_access_and_empty_new_organisation(
     assert open_band_missing.status_code == 400
 
 
+def _tax_table_body(bands: list[dict[str, Any]], code: str = "BANDS") -> dict[str, Any]:
+    return {
+        "organisation_id": "gaa",
+        "code": code,
+        "name": "Band width check",
+        "annual_allowance_minor": 0,
+        "effective_from": "2031-01-01",
+        "bands": bands,
+    }
+
+
+@pytest.mark.usefixtures("totp_keys")
+@pytest.mark.parametrize(
+    ("bands", "band_number"),
+    [
+        ([{"rate": "0.1"}, {"rate": "0.2"}], 1),
+        ([{"width_minor": 100, "rate": "0.1"}, {"rate": "0.2"}, {"rate": "0.3"}], 2),
+        ([{"width_minor": 0, "rate": "0.1"}, {"rate": "0.2"}], 1),
+    ],
+)
+async def test_tax_table_refuses_a_band_without_a_usable_width(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    bands: list[dict[str, Any]],
+    band_number: int,
+) -> None:
+    await departments(db_async)
+    actor = await headers_for(
+        db_async, await make_user(db_async, superuser=True), mfa=True
+    )
+    refused = await async_client.post(
+        f"{API}/tax-tables", headers=actor, json=_tax_table_body(bands)
+    )
+    assert refused.status_code == 400, refused.text
+    detail = refused.json()["detail"]
+    assert f"band {band_number}" in detail
+    assert "gaa" not in detail
+    assert "BANDS" not in detail
+
+
+@pytest.mark.usefixtures("totp_keys")
+async def test_tax_table_refuses_a_negative_band_width(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    await departments(db_async)
+    actor = await headers_for(
+        db_async, await make_user(db_async, superuser=True), mfa=True
+    )
+    refused = await async_client.post(
+        f"{API}/tax-tables",
+        headers=actor,
+        json=_tax_table_body([{"width_minor": -5, "rate": "0.1"}, {"rate": "0.2"}]),
+    )
+    assert refused.status_code in {400, 422}, refused.text
+
+
+@pytest.mark.usefixtures("totp_keys")
+async def test_tax_table_accepts_valid_widths_and_a_single_open_band(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    await departments(db_async)
+    actor = await headers_for(
+        db_async, await make_user(db_async, superuser=True), mfa=True
+    )
+    single = await async_client.post(
+        f"{API}/tax-tables",
+        headers=actor,
+        json=_tax_table_body([{"rate": "0.1"}], code="SINGLE"),
+    )
+    assert single.status_code == 201, single.text
+    stepped = await async_client.post(
+        f"{API}/tax-tables",
+        headers=actor,
+        json=_tax_table_body(
+            [
+                {"width_minor": 100, "rate": "0.1"},
+                {"width_minor": 200, "rate": "0.2"},
+                {"rate": "0.3"},
+            ],
+            code="STEPPED",
+        ),
+    )
+    assert stepped.status_code == 201, stepped.text
+
+
 async def _approved_period(
     client: httpx.AsyncClient, db: AsyncSession
 ) -> tuple[dict[str, str], dict[str, str], str, str, dict[str, Any]]:

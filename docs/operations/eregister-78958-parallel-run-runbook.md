@@ -2,15 +2,25 @@
 
 **Status:** Draft runbook for the run from Monday 4 January 2027
 **Owner:** GMS (operational content); maintained by Barrels Grenada
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-22
 **Issue:** #3041 (decision on what is transmitted: #4228)
 
-**Depends on PR #4261 (open when this was written).** The `sends_enabled` setting, its
-read in `GET /api/v1/eregister/stations/78958/settings`, the
-`PUT /api/v1/eregister/stations/78958/sending` route and the key
-`eregister.stations.sending` are not on `dev` until #4261 merges. Every switch step
-below (sections 2, 3, 5, 6, 7) needs it; confirm it is deployed to staging and
-production before the rehearsal.
+**When the run starts and ends.** The checks count UTC days, and Grenada is four hours behind
+UTC, so the run starts on Sunday evening, not on Monday morning:
+
+| | Grenada time | UTC |
+| --- | --- | --- |
+| First hour of the run | **20:00, Sunday 3 January 2027** | 00:00, Monday 4 January |
+| Last hour of the run | 19:00, Sunday 17 January 2027 | 23:00, Sunday 17 January |
+
+If double recording starts only on Monday morning, 4 January fails checks 2 and 5.
+
+The sending switch (#4261) and its control in GMS Admin (#4319) are in release v1.28.0.
+
+**To confirm with GMS before the run: does the old system report 78958 to WMO today?** This
+runbook assumes that it does. The plan and ADR-0032 say that the old system does not
+publish under this identifier. If it does not, no system reports 78958 to WMO while
+eRegister's sending is off.
 
 This is the day-by-day companion to the plan in `eregister-78958-cutover.md`
 (prerequisites, roles, rollback outline, sign-off). It covers the daily checks, the
@@ -30,6 +40,9 @@ Decisions this runbook relies on:
   eRegister. The existing route keeps reporting, so WMO gets no duplicates (#4228).
 - Sending is a per-station switch, `sends_enabled`, on by default (PR #4261). It is
   turned off for 78958 before the run and on at cutover.
+- With sending off, approving an hour attempts no send, so the WIS2 and email settings
+  (`WIS2BOX_*`, `EREGISTER_OBS_RECIPIENTS`) are not needed for the run. They are needed
+  before sending goes on (section 5).
 - Observers are trained in sessions on staging, before 4 January.
 
 ## 1. Roles used here
@@ -38,20 +51,43 @@ Decisions this runbook relies on:
 | --- | --- |
 | Platform runtime (Barrels) | Deploys, checks the worker and the API, flips the switch on the GMS lead's word, keeps the daily record of the checks |
 | Switch holder | Any account with `eregister.stations.sending` (granted with `eregister-qc`). Two people hold it, so the flip never waits for one person |
-| Reviewer (duty or senior forecaster, `eregister-qc`) | Runs the daily checks in section 3 and logs differences |
+| Reviewer (duty or senior forecaster, `eregister-qc`) | Runs daily checks 1 and 3, reviews the day (check 4) and logs differences |
 | Observers (`eregister-observer`) | Enter and approve each hour as in the observers' guide |
-| GMS lead | Weekly review, calls rollback, recommends go or no-go |
+| GMS lead (`gms-lead`) | Does daily check 2, the QC flags of check 4 and the export of check 5; weekly review, calls rollback, recommends go or no-go |
 | Owner | Approves the go decision and the cutover hour |
+
+**A GMS lead does three of the daily checks.** Missing hours (check 2) needs
+`eregister.missing_hours.read`, the QC flags (check 4) `eregister.qc_limits.read`, and the
+export (check 5) `eregister.observations.export`. Only the `gms-lead` role holds these, and no
+role is widened for the run, so a GMS lead must be available every day of it. **The owner
+confirms this before 4 January.**
 
 ## 2. Before the first hour (Saturday 2 to Sunday 3 January)
 
-All of the plan's section 1 is ticked. In addition, with the evidence kept in the issue:
+**The owner's steps.** Nobody else does or decides these:
 
-1. Read the switch: `GET /api/v1/eregister/stations/78958/settings`. It returns
-   `sends_enabled`. Expect `true` (the default).
-2. A switch holder sets it off: `PUT /api/v1/eregister/stations/78958/sending` with
-   `{"enabled": false}`. The key is `eregister.stations.sending`; the change is audited
-   (entity `eregister_station_settings`). Read the settings again and confirm `false`.
+| # | Step | By |
+| --- | --- | --- |
+| 1 | Ask GMS whether the old system reports 78958 to WMO today | Before the switch goes off |
+| 2 | Have sending turned off for 78958 in production (step 2 below) | 27 December if hours are being approved there now, else before 20:00 on 3 January |
+| 3 | Confirm that a GMS lead does checks 2, 4 (QC flags) and 5 (export) every day of the run (section 1) | 2 January |
+| 4 | Decide whether the missing-hour alert is on from the first hour (recommended), and create its flag (plan, section 4.3) | 2 January |
+| 5 | Set the WIS2 and email values in production (plan, section 1.2) | Before cutover, not before the run |
+
+The plan's section 1 is ticked, except section 1.2, which is needed before cutover only.
+Everything here is done before 20:00 on Sunday 3 January, the run's first hour. In addition,
+with the evidence kept in the issue:
+
+1. Read the switch: in GMS Admin open the hourly register (`/wxproducts/hourly`). The
+   **Sending** card says "sending is on" (the default). The card shows only to switch
+   holders.
+2. A switch holder presses **Turn sending off** and confirms. The key is
+   `eregister.stations.sending`; the change is audited (entity
+   `eregister_station_settings`). Reload the page: the card says "off" and a yellow banner
+   says that sending is switched off.
+   An hour approved while sending was on and not set up leaves two refused sends, and the
+   daily send monitor counts each one for seven days (#2789, #2791). If hours are being
+   approved in production before the run, switch off at least seven days before it.
 3. Prove it on staging first (Wednesday 30 December rehearsal): approve a test hour with
    the switch off and check that no send row of any kind appears (`GET /observations/{id}/sends`:
    neither WIS2 nor email) and no file reaches the staging sink. Then press publish and
@@ -62,24 +98,33 @@ All of the plan's section 1 is ticked. In addition, with the evidence kept in th
 The switch is a database setting, not an environment value: it changes with no deploy,
 and a restart does not reset it.
 
-## 3. Daily checks (run by the reviewer, each UTC day, after 00:30 UTC for the day before)
+## 3. Daily checks (each UTC day, after 00:30 UTC for the day before)
+
+The reviewer does them, except check 2, the QC flags of check 4 and the export of check 5,
+which a GMS lead does (section 1). 00:30 UTC is 20:30 in Grenada on the day itself.
 
 Log each check as pass or fail with the date. A fail needs a reason in the log.
 
-1. **Switch still off.** `GET /api/v1/eregister/stations/78958/settings` shows
-   `sends_enabled: false`. If it is `true`, stop: tell the platform runtime at once,
+1. **Switch still off.** The hourly register shows the yellow "Sending is switched off"
+   banner. If it does not, reload once and read `sends_enabled` in
+   `GET /api/v1/eregister/stations/78958/settings`: the page also says "on" when it could
+   not read the setting. If it is `true`, stop: tell the platform runtime at once,
    because an approval may have queued a send. Check `GET /observations/{id}/sends` for the
    day's hours and follow section 7 if anything went out.
-2. **Every hour accepted.** `GET /api/v1/eregister/org/missing-hours` for the UTC day: every
-   hour shows status `recorded` **and** `observation_state: accepted`. Status `recorded`
+2. **Every hour accepted.** GMS Admin, Missing hours (`/wxproducts/hourly/missing`), for the
+   UTC day: every hour reads "Recorded, not sent (accepted)". In the API
+   (`GET /api/v1/eregister/org/missing-hours`) that is status `recorded` **and**
+   `observation_state: accepted`. Do not press Recover during the run: it is for hours
+   that must be sent, and it is refused while sending is off. Status `recorded`
    alone is not proof: the view also counts `draft` and `qc_pending` hours as recorded
    (`missing_hours.LIVE_STATES`), and an hour with no record at all is `missing`. An hour
    that is `missing`, `draft` or `qc_pending` is chased with the observer on duty the same
    day; it fails the check until accepted.
-3. **No stray sends.** Two reads. (a) `GET /api/v1/eregister/wmo-deliveries` for the day:
-   it counts only `sent` WIS2 rows per UTC day, so with the switch off the day shows no
-   on-time or late reports (expected, not a failure); any sent count above zero is a fail
-   (the old route is the only sender). (b) `wmo-deliveries` never shows queued or failed
+3. **No stray sends.** Two reads. (a) GMS Admin, WMO deliveries
+   (`/wxproducts/hourly/deliveries`): the day shows 24 under "Sending off" and nothing on
+   time or late; any on-time or late report is a fail (the old route is the only sender).
+   "Sending off" counts every unsent hour, also one that nobody recorded, so it never
+   replaces check 2. (b) `wmo-deliveries` never shows queued or failed
    rows, so for each of the day's 24 hours also open `GET /observations/{id}/sends` and
    confirm there is no WIS2 or email row in any status (`queued`, `retrying`, `sent`,
    `failed`). A row in any status is a fail and follows check 1.
@@ -98,9 +143,12 @@ Log each check as pass or fail with the date. A fail needs a reason in the log.
       (UTC dates), saved as a `.json` file.
    3. From `apps/api/fastapi`, on the host:
       `uv run --frozen --package fast-back python scripts/compare_parallel_run.py --old <sheet.csv> --export <export.json> --report <differences.csv> --start <day>T00:00:00Z --end <next day>T00:00:00Z`
-   4. Exit status 0 is a pass. Status 1 lists each difference as a line with hour, element,
-      both values and the reason; explain every line (data entry, or an eRegister fault).
-      Status 2 is a file problem: fix and rerun, do not skip the day.
+   4. Exit status 0 is a pass, and the first line then reads "Hours in both
+      records: 24 of 24".
+      Status 1 lists each difference as a line with hour, element, both values and the
+      reason, including an hour that neither record holds; explain every line (data entry,
+      or an eRegister fault). Status 2 is a problem with a file or the dates: fix and rerun,
+      do not skip the day.
 6. **Platform health.** The platform runtime confirms the API answers, the worker is
    running and the flag sweep `eregister-observation-alerts` fired for any missing hour.
 
@@ -145,13 +193,16 @@ hand. The aim is that exactly one system sends each hour.
 2. **Preconditions** (plan, section 1.2): production `WIS2BOX_*` set and a test file reaches
    wis2box, `EREGISTER_OBS_RECIPIENTS` set, `EREGISTER_SEND_REQUIRE_ACCEPTED` true, worker
    job `send_wis2_publications` running, the `eregister-sends` and `wis2-sends` monitors
-   configured.
+   configured. Do not switch on without them: every approval would then store refused sends
+   and alert duty, and no report would go out.
 3. **Flip.** A switch holder, on the GMS lead's word, before the agreed hour is approved:
-   `PUT /api/v1/eregister/stations/78958/sending` with `{"enabled": true}`. Read the
-   settings and confirm `sends_enabled: true`.
+   **Turn sending on** on the Sending card in GMS Admin. Reload the page and confirm that
+   the card says "on" and the banner is gone.
 4. **Do not send the run's hours.** Hours approved while sending was off stay recorded
-   only: the old route already reported them. Never press publish on them; WIS2 files are
-   never repeated (ADR-0032) and WMO would get duplicates.
+   only: the old route already reported them, and WMO would get duplicates. Nothing in
+   eRegister stops this yet (section 9, item 6), so after the flip never press publish,
+   email or Recover on an hour of the run, and do not correct or reopen one without asking
+   the platform runtime first.
 5. **Watch the first three hours.** For each: accepted, then `GET /observations/{id}/sends`
    shows WIS2 `sent` within 30 minutes and email `sent`, and `wmo-deliveries` counts the hour
    on time (this is where on time is first measurable). Platform runtime confirms the file is on wis2box and the old route sent nothing
@@ -164,13 +215,13 @@ hand. The aim is that exactly one system sends each hour.
 
 | Step | Who | Call |
 | --- | --- | --- |
-| Off, before 4 January | Switch holder, asked by the platform runtime | `PUT /api/v1/eregister/stations/78958/sending` `{"enabled": false}` |
-| Read | Anyone with settings access | `GET /api/v1/eregister/stations/78958/settings` (`sends_enabled`) |
-| On, at cutover | Switch holder, on the GMS lead's word after the owner's go | same route, `{"enabled": true}` |
-| Off again, rollback | Switch holder, on the GMS lead's word, at any hour | same route, `{"enabled": false}` |
+| Off, before 20:00 on Sunday 3 January | Switch holder, asked by the platform runtime | GMS Admin, hourly register, Sending card: **Turn sending off** |
+| Read | Anyone with settings access | The banner on the same page, or `GET /api/v1/eregister/stations/78958/settings` (`sends_enabled`) |
+| On, at cutover | Switch holder, on the GMS lead's word after the owner's go | Same card: **Turn sending on** |
+| Off again, rollback | Switch holder, on the GMS lead's word, at any hour | Same card: **Turn sending off** |
 
-The route is API-only today (no GMS Admin button, see section 9). Use an authenticated
-session through the API documentation page or the generated client; never share a login.
+The card calls `PUT /api/v1/eregister/stations/78958/sending` with `{"enabled": false}` or
+`{"enabled": true}`. Never share a login.
 Every change records the person, the time and the before and after values in the audit
 trail, and each refused WIS2 send is audited (entity `eregister_send_refused`).
 
@@ -185,9 +236,9 @@ GMS lead and the owner the same day, and write the cause in the issue.
 
 **After cutover.**
 
-1. The GMS lead calls it. Switch holder sets `{"enabled": false}`; confirm with a read.
-   Approvals stop queuing sends at once. Hours already queued continue unless refused; a
-   sent file cannot be unsent.
+1. The GMS lead calls it. A switch holder turns sending off and confirms the banner.
+   Approvals stop queuing sends at once, and files and emails still waiting are cancelled. A
+   file whose transfer has already started still goes out, and a sent file cannot be unsent.
 2. Old route resumes for 78958 from an agreed hour (the GMS lead names it), so no hour is
    unsent.
 3. Hours entered in eRegister while the old route was down are checked with the comparison
@@ -200,10 +251,10 @@ GMS lead and the owner the same day, and write the cause in the issue.
 
 | When | Who tells | Whom | What | Channel |
 | --- | --- | --- | --- | --- |
-| By Wednesday 23 December | GMS lead | Observers, reviewers | Run dates, shifts, staging training session times, that approving does not send during the run | Staff notice and the observer guide |
+| By Wednesday 23 December | GMS lead | Observers, reviewers | The notice below | Staff notice and the observer guide |
 | Training sessions (before 4 January) | Platform runtime with the duty forecaster | Observers | Walkthrough on staging, using the observers' guide | Session on staging |
 | Sunday 3 January | Platform runtime | GMS lead, owner | Prerequisites ticked, switch confirmed off | Issue comment |
-| Monday 4 January | GMS lead | All observers | Run has started; old method remains the record | Staff notice |
+| Sunday 3 January, before 20:00 in Grenada | GMS lead | All observers | The run starts with the 20:00 hour; old method remains the record | Staff notice |
 | Daily | Reviewer | GMS lead | Log of checks, only on a fail | Issue comment |
 | Weekly (Sunday evening) | Reviewer | GMS lead, owner | Weekly table and recommendation | Issue comment |
 | Monday 18 January | GMS lead | Owner | Go or no-go recommendation against section 4 | Issue comment |
@@ -214,33 +265,44 @@ GMS lead and the owner the same day, and write the cause in the issue.
 Messages about WMO or other external parties go through the GMS lead; Barrels does not
 contact them.
 
-## 9. Small code gaps found (listed, not built)
+### The observers' notice (to go out by 23 December)
 
-These block or weaken the plan. Each needs its own issue linked to #3041.
+> **Hourly observations at MBIA: two weeks of recording twice**
+>
+> From Sunday 3 January you record every hourly observation of station 78958 twice: the old
+> way, as now, and in the eRegister in GMS Admin.
+>
+> - **First hour:** 20:00 on Sunday 3 January, Grenada time (00:00 UTC on Monday 4 January).
+> - **Last hour:** 19:00 on Sunday 17 January, Grenada time (23:00 UTC).
+>
+> The eRegister counts days in UTC, so the first day starts on Sunday evening. If you are on
+> duty that evening, start with the 20:00 observation.
+>
+> - Every hour counts, day and night. Press **Save and approve** for each one: a draft does
+>   not count.
+> - The old way stays the official record. If the eRegister does not work, keep recording the
+>   old way and tell your GMS lead.
+> - During these two weeks the eRegister sends nothing out. Do not press its send buttons or
+>   Recover.
+> - Before the first hour, sign in once with your own account and come to a practice session.
+>   Your GMS lead will give you the times.
 
-1. **Email on approval and by hand.** Checked against the branch of #4261
-   (`feat/4228-eregister-send-switch`, head `131599fc`): with the switch off, `accept`
-   records the hour and does not call `sends.dispatch_after_acceptance`, so approval queues
-   neither the WIS2 file nor the email; and `sends.queue_email` and `sends.queue_wis2`
-   refuse hand sends (409, audited as `eregister_send_refused`). So the email queued on
-   approval is gated while the switch is off. This holds only once #4261 merges as it
-   stands; on `dev` today approval still queues both. Confirm on the staging rehearsal, and
-   until #4261 is deployed senders do not press "Email observation".
-2. **No GMS Admin control.** The switch is API-only; the flip needs an authenticated call.
-   The GMS Admin switch is tracked in #4288.
-3. **Cutover doc step 3 wording.** #4261 edits the plan's section 3, step 3 and says hand
-   sends still work; the decision of 17 December (#4228) is that WIS2 hand sends are
-   refused. Reconcile on merge.
-4. **Delivery views and monitors with the switch off.** Unsent hours will look undelivered
-   in `wmo-deliveries` and may trip the `wis2-sends` freshness window. Not checked on a
-   running stack; confirm on the staging rehearsal and mute or annotate the monitor for the
-   run if it alarms. A "sending off" delivery status is tracked in #4288.
-5. **Comparison is manual.** The old sheet and the export are saved by hand each day; the
-   script reads files only. Acceptable for 14 days; a pull from the API would remove the
-   export step.
-6. **Hours approved with the switch off are not marked as "deliberately unsent".** The
-   missing-hours and delivery views cannot tell record-only from failed, so the reviewer
-   applies check 3 by judgement until the status in #4288 exists.
+The GMS lead adds the practice session times and the shifts before it goes out; neither is
+kept in this public repository.
+
+## 9. Code gaps
+
+Checked against `dev` on 22 December 2026.
+
+| # | Gap | State |
+| --- | --- | --- |
+| 1 | The email on approval and by hand is not held by the switch | Closed (#4261): approval queues neither send, and both hand sends are refused with 409. Confirm at the staging rehearsal |
+| 2 | No control in GMS Admin | Closed (#4319) |
+| 3 | Plan wording on hand sends | Closed: the plan says they are refused |
+| 4 | Monitors with sending off | Closed (#4319): sends cancelled by the switch are not counted as failures, and the deliveries page shows "Sending off". Checked in the code, not on a running stack: confirm at the staging rehearsal |
+| 5 | The comparison is manual, and passed an hour that neither record held | The false pass is fixed (#4667). Saving the sheet and the export by hand stays, acceptable for 14 days |
+| 6 | Hours approved with the switch off can be sent once it is on again (publish, email, Recover, or a correction) | **Open (#3041).** Must be closed before sending goes on. Until then section 5, step 4 is the only guard |
+| 7 | The hourly register says "sending is on" when it could not read the switch | **Open (#3041).** Check 1 says how to tell |
 
 ## 10. Items outside the code
 
@@ -251,5 +313,3 @@ These block or weaken the plan. Each needs its own issue linked to #3041.
 | Observers' guide | #4226 |
 | Production send monitoring configuration | #645 |
 | Weather stack and wis2box on the home server | #4083 |
-| Missing-hour recovery | #1309, #4281 |
-| COR in BUFR and CSV | #4107 |

@@ -1,9 +1,16 @@
 # wxRegister hourly entry: observer quick guide (78958 parallel run)
 
-**Status:** Active guide for the parallel run (from Monday 4 January 2027)
+**Status:** Active guide for the parallel run (3 to 17 January 2027, Grenada time)
 **Owner:** GMS (operational content); maintained by Barrels Grenada
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-22
 **Issue:** #4226 (plan: `eregister-78958-cutover.md`, #3041)
+
+**When you start.** The eRegister counts days in UTC, so the run starts on Sunday evening:
+
+| | Grenada time | UTC |
+| --- | --- | --- |
+| First hour of the run | **20:00, Sunday 3 January 2027** | 00:00, Monday 4 January |
+| Last hour of the run | 19:00, Sunday 17 January 2027 | 23:00, Sunday 17 January |
 
 One page for the observer on duty. For the two weeks of the run you record every
 hour of station 78958 twice: the old way, and here. The old method stays the
@@ -84,7 +91,8 @@ gives you those.
 
 ## At the end of each day
 
-- Every hour of the UTC day has an approved entry (nothing left as a draft).
+- Every hour of the UTC day has an approved entry (nothing left as a draft). The UTC day
+  ends with the 19:00 hour in Grenada.
 - Any difference between the old record and eRegister is written down with the
   hour, the element, both values and the reason. The daily comparison is
   described in the cutover plan.

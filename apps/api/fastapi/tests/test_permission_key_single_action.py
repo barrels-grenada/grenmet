@@ -131,6 +131,7 @@ POST_VERBS: dict[str, str] = {
     "wipay-refunds": "refund",
     "payouts": "refund",
     "discard": "write",
+    "acknowledge": "write",  # records receipt of a handover; approves nothing (#1875)
     # Real verbs that used to fall through to ``write`` (reviewed, #4500):
     "complete": "close",  # finish a booking: a lifecycle step
     "archive": "close",  # retire a document: lifecycle, reversible
@@ -258,6 +259,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "client",
             "date-of-birth",
             "favourite",
+            "follow-up",
             "hours",
             "investigation",
             "membership",
@@ -299,6 +301,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "entries",
             "exceptions",
             "grants",
+            "handovers",
             "invitations",
             "lines",
             "members",
@@ -1630,6 +1633,11 @@ UNCLASSIFIED: dict[Call, str] = {
     ): "send a notice to subscribers",
     ("src/notifications/service.py", "_require_manage", "notifications.manage"): GUARD,
     ("src/opslog/router.py", "_can_private", "opslog.entries.private"): GUARD,
+    (
+        "src/opslog/router.py",
+        "acknowledge_handover",
+        "opslog.entries.private",
+    ): GUARD,
     ("src/opslog/summary.py", "_readers", "opslog.entries.read"): GUARD,
     ("src/organisations/team.py", "my_capabilities", "events.door.scan"): READ_ONLY,
     ("src/rewards/audit.py", "_program_manager", "rewards.manage"): GUARD,

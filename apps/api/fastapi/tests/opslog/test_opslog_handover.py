@@ -54,7 +54,7 @@ async def _hand_over(
     log_id: object,
     *,
     user: User | None = None,
-    hours: float = 8,
+    ended_ago: float = 0,
     note: str | None = None,
 ) -> httpx.Response:
     now = utc_now()
@@ -62,8 +62,8 @@ async def _hand_over(
         f"{API}/logs/{log_id}/handovers",
         headers=world.h(user or world.writer),
         json={
-            "period_from": f"{(now - timedelta(hours=hours)).isoformat()}Z",
-            "period_to": f"{now.isoformat()}Z",
+            "period_from": f"{(now - timedelta(hours=8)).isoformat()}Z",
+            "period_to": f"{(now - timedelta(hours=ended_ago)).isoformat()}Z",
             "note": note,
         },
     )
@@ -109,7 +109,9 @@ async def test_an_open_item_stays_until_it_is_closed(
     )
     assert _ids(again.json()["open_items"]) == [light, fence]
 
-    third = (await _hand_over(async_client, world, log_id, hours=0.0001)).json()
+    # A shift that ended before the light was fixed: nothing closed in it, and
+    # the fence is still carried.
+    third = (await _hand_over(async_client, world, log_id, ended_ago=1)).json()
     assert _ids(third["open_items"]) == [fence]
     assert third["closed_items"] == []
 

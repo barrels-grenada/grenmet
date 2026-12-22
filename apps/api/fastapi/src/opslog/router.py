@@ -27,6 +27,7 @@ from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations import grants, record_links
 from src.organisations.dependencies import OrgContext, require_org_permission
+from src.utils.pdf_response import pdf_response
 
 from . import attachments, handover, handover_pdf, service, summary
 from .models import OpsLogEntry, OpsLogEntrySource
@@ -747,11 +748,4 @@ async def get_handover_pdf(
     await end_transaction(session)
     content = await run_in_threadpool(handover_pdf.render_handover_pdf, public)
     filename = f"shift-handover-{public.period_to:%Y-%m-%d-%H%M}.pdf"
-    return Response(
-        content=content,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-            "Cache-Control": "private, no-store",
-        },
-    )
+    return pdf_response(content, filename, disposition="attachment")

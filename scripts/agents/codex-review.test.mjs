@@ -23,6 +23,7 @@ import {
   codexDiagnosticStderr,
   collectReviewDiff,
   createReviewCodexHome,
+  DIFF_TOO_LARGE_STATUS,
   flag,
   pinHead,
   postBlockers,
@@ -1061,4 +1062,34 @@ test("sandbox start failures and usage limits are named without payloads", () =>
   assert.ok(out.includes("sandbox unit failed to start"));
   assert.ok(out.includes("usage limit"));
   assert.ok(!out.includes("SECRET_VALUE"));
+});
+
+test("an oversize diff gives its own exit status; a failing git diff keeps status 1", () => {
+  const big = `diff --git a/a b/a\n${"+x\n".repeat(300_000)}`;
+  const oversize = fakeSpawn({ diffOutput: big });
+  const tooLarge = runQuiet([], { collect: gather(), spawn: oversize.spawn });
+  assert.equal(tooLarge.code, DIFF_TOO_LARGE_STATUS);
+  assert.notEqual(DIFF_TOO_LARGE_STATUS, 1);
+  assert.equal(named(oversize.calls, SYSTEMD_RUN).length, 0);
+
+  const failing = fakeSpawn({ diffStatus: 128, diffOutput: "" });
+  assert.equal(
+    runQuiet([], { collect: gather(), spawn: failing.spawn }).code,
+    1
+  );
+  assert.throws(
+    () =>
+      collectReviewDiff("/repo", INFO, () => ({
+        status: null,
+        error: Object.assign(new Error("spawnSync git ENOBUFS"), {
+          code: "ENOBUFS",
+        }),
+        stdout: "partial",
+      })),
+    { diffTooLarge: true }
+  );
+  assert.throws(
+    () => collectReviewDiff("/repo", INFO, () => ({ status: 1, stdout: "x" })),
+    (error) => !error.diffTooLarge
+  );
 });

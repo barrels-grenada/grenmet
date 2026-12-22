@@ -13,6 +13,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { GRENMET_REPO } from "../lib/repo.mjs";
+import { DIFF_TOO_LARGE_STATUS } from "./codex-review.mjs";
 import { publishReviewStatus } from "./github-app-status.mjs";
 import { createReviewReceipt } from "./review-receipt.mjs";
 import {
@@ -445,7 +446,7 @@ test("failed advisory reviews are not cached, and explicit retry bypasses comple
   assert.deepEqual(changedHead.reviewed, ["1:code"]);
 });
 
-test("advisory cache waits for both code and security comments before persisting", () => {
+test("advisory cache persists a completed code review even when the security review fails", () => {
   const { api } = fake({ files: [".github/workflows/check.yml"] });
   const cache = new Map();
   let persisted = false;
@@ -470,7 +471,9 @@ test("advisory cache waits for both code and security comments before persisting
       []
     )
   );
-  assert.equal(persisted, false);
+  // The completed code review is written at once, so the failed security
+  // review cannot lose it.
+  assert.equal(persisted, true);
   assert.equal(cache.has(advisoryReviewCacheKey(588, HEAD, "code")), true);
 });
 
@@ -1654,6 +1657,7 @@ test("settled records round-trip through a private file", () => {
           labels: "",
           merge: true,
           attempts: 0,
+          failures: 0,
           retryAt: null,
         },
       ],
@@ -1808,4 +1812,174 @@ test("security excerpt drops reference sections and keeps the policy", () => {
   const out = securityReviewExcerpt(text);
   assert.ok(out.includes("keep2") && !out.includes("drop\n"));
   assert.ok(out.includes("Omitted from this trusted excerpt"));
+});
+
+const MIN = 60_000;
+const T0 = Date.parse("2026-12-22T00:00:00Z");
+
+/** Advisory run helper: one fake API whose review result is configurable. */
+function advisoryRun(settled, at, extra = {}, apiOptions = {}) {
+  const made = fake(apiOptions);
+  const base = made.api.review;
+  made.api.review = (number, kind, info) => {
+    const result = base(number, kind, info);
+    return extra.reviewResult ? extra.reviewResult(kind, info) : result;
+  };
+  let outcome;
+  let error;
+  try {
+    outcome = processPull(
+      588,
+      { advisory: true, settled, now: at, ...extra.options },
+      made.api,
+      []
+    );
+  } catch (thrown) {
+    error = thrown;
+  }
+  return { ...made, outcome, error };
+}
+
+const failingReview = (_kind, info) => ({
+  code: 1,
+  receipt: createReviewReceipt(info, { ...CLEAN, status: "incomplete" }),
+});
+
+test("a failed advisory review backs off 5 minutes and doubles, with no claim while waiting", () => {
+  const settled = new Map();
+  const first = advisoryRun(settled, T0, { reviewResult: failingReview });
+  assert.ok(first.error);
+  assert.equal(settled.get(588).retryAt, T0 + 5 * MIN);
+
+  const early = advisoryRun(settled, T0 + MIN, { reviewResult: failingReview });
+  assert.equal(early.outcome.outcome, "skipped");
+  assert.deepEqual(early.calls, []);
+
+  const second = advisoryRun(settled, T0 + 5 * MIN, {
+    reviewResult: failingReview,
+  });
+  assert.ok(second.error);
+  assert.ok(second.calls.includes("review:code"));
+  assert.equal(settled.get(588).retryAt, T0 + 5 * MIN + 10 * MIN);
+});
+
+test("after three failed advisory reviews the head stays skipped until head, base, labels or --retry change it", () => {
+  const settled = new Map();
+  let at = T0;
+  for (let n = 0; n < 3; n++) {
+    assert.ok(advisoryRun(settled, at, { reviewResult: failingReview }).error);
+    at += 2 * HOUR;
+  }
+  assert.equal(settled.get(588).retryAt, null);
+
+  const stuck = advisoryRun(settled, at + 100 * HOUR);
+  assert.equal(stuck.outcome.outcome, "skipped");
+  assert.deepEqual(stuck.calls, []);
+
+  const newHead = advisoryRun(
+    settled,
+    at,
+    {},
+    { pull: { head: { ...PR.head, sha: "e".repeat(40) } } }
+  );
+  assert.equal(newHead.outcome?.outcome, "reviewed");
+
+  const failedAgain = new Map();
+  for (let n = 0; n < 3; n++)
+    advisoryRun(failedAgain, T0, {
+      reviewResult: failingReview,
+      options: { retry: true },
+    });
+  assert.equal(failedAgain.get(588).failures, 1);
+
+  const relabelled = advisoryRun(
+    settled,
+    at,
+    {},
+    { labels: [{ name: "risk:low" }] }
+  );
+  assert.ok(relabelled.calls.includes("claim"));
+
+  const retried = advisoryRun(settled, at, { options: { retry: true } });
+  assert.equal(retried.outcome.outcome, "reviewed");
+
+  const otherBase = new Map(settled);
+  otherBase.get(588).base = "f".repeat(40);
+  assert.ok(advisoryRun(otherBase, at).calls.includes("claim"));
+});
+
+test("an incomplete advisory review (exit 0, receipt not completed) backs off too", () => {
+  const settled = new Map();
+  const run1 = advisoryRun(settled, T0, {
+    reviewResult: (_kind, info) => ({
+      code: 0,
+      receipt: createReviewReceipt(info, { ...CLEAN, status: "incomplete" }),
+    }),
+  });
+  assert.ok(run1.error);
+  assert.equal(settled.get(588).failures, 1);
+  assert.equal(advisoryRun(settled, T0 + MIN).outcome.outcome, "skipped");
+});
+
+test("a too-large diff is a final skip: no error, the queue goes on, the next run takes no claim", () => {
+  const settled = new Map();
+  const { api, reviewed } = queueApi();
+  const original = api.review;
+  api.review = (number, kind, info) => {
+    if (number === 1) {
+      reviewed.push(`${number}:${kind}`);
+      return { code: DIFF_TOO_LARGE_STATUS, receipt: null };
+    }
+    return original(number, kind, info);
+  };
+  const lines = [];
+  const options = { advisory: true, settled, now: T0 };
+  const errors = processQueue([1, 2], options, api, [], (line) =>
+    lines.push(line)
+  );
+  assert.equal(errors, 0);
+  assert.deepEqual(reviewed, ["1:code", "2:code"]);
+  const first = JSON.parse(lines[0]);
+  assert.equal(first.outcome, "skipped");
+  assert.equal(first.reason, "The diff is too large for the advisory review.");
+  assert.equal(settled.get(1).retryAt, null);
+
+  const again = [];
+  processQueue([1, 2], { ...options, now: T0 + HOUR }, api, [], (line) =>
+    again.push(line)
+  );
+  assert.deepEqual(reviewed, ["1:code", "2:code"]);
+  assert.equal(JSON.parse(again[0]).outcome, "skipped");
+});
+
+test("with code and security both required, a failed security review keeps the code review cached for the next run", () => {
+  const settled = new Map();
+  const cache = new Map();
+  let persisted;
+  const options = {
+    advisory: true,
+    settled,
+    advisoryReviewCache: cache,
+    persistAdvisoryReviewCache: () => {
+      persisted = new Map(cache);
+    },
+  };
+  const files = [".github/workflows/check.yml"];
+  const reviewResult = (kind, info) =>
+    kind === "security"
+      ? failingReview(kind, info)
+      : { code: 0, receipt: createReviewReceipt(info, CLEAN) };
+  const first = advisoryRun(settled, T0, { reviewResult, options }, { files });
+  assert.ok(first.error);
+  assert.ok(persisted.has(advisoryReviewCacheKey(588, HEAD, "code")));
+
+  const second = advisoryRun(
+    settled,
+    T0 + 6 * MIN,
+    { reviewResult, options },
+    { files }
+  );
+  assert.ok(second.error);
+  assert.ok(!second.calls.includes("review:code"));
+  assert.ok(second.calls.includes("review:security"));
 });

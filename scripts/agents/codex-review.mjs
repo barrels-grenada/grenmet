@@ -128,6 +128,9 @@ const CAPABILITY_PROPERTIES = [
 const CAPABILITY_PROBE_TIMEOUT_MS = 15_000;
 // systemd exit status for a CAPABILITIES step failure.
 const CAPABILITY_UNSUPPORTED_STATUS = 218;
+// Exit status when the diff is over the size limit: the review cannot run, and
+// repeating it cannot help, so callers tell it apart from other failures.
+export const DIFF_TOO_LARGE_STATUS = 219;
 const capabilityProbeCache = new WeakMap();
 
 function isWithin(child, parent) {
@@ -566,11 +569,15 @@ export function collectReviewDiff(root, info, spawn = spawnSync) {
   );
   const diff = String(result.stdout ?? "");
   if (
-    result.status !== 0 ||
-    result.error ||
-    Buffer.byteLength(diff, "utf8") > REVIEW_DIFF_MAX_BYTES ||
-    diff.length === 0
+    result.error?.code === "ENOBUFS" ||
+    (result.status === 0 &&
+      Buffer.byteLength(diff, "utf8") > REVIEW_DIFF_MAX_BYTES)
   ) {
+    const error = new Error("The diff is over the review size limit.");
+    error.diffTooLarge = true;
+    throw error;
+  }
+  if (result.status !== 0 || result.error || diff.length === 0) {
     throw new Error("Could not collect a complete bounded diff for review.");
   }
   return diff;
@@ -964,7 +971,13 @@ function runReview({
     let diff;
     try {
       diff = collectReviewDiff(root, info, spawn);
-    } catch {
+    } catch (error) {
+      if (error?.diffTooLarge) {
+        console.error(
+          "Review not started: the diff for the pinned head is over the size limit."
+        );
+        return DIFF_TOO_LARGE_STATUS;
+      }
       console.error(
         "Review not started: could not collect a complete bounded diff for the pinned head."
       );

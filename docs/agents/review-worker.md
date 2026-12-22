@@ -49,6 +49,20 @@ The worker now takes no lock when nothing could change the outcome:
 - **Back-off.** A PR that comes back `waiting` without a review (for example a
   stale base waiting on a branch sync) is retried after 5 minutes, then 10, 20,
   40 and at most every 60 minutes, per head and base.
+- **Failed review (advisory mode).** When an advisory review fails or comes
+  back incomplete, the worker records it for that PR, head, base and label set
+  and takes no claim while the back-off runs: 5 minutes, then 10, 20, 40 and at
+  most 60. The third failed attempt on the same head, base and labels is final:
+  no more attempts until the head, base or labels change, or
+  `--pr <n> --retry` is used. A new head starts again from zero. A review that
+  completed is kept in the advisory cache as soon as it finishes, so a later
+  failure in the same run (for example the security review) does not repeat it.
+- **Diff too large (advisory mode).** When the diff is over the review size
+  limit, `codex-review.mjs` exits with status 219, separate from other
+  failures. The worker logs `skipped` with the reason "The diff is too large for
+  the advisory review.", counts no error, posts no comment and goes on to the
+  next PR. The head is settled, so later runs take no claim until the head,
+  base or labels change or `--retry` is used.
 - **Holds.** A PR is skipped, with no claim, while it carries the label
   `hold`, `on-hold`, `do-not-merge`, `needs-info` or `waiting-on-client`, or
   while its description says `do not merge before YYYY-MM-DD` (also

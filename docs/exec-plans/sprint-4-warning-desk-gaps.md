@@ -20,18 +20,18 @@ whole warning cycle on the warning desk: draft, approve, publish, cancel.
 ## Summary
 
 The goal needs no new feature code. The code is on `staging`, and the automated
-Exercise cycle (draft, approve, publish, cancel) has passed there once. What
+Exercise cycle (draft, approve, publish, cancel) has passed there. What
 remains is the run by a person.
 
 1. **On staging:** #4531 and #4536 (via #4568), and since then the desk's "Who
    was told" log (#4593) and review notes (#4594). `staging` at `8a71de593`
    (#4601) carries `dev` up to `85a657c2c`.
-2. **Automated on staging:** the Staging journeys job of Staging Smoke run
-   50912339568, on staging commit `989c9ed08`, passed
+2. **Automated on staging:** the Staging journeys job of Staging Smoke runs
+   50912339568 (staging commit `989c9ed08`) and 50927268144 (`8a71de593`)
+   passed
    `tests/staging/cap-warning-cycle.signed-in.spec.ts` (#4572, #4574). It signs in
    as the staging test account, drafts an Exercise, approves it itself, publishes,
-   checks that the public hub does not show it, and cancels. No Staging Smoke run
-   on `8a71de593` had appeared when this was written.
+   checks that the public hub does not show it, and cancels.
 3. **Owner steps that code cannot do:** accounts with the right console roles for
    the person testing, a second approver account, and running the acceptance
    sheet, which still says "Not yet run".
@@ -101,8 +101,8 @@ staging. All four are done (#4568; #4575 and #4585; #4576; #4572 and #4574).
 ## What this page did not verify
 
 - Staging itself was not opened. Staging facts come from the `staging` branch and
-  from Staging Smoke run 50912339568 (commit `989c9ed08`).
-- Whether the journeys pass on `8a71de593`.
+  from Staging Smoke runs 50912339568 and 50927268144. The gap table cites the
+  first.
 - The staging test account's roles, and the roles of any person's account.
 - Cloudflare Access behaviour for `/feeds/*`.
 - No tests were run for this page; test names are taken from the files on `dev`.

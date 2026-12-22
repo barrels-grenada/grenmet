@@ -122,6 +122,29 @@ playwright/.cache/
 # =======================
 *.log
 logs/
+# Source folders named logs (routes, pages, tests) are code, not runtime logs.
+!**/src/**/logs/
+!**/tests/**/logs/
+
+# Source folders under src/ and tests/ that share a name with a generated-output
+# rule above (out, build, dist, coverage, var, env, parts,
+# test-results) are code. Output folders live at app or package root, not here.
+!**/src/**/out/
+!**/tests/**/out/
+!**/src/**/build/
+!**/tests/**/build/
+!**/src/**/dist/
+!**/tests/**/dist/
+!**/src/**/coverage/
+!**/tests/**/coverage/
+!**/src/**/var/
+!**/tests/**/var/
+!**/src/**/env/
+!**/tests/**/env/
+!**/src/**/parts/
+!**/tests/**/parts/
+!**/src/**/test-results/
+!**/tests/**/test-results/
 
 # =======================
 # Security

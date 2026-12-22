@@ -308,7 +308,8 @@ async function approveAndPublish(page: Page): Promise<void> {
   await expect(dialog.getByText(PRACTICE_NOTICE)).toBeVisible();
   await dialog.getByLabel(CHECKED_TICK).check();
   await dialog.getByRole("button", { name: CONFIRM_PUBLISH_BUTTON }).click();
-  await expect(
-    page.getByText(PUBLISHED_MESSAGE, { exact: true })
-  ).toBeVisible();
+  // One press makes a read and three calls, the last of which publishes.
+  await expect(page.getByText(PUBLISHED_MESSAGE, { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
 }

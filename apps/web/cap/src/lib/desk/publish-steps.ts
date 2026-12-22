@@ -147,9 +147,12 @@ export interface StepSuccess {
   readonly ok: true;
 }
 
+const NOT_READ =
+  "The saved warning could not be read, so this step was not taken.";
+
 const NO_ANSWER = "The warning service did not answer this step.";
 
-const CHANGED: DeskError = {
+export const CHANGED: DeskError = {
   items: [],
   kind: "state",
   status: null,
@@ -180,20 +183,80 @@ function canonical(value: unknown): unknown {
 
 /** What the reader of the page ticked: the message, without its workflow fields. */
 function contentOf(alert: CapAlertPublic): string {
-  const { msg_type, note, references, restriction, scope, status } = alert;
   const info: readonly CapInfoPublic[] = alert.info ?? [];
   return JSON.stringify(
     canonical({
       addresses: alert.addresses,
+      codes: alert.codes,
+      incidents: alert.incidents,
       info,
-      msg_type,
-      note,
-      references,
-      restriction,
-      scope,
-      status,
+      msg_type: alert.msg_type,
+      note: alert.note,
+      references: alert.references,
+      restriction: alert.restriction,
+      scope: alert.scope,
+      sender: alert.sender,
+      source: alert.source,
+      status: alert.status,
     })
   );
+}
+
+/** In an emergency the comparison may not hold the warning back for long. */
+const EMERGENCY_READ_MS = 3000;
+
+/**
+ * Before an emergency publish: is the saved warning still the one on the page?
+ * A read that fails or takes too long answers "unknown", which warns and does
+ * not stop the publish.
+ */
+export async function compareForEmergency(
+  alert: CapAlertPublic
+): Promise<"changed" | "same" | "unknown"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooLong = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), EMERGENCY_READ_MS);
+  });
+  try {
+    const read = capGetAlert({ path: { alert_id: alert.id } }).unwrap();
+    const saved = await Promise.race([read, tooLong]);
+    if (!saved) return "unknown";
+    return contentOf(saved) === contentOf(alert) ? "same" : "changed";
+  } catch {
+    // The page says afterwards that it could not compare.
+    return "unknown";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Why the first step may not start, or null when the page shows the saved warning. */
+async function stopBeforeFirst(
+  alert: CapAlertPublic,
+  steps: readonly PublishStep[]
+): Promise<StepFailure | null> {
+  try {
+    const saved = await capGetAlert({ path: { alert_id: alert.id } }).unwrap();
+    return contentOf(saved) === contentOf(alert)
+      ? null
+      : {
+          error: CHANGED,
+          failedAt: 0,
+          ok: false,
+          state: saved.lifecycle_state,
+          steps,
+        };
+  } catch (caught) {
+    const error = describeDeskError(caught);
+    return {
+      error:
+        error.kind === "unavailable" ? { ...error, title: NOT_READ } : error,
+      failedAt: 0,
+      ok: false,
+      state: null,
+      steps,
+    };
+  }
 }
 
 async function readState(alertId: string): Promise<CapLifecycleState | null> {
@@ -207,10 +270,11 @@ async function readState(alertId: string): Promise<CapLifecycleState | null> {
 }
 
 /**
- * Takes the steps in order and stops at the first that fails. After submit and
- * approve it compares the saved warning with the one on the page, so text
- * nobody read is never published: a colleague's edit stops it, and an edit
- * after that sends the warning back to Draft, where the API refuses the rest.
+ * Takes the steps in order and stops at the first that fails. Before the first
+ * step, and again after submit and approve, it compares the saved warning with
+ * the one on the page, so a colleague's edit stops it. An edit after that sends
+ * the warning back to Draft, where the API refuses the rest. An edit between the
+ * last comparison and the call is only for the API to catch.
  * The note goes on the first record only.
  */
 export async function takeSteps({
@@ -229,6 +293,10 @@ export async function takeSteps({
   const path = { alert_id: alert.id };
   const shown = contentOf(alert);
   let formatProblem: string | null = null;
+
+  onStep(0);
+  const stopped = await stopBeforeFirst(alert, steps);
+  if (stopped) return stopped;
 
   for (const [index, step] of steps.entries()) {
     onStep(index);

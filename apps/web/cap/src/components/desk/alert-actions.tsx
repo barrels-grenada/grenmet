@@ -37,6 +37,8 @@ import { describeDeskError } from "@/lib/desk/errors";
 import type { DeskPermissions } from "@/lib/desk/permissions";
 import type { StepChoice, StepFailure } from "@/lib/desk/publish-steps";
 import {
+  CHANGED,
+  compareForEmergency,
   isAuthorOf,
   needsColleague,
   stateSentence,
@@ -71,28 +73,39 @@ const DONE_TEXT = {
   submit: "Review requested.",
 } as const;
 
+const EMERGENCY_DONE =
+  "Published without approval. The reason is in the audit history.";
+
 type ActionResult =
   | { redirect: string }
   | { message: string; formatProblem?: string | null | undefined };
 
 interface ActionContext {
-  alertId: string;
+  alert: CapAlertPublic;
   importConfirmed: boolean;
   reason: string;
 }
 
+/** The saved warning is not the one on the page, so nothing was sent. */
+class WarningChangedError extends Error {}
+
 async function emergencyPublish({
-  alertId,
+  alert,
   importConfirmed,
   reason,
 }: ActionContext): Promise<ActionResult> {
+  const compared = await compareForEmergency(alert);
+  if (compared === "changed") throw new WarningChangedError();
   const published = await capEmergencyPublishAlert({
-    path: { alert_id: alertId },
+    path: { alert_id: alert.id },
     body: { confirm_imported: importConfirmed, reason },
   }).unwrap();
   return {
     formatProblem: published.snapshot.schema_mismatch ?? null,
-    message: "Published without approval. The reason is in the audit history.",
+    message:
+      compared === "same"
+        ? EMERGENCY_DONE
+        : `${EMERGENCY_DONE} The desk could not check whether the warning was changed after you opened it: read what went out.`,
   };
 }
 
@@ -113,7 +126,7 @@ async function performAction(
   action: Action,
   context: ActionContext
 ): Promise<ActionResult> {
-  const path = { alert_id: context.alertId };
+  const path = { alert_id: context.alert.id };
   const note = context.reason || null;
   if (action === "update") {
     const draft = await capIssueAlertUpdate({ path }).unwrap();
@@ -643,7 +656,7 @@ export function AlertActions({
     start("Working…");
     try {
       const result = await performAction(action, {
-        alertId: alert.id,
+        alert,
         importConfirmed,
         reason: action === "emergency" ? emergencyReason.trim() : reason,
       });
@@ -659,7 +672,13 @@ export function AlertActions({
       setEmergencyReason("");
     } catch (caught) {
       setMessage("");
-      setError(describeDeskError(caught));
+      if (caught instanceof WarningChangedError) {
+        setError(CHANGED);
+        // The reason was written for the older text.
+        setEmergencyReason("");
+      } else {
+        setError(describeDeskError(caught));
+      }
       check.again();
     } finally {
       setBusy(false);
@@ -770,7 +789,10 @@ export function AlertActions({
       <EmergencyDialog
         alert={alert}
         finalFocus={finalFocus}
-        onClose={() => setDialog(null)}
+        onClose={() => {
+          setDialog(null);
+          setEmergencyReason("");
+        }}
         onConfirm={(importConfirmed) => run("emergency", importConfirmed)}
         onReason={setEmergencyReason}
         open={dialog === "emergency"}

@@ -27,22 +27,31 @@ const DRILLS = new Set<CapAlertPublic["status"]>(["Exercise", "Test"]);
  * out: the API queues no channel for anything else and keeps it off the CAP
  * feeds (`src/cap/tasks.py`, `publish/dispatch.py`, `public_queries.py`).
  */
-function reach(alert: CapAlertPublic): string {
-  if (DRILLS.has(alert.status)) return "Practice: nobody is notified";
+function reach(alert: CapAlertPublic, emergency: boolean): string {
+  if (DRILLS.has(alert.status)) {
+    return emergency
+      ? "Practice: nobody outside the service is notified"
+      : "Practice: nobody is notified";
+  }
   if (alert.status !== "Actual") return "Not shown to the public";
   return alert.scope === "Public"
     ? "This goes to the public now"
     : `Not published to the public (${alert.scope})`;
 }
 
-function audience(alert: CapAlertPublic): string {
-  if (DRILLS.has(alert.status)) {
-    return alert.scope === "Public"
-      ? "Nobody is told. The weather website can show it, marked as a drill."
-      : "Nobody is told, and no public page shows it.";
+/**
+ * An emergency publish goes ahead with a CAP format or signing problem and
+ * tells the duty supervisor, whatever the status is.
+ */
+function audience(alert: CapAlertPublic, emergency: boolean): string {
+  const nobody = emergency
+    ? "Nobody outside the service is told"
+    : "Nobody is told";
+  if (DRILLS.has(alert.status) && alert.scope === "Public") {
+    return `${nobody}. The weather website can show it, marked as a drill.`;
   }
   if (alert.status !== "Actual") {
-    return "Nobody is told, and no public page shows it.";
+    return `${nobody}, and no public page shows it.`;
   }
   return alert.scope === "Public"
     ? "Everyone: the public website and feeds, email and browser subscribers, connected partner systems and weather service staff."
@@ -52,9 +61,11 @@ function audience(alert: CapAlertPublic): string {
 /** The status first and large: the words carry it, the colour only helps. */
 function ReachBanner({
   alert,
+  emergency = false,
   goesOut,
 }: {
   readonly alert: CapAlertPublic;
+  readonly emergency?: boolean;
   readonly goesOut: boolean;
 }) {
   const live = goesOut && alert.status === "Actual" && alert.scope === "Public";
@@ -66,7 +77,7 @@ function ReachBanner({
           : "border-border bg-muted text-foreground rounded-lg border-2 p-3 text-lg font-bold"
       }
     >
-      {goesOut ? reach(alert) : "Nothing goes out yet"}
+      {goesOut ? reach(alert, emergency) : "Nothing goes out yet"}
     </AlertDialogDescription>
   );
 }
@@ -99,20 +110,47 @@ function InfoFacts({ info }: { readonly info: CapInfoPublic }) {
   );
 }
 
+const MESSAGE_WORDS: Partial<Record<CapAlertPublic["msg_type"], string>> = {
+  Cancel: "Cancel: withdraws",
+  Update: "Update: replaces",
+};
+
+/** A message about earlier warnings says which ones; a new warning says nothing. */
+function MessageFact({ alert }: { readonly alert: CapAlertPublic }) {
+  if (alert.msg_type === "Alert") return null;
+  const references = alert.references ?? [];
+  return (
+    <Fact term="Message">
+      {MESSAGE_WORDS[alert.msg_type] ?? `${alert.msg_type}: about`}{" "}
+      {references
+        .map(
+          (reference) =>
+            `the warning sent ${grenadaTime(reference.sent)} (${reference.identifier})`
+        )
+        .join("; ") || "no earlier warning"}
+    </Fact>
+  );
+}
+
 function Summary({
   alert,
+  emergency = false,
   goesOut,
 }: {
   readonly alert: CapAlertPublic;
+  readonly emergency?: boolean;
   readonly goesOut: boolean;
 }) {
   return (
     <dl className="text-body-sm space-y-1.5">
       <Fact term="Status">{alert.status}</Fact>
+      <MessageFact alert={alert} />
       {(alert.info ?? []).map((info) => (
         <InfoFacts info={info} key={info.id} />
       ))}
-      {goesOut ? <Fact term="Who will get it">{audience(alert)}</Fact> : null}
+      {goesOut ? (
+        <Fact term="Who will get it">{audience(alert, emergency)}</Fact>
+      ) : null}
     </dl>
   );
 }
@@ -276,6 +314,15 @@ export function StepDialog({
   );
 }
 
+/** A tick is for the version it was given for: a newer one on the page clears it. */
+function useTick(alert: CapAlertPublic) {
+  const [tickedFor, setTickedFor] = useState<string | null>(null);
+  return [
+    tickedFor === alert.updated_at,
+    (checked: boolean) => setTickedFor(checked ? alert.updated_at : null),
+  ] as const;
+}
+
 function StepForm({
   action,
   alert,
@@ -291,8 +338,8 @@ function StepForm({
   readonly onConfirm: (importConfirmed: boolean) => void;
   readonly selfApproving: boolean;
 }) {
-  const [checked, setChecked] = useState(false);
-  const [importChecked, setImportChecked] = useState(false);
+  const [checked, setChecked] = useTick(alert);
+  const [importChecked, setImportChecked] = useTick(alert);
   const askImport = goesOut && Boolean(alert.import_source);
   const ready = checked && (importChecked || !askImport);
   return (
@@ -393,15 +440,15 @@ function EmergencyForm({
   readonly reasonRef: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const id = useId();
-  const [importChecked, setImportChecked] = useState(false);
+  const [importChecked, setImportChecked] = useTick(alert);
   const askImport = Boolean(alert.import_source);
   let blocked: string | null = null;
   if (!reason.trim()) blocked = "Write the reason first";
   else if (askImport && !importChecked) blocked = "Tick the box first";
   return (
     <>
-      <ReachBanner alert={alert} goesOut />
-      <Summary alert={alert} goesOut />
+      <ReachBanner alert={alert} emergency goesOut />
+      <Summary alert={alert} emergency goesOut />
       <CheckNotes
         notes={problems}
         title="The check found problems, so this may be refused:"

@@ -47,6 +47,8 @@ const APPROVAL_FIRST = /Needs approval first/u;
 const COLLEAGUE_MUST = /a colleague must approve it/u;
 const COLLEAGUE_LATER = /colleague reviews it afterwards/u;
 const REASON = /Why it cannot wait/u;
+const CHANGED_AFTER = /This warning was changed after you opened it/u;
+const COULD_NOT_CHECK = /could not check whether the warning was changed/u;
 const NOTE = /^Note/u;
 const AUTHOR = "author-id";
 
@@ -110,6 +112,8 @@ function show(
   permissions: DeskPermissions = ALL,
   userId = "someone-else"
 ) {
+  // The read before the first call finds the warning as it is on the page.
+  api.capGetAlert.mockReturnValueOnce(ok(alert));
   return render(
     <AlertActions alert={alert} permissions={permissions} userId={userId} />
   );
@@ -331,6 +335,111 @@ describe("the author publishes their own warning", () => {
     expect(api.capSubmitAlert).not.toHaveBeenCalled();
     expect(api.capApproveAlert).toHaveBeenCalledOnce();
     expect(api.capPublishAlert).toHaveBeenCalledOnce();
+  });
+});
+
+/** From now on the saved warning is this one, whatever the page shows. */
+function savedIsNow(alert: CapAlertPublic) {
+  api.capGetAlert.mockReset();
+  api.capGetAlert.mockReturnValue(ok(alert));
+}
+
+describe("a warning changed after the page was opened", () => {
+  const CALLS = [
+    api.capSubmitAlert,
+    api.capApproveAlert,
+    api.capPublishAlert,
+    api.capEmergencyPublishAlert,
+  ];
+  const nothingSent = () => {
+    for (const call of CALLS) expect(call).not.toHaveBeenCalled();
+  };
+
+  it.each([
+    ["DRAFT", "Approve and publish", "Approve and publish now"],
+    ["DRAFT", "Request review", "Send for review"],
+    ["SUBMITTED", "Approve and publish", "Approve and publish now"],
+    ["SUBMITTED", "Approve only", "Approve now"],
+    ["APPROVED", "Publish", "Publish now"],
+  ] as const)(
+    "%s: %s stops before the first call, shows the new text and takes the tick away",
+    async (lifecycle_state, button, go) => {
+      acceptAll();
+      const drill = own({ lifecycle_state, status: "Exercise" });
+      const now = {
+        ...drill,
+        status: "Actual" as const,
+        updated_at: "2026-11-01T12:30:00Z",
+      };
+      const { rerender } = show(drill, ALL, AUTHOR);
+      const first = await open(button);
+      savedIsNow(now);
+      fireEvent.click(first.getByRole("checkbox", { name: CHECKED }));
+      fireEvent.click(first.getByRole("button", { name: go }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(CHANGED_AFTER);
+      nothingSent();
+      expect(router.refresh).toHaveBeenCalled();
+
+      rerender(<AlertActions alert={now} permissions={ALL} userId={AUTHOR} />);
+      const again = await open(button);
+      expect(again.getByText("Actual")).toBeVisible();
+      expect(again.queryByText(PRACTICE)).toBeNull();
+      expect(again.getByRole("checkbox", { name: CHECKED })).not.toBeChecked();
+    }
+  );
+
+  it("Emergency publish stops too, and empties the reason", async () => {
+    show(own({ status: "Exercise" }));
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(await screen.findByLabelText(REASON), {
+      target: { value: "Storm surge now" },
+    });
+    savedIsNow(own({ status: "Actual" }));
+    await confirm("Confirm emergency publish");
+    expect(await screen.findByRole("alert")).toHaveTextContent(CHANGED_AFTER);
+    nothingSent();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    expect(await screen.findByLabelText(REASON)).toHaveValue("");
+  });
+
+  it.each([
+    ["sender", { sender: "other@example.com" }],
+    ["source", { source: "Another office" }],
+    ["codes", { codes: ["profile:other"] }],
+    ["incidents", { incidents: ["Storm 7"] }],
+  ])("counts a changed %s as a change", async (_name, change) => {
+    show(own({ lifecycle_state: "APPROVED" }));
+    savedIsNow(own({ lifecycle_state: "APPROVED", ...change }));
+    await take("Publish", "Publish now");
+    expect(await screen.findByRole("alert")).toHaveTextContent(CHANGED_AFTER);
+    nothingSent();
+  });
+
+  it("does nothing when the saved warning cannot be read", async () => {
+    show(own({ lifecycle_state: "APPROVED" }));
+    api.capGetAlert.mockReset();
+    api.capGetAlert.mockReturnValue(noAnswer());
+    await take("Publish", "Publish now");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The saved warning could not be read, so this step was not taken."
+    );
+    nothingSent();
+  });
+
+  it("clears a tick when the page gets a newer version under the dialog", async () => {
+    const { rerender } = show(own(), ALL, AUTHOR);
+    const dialog = await open("Approve and publish");
+    fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
+    rerender(
+      <AlertActions
+        alert={own({ updated_at: "2026-11-01T12:30:00Z" })}
+        permissions={ALL}
+        userId={AUTHOR}
+      />
+    );
+    expect(dialog.getByRole("checkbox", { name: CHECKED })).not.toBeChecked();
   });
 });
 
@@ -575,6 +684,32 @@ describe("the dialog", () => {
     expect(dialog.getByText("Check affected areas.")).toBeVisible();
   });
 
+  it.each([
+    ["Update", "Update: replaces"],
+    ["Cancel", "Cancel: withdraws"],
+  ] as const)("says what an %s is about", async (msg_type, words) => {
+    show(
+      own({
+        msg_type,
+        references: [
+          {
+            id: "r1",
+            identifier: "urn:grenmet:cap:earlier",
+            sender: "cap@example.com",
+            sent: "2026-11-01T10:00:00Z",
+            sequence: 0,
+          },
+        ],
+      }),
+      ALL,
+      AUTHOR
+    );
+    const dialog = await open("Approve and publish");
+    expect(dialog.getByText("Message").nextElementSibling).toHaveTextContent(
+      `${words} the warning sent 1 Nov 2026, 06:00 AST (urn:grenmet:cap:earlier)`
+    );
+  });
+
   it("sums up every part of a warning with more than one", async () => {
     show(
       own({
@@ -763,6 +898,52 @@ describe("emergency publish", () => {
       },
       path: { alert_id: deskAlert().id },
     });
+  });
+
+  it.each([
+    ["fails", () => noAnswer()],
+    ["never answers", () => ({ unwrap: () => new Promise(() => undefined) })],
+  ])(
+    "goes out with a warning when the read before it %s",
+    async (_how, read) => {
+      api.capEmergencyPublishAlert.mockReturnValue(ok(snapshot()));
+      show(deskAlert());
+      api.capGetAlert.mockReset();
+      api.capGetAlert.mockReturnValue(read());
+      fireEvent.click(screen.getByText("Emergency publish"));
+      fireEvent.change(await screen.findByLabelText(REASON), {
+        target: { value: "Storm surge now" },
+      });
+      await confirm("Confirm emergency publish");
+      expect(
+        await screen.findByText(COULD_NOT_CHECK, {}, { timeout: 4500 })
+      ).toBeVisible();
+      expect(api.capEmergencyPublishAlert).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it("says of a drill that nobody outside the service is notified", async () => {
+    show(deskAlert({ status: "Exercise" }));
+    fireEvent.click(screen.getByText("Emergency publish"));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(
+      dialog.getByText("Practice: nobody outside the service is notified")
+    ).toBeVisible();
+    expect(
+      dialog.getByText("Who will get it").nextElementSibling
+    ).toHaveTextContent("Nobody outside the service is told");
+  });
+
+  it("empties the reason when the dialog is closed", async () => {
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(await screen.findByLabelText(REASON), {
+      target: { value: "Storm surge now" },
+    });
+    await confirm("Go back");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    expect(await screen.findByLabelText(REASON)).toHaveValue("");
   });
 
   it("keeps the written reason when the call fails", async () => {

@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 /** Channel chips, or null when the read fails (shown as "could not be loaded"). */
 async function readChannels(accessToken: string) {
   try {
-    return channelChips(await getIntegrations(accessToken));
+    return channelChips(await getIntegrations(accessToken), Date.now());
   } catch (error) {
     reportError(error, "cap-desk-board-channels");
     return null;
@@ -79,7 +79,7 @@ export default async function DeskBoard() {
       {chips === undefined ? null : <ChannelHealth chips={chips} />}
       <AlertBoardFilter
         reviewPendingTotal={reviewPending}
-        sections={boardSections(lists)}
+        sections={boardSections(lists, Date.now())}
       />
     </div>
   );

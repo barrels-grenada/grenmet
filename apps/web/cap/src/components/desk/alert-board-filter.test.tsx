@@ -144,4 +144,63 @@ describe("AlertBoardFilter", () => {
     });
     expect(screen.getByText("No drafts.")).toBeInTheDocument();
   });
+
+  it("says on a card what has happened to it", () => {
+    const stale = deskAlert({
+      id: "id-stale",
+      info: [deskInfo({ headline: "Yesterday's rain" })],
+    });
+    const gone = deskAlert({
+      id: "id-gone",
+      info: [deskInfo({ headline: "Withdrawn swell" })],
+      lifecycle_state: "CANCELLED",
+    });
+    const lone = deskAlert({
+      id: "id-lone",
+      info: [],
+      lifecycle_state: "PUBLISHED",
+      msg_type: "Cancel",
+    });
+    render(
+      <AlertBoardFilter
+        sections={[
+          {
+            alerts: [stale],
+            empty: "No drafts.",
+            marks: { "id-stale": { expired: true } },
+            state: "DRAFT",
+            title: "Drafts",
+          },
+          {
+            alerts: [gone, lone],
+            empty: "Nothing has ended recently.",
+            marks: {
+              "id-gone": {
+                cancelled: {
+                  at: "2026-12-21T14:00:00Z",
+                  messageId: "id-message",
+                },
+              },
+              "id-lone": { loneCancel: true },
+            },
+            state: "EXPIRED",
+            title: "Ended",
+          },
+        ]}
+      />
+    );
+    expect(screen.getByText("Expired, not published")).toBeInTheDocument();
+    expect(
+      screen.getByText("Cancelled 21 Dec 2026, 10:00 AST")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Cancel message" })
+    ).toHaveAttribute("href", "/desk/alerts/id-message");
+    expect(
+      screen.getByRole("link", { name: "Cancel message without its warning" })
+    ).toHaveAttribute("href", "/desk/alerts/id-lone");
+    expect(
+      screen.getByText("No ended warning on this board matches it.")
+    ).toBeInTheDocument();
+  });
 });

@@ -240,15 +240,22 @@ async def _attach_public_replacements(
         alert.cancellation_reason = cancellations.get(key)
 
 
-# Existing public-site display groups, not authoritative CAP event codes.
+# Existing public-site display groups, not authoritative CAP event codes. An event
+# is typed freely, so the first group whose words it holds is taken. Whole words:
+# "Surface Water Flood" is no surf and "Heatwave" no wave at sea. A test names the
+# group of every event of the GMS catalogue.
 PUBLIC_HAZARD_GROUPS = (
     ("Tropical Cyclone", r"cyclone|hurricane|tropical storm|depression"),
-    ("Marine / Small Craft", r"marine|small craft|sea|swell|surf|wave"),
-    ("Flood / Heavy Rain", r"flood|rain|flash"),
+    (
+        "Marine / Small Craft",
+        r"\bmarine\b|small craft|(?<!seismic )\bseas?\b|\bswells?\b|\bsurf\b"
+        r"|(?<!heat )(?<!tropical )(?<!seismic sea )\bwaves?\b|^storm warning$",
+    ),
+    ("Flood / Heavy Rain", r"flood|\brain|\bflash"),
     ("Thunderstorm", r"thunder|lightning|storm(?! surge)"),
-    ("Wind", r"wind|gale|gust"),
-    ("Heat", r"heat|high temperature"),
-    ("Dust / Haze", r"dust|haze|saharan|smoke"),
+    ("Wind", r"\bwind(?!ow)|\bgales?\b|\bgust"),
+    ("Heat", r"\bheat|high temperature"),
+    ("Dust / Haze", r"\bdust|\bhaz[ey]\b|saharan|smoke"),
     ("Coastal Hazard", r"coastal|storm surge|rip current|inundation"),
     ("Tsunami", r"tsunami|seismic sea wave"),
 )

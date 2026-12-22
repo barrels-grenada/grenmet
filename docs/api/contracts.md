@@ -2998,7 +2998,9 @@ and not expired at the selection clock; an onset in the future does not hide
 an already-effective warning. An active English block is preferred, then
 sequence/ID order, with one displayed warning per alert. Existing display
 hazard groups are retained, with unmatched events under Other warnings.
-These event-name groups are presentation categories, not CAP event codes.
+These event-name groups are presentation categories, not CAP event codes. They
+match whole words, and `tests/cap/test_public_warnings.py` names the group of every
+event of the GMS catalogue.
 
 CAP status is preserved, including exercise/test messages, which GMS labels
 using its existing banners. Missing/invalid response status is a contract

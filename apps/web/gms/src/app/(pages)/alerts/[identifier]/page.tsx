@@ -12,7 +12,11 @@ import { PageSection } from "@/components/pages/page-section";
 import { fetchPublicAlert, severityLevel } from "@/lib/cap";
 import { fetchEventIcons } from "@/lib/event-icons";
 import { cn } from "@/lib/utils";
-import { toWarningDetail, warningHref } from "@/lib/warning-detail";
+import {
+  cancelledWarning,
+  toWarningDetail,
+  warningHref,
+} from "@/lib/warning-detail";
 import {
   WARNING_LEVEL_SURFACE,
   warningLevelHeading,
@@ -114,6 +118,11 @@ export default async function WarningPage({ params, searchParams }: Props) {
     redirect(
       `${warningHref(result.alert.replaced_by_identifier)}?updatedFrom=${from}` as Route
     );
+  }
+
+  const cancelled = cancelledWarning(result.alert);
+  if (cancelled) {
+    redirect(warningHref(cancelled) as Route);
   }
 
   const detail = toWarningDetail(result.alert);

@@ -1,5 +1,6 @@
 """CAP dissemination channels: email fan-out and browser push worker jobs."""
 
+import json
 import uuid
 from types import SimpleNamespace
 from typing import Any
@@ -12,7 +13,13 @@ from pywebpush import WebPushException
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap.models import CapAlert, CapJobEvent, CapJobStatus
+from src.cap.models import (
+    CapAlert,
+    CapJobEvent,
+    CapJobStatus,
+    CapMessageType,
+    CapReference,
+)
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS, PUBLISH_JOB_KINDS
 from src.notifications import service as notification_service
@@ -232,6 +239,41 @@ async def test_push_success_updates_state_and_payload(
     await db_async.refresh(browser)
     assert browser.last_success_at is not None
     assert browser.failure_count == 0
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_cancellation_links_to_the_page_of_the_cancelled_warning(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Cancel message has no text of its own, so it has no page."""
+    warning = await _add_published_alert(db_async)
+    cancel = await _add_published_alert(db_async, with_info=False)
+    cancel.msg_type = CapMessageType.CANCEL
+    cancel.note = "Issued in error"
+    db_async.add(
+        CapReference(
+            alert_id=cancel.id,
+            sender=warning.sender,
+            identifier=warning.identifier,
+            sent=warning.sent,
+        )
+    )
+    page = f"/alerts/{quote(warning.identifier, safe='')}"
+    own_xml = f"/api/cap/{quote(cancel.identifier, safe='')}.xml"
+    cancel_identifier = cancel.identifier
+    await db_async.commit()
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, cancel, "publish.push")
+    await _run(db_async, cancel, "publish.email")
+
+    assert json.loads(sent[0]["data"])["url"].endswith(page)
+    (mail,) = await _mails(db_async, cancel_identifier)
+    assert mail.props["alertLink"].endswith(page)
+    assert mail.props["capLink"].endswith(own_xml)
+    assert mail.props["instruction"] == "Issued in error"
 
 
 @pytest.mark.usefixtures("push_on")

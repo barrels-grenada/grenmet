@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap import cache, public_queries, service
+from src.cap.catalogue import HAZARD_GROUPS
 from src.cap.mapping import _alert_selectinload_options, _to_public_from_loaded
 from src.cap.models import (
     CapAlert,
@@ -21,7 +22,7 @@ from src.cap.models import (
     CapUrgency,
 )
 from src.cap.schemas import CapAlertPublic, CapInfoPublic
-from src.hazard_library.cap_codes import CapSeverity
+from src.hazard_library.cap_codes import CapCategory, CapSeverity
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 
@@ -76,6 +77,121 @@ def test_groups_sort_and_preserve_unknown_events():
     assert result.groups[-1].name == "Other warnings"
     assert result.groups[-1].alerts[0].identifier == "ash"
     assert service.select_public_warnings([], NOW).activeCount == 0
+
+
+OTHER = "Other warnings"
+
+# Where the public pages show each event of the GMS catalogue. An event that is not
+# named here stands under Other warnings.
+GROUP_OF_EVENT = {
+    "Tropical Depression": "Tropical Cyclone",
+    "Tropical Cyclone Watch": "Tropical Cyclone",
+    "Tropical Cyclone Warning": "Tropical Cyclone",
+    "Tropical Storm Watch": "Tropical Cyclone",
+    "Tropical Storm Warning": "Tropical Cyclone",
+    "Hurricane Watch": "Tropical Cyclone",
+    "Hurricane Warning": "Tropical Cyclone",
+    "Heavy Rainfall Advisory": "Flood / Heavy Rain",
+    "Heavy Rainfall Watch": "Flood / Heavy Rain",
+    "Heavy Rainfall Warning": "Flood / Heavy Rain",
+    "Flash Flood": "Flood / Heavy Rain",
+    "Flash Flood Watch": "Flood / Heavy Rain",
+    "Flash Flood Warning": "Flood / Heavy Rain",
+    "River Flood": "Flood / Heavy Rain",
+    "Urban Flood": "Flood / Heavy Rain",
+    "Surface Water Flood": "Flood / Heavy Rain",
+    "Coastal Flood": "Flood / Heavy Rain",
+    "Thunderstorm": "Thunderstorm",
+    "Lightning": "Thunderstorm",
+    "Severe Thunderstorm Watch": "Thunderstorm",
+    "Severe Thunderstorm Warning": "Thunderstorm",
+    "High Wind Advisory": "Wind",
+    "High Wind Warning": "Wind",
+    "Gale Warning": "Wind",
+    "Rough Seas": "Marine / Small Craft",
+    "Hazardous Swell": "Marine / Small Craft",
+    "High Surf Advisory": "Marine / Small Craft",
+    "High Swell Advisory": "Marine / Small Craft",
+    "Storm Warning": "Marine / Small Craft",
+    "Wave Overtopping": "Marine / Small Craft",
+    "Marine Chemical Discharge": "Marine / Small Craft",
+    "Marine Sewage Contamination": "Marine / Small Craft",
+    "Rip Current Statement": "Coastal Hazard",
+    "Dangerous Coastal Currents": "Coastal Hazard",
+    "Storm Surge": "Coastal Hazard",
+    "Coastal Inundation Advisory": "Coastal Hazard",
+    "Acute Coastal Erosion": "Coastal Hazard",
+    "Heat Advisory": "Heat",
+    "Excessive Heat Warning": "Heat",
+    "Heatwave": "Heat",
+    "Saharan Dust Advisory": "Dust / Haze",
+    "Saharan Dust Warning": "Dust / Haze",
+    "Smoke": "Dust / Haze",
+    "Haze": "Dust / Haze",
+    "Tsunami Information Statement": "Tsunami",
+    "Tsunami Watch": "Tsunami",
+    "Tsunami Advisory": "Tsunami",
+    "Tsunami Warning": "Tsunami",
+    "Tsunami Currents": "Tsunami",
+}
+# Weather events of the catalogue that belong to no page of one hazard.
+WEATHER_WITHOUT_A_PAGE = {
+    "Reservoir Release",
+    "Squall",
+    "Downburst",
+    "Tornado",
+    "Waterspout",
+    "Hail",
+    "Drought",
+    "Prolonged Dry Spell",
+    "Fire Weather",
+    "Dense Fog",
+    "Hazardous Air Pollution",
+    "Extreme Ultraviolet Exposure",
+}
+
+
+def _group_of(event: str) -> str:
+    result = service.select_public_warnings([alert(info=[info(event=event)])], NOW)
+    (name,) = [group.name for group in result.groups if group.alerts]
+    return name
+
+
+def test_every_catalogue_event_stands_on_the_page_of_its_hazard():
+    events = [event for group in HAZARD_GROUPS for event in group.events]
+    assert set(GROUP_OF_EVENT) <= set(events)
+    assert {event: _group_of(event) for event in events} == {
+        event: GROUP_OF_EVENT.get(event, OTHER) for event in events
+    }
+
+
+def test_a_new_weather_event_needs_a_page_or_a_decision():
+    weather = {
+        event
+        for group in HAZARD_GROUPS
+        if CapCategory.MET in group.categories
+        for event in group.events
+    }
+    assert weather - set(GROUP_OF_EVENT) == WEATHER_WITHOUT_A_PAGE
+
+
+@pytest.mark.parametrize(
+    ("event", "group"),
+    [
+        ("Heat wave", "Heat"),
+        ("Marine hazard", "Marine / Small Craft"),
+        ("Large waves", "Marine / Small Craft"),
+        ("Dust haze", "Dust / Haze"),
+        ("Strong winds", "Wind"),
+        ("Rain and strong winds", "Flood / Heavy Rain"),
+        ("Seismic sea wave", "Tsunami"),
+        ("Tropical wave", OTHER),
+        ("Disease outbreak", OTHER),
+        ("Window of calm in August", OTHER),
+    ],
+)
+def test_a_typed_event_is_grouped_by_whole_words(event: str, group: str):
+    assert _group_of(event) == group
 
 
 def test_public_warnings_carry_the_gms_product_and_colour():

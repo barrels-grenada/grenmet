@@ -9,6 +9,7 @@ import {
   warningLevelHeading,
 } from "@/lib/warning-level";
 
+const OTHER_WARNINGS = /^Other warnings in effect:/u;
 const NOT_LIVE = /Exercise: not a live warning/u;
 
 function result(status: string): AlertsResult {
@@ -45,6 +46,28 @@ describe("AlertGroups links", () => {
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText(NOT_LIVE)).toBeTruthy();
     expect(screen.getByText("Strong Wind")).toBeTruthy();
+  });
+
+  it("never gives an all-clear for one hazard alone while another warning is in effect", () => {
+    render(
+      <AlertGroups
+        emptyLabel="No flood warning is in effect."
+        only={["Flood / Heavy Rain"]}
+        result={result("Actual")}
+      />
+    );
+    expect(screen.getByText("No flood warning is in effect.")).toBeVisible();
+    expect(screen.getByText(OTHER_WARNINGS)).toHaveTextContent("Strong Wind");
+    expect(
+      screen.getByRole("link", { name: "See all warnings in effect" })
+    ).toHaveAttribute("href", "/alerts");
+  });
+
+  it("does not name a drill of another hazard as a warning", () => {
+    render(
+      <AlertGroups only={["Flood / Heavy Rain"]} result={result("Exercise")} />
+    );
+    expect(screen.queryByText(OTHER_WARNINGS)).toBeNull();
   });
 
   it("gives a drill no level colour or level heading, and leads with the label", () => {

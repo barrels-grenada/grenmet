@@ -37,6 +37,20 @@ export const CERTAINTY_LABEL: Record<CapCertainty, string> = {
   Unknown: "Not stated",
 };
 
+/**
+ * The warning that a Cancel message withdrew. Its page says that it was cancelled
+ * and why; the Cancel message itself has no text to show.
+ */
+export function cancelledWarning(alert: CapAlertPublicView): string | null {
+  if (alert.msg_type !== "Cancel" || alert.info?.length) return null;
+  const [first] = [...(alert.references ?? [])].sort(
+    (a, b) => a.sequence - b.sequence
+  );
+  return first && first.identifier !== alert.identifier
+    ? first.identifier
+    : null;
+}
+
 /** Path of a warning's own page. CAP identifiers may contain `:` and `.`. */
 export function warningHref(identifier: string): string {
   return `/alerts/${encodeURIComponent(identifier)}`;

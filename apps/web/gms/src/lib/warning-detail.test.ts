@@ -5,6 +5,7 @@ import type {
 } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
 import {
+  cancelledWarning,
   formatWarningTime,
   hasWarningPage,
   recentlyEnded,
@@ -70,6 +71,42 @@ describe("warningHref", () => {
     expect(warningHref("urn:oid:2.49.0.1")).toBe(
       "/alerts/urn%3Aoid%3A2.49.0.1"
     );
+  });
+});
+
+describe("cancelledWarning", () => {
+  const references = [
+    { id: "r2", identifier: "older", sender: "s", sent: "x", sequence: 1 },
+    { id: "r1", identifier: "withdrawn", sender: "s", sent: "x", sequence: 0 },
+  ];
+
+  it("is the first warning that a Cancel message names", () => {
+    expect(
+      cancelledWarning(alert({ info: [], msg_type: "Cancel", references }))
+    ).toBe("withdrawn");
+  });
+
+  it("is nothing for a warning, a Cancel with its own text, or one without a reference", () => {
+    expect(cancelledWarning(alert({ references }))).toBeNull();
+    expect(
+      cancelledWarning(alert({ msg_type: "Cancel", references }))
+    ).toBeNull();
+    expect(
+      cancelledWarning(alert({ info: [], msg_type: "Cancel", references: [] }))
+    ).toBeNull();
+  });
+
+  it("never sends a page to itself", () => {
+    expect(
+      cancelledWarning(
+        alert({
+          identifier: "withdrawn",
+          info: [],
+          msg_type: "Cancel",
+          references,
+        })
+      )
+    ).toBeNull();
   });
 });
 

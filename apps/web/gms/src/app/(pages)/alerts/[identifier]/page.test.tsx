@@ -100,6 +100,18 @@ describe("weather site warning page", () => {
     await expect(renderPage()).rejects.toThrow("redirect:");
   });
 
+  it("opens the cancelled warning from the link of its Cancel message", async () => {
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert({
+        info: [],
+        msg_type: "Cancel",
+        references: [{ identifier: "urn:w0", sequence: 0 }],
+      }),
+      status: "ok",
+    });
+    await expect(renderPage()).rejects.toThrow("redirect:/alerts/urn%3Aw0");
+  });
+
   it("shows an unstated severity in grey words", async () => {
     vi.mocked(fetchPublicAlert).mockResolvedValue({
       alert: alert({}, { severity: "Unknown" }),

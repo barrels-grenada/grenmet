@@ -1,0 +1,24 @@
+# A base backup for point-in-time recovery (#2195). %i is the environment: staging or
+# production. Installed by hand (docs/operations/pitr.md, "Weekly base backup"); no deploy
+# installs or starts it, and without the recovery image the script is not there to run.
+[Unit]
+Description=Base backup for point-in-time recovery, %i
+Documentation=https://github.com/barrels-grenada/grenmet/blob/main/docs/operations/pitr.md
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# The user that runs the deploys. In /var/lock Linux lets nobody else, root included, open
+# the lock file that a deploy created there.
+User=github-runner
+UMask=0022
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+# The lock keeps a deploy from restarting the database halfway, and waits as long as a
+# deploy does. The script limits its own time.
+ExecStart=/bin/sh -c 'case %i in staging) db=grenmet-staging-db-1 ;; production) db=grenmet-db-1 ;; *) exit 2 ;; esac; exec flock -w 1800 /var/lock/grenmet-core-%i.lock docker exec -u postgres "$$db" sh /opt/grenmet/pitr/pitr-base-backup.sh --confirm'
+TimeoutStartSec=65min

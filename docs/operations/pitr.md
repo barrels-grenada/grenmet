@@ -28,7 +28,7 @@ age-encrypted dumps stay: they are the logical, per-database fallback.
 | Tool | WAL-G. Already the tool proposed in the [retention table](../infrastructure.md#retention-table); one static binary, S3-compatible, handles WAL and base backups. pgBackRest would need a repository daemon layout the single-container database does not have |
 | Store | Cloudflare R2 (owner, 16 Dec 2026), a bucket separate from the dump bucket. R2 has no egress fee, which matters for restores. WAL-G v3.0.10 needs a store with conditional writes; [R2 has them](https://developers.cloudflare.com/r2/api/s3/conditional-operations/), Backblaze B2 does not ([wal-g#2874](https://github.com/wal-g/wal-g/issues/2874)) |
 | Encryption | WAL-G OpenPGP (`WALG_PGP_KEY`), same rule as the dump key: the private key never touches the host, CI or any runner. The WAL-G docs say to set the **public** key for `wal-push` and `backup-push` and the **private** key only for `wal-fetch` and `backup-fetch`, so the db host holds the public key alone. Restores and drills get the private key from the owner for that one run. (WAL-G cannot use age.) The local drill shows `backup-list` and `delete` work with the public key only, and that the public key cannot read a backup |
-| Retention | Weekly base backup (Sunday 03:00 UTC), keep 5 (about 5 weeks), WAL kept from the oldest kept base backup. `wal-g delete` does this; **do not put an R2 lifecycle expiration rule on the `pitr/` prefix**, it would delete WAL a base backup needs |
+| Retention | [Weekly base backup](#weekly-base-backup) (Sunday 03:00 UTC). A restore can go back at least 35 days: the newest base backup from before that stays, with everything after it. `wal-g delete before` does this; **do not put an R2 lifecycle expiration rule on the `pitr/` prefix**, it would delete WAL a base backup needs |
 | RPO / RTO | RPO at most 5 minutes while archiving works (`archive_timeout=300`). RTO is not verified until the staging drill below is timed |
 | Scope | The whole cluster (all seven databases) at once; PITR cannot restore one database |
 
@@ -103,13 +103,15 @@ docker build -t grenmet-pitr-postgres:local infra/postgres/pitr
 infra/postgres/pitr/pitr-drill.sh
 ```
 
-[`pitr-drill.sh`](../../infra/postgres/pitr/pitr-drill.sh) takes under a minute once the image
-is built. It starts the real overlay with a throwaway S3 store and PGP key, takes a base
+[`pitr-drill.sh`](../../infra/postgres/pitr/pitr-drill.sh) takes about a minute and a
+half once the image is built. It starts the real overlay with a throwaway S3 store and PGP key, takes a base
 backup, writes one row before and one after a chosen time, takes a newer base backup,
 then restores to that time with a read-only key. It fails unless only the first row is
-there. It also runs `pitr-health.sh`, `wal-g delete` and `wal-g wal-verify integrity`,
-checks that `walg-archive.sh` accepts a refused write only when the stored copy is
-that same segment, and switches recovery off and on again to see the gap reported. After any
+there. The base backups come from the [weekly script](#weekly-base-backup); the drill also
+makes one fail, damages a data page and takes one by hand, and expects the health check to
+report each. It runs `wal-g wal-verify integrity`, checks that `walg-archive.sh` accepts a
+refused write only when the stored copy is that same segment, and switches recovery off and
+on again to see the gap reported. After any
 change to the image, the overlay or these scripts, build the image again and run it.
 CI does not run the drill; it runs [`pitr-recovery.test.mjs`](../../scripts/guardrails/pitr-recovery.test.mjs), which
 checks the same scripts against stand-ins for PostgreSQL and WAL-G.
@@ -143,7 +145,7 @@ Settings (names only; values go in the environment's variables and secrets, neve
    - `pitr-<env>-host`: **Object Read & Write**. This goes on the db host. R2 has no write-only permission, and `wal-push` needs to read to check for duplicates, so this is the narrowest that works; the bucket lock above is what limits the damage.
    - `pitr-<env>-restore`: **Object Read only**. Used only by restores and drills; never stored on the host.
    Cloudflare shows each key id and secret once.
-4. Retention (`wal-g delete retain FULL 5`) runs weekly on the host, right after the base backup. The lock means it can only remove objects older than 28 days. WAL-G also keeps one small marker per base backup under `backup_reservations/` and [never removes it](https://github.com/wal-g/wal-g/blob/v3.0.10/docs/PostgreSQL.md): leave those alone.
+4. Retention runs in the [weekly script](#weekly-base-backup), right after the base backup, and only removes what is older than 35 days, so the lock never refuses it. WAL-G also keeps one small marker per base backup under `backup_reservations/` and [never removes it](https://github.com/wal-g/wal-g/blob/v3.0.10/docs/PostgreSQL.md): leave those alone.
 5. Generate a **separate PGP key pair per environment** (staging and production never share one, so a staging drill never sees the production private key). On an offline machine, once per environment:
 
    ```bash
@@ -209,8 +211,8 @@ Rules:
 
 ### Still missing
 
-1. The weekly base backup under the core lock, with an alert when it fails. It also notes each
-   finished backup on the data volume, so the health check can compare the bucket with that list.
+1. The timer of the [weekly base backup](#weekly-base-backup) on each server: the owner
+   installs it by hand, once recovery runs there.
 2. A check every 5 minutes ([production precondition 2](#preconditions-for-enabling-production)).
    The [daily check](#verify-health-check) exists.
 
@@ -244,10 +246,11 @@ docker exec -e WALG_S3_MAX_RETRIES=0 grenmet-staging-db-1 sh -c '. /opt/grenmet/
    If listing works but a push is refused with a checksum or chunked-upload error, set
    `AWS_REQUEST_CHECKSUM_CALCULATION=WHEN_REQUIRED` (a [WAL-G setting](https://github.com/wal-g/wal-g/blob/v3.0.10/docs/STORAGES.md)) in the overlay. Not needed locally; not tried on R2.
 
-4. Take the first base backup, then check:
+4. Take the first base backup, after a dry run of it, then check:
 
 ```bash
-docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g backup-push "$PGDATA"'
+docker exec -u postgres grenmet-staging-db-1 sh /opt/grenmet/pitr/pitr-base-backup.sh
+docker exec -u postgres grenmet-staging-db-1 sh /opt/grenmet/pitr/pitr-base-backup.sh --confirm
 docker exec grenmet-staging-db-1 psql -c "select pg_switch_wal()"
 docker exec -u postgres grenmet-staging-db-1 sh /opt/grenmet/pitr/pitr-health.sh
 docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g st stat "wal_005/$(wal-g st ls wal_005/ | awk "END{print \$7}")"'
@@ -256,10 +259,94 @@ docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g
    The last command asks R2 for one stored segment, as the archive script does after a
    refused push. Its 7th column must be that segment's name; a version id after it is fine.
 
-5. Schedule weekly (host cron or systemd timer, Sunday 03:00 UTC), under the lock deploys use so that none restarts the db halfway:
-   `flock -w 1800 /var/lock/grenmet-core-staging.lock docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g backup-push "$PGDATA" && wal-g delete retain FULL 5 --confirm'`.
+5. Install the timer of the [weekly base backup](#weekly-base-backup).
 6. Turn on the daily alert, once `main` has this code: add `pitr` to the environment's
    `MONITORING_BACKUP_KINDS` ([daily monitoring](launch-monitoring-inputs.md)).
+
+## Weekly base backup
+
+[`pitr-base-backup.sh`](../../infra/postgres/pitr/pitr-base-backup.sh) is in the recovery image.
+Without `--confirm` it is a dry run: it asks the database and the bucket, says what it would
+back up and remove, and changes nothing. With `--confirm` it:
+
+1. takes a base backup, which counts as finished only once the WAL it needs is archived too
+   (PostgreSQL waits for that), and has WAL-G check every page (`--verify`);
+2. stops if the bucket does not list exactly one new base backup, or if a page is damaged;
+3. removes what no restore to the last 35 days needs. It keeps the newest base backup from
+   before those 35 days, because a restore to the first of them starts there. Extra backups on
+   one day push nothing out;
+4. leaves its result in `/var/lib/postgresql/pitr-base-backup`, beside the data. The
+   [health check](#verify-health-check) reports every result but a finished one, so a failure
+   shows in the daily alert the same morning, and as a warning in the next deploy. A week with
+   no run at all shows after 8 days.
+
+**How often.** The [PostgreSQL 18 manual](https://www.postgresql.org/docs/18/continuous-archiving.html#BACKUP-BASE-BACKUP)
+gives no number: choose the interval by the storage the WAL takes, and by how long you accept
+for replaying it. A quiet database here writes at most 2,016 segments a week
+(`archive_timeout=300`). In a local restore on 22 December 2026, 400 nearly empty segments
+added about 9 seconds, so a quiet week takes under a minute. A real bucket is slower: at half
+a second a segment, a guess until the staging drill measures it, a week takes 17 minutes. That
+is well inside the [internal target of 2 hours](../infrastructure.md), so weekly is enough to
+start with. A busy database writes more, and full segments take longer. For a shorter recovery,
+change `OnCalendar` in the timer to daily: retention goes by age, so nothing else changes.
+
+**Why not `wal-g delete retain FULL 5`.** It counts backups, so a few taken by hand on one day
+would remove the older ones that the window still needs. The
+[WAL-G manual](https://github.com/wal-g/wal-g/blob/v3.0.10/docs/PostgreSQL.md#delete-retention-ordering-and---use-sentinel-time)
+also asks for a dry run first and for `--use-sentinel-time`, which orders backups by their real
+time; the script does both.
+
+### Install the timer
+
+Nothing installs it by itself, and no deploy starts it. On the server, as a user with `sudo`,
+with `<tag>` the release that runs there:
+
+```bash
+cd "$(mktemp -d)"
+```
+
+```bash
+for f in service timer; do curl -fsSLO "https://raw.githubusercontent.com/barrels-grenada/grenmet/<tag>/infra/postgres/systemd/grenmet-base-backup@.$f"; done
+```
+
+```bash
+sudo install -m 0644 grenmet-base-backup@.service grenmet-base-backup@.timer /etc/systemd/system/
+```
+
+Check that `User=` in the service is the user that runs the deploys (`ps -o user= -C Runner.Listener`),
+and that `id <that user>` lists the group `docker`. Then run it once and read what it said:
+
+```bash
+sudo systemctl daemon-reload && sudo systemctl start grenmet-base-backup@staging.service
+```
+
+```bash
+journalctl -u grenmet-base-backup@staging.service -n 40
+```
+
+Only when that worked, switch the timer on:
+
+```bash
+sudo systemctl enable --now grenmet-base-backup@staging.timer
+```
+
+In production the name is `grenmet-base-backup@production`. It waits up to 30 minutes for a deploy
+to finish, and a deploy waits for it. Before recovery is switched off, stop the timer:
+`sudo systemctl disable --now grenmet-base-backup@staging.timer`.
+
+### When it failed
+
+`journalctl -u grenmet-base-backup@staging.service` names the step:
+
+| Step | What to do |
+| --- | --- |
+| `archiving` | The database runs without the recovery overlay or did not answer: see [the switch](#the-switch) |
+| `bucket`, `push`, `listing` | The bucket refused or did not answer: run the connection check of [Enable, step 3](#enable-staging-first) |
+| `pages` | A data page is damaged, or the file list could not be read. Nothing older was removed. Keep the older backups, look for `invalid page` in the database's log, and restore before the damage if it is real |
+| `retention` | The new backup is good, but old ones could not be removed. If the bucket answers `ObjectLockedByBucketPolicy`, compare the lock rule with [28 days](#cloudflare-details) |
+| No step | The lock was not free for 30 minutes, or the container was not running |
+
+Then start the service again. The next good run clears the alert.
 
 ## Verify (health check)
 
@@ -269,6 +356,8 @@ docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g
   than 15 minutes;
 - `pg_wal` or the disk is too full;
 - there is no base backup from the last 8 days;
+- the last [base backup](#weekly-base-backup) failed or was cut off, or the newest one in the
+  bucket is not the last one this server made (take base backups only with the script);
 - WAL is missing between the oldest base backup and now (`wal-g wal-verify integrity`);
 - a refused push was counted as [already archived](#already-archived) and nobody has looked at it yet.
 
@@ -355,7 +444,7 @@ Pass criteria, all on staging:
    docker exec -e WALG_S3_MAX_RETRIES=0 grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g st put /etc/hostname lock-test && wal-g st ls | grep lock-test; sleep 5; wal-g st put -f /etc/hostname lock-test; wal-g st rm lock-test.zst; wal-g st ls | grep lock-test'
    ```
 
-   Then run the weekly command once: a backup and `wal-g delete` must both end without an error while the lock is on.
+   Then run the weekly script once with `--confirm`: it must end without an error while the lock is on.
 6. Clean up: `docker rm -f pitr-test && docker volume rm pitr-test`, delete `~/pitr-restore-secrets`, drop the marker table on staging, and if you logged in to pull the image, `docker logout ghcr.io` and delete that token.
 
 Repeat from the oldest kept base backup, with a target just after it, once a month, matching the oldest-copy drill.
@@ -379,7 +468,7 @@ runs readiness checks and reopens only after the smoke checks.
 ## Cost and limits
 
 R2 storage is billed per GB-month with no egress charge; at the current database size
-five base backups plus WAL is expected to stay in the free tier or a few dollars a
+six or seven base backups plus WAL is expected to stay in the free tier or a few dollars a
 month (confirm with the first week's bucket size). Archiving adds a small write load.
 PostgreSQL and WAL-G share the db container's 768 MB, so the overlay keeps WAL-G to two
 upload streams. Watch `docker stats` in staging. Production adds

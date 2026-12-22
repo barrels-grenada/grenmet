@@ -36,7 +36,7 @@ COPY --chmod=0755 gosu.sh /usr/local/bin/gosu
 # script exits 0, and `sh` exits 0 on a script that is empty or cut short, which a full
 # disk or a copy in progress leaves behind. So what the drill tested is what runs, and a
 # change to a script needs a new image.
-COPY --chmod=0755 pitr-env.sh walg-archive.sh pitr-health.sh /opt/grenmet/pitr/
+COPY --chmod=0755 pitr-env.sh walg-archive.sh pitr-health.sh pitr-base-backup.sh /opt/grenmet/pitr/
 
 # The first links the published package to this repository.
 LABEL org.opencontainers.image.source=https://github.com/barrels-grenada/grenmet \

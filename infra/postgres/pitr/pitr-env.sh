@@ -34,3 +34,9 @@ export WALG_S3_PREFIX
 # walg-archive.sh writes here and pitr-health.sh reports it until someone deletes it. On
 # the data volume, so it outlives the container, and beside PGDATA, so no backup holds it.
 PITR_ALREADY_ARCHIVED=/var/lib/postgresql/pitr-already-archived
+# The result of the last base backup, for the same reasons in the same place.
+PITR_BASE_BACKUP=/var/lib/postgresql/pitr-base-backup
+# Reads `wal-g backup-list --json`; prints "<time> <name>" per base backup, oldest first.
+pitr_backups() {
+  tr '{' '\n' | sed -n 's/.*"backup_name":"\([^"]*\)".*"time":"\([^"]*\)".*/\2 \1/p' | sort
+}

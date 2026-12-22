@@ -8,12 +8,14 @@
 # segment and a full disk makes PostgreSQL PANIC, so this must alert first.
 # MIN_DISK_FREE_PCT: free space on the data volume (default 20).
 # MAX_BASE_AGE_HOURS: newest base backup (default 192 = weekly plus a day of slack).
+# MAX_BASE_MINUTES: a base backup that takes longer was cut off (default 60).
 set -eu
 . /opt/grenmet/pitr/pitr-env.sh
 max_wal="${MAX_WAL_AGE_SECONDS:-900}"
 max_base="${MAX_BASE_AGE_HOURS:-192}"
 max_pgwal="${MAX_PG_WAL_MB:-2048}"
 min_free="${MIN_DISK_FREE_PCT:-20}"
+max_minutes="${MAX_BASE_MINUTES:-60}"
 bad=0
 fail() { echo "PITR UNHEALTHY: $1"; bad=1; }
 
@@ -36,12 +38,30 @@ free=$((100 - used))
 
 # With a wrong key or no network WAL-G retries for minutes without a word, so both
 # questions to the bucket have a time limit.
-latest=$(timeout 40 wal-g backup-list --json 2>/dev/null | sed -n 's/.*"time":"\([^"]*\)".*/\1/p' | tail -n 1)
+latest=$(timeout 40 wal-g backup-list --json 2>/dev/null | pitr_backups | tail -n 1)
+newest=${latest#* }
+latest=${latest%% *}
 if [ -z "$latest" ]; then
   fail "no base backup in the bucket, or the bucket did not answer"
 else
   base_age=$(( ( $(date +%s) - $(date -d "$latest" +%s) ) / 3600 ))
   [ "$base_age" -le "$max_base" ] || fail "newest base backup is ${base_age}h old (limit ${max_base}h)"
+  # What pitr-base-backup.sh left here says more than the bucket does: a failure shows
+  # at once, and a backup in the bucket counts only when this server made it.
+  state= at= made=
+  [ ! -f "$PITR_BASE_BACKUP" ] || read -r state at made <"$PITR_BASE_BACKUP" || true
+  since=$(date -d "${at:-1970-01-01}" +%s 2>/dev/null) || since=0
+  since=$(( ( $(date +%s) - since ) / 60 ))
+  case "$state" in
+    done)
+      [ "$made" = "$newest" ] || fail "the newest base backup in the bucket is not the last one this server made"
+      [ "$base_age" -gt "$max_base" ] || [ "$since" -le $((max_base * 60)) ] ||
+        fail "this server made its last base backup $((since / 60))h ago (limit ${max_base}h)"
+      ;;
+    started) [ "$since" -le "$max_minutes" ] || fail "the last base backup started $((since / 60))h ago and did not finish" ;;
+    failed) fail "the last base backup failed" ;;
+    *) fail "this server has no record of a base backup: take one with pitr-base-backup.sh" ;;
+  esac
   # Every check above also passes when older WAL was never stored, and a restore from
   # before such a gap stops at it. Segments still waiting here are late, not missing.
   waiting=$(psql -Atc "select count(*) from pg_ls_archive_statusdir() where name like '%.ready'")

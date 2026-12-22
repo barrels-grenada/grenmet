@@ -126,16 +126,24 @@ sql "create table pitr_marker(t timestamptz default clock_timestamp(), note text
 ok "PostgreSQL $(sql 'show server_version'), archive_mode $(sql 'show archive_mode'), database $(sql "select pg_size_pretty(pg_database_size('drill'))")"
 
 step "Base backup, then rows on both sides of the target time"
+# The committed script, as the weekly timer runs it.
+base_backup() { docker exec -u postgres "$@" sh /opt/grenmet/pitr/pitr-base-backup.sh --confirm >"$work/base.log" 2>&1; }
+take_base_backup() { base_backup "$db" || { tail -8 "$work/base.log" >&2; die "pitr-base-backup.sh --confirm"; }; }
+base_names() { walg "$db" sh -c "$in_env"'wal-g backup-list 2>/dev/null' | awk '/^base_/ {print $1}' | sort; }
+result=/var/lib/postgresql/pitr-base-backup
+dry=$(docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-base-backup.sh 2>&1) || { printf '%s\n' "$dry" >&2; die "the dry run of pitr-base-backup.sh"; }
+[[ "$dry" == *"DRY RUN"*"next to 0 base backups"* && -z "$(base_names)" ]] || die "the dry run took a backup, or said nothing: $dry"
+! docker exec "$db" test -e "$result" || die "the dry run left a result"
 started=$SECONDS
-walg "$db" sh -c "$in_env"'wal-g backup-push "$PGDATA"' >"$work/push.log" 2>&1 || { tail -5 "$work/push.log" >&2; die "backup-push"; }
-ok "backup-push took $((SECONDS - started))s"
+take_base_backup
+ok "a dry run changes nothing; the first base backup took $((SECONDS - started))s"
 sql "insert into pitr_marker(note) values ('before')"
 sleep 2
 target=$(sql "select clock_timestamp()")
 sleep 2
 sql "insert into pitr_marker(note) values ('after')"
 # A newer base backup, as after a week: a restore to the target must not start from it.
-walg "$db" sh -c "$in_env"'wal-g backup-push "$PGDATA"' >"$work/push2.log" 2>&1 || { tail -5 "$work/push2.log" >&2; die "second backup-push"; }
+take_base_backup
 # The backup ends on an empty segment, which PostgreSQL would not switch: write to it.
 sql "select pg_create_restore_point('after-newer-backup')" >/dev/null
 last_wal=$(sql "select pg_walfile_name(pg_current_wal_lsn())")
@@ -176,6 +184,24 @@ unhealthy "1 refused pushes counted as already archived"
 docker exec -u postgres "$db" rm /var/lib/postgresql/pitr-already-archived
 docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-health.sh >/dev/null || die "pitr-health.sh still fails after the record was deleted"
 ok "the health check reports that record until it is deleted"
+# A base backup that fails must show at once, also while the older ones are still fresh.
+! base_backup -e AWS_ACCESS_KEY_ID="$restore_key" -e AWS_SECRET_ACCESS_KEY="$restore_secret" -e WALG_S3_MAX_RETRIES=0 "$db" || die "a base backup passed with the read-only key"
+grep -q "FAILED, step: push" "$work/base.log" || { tail -8 "$work/base.log" >&2; die "the base backup failed at another step"; }
+unhealthy "the last base backup failed"
+# Nobody but this server's own script may make the newest one.
+walg "$db" sh -c "$in_env"'wal-g backup-push "$PGDATA"' >"$work/push.log" 2>&1 || { tail -5 "$work/push.log" >&2; die "backup-push by hand"; }
+docker exec -u postgres "$db" sh -c 'echo "done $(date -u +%Y-%m-%dT%H:%M:%SZ) base_0" >"$1"' sh "$result"
+unhealthy "is not the last one this server made"
+# A damaged page: WAL-G only notes it, the script must not.
+sql "create table damaged as select generate_series(1, 5000) n; checkpoint" >/dev/null
+docker exec -u postgres "$db" sh -c 'printf "damage" | dd of="$PGDATA/$1" bs=1 seek=12000 conv=notrunc 2>/dev/null' sh "$(sql "select pg_relation_filepath('damaged')")"
+! base_backup "$db" || die "a base backup with a damaged page passed"
+grep -q "FAILED, step: pages" "$work/base.log" || { tail -8 "$work/base.log" >&2; die "the damaged page was not what failed"; }
+unhealthy "the last base backup failed"
+sql "drop table damaged; checkpoint" >/dev/null
+take_base_backup
+docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-health.sh >/dev/null || die "pitr-health.sh still fails after a good base backup"
+ok "a refused, a foreign and a damaged base backup are reported; the next good one clears it"
 # The runbook's lock test, with the read-only key for the two writes the lock must refuse.
 lock_test() { docker exec -e WALG_S3_MAX_RETRIES=0 "$@"; }
 listed() { lock_test "$db" sh -c "$in_env"'wal-g st ls' 2>/dev/null | grep lock-test; }
@@ -259,9 +285,11 @@ docker logs "$id-restore" 2>&1 | grep -E 'recovery stopping|archive recovery com
 ok "the row before the target is there, the row after it is not, all $((scale * 100000)) data rows are back"
 
 step "Retention with the public key only"
-walg "$db" sh -c "$in_env"'wal-g delete retain FULL 1 --confirm' >"$work/delete.log" 2>&1 || { tail -5 "$work/delete.log" >&2; die "wal-g delete"; }
-left=$(walg "$db" sh -c "$in_env"'wal-g backup-list 2>/dev/null' | grep -c '^base_' || true)
-[[ "$left" == 1 ]] || die "expected 1 base backup after delete, found $left"
+# With a window of 0 days the newest one from before this run is the oldest needed.
+had=$(base_names)
+base_backup -e KEEP_DAYS=0 "$db" || { tail -8 "$work/base.log" >&2; die "pitr-base-backup.sh with a window of 0 days"; }
+expected=$({ tail -1 <<<"$had"; base_names | tail -1; } | sort -u)
+[[ "$(base_names)" == "$expected" && "$(grep -c . <<<"$expected")" == 2 ]] || die "expected to keep $expected, found: $(base_names)"
 verify=$(walg "$db" sh -c "$in_env"'wal-g wal-verify integrity 2>/dev/null') || die "wal-verify"
 grep -q 'integrity check status: OK' <<<"$verify" || { printf '%s\n' "$verify" >&2; die "WAL is missing after the oldest backup was deleted"; }
 ok "backup-list, delete and wal-verify work without the private key, and no WAL is missing"
@@ -283,7 +311,7 @@ wait_for 60 "WAL segment $last_wal to be archived" archived
 unhealthy "WAL is missing"
 [[ -z "$(docker exec "$db" sh -c 'find "$PGDATA" -path "*walg_archive_status/*"')" ]] || die "WAL-G marked segments as uploaded on the data volume"
 up g2
-walg "$db" sh -c "$in_env"'wal-g backup-push "$PGDATA"' >"$work/push3.log" 2>&1 || { tail -5 "$work/push3.log" >&2; die "backup-push in the new generation"; }
+take_base_backup
 write_wal 1
 wait_for 60 "WAL segment $last_wal to be archived" archived
 docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-health.sh || die "pitr-health.sh fails after a new generation and a base backup"

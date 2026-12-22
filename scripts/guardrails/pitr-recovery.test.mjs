@@ -23,9 +23,15 @@ import { fileURLToPath } from "node:url";
 
 const repoFile = (path) =>
   fileURLToPath(new URL(`../../${path}`, import.meta.url));
-const SCRIPTS = ["walg-archive.sh", "pitr-env.sh", "pitr-health.sh"];
+const SCRIPTS = [
+  "walg-archive.sh",
+  "pitr-env.sh",
+  "pitr-health.sh",
+  "pitr-base-backup.sh",
+];
 const CONTAINER_DIR = "/opt/grenmet/pitr/";
 const RECORD = "/var/lib/postgresql/pitr-already-archived";
+const BASE_RESULT = "/var/lib/postgresql/pitr-base-backup";
 
 const SEGMENT = "000000010000000000000007";
 const SYSTEM_ID = "7012345678901234567";
@@ -48,7 +54,14 @@ case "$*" in
     [ -z "\${STUB_INTEGRITY:-}" ] || printf '[wal-verify] integrity check status: %s\n%s\n' "$STUB_INTEGRITY" "\${STUB_RANGES:-}"
     exit 0 ;;
   "st stat "*) [ "$3" = "\${STUB_OBJECT:-}" ] || exit 1; printf '%s' "$STUB_STAT"; exit 0 ;;
-  "backup-list --json") printf '%s' "\${STUB_BACKUPS:-}"; exit "\${STUB_BACKUPS_EXIT:-0}" ;;
+  "backup-list --json")
+    # A finished backup-push adds one.
+    if grep -q "^backup-push " "$STUB_LOG"; then printf '%s' "\${STUB_BACKUPS_AFTER:-}"; exit 0; fi
+    printf '%s' "\${STUB_BACKUPS:-}"; exit "\${STUB_BACKUPS_EXIT:-0}" ;;
+  # Keeps what the health check would read while the backup runs.
+  "backup-push $PGDATA --verify") cp base-result during-push; exit "\${STUB_BASE_EXIT:-0}" ;;
+  "st cat basebackups_005/$STUB_NEW/files_metadata.json") printf '%s' "\${STUB_FILES:-}"; exit 0 ;;
+  "delete before "*) exit "\${STUB_DELETE_EXIT:-0}" ;;
 esac
 exit 64
 `,
@@ -59,6 +72,7 @@ case "$*" in
   *pg_stat_archiver*) echo "$STUB_ARCHIVER" ;;
   *pg_ls_waldir*) echo "$STUB_PG_WAL_MB" ;;
   *data_directory*) echo "$PGDATA" ;;
+  *pg_database_size*) echo "83 MB" ;;
   *pg_ls_archive_statusdir*.ready*) echo "\${STUB_WAITING:-0}" ;;
   *) exit 64 ;;
 esac
@@ -97,6 +111,7 @@ function sandbox(t) {
       readFileSync(source, "utf8")
         .replaceAll(CONTAINER_DIR, `${scripts}/`)
         .replaceAll(RECORD, join(root, "record"))
+        .replaceAll(BASE_RESULT, join(root, "base-result"))
     );
     // Keep the committed mode: these tests run the file by path.
     chmodSync(copy, statSync(source).mode);
@@ -132,6 +147,7 @@ function sandbox(t) {
     root,
     scripts,
     record: join(root, "record"),
+    baseResult: join(root, "base-result"),
     run,
     calls: () => readFileSync(log, "utf8").split("\n").filter(Boolean),
   };
@@ -389,9 +405,21 @@ const backups = (...ages) =>
     }))
   );
 
-function health(t, overrides = {}, record = null) {
+/** What pitr-base-backup.sh leaves when it made the newest backup in the bucket. */
+const ownResult = (listing) => {
+  const last = listing ? JSON.parse(listing).at(-1) : undefined;
+  return last ? `done ${last.time} ${last.backup_name}\n` : null;
+};
+
+function health(
+  t,
+  overrides = {},
+  record = null,
+  result = ownResult(overrides.STUB_BACKUPS ?? backups(900, 24))
+) {
   const box = sandbox(t);
   if (record !== null) writeFileSync(box.record, record);
+  if (result !== null) writeFileSync(box.baseResult, result);
   return box.run(join(box.scripts, "pitr-health.sh"), [], {
     STUB_ARCHIVE_MODE: "on",
     STUB_ARCHIVER: "60|0",
@@ -456,6 +484,259 @@ for (const [label, overrides] of Object.entries(PROBLEMS)) {
     assert.equal(reported.length, 1, result.stdout + result.stderr);
   });
 }
+
+const BASE_RESULTS = {
+  "a base backup is running": [`started ${hoursAgo(0.9)} now\n`, null],
+  "the last base backup was cut off": [
+    `started ${hoursAgo(1.1)} now\n`,
+    "did not finish",
+  ],
+  "the last base backup failed": [
+    `failed ${hoursAgo(1)} push\n`,
+    "the last base backup failed",
+  ],
+  "another server or person made the newest base backup": [
+    `done ${hoursAgo(24)} base_900\n`,
+    "not the last one this server made",
+  ],
+  "the bucket shows an old base backup as new": [
+    `done ${hoursAgo(194)} base_24\n`,
+    "this server made its last base backup 194h ago",
+  ],
+  "the result has no readable time": ["done soon base_24\n", "h ago (limit"],
+  "no base backup was ever recorded": [null, "no record of a base backup"],
+  "the result is empty": ["", "no record of a base backup"],
+  "the result is something else": ["hunter2\n", "no record of a base backup"],
+};
+
+for (const [label, [result, expected]] of Object.entries(BASE_RESULTS)) {
+  test(`health: ${expected ? "reports" : "accepts"} that ${label}`, (t) => {
+    const { status, stdout, stderr } = health(t, {}, null, result);
+    const reported = stdout.split("\n").filter((l) => UNHEALTHY.test(l));
+    assert.equal(reported.length, expected ? 1 : 0, stdout + stderr);
+    assert.equal(status === 0, !expected, stdout + stderr);
+    assert.ok(stdout.includes(expected ?? "PITR healthy"), stdout);
+    // A deploy prints these lines in its public log.
+    assert.equal(stdout.includes("hunter2"), false);
+  });
+}
+
+// pitr-base-backup.sh: what it asks WAL-G to do, and the result it leaves for the health check.
+
+const DAY = 24;
+const NEW = "base_new";
+/** The same listing after one more backup: the old ones keep their times. */
+const withNew = (listing) =>
+  JSON.stringify([
+    ...JSON.parse(listing),
+    { backup_name: NEW, time: hoursAgo(0), wal_file_name: SEGMENT },
+  ]);
+const GOOD_FILES = '{"Files":{"/base/1/2":{"IsSkipped":false}}}';
+
+function baseBackup(
+  t,
+  { args = ["--confirm"], ages = [48, 24], ...overrides } = {}
+) {
+  const box = sandbox(t);
+  const listing = backups(...ages);
+  const { status, stdout, stderr } = box.run(
+    join(box.scripts, "pitr-base-backup.sh"),
+    args,
+    {
+      STUB_ARCHIVE_MODE: "on",
+      STUB_BACKUPS: listing,
+      STUB_BACKUPS_AFTER: withNew(listing),
+      STUB_NEW: NEW,
+      STUB_FILES: GOOD_FILES,
+      ...overrides,
+    }
+  );
+  const calls = box.calls().map((call) => call.split("|")[0]);
+  const left = (name) =>
+    existsSync(join(box.root, name))
+      ? readFileSync(join(box.root, name), "utf8")
+      : null;
+  return {
+    status,
+    said: stdout + stderr,
+    pushes: calls.filter((call) => call.startsWith("backup-push ")).length,
+    deletes: calls.filter((call) => call.startsWith("delete ")),
+    during: left("during-push"),
+    result: left("base-result"),
+  };
+}
+
+const RESULT_STARTED = /^started \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ now\n$/u;
+const RESULT_DONE = /^done \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ base_new\n$/u;
+
+test("base backup: takes one, and records its start and its name", (t) => {
+  const run = baseBackup(t);
+  assert.equal(run.status, 0, run.said);
+  assert.equal(run.pushes, 1);
+  // Without this a backup that is cut off would leave the result of the one before.
+  assert.match(run.during, RESULT_STARTED);
+  assert.match(run.result, RESULT_DONE);
+  assert.deepEqual(run.deletes, []);
+  const first = baseBackup(t, { ages: [] });
+  assert.equal(first.status, 0, first.said);
+  assert.match(first.result, RESULT_DONE);
+});
+
+test("base backup: keeps the newest one from before the window, and all later ones", (t) => {
+  const old = [50 * DAY, 43 * DAY, 36 * DAY];
+  for (const [ages, keep] of [
+    [[...old, 7 * DAY], 36 * DAY],
+    // Extra ones on one day must not push out what the window needs.
+    [[...old, 5, 4, 3, 2, 1], 36 * DAY],
+    // After weeks without one, the last old one is still the start of every restore.
+    [[60 * DAY], 60 * DAY],
+    [[34 * DAY, 7 * DAY], null],
+  ]) {
+    const run = baseBackup(t, { ages });
+    assert.equal(run.status, 0, run.said);
+    assert.deepEqual(
+      run.deletes,
+      keep ? [`delete before base_${keep} --use-sentinel-time --confirm`] : []
+    );
+  }
+  const shorter = baseBackup(t, { ages: old, KEEP_DAYS: "40" });
+  assert.deepEqual(shorter.deletes, [
+    `delete before base_${43 * DAY} --use-sentinel-time --confirm`,
+  ]);
+});
+
+test("base backup: without --confirm it changes nothing", (t) => {
+  for (const ages of [[], [24], [50 * DAY, 40 * DAY, 24]]) {
+    const run = baseBackup(t, { args: [], ages });
+    assert.equal(run.status, 0, run.said);
+    assert.ok(run.said.includes("DRY RUN"), run.said);
+    assert.equal(run.pushes, 0);
+    assert.equal(run.result, null);
+    assert.deepEqual(
+      run.deletes,
+      ages.length === 3
+        ? [`delete before base_${40 * DAY} --use-sentinel-time`]
+        : []
+    );
+  }
+  for (const args of [["--yes"], ["--confirm", "now"], ["--confirm="]]) {
+    const run = baseBackup(t, { args });
+    assert.equal(run.status, 2, run.said);
+    assert.equal(run.pushes, 0);
+  }
+});
+
+const BASE_FAILURES = {
+  "archiving is off": ["archiving", { STUB_ARCHIVE_MODE: "off" }],
+  "the database does not answer": ["archiving", { STUB_PSQL_EXIT: "2" }],
+  "the bucket does not answer": ["bucket", { STUB_BACKUPS_EXIT: "1" }],
+  "the push fails": ["push", { STUB_BASE_EXIT: "1" }],
+  "the bucket shows no new one": [
+    "listing",
+    { STUB_BACKUPS_AFTER: backups(48, 24) },
+  ],
+  "the bucket shows nothing at all": ["listing", { STUB_BACKUPS_AFTER: "" }],
+  "a page is damaged": [
+    "pages",
+    {
+      STUB_FILES:
+        '{"Files":{"/base/1/2":{"CorruptBlocks":{"CorruptBlocksCount":1}}}}',
+    },
+  ],
+  "the file list cannot be read": ["pages", { STUB_FILES: "" }],
+  "old ones cannot be removed": ["retention", { STUB_DELETE_EXIT: "1" }],
+};
+
+for (const [label, [step, overrides]] of Object.entries(BASE_FAILURES)) {
+  test(`base backup: leaves a failure for the health check when ${label}`, (t) => {
+    const same = overrides.STUB_BACKUPS_AFTER?.includes("base_48");
+    const run = baseBackup(t, {
+      ages: same ? [48, 24] : [50 * DAY, 40 * DAY],
+      ...overrides,
+      ...(same && { STUB_BACKUPS: overrides.STUB_BACKUPS_AFTER }),
+    });
+    assert.notEqual(run.status, 0, run.said);
+    assert.ok(run.said.includes(`FAILED, step: ${step}`), run.said);
+    assert.ok(run.result.startsWith("failed 20"), run.result);
+    assert.ok(run.result.endsWith(` ${step}\n`), run.result);
+    assert.equal(run.deletes.length, step === "retention" ? 1 : 0);
+    const dry = baseBackup(t, { args: [], ...overrides });
+    assert.equal(dry.result, null, "a dry run left a result");
+  });
+}
+
+const COMMENT_LINE = /^\s*#.*$/gmu;
+const CORE_LOCK = /^flock -w (\d+) 9 /mu;
+const WALG_LIMIT = /timeout (\d+) wal-g /gu;
+
+test("base backup: ends before a waiting deploy gives up on the lock", () => {
+  const script = readFileSync(
+    repoFile("infra/postgres/pitr/pitr-base-backup.sh"),
+    "utf8"
+  ).replace(COMMENT_LINE, "");
+  const limits = [...script.matchAll(WALG_LIMIT)].map((m) => Number(m[1]));
+  assert.equal(limits.length, script.split("wal-g ").length - 1);
+  const core = readFileSync(repoFile("scripts/production/core.sh"), "utf8");
+  const [, wait] = CORE_LOCK.exec(core);
+  assert.ok(limits.reduce((sum, limit) => sum + limit, 0) < Number(wait));
+});
+
+const unit = (kind) =>
+  readFileSync(
+    repoFile(`infra/postgres/systemd/grenmet-base-backup@.${kind}`),
+    "utf8"
+  );
+const EXEC_START = /^ExecStart=\/bin\/sh -c '(.*)'$/mu;
+
+test("timer: runs the script in that environment's database, under the deploy's lock", (t) => {
+  const box = sandbox(t);
+  for (const name of ["flock", "docker"]) {
+    const next = name === "flock" ? 'shift 3; exec "$@"' : "exit 7";
+    const path = join(box.root, "bin", name);
+    writeFileSync(
+      path,
+      `#!/bin/sh\necho "${name} $*" >>"$STUB_LOG"\n${next}\n`
+    );
+    chmodSync(path, 0o755);
+  }
+  // As systemd reads it: %i is the environment, $$ a dollar sign.
+  const command = (environment) =>
+    EXEC_START.exec(unit("service"))[1]
+      .replaceAll("%i", environment)
+      .replaceAll("$$", () => "$");
+  for (const [environment, database] of [
+    ["staging", "grenmet-staging-db-1"],
+    ["production", "grenmet-db-1"],
+  ]) {
+    const { status } = box.run("/bin/sh", ["-c", command(environment)]);
+    assert.equal(status, 7, "the script's exit code is lost");
+    const [flock, docker] = box.calls().slice(-2);
+    const run = `docker exec -u postgres ${database} sh ${CONTAINER_DIR}pitr-base-backup.sh --confirm`;
+    assert.equal(docker, run);
+    assert.equal(
+      flock,
+      `flock -w 1800 /var/lock/grenmet-core-${environment}.lock ${run}`
+    );
+  }
+  const before = box.calls().length;
+  assert.equal(box.run("/bin/sh", ["-c", command("other")]).status, 2);
+  assert.equal(box.calls().length, before);
+});
+
+test("timer: every week, also after the server was off, and never by itself", () => {
+  const timer = unit("timer");
+  assert.ok(timer.includes("\nOnCalendar=Sun *-*-* 03:00:00 UTC\n"));
+  assert.ok(timer.includes("\nPersistent=true\n"));
+  // Only the timer can be enabled, by hand: no deploy or workflow names it.
+  assert.equal(unit("service").includes("[Install]"), false);
+  for (const path of [
+    "scripts/production/core.sh",
+    ".github/workflows/deploy.yml",
+  ]) {
+    const text = readFileSync(repoFile(path), "utf8");
+    assert.equal(text.includes("base-backup"), false, path);
+  }
+});
 
 test("health: exits non-zero while refused pushes are on record, without quoting the record", (t) => {
   const last = "2026-12-21T10:00:00Z anything a file can hold";
@@ -533,7 +814,7 @@ const BASE_DIGEST = /@(sha256:[0-9a-f]{64})$/u;
 const BASE_LABEL =
   /\borg\.opencontainers\.image\.base\.digest=(sha256:[0-9a-f]{64})(?:\s|$)/u;
 
-test("image: holds all three scripts, and the overlay mounts nothing over them", () => {
+test("image: holds all the scripts, and the overlay mounts nothing over them", () => {
   // A mounted copy can be empty for a moment, and `sh` exits 0 on an empty script:
   // PostgreSQL would then delete WAL that is stored nowhere.
   const copied = dockerfile()
@@ -598,7 +879,6 @@ test("overlay: archiving runs the script from the image", () => {
   assert.match(overlayText(), ARCHIVE_COMMAND);
 });
 
-const COMMENT_LINE = /^\s*#.*$/gmu;
 const overlayText = () =>
   readFileSync(
     repoFile("infra/docker/docker-compose.pitr.yml"),

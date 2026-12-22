@@ -496,9 +496,10 @@ refunds settle, then leave them. Stripe test data lives only in Stripe test mode
 and can be cleared from the Stripe dashboard if you want a clean slate
 (UNVERIFIED: confirm the menu location).
 
-**Roll back the app.** On staging, redeploy the previous `staging` image tag (the
-pipeline's rollback in [release-runbook.md](release-runbook.md#rollback--redeploy)
-and [deployment.md](../deployment.md)). Application rollback does **not**
+**Roll back the app.** On staging, the Deploy workflow takes only the image of the
+`staging` branch head, so revert the change on `dev` and let the next promotion carry
+it ([release-runbook.md](release-runbook.md#rollback--redeploy) and
+[deployment.md](../deployment.md) cover production). Application rollback does **not**
 reverse migrations. The three #520 revisions are additive or data-only and
 safe to leave in place (`eventsentitlement20261022` is data only; leaving it
 is documented as downgrade-safe in the release body).

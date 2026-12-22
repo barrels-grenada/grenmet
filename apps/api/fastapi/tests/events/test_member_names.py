@@ -11,6 +11,7 @@ from src.auth.models import User
 from src.events import member_names
 from src.events.models import MemberProfile
 from src.events.schemas import ConnectionCreate
+from src.rate_limit import limiter
 from tests.events.support import (
     ALEX,
     BASE,
@@ -115,6 +116,20 @@ def test_what_is_shown(
         ("asha-example-3f9a", "Asha", "asha.example", ("asha-example-3f9a", "Asha")),
         ("asha-example", "asha.example", "asha.example", (NEUTRAL, None)),
         ("asha-example-1987", "Asha", "asha.example.1987", (NEUTRAL, "Asha")),
+        # A member can type a longer address than the ones made here.
+        (
+            "asha-example-of-gouyave",
+            "Asha",
+            "asha.example.of.gouyave",
+            (NEUTRAL, "Asha"),
+        ),
+        ("asha-example-of-gouya", "Asha", "asha.example.of.gouyave", (NEUTRAL, "Asha")),
+        (
+            "asha-example-of-gouyave",
+            "Asha",
+            "new.address",
+            ("asha-example-of-gouyave", "Asha"),
+        ),
     ],
 )
 def test_an_own_name_that_also_starts_the_email_address(
@@ -190,6 +205,23 @@ def test_a_new_profile_with_only_a_last_name_to_show(
         ID, handle, name, first="asha", last=last, email=user.email
     )
     assert shown.chip.model_dump() == {"handle": handle, "display_name": name}
+
+
+@pytest.mark.parametrize(
+    ("last", "handle"),
+    [
+        ("Example Sample", "asha-example-sample"),
+        ("Example-Sample", "asha-example-sample"),
+        ("Example Sample Long", "asha-example-sample-"),
+        ("Example Sample Long", "asha-example-sample-long"),
+    ],
+)
+def test_an_own_name_of_several_words_or_of_any_length(last: str, handle: str):
+    start = f"asha.{last}".replace(" ", ".").lower()
+    member = member_names.shown_member(
+        ID, handle, "Asha", first="Asha", last=last, email=f"{start}@example.test"
+    )
+    assert (member.handle, member.name) == (handle, "Asha")
 
 
 # --- New profiles --------------------------------------------------------------------
@@ -467,3 +499,23 @@ async def test_a_neutral_address_belongs_to_one_member(events_db):
             select(MemberProfile.handle).where(MemberProfile.user_id == ALEX.id)
         )
     assert saved == "alex"
+
+
+@pytest.mark.asyncio
+async def test_member_pages_have_one_limit_whatever_the_address(events_db, monkeypatch):
+    await profiles(events_db, ALEX)
+    monkeypatch.setattr(limiter, "enabled", True)
+    limiter.reset()
+    try:
+        async with client_as(ALEX) as client:
+            for n in range(60):
+                page = await client.get(f"{BASE}/people/nobody-{n}")
+                assert page.status_code == 404, (n, page.text)
+            assert (await client.get(f"{BASE}/people/alex")).status_code == 429
+            # Blocking has a count of its own, shared with unblocking.
+            for n in range(30):
+                block = await client.put(f"{BASE}/blocks/nobody-{n}")
+                assert block.status_code == 404, (n, block.text)
+            assert (await client.delete(f"{BASE}/blocks/alex")).status_code == 429
+    finally:
+        limiter.reset()

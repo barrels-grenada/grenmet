@@ -32,6 +32,11 @@ router = APIRouter(prefix="/events", tags=["events"])
 
 Slug = Annotated[str, Path(pattern=schemas.SLUG_PATTERN)]
 Handle = Annotated[str, Path(pattern=schemas.HANDLE_PATTERN)]
+# One count for every member's page together: without a scope each address would have a
+# count of its own.
+MEMBER_PAGE_LIMIT = "60/minute"
+MEMBER_PAGE_HOURLY_LIMIT = "600/hour"
+BLOCK_LIMIT = "30/minute"
 _ManagedSlug = Annotated[
     str | None,
     Query(
@@ -197,9 +202,12 @@ async def get_group(
     description="Respects profile visibility and blocks; restricted profiles show only name and headline.",
     responses=_NOT_FOUND,
 )
+@limiter.limit(MEMBER_PAGE_LIMIT, scope="events-member-page")
+@limiter.limit(MEMBER_PAGE_HOURLY_LIMIT, scope="events-member-page-hourly")
 async def get_person(
-    *, session: EventsSession, viewer: EventsViewer, handle: Handle
+    *, request: Request, session: EventsSession, viewer: EventsViewer, handle: Handle
 ) -> schemas.ProfilePublic:
+    _ = request
     return await service.get_person(session, handle, _viewer_id(viewer))
 
 
@@ -462,9 +470,11 @@ async def remove_connection(
     description="Hide each of you from the other and end any connection. Idempotent.",
     responses={**_MEMBER, 409: {"model": ApiError, "description": "Not allowed"}},
 )
+@limiter.limit(BLOCK_LIMIT, scope="events-block")
 async def block_member(
-    *, session: EventsSession, user: EventsMember, handle: Handle
+    *, request: Request, session: EventsSession, user: EventsMember, handle: Handle
 ) -> Response:
+    _ = request
     await service.set_block(session, user, handle, blocked=True)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -476,9 +486,11 @@ async def block_member(
     description="Remove a block. Idempotent.",
     responses=_MEMBER,
 )
+@limiter.limit(BLOCK_LIMIT, scope="events-block")
 async def unblock_member(
-    *, session: EventsSession, user: EventsMember, handle: Handle
+    *, request: Request, session: EventsSession, user: EventsMember, handle: Handle
 ) -> Response:
+    _ = request
     await service.set_block(session, user, handle, blocked=False)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

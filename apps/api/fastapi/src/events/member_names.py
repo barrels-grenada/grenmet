@@ -10,7 +10,8 @@ keeps working (``people._profile_by_handle`` accepts both).
 What a member chooses is shown as chosen; ``people.update_profile`` refuses a name or
 address that would not be. The check follows the account as it is now, so a chosen
 address is replaced by the neutral one when the email address later starts the same
-way. A name added to the account later is not published here.
+way, unless it is the member's own name. A name added to the account later is not
+published here.
 """
 
 import base64
@@ -35,6 +36,7 @@ from .models import MemberProfile
 #: Shown to other members when a person has no name to show.
 NO_NAME = "Member"
 NAME_LENGTH = 80
+_MADE_LENGTH = 20
 
 _SEPARATORS = re.compile(r"[^a-z0-9]+")
 _TAKEN_SUFFIX = re.compile(r"-[0-9a-f]{4}$")
@@ -42,9 +44,13 @@ _NEUTRAL_HANDLE = re.compile(r"m-([a-z2-7]{26})")
 _KEY_BYTES, _BLOCK_BYTES = 32, 16
 
 
+def _in_address_form(text: str) -> str:
+    return _SEPARATORS.sub("-", text.lower()).strip("-")
+
+
 def handle_base(text: str) -> str:
     """The page address made from a name, before a suffix keeps it unique."""
-    base = _SEPARATORS.sub("-", text.lower()).strip("-")[:20] or "member"
+    base = _in_address_form(text)[:_MADE_LENGTH] or "member"
     return base if len(base) > 1 else f"{base}-member"
 
 
@@ -100,16 +106,23 @@ class ShownMember:
         return schemas.PersonChip(handle=self.handle, display_name=self.name or NO_NAME)
 
 
+def _spells(handle: str, text: str) -> bool:
+    """Whether an address is the one made from this text, or a longer one that a member
+    typed from it."""
+    return handle == handle_base(text) or (
+        len(handle) > _MADE_LENGTH and _in_address_form(text).startswith(handle)
+    )
+
+
 def _made_from(handle: str, text: str) -> bool:
-    base = handle_base(text)
-    return handle == base or _TAKEN_SUFFIX.sub("", handle) == base
+    return _spells(handle, text) or _spells(_TAKEN_SUFFIX.sub("", handle), text)
 
 
 def _made_from_own_name(handle: str, name: str, start_of_email: str) -> bool:
     """Whether an address was made from the account's own name, which is fine when the
     email address starts with that name too."""
-    return handle == handle_base(name) or (
-        _made_from(handle, name) and handle != handle_base(start_of_email)
+    return _spells(handle, name) or (
+        _made_from(handle, name) and not _spells(handle, start_of_email)
     )
 
 

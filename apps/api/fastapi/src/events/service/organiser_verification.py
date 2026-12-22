@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.auth import shown_names
 from src.auth.models import User
 from src.exceptions import AppException
 from src.organisations import product_hooks, verification
@@ -156,7 +157,7 @@ async def get_case(
         verification_reason=organisation.verification_reason,
         owners=[
             schemas.VerificationCaseOwner(
-                name=user.full_name or "Unnamed",
+                name=shown_names.name_of(user) or "Unnamed",
                 role=cast("Literal['owner', 'admin']", role),
             )
             for user, role in owners

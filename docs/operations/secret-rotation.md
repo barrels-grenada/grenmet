@@ -520,7 +520,10 @@ Steps (owner, on an offline machine for 1 and 5):
    rotation keep the old line for now. **This file is owner-merge only**: the hook
    `.claude/hooks/block-dangerous-git.mjs` lists `infra/backups/` as owner-only, so an
    agent cannot merge the change; the owner does. The repository is public: only a public
-   recipient goes in.
+   recipient goes in. The same pull request also changes the public line in
+   `scripts/production/backup-encryption.test.mjs`, and its description needs the
+   `Security review:` line. That test demands exactly the lines of the file: in this step it
+   must hold both, in the same order (`[PUBLIC_RECIPIENT, "<new public line>"]`).
 3. Once the line is on `main`, the next nightly backup (`backup-database.yml`, 02:00 UTC
    with a 14:00 fallback) uses both lines. Run it by hand if you do not want to wait. The
    other backups get the line later: see "When each backup gets the new line" below.
@@ -530,8 +533,9 @@ Steps (owner, on an offline machine for 1 and 5):
    scheduled drill only checks the age header, not that a key opens it, so
    this manual step is the real proof.
 5. **Routine rotation:** after 30 days, when no live backup is encrypted only to the old
-   key, remove the old line in a second pull request (owner-merge) and retire the old
-   private key per your offline policy. After a leak, follow the list below instead.
+   key, remove the old line in a second pull request (owner-merge; the test then holds only
+   the new line, and the description needs the `Security review:` line again) and retire the
+   old private key per your offline policy. After a leak, follow the list below instead.
 
 **Go back:** remove the new line (backups then use the old key again), but never after a
 leak: then correct the new line. Except after a leak, never remove the old line before
@@ -547,6 +551,10 @@ lines:
    goes into the pull request:
    `echo test | age -r <new public line> | age -d -i <new key file>` prints `test`.
 2. **Replace** the old line in a pull request into `dev`, which the owner merges at once.
+   The same pull request also changes the public line in
+   `scripts/production/backup-encryption.test.mjs` (`PUBLIC_RECIPIENT`), and its description
+   needs the `Security review:` line. The repository is public: the branch, the commits and
+   the pull request say only "rotate the backup key", never why.
 3. **Get the new line on `main`.** The nightly backup runs from `main` and reads the file
    there, so until then every new backup is still made for the leaked key. `main` takes only
    what staging ran. The fast way is a hotfix: a release that the owner calls at any time,
@@ -554,9 +562,11 @@ lines:
    ([release runbook](release-runbook.md#daily-release-approval-and-the-sunday-snapshot),
    point 4). The owner starts the cut to staging with
    `gh workflow run promote-staging.yml --ref main`, and merges `staging` into `main` when
-   staging is green (section 3 there). That is enough for the nightly backup. Publish the
-   release as well: the other backups need it. Leave the nightly backup on meanwhile: a
-   backup for the leaked key is better than none.
+   staging is green (section 3 there; somebody must open that pull request). That is enough
+   for the nightly backup. The command does nothing when the automation is off, on hold or
+   stopped by a red smoke: [staging promotion](staging-promotion-automation.md#operating-it).
+   Publish the release as well: the other backups need it. Leave the nightly backup on
+   meanwhile: a backup for the leaked key is better than none.
 4. Look at
    [the file on `main`](https://github.com/barrels-grenada/grenmet/blob/main/infra/backups/age-recipients.txt):
    the new line must be the only one that starts with `age1`. Only then start a backup:

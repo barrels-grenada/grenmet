@@ -112,6 +112,21 @@ describe("a draft that has Advisory", () => {
     expect(body.info?.[1]?.parameters).toEqual([kept]);
   });
 
+  it("is kept as sent on an imported draft, which saves without choosing", () => {
+    const awareness = {
+      value: "2; yellow; Moderate",
+      value_name: "awareness_level",
+    };
+    const alert = deskAlert({
+      import_source: "partner-feed",
+      info: [deskInfo({ parameters: [advisory, awareness, kept] })],
+    });
+    const { carryOver, form } = formFromAlert(alert, catalogue);
+    expect(blockingError(form, catalogue)).toBeNull();
+    const body = buildUpdatePayload(form, catalogue, carryOver);
+    expect(body.info?.[0]?.parameters).toEqual([advisory, awareness, kept]);
+  });
+
   it("opens with no product and asks for Outlook, Watch or Warning", () => {
     const alert = deskAlert({
       info: [

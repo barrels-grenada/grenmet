@@ -10,7 +10,11 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { AlertBadges, grenadaTime } from "@/components/desk/desk-panels";
 import { cardSeverity } from "@/lib/desk/board";
-import type { BoardFilter, BoardSection } from "@/lib/desk/board-filter";
+import type {
+  BoardFilter,
+  BoardSection,
+  CardMark,
+} from "@/lib/desk/board-filter";
 import {
   ALL_STATES,
   REVIEW_PENDING,
@@ -36,7 +40,15 @@ const CHIP_STATES: readonly CapLifecycleState[] = [
 ];
 
 /** One warning card: headline, event, the issued colour in words, expiry. */
-function AlertCard({ alert }: { alert: CapAlertPublic }) {
+function AlertCard({
+  alert,
+  mark,
+}: {
+  alert: CapAlertPublic;
+  mark?: CardMark;
+}) {
+  if (mark?.loneCancel) return <LoneCancelCard alert={alert} />;
+  if (mark?.awaitingReview) return <PendingCancelCard alert={alert} />;
   const info = alert.info?.[0];
   const severity = cardSeverity(alert);
   return (
@@ -60,6 +72,62 @@ function AlertCard({ alert }: { alert: CapAlertPublic }) {
           Expires {grenadaTime(info?.expires)}
         </span>
       </div>
+      {mark?.expired ? (
+        <p className="text-destructive text-body-sm font-semibold">
+          Expired, not published
+        </p>
+      ) : null}
+      {mark?.cancelled ? (
+        <p className="text-body-sm">
+          <span className="font-medium">
+            Cancelled {grenadaTime(mark.cancelled.at)}
+          </span>
+          {" · "}
+          <Link
+            className="text-info inline-flex min-h-11 items-center underline"
+            href={`/desk/alerts/${mark.cancelled.messageId}` as Route}
+          >
+            Cancel message
+          </Link>
+        </p>
+      ) : null}
+      <AlertBadges alert={alert} />
+    </li>
+  );
+}
+
+/** A Cancel message by itself has no headline, colour or end time to show. */
+function LoneCancelCard({ alert }: { alert: CapAlertPublic }) {
+  return (
+    <li className="bg-card space-y-2 rounded-lg border p-3 shadow-xs">
+      <Link
+        className="text-info block font-medium hover:underline"
+        href={`/desk/alerts/${alert.id}` as Route}
+      >
+        Cancel message without its warning
+      </Link>
+      <p className="text-body-sm">No ended warning on this board matches it.</p>
+      <p className="text-caption text-muted-foreground break-all">
+        Sent {grenadaTime(alert.sent)} · {alert.identifier}
+      </p>
+      <AlertBadges alert={alert} />
+    </li>
+  );
+}
+
+/** A Cancel message gets its own card while it waits for a review. */
+function PendingCancelCard({ alert }: { alert: CapAlertPublic }) {
+  return (
+    <li className="bg-card space-y-2 rounded-lg border p-3 shadow-xs">
+      <Link
+        className="text-info block font-medium hover:underline"
+        href={`/desk/alerts/${alert.id}` as Route}
+      >
+        Cancel message awaiting review
+      </Link>
+      <p className="text-caption text-muted-foreground break-all">
+        Sent {grenadaTime(alert.sent)} · {alert.identifier}
+      </p>
       <AlertBadges alert={alert} />
     </li>
   );
@@ -178,6 +246,11 @@ export function AlertBoardFilter({
                   {section.hint}
                 </p>
               ) : null}
+              {section.note ? (
+                <p className="text-caption text-warning-soft-foreground bg-warning-soft rounded-md px-2 py-1">
+                  {section.note}
+                </p>
+              ) : null}
             </div>
             {section.alerts.length === 0 ? (
               <p className="text-body-sm text-muted-foreground px-1 py-2">
@@ -188,7 +261,11 @@ export function AlertBoardFilter({
             ) : (
               <ul className="space-y-2">
                 {section.alerts.map((alert) => (
-                  <AlertCard alert={alert} key={alert.id} />
+                  <AlertCard
+                    alert={alert}
+                    key={alert.id}
+                    mark={section.marks?.[alert.id]}
+                  />
                 ))}
               </ul>
             )}

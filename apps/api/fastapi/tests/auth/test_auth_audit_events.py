@@ -26,6 +26,7 @@ from src.auth.lockout import factor_lockout, login_address_lockout, login_lockou
 from src.auth.models import User
 from src.rate_limit import limiter
 from tests.factories import make_user
+from tests.totp_codes import wrong_authenticator_code
 
 SESSIONS = "/api/v1/auth/sessions"
 TOKEN = "/api/v1/auth/token"
@@ -136,11 +137,15 @@ async def test_the_lockout_is_audited_once(async_client, db_async):
 
 
 async def test_a_wrong_authenticator_code_is_audited(async_client, db_async):
-    user, _ = await two_step_user(db_async)
+    user, secret = await two_step_user(db_async)
 
     response = await async_client.post(
         SESSIONS,
-        json={"email": user.email, "password": PASSWORD, "totp_code": "000000"},
+        json={
+            "email": user.email,
+            "password": PASSWORD,
+            "totp_code": wrong_authenticator_code(secret),
+        },
     )
 
     assert response.status_code == 400
@@ -154,6 +159,7 @@ async def test_a_wrong_emailed_code_is_audited_when_a_code_was_sent(
     async_client, db_async, monkeypatch
 ):
     monkeypatch.setattr(app_service, "send_email", lambda **_: None)
+    monkeypatch.setattr(app_service, "new_code", lambda: "123456")
     user = await make_user(db_async)
     base = "/api/v1/auth/apps/events/email-code"
     sent = await async_client.post(f"{base}/start", json={"email": user.email})

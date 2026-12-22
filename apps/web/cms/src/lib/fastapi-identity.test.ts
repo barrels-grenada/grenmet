@@ -14,6 +14,7 @@ function mockIdentity({
   active = true,
   allowed = true,
   superuser = false,
+  shownName = undefined as string | null | undefined,
 } = {}) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     if (!(input instanceof Request)) throw new Error("Expected Request");
@@ -36,6 +37,7 @@ function mockIdentity({
         is_active: active,
         is_superuser: superuser,
         permission_keys: ["cms.article.create"],
+        ...(shownName === undefined ? {} : { shown_name: shownName }),
       });
     }
     throw new Error(`Unexpected identity request: ${url.pathname}`);
@@ -51,7 +53,17 @@ describe("FastAPI is the identity authority", () => {
       username: "staff.name",
       email: "staff@example.test",
       isSuperuser: false,
+      shownName: null,
     });
+  });
+  it.each([
+    ["Asha Example", "Asha Example"],
+    [null, null],
+    [undefined, null], // an API from before the field
+  ])("takes the name to show from the API: %j", async (shownName, expected) => {
+    mockIdentity({ shownName });
+    const identity = await readFastApiIdentity(requestHeaders, config);
+    expect(identity?.shownName).toBe(expected);
   });
   it.each([{ active: false }, { allowed: false }])(
     "denies revoked access or inactive accounts: %j",

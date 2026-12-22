@@ -27,3 +27,17 @@ class CapConfig(BaseSettings):
 
 
 cap_config = CapConfig()
+
+
+class Wis2boxCapConfig(BaseSettings):
+    """The CAP part of the wis2box hand-off; the storage settings are in ``src.storage``."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env.local", env_ignore_empty=True, extra="ignore"
+    )
+    # Must equal the wis2box CAP dataset topic exactly (object key prefix).
+    # Unset: the hand-off is off.
+    WIS2BOX_CAP_TOPIC_HIERARCHY: str | None = None
+
+
+wis2box_cap_config = Wis2boxCapConfig()

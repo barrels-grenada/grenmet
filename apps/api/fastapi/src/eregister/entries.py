@@ -20,12 +20,21 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import shown_names
 from src.auth.models import User
 from src.eregister.exceptions import ObservationNotFoundError
 from src.exceptions import AppException
 from src.iwxxm import document as iwxxm_document
 
-from . import cl1_import, derive, observation_date, rules, stations, transitions
+from . import (
+    cl1_import,
+    derive,
+    observation_date,
+    rules,
+    stations,
+    transitions,
+    value_types,
+)
 from .encoders import bufr, encode
 from .models import STATUS_QUEUED, STATUS_SENT, ERegisterSend
 from .schemas import (
@@ -51,6 +60,9 @@ def validation_issues(
     stored: bool = False,
 ) -> list[SynopValidationIssue]:
     """Issues for a body. ``stored`` checks a saved body as it is (the record)."""
+    # First: the workbook below holds text only, so another type would look missing.
+    if wrong_types := value_types.check(body):
+        return wrong_types
     try:
         workbook = encode.workbook_from_body(body)
     except ValidationError as exc:
@@ -308,9 +320,12 @@ async def create(
     may load older years (``observation_date``).
     """
     refuse_errors(
-        observation_date.check(
-            data.observed_at, now=datetime.now(UTC), archive=state == "historical"
-        )
+        [
+            *observation_date.check(
+                data.observed_at, now=datetime.now(UTC), archive=state == "historical"
+            ),
+            *value_types.check(data.body),
+        ]
     )
     station, notes = await _saved_station(register, data.station_id)
     if data.kind == "SYNOP":
@@ -398,12 +413,15 @@ async def correct(
     # The replacement keeps the old date, so an impossible one would be saved again.
     # The archive limit: a correct archive record must stay correctable.
     refuse_errors(
-        observation_date.check(
-            old["observed_at"],
-            now=datetime.now(UTC),
-            archive=True,
-            advice=observation_date.ENTER_AGAIN,
-        )
+        [
+            *observation_date.check(
+                old["observed_at"],
+                now=datetime.now(UTC),
+                archive=True,
+                advice=observation_date.ENTER_AGAIN,
+            ),
+            *value_types.check(data.body),
+        ]
     )
     station, notes = await _saved_station(register, old["station_id"])
     if old["kind"] == "SYNOP":
@@ -438,30 +456,22 @@ async def correct(
     return saved
 
 
-async def actor_names(app_session: AsyncSession, actor_ids: set[str]) -> dict[str, str]:
+async def actor_names(
+    app_session: AsyncSession, actor_ids: set[str]
+) -> dict[str, str | None]:
     valid: list[UUID] = []
     for value in actor_ids:
         try:
             valid.append(UUID(value))
         except ValueError:
             continue
-    if not valid:
-        return {}
-    rows = await app_session.execute(
-        select(User.id, User.first_name, User.last_name, User.email).where(
-            User.id.in_(valid)
-        )
-    )
-    names: dict[str, str] = {}
-    for user_id, first, last, email in rows:
-        full = " ".join(part for part in (first, last) if part).strip()
-        names[str(user_id)] = full or email
-    return names
+    names = await shown_names.names_of(app_session, valid)
+    return {str(user_id): name for user_id, name in names.items()}
 
 
 def listing_row(
     row: dict[str, Any],
-    names: dict[str, str],
+    names: dict[str, str | None],
 ) -> RegisterObservationRead:
     """A listing row. Stored rows are checked as saved, without today's station amounts."""
     item = RegisterObservationRead.model_validate(row)

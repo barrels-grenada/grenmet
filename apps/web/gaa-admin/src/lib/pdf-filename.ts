@@ -1,5 +1,9 @@
 import type { ProductKind } from "@barrelsgd/gms/products";
-import { PRODUCT_KINDS } from "@barrelsgd/gms/products";
+import {
+  ISSUE_TIMES,
+  LAND_FORECAST_KINDS,
+  PRODUCT_KINDS,
+} from "@barrelsgd/gms/products";
 
 /**
  * Human download names for PDFs saved from the browser. They mirror the names
@@ -14,11 +18,13 @@ const EDGE = /^[ .]+|[ .]+$/gu;
 const MAX_STEM = 120;
 const TRAILING = /[ .-]+$/u;
 
-const ISSUE_HOURS: Partial<Record<ProductKind, string>> = {
-  morning: "0700",
-  midday: "1200",
-  evening: "1800",
-};
+/** "0700" and so on for the land forecasts, from the shared issue times. */
+const ISSUE_HOURS: Partial<Record<ProductKind, string>> = Object.fromEntries(
+  LAND_FORECAST_KINDS.map((kind) => [
+    kind,
+    ISSUE_TIMES[kind]?.[0]?.replace(":", ""),
+  ])
+);
 
 const BULLETIN_TITLES: Partial<Record<ProductKind, string>> = {
   cyclone: "Tropical Cyclone Bulletin",

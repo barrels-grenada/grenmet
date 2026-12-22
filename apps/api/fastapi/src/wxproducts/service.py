@@ -12,7 +12,7 @@ from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outlook_hooks, published_products
-from src.auth import placeholders
+from src.auth import shown_names
 from src.auth.models import User
 from src.database import async_session_factory
 
@@ -49,36 +49,25 @@ def is_current(product: PublishedProduct, now: datetime) -> bool:
 
 
 FORECASTER_ID = "forecasterId"
-FORMER_STAFF = "Former staff member"
-
-
+FORMER_STAFF = shown_names.FORMER_STAFF
+# Shown when the forecaster's account has no name to show (``shown_names``).
 NEUTRAL_BYLINE = "GMS forecaster"
 
 
-def _shown_name(first: str | None, last: str | None, email: str) -> str:
-    """The name shown for an account. An anonymised account (placeholder email) is
-    former staff; an account with no name is neutral. An email is never shown."""
-    if placeholders.is_placeholder_email(email):
-        return FORMER_STAFF
-    return " ".join(part for part in (first, last) if part) or NEUTRAL_BYLINE
-
-
 def display_name(user: User) -> str:
-    return _shown_name(user.first_name, user.last_name, user.email)
+    return shown_names.name_of(user) or NEUTRAL_BYLINE
 
 
 async def _shown_names(
     main_session: AsyncSession, ids: Collection[UUID]
 ) -> dict[str, str]:
-    """Names for user ids, reading only the columns the name needs."""
-    if not ids:
-        return {}
-    rows = await main_session.execute(
-        select(User.id, User.first_name, User.last_name, User.email).where(
-            User.id.in_(ids)
-        )
-    )
-    return {str(r.id): _shown_name(r.first_name, r.last_name, r.email) for r in rows}
+    found = await shown_names.names_of(main_session, ids)
+    return {str(user_id): name or NEUTRAL_BYLINE for user_id, name in found.items()}
+
+
+def _stored_byline(name: str) -> str:
+    """A byline or actor name saved as text before #3423, under the same rule."""
+    return shown_names.stored_name(name) or NEUTRAL_BYLINE
 
 
 async def name_forecasters(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -87,7 +76,8 @@ async def name_forecasters(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     Each row is a dict with ``values`` (draft, published snapshot or revision
     content). A row with ``forecasterId`` gets ``forecaster`` from the main database
     (an account no longer found reads as former staff) and loses the id; a row
-    written before #3423 keeps the name it stored. Returns copies.
+    written before #3423 shows the name it stored, or the neutral byline when that
+    text may be part of an email address. The stored row never changes. Returns copies.
     """
     ids: dict[str, UUID] = {}
     for row in rows:
@@ -116,6 +106,9 @@ async def name_forecasters(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             stamped = {k: v for k, v in values.items() if k != FORECASTER_ID}
             stamped["forecaster"] = found.get(str(values[FORECASTER_ID]), FORMER_STAFF)
             row = {**row, "values": stamped}
+        elif isinstance(values, dict) and values.get("forecaster"):
+            byline = _stored_byline(str(values["forecaster"]))
+            row = {**row, "values": {**values, "forecaster": byline}}
         named.append(row)
     return named
 
@@ -314,7 +307,8 @@ async def actor_names(
     """Names for the actors of history rows, looked up in the main database.
 
     The revision trails store the user id only. A row written before 0007 keeps its
-    stored name; a user no longer found shows as "Former staff member".
+    stored name, under the same rule; a user no longer found shows as "Former staff
+    member".
     """
     ids: dict[str, UUID] = {}
     for row in rows:
@@ -332,7 +326,8 @@ async def actor_names(
         )
         return {row.actor_id: NEUTRAL_BYLINE for row in rows}
     return {
-        row.actor_id: found.get(row.actor_id) or row.actor_name or FORMER_STAFF
+        row.actor_id: found.get(row.actor_id)
+        or (_stored_byline(row.actor_name) if row.actor_name else FORMER_STAFF)
         for row in rows
     }
 

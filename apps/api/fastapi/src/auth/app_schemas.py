@@ -22,6 +22,11 @@ class AppIdentityPublic(BaseModel):
     email: str
     is_superuser: bool
     permission_keys: list[str]
+    shown_name: str | None = Field(
+        default=None,
+        description="The name to show beside this person's work, or null when there "
+        "is none to show. Never show the username or email address instead.",
+    )
 
 
 class AppPublic(BaseModel):

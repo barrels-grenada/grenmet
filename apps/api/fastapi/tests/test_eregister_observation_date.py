@@ -4,6 +4,7 @@ The form and the import scripts all save through ``entries.create``, and a corre
 through ``entries.correct``. Readings here are made up.
 """
 
+import argparse
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -15,6 +16,7 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from scripts import import_cl1_synop
 from src.auth.models import User
 from src.eregister import cl1_import, entries, observation_date
 from src.eregister.dependencies import get_session
@@ -162,7 +164,7 @@ async def test_a_report_keyed_just_before_the_hour_is_saved(
     assert response.status_code == 201, response.text
 
 
-@pytest.mark.parametrize("year", ["2062", "1926", "0001"])
+@pytest.mark.parametrize("year", ["2062", "1990", "1926", "0001"])
 async def test_the_check_before_saving_says_the_same(
     send_client: Client, year: str
 ) -> None:
@@ -220,6 +222,42 @@ async def test_an_archive_load_still_refuses_an_impossible_year(
     assert await _saved_count() == 0
 
 
+@pytest.mark.parametrize(("year", "refused"), [(1990, False), (1926, True)])
+async def test_the_check_before_a_correction_uses_the_archive_limit(
+    send_client: Client, year: int, refused: bool
+) -> None:
+    client, _ = send_client
+    response = await client.post(
+        VALIDATE_URL,
+        json={
+            "workbook": send_tests.FULL_ROW,
+            "observed_at": f"{year}-03-30T12:00:00Z",
+            "is_correction": True,
+        },
+    )
+    assert response.status_code == 200, response.text
+    codes = [issue["code"] for issue in response.json()["issues"]]
+    assert (CODE in codes) is refused
+
+
+@pytest.mark.parametrize(
+    ("historical", "status"), [(True, "ready"), (False, "blocked")]
+)
+async def test_the_import_script_passes_the_archive_choice_to_the_preview(
+    monkeypatch: pytest.MonkeyPatch, historical: bool, status: str
+) -> None:
+    seen: list[cl1_import.HourReport] = []
+    monkeypatch.setattr(import_cl1_synop.database, "create_session", lambda: None)
+    monkeypatch.setattr(import_cl1_synop, "summary", seen.extend)
+    await import_cl1_synop.run(
+        argparse.Namespace(
+            utc_offset_hours=4, historical=historical, report=None, apply=False
+        ),
+        [(2, cl1_tests.cells(c0=1990))],
+    )
+    assert [report.status for report in seen] == [status]
+
+
 async def test_an_old_archive_record_can_still_be_corrected(
     send_client: Client, db_async: AsyncSession
 ) -> None:
@@ -255,7 +293,7 @@ async def test_correcting_a_reading_with_an_impossible_date_says_to_enter_it_aga
         json={"body": send_tests.FULL_ROW, "reason": "typo"},
     )
     assert refused.status_code == 422, refused.text
-    assert "enter it again" in refused.json()["detail"]["message"]
+    assert observation_date.ENTER_AGAIN in refused.json()["detail"]["message"]
     assert await _saved_count() == 1
 
 
@@ -279,3 +317,4 @@ def test_the_sheet_preview_blocks_a_row_with_an_impossible_year(
     assert report.status == status
     codes = [issue.code for issue in report.errors]
     assert codes == ([CODE] if status == "blocked" else [])
+    assert all("Check the year" in issue.message for issue in report.errors)

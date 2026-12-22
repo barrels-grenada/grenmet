@@ -21,7 +21,7 @@ const trimmed = (value: unknown) =>
 
 /**
  * A note is signed and timed when it is posted: its time is the moment of the
- * change, and it expires at the next forecast issue (07:00, 12:00 or 18:00)
+ * change, and it expires at the next forecast issue (`issue-slots.ts`)
  * unless the forecaster sets a later time. Editing the words posts it again.
  * Other kinds of live post are left alone. Reads the saved value wherever an
  * update leaves a field out.

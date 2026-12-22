@@ -20,9 +20,18 @@ EARLIEST_ENTRY: Final = datetime(2000, 1, 1, tzinfo=UTC)
 #: An archive load (``historical``). The airport where 78958 stands opened in October
 #: 1984; the station's first day of record is not confirmed, so the whole year passes.
 EARLIEST_ARCHIVE: Final = datetime(1984, 1, 1, tzinfo=UTC)
-CHECK_DATE: Final = "Check the year, month and day."
-#: A correction cannot change the date, so checking it again would not help.
-ENTER_AGAIN: Final = "Reject this reading and enter it again with the right date."
+#: For the form and for a sheet, where the year is typed.
+CHECK_DATE: Final = (
+    "Check the year, month, day and hour. The entry form takes the month and year from "
+    "this computer's clock."
+)
+#: "If the register allows it": not an archive record, nor one whose WIS2 file is
+#: queued or sent (``transitions``).
+ENTER_AGAIN: Final = (
+    "A correction cannot change the date. Enter the reading again with the right date, "
+    "then reject this one if the register allows it. An accepted reading must be "
+    "reopened first."
+)
 
 
 def _utc_text(moment: datetime) -> str:

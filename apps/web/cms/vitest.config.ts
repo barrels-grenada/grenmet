@@ -1,3 +1,4 @@
+import path from "node:path";
 import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
@@ -8,5 +9,11 @@ export default defineConfig({
     maxWorkers: "50%",
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+  },
+  resolve: {
+    alias: {
+      // Next's marker package throws outside a server bundle; tests are not one.
+      "server-only": path.resolve(import.meta.dirname, "./src/test/empty.ts"),
+    },
   },
 });

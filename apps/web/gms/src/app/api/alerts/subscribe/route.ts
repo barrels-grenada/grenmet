@@ -1,6 +1,7 @@
 import { ResponseError, subscriptionsSubscribe } from "@barrelsgd/api-client";
 import { NextResponse } from "next/server";
 import { ALERTS_LIST_KEY, parseAlertEmail } from "@/lib/alert-signup";
+import { readJsonBody, rejectCrossOrigin } from "@/lib/read-json-body";
 import { redactRequest } from "@/lib/redact-request";
 import { visitorClient } from "@/lib/visitor-client";
 
@@ -10,7 +11,15 @@ import { visitorClient } from "@/lib/visitor-client";
  * limits. The reply never reveals whether an address is already subscribed.
  */
 export async function POST(request: Request) {
-  const body: unknown = await request.json().catch(() => null);
+  const refused = rejectCrossOrigin(request);
+  if (refused) {
+    return refused;
+  }
+  const read = await readJsonBody(request);
+  if (!read.ok) {
+    return read.response;
+  }
+  const body = read.body;
   const parsed = parseAlertEmail(body);
   if (!parsed.success) {
     return NextResponse.json(

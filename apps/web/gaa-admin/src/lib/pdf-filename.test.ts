@@ -1,3 +1,4 @@
+import { ISSUE_TIMES, LAND_FORECAST_KINDS } from "@barrelsgd/gms/products";
 import { describe, expect, it } from "vitest";
 import {
   grenadaDate,
@@ -22,6 +23,15 @@ describe("pdf filenames", () => {
   it("reads the Grenada calendar day", () => {
     expect(grenadaDate("2026-10-24T01:00:00Z")).toBe("2026-10-23");
     expect(grenadaDate("2026-10-23T12:00:00Z")).toBe("2026-10-23");
+  });
+
+  it("takes each land forecast's hour from the shared issue times", () => {
+    for (const kind of LAND_FORECAST_KINDS) {
+      const hour = ISSUE_TIMES[kind]?.[0]?.replace(":", "");
+      expect(
+        productPdfFilename(kind, { issuedAt: "2026-10-23T00:00" }, 1)
+      ).toContain(` 2026-10-23 ${hour} (rev 1).pdf`);
+    }
   });
 
   it("names a saved forecast with its issue hour and revision", () => {

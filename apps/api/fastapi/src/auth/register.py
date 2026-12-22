@@ -273,7 +273,8 @@ DOMAIN = Domain(
             "Post the Weather now forecaster's note (published immediately)",
         ),
         PermissionDef(
-            "cms.homepage.manage", "Choose featured and hidden homepage sections"
+            "cms.homepage.manage",
+            "Choose featured and hidden homepage sections and card pictures",
         ),
         PermissionDef("cms.article.unpublish", "Unpublish CMS articles"),
         PermissionDef("cms.article.social.manage", "Manage CMS social publishing"),

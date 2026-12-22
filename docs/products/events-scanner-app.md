@@ -99,8 +99,7 @@ in `public/icons/` are placeholders until final Barrels Events Scanner artwork i
   `vite.config.ts`; tested), so the committed file stays production-only. A local API on
   `http://localhost` only works with `pnpm dev:pwa:printix` (or `vite preview`), which send no
   `_headers` CSP.
-- **Staging copy** (`https://scan.staging.barrels.gd`; it answered 200 on 8 Dec 2026, so
-  the DNS record exists; the steps below are kept for a rebuild). The origin is already in `BACKEND_CORS_ORIGINS`
+- **Staging copy** (`https://scan.staging.barrels.gd`; it sits behind the staging Cloudflare Access gate; the steps below are kept for a rebuild). The origin is already in `BACKEND_CORS_ORIGINS`
   (`infra/docker/staging.env`) and the API's `PRINTIX_APP_URL` is `https://scan.${BASE_DOMAIN}`
   (`docker-compose.deploy.yml`). Steps for a rebuild:
   1. Create Pages project `printix-scanner-staging` through the Cloudflare API (production

@@ -31,16 +31,24 @@ export interface Notice {
   text: string;
 }
 
+/** A page's own wording, by form code then result code. */
+export type NoticeWords = Partial<
+  Record<string, Partial<Record<string, string>>>
+>;
+
 export function noticeFrom(
   result: string | undefined,
-  form: string | undefined
+  form: string | undefined,
+  own: NoticeWords = {}
 ): Notice | null {
   if (!(result && Object.hasOwn(WORDS, result))) return null;
   if (!(form && Object.hasOwn(SUBJECT, form))) return null;
   const subject = SUBJECT[form];
   return {
     good: result === "ok",
-    text: result === "ok" ? (subject ?? "") : (WORDS[result] ?? ""),
+    text:
+      own[form]?.[result] ??
+      (result === "ok" ? (subject ?? "") : (WORDS[result] ?? "")),
   };
 }
 
@@ -53,9 +61,12 @@ export function flashValue(
 }
 
 /** Reads a flash cookie value back into a notice (null for anything unknown). */
-export function noticeFromFlash(value: string | undefined): Notice | null {
+export function noticeFromFlash(
+  value: string | undefined,
+  own?: NoticeWords
+): Notice | null {
   if (!value) return null;
   const [result, form, ...rest] = value.split(".");
   if (rest.length > 0) return null;
-  return noticeFrom(result, form);
+  return noticeFrom(result, form, own);
 }

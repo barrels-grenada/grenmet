@@ -24,9 +24,15 @@ const subscription = {
   keys: { p256dh: "BPubKeyAAAAAAAAAA", auth: "authsecretAAAA" },
 };
 
+const SITE_HEADERS = {
+  "content-type": "application/json",
+  origin: "http://localhost:3000",
+};
+
 function request(method: string, body: unknown) {
   return new Request("https://gms.example.test/api/alerts/push", {
     method,
+    headers: SITE_HEADERS,
     body: JSON.stringify(body),
   });
 }
@@ -118,6 +124,78 @@ describe("/api/alerts/push", () => {
 
   it("rejects an unsubscribe without an endpoint", async () => {
     expect((await DELETE(request("DELETE", {}))).status).toBe(400);
+    expect(pushUnsubscribe).not.toHaveBeenCalled();
+  });
+});
+
+describe("/api/alerts/push body and origin guards", () => {
+  const url = "https://gms.example.test/api/alerts/push";
+
+  it("refuses a body over the cap with 413 and calls nothing upstream", async () => {
+    const response = await POST(
+      new Request(url, {
+        method: "POST",
+        headers: SITE_HEADERS,
+        body: JSON.stringify({ filler: "x".repeat(20_000) }),
+      })
+    );
+    expect(response.status).toBe(413);
+    expect(pushSubscribe).not.toHaveBeenCalled();
+  });
+
+  it("refuses a content type that is not JSON with 415", async () => {
+    const response = await POST(
+      new Request(url, {
+        method: "POST",
+        headers: { ...SITE_HEADERS, "content-type": "text/plain" },
+        body: JSON.stringify(subscription),
+      })
+    );
+    expect(response.status).toBe(415);
+    expect(pushSubscribe).not.toHaveBeenCalled();
+  });
+
+  it("refuses a cross-origin write with 403", async () => {
+    const response = await POST(
+      new Request(url, {
+        method: "POST",
+        headers: { ...SITE_HEADERS, origin: "https://other.example.test" },
+        body: JSON.stringify(subscription),
+      })
+    );
+    expect(response.status).toBe(403);
+    expect(pushSubscribe).not.toHaveBeenCalled();
+  });
+
+  it("refuses a write with no Origin header with 403", async () => {
+    const response = await POST(
+      new Request(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(subscription),
+      })
+    );
+    expect(response.status).toBe(403);
+    expect(pushSubscribe).not.toHaveBeenCalled();
+  });
+});
+
+describe("/api/alerts/push DELETE guards", () => {
+  it("refuses an oversized, non-JSON or cross-origin unsubscribe", async () => {
+    const url = "https://gms.example.test/api/alerts/push";
+    const body = JSON.stringify({ endpoint: subscription.endpoint });
+    const big = JSON.stringify({ filler: "x".repeat(20_000) });
+    const cases: [HeadersInit, string, number][] = [
+      [SITE_HEADERS, big, 413],
+      [{ ...SITE_HEADERS, "content-type": "text/plain" }, body, 415],
+      [{ ...SITE_HEADERS, origin: "https://other.example.test" }, body, 403],
+    ];
+    for (const [headers, payload, status] of cases) {
+      const response = await DELETE(
+        new Request(url, { method: "DELETE", headers, body: payload })
+      );
+      expect(response.status).toBe(status);
+    }
     expect(pushUnsubscribe).not.toHaveBeenCalled();
   });
 });

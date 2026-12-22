@@ -1,4 +1,6 @@
 import "server-only";
+import type { CardPictureKind } from "@barrelsgd/gms/card-pictures";
+import { CARD_PICTURE_KINDS } from "@barrelsgd/gms/card-pictures";
 import { cache } from "react";
 import { z } from "zod";
 import { env } from "@/lib/env";
@@ -376,6 +378,28 @@ const readingSchema = z.object({
 });
 export type ExploreReading = z.infer<typeof readingSchema>;
 
+const cardPictureSchema = z.object({
+  src: z.string().url(),
+  alt: z.string().trim().min(1),
+  credit: z.string().trim().min(1),
+});
+/** The CMS "Card pictures" showing now, one per kind of card. */
+export type CardPictures = Partial<
+  Record<CardPictureKind, z.infer<typeof cardPictureSchema>>
+>;
+
+/** Read one kind at a time: a bad picture must never take down the homepage. */
+function readCardPictures(
+  value: Partial<Record<string, unknown>>
+): CardPictures {
+  const pictures: CardPictures = {};
+  for (const { key } of CARD_PICTURE_KINDS) {
+    const parsed = cardPictureSchema.safeParse(value[key]);
+    if (parsed.success) pictures[key] = parsed.data;
+  }
+  return pictures;
+}
+
 const homeSchema = z.object({
   deskUpdates: partSchema,
   stories: partSchema,
@@ -396,6 +420,12 @@ const homeSchema = z.object({
       z.object({ status: z.literal("unavailable") }),
     ])
     .default({ status: "unavailable" }),
+  // Older CMS builds send none, and the site then shows its standard photos.
+  cardPictures: z
+    .record(z.string(), z.unknown())
+    .catch({})
+    .default({})
+    .transform(readCardPictures),
   settings: z.object({
     discoverCards: z.array(z.string()),
     hiddenSections: z.array(z.string()),
@@ -406,6 +436,8 @@ const homeSchema = z.object({
 });
 type HomeSettings = z.infer<typeof homeSchema>["settings"];
 export interface HomeContent {
+  /** Absent when the CMS cannot be read. */
+  cardPictures?: CardPictures;
   deskUpdates: ContentResult;
   /** Null when unavailable; the automatic sky card still shows. */
   discover: DiscoverContent | null;
@@ -473,6 +505,7 @@ export const fetchHomeContent = cache(
             ? { status: "ok", posts: data.livePosts.items }
             : { status: "unavailable", posts: [] },
         settings: data.settings,
+        cardPictures: data.cardPictures,
       };
     } catch (error) {
       reportError(error, "gms-cms-home");

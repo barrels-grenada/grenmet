@@ -1,5 +1,6 @@
 import type { Access, FieldAccess, Where } from "payload";
 import { PUBLISHED } from "./lib/publication-status";
+import { publicWhere } from "./lib/publication-window";
 
 /** FastAPI permission keys that let a holder publish in each collection. */
 export const PUBLISH_KEYS = {
@@ -42,8 +43,11 @@ export const editorField: FieldAccess = ({ req }) =>
 export const staffField: FieldAccess = ({ req }) => Boolean(req.user);
 export const staffOnly: Access = ({ req }) =>
   hasPermission(req.user, "cms.article.create");
-export const readContent: Access = ({ req }) =>
-  req.user ? true : { status: { equals: PUBLISHED } };
+/** Staff read every post; a signed-out request reads the ones that are public now. */
+export const readPosts =
+  (collection: string): Access =>
+  ({ req }) =>
+    req.user ? true : publicWhere(collection, new Date());
 export const editContent: Access = ({ req }) => {
   if (isEditor(req.user)) return true;
   if (!req.user) return false;

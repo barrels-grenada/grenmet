@@ -554,6 +554,7 @@ export { featureUpdateFlag } from "./clients/featureUpdateFlag.js";
 export { feedbackSendPageFeedback } from "./clients/feedbackSendPageFeedback.js";
 export { flightsGetFlightBoard } from "./clients/flightsGetFlightBoard.js";
 export { forecastVerificationOrgMbia } from "./clients/forecastVerificationOrgMbia.js";
+export { forecastVerificationOrgTafs } from "./clients/forecastVerificationOrgTafs.js";
 export { hrActionLeaveRequest } from "./clients/hrActionLeaveRequest.js";
 export { hrActionShiftSwap } from "./clients/hrActionShiftSwap.js";
 export { hrAddStaffMember } from "./clients/hrAddStaffMember.js";
@@ -845,22 +846,30 @@ export { notificationsGetNotificationSettings } from "./clients/notificationsGet
 export { notificationsGetNotificationSnoozes } from "./clients/notificationsGetNotificationSnoozes.js";
 export { notificationsGetNotifications } from "./clients/notificationsGetNotifications.js";
 export { notificationsGetUnreadCount } from "./clients/notificationsGetUnreadCount.js";
+export { notificationsListNotificationNoticeOptions } from "./clients/notificationsListNotificationNoticeOptions.js";
 export { notificationsMarkAllNotificationsRead } from "./clients/notificationsMarkAllNotificationsRead.js";
 export { notificationsMarkNotificationRead } from "./clients/notificationsMarkNotificationRead.js";
 export { notificationsSendNotificationNotice } from "./clients/notificationsSendNotificationNotice.js";
 export { notificationsUpdateNotificationPreferences } from "./clients/notificationsUpdateNotificationPreferences.js";
 export { notificationsUpdateNotificationSetting } from "./clients/notificationsUpdateNotificationSetting.js";
+export { opslogAcknowledgeHandover } from "./clients/opslogAcknowledgeHandover.js";
 export { opslogCreateAttachment } from "./clients/opslogCreateAttachment.js";
 export { opslogCreateCategory } from "./clients/opslogCreateCategory.js";
 export { opslogCreateComment } from "./clients/opslogCreateComment.js";
 export { opslogCreateEntry } from "./clients/opslogCreateEntry.js";
+export { opslogCreateHandover } from "./clients/opslogCreateHandover.js";
 export { opslogCreateLog } from "./clients/opslogCreateLog.js";
 export { opslogGetEntry } from "./clients/opslogGetEntry.js";
+export { opslogGetHandover } from "./clients/opslogGetHandover.js";
+export { opslogGetHandoverPdf } from "./clients/opslogGetHandoverPdf.js";
 export { opslogGetSummarySubscription } from "./clients/opslogGetSummarySubscription.js";
 export { opslogListCategories } from "./clients/opslogListCategories.js";
 export { opslogListEntries } from "./clients/opslogListEntries.js";
+export { opslogListHandovers } from "./clients/opslogListHandovers.js";
 export { opslogListLogs } from "./clients/opslogListLogs.js";
+export { opslogSetEntryFollowUp } from "./clients/opslogSetEntryFollowUp.js";
 export { opslogSetSummarySubscription } from "./clients/opslogSetSummarySubscription.js";
+export { opslogTakeBackHandover } from "./clients/opslogTakeBackHandover.js";
 export { opslogUpdateCategory } from "./clients/opslogUpdateCategory.js";
 export { opslogUpdateEntry } from "./clients/opslogUpdateEntry.js";
 export { opslogUpdateLog } from "./clients/opslogUpdateLog.js";
@@ -4073,6 +4082,12 @@ export {
   forecastVerificationOrgMbiaQueryOptions,
   useForecastVerificationOrgMbia,
 } from "./hooks/useForecastVerificationOrgMbia.js";
+export type { ForecastVerificationOrgTafsQueryKey } from "./hooks/useForecastVerificationOrgTafs.js";
+export {
+  forecastVerificationOrgTafsQueryKey,
+  forecastVerificationOrgTafsQueryOptions,
+  useForecastVerificationOrgTafs,
+} from "./hooks/useForecastVerificationOrgTafs.js";
 export {
   hrActionLeaveRequestMutationKey,
   hrActionLeaveRequestMutationOptions,
@@ -5644,6 +5659,12 @@ export {
   notificationsGetUnreadCountQueryOptions,
   useNotificationsGetUnreadCount,
 } from "./hooks/useNotificationsGetUnreadCount.js";
+export type { NotificationsListNotificationNoticeOptionsQueryKey } from "./hooks/useNotificationsListNotificationNoticeOptions.js";
+export {
+  notificationsListNotificationNoticeOptionsQueryKey,
+  notificationsListNotificationNoticeOptionsQueryOptions,
+  useNotificationsListNotificationNoticeOptions,
+} from "./hooks/useNotificationsListNotificationNoticeOptions.js";
 export {
   notificationsMarkAllNotificationsReadMutationKey,
   notificationsMarkAllNotificationsReadMutationOptions,
@@ -5670,6 +5691,11 @@ export {
   useNotificationsUpdateNotificationSetting,
 } from "./hooks/useNotificationsUpdateNotificationSetting.js";
 export {
+  opslogAcknowledgeHandoverMutationKey,
+  opslogAcknowledgeHandoverMutationOptions,
+  useOpslogAcknowledgeHandover,
+} from "./hooks/useOpslogAcknowledgeHandover.js";
+export {
   opslogCreateAttachmentMutationKey,
   opslogCreateAttachmentMutationOptions,
   useOpslogCreateAttachment,
@@ -5690,6 +5716,11 @@ export {
   useOpslogCreateEntry,
 } from "./hooks/useOpslogCreateEntry.js";
 export {
+  opslogCreateHandoverMutationKey,
+  opslogCreateHandoverMutationOptions,
+  useOpslogCreateHandover,
+} from "./hooks/useOpslogCreateHandover.js";
+export {
   opslogCreateLogMutationKey,
   opslogCreateLogMutationOptions,
   useOpslogCreateLog,
@@ -5700,6 +5731,18 @@ export {
   opslogGetEntryQueryOptions,
   useOpslogGetEntry,
 } from "./hooks/useOpslogGetEntry.js";
+export type { OpslogGetHandoverQueryKey } from "./hooks/useOpslogGetHandover.js";
+export {
+  opslogGetHandoverQueryKey,
+  opslogGetHandoverQueryOptions,
+  useOpslogGetHandover,
+} from "./hooks/useOpslogGetHandover.js";
+export type { OpslogGetHandoverPdfQueryKey } from "./hooks/useOpslogGetHandoverPdf.js";
+export {
+  opslogGetHandoverPdfQueryKey,
+  opslogGetHandoverPdfQueryOptions,
+  useOpslogGetHandoverPdf,
+} from "./hooks/useOpslogGetHandoverPdf.js";
 export type { OpslogGetSummarySubscriptionQueryKey } from "./hooks/useOpslogGetSummarySubscription.js";
 export {
   opslogGetSummarySubscriptionQueryKey,
@@ -5718,6 +5761,12 @@ export {
   opslogListEntriesQueryOptions,
   useOpslogListEntries,
 } from "./hooks/useOpslogListEntries.js";
+export type { OpslogListHandoversQueryKey } from "./hooks/useOpslogListHandovers.js";
+export {
+  opslogListHandoversQueryKey,
+  opslogListHandoversQueryOptions,
+  useOpslogListHandovers,
+} from "./hooks/useOpslogListHandovers.js";
 export type { OpslogListLogsQueryKey } from "./hooks/useOpslogListLogs.js";
 export {
   opslogListLogsQueryKey,
@@ -5725,10 +5774,20 @@ export {
   useOpslogListLogs,
 } from "./hooks/useOpslogListLogs.js";
 export {
+  opslogSetEntryFollowUpMutationKey,
+  opslogSetEntryFollowUpMutationOptions,
+  useOpslogSetEntryFollowUp,
+} from "./hooks/useOpslogSetEntryFollowUp.js";
+export {
   opslogSetSummarySubscriptionMutationKey,
   opslogSetSummarySubscriptionMutationOptions,
   useOpslogSetSummarySubscription,
 } from "./hooks/useOpslogSetSummarySubscription.js";
+export {
+  opslogTakeBackHandoverMutationKey,
+  opslogTakeBackHandoverMutationOptions,
+  useOpslogTakeBackHandover,
+} from "./hooks/useOpslogTakeBackHandover.js";
 export {
   opslogUpdateCategoryMutationKey,
   opslogUpdateCategoryMutationOptions,
@@ -8296,7 +8355,10 @@ export { nhcPrefillRequestPropertiesKindEnum } from "./models/NhcPrefillRequestP
 export type { NhcPullRequest } from "./models/NhcPullRequest.js";
 export type { NhcSourceCheck } from "./models/NhcSourceCheck.js";
 export type { NoticeCreate } from "./models/NoticeCreate.js";
+export type { NoticeDepartmentOption } from "./models/NoticeDepartmentOption.js";
+export type { NoticeRoleOption } from "./models/NoticeRoleOption.js";
 export type { NoticeSentPublic } from "./models/NoticeSentPublic.js";
+export type { NoticeTargetsPublic } from "./models/NoticeTargetsPublic.js";
 export type { NotificationParams } from "./models/NotificationParams.js";
 export type { NotificationPreferencePublic } from "./models/NotificationPreferencePublic.js";
 export type { NotificationPreferenceUpdate } from "./models/NotificationPreferenceUpdate.js";
@@ -8341,6 +8403,13 @@ export type { OpsLogEntryPublic } from "./models/OpsLogEntryPublic.js";
 export type { OpsLogEntrySource } from "./models/OpsLogEntrySource.js";
 export { opsLogEntrySource } from "./models/OpsLogEntrySource.js";
 export type { OpsLogEntryUpdate } from "./models/OpsLogEntryUpdate.js";
+export type { OpsLogFollowUpUpdate } from "./models/OpsLogFollowUpUpdate.js";
+export type { OpsLogHandoverCreate } from "./models/OpsLogHandoverCreate.js";
+export type { OpsLogHandoverItem } from "./models/OpsLogHandoverItem.js";
+export type { OpsLogHandoverList } from "./models/OpsLogHandoverList.js";
+export type { OpsLogHandoverPublic } from "./models/OpsLogHandoverPublic.js";
+export type { OpsLogHandoverSummary } from "./models/OpsLogHandoverSummary.js";
+export type { OpsLogHandoverUpdateLine } from "./models/OpsLogHandoverUpdateLine.js";
 export type { OpsLogList } from "./models/OpsLogList.js";
 export type { OpsLogPublic } from "./models/OpsLogPublic.js";
 export type { OpsLogRecordRef } from "./models/OpsLogRecordRef.js";
@@ -9012,20 +9081,39 @@ export type { TableStatePublic } from "./models/TableStatePublic.js";
 export type { TableStateUpdate } from "./models/TableStateUpdate.js";
 export type { TafAmend } from "./models/TafAmend.js";
 export type { TafCancel } from "./models/TafCancel.js";
+export type { TafCategoryScore } from "./models/TafCategoryScore.js";
+export type { TafCategoryScores } from "./models/TafCategoryScores.js";
 export type { TafChange } from "./models/TafChange.js";
 export type { TafCheck } from "./models/TafCheck.js";
+export type { TafCoverage } from "./models/TafCoverage.js";
 export type { TafCreate } from "./models/TafCreate.js";
+export type { TafEventScore } from "./models/TafEventScore.js";
 export type { TafForecast } from "./models/TafForecast.js";
 export type { TafGroup } from "./models/TafGroup.js";
+export type { TafGroupElement } from "./models/TafGroupElement.js";
+export { tafGroupElement } from "./models/TafGroupElement.js";
+export type { TafGustScore } from "./models/TafGustScore.js";
+export type { TafHitScore } from "./models/TafHitScore.js";
 export type { TafIwxxm } from "./models/TafIwxxm.js";
 export type { TafMessageType } from "./models/TafMessageType.js";
 export { tafMessageType } from "./models/TafMessageType.js";
 export type { TafNextWindow } from "./models/TafNextWindow.js";
 export type { TafPage } from "./models/TafPage.js";
+export type { TafPhenomenon } from "./models/TafPhenomenon.js";
+export { tafPhenomenon } from "./models/TafPhenomenon.js";
+export type { TafProbScore } from "./models/TafProbScore.js";
+export type { TafProbWeatherScore } from "./models/TafProbWeatherScore.js";
+export type { TafProjectionScore } from "./models/TafProjectionScore.js";
 export type { TafPublic } from "./models/TafPublic.js";
+export type { TafScore } from "./models/TafScore.js";
+export type { TafStartHour } from "./models/TafStartHour.js";
+export { tafStartHour } from "./models/TafStartHour.js";
 export type { TafStatus } from "./models/TafStatus.js";
 export { tafStatus } from "./models/TafStatus.js";
+export type { TafTempoScore } from "./models/TafTempoScore.js";
 export type { TafUpdate } from "./models/TafUpdate.js";
+export type { TafVerification } from "./models/TafVerification.js";
+export type { TafWeatherScore } from "./models/TafWeatherScore.js";
 export type { TaskCreate } from "./models/TaskCreate.js";
 export type { TaskUpdate } from "./models/TaskUpdate.js";
 export type { TaskView } from "./models/TaskView.js";
@@ -13358,6 +13446,7 @@ export {
 } from "./zod/capGetAlertsGeojsonSchema.js";
 export {
   capGetAlertsErrorSchema,
+  capGetAlertsQueryExcludeCancelSchema,
   capGetAlertsQueryLifecycleStateSchema,
   capGetAlertsQueryPageSchema,
   capGetAlertsQueryReviewPendingSchema,
@@ -16644,6 +16733,25 @@ export {
   forecastVerificationOrgMbiaStatus403Schema,
   forecastVerificationOrgMbiaStatus422Schema,
 } from "./zod/forecastVerificationOrgMbiaSchema.js";
+export {
+  forecastVerificationOrgTafsErrorSchema,
+  forecastVerificationOrgTafsHeadersSchema,
+  forecastVerificationOrgTafsHeaderXBarrelsOrganisationSchema,
+  forecastVerificationOrgTafsQueryAerodromeSchema,
+  forecastVerificationOrgTafsQueryEndSchema,
+  forecastVerificationOrgTafsQueryIncludeGroupsSchema,
+  forecastVerificationOrgTafsQuerySchema,
+  forecastVerificationOrgTafsQueryStartHourSchema,
+  forecastVerificationOrgTafsQueryStartSchema,
+  forecastVerificationOrgTafsResponseSchema,
+  forecastVerificationOrgTafsStatus200Schema,
+  forecastVerificationOrgTafsStatus400Schema,
+  forecastVerificationOrgTafsStatus401Schema,
+  forecastVerificationOrgTafsStatus403Schema,
+  forecastVerificationOrgTafsStatus422Schema,
+  forecastVerificationOrgTafsStatus429Schema,
+  forecastVerificationOrgTafsStatus503Schema,
+} from "./zod/forecastVerificationOrgTafsSchema.js";
 export { forecastVerificationSchema } from "./zod/forecastVerificationSchema.js";
 export { frequencySchema } from "./zod/frequencySchema.js";
 export { freshnessReportSchema } from "./zod/freshnessReportSchema.js";
@@ -20389,7 +20497,10 @@ export { nhcPrefillSchema } from "./zod/nhcPrefillSchema.js";
 export { nhcPullRequestSchema } from "./zod/nhcPullRequestSchema.js";
 export { nhcSourceCheckSchema } from "./zod/nhcSourceCheckSchema.js";
 export { noticeCreateSchema } from "./zod/noticeCreateSchema.js";
+export { noticeDepartmentOptionSchema } from "./zod/noticeDepartmentOptionSchema.js";
+export { noticeRoleOptionSchema } from "./zod/noticeRoleOptionSchema.js";
 export { noticeSentPublicSchema } from "./zod/noticeSentPublicSchema.js";
+export { noticeTargetsPublicSchema } from "./zod/noticeTargetsPublicSchema.js";
 export { notificationParamsSchema } from "./zod/notificationParamsSchema.js";
 export { notificationPreferencePublicSchema } from "./zod/notificationPreferencePublicSchema.js";
 export { notificationPreferenceUpdateListSchema } from "./zod/notificationPreferenceUpdateListSchema.js";
@@ -20476,6 +20587,18 @@ export {
   notificationsGetUnreadCountStatus422Schema,
 } from "./zod/notificationsGetUnreadCountSchema.js";
 export {
+  notificationsListNotificationNoticeOptionsErrorSchema,
+  notificationsListNotificationNoticeOptionsQueryOrganisationIdSchema,
+  notificationsListNotificationNoticeOptionsQuerySchema,
+  notificationsListNotificationNoticeOptionsResponseSchema,
+  notificationsListNotificationNoticeOptionsStatus200Schema,
+  notificationsListNotificationNoticeOptionsStatus400Schema,
+  notificationsListNotificationNoticeOptionsStatus401Schema,
+  notificationsListNotificationNoticeOptionsStatus403Schema,
+  notificationsListNotificationNoticeOptionsStatus422Schema,
+  notificationsListNotificationNoticeOptionsStatus429Schema,
+} from "./zod/notificationsListNotificationNoticeOptionsSchema.js";
+export {
   notificationsMarkAllNotificationsReadErrorSchema,
   notificationsMarkAllNotificationsReadResponseSchema,
   notificationsMarkAllNotificationsReadStatus200Schema,
@@ -20561,11 +20684,33 @@ export { opsLogEntryPageSchema } from "./zod/opsLogEntryPageSchema.js";
 export { opsLogEntryPublicSchema } from "./zod/opsLogEntryPublicSchema.js";
 export { opsLogEntrySourceSchema } from "./zod/opsLogEntrySourceSchema.js";
 export { opsLogEntryUpdateSchema } from "./zod/opsLogEntryUpdateSchema.js";
+export { opsLogFollowUpUpdateSchema } from "./zod/opsLogFollowUpUpdateSchema.js";
+export { opsLogHandoverCreateSchema } from "./zod/opsLogHandoverCreateSchema.js";
+export { opsLogHandoverItemSchema } from "./zod/opsLogHandoverItemSchema.js";
+export { opsLogHandoverListSchema } from "./zod/opsLogHandoverListSchema.js";
+export { opsLogHandoverPublicSchema } from "./zod/opsLogHandoverPublicSchema.js";
+export { opsLogHandoverSummarySchema } from "./zod/opsLogHandoverSummarySchema.js";
+export { opsLogHandoverUpdateLineSchema } from "./zod/opsLogHandoverUpdateLineSchema.js";
 export { opsLogListSchema } from "./zod/opsLogListSchema.js";
 export { opsLogPublicSchema } from "./zod/opsLogPublicSchema.js";
 export { opsLogRecordRefSchema } from "./zod/opsLogRecordRefSchema.js";
 export { opsLogSummarySubscriptionSchema } from "./zod/opsLogSummarySubscriptionSchema.js";
 export { opsLogUpdateSchema } from "./zod/opsLogUpdateSchema.js";
+export {
+  opslogAcknowledgeHandoverErrorSchema,
+  opslogAcknowledgeHandoverHeadersSchema,
+  opslogAcknowledgeHandoverHeaderXBarrelsOrganisationSchema,
+  opslogAcknowledgeHandoverPathHandoverIdSchema,
+  opslogAcknowledgeHandoverPathSchema,
+  opslogAcknowledgeHandoverResponseSchema,
+  opslogAcknowledgeHandoverStatus200Schema,
+  opslogAcknowledgeHandoverStatus400Schema,
+  opslogAcknowledgeHandoverStatus401Schema,
+  opslogAcknowledgeHandoverStatus403Schema,
+  opslogAcknowledgeHandoverStatus404Schema,
+  opslogAcknowledgeHandoverStatus409Schema,
+  opslogAcknowledgeHandoverStatus422Schema,
+} from "./zod/opslogAcknowledgeHandoverSchema.js";
 export {
   opslogCreateAttachmentBodySchema,
   opslogCreateAttachmentErrorSchema,
@@ -20631,6 +20776,22 @@ export {
   opslogCreateEntryStatus422Schema,
 } from "./zod/opslogCreateEntrySchema.js";
 export {
+  opslogCreateHandoverBodySchema,
+  opslogCreateHandoverErrorSchema,
+  opslogCreateHandoverHeadersSchema,
+  opslogCreateHandoverHeaderXBarrelsOrganisationSchema,
+  opslogCreateHandoverPathLogIdSchema,
+  opslogCreateHandoverPathSchema,
+  opslogCreateHandoverResponseSchema,
+  opslogCreateHandoverStatus201Schema,
+  opslogCreateHandoverStatus400Schema,
+  opslogCreateHandoverStatus401Schema,
+  opslogCreateHandoverStatus403Schema,
+  opslogCreateHandoverStatus404Schema,
+  opslogCreateHandoverStatus409Schema,
+  opslogCreateHandoverStatus422Schema,
+} from "./zod/opslogCreateHandoverSchema.js";
+export {
   opslogCreateLogBodySchema,
   opslogCreateLogErrorSchema,
   opslogCreateLogHeadersSchema,
@@ -20658,6 +20819,34 @@ export {
   opslogGetEntryStatus404Schema,
   opslogGetEntryStatus422Schema,
 } from "./zod/opslogGetEntrySchema.js";
+export {
+  opslogGetHandoverPdfErrorSchema,
+  opslogGetHandoverPdfHeadersSchema,
+  opslogGetHandoverPdfHeaderXBarrelsOrganisationSchema,
+  opslogGetHandoverPdfPathHandoverIdSchema,
+  opslogGetHandoverPdfPathSchema,
+  opslogGetHandoverPdfResponseSchema,
+  opslogGetHandoverPdfStatus200Schema,
+  opslogGetHandoverPdfStatus400Schema,
+  opslogGetHandoverPdfStatus401Schema,
+  opslogGetHandoverPdfStatus403Schema,
+  opslogGetHandoverPdfStatus404Schema,
+  opslogGetHandoverPdfStatus422Schema,
+} from "./zod/opslogGetHandoverPdfSchema.js";
+export {
+  opslogGetHandoverErrorSchema,
+  opslogGetHandoverHeadersSchema,
+  opslogGetHandoverHeaderXBarrelsOrganisationSchema,
+  opslogGetHandoverPathHandoverIdSchema,
+  opslogGetHandoverPathSchema,
+  opslogGetHandoverResponseSchema,
+  opslogGetHandoverStatus200Schema,
+  opslogGetHandoverStatus400Schema,
+  opslogGetHandoverStatus401Schema,
+  opslogGetHandoverStatus403Schema,
+  opslogGetHandoverStatus404Schema,
+  opslogGetHandoverStatus422Schema,
+} from "./zod/opslogGetHandoverSchema.js";
 export {
   opslogGetSummarySubscriptionErrorSchema,
   opslogGetSummarySubscriptionHeadersSchema,
@@ -20712,6 +20901,23 @@ export {
   opslogListEntriesStatus422Schema,
 } from "./zod/opslogListEntriesSchema.js";
 export {
+  opslogListHandoversErrorSchema,
+  opslogListHandoversHeadersSchema,
+  opslogListHandoversHeaderXBarrelsOrganisationSchema,
+  opslogListHandoversPathLogIdSchema,
+  opslogListHandoversPathSchema,
+  opslogListHandoversQueryLimitSchema,
+  opslogListHandoversQuerySchema,
+  opslogListHandoversQuerySkipSchema,
+  opslogListHandoversResponseSchema,
+  opslogListHandoversStatus200Schema,
+  opslogListHandoversStatus400Schema,
+  opslogListHandoversStatus401Schema,
+  opslogListHandoversStatus403Schema,
+  opslogListHandoversStatus404Schema,
+  opslogListHandoversStatus422Schema,
+} from "./zod/opslogListHandoversSchema.js";
+export {
   opslogListLogsErrorSchema,
   opslogListLogsHeadersSchema,
   opslogListLogsHeaderXBarrelsOrganisationSchema,
@@ -20725,6 +20931,22 @@ export {
   opslogListLogsStatus404Schema,
   opslogListLogsStatus422Schema,
 } from "./zod/opslogListLogsSchema.js";
+export {
+  opslogSetEntryFollowUpBodySchema,
+  opslogSetEntryFollowUpErrorSchema,
+  opslogSetEntryFollowUpHeadersSchema,
+  opslogSetEntryFollowUpHeaderXBarrelsOrganisationSchema,
+  opslogSetEntryFollowUpPathEntryIdSchema,
+  opslogSetEntryFollowUpPathSchema,
+  opslogSetEntryFollowUpResponseSchema,
+  opslogSetEntryFollowUpStatus200Schema,
+  opslogSetEntryFollowUpStatus400Schema,
+  opslogSetEntryFollowUpStatus401Schema,
+  opslogSetEntryFollowUpStatus403Schema,
+  opslogSetEntryFollowUpStatus404Schema,
+  opslogSetEntryFollowUpStatus409Schema,
+  opslogSetEntryFollowUpStatus422Schema,
+} from "./zod/opslogSetEntryFollowUpSchema.js";
 export {
   opslogSetSummarySubscriptionBodySchema,
   opslogSetSummarySubscriptionErrorSchema,
@@ -20741,6 +20963,21 @@ export {
   opslogSetSummarySubscriptionStatus409Schema,
   opslogSetSummarySubscriptionStatus422Schema,
 } from "./zod/opslogSetSummarySubscriptionSchema.js";
+export {
+  opslogTakeBackHandoverErrorSchema,
+  opslogTakeBackHandoverHeadersSchema,
+  opslogTakeBackHandoverHeaderXBarrelsOrganisationSchema,
+  opslogTakeBackHandoverPathHandoverIdSchema,
+  opslogTakeBackHandoverPathSchema,
+  opslogTakeBackHandoverResponseSchema,
+  opslogTakeBackHandoverStatus200Schema,
+  opslogTakeBackHandoverStatus400Schema,
+  opslogTakeBackHandoverStatus401Schema,
+  opslogTakeBackHandoverStatus403Schema,
+  opslogTakeBackHandoverStatus404Schema,
+  opslogTakeBackHandoverStatus409Schema,
+  opslogTakeBackHandoverStatus422Schema,
+} from "./zod/opslogTakeBackHandoverSchema.js";
 export {
   opslogUpdateCategoryBodySchema,
   opslogUpdateCategoryErrorSchema,
@@ -23367,18 +23604,34 @@ export { tableStateSchema } from "./zod/tableStateSchema.js";
 export { tableStateUpdateSchema } from "./zod/tableStateUpdateSchema.js";
 export { tafAmendSchema } from "./zod/tafAmendSchema.js";
 export { tafCancelSchema } from "./zod/tafCancelSchema.js";
+export { tafCategoryScoreSchema } from "./zod/tafCategoryScoreSchema.js";
+export { tafCategoryScoresSchema } from "./zod/tafCategoryScoresSchema.js";
 export { tafChangeSchema } from "./zod/tafChangeSchema.js";
 export { tafCheckSchema } from "./zod/tafCheckSchema.js";
+export { tafCoverageSchema } from "./zod/tafCoverageSchema.js";
 export { tafCreateSchema } from "./zod/tafCreateSchema.js";
+export { tafEventScoreSchema } from "./zod/tafEventScoreSchema.js";
 export { tafForecastSchema } from "./zod/tafForecastSchema.js";
+export { tafGroupElementSchema } from "./zod/tafGroupElementSchema.js";
 export { tafGroupSchema } from "./zod/tafGroupSchema.js";
+export { tafGustScoreSchema } from "./zod/tafGustScoreSchema.js";
+export { tafHitScoreSchema } from "./zod/tafHitScoreSchema.js";
 export { tafIwxxmSchema } from "./zod/tafIwxxmSchema.js";
 export { tafMessageTypeSchema } from "./zod/tafMessageTypeSchema.js";
 export { tafNextWindowSchema } from "./zod/tafNextWindowSchema.js";
 export { tafPageSchema } from "./zod/tafPageSchema.js";
+export { tafPhenomenonSchema } from "./zod/tafPhenomenonSchema.js";
+export { tafProbScoreSchema } from "./zod/tafProbScoreSchema.js";
+export { tafProbWeatherScoreSchema } from "./zod/tafProbWeatherScoreSchema.js";
+export { tafProjectionScoreSchema } from "./zod/tafProjectionScoreSchema.js";
 export { tafPublicSchema } from "./zod/tafPublicSchema.js";
+export { tafScoreSchema } from "./zod/tafScoreSchema.js";
+export { tafStartHourSchema } from "./zod/tafStartHourSchema.js";
 export { tafStatusSchema } from "./zod/tafStatusSchema.js";
+export { tafTempoScoreSchema } from "./zod/tafTempoScoreSchema.js";
 export { tafUpdateSchema } from "./zod/tafUpdateSchema.js";
+export { tafVerificationSchema } from "./zod/tafVerificationSchema.js";
+export { tafWeatherScoreSchema } from "./zod/tafWeatherScoreSchema.js";
 export { taskCreateSchema } from "./zod/taskCreateSchema.js";
 export { taskUpdateSchema } from "./zod/taskUpdateSchema.js";
 export { taskViewSchema } from "./zod/taskViewSchema.js";

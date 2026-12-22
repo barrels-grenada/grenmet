@@ -1,7 +1,8 @@
 """Hour-by-hour comparison of the 78958 parallel run (#4227).
 
-During the two-week run each hour is recorded twice: the old way (the monthly hourly
-sheet, "CL1", saved as CSV) and in eRegister (``GET /api/v1/eregister/export``, JSON).
+During the two-week run each hour is in three records: the paper register, the Excel sheet
+(the monthly hourly sheet, "CL1") and eRegister. Two of them can be read as a file: the
+Excel sheet, saved as CSV, and eRegister (``GET /api/v1/eregister/export``, JSON).
 This module lines the two up per UTC hour and lists every difference as one line:
 hour, element, both values and a reason. An hour of the period that neither record
 holds is a difference too, so a missed observation never reads as a match (#3041).
@@ -72,20 +73,20 @@ TOLERANCES = {
 }
 ELEMENTS = (*EXACT_ELEMENTS, *TOLERANCES)
 
-ONLY_OLD = "recorded in the old system, not accepted in eRegister"
-ONLY_NEW = "accepted in eRegister, not recorded in the old system"
-NEITHER = "not recorded in the old system, not accepted in eRegister"
+ONLY_OLD = "recorded in the Excel sheet, not accepted in eRegister"
+ONLY_NEW = "accepted in eRegister, not recorded in the Excel sheet"
+NEITHER = "not recorded in the Excel sheet, not accepted in eRegister"
 DIFFERENT = "values differ"
 DUPLICATE = "more than one record for this hour (first one used)"
 OFF_HOUR = "accepted in eRegister at a time that is not on the hour"
-BLANK_OLD = "old record has no value"
+BLANK_OLD = "the Excel sheet has no value"
 BLANK_NEW = "eRegister has no value"
 #: Why two values that are not the same are no difference. Listed beside the
 #: differences, so that a reviewer sees each one and can object.
 PASSED_PLAIN_WEATHER = (
     "not counted: weather without significance (WMO-No. 306, 12.2.6.2)"
 )
-PASSED_NO_INDICATOR = "not counted: the old record has no weather indicator"
+PASSED_NO_INDICATOR = "not counted: the Excel sheet has no weather indicator"
 PASSED_TOLERANCE = "not counted: calculated value within the tolerance"
 #: Stands for a sheet cell that holds something else than a value, so it never reads
 #: as blank.
@@ -110,7 +111,7 @@ class Difference:
         ]
 
 
-REPORT_HEADER = ["hour_utc", "element", "old_system", "eregister", "reason"]
+REPORT_HEADER = ["hour_utc", "element", "excel_sheet", "eregister", "reason"]
 
 
 @dataclass(frozen=True)
@@ -252,7 +253,7 @@ def old_hours(
     utc_offset_hours: int = cl1_import.UTC_OFFSET_HOURS,
     duplicates: list[datetime] | None = None,
 ) -> tuple[dict[datetime, dict[str, str]], list[str]]:
-    """The old record by UTC hour, and a line for every sheet row that cannot be read.
+    """The Excel sheet by UTC hour, and a line for every sheet row that cannot be read.
 
     A short row raises ``Cl1FormatError``. An hour with two rows keeps the first and is
     appended to ``duplicates``.

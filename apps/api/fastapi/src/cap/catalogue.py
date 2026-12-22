@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from src.hazard_library.cap_codes import CapCategory, CapSeverity
 from src.hazard_library.levels import (
+    OFFERED_PRODUCTS,
     GmsColour,
     GmsProduct,
     awareness_code,
@@ -89,7 +90,6 @@ HAZARD_GROUPS: tuple[HazardGroup, ...] = (
         label="Marine and coastal",
         categories=(CapCategory.MET,),
         events=(
-            "Small Craft Advisory",
             "Rough Seas",
             "Hazardous Swell",
             "High Surf Advisory",
@@ -480,7 +480,6 @@ PRODUCT_LABELS: dict[GmsProduct, str] = {
     GmsProduct.OUTLOOK: "Outlook",
     GmsProduct.WATCH: "Watch",
     GmsProduct.WARNING: "Warning",
-    GmsProduct.ADVISORY: "Small Craft Advisory",
 }
 
 COLOUR_LABELS: dict[GmsColour, str] = {
@@ -500,8 +499,8 @@ def colour_rules() -> list[tuple[GmsColour, str, int, CapSeverity]]:
 
 
 def product_rules() -> list[tuple[GmsProduct, str, bool]]:
-    """Each product with its label, and whether it carries a colour (an Outlook does not)."""
+    """Each offered product, its label and whether it has a colour (not an Outlook)."""
     return [
         (product, PRODUCT_LABELS[product], product is not GmsProduct.OUTLOOK)
-        for product in GmsProduct
+        for product in OFFERED_PRODUCTS
     ]

@@ -105,6 +105,7 @@ POST_VERBS: dict[str, str] = {
     "disable": "close",
     "resolve": "approve",  # decide a flag
     "review": "approve",  # a review decision
+    "review-day": "approve",  # a review decision on every record of a day
     "open": "close",  # open an incident: lifecycle, the other half of close
     "enable": "close",
     "deactivate": "close",
@@ -131,6 +132,8 @@ POST_VERBS: dict[str, str] = {
     "wipay-refunds": "refund",
     "payouts": "refund",
     "discard": "write",
+    "acknowledge": "write",  # records receipt of a handover; approves nothing (#1875)
+    "take-back": "write",  # the maker's own unacknowledged handover (#1875)
     # Real verbs that used to fall through to ``write`` (reviewed, #4500):
     "complete": "close",  # finish a booking: a lifecycle step
     "archive": "close",  # retire a document: lifecycle, reversible
@@ -258,6 +261,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "client",
             "date-of-birth",
             "favourite",
+            "follow-up",
             "hours",
             "investigation",
             "membership",
@@ -299,6 +303,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "entries",
             "exceptions",
             "grants",
+            "handovers",
             "invitations",
             "lines",
             "members",
@@ -493,6 +498,7 @@ def test_the_walk_sees_keys_and_every_kind() -> None:
 def test_classify_taxonomy() -> None:
     assert classify("GET", "/x/org/things") == READ
     assert classify("POST", "/x/org/things") == "write"
+    assert classify("POST", "/eregister/observations/review-day") == "approve"
     assert classify("PATCH", "/x/org/things/{id}") == "write"
     assert classify("POST", "/x/org/things/{id}/discard") == "write"
     assert classify("DELETE", "/x/org/things/{id}") == "delete"
@@ -959,10 +965,6 @@ SERVICE_MIXED: dict[str, tuple[tuple[str, ...], str]] = {
         ("approve", "write"),
         "record an alert review (record_review) and the reviews route on the same key",
     ),
-    "eregister.days.review": (
-        ("approve", "write"),
-        "review a register day (a review decision) and the reviews route on the key",
-    ),
     "absentee.report.create": (
         ("delete", "publish", "write"),
         "own-report lifecycle on one key: create and edit a draft, submit it, delete it",
@@ -982,10 +984,6 @@ SERVICE_MIXED: dict[str, tuple[tuple[str, ...], str]] = {
     "cap.areas.manage": (
         ("delete", "write"),
         "predefined areas: create, update and delete (cap/admin_lists.py)",
-    ),
-    "hr.employment.manage": (
-        ("delete", "write"),
-        "create and edit employment, plus a staff photo removal check (#3424 D3)",
     ),
     "hr.payroll.prepare": (
         ("close", "delete", "publish", "write"),
@@ -1630,6 +1628,16 @@ UNCLASSIFIED: dict[Call, str] = {
     ): "send a notice to subscribers",
     ("src/notifications/service.py", "_require_manage", "notifications.manage"): GUARD,
     ("src/opslog/router.py", "_can_private", "opslog.entries.private"): GUARD,
+    (
+        "src/opslog/router.py",
+        "acknowledge_handover",
+        "opslog.entries.private",
+    ): "records that the next shift received the handover",
+    (
+        "src/opslog/router.py",
+        "take_back_handover",
+        "opslog.entries.private",
+    ): "the maker marks their own unacknowledged handover as withdrawn",
     ("src/opslog/summary.py", "_readers", "opslog.entries.read"): GUARD,
     ("src/organisations/team.py", "my_capabilities", "events.door.scan"): READ_ONLY,
     ("src/rewards/audit.py", "_program_manager", "rewards.manage"): GUARD,
@@ -1691,6 +1699,8 @@ _ACTION_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "write",
         (
             "send_app_open",
+            "acknowledge_handover",
+            "take_back_handover",
             "rotate_site",
             "reprocess",
             "rotate_calendar_feed",

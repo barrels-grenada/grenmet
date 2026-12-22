@@ -1,22 +1,32 @@
-# Comparing the 78958 parallel run with the old record, hour by hour
+# Comparing the 78958 parallel run with the Excel sheet, hour by hour
 
 **Status:** Active runbook (built for the run from 4 January 2027)
 **Owner:** GMS (operational content); maintained by Barrels Grenada
 **Last updated:** 2026-12-22
 **Issue:** #4227 (plan: `eregister-78958-cutover.md`, section 3 step 5)
 
-Each hour of station 78958 is recorded twice during the run: the old way (the monthly
-hourly sheet, saved as CSV) and in eRegister. The platform runtime runs this once a day,
-with the sheet and the export that a GMS lead gives it, and the reviewer explains the
-differences. The files are handed over privately, never through an issue or a pull request.
+Station 78958 has three records during the run: the paper register, the Excel sheet (the
+eRegister in Excel, a workbook per month, also called the CL1 sheet) and the new eRegister in
+GMS Admin. This page compares **eRegister with the Excel sheet**, because that one can be saved
+as a file. **The paper register settles a difference**: it says which of the two is right.
+
+The platform runtime does this once for every UTC day, when the sheet for that day is complete and a
+GMS lead has handed it over, and the reviewer explains the differences. It may be some days later if
+the sheet is filled in from paper, but all 14 days are compared before the decision on 18 January.
+The files are handed over privately, never through an issue or a pull request.
 The script reads two files, writes to no database and lists every difference as one
 line: hour, element, both values and the reason.
 
 ## Steps
 
-1. Save the old sheet as CSV (same sheet as `eregister-csv-import.md`). Keep it outside
-   the repository (for example `/home/<you>/private/78958/`); never keep station
-   sheets or exports inside the repo, and never commit a real sheet.
+1. The GMS lead opens the month's workbook at the hourly sheet, once the 19:00 hour in Grenada
+   is in it, and uses File, Save a Copy, "CSV UTF-8 (Comma delimited)". Save a **copy**: "Save
+   As" turns the open workbook itself into a CSV. This should take about two minutes a day (an
+   estimate, not timed yet). The CSV is better than a copy of the whole workbook, because it holds only
+   the hourly sheet. If it is the workbook, the platform runtime saves the CSV and deletes its copy of
+   the workbook at once. Keep the CSV outside the repository (for example
+   `/home/<you>/private/78958/`), in a folder that only you can open; never keep station sheets or
+   exports inside the repo, and never commit a real sheet. See "The copies" below.
 2. Save eRegister's accepted hours of the same days: sign in as a user who may export
    and open `/api/v1/eregister/export?station_id=78958&format=json&start=...&end=...`
    (dates in UTC, at most 366 days), then save the answer as a `.json` file.
@@ -24,56 +34,74 @@ line: hour, element, both values and the reason.
 
 ```bash
 uv run --frozen --package fast-back python scripts/compare_parallel_run.py \
-  --old /home/<you>/private/78958/january.csv --export /home/<you>/private/78958/export.json \
+  --sheet /home/<you>/private/78958/january.csv --export /home/<you>/private/78958/export.json \
   --report /home/<you>/private/78958/differences.csv \
   --start 2027-01-04T00:00:00Z --end 2027-01-05T00:00:00Z
 ```
 
 `--start` (inclusive) and `--end` (exclusive) are required: UTC, on the hour, at most 366
 days apart. They limit both records, so the whole month's sheet can be checked against one
-day's export. Every hour between them must be in the records: an hour that is in neither is
+day's export: hours that are still empty, zero or show an Excel error in a calculated column do
+no harm. Every hour between them must be in the records: an hour that is in neither is
 listed too. Run a day only after it has ended, or the hours still to come are listed as well.
 
 The sheet's hours are local standard time (UTC-4); `--utc-offset-hours` changes that. A UTC
 day is therefore the sheet's hours 20 to 23 of the day before and 0 to 19 of the day itself:
 4 January UTC starts at 20:00 on 3 January in Grenada.
 
+## The copies
+
+- **Remarks.** The hourly sheet has a free text column for remarks, which could hold a name. The
+  comparison does not use it. The platform runtime clears that text in the CSV as soon as it has it, and
+  keeps the column. The GMS lead need not do this: saving a CSV again in Excel can change its values.
+- **Deletion.** After the final go or stop (not an extension), the platform runtime, the reviewer and
+  the GMS lead each delete their own CSV copies, exports and differences files, also from the message
+  they were sent in. The sheet of the test before the run is deleted after the test.
+- **What stays.** Nobody deletes the workbook or anything in eRegister. The explanations stay in the
+  private log.
+
 ## Reading the result
 
 The first line counts the hours that are in both records out of the hours in the period (24
 for a day), identical hours and differences. The exit status is 0 only when every hour of the
-period is in both records and matches, 1 when any hour differs or is missing or an old row
+period is in both records and matches, 1 when any hour differs or is missing or a sheet row
 cannot be read, and 2 when a file or the period cannot be used, a sheet row is short or the
 export holds another station (export `station_id=78958` only).
 
-An old cell that cannot be read shows as `(cannot be read)` and is always listed, also a cloud
+A sheet row without a date that can be read (a totals row, for example) is listed as "sheet row
+N" and fails every day of that month, because nobody can tell which hour it is. Delete such a
+row in the CSV copy, never in the workbook, and run again.
+
+A sheet cell that cannot be read shows as `(cannot be read)` and is always listed, also a cloud
 height that no cloud can have. An element that is empty in both records is not listed. What the
 sheet holds is compared even where it is incomplete: weather beside any weather indicator, and
-the type or height of a cloud layer without an amount. A sheet without a weather indicator is
-not a difference by itself. An eRegister row that is not accepted does not count.
+the type or height of a cloud layer without an amount. Weather typed as 0 counts as nothing
+recorded, unless the indicator says that weather is in the report. A sheet without a weather
+indicator is not a difference by itself. An eRegister row that is not accepted does not count.
 
 Weather without significance (ww 00 to 03, W 0 to 2, for example past weather 22) is left out
 of a report when the indicator is 2, 3, 5 or 6 (WMO-No. 306, 12.2.6.2), and eRegister does not
 accept it there. So it is not a difference when only the sheet shows it, eRegister's indicator
-is one of those, and the sheet's own indicator is one of those, 0 or empty.
+is one of those, the sheet's own indicator is one of those, 0 or empty, and no other weather
+code of that hour is significant.
 Weather of significance that only one record shows is always a difference: correct the record
 that is wrong.
 
 What a rule let pass is never hidden. It is printed after the differences with the rule and how
 often, and each one is a line with both values in the report, with a reason that starts with
-`not counted`: weather without significance, no weather indicator in the old record, or a
+`not counted`: weather without significance, no weather indicator in the Excel sheet, or a
 calculated value within the tolerance. It does not change the exit status. Read these lines
 too, and raise one that looks wrong with the GMS lead. Reasons for a difference:
 
 | Reason | Meaning |
 | --- | --- |
-| `recorded in the old system, not accepted in eRegister` | The hour is missing in eRegister, or is not accepted yet (drafts, awaiting, rejected rows are not in the export). Cross-check `missing-hours`. |
-| `accepted in eRegister, not recorded in the old system` | The old sheet has no row for this hour, or the row is all zeros (hour not observed). |
-| `not recorded in the old system, not accepted in eRegister` | Neither record holds this hour: the observation was missed, or both files leave it out. Check `missing-hours` and the paper register the same day. |
+| `recorded in the Excel sheet, not accepted in eRegister` | The hour is missing in eRegister, or is not accepted yet (drafts, awaiting, rejected rows are not in the export). Cross-check `missing-hours`. |
+| `accepted in eRegister, not recorded in the Excel sheet` | The Excel sheet has no row for this hour, or the row is all zeros (hour not observed). |
+| `not recorded in the Excel sheet, not accepted in eRegister` | Neither record holds this hour: the observation was missed, or both files leave it out. Check `missing-hours` and the paper register the same day. |
 | `values differ` | Both recorded the element and the values differ. Coded elements match exactly (leading zeros ignored); dew point (0.3 degrees) and humidity (3 percent) are calculated by each system and allowed the importer's tolerance. |
 | `more than one record for this hour (first one used)` | Two sheet rows or two accepted eRegister rows share one UTC hour; fix the source. |
 | `accepted in eRegister at a time that is not on the hour` | An accepted row between two hours, with its time. It is not used for the hour: reopen and reject it, then enter the hour itself. |
-| `old record has no value` / `eRegister has no value` | One side left the element empty. |
+| `the Excel sheet has no value` / `eRegister has no value` | One side left the element empty. |
 
 Compared: wind indicator, direction and speed, visibility, total cloud, dry and wet bulb,
 dew point, humidity, sea level pressure, the weather indicator, present and past weather,
@@ -81,4 +109,6 @@ cloud types, the four cloud layers and the 909 group. The sheet has no rainfall,
 station pressure, so those are not compared.
 
 Log each difference with its explanation (plan, section 4.1): a data-entry difference
-is training; one that points to an eRegister fault blocks the go decision (section 4.2).
+is training; one that points to an eRegister fault blocks the go decision (section 4.2). If the
+paper register shows that the report which went out was wrong, tell the GMS lead at once: a corrected
+report is sent the way it is done today (runbook, top of the page).

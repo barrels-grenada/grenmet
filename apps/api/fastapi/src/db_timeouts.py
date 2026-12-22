@@ -1,8 +1,7 @@
-"""Lock and idle-transaction limits for Postgres connections.
+"""Connection pool and Postgres session limits.
 
-Both guard against a lock queue that never clears (release runbook, "Migration lock
-timeouts"): Alembic gives up on a DDL statement that waits too long for a lock, and the
-main engine ends a connection left idle inside an open transaction.
+Alembic limits lock waits during migrations. The async engines bound checkout
+waits and ask Postgres to end sessions left idle in a transaction.
 """
 
 import re
@@ -37,6 +36,17 @@ def set_migration_lock_timeout(connection: Connection, interval: str) -> None:
     connection.execute(
         text("SELECT set_config('lock_timeout', :value, false)"), {"value": value}
     )
+
+
+def async_pool_options() -> dict[str, int | bool]:
+    """Shared checkout and recycling settings. Each pool keeps its own capacity."""
+    from src.config import settings
+
+    return {
+        "pool_pre_ping": True,
+        "pool_timeout": settings.DB_POOL_TIMEOUT,
+        "pool_recycle": settings.DB_POOL_RECYCLE,
+    }
 
 
 def idle_in_transaction_connect_args(seconds: int) -> dict[str, Any]:

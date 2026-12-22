@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -24,6 +25,7 @@ const repoFile = (path) =>
   fileURLToPath(new URL(`../../${path}`, import.meta.url));
 const SCRIPTS = ["walg-archive.sh", "pitr-env.sh", "pitr-health.sh"];
 const CONTAINER_DIR = "/opt/grenmet/pitr/";
+const RECORD = "/var/lib/postgresql/pitr-already-archived";
 
 const SEGMENT = "000000010000000000000007";
 const SYSTEM_ID = "7012345678901234567";
@@ -33,12 +35,18 @@ const HOUR_MS = 3_600_000;
 const WRITTEN_MS = Date.UTC(2026, 11, 21, 10, 0, 0);
 
 // Stand-ins for the three programs that need a database or an object store.
-// Each answers from STUB_* variables; wal-g also records how it was called.
+// Each answers from STUB_* variables; wal-g also records how it was called. Its wal-push
+// fails with background uploads on: WAL-G then skips segments it marked as uploaded.
 const STUBS = {
   "wal-g": `#!/bin/sh
 printf '%s|%s\\n' "$*" "\${WALG_S3_PREFIX:-}" >>"$STUB_LOG"
 case "$*" in
-  "wal-push "*) exit "\${STUB_PUSH_EXIT:-0}" ;;
+  "wal-push "*) [ "\${TOTAL_BG_UPLOADED_LIMIT:-}" = 0 ] || exit 65; exit "\${STUB_PUSH_EXIT:-0}" ;;
+  "wal-verify integrity")
+    # Lost once more segments are missing than still wait on this server.
+    [ "$WALG_INTEGRITY_MAX_DELAYED_WALS" = "\${STUB_WAITING:-0}" ] || exit 64
+    [ -z "\${STUB_INTEGRITY:-}" ] || printf '[wal-verify] integrity check status: %s\n%s\n' "$STUB_INTEGRITY" "\${STUB_RANGES:-}"
+    exit 0 ;;
   "st stat "*) [ "$3" = "\${STUB_OBJECT:-}" ] || exit 1; printf '%s' "$STUB_STAT"; exit 0 ;;
   "backup-list --json") printf '%s' "\${STUB_BACKUPS:-}"; exit "\${STUB_BACKUPS_EXIT:-0}" ;;
 esac
@@ -51,6 +59,7 @@ case "$*" in
   *pg_stat_archiver*) echo "$STUB_ARCHIVER" ;;
   *pg_ls_waldir*) echo "$STUB_PG_WAL_MB" ;;
   *data_directory*) echo "$PGDATA" ;;
+  *pg_ls_archive_statusdir*.ready*) echo "\${STUB_WAITING:-0}" ;;
   *) exit 64 ;;
 esac
 `,
@@ -85,9 +94,11 @@ function sandbox(t) {
     const copy = join(scripts, name);
     writeFileSync(
       copy,
-      readFileSync(source, "utf8").replaceAll(CONTAINER_DIR, `${scripts}/`)
+      readFileSync(source, "utf8")
+        .replaceAll(CONTAINER_DIR, `${scripts}/`)
+        .replaceAll(RECORD, join(root, "record"))
     );
-    // Keep the committed mode: compose mounts the file and runs it by path.
+    // Keep the committed mode: these tests run the file by path.
     chmodSync(copy, statSync(source).mode);
   }
   const log = join(root, "wal-g.log");
@@ -120,6 +131,7 @@ function sandbox(t) {
   return {
     root,
     scripts,
+    record: join(root, "record"),
     run,
     calls: () => readFileSync(log, "utf8").split("\n").filter(Boolean),
   };
@@ -127,8 +139,9 @@ function sandbox(t) {
 
 // walg-archive.sh: PostgreSQL deletes a segment once this exits 0.
 
-function archive(t, overrides = {}, segment = SEGMENT) {
+function archive(t, overrides = {}, segment = SEGMENT, prepare = null) {
   const box = sandbox(t);
+  prepare?.(box);
   // PostgreSQL runs archive_command in the data directory, with a relative path.
   mkdirSync(join(box.root, "pg_wal"));
   const file = join(box.root, "pg_wal", segment);
@@ -139,10 +152,18 @@ function archive(t, overrides = {}, segment = SEGMENT) {
     [`pg_wal/${segment}`],
     overrides
   );
-  return { ...result, calls: box.calls() };
+  return {
+    ...result,
+    calls: box.calls(),
+    record:
+      existsSync(box.record) && statSync(box.record).isFile()
+        ? readFileSync(box.record, "utf8")
+        : null,
+  };
 }
 
 const STORED = `wal_005/${SEGMENT}.zst`;
+const CANNOT_WRITE = /cannot write/u;
 
 /** The one object in the store, uploaded `seconds` after the segment was written, as `wal-g st stat` (v3.0.10) prints it. */
 const stored = (seconds = 5, name = STORED, printed = name, version = "") => {
@@ -177,6 +198,36 @@ for (const [label, seconds] of Object.entries(SAME_SEGMENT)) {
     assert.equal(result.status, 0, result.stderr);
   });
 }
+
+const RECORDED = new RegExp(
+  `^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ ${SEGMENT}$`,
+  "u"
+);
+const REFUSED_PUSH = { STUB_PUSH_EXIT: "1" };
+
+test("archive: only a refused push that counts as archived is recorded, one line each", (t) => {
+  const first = "2026-12-20T00:00:00Z 000000010000000000000001\n";
+  const result = archive(t, { ...REFUSED_PUSH, ...stored() }, SEGMENT, (box) =>
+    writeFileSync(box.record, first)
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const lines = result.record.trimEnd().split("\n");
+  assert.equal(`${lines[0]}\n`, first);
+  assert.equal(lines.length, 2);
+  assert.match(lines[1], RECORDED);
+
+  assert.equal(archive(t).record, null);
+  assert.equal(archive(t, REFUSED_PUSH).record, null);
+  assert.equal(archive(t, { ...REFUSED_PUSH, ...stored(-3600) }).record, null);
+});
+
+test("archive: a record that cannot be written changes no answer", (t) => {
+  const result = archive(t, { ...REFUSED_PUSH, ...stored() }, SEGMENT, (box) =>
+    mkdirSync(box.record)
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, CANNOT_WRITE);
+});
 
 test("archive: a store that also returns a version id is read the same way", (t) => {
   // WAL-G prints the id after the name. Refusing it would fail every retry until the disk fills.
@@ -338,13 +389,15 @@ const backups = (...ages) =>
     }))
   );
 
-function health(t, overrides = {}) {
+function health(t, overrides = {}, record = null) {
   const box = sandbox(t);
+  if (record !== null) writeFileSync(box.record, record);
   return box.run(join(box.scripts, "pitr-health.sh"), [], {
     STUB_ARCHIVE_MODE: "on",
     STUB_ARCHIVER: "60|0",
     STUB_PG_WAL_MB: "128.0000000000000000",
     STUB_USED_PCT: "40",
+    STUB_INTEGRITY: "OK",
     // An old backup before a fresh one: only the newest may count.
     STUB_BACKUPS: backups(900, 24),
     ...overrides,
@@ -354,6 +407,11 @@ function health(t, overrides = {}) {
 const UNHEALTHY = /PITR UNHEALTHY/u;
 const HEALTHY = {
   "everything in order": {},
+  "the newest segments still waiting to be stored": {
+    STUB_INTEGRITY: "WARNING",
+    STUB_RANGES: "| 1 | 0007 | 0008 | 2 | MISSING_UPLOADING |",
+    STUB_WAITING: "12",
+  },
   "every value at its limit": {
     STUB_ARCHIVER: "900|0",
     STUB_PG_WAL_MB: "2048",
@@ -382,6 +440,12 @@ const PROBLEMS = {
   "there is no base backup": { STUB_BACKUPS: "[]" },
   "the backup listing fails": { STUB_BACKUPS: "", STUB_BACKUPS_EXIT: "1" },
   "the newest base backup is too old": { STUB_BACKUPS: backups(900, 194) },
+  "WAL is missing from the archive": { STUB_INTEGRITY: "FAILURE" },
+  "WAL-G only warns about a lost range": {
+    STUB_INTEGRITY: "WARNING",
+    STUB_RANGES: "| 1 | 0001 | 0004 | 4 | MISSING_LOST |",
+  },
+  "the archive cannot be verified": { STUB_INTEGRITY: "" },
 };
 
 for (const [label, overrides] of Object.entries(PROBLEMS)) {
@@ -392,6 +456,19 @@ for (const [label, overrides] of Object.entries(PROBLEMS)) {
     assert.equal(reported.length, 1, result.stdout + result.stderr);
   });
 }
+
+test("health: exits non-zero while refused pushes are on record, without quoting the record", (t) => {
+  const last = "2026-12-21T10:00:00Z anything a file can hold";
+  const result = health(
+    t,
+    {},
+    `2026-12-20T10:00:00Z 000000010000000000000001\n${last}\n`
+  );
+  assert.notEqual(result.status, 0, result.stdout);
+  assert.ok(result.stdout.includes("2 refused pushes"), result.stdout);
+  assert.equal(result.stdout.includes("anything"), false, result.stdout);
+  assert.equal(health(t, {}, "").status, 0);
+});
 
 test("health: exits non-zero when nothing was ever archived", (t) => {
   // What the archiver query returns then: no age, and counted as failing.
@@ -450,28 +527,126 @@ test("image: the WAL-G download is checked against a sha256", () => {
   }
 });
 
-const ARCHIVE_COMMAND =
-  /^\s+- archive_command=sh \/opt\/grenmet\/pitr\/walg-archive\.sh %p$/mu;
+const COPIED = /^COPY\s+--chmod=0755\s+(.+)\s+\/opt\/grenmet\/pitr\/$/u;
+const SPACES = /\s+/u;
+const BASE_DIGEST = /@(sha256:[0-9a-f]{64})$/u;
+const BASE_LABEL =
+  /\borg\.opencontainers\.image\.base\.digest=(sha256:[0-9a-f]{64})(?:\s|$)/u;
 
-test("overlay: archiving does not need the script's execute bit", () => {
-  // Deploys copy the database scripts with mode 0644 (scripts/production/db-scripts.sh).
-  assert.match(
-    readFileSync(repoFile("infra/docker/docker-compose.pitr.yml"), "utf8"),
-    ARCHIVE_COMMAND
+test("image: holds all three scripts, and the overlay mounts nothing over them", () => {
+  // A mounted copy can be empty for a moment, and `sh` exits 0 on an empty script:
+  // PostgreSQL would then delete WAL that is stored nowhere.
+  const copied = dockerfile()
+    .map((line) => COPIED.exec(line.trim())?.[1].split(SPACES))
+    .find(Boolean);
+  assert.deepEqual(copied?.sort(), [...SCRIPTS].sort());
+  assert.equal(overlayText().includes("volumes:"), false);
+});
+
+test("image: the start script's gosu is ours, which hands over to setpriv", (t) => {
+  assert.ok(
+    dockerfile().some(
+      (line) => line.trim() === "COPY --chmod=0755 gosu.sh /usr/local/bin/gosu"
+    )
+  );
+  const bin = mkdtempSync(join(tmpdir(), "pitr-gosu-"));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  const stubs = {
+    getent:
+      '[ "$1 $2" = "passwd postgres" ] || exit 2; echo "postgres:x:999:998::/home/pg:/bin/sh"',
+    id: '[ "$1 $2" = "-g postgres" ] || exit 1; echo 998',
+    setpriv: 'printf "%s|" "$PPID" "$HOME" "$@"',
+  };
+  for (const [name, body] of Object.entries(stubs)) {
+    writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  }
+  const gosu = (...args) =>
+    spawnSync("sh", [repoFile("infra/postgres/pitr/gosu.sh"), ...args], {
+      encoding: "utf8",
+      env: { PATH: `${bin}:/usr/bin:/bin`, HOME: "/root" },
+    });
+  const run = gosu("postgres", "docker-entrypoint.sh", "-c", "a b");
+  assert.equal(run.status, 0, run.stderr);
+  // Our own process id first: it replaced itself, so PostgreSQL gets Docker's signals.
+  assert.equal(
+    run.stdout,
+    `${process.pid}|/home/pg|--reuid|postgres|--regid|998|--init-groups|--|docker-entrypoint.sh|-c|a b|`
+  );
+  // Never the command as root: no such user, or no command at all.
+  for (const args of [["nobody-here", "id"], ["postgres"], []]) {
+    const refused = gosu(...args);
+    assert.notEqual(refused.status, 0);
+    assert.equal(refused.stdout, "");
+  }
+});
+
+test("image: its label names the base image it is built on", () => {
+  // scripts/production/core.sh refuses the image unless this equals CORE_POSTGRES_IMAGE.
+  const bases = dockerfile().filter((line) => FROM.test(line));
+  assert.equal(bases.length, 1);
+  const labels = dockerfile().filter((line) => line.startsWith("LABEL "));
+  assert.equal(
+    BASE_LABEL.exec(labels.join(" "))?.[1],
+    BASE_DIGEST.exec(bases[0].trim())?.[1]
   );
 });
 
+const ARCHIVE_COMMAND =
+  /^\s+- archive_command=sh \/opt\/grenmet\/pitr\/walg-archive\.sh %p$/mu;
+
+test("overlay: archiving runs the script from the image", () => {
+  assert.match(overlayText(), ARCHIVE_COMMAND);
+});
+
 const COMMENT_LINE = /^\s*#.*$/gmu;
+const overlayText = () =>
+  readFileSync(
+    repoFile("infra/docker/docker-compose.pitr.yml"),
+    "utf8"
+  ).replace(COMMENT_LINE, "");
 const IMAGE_VALUE = /^ {4}image:\s*(.+?)\s*$/gmu;
 const REQUIRED_IMAGE = /^\$\{PITR_POSTGRES_IMAGE:\?[^}]*\}$/u;
 
 test("overlay: the db image is PITR_POSTGRES_IMAGE, required, with no default", () => {
-  const overlay = readFileSync(
-    repoFile("infra/docker/docker-compose.pitr.yml"),
-    "utf8"
-  ).replace(COMMENT_LINE, "");
-  const images = [...overlay.matchAll(IMAGE_VALUE)].map((match) => match[1]);
+  const images = [...overlayText().matchAll(IMAGE_VALUE)].map(
+    (match) => match[1]
+  );
   // ":?" makes compose stop when the variable is unset or empty.
   assert.equal(images.length, 1, "expected one image, for db");
   assert.match(images[0], REQUIRED_IMAGE);
+});
+
+const STORE_LIMIT = /timeout (\d+) wal-g /gu;
+const DEPLOY_LIMIT = /timeout (\d+) docker compose .*pitr-health\.sh/u;
+const DAILY_LIMIT = /^PITR_CHECK_SECONDS = (\d+)$/mu;
+
+test("health: every question to the bucket ends before the callers stop waiting", () => {
+  const script = readFileSync(
+    repoFile("infra/postgres/pitr/pitr-health.sh"),
+    "utf8"
+  ).replace(COMMENT_LINE, "");
+  const limits = [...script.matchAll(STORE_LIMIT)].map((m) => Number(m[1]));
+  assert.equal(limits.length, script.split("wal-g ").length - 1);
+  const total = limits.reduce((sum, limit) => sum + limit, 0);
+  for (const [path, limit] of [
+    ["scripts/production/core.sh", DEPLOY_LIMIT],
+    ["scripts/monitoring/daily_receipts.py", DAILY_LIMIT],
+  ]) {
+    const [, seconds] = limit.exec(readFileSync(repoFile(path), "utf8"));
+    assert.ok(total < Number(seconds), `${path}: ${total} >= ${seconds}`);
+  }
+});
+
+const APPROVED_IMAGE =
+  /^ghcr\.io\/barrels-grenada\/postgres-walg@sha256:[0-9a-f]{64}$/u;
+
+test("image: the reviewed file approves no image or exactly one, by digest", () => {
+  const lines = readFileSync(
+    repoFile("scripts/production/recovery-image.txt"),
+    "utf8"
+  )
+    .split("\n")
+    .filter((line) => line && !line.startsWith("#"));
+  assert.ok(lines.length <= 1, lines.join(", "));
+  for (const line of lines) assert.match(line, APPROVED_IMAGE);
 });

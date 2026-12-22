@@ -65,7 +65,7 @@ catalog:
   # Core
   react: ^19.3.1
   react-dom: ^19.3.1
-  next: 16.5.1
+  next: 16.5.3
   babel-plugin-react-compiler: "^1.0.0"
   server-only: "0.0.1"
   # Barcode reading where the browser has no BarcodeDetector (iPhone Safari):
@@ -81,7 +81,7 @@ catalog:
   dexie: "^4.4.7"
   # Test-only stand-in for the phone's database (owner approved 16 Nov 2026).
   fake-indexeddb: "^6.2.9"
-  typescript: "^7.0.2"
+  typescript: "^7.1.2"
 
 
   # Styling

@@ -214,11 +214,23 @@ function EditorNotices({
       {carryOver && carryOver.otherInfo.length > 0 ? (
         <p className="text-body-sm text-muted-foreground" role="status">
           This alert has {carryOver.otherInfo.length + 1} information blocks.
-          The desk edits the first; the others are saved unchanged.
+          The desk edits the first.{" "}
+          {carryOver.removedFromOtherInfo
+            ? "Saving removes Advisory from the other blocks and keeps the rest unchanged."
+            : "The others are saved unchanged."}
         </p>
       ) : null}
     </>
   );
+}
+
+/** Why the picker shows no choice for an imported draft with Advisory. */
+function KeptLevelNote({ form }: { form: AlertFormState }) {
+  return form.product === null && form.importedLevel ? (
+    <p className="text-body-sm text-muted-foreground" role="status">
+      Imported with Advisory. It keeps that unless you choose another product.
+    </p>
+  ) : null;
 }
 
 function DrillNotice({ status }: { status: AlertFields["status"] }) {
@@ -313,8 +325,9 @@ export function AlertEditor(props: AlertEditorProps) {
   const { fields } = form;
   const eventTerm = eventTermFor(props.eventTerms, fields.event);
   const hasLevel =
-    form.product !== null &&
-    (!needsColour(catalogue, form.product) || form.colour !== null);
+    form.product === null
+      ? Boolean(form.importedLevel)
+      : !needsColour(catalogue, form.product) || form.colour !== null;
   const linked = readSourceBulletinLink(form.sourceParameters);
   const backHref = (editing ? `/desk/alerts/${editing.id}` : "/desk") as Route;
   const resetsReview =
@@ -491,6 +504,7 @@ export function AlertEditor(props: AlertEditorProps) {
               onChange={changeLevel}
               product={form.product}
             />
+            <KeptLevelNote form={form} />
             <SectorCheckboxes
               onChange={(sectors: SectorKey[]) =>
                 setForm((prev) => ({ ...prev, sectors }))
@@ -558,12 +572,21 @@ export function AlertEditor(props: AlertEditorProps) {
                 value={fields.instruction}
               />
             </Field>
-            <Field htmlFor={`${id}-note`} label="Note (staff only)">
+            <Field htmlFor={`${id}-note`} label="Public note (optional)">
               <Input
+                aria-describedby={`${id}-note-reach`}
                 id={`${id}-note`}
                 onChange={(event) => setField("note", event.target.value)}
                 value={fields.note}
               />
+              <p
+                className="text-body-sm text-muted-foreground"
+                id={`${id}-note-reach`}
+              >
+                Goes out with the warning, so people outside the service can
+                read it. Write internal remarks in the note for the audit
+                history, on the page of the saved warning.
+              </p>
             </Field>
           </Section>
 
@@ -710,12 +733,12 @@ export function AlertEditor(props: AlertEditorProps) {
                 fields.event.trim() &&
                 fields.description.trim()
             )}
-            isActualStatus={fields.status === "Actual"}
             riskAssessed={
               fields.severity !== "Unknown" ||
               fields.urgency !== "Unknown" ||
               fields.certainty !== "Unknown"
             }
+            status={fields.status}
           />
         </div>
       </div>

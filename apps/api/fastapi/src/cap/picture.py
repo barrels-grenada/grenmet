@@ -19,7 +19,7 @@ FONT_FILE = (
 
 Color = tuple[int, int, int]
 #: What has happened to a warning since it was sent.
-Standing = Literal["current", "cancelled", "replaced"]
+Standing = Literal["current", "cancelled", "replaced", "ended"]
 
 #: Lowest first.
 SEVERITY_ORDER = ("Unknown", "Minor", "Moderate", "Severe", "Extreme")
@@ -121,13 +121,14 @@ def _names(parts: Sequence[Part], taken: set[str]) -> tuple[tuple[str, ...], boo
     lost = False
     for part in parts:
         for raw in part.areas:
-            if len(names) > MAX_NAMES:  # one over, so that the list reads as cut
-                return tuple(names), lost
             name, cut = clean(raw)
             lost = lost or cut
             if name and name not in taken:
+                # Taken even when the list is full, so that an area left off it
+                # is never listed under a lower level.
                 taken.add(name)
-                names.append(name)
+                if len(names) <= MAX_NAMES:  # one over: the list reads as cut
+                    names.append(name)
     return tuple(names), lost
 
 
@@ -148,16 +149,32 @@ def _lower_levels(
     return others, lost
 
 
+def in_force(expires: datetime | None, now: datetime) -> bool:
+    """Whether a part with this end time still applies at ``now``."""
+    return expires is None or _utc(expires) > _utc(now)
+
+
 def summarise(
-    parts: Sequence[Part], message_type: str, standing: Standing = "current"
+    parts: Sequence[Part],
+    message_type: str,
+    standing: Standing = "current",
+    *,
+    now: datetime,
 ) -> Summary:
     """What a picture of this warning must say.
 
-    A cancelled or replaced warning is grey and never shows an alert title.
+    A cancelled, replaced or ended warning is grey and never shows an alert title.
     Otherwise the title, colour, headline and end time are those of the most
     severe block, only its areas stand under the title, and the areas of other
     blocks are listed with their own level. All Clear blocks do not set the level.
+    A part that has ended by ``now`` is left out; when all have, it says ENDED.
     """
+    if standing == "current" and message_type != "Cancel" and parts:
+        remaining = [part for part in parts if in_force(part.expires, now)]
+        if remaining:
+            parts = remaining
+        else:
+            standing = "ended"
     ordered = sorted(parts, key=lambda part: -severity_rank(part.severity))
     live = [part for part in ordered if not part.all_clear]
     top = ordered
@@ -167,6 +184,8 @@ def summarise(
         title, color = "CANCELLED", GREY
     elif standing == "replaced":
         title, color = "REPLACED. See the latest warning.", GREY
+    elif standing == "ended":
+        title, color = "ENDED", GREY
     elif not live:
         title, color = ("ALL CLEAR" if ordered else "ALERT"), GREY
     else:
@@ -188,6 +207,8 @@ def summarise(
         others, cut = _lower_levels(live, cleared, taken)
         lost = lost or cut
     headline, cut = clean(top[0].headline if top else "")
+    if levels and len({part.headline for part in top}) > 1:
+        headline = f"{headline} ({SEE_FULL})"  # another hazard at the same level
     return Summary(
         title=title,
         color=color,
@@ -208,7 +229,7 @@ def when(moment: datetime) -> str:
     try:
         local = _utc(moment).astimezone(GRENADA)
     except OverflowError:  # the first or last hours a date can hold
-        return f"({SEE_FULL} for the date)"
+        return "a date given in the full warning"
     half = "am" if local.hour < 12 else "pm"
     hour = local.hour % 12 or 12
     return f"{local.day} {local:%b %Y}, {hour}:{local:%M} {half}"

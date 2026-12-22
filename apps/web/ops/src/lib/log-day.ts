@@ -27,3 +27,17 @@ export function dayWindow(date: string): { from: string; to: string } | null {
     to: new Date(start + DAY_MS).toISOString(),
   };
 }
+
+/**
+ * A moment as a `datetime-local` value in Grenada. `roundUp` gives the next
+ * whole minute, so an end time never falls before what was just done.
+ */
+export function toLocalInput(moment: Date, roundUp = false): string {
+  const minute = 60 * 1000;
+  const rounded = roundUp
+    ? Math.ceil(moment.getTime() / minute) * minute
+    : moment.getTime();
+  return new Date(rounded - OFFSET_HOURS * 60 * minute)
+    .toISOString()
+    .slice(0, 16);
+}

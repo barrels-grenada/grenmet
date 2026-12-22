@@ -13,7 +13,7 @@ This monorepo uses GitHub Actions with self-hosted runners to deploy the Docker 
 runs on its own dedicated Digital Ocean droplet.
 The static sites (Barrels homepage, Babydoll, Elections, `commit.barrels.gd`) are on Cloudflare Pages ([ADR-0036](adr/0036-hosting-split.md) amendment), with `main` as the production branch and, since 18 Dec 2026, a `staging` project each for the homepage, Commit and Elections (note below the domain table); Elections has [its own deployment guide](web/elections-deployment.md). The phone apps on Pages are listed in the [domain table](#canonical-app-domains).
 
-Under [ADR-0073](adr/0073-web-front-ends-on-cloudflare.md) the Next.js front ends are moving to Cloudflare Workers. `deploy-<app>-workers.yml` builds and deploys `gms`, `gmsdash`, `events`, `bookings`, `account`, `hr` and `ops` as Workers (staging when the `staging` branch moves, production for a published release). Those workflows never switch a custom domain: that is an owner step in each app's runbook (`operations/<app>-on-workers.md`), and the Docker service keeps serving until then. Which hosts have switched is a live fact; check the runbook, not this guide.
+Under [ADR-0073](adr/0073-web-front-ends-on-cloudflare.md) the Next.js front ends are moving to Cloudflare Workers. `deploy-<app>-workers.yml` builds and deploys `gms`, `gmsdash`, `events`, `bookings`, `account`, `hr` and `ops` as Workers (staging when the `staging` branch moves; production as jobs of the release's one `Production Pipeline` run, so one `production` approval covers the droplet and every Worker, or by manual run on a release tag, which asks for its own approval). `gaa-admin` and `admin` have the same kind of workflow. Those workflows never switch a custom domain: that is an owner step in each app's runbook (`operations/<app>-on-workers.md`), and the Docker service keeps serving until then. Which hosts have switched is a live fact; check the runbook, not this guide.
 
 Cloudflare configuration (DNS, domains, Access, R2, zone rules) is moving to code under `infra/cloudflare/tofu`; see [ADR-0083](adr/0083-cloudflare-configuration-as-code.md). Until it lands, changes follow the current process.
 
@@ -47,7 +47,8 @@ Images are built once, when a change lands on `dev`, and promoted by digest
 - Publishing a release runs `pipeline-prod.yml`: it promotes only the
   `staging-journeys-verified-tree-<tree>` digests for the release commit's tree, so
   production runs exactly what staging ran, and fails if staging never deployed
-  that tree. `latest` and the release tag move after the production deploy.
+  that tree. The same run deploys the Cloudflare Workers, behind the same single
+  `production` approval ([runbook section 4](operations/release-runbook.md#4-publish-the-release-deploys-prod)). `latest` and the release tag move after the production deploy.
 - `core.sh` refuses any image whose digest is not in the promotion's list
   (`DEPLOY_IMAGE_DIGESTS`).
 - Promotion checks, before any retag: the required checks passed by the same
@@ -72,7 +73,8 @@ Images are built once, when a change lands on `dev`, and promoted by digest
   `PULL_PARALLEL=2` and `ROLLOUT_PARALLEL=1`, so both environments roll one
   service at a time today.
 - A manual **Deploy** dispatch redeploys existing images; it does not build them.
-  Supply an explicit image tag. The **Deploy to Production** entry point requires it.
+  Supply an explicit image tag: `sha-<full commit>` of the branch or release tag you run
+  from. The **Deploy to Production** entry point requires it.
 
 Both environments use `infra/docker/docker-compose.deploy.yml`, layered with
 `staging.env` or `production.env` and a temporary `runtime/.env.local` that
@@ -396,9 +398,10 @@ The production runner needs label `production`, its own GitHub environment
 secrets, and the external volumes named in `production.env`. Bootstrap those
 volumes only on a fresh droplet; preserve existing data on an established server.
 
-To retry an existing release, use **Actions → Deploy → Run workflow**, select
-`environment=production`, and supply the existing release image tag. Select the
-matching release as the workflow ref, especially when the Compose layout changed.
+To retry an existing release, use **Actions → Deploy → Run workflow**, use the
+workflow from that release's tag (`vX.Y.Z`), and set `environment=production` and
+`image_tag=sha-<commit>` (the full commit of that tag). To find the commit of a tag: 
+`git fetch --tags`, then `git rev-parse vX.Y.Z^{commit}`.
 The **Deploy to Production** wrapper delegates to this same workflow.
 
 ---
@@ -530,16 +533,23 @@ The disk phase also requires 2 GB free in the runner's temp directory
 Each deploy pulls a full set of `sha-…` images and used to leave the old ones
 behind, which filled the staging disk on 2026-10-11 (`failed to extract layer …
 no space left on device`). `core.sh` now prunes unused images older than 72 hours
-(`IMAGE_PRUNE_AGE`) before it pulls, then stops with `Not enough free disk space
-to pull images` if less than 6 GB is free (`DEPLOY_MIN_FREE_GB`). That check runs
-before anything is pulled or restarted, so the running stack is untouched.
+(`IMAGE_PRUNE_AGE`) before it pulls. If less than 6 GB is then free
+(`DEPLOY_MIN_FREE_GB`), it removes every image no container uses, whatever its
+age: several deploys in one day leave every old image younger than the age limit
+(staging, 2026-12-22: 3 GB free, nothing old enough to prune). The running
+release keeps its images, a rollback pulls its own by digest again, and volumes
+are never touched. Only if space is still short does it stop with `Not enough
+free disk space to pull images`. That check runs before anything is pulled or
+restarted, so the running stack is untouched.
 
-If you still hit it, free space on the runner host and re-run the failed deploy:
+A re-run of a failed deploy uses that run's commit, so a deploy that failed
+before this fallback reached its branch still needs space freed by hand. Free
+space on the runner host and re-run the failed deploy:
 
 ```bash
 df -h /
 docker system df
-docker image prune -a -f --filter "until=72h"   # never prune volumes: they hold data
+docker image prune -a -f   # unused images only; never prune volumes: they hold data
 gh run rerun <run-id> --failed
 ```
 
@@ -585,8 +595,10 @@ Most likely cause: a required env var is missing from the compose file or GitHub
 
 ### Rollback to previous version (production)
 
-Dispatch **Deploy** with `environment=production` and the previous release tag
-as both the workflow ref and image tag. This keeps image names, Compose layout,
+Dispatch **Deploy** from the previous release's tag (`vX.Y.Z`) with
+`environment=production` and `image_tag=sha-<commit>` (the full commit of that tag).
+To find the commit of a tag: `git fetch --tags`, then `git rev-parse vX.Y.Z^{commit}`. This
+keeps image names, Compose layout,
 and code from the same release together. Do not republish an old release to retry it.
 See the [release runbook](operations/release-runbook.md#rollback--redeploy).
 
@@ -630,10 +642,11 @@ Known gaps, accepted for the interim:
 - **Pages preview hosts (`*.pages.dev`) are not on any CORS list** (production or staging),
   so feedback fails on previews. Production (`docs.barrels.gd`) works.
 
-`pnpm build` runs `scripts/pages-headers.mjs` (Sentry report endpoint in `out/_headers`)
-and `scripts/verify-static-export.mjs`. The check fails the build when a page or header is
-missing, when a sign-in or runtime-config route was produced, or when `NEXT_PUBLIC_SENTRY_DSN`
-is set but `out/_headers` has no `report-uri`. Sign-in is removed for now (owner decision,
+`pnpm build` runs `scripts/pages-headers.mjs` (with `NEXT_PUBLIC_SENTRY_DSN` set, it adds
+Sentry's ingest origin to `connect-src`; the policy names no report address) and
+`scripts/verify-static-export.mjs`. The check fails the build when a page or header is
+missing, when a sign-in or runtime-config route was produced, or when `out/_headers`
+names a report address. Sign-in is removed for now (owner decision,
 30 Nov 2026); `DOCS_SSO_CLIENT_SECRET` can be deleted from the environments after the Pages
 switch.
 
@@ -690,9 +703,9 @@ not, so sign-up fails there.
 Headers live in `apps/web/signal/public/_headers`: the same security headers Traefik
 sends today (HSTS one year, `X-Frame-Options: DENY`, nosniff, referrer and permissions
 policy) and the shared report-only Content-Security-Policy (`app: "signal"`, still
-report-only, never enforced). `pnpm build` runs `scripts/pages-headers.mjs` (Sentry report
-endpoint in `out/_headers`) and `scripts/verify-static-export.mjs`, which fails the build
-when a page or header is missing, a sign-in, API or runtime-config route was produced, or a
+report-only, never enforced). `pnpm build` runs `scripts/pages-headers.mjs` (with a Sentry DSN, it adds
+Sentry's ingest origin to `connect-src`; no report address) and `scripts/verify-static-export.mjs`,
+which fails the build when a page or header is missing, a report address is named, a sign-in, API or runtime-config route was produced, or a
 source map would ship. `scripts/static-export.test.mjs` fails when any route handler other
 than the prerendered `llms.txt`, a server action, `cookies()` or `next/headers` appears.
 
@@ -1177,7 +1190,7 @@ those files (the test pins the list), then re-run the script.
 ### hr.barrels.gd 403 (resolved)
 
 Until 30 Nov 2026 `hr.barrels.gd` and `hr.staging.barrels.gd` answered 403 from
-Traefik's origin gate: the HR app is scaffolded but not deployed, and `hr` is in
+Traefik's origin gate: the HR app was then a scaffold that was not deployed, and `hr` is in
 neither host list of `scripts/production/cloudflare_rulesets.py`, so the
 origin-header rule never adds `X-Barrels-Origin` for it. The edge rule above now
 answers both names with a 302 to the homepage before they reach the origin, so
@@ -1191,6 +1204,9 @@ the origin header is re-applied for each environment, and `hr` and
 Update 20 Dec 2026 (#2273): HR is served by a Worker, not Traefik, so it has no
 `web-hr` router and no class in `cloudflare_rulesets.py`; `hr` and `ops` are in
 `cloudflare-hosts.json` and on the allowlist instead.
+
+Update 22 Dec 2026: HR is deployed on Cloudflare Workers, with no public address
+yet.
 
 ### DNS, certificates and rollout
 
@@ -1207,7 +1223,8 @@ longer in the deployment file; for containers from another Compose project or
 a hand-started one, follow the retirement procedure below after verifying ownership.
 Database and uploaded-data volumes retain their existing names and contents.
 Rollback uses the previous release's committed workflow and Compose definition:
-select the previous release tag as both the workflow ref and image tag.
+run it from the previous release's tag, with `image_tag=sha-<commit>` (the full commit
+of that tag).
 
 MBIA's flight board shows labelled sample rows until the API reports live ones
 (`apps/web/mbia/AGENTS.md`). The Hono API (`hapi`) was retired on

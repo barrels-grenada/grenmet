@@ -9,7 +9,7 @@ import httpx
 import pytest
 from pydantic import SecretStr
 from pywebpush import WebPushException
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapAlert, CapJobEvent, CapJobStatus
@@ -20,6 +20,7 @@ from src.notifications.models import OutboundEmail, SuppressionReason
 from src.push import service as push_service
 from src.push.config import push_settings
 from src.push.models import PushSubscription
+from src.push.schemas import PushKeys, PushSubscribeRequest
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from tests.cap.test_dispatch import _add_published_alert
@@ -80,11 +81,16 @@ def test_publish_enqueues_email_and_push_jobs() -> None:
     assert "publish.push" in PUBLISH_JOB_KINDS
 
 
-def test_mqtt_and_wis2_are_neither_queued_nor_handled() -> None:
-    """No "skipped" rows for channels that are not configured: they are not queued."""
+def test_mqtt_and_wis2_are_not_in_the_always_queued_kinds() -> None:
+    """No "skipped" rows for channels that are not configured: they are not queued.
+
+    WIS2 has a handler, but it is queued only while its settings are set (see
+    ``tests/cap/test_wis2_queue.py``).
+    """
     for kind in ("publish.mqtt", "publish.wis2box"):
         assert kind not in PUBLISH_JOB_KINDS
-        assert kind not in KIND_HANDLERS
+    assert "publish.mqtt" not in KIND_HANDLERS
+    assert "publish.wis2box" in KIND_HANDLERS
 
 
 def test_unconfigured_channels_are_reported_as_not_configured() -> None:
@@ -306,3 +312,191 @@ async def test_push_failure_retries_only_undelivered_browsers(
         str(ok.id),
         str(flaky.id),
     ]
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_every_push_runs_without_an_open_transaction(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alert = await _add_published_alert(db_async)
+    await _browser(db_async, "first")
+    await _browser(db_async, "second")
+    transactions: list[bool] = []
+
+    def fake(**_kwargs: object) -> None:
+        transactions.append(db_async.in_transaction())
+
+    monkeypatch.setattr(push_service, "webpush", fake)
+    job = await _run(db_async, alert, "publish.push")
+
+    assert transactions == [False, False]
+    assert job.status == CapJobStatus.SUCCEEDED
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_push_retry_skips_committed_deliveries(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alert = await _add_published_alert(db_async)
+    first = await _browser(db_async, "first")
+    second = await _browser(db_async, "second")
+    first_id, second_id = str(first.id), str(second.id)
+    second_endpoint = second.endpoint
+    record = push_service.record_outcome
+
+    async def stop_before_commit(
+        *,
+        session: AsyncSession,
+        subscription: push_service.PushTarget,
+        outcome: push_service.SendOutcome,
+    ) -> str:
+        state = await record(
+            session=session, subscription=subscription, outcome=outcome
+        )
+        if str(subscription.id) == second_id:
+            raise RuntimeError("worker stopped")
+        return state
+
+    _fake_webpush(monkeypatch, {})
+    monkeypatch.setattr(push_service, "record_outcome", stop_before_commit)
+    job = await _run(db_async, alert, "publish.push")
+
+    assert job.status == CapJobStatus.FAILED
+    assert job.result is not None
+    assert job.result["error_class"] == "RuntimeError"
+    assert job.result["delivered"] == [first_id]
+    await db_async.refresh(second)
+    assert second.last_success_at is None
+
+    monkeypatch.setattr(push_service, "record_outcome", record)
+    sent = _fake_webpush(monkeypatch, {})
+    job.next_retry_at = None
+    await db_async.commit()
+    async with httpx.AsyncClient() as client:
+        await process_due_jobs(session=db_async, http_client=client)
+    await db_async.refresh(job)
+
+    assert [kw["subscription_info"]["endpoint"] for kw in sent] == [second_endpoint]
+    assert job.status == CapJobStatus.SUCCEEDED
+    assert job.result is not None
+    assert job.result["delivered"] == [first_id, second_id]
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_push_commits_progress_after_each_browser(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alert = await _add_published_alert(db_async)
+    first = await _browser(db_async, "first")
+    second = await _browser(db_async, "second")
+    third = await _browser(db_async, "third")
+    sent: list[str] = []
+
+    async def send(
+        subscription: push_service.PushTarget, _payload: dict[str, str]
+    ) -> push_service.SendOutcome:
+        async with AsyncSession(bind=db_async.bind) as reader:
+            running = await reader.scalar(
+                select(CapJobEvent).where(
+                    CapJobEvent.alert_id == alert.id, CapJobEvent.kind == "publish.push"
+                )
+            )
+            assert running is not None
+            assert running.status == CapJobStatus.RUNNING
+            if sent:
+                assert running.result is not None
+                assert running.result["delivered"] == sent
+                previous = await reader.get(PushSubscription, uuid.UUID(sent[-1]))
+                assert previous is not None
+                assert previous.last_success_at is not None
+        sent.append(str(subscription.id))
+        return push_service.SendOutcome(ok=True)
+
+    monkeypatch.setattr(push_service, "send", send)
+    job = await _run(db_async, alert, "publish.push")
+
+    assert job.status == CapJobStatus.SUCCEEDED
+    assert sent == [str(first.id), str(second.id), str(third.id)]
+
+
+@pytest.mark.parametrize("status", [404, 410, 503])
+@pytest.mark.usefixtures("push_on")
+async def test_push_outcome_preserves_a_concurrent_subscription_change(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    alert = await _add_published_alert(db_async)
+    gone = await _browser(db_async, "gone")
+    renewed = await _browser(db_async, "renewed")
+    old_keys = {"p256dh": renewed.p256dh, "auth": renewed.auth}
+    keys = PushKeys(p256dh="BPubKeyBBBBBBBBBB", auth="authsecretBBBB")
+    real_send = push_service.send
+    sent = _fake_webpush(monkeypatch, {"renewed": status})
+
+    async def send(
+        subscription: push_service.PushTarget, payload: dict[str, str]
+    ) -> push_service.SendOutcome:
+        async with AsyncSession(bind=db_async.bind) as other:
+            if subscription.id == gone.id:
+                await push_service.unsubscribe(
+                    session=other, endpoint=subscription.endpoint
+                )
+            else:
+                await push_service.subscribe(
+                    session=other,
+                    body=PushSubscribeRequest(
+                        endpoint=subscription.endpoint, keys=keys
+                    ),
+                )
+        return await real_send(subscription, payload)
+
+    monkeypatch.setattr(push_service, "send", send)
+    job = await _run(db_async, alert, "publish.push")
+
+    # Also for 404 and 410: the retry must reach the renewed subscription.
+    assert job.status == CapJobStatus.FAILED
+    assert job.result is not None
+    assert job.result["delivered"] == [str(gone.id)]
+    assert sent[1]["subscription_info"]["keys"] == old_keys
+    async with AsyncSession(bind=db_async.bind) as reader:
+        assert await reader.get(PushSubscription, gone.id) is None
+        current = await reader.get(PushSubscription, renewed.id)
+        assert current is not None
+        assert (current.p256dh, current.auth) == (keys.p256dh, keys.auth)
+        assert current.failure_count == 0
+
+
+@pytest.mark.parametrize("prior_count", [1, 2])
+@pytest.mark.usefixtures("push_on")
+async def test_push_failure_increments_the_current_count(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, prior_count: int
+) -> None:
+    monkeypatch.setattr(push_settings, "WEBPUSH_MAX_FAILURES", 3)
+    alert = await _add_published_alert(db_async)
+    browser = await _browser(db_async, "flaky")
+
+    async def send(
+        subscription: push_service.PushTarget, _payload: dict[str, str]
+    ) -> push_service.SendOutcome:
+        async with AsyncSession(bind=db_async.bind) as other:
+            await other.execute(
+                update(PushSubscription)
+                .where(PushSubscription.id == subscription.id)
+                .values(failure_count=prior_count)
+            )
+            await other.commit()
+        return push_service.SendOutcome(ok=False, error="HTTP 503")
+
+    monkeypatch.setattr(push_service, "send", send)
+    job = await _run(db_async, alert, "publish.push")
+
+    async with AsyncSession(bind=db_async.bind) as reader:
+        current = await reader.get(PushSubscription, browser.id)
+        if prior_count == 1:
+            assert job.status == CapJobStatus.FAILED
+            assert current is not None
+            assert current.failure_count == 2
+        else:
+            assert job.status == CapJobStatus.SUCCEEDED
+            assert current is None
+            assert job.result is not None
+            assert job.result["removed"] == 1

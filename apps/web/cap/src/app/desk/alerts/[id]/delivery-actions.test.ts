@@ -34,6 +34,25 @@ describe("retryDelivery", () => {
     );
   });
 
+  it.each(["social", "map"])("retries the %s picture", async (channel) => {
+    expect((await retryDelivery(ALERT, channel)).ok).toBe(true);
+    expect(writes.retryCapDelivery).toHaveBeenCalledWith(
+      expect.anything(),
+      ALERT,
+      channel
+    );
+  });
+
+  it("retries the wis2box hand-off like any other job channel", async () => {
+    const result = await retryDelivery(ALERT, "wis2box");
+    expect(result.ok).toBe(true);
+    expect(writes.retryCapDelivery).toHaveBeenCalledWith(
+      expect.anything(),
+      ALERT,
+      "wis2box"
+    );
+  });
+
   it("refuses without the permission, before calling FastAPI", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate({ deliveryRetry: false }));
     const result = await retryDelivery(ALERT, "push");
@@ -44,7 +63,8 @@ describe("retryDelivery", () => {
   it("refuses a bad id or a channel that is not a job channel", async () => {
     for (const [id, channel] of [
       ["../x", "push"],
-      [ALERT, "wis2box"],
+      [ALERT, "public_feed"],
+      [ALERT, "mqtt"],
       [ALERT, "push/../../x"],
       [ALERT, 5],
     ]) {

@@ -14,6 +14,7 @@ from typing import Any
 import httpx
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.cap.models import (
     CapAlert,
@@ -25,7 +26,13 @@ from src.cap.models import (
     CapScope,
     CapStatus,
 )
-from src.cap.publish import email_channel, last_known_good, publishers, push_channel
+from src.cap.publish import (
+    email_channel,
+    last_known_good,
+    publishers,
+    push_channel,
+    wis2_channel,
+)
 from src.cap.publish.publishers import PublishError, _prior_delivered, _prior_next_hook
 from src.cap.tasks import PICTURE_KINDS
 from src.utils.datetime import utc_now
@@ -40,6 +47,7 @@ Handler = Callable[..., Awaitable[dict[str, Any]]]
 JOB_CLIENT_TIMEOUT = httpx.Timeout(connect=5.0, read=5.0, write=5.0, pool=5.0)
 _RETRY_BASE_SECONDS = 10
 _RETRY_MAX_SECONDS = 3600
+DEFAULT_MAX_ATTEMPTS = 5
 
 # A job is queued, claimed (running), then succeeded, skipped or failed. A failed job
 # is claimed again when due. Skipped covers both a handler that chose not to act and
@@ -116,22 +124,21 @@ async def _no_longer_in_force(
 ) -> str | None:
     """Why this job must not send any more, or None while it should run (#4250).
 
-    A cancelled or expired alert is never resent by a pending job or a retry. An
+    Picture jobs always run: they send nothing and draw the warning's state, so a
+    late one says CANCELLED, REPLACED or ENDED. For the rest, a cancelled or
+    expired alert is never resent by a pending job or a retry. An
     Alert whose every info block has ended is treated as expired too, since
     ``expiry.py`` only moves it to EXPIRED on its next run. Cancel messages always go
     out (a false warning must be withdrawable), and an Update always goes out, even
     once ``expiry.py`` has marked it EXPIRED (its publish already expires the alert it
     replaces). So only an Alert message is ever skipped.
     """
-    if job.kind in ALWAYS_RUN_KINDS or alert.msg_type in (
-        CapMessageType.CANCEL,
-        CapMessageType.UPDATE,
+    if (
+        job.kind in ALWAYS_RUN_KINDS
+        or job.kind in PICTURE_KINDS
+        or alert.msg_type in (CapMessageType.CANCEL, CapMessageType.UPDATE)
     ):
         return None
-    if job.kind in PICTURE_KINDS and (
-        await publishers.standing(session=session, alert=alert) != "current"
-    ):
-        return None  # it says CANCELLED or REPLACED, never the old warning
     if alert.lifecycle_state in (
         CapLifecycleState.CANCELLED,
         CapLifecycleState.EXPIRED,
@@ -176,6 +183,7 @@ KIND_HANDLERS: dict[str, Handler] = {
     "publish.last_known_good": last_known_good.publish_last_known_good,
     "publish.email": email_channel.publish_email,
     "publish.push": push_channel.publish_push,
+    "publish.wis2box": wis2_channel.publish_wis2box_job,
 }
 
 
@@ -185,6 +193,7 @@ async def dispatch_job(
     job: CapJobEvent,
     http_client: httpx.AsyncClient,
     deadline: float | None = None,
+    max_attempts: int = DEFAULT_MAX_ATTEMPTS,
 ) -> CapJobEvent:
     """Run a single job's handler and persist its outcome (status/attempts/result)."""
     # Commit RUNNING before anything is sent, so another worker tick no longer
@@ -232,7 +241,12 @@ async def dispatch_job(
         _set_status(job, CapJobStatus.FAILED)
         job.result = {**exc.details, "error_class": "PublishError"}
         rounds = _progress_rounds(previous_result)
-        if _webhooks_moved_on(job, previous_result) and rounds < (
+        if exc.details.get("permanent") is True:
+            # Only an error that says so is never retried: the attempts are used up
+            # and the exhausted-job check reports it. Every other error retries.
+            job.attempts = max(job.attempts, max_attempts)
+            job.next_retry_at = None
+        elif _webhooks_moved_on(job, previous_result) and rounds < (
             WEBHOOK_PROGRESS_ROUNDS_MAX
         ):
             # The batch ran out of time after reaching new hooks: this run made progress,
@@ -297,6 +311,26 @@ def _due_clause(*, now: Any, max_attempts: int) -> Any:
     )
 
 
+def _no_picture_drawing(*, now: Any) -> Any:
+    """True while no picture job is RUNNING and fresh, so a picture may be claimed.
+
+    One picture is drawn at a time: a storage outage then holds one place, not one
+    per run (#4738). A RUNNING job whose worker died is stale after ``_STALE_RUNNING``
+    and no longer counts. A failed picture is FAILED, not RUNNING, so its backoff
+    frees the place.
+    """
+    drawing = aliased(CapJobEvent)
+    return ~(
+        select(drawing.id)
+        .where(
+            drawing.kind.in_(PICTURE_KINDS),
+            drawing.status == CapJobStatus.RUNNING,
+            drawing.updated_at > now - _STALE_RUNNING,
+        )
+        .exists()
+    )
+
+
 async def fail_abandoned_jobs(*, session: AsyncSession, max_attempts: int) -> int:
     """Mark RUNNING jobs whose worker died on the last attempt as FAILED.
 
@@ -335,12 +369,10 @@ async def fail_abandoned_jobs(*, session: AsyncSession, max_attempts: int) -> in
     return len(jobs)
 
 
-# Channels that no longer have a publisher (owner decision 2026-10-30). Jobs queued
+# MQTT has no publisher (owner decision 2026-10-30). Jobs queued
 # for them before that decision are retired here, not left to fail as exhausted.
-RETIRED_CHANNEL_KINDS = ("publish.mqtt", "publish.wis2box")
-RETIRED_CHANNEL_REASON = (
-    "channel not configured: MQTT is not planned and WIS2 waits for the local wis2box"
-)
+RETIRED_CHANNEL_KINDS = ("publish.mqtt",)
+RETIRED_CHANNEL_REASON = "channel not configured: MQTT is not planned"
 
 
 async def retire_unconfigured_channel_jobs(*, session: AsyncSession) -> int:
@@ -369,7 +401,7 @@ async def process_due_jobs(
     *,
     session: AsyncSession,
     limit: int = 20,
-    max_attempts: int = 5,
+    max_attempts: int = DEFAULT_MAX_ATTEMPTS,
     http_client: httpx.AsyncClient | None = None,
 ) -> int:
     """Process QUEUED jobs (and FAILED jobs under the retry limit). Returns count handled.
@@ -389,10 +421,20 @@ async def process_due_jobs(
         while handled < limit and publishers.batch_open(deadline):
             result = await session.execute(
                 select(CapJobEvent)
-                .where(_due_clause(now=utc_now(), max_attempts=max_attempts))
-                # A map waits for every other due job, of this warning or another.
+                .where(
+                    _due_clause(now=(now := utc_now()), max_attempts=max_attempts),
+                    # Pictures wait while one is being drawn; messages never do.
+                    or_(
+                        CapJobEvent.kind.not_in(PICTURE_KINDS),
+                        _no_picture_drawing(now=now),
+                    ),
+                )
+                # Every picture waits for every message, of this warning or
+                # another, and a map for every card too.
                 .order_by(
-                    CapJobEvent.kind == "publish.static_map", CapJobEvent.created_at
+                    CapJobEvent.kind.in_(PICTURE_KINDS),
+                    CapJobEvent.kind == "publish.static_map",
+                    CapJobEvent.created_at,
                 )
                 .limit(1)
                 .with_for_update(skip_locked=True)
@@ -402,7 +444,11 @@ async def process_due_jobs(
             if job is None:
                 break
             await dispatch_job(
-                session=session, job=job, http_client=client, deadline=deadline
+                session=session,
+                job=job,
+                http_client=client,
+                deadline=deadline,
+                max_attempts=max_attempts,
             )
             handled += 1
         if handled:

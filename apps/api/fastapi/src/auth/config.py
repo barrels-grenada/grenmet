@@ -132,6 +132,9 @@ class AuthConfig(BaseSettings):
     AUTH_TOTP_ENCRYPTION_KEYS: list[str] = []
 
     SECRET_KEY: SecretStr = SecretStr(secrets.token_urlsafe(32))
+    # Retired SECRET_KEY values, as a JSON array, that still verify the tokens they
+    # signed after a rotation; only SECRET_KEY signs (src/auth/signed_jwt.py, #2919).
+    AUTH_PREVIOUS_SECRET_KEYS: list[SecretStr] = []
     # Legacy OAuth2 bearer token (/auth/token). Short-lived by default: the
     # primary web path is the cookie-session (15-min access + 30-day rotating
     # session via /auth/sessions/refresh), so bearer tokens need not be long-lived.
@@ -215,6 +218,15 @@ class AuthConfig(BaseSettings):
         if value.lower() in weak_passwords:
             raise ValueError(f"{var_name} uses a common weak password")
 
+    def _check_previous_keys(self) -> None:
+        """Retired keys are optional; a listed one must still be a strong key."""
+        if self.ENVIRONMENT == "local":
+            return
+        if any(len(k.get_secret_value()) < 32 for k in self.AUTH_PREVIOUS_SECRET_KEYS):
+            raise ValueError(
+                "Every AUTH_PREVIOUS_SECRET_KEYS value must be at least 32 characters"
+            )
+
     def sso_client_secret(self, field: str) -> str:
         """The plain value of one ``*_SSO_CLIENT_SECRET`` field ("" when unset)."""
         value: SecretStr = getattr(self, field)
@@ -267,6 +279,7 @@ class AuthConfig(BaseSettings):
         secret_key = self.SECRET_KEY.get_secret_value()
         self._check_default_secret("SECRET_KEY", secret_key)
         self._validate_secret_strength("SECRET_KEY", secret_key)
+        self._check_previous_keys()
         if self.ENVIRONMENT != "local" and self.BCRYPT_ROUNDS < 12:
             raise ValueError(
                 f"BCRYPT_ROUNDS must be at least 12 in the {self.ENVIRONMENT} "

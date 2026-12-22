@@ -1,21 +1,26 @@
-"""Published forecasts and approved observations for forecast verification (#4102).
+"""Published forecasts, observations and model references for verification (#4102).
 
 Forecast verification compares what the Met Service published (``wxproducts``)
 with what the station register approved (``eregister``). Both are products and
 products never import one another (ADR-0077), so they meet here: each registers
 its source from its manifest's ``registrations``, and ``forecast_verification``
-asks this module without knowing who answers.
+asks this module without knowing who answers. TAF verification meets here the same
+way: the TAF desk (``aviationmet``) gives the TAFs it issued and
+``aviation_reports`` the METARs and SPECIs of the aerodrome. Model guidance
+supplies an optional native IFS temperature reference for MBIA (#2426).
 
 Plain data in, plain data out. Days are Grenada calendar days (UTC-4 all year).
 With no source registered (a module switched off, a database not configured)
-the answer is an empty list, never a guess: a missing observation is not zero
-rainfall and a missing forecast is not a correct one.
+the answer is an empty list or ``None`` for a single day. A missing observation
+is not zero rainfall and a missing forecast is not a correct one.
 """
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 @dataclass(frozen=True)
@@ -44,13 +49,57 @@ class ObservedDay:
     rain_mm: Decimal | None
 
 
+@dataclass(frozen=True)
+class NativeReference:
+    """MBIA temperature extrema estimated from three-hourly IFS samples."""
+
+    day: date
+    source: str
+    label: str
+    cycle_time: datetime  # timezone aware
+    fetched_at: datetime  # timezone aware
+    sampled_max_c: Decimal
+    sampled_min_c: Decimal
+    attribution: str
+    disclaimer: str
+
+
+@dataclass(frozen=True)
+class IssuedTaf:
+    """A TAF as issued: when, and its text."""
+
+    issued_at: datetime  # timezone aware
+    text: str
+
+
+@dataclass(frozen=True)
+class ReportText:
+    """A METAR or SPECI as sent: the time it reports, and its text."""
+
+    observed_at: datetime  # timezone aware
+    text: str
+
+
 #: ``(first day, last day)`` inclusive to one forecast per day that has one.
 ForecastSource = Callable[[date, date], Awaitable[list[ForecastDay]]]
 #: ``(station, first day, last day)`` inclusive to one entry per day with a record.
 ObservationSource = Callable[[str, date, date], Awaitable[list[ObservedDay]]]
+#: Main database session and target Grenada day to a complete day-ahead estimate.
+ReferenceSource = Callable[[AsyncSession, date], Awaitable[NativeReference | None]]
+#: ``(main database session, organisation, aerodrome, start, stop)`` to the original
+#: TAFs that organisation issued whose validity began from ``start`` up to ``stop``.
+TafSource = Callable[
+    [AsyncSession, str, str, datetime, datetime], Awaitable[list[IssuedTaf]]
+]
+#: ``(aerodrome, start, stop)`` to its METARs and SPECIs in time order, a correction
+#: after the report it corrects.
+ReportSource = Callable[[str, datetime, datetime], Awaitable[list[ReportText]]]
 
 _forecasts: ForecastSource | None = None
 _observations: ObservationSource | None = None
+_native_reference: ReferenceSource | None = None
+_tafs: TafSource | None = None
+_reports: ReportSource | None = None
 
 
 def register_forecasts(source: ForecastSource) -> None:
@@ -69,6 +118,30 @@ def register_observations(source: ObservationSource) -> None:
     _observations = source
 
 
+def register_native_reference(source: ReferenceSource) -> None:
+    """Install the source of native IFS estimates independently of scoring."""
+    global _native_reference
+    if _native_reference is not None and _native_reference is not source:
+        raise ValueError("Forecast verification already has a native reference source")
+    _native_reference = source
+
+
+def register_tafs(source: TafSource) -> None:
+    """Install the one source of issued TAFs."""
+    global _tafs
+    if _tafs is not None and _tafs is not source:
+        raise ValueError("Forecast verification already has a TAF source")
+    _tafs = source
+
+
+def register_reports(source: ReportSource) -> None:
+    """Install the one source of METARs and SPECIs."""
+    global _reports
+    if _reports is not None and _reports is not source:
+        raise ValueError("Forecast verification already has a report source")
+    _reports = source
+
+
 def sources_ready() -> bool:
     return _forecasts is not None and _observations is not None
 
@@ -79,3 +152,25 @@ async def forecast_days(first: date, last: date) -> list[ForecastDay]:
 
 async def observed_days(station: str, first: date, last: date) -> list[ObservedDay]:
     return [] if _observations is None else await _observations(station, first, last)
+
+
+async def native_reference(session: AsyncSession, day: date) -> NativeReference | None:
+    if _native_reference is None:
+        return None
+    return await _native_reference(session, day)
+
+
+async def issued_tafs(
+    session: AsyncSession,
+    organisation_id: str,
+    aerodrome: str,
+    start: datetime,
+    stop: datetime,
+) -> list[IssuedTaf]:
+    if _tafs is None:
+        return []
+    return await _tafs(session, organisation_id, aerodrome, start, stop)
+
+
+async def reports(aerodrome: str, start: datetime, stop: datetime) -> list[ReportText]:
+    return [] if _reports is None else await _reports(aerodrome, start, stop)

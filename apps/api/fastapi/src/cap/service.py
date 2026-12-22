@@ -2,7 +2,7 @@ import asyncio
 import hashlib
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 
@@ -56,7 +56,12 @@ from src.cap.exceptions import (
 )
 from src.cap.feed_links import MAX_FEED_ENTRIES, entry_links
 from src.cap.import_coerce import coerce_for_import
-from src.cap.levels import INTERNAL_PARAMETERS
+from src.cap.levels import (
+    INTERNAL_PARAMETERS,
+    PRODUCT_PARAMETER,
+    RETIRED_PRODUCT_MESSAGE,
+    is_retired_product,
+)
 from src.cap.mapping import (
     _alert_selectinload_options,
     _area_to_public,
@@ -147,6 +152,7 @@ from src.cap.xsd import first_schema_error, gate_cap_xml
 from src.config import settings as app_config
 from src.feature_flags.keys import CAP_OASIS_EVENT_TERMS
 from src.feature_flags.service import is_enabled as is_flag_enabled
+from src.hazard_library.levels import GmsProduct
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
@@ -260,6 +266,7 @@ async def list_alerts(
     current_user: User,
     lifecycle_state: CapLifecycleState | None = None,
     review_pending: bool | None = None,
+    exclude_cancel: bool = False,
     skip: int = 0,
     limit: int = 100,
 ) -> tuple[list[CapAlertPublic], int]:
@@ -271,6 +278,8 @@ async def list_alerts(
         base = base.where(
             CapAlert.self_approved.is_(True), CapAlert.reviewed_at.is_(None)
         )
+    if exclude_cancel:
+        base = base.where(CapAlert.msg_type != CapMessageType.CANCEL)
     total = await session.scalar(select(sa.func.count()).select_from(base.subquery()))
     stmt = (
         base.order_by(CapAlert.sent.desc())
@@ -307,6 +316,9 @@ async def get_alert_by_identifier(
 async def get_alert(
     *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
 ) -> CapAlertPublic:
+    # Local, as in submit_alert and approve_alert.
+    from src.baseline.models import ApprovalPolicy
+
     require_permission(current_user=current_user, permission_key="cap.alert.read")
     alert = await get_alert_or_404(session=session, alert_id=alert_id)
     public = await _to_public(session=session, alert=alert)
@@ -315,6 +327,8 @@ async def get_alert(
     public.author_user_ids = sorted(
         await _content_authors(session=session, alert=alert), key=str
     )
+    policy = await session.get(ApprovalPolicy, "cap")
+    public.self_approval_allowed = policy is not None and policy.allow_self_approval
     # The desk shows where a cancelled or updated alert went, so a forecaster
     # can follow the cycle forward. Any status and scope: the desk sees all.
     successors = await session.execute(
@@ -486,6 +500,15 @@ async def import_alert(
     )
 
 
+def _refuse_retired_product(infos: Sequence[CapInfoCreate] | None) -> None:
+    if any(
+        is_retired_product(parameter)
+        for info in infos or ()
+        for parameter in info.parameters
+    ):
+        raise CapValidationFailedError([RETIRED_PRODUCT_MESSAGE])
+
+
 async def create_alert(
     *,
     session: AsyncSession,
@@ -497,6 +520,9 @@ async def create_alert(
 ) -> CapAlertPublic:
     """Create a draft. Import and escalation pass their own key (#3424)."""
     require_permission(current_user=current_user, permission_key=permission_key)
+    # Another service's warning is stored as it was sent.
+    if import_source is None:
+        _refuse_retired_product(payload.info)
     settings = await get_or_create_settings(session=session)
     now = utc_now()
     alert = CapAlert(
@@ -546,6 +572,8 @@ async def update_alert(
         raise CapStateError(
             "Only draft, submitted, or approved CAP alerts can be edited."
         )
+    if alert.import_source is None:
+        _refuse_retired_product(payload.info)
 
     previous_state = alert.lifecycle_state.value
     update_data = payload.model_dump(exclude_unset=True)
@@ -604,7 +632,8 @@ def _copy_payload(
     """A new draft's input copied from ``public`` (timestamps already UTC-aware).
 
     Internal parameters (the override reason) are left out: a copy is a new
-    decision and needs its own.
+    decision and needs its own. So is a retired product: the forecaster chooses
+    one of the current three.
     """
     return CapAlertCreate(
         sender=public.sender,
@@ -643,6 +672,7 @@ def _copy_payload(
                     item
                     for item in info.parameters
                     if item.value_name not in INTERNAL_PARAMETERS
+                    and not is_retired_product(item)
                 ],
                 resources=[
                     CapResourceCreate(
@@ -676,6 +706,9 @@ def _copy_payload(
     )
 
 
+DRILL_STATUSES = frozenset({CapStatus.EXERCISE, CapStatus.TEST})
+
+
 async def duplicate_alert(
     *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
 ) -> CapAlertPublic:
@@ -695,7 +728,11 @@ async def duplicate_alert(
         current_user=current_user,
         payload=_copy_payload(
             public,
-            status=CapStatus.DRAFT,
+            # A drill stays a drill. A copy of a real warning starts as Draft, so
+            # nobody issues one by accident.
+            status=public.status
+            if public.status in DRILL_STATUSES
+            else CapStatus.DRAFT,
             msg_type=public.msg_type,
             references=[
                 CapReferenceCreate(
@@ -813,15 +850,17 @@ async def validate_alert(
     *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
 ) -> CapValidationResult:
     require_permission(current_user=current_user, permission_key="cap.alert.read")
-    alert = await _to_public(
-        session=session,
-        alert=await get_alert_or_404(session=session, alert_id=alert_id),
-    )
+    row = await get_alert_or_404(session=session, alert_id=alert_id)
+    alert = await _to_public(session=session, alert=row)
     result = validate_cap_alert(alert)
+    # Only here: publish refuses a retired product before its own validation.
+    retired = await _retired_product_errors(session=session, alert=row)
     repeats = await _recent_repeat_warnings(session=session, public=alert)
-    if not repeats:
-        return result
-    return result.model_copy(update={"warnings": [*result.warnings, *repeats]})
+    return CapValidationResult(
+        is_valid=result.is_valid and not retired,
+        errors=[*result.errors, *retired],
+        warnings=[*result.warnings, *repeats],
+    )
 
 
 REPEAT_WINDOW = timedelta(minutes=60)
@@ -882,6 +921,39 @@ async def _recent_repeat_warnings(
     return []
 
 
+async def _retired_product_errors(
+    *, session: AsyncSession, alert: CapAlert
+) -> list[str]:
+    """Why an unpublished draft with the retired Advisory product cannot go out.
+
+    Empty for Cancel messages, another service's warnings and anything published.
+    """
+    if (
+        alert.import_source
+        or alert.msg_type == CapMessageType.CANCEL
+        or not can_transition(alert.lifecycle_state, "emergency_publish")
+    ):
+        return []
+    for info in await _info_rows(session=session, alert_id=alert.id):
+        if any(
+            item.get("value_name") == PRODUCT_PARAMETER
+            and item.get("value") == GmsProduct.ADVISORY.value
+            for item in info.parameters or []
+        ):
+            return [
+                "This draft still has the retired product Advisory. Open Edit "
+                "draft, choose Outlook, Watch or Warning, and save, or ask a "
+                "colleague who can edit."
+            ]
+    return []
+
+
+async def _require_current_product(*, session: AsyncSession, alert: CapAlert) -> None:
+    """A draft saved with the retired Advisory product is not issued (22 Dec 2026)."""
+    if errors := await _retired_product_errors(session=session, alert=alert):
+        raise CapValidationFailedError(errors)
+
+
 async def submit_alert(
     *,
     session: AsyncSession,
@@ -901,6 +973,8 @@ async def submit_alert(
             "Configure the CAP approval policy in HR Setup before submitting", 409
         )
     alert.allow_self_approval = policy.allow_self_approval
+    if can_transition(alert.lifecycle_state, "submit"):
+        await _require_current_product(session=session, alert=alert)
     return await _transition(
         session=session,
         current_user=current_user,
@@ -1081,6 +1155,7 @@ async def publish_alert(
     if not await _has_approval(session=session, alert=alert):
         raise CapStateError("This alert has no recorded approval.")
     _require_imported_confirmation(alert, payload.confirm_imported)
+    await _require_current_product(session=session, alert=alert)
     return await _publish(
         session=session, current_user=current_user, alert=alert, note=payload.note
     )
@@ -1111,6 +1186,7 @@ async def emergency_publish_alert(
             "Only a draft, submitted or approved alert can be published."
         )
     _require_imported_confirmation(alert, payload.confirm_imported)
+    await _require_current_product(session=session, alert=alert)
     return await _publish(
         session=session,
         current_user=current_user,
@@ -1221,9 +1297,13 @@ async def _publish(
         scope=alert.scope,
         signed=alert.signed,
         signing_failed=alert.signing_failed,
+        msg_type=alert.msg_type,
+        # Another sender's warning, or an update of one, is not handed to wis2box.
+        imported=alert.import_source is not None
+        or any(item.import_source is not None for item in replaced),
     )
     for predecessor in replaced:
-        enqueue_picture_redraws(session=session, alert=predecessor)
+        enqueue_picture_redraws(session=session, alert=predecessor, standing="replaced")
     await notify_warning_changed(session=session, alert=alert, actor=current_user)
     await publish_alert_step(session, public)
     audit_payload: dict[str, object] = {"snapshot_id": str(snapshot.id)}
@@ -1375,8 +1455,11 @@ async def cancel_alert(
         scope=cancellation.scope,
         signed=cancellation.signed,
         signing_failed=cancellation.signing_failed,
+        msg_type=cancellation.msg_type,
+        imported=alert.import_source is not None
+        or cancellation.import_source is not None,
     )
-    enqueue_picture_redraws(session=session, alert=alert)
+    enqueue_picture_redraws(session=session, alert=alert, standing="cancelled")
     _record_audit(
         session=session,
         alert_id=alert.id,
@@ -1495,6 +1578,10 @@ async def expire_alert(
         action="expire",
         note=payload.note,
         timestamp_field="expired_at",
+        # Queued in the same transaction as the state change.
+        after_state_check=lambda ended: enqueue_picture_redraws(
+            session=session, alert=ended, standing="ended"
+        ),
     )
     # Expiring removes the alert from the active feeds; invalidate the public
     # caches so latest-active/past reflect it immediately (matches publish/cancel).

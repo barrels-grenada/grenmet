@@ -93,12 +93,12 @@ export function NavUser({ user, links = [], signOut }: NavUserProps) {
           <DropdownMenuTrigger
             render={
               <SidebarMenuButton
-                aria-label={`Account menu for ${user.name}`}
                 className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
                 size="lg"
               />
             }
           >
+            <span className="sr-only">Account menu for</span>{" "}
             <Avatar className="h-8 w-8 rounded-lg">
               <AvatarImage alt="" src={user.avatar || undefined} />
               <AvatarFallback className="rounded-lg">
@@ -106,7 +106,7 @@ export function NavUser({ user, links = [], signOut }: NavUserProps) {
               </AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left text-sm leading-tight">
-              <span className="truncate font-medium">{user.name}</span>
+              <span className="truncate font-medium">{user.name}</span>{" "}
               <span className="text-muted-foreground truncate text-xs">
                 {user.email}
               </span>

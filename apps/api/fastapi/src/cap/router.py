@@ -111,12 +111,22 @@ async def read_alerts(
             )
         ),
     ] = None,
+    exclude_cancel: Annotated[
+        bool,
+        Query(
+            description=(
+                "True leaves Cancel messages out, so published messages are "
+                "the warnings in force."
+            )
+        ),
+    ] = False,
 ) -> CapAlertListPublic:
     alerts, total = await service.list_alerts(
         session=session,
         current_user=current_user,
         lifecycle_state=lifecycle_state,
         review_pending=review_pending,
+        exclude_cancel=exclude_cancel,
         skip=pagination.skip,
         limit=pagination.limit,
     )

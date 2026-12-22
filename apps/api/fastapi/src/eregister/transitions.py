@@ -61,7 +61,8 @@ LIVE_STATES: frozenset[RegisterState] = frozenset(
     {DRAFT, QC_PENDING, ACCEPTED, HISTORICAL}
 )
 REVIEWABLE_STATES: frozenset[RegisterState] = LIVE_STATES
-# Rejected or superseded: never sent, and not public. A historical record is never
+# Rejected: never sent, and not public. Superseded: never sent; it stays public only
+# as the approved version while its correction waits (``public.py``, ``superseded_from``). A historical record is never
 # sent either, whatever EREGISTER_SEND_REQUIRE_ACCEPTED says, but it is public.
 NOT_SENDABLE_STATES: frozenset[RegisterState] = frozenset(
     {REJECTED, SUPERSEDED, HISTORICAL}
@@ -150,8 +151,8 @@ def allowed_actions(
 ) -> list[str]:
     """The offered actions the state allows, in ``OFFERED_ACTIONS`` order.
 
-    ``synop`` applies the SYNOP-only rule. Permissions, the four-eyes rule and the
-    validation of the workbook are not part of the table; the service enforces them.
+    ``synop`` applies the SYNOP-only rule. Permissions and the validation of the
+    workbook are not part of the table; they are enforced outside it.
     """
     return [
         action

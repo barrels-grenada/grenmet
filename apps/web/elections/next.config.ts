@@ -2,6 +2,9 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Next.js must not write to AGENTS.md (scripts/guardrails/next-agent-settings.test.mjs).
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   // Link hrefs are checked against the app's routes at build time.
   typedRoutes: true,
   // Do not advertise the framework in every response.
@@ -9,7 +12,7 @@ const nextConfig: NextConfig = {
   // A plain static site on Cloudflare Pages (out/). Nothing here may depend on
   // the request date: "today" is worked out in the browser (src/lib/browser-today.ts).
   // Redirects and response headers live in public/_redirects and public/_headers
-  // (scripts/pages-headers.mjs adds the Sentry report endpoint after the build).
+  // (scripts/pages-headers.mjs adds Sentry's ingest origin after the build).
   output: "export",
   images: { unoptimized: true },
   reactCompiler: true,

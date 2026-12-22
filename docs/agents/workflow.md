@@ -121,6 +121,15 @@ green on its head and a fresh-context review has no open blocking finding. The
 owner's first approval is production. Work lands by PR into `dev`; agents never
 push `dev`.
 
+**While Staging Smoke is red.** Once it has been red for more than two hours,
+only three things enter the merge queue: the fix for the smoke failure, a repair
+of a red `dev`, and a hotfix the owner has called. Everything else waits until it
+is green; a merge already in the queue may finish. Each of the three still needs every
+review and check,
+and an agent never changes the smoke gate setting. No script checks this, so look
+before you enqueue: `gh run list --workflow staging-smoke.yml --limit 10`
+(`docs/scrum.md` → Release).
+
 Open the PR with `node scripts/agents/pr-open.mjs --title <t> --body-file <recap>`
 (never a bare `gh pr create`: it sets the computed `risk:*` label, `Author:`
 and the footer, and refuses an empty test plan; `--update <num>` re-labels after
@@ -288,7 +297,8 @@ pass on that head found nothing open:
 Security review: no open findings (<reviewer>, <full 40-character head sha>)
 ```
 
-A new push changes the head, so review again and rewrite the line (plain form;
+A new push changes the head, so review again (a full review for a `risk:high` or
+agent-rules PR; otherwise the difference is enough) and rewrite the line (plain form;
 `scripts/agents/review-lines.mjs` defines what is accepted). Then merge like any
 other PR and send a phone alert naming the PR and the agent-rules files. If the
 pass cannot be made clean, leave the PR open, alert the owner with the blocker

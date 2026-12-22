@@ -1,7 +1,7 @@
 import type { CapAlertCreate, CapAlertUpdate } from "@barrelsgd/api-client";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { deskAlert } from "@/test/desk-alert.fixture";
+import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import { renderWithGmsCatalogue as render } from "@/test/with-gms-catalogue";
 
 const router = { push: vi.fn(), refresh: vi.fn() };
@@ -31,6 +31,7 @@ const PATTERN_2 = /^Description/u;
 const PATTERN_3 = /^Status/u;
 const PATTERN_4 = /Saving a change sends it back to Draft/u;
 const PATTERN_5 = /replaces urn:original when published/u;
+const NOTE_IS_PUBLIC = /people outside the service can read it/u;
 const PATTERN_6 = /no longer in a state that allows this/u;
 
 function clickSave() {
@@ -125,6 +126,13 @@ describe("creating a warning", () => {
     expect(router.push).toHaveBeenCalledWith(`/desk/alerts/${deskAlert().id}`);
   });
 
+  it("says that the note goes out with the warning", () => {
+    render(<AlertEditor catalogs={CATALOGS} mode="create" />);
+    expect(
+      screen.getByRole("textbox", { name: "Public note (optional)" })
+    ).toHaveAccessibleDescription(NOTE_IS_PUBLIC);
+  });
+
   it("warns that a non-Actual status is not a live warning", () => {
     render(<AlertEditor catalogs={CATALOGS} mode="create" />);
     fireEvent.change(screen.getByLabelText(PATTERN_3), {
@@ -132,6 +140,17 @@ describe("creating a warning", () => {
     });
     expect(
       screen.getByText("Status: Exercise. This is not a live warning")
+    ).toBeVisible();
+  });
+
+  it("names the chosen status in the ready-to-submit list", () => {
+    render(<AlertEditor catalogs={CATALOGS} mode="create" />);
+    expect(screen.getByText("Status is Actual: a real warning")).toBeVisible();
+    fireEvent.change(screen.getByLabelText(PATTERN_3), {
+      target: { value: "Exercise" },
+    });
+    expect(
+      screen.getByText("Status is Exercise: practice, not a real warning")
     ).toBeVisible();
   });
 });
@@ -164,6 +183,42 @@ describe("editing a saved draft", () => {
     ]);
     expect(api.capCreateAlert).not.toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledWith(`/desk/alerts/${alert.id}`);
+  });
+
+  it("says when Advisory was removed from the blocks it does not edit", () => {
+    const alert = deskAlert({
+      info: [
+        deskInfo(),
+        deskInfo({
+          id: "i2",
+          language: "fr",
+          parameters: [{ value: "Advisory", value_name: "GMS:product" }],
+        }),
+      ],
+    });
+    render(<AlertEditor alert={alert} catalogs={CATALOGS} mode="edit" />);
+    expect(
+      screen.getByText(
+        "This alert has 2 information blocks. The desk edits the first. Saving removes Advisory from the other blocks and keeps the rest unchanged."
+      )
+    ).toBeVisible();
+  });
+
+  it("says why no product is chosen on an imported Advisory draft", () => {
+    const alert = deskAlert({
+      import_source: "partner-feed",
+      info: [
+        deskInfo({
+          parameters: [{ value: "Advisory", value_name: "GMS:product" }],
+        }),
+      ],
+    });
+    render(<AlertEditor alert={alert} catalogs={CATALOGS} mode="edit" />);
+    expect(
+      screen.getByText(
+        "Imported with Advisory. It keeps that unless you choose another product."
+      )
+    ).toBeVisible();
   });
 
   it("warns that saving an approved alert sends it back to Draft", () => {

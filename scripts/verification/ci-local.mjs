@@ -32,7 +32,7 @@ import { freemem } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseWebApps } from "../ci/check-ports.mjs";
-import { coverageApps } from "../ci/select-images.mjs";
+import { selectCoverage } from "../ci/select-images.mjs";
 import { apiLintCheck } from "./changed.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -351,10 +351,11 @@ export const STAGES = [
     summary:
       "web coverage for the floor apps, then check-coverage.mjs for web and API",
     steps: [
-      ...coverageApps.map((app) => ({
+      // Filter by directory: an app key (gmsadmin) need not match its package.
+      ...selectCoverage([], "full").map(({ app, path }) => ({
         name: `${app} coverage`,
         command: "pnpm",
-        args: ["--filter", `@barrelsgd/web-${app}`, "run", "test:coverage"],
+        args: ["--filter", `./${path}`, "run", "test:coverage"],
       })),
       node(
         "web coverage floors",

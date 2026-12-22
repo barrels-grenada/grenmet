@@ -12,6 +12,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import {
+  RECOVERY_IMAGE,
+  recoverySettings,
+  renderScriptApproving,
+} from "./recovery-fixture.mjs";
 
 const SENTRY_CRONS_FROM_VARS =
   /^\s+SENTRY_CRONS_ENABLED: \$\{\{ vars\.SENTRY_CRONS_ENABLED \}\}$/mu;
@@ -2815,4 +2820,208 @@ test("the API reaches the weather database as the runtime login, prestart as its
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+// Point-in-time recovery (#2195, docs/operations/pitr.md). Test values only.
+const PITR_SETTINGS = recoverySettings("staging");
+const APPROVED = `# a comment\n\n${RECOVERY_IMAGE}\n`;
+
+/** Renders with these recovery settings; `text` is null when it was refused. */
+function renderRecovery(
+  settings,
+  { environment = "staging", approved = APPROVED } = {}
+) {
+  const directory = mkdtempSync(join(tmpdir(), "delivery-env-pitr-"));
+  try {
+    const { env, config, destination } = fixture(directory);
+    for (const key of [
+      "PITR_ENABLED",
+      "PITR_POSTGRES_IMAGE",
+      ...Object.keys(PITR_SETTINGS),
+    ])
+      env[key] = undefined;
+    writeFileSync(
+      config,
+      readFileSync(config, "utf8").replace(
+        "ENVIRONMENT=staging",
+        `ENVIRONMENT=${environment}`
+      )
+    );
+    const script =
+      approved === null
+        ? "scripts/production/render-env.py"
+        : renderScriptApproving(directory, approved);
+    const result = spawnSync("python3", [script, config, destination], {
+      env: { ...env, ...settings },
+      encoding: "utf8",
+    });
+    return {
+      text: result.status === 0 ? readFileSync(destination, "utf8") : null,
+      stderr: result.stderr,
+    };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+const RECOVERY_ON = { ...PITR_SETTINGS, PITR_ENABLED: "true" };
+// Compose reads a doubled dollar sign as one.
+const renderedValue = (value) => JSON.stringify(value.replaceAll("$", "$$$$"));
+
+test("recovery off: the rendered file is the same with and without its settings", () => {
+  for (const environment of ["staging", "production"]) {
+    const { text, stderr } = renderRecovery(
+      {},
+      { environment, approved: null }
+    );
+    assert.ok(text, stderr);
+    assert.equal(text.includes("PITR"), false);
+    for (const [off, approved] of [
+      [{ PITR_ENABLED: "" }],
+      [{ PITR_ENABLED: "false" }],
+      [PITR_SETTINGS],
+      [{ ...PITR_SETTINGS, PITR_ENABLED: "" }],
+      [{ ...PITR_SETTINGS, PITR_ENABLED: "false" }],
+      [{ PITR_ENABLED: "false", PITR_WALG_GENERATION: "not-one" }],
+      [{ PITR_ENABLED: "false" }, "not an image\n"],
+    ])
+      assert.equal(renderRecovery(off, { environment, approved }).text, text);
+  }
+});
+
+test("recovery on: the switch, the approved image and six settings are added, nothing else changes", () => {
+  const off = renderRecovery({}).text;
+  const { text, stderr } = renderRecovery(RECOVERY_ON);
+  assert.ok(text, stderr);
+  const wanted = { ...RECOVERY_ON, PITR_POSTGRES_IMAGE: RECOVERY_IMAGE };
+  const added = text.split("\n").filter((line) => line.startsWith("PITR_"));
+  // The exact lines core.sh looks for.
+  assert.deepEqual(
+    added.sort(),
+    Object.entries(wanted)
+      .map(([key, value]) => `${key}=${renderedValue(value)}`)
+      .sort()
+  );
+  assert.equal(
+    text
+      .split("\n")
+      .filter((line) => !line.startsWith("PITR_"))
+      .join("\n"),
+    off
+  );
+});
+
+test("recovery on: a setting cannot choose the image", () => {
+  const other = RECOVERY_IMAGE.replace("ccc", "ddd");
+  const { text, stderr } = renderRecovery({
+    ...RECOVERY_ON,
+    PITR_POSTGRES_IMAGE: other,
+  });
+  assert.ok(text, stderr);
+  assert.ok(text.includes(`PITR_POSTGRES_IMAGE="${RECOVERY_IMAGE}"\n`));
+  assert.equal(text.includes(other), false);
+});
+
+const NOT_APPROVED = {
+  "no image": "# none yet\n",
+  "an empty file": "",
+  "two images": `${RECOVERY_IMAGE}\n${RECOVERY_IMAGE.replace("ccc", "ddd")}\n`,
+  "a tag": "ghcr.io/barrels-grenada/postgres-walg:18.7-walg3.0.10\n",
+  "an image of another owner": `ghcr.io/someone/postgres-walg@sha256:${"c".repeat(64)}\n`,
+  "another image": `postgres:18@sha256:${"c".repeat(64)}\n`,
+  "text after the digest": `${RECOVERY_IMAGE} # note\n`,
+  "a Windows line end": `${RECOVERY_IMAGE}\r\n`,
+  "an image after a carriage return": `# note\r${RECOVERY_IMAGE}\n`,
+  "an image after a form feed": `# note\f${RECOVERY_IMAGE}\n`,
+  "an image after a Unicode line break": `# note\u2028${RECOVERY_IMAGE}\n`,
+  "a zero byte in a comment": `# note\u0000\n${RECOVERY_IMAGE}\n`,
+  "a tab in a comment": `# note\t\n${RECOVERY_IMAGE}\n`,
+};
+for (const [label, approved] of Object.entries(NOT_APPROVED)) {
+  test(`recovery on is refused while the reviewed file holds ${label}`, () => {
+    const { text, stderr } = renderRecovery(
+      { ...RECOVERY_ON, PITR_POSTGRES_IMAGE: RECOVERY_IMAGE },
+      { approved }
+    );
+    assert.equal(text, null);
+    assert.ok(stderr.includes("recovery-image.txt"), stderr);
+  });
+}
+
+test("recovery on: a public key pasted with real line breaks is written on one line", () => {
+  const pasted = PITR_SETTINGS.PITR_WALG_PGP_PUBLIC_KEY.replaceAll("\\n", "\n");
+  for (const key of [pasted, pasted.replaceAll("\n", "\r\n"), pasted.trim()]) {
+    const { text, stderr } = renderRecovery({
+      ...RECOVERY_ON,
+      PITR_WALG_PGP_PUBLIC_KEY: key,
+    });
+    assert.ok(text, stderr);
+    assert.ok(
+      text.includes(
+        `PITR_WALG_PGP_PUBLIC_KEY=${renderedValue(PITR_SETTINGS.PITR_WALG_PGP_PUBLIC_KEY)}`
+      )
+    );
+  }
+});
+
+const PRIVATE_KEY = PITR_SETTINGS.PITR_WALG_PGP_PUBLIC_KEY.replaceAll(
+  "PUBLIC",
+  "PRIVATE"
+);
+const REFUSED_RECOVERY = {
+  "an unknown switch value": ["PITR_ENABLED", "yes"],
+  "a switch in capitals": ["PITR_ENABLED", "TRUE"],
+  "a generation without a number": ["PITR_WALG_GENERATION", "gen-one"],
+  "generation zero": ["PITR_WALG_GENERATION", "g0"],
+  "the other environment's archive": [
+    "PITR_WALG_S3_PREFIX",
+    "s3://test-bucket/production/pitr",
+  ],
+  "a prefix with a trailing slash": [
+    "PITR_WALG_S3_PREFIX",
+    "s3://test-bucket/staging/pitr/",
+  ],
+  "an endpoint that is not R2": [
+    "PITR_R2_ENDPOINT",
+    "https://r2.cloudflarestorage.com.example.invalid",
+  ],
+  "an endpoint without TLS": [
+    "PITR_R2_ENDPOINT",
+    PITR_SETTINGS.PITR_R2_ENDPOINT.replace("https", "http"),
+  ],
+  "a private key": ["PITR_WALG_PGP_PUBLIC_KEY", PRIVATE_KEY],
+  "a private key after the public one": [
+    "PITR_WALG_PGP_PUBLIC_KEY",
+    PITR_SETTINGS.PITR_WALG_PGP_PUBLIC_KEY + PRIVATE_KEY,
+  ],
+  "a cut-off public key": [
+    "PITR_WALG_PGP_PUBLIC_KEY",
+    PITR_SETTINGS.PITR_WALG_PGP_PUBLIC_KEY.slice(0, 60),
+  ],
+};
+for (const [label, [key, value]] of Object.entries(REFUSED_RECOVERY)) {
+  test(`recovery on refuses ${label} and never prints it`, () => {
+    const { text, stderr } = renderRecovery({ ...RECOVERY_ON, [key]: value });
+    assert.equal(text, null);
+    assert.ok(stderr.includes(key), stderr);
+    assert.equal(stderr.includes(value), false);
+  });
+}
+
+test("recovery on refuses each missing setting by name", () => {
+  for (const key of Object.keys(PITR_SETTINGS)) {
+    const { text, stderr } = renderRecovery({ ...RECOVERY_ON, [key]: "" });
+    assert.equal(text, null, key);
+    assert.ok(stderr.includes(key), stderr);
+  }
+});
+
+test("recovery on in production accepts only production's archive", () => {
+  const environment = "production";
+  assert.equal(renderRecovery(RECOVERY_ON, { environment }).text, null);
+  const { text, stderr } = renderRecovery(
+    { ...recoverySettings(environment), PITR_ENABLED: "true" },
+    { environment }
+  );
+  assert.ok(text, stderr);
 });

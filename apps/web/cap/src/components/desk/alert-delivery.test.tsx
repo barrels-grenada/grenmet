@@ -7,8 +7,10 @@ vi.mock("@/app/desk/alerts/[id]/delivery-actions", () => ({
   retryDelivery: vi.fn(),
 }));
 
+import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import { AlertDelivery } from "./alert-delivery";
 
+const PUBLIC_FEED_ROW = /Public feed/u;
 const PUSH_ROW = /Browser push/u;
 const NOT_LOADED = /could not be loaded/u;
 const RETRY_NAME = /^Retry /u;
@@ -45,6 +47,118 @@ describe("AlertDelivery", () => {
   });
 });
 
+describe("the public feed row", () => {
+  const feed: CapDeliveryChannelPublic[] = [
+    {
+      attempts: 0,
+      key: "public_feed",
+      label: "Public feed",
+      status: "succeeded",
+    },
+    { ...base, status: "succeeded" },
+  ];
+  const later = new Date(Date.now() + 3_600_000).toISOString();
+  const earlier = new Date(Date.now() - 60_000).toISOString();
+  const drill = deskAlert({
+    info: [deskInfo({ expires: later })],
+    lifecycle_state: "PUBLISHED",
+    status: "Exercise",
+  });
+
+  it("never says Delivered for a published drill", () => {
+    render(<AlertDelivery alert={drill} alertId={ALERT} channels={feed} />);
+    const row = screen.getByRole("row", { name: PUBLIC_FEED_ROW });
+    expect(
+      within(row).getByText("On the website, marked as a drill")
+    ).toBeTruthy();
+    expect(within(row).queryByText("Delivered")).toBeNull();
+    // Only the public feed row changes.
+    expect(screen.getByText("Delivered")).toBeTruthy();
+  });
+
+  it("does not claim a drill is on the website once it has ended, or when it is not public", () => {
+    const { rerender } = render(
+      <AlertDelivery
+        alert={{ ...drill, lifecycle_state: "CANCELLED" }}
+        alertId={ALERT}
+        channels={feed}
+      />
+    );
+    expect(screen.getByText("No longer on the website")).toBeTruthy();
+    for (const hidden of [
+      { ...drill, status: "Draft" as const },
+      { ...drill, msg_type: "Cancel" as const },
+    ]) {
+      rerender(
+        <AlertDelivery alert={hidden} alertId={ALERT} channels={feed} />
+      );
+      expect(screen.getByText("Not on the website")).toBeTruthy();
+    }
+  });
+
+  it("says a drill has left the website once every part has ended", () => {
+    const { rerender } = render(
+      <AlertDelivery
+        alert={{ ...drill, info: [deskInfo({ expires: earlier })] }}
+        alertId={ALERT}
+        channels={feed}
+      />
+    );
+    expect(screen.getByText("No longer on the website")).toBeTruthy();
+    for (const expires of [later, null]) {
+      rerender(
+        <AlertDelivery
+          alert={{
+            ...drill,
+            info: [deskInfo({ expires: earlier }), deskInfo({ expires })],
+          }}
+          alertId={ALERT}
+          channels={feed}
+        />
+      );
+      expect(
+        screen.getByText("On the website, marked as a drill")
+      ).toBeTruthy();
+    }
+  });
+
+  it.each([
+    ["Actual", "Restricted"],
+    ["Actual", "Private"],
+    ["Exercise", "Restricted"],
+  ] as const)("never says %s %s went to the public feed", (status, scope) => {
+    render(
+      <AlertDelivery
+        alert={{ ...drill, scope, status }}
+        alertId={ALERT}
+        channels={feed}
+      />
+    );
+    const row = screen.getByRole("row", { name: PUBLIC_FEED_ROW });
+    expect(within(row).getByText("Not published to the public")).toBeTruthy();
+    expect(within(row).queryByText("Delivered")).toBeNull();
+  });
+
+  it("keeps Not sent for an unpublished drill and Delivered for an Actual warning", () => {
+    const { rerender } = render(
+      <AlertDelivery
+        alert={{ ...drill, lifecycle_state: "DRAFT" }}
+        alertId={ALERT}
+        channels={[{ ...feed[0], status: "not_queued" } as (typeof feed)[0]]}
+      />
+    );
+    expect(screen.getByText("Not sent")).toBeTruthy();
+    rerender(
+      <AlertDelivery
+        alert={{ ...drill, status: "Actual" }}
+        alertId={ALERT}
+        channels={feed}
+      />
+    );
+    expect(screen.getAllByText("Delivered")).toHaveLength(2);
+  });
+});
+
 describe("AlertDelivery retry", () => {
   const failed: CapDeliveryChannelPublic[] = [
     { ...base, status: "failed", last_error_class: "HTTPStatusError" },
@@ -59,5 +173,23 @@ describe("AlertDelivery retry", () => {
     expect(screen.getByRole("button", { name: "Retry Email" })).toBeTruthy();
     rerender(<AlertDelivery alertId={ALERT} channels={failed} />);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("offers Retry only on a picture once the warning is over", () => {
+    render(
+      <AlertDelivery
+        alertId={ALERT}
+        canRetry
+        channels={[
+          { ...base, status: "failed" },
+          { attempts: 1, key: "map", label: "Map image", status: "failed" },
+        ]}
+        picturesOnly
+      />
+    );
+    expect(screen.getAllByRole("button", { name: RETRY_NAME })).toHaveLength(1);
+    expect(
+      screen.getByRole("button", { name: "Retry Map image" })
+    ).toBeTruthy();
   });
 });

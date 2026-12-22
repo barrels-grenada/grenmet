@@ -56,7 +56,8 @@ day is therefore the sheet's hours 20 to 23 of the day before and 0 to 19 of the
   keeps the column. The GMS lead need not do this: saving a CSV again in Excel can change its values.
 - **Deletion.** After the final go or stop (not an extension), the platform runtime, the reviewer and
   the GMS lead each delete their own CSV copies, exports and differences files, also from the message
-  they were sent in. The sheet of the test before the run is deleted after the test.
+  they were sent in. The sheet of the test before the run is deleted after the test, also the hours
+  loaded into the local test register.
 - **What stays.** Nobody deletes the workbook or anything in eRegister. The explanations stay in the
   private log.
 

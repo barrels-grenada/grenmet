@@ -386,13 +386,14 @@ job and nothing writes the new tag. To let that release through:
   - The automatic rollback never touches a Worker ("Automatic rollback"
     below).
   - Never cancel the run while the server is deploying: cancelling stops every
-    job in it and interrupts that deploy, with no rollback and no incident (a
-    stuck Worker job ends by itself after 30 minutes).
+    job in it and interrupts that deploy, with no rollback and no incident. A
+    running Worker job ends by itself after 30 minutes; a waiting one does not.
   - Approve or reject every waiting Worker before the next release: one left
     waiting keeps the run open and holds the `prod-pipeline` lock.
 - **Redeploy one Worker alone:** Actions, `Deploy <app> to Cloudflare Workers`,
   **Run workflow** on the release tag (or `gh workflow run
   deploy-<app>-workers.yml --ref vX.Y.Z`). That run asks for its own approval.
+  To redeploy one Worker use its own workflow, not **Re-run failed jobs**.
 
 ### Release notes checklist
 
@@ -788,10 +789,11 @@ What a person still does:
   run.
 - **Put the Workers back.** The rollback deploys the server only (API and
   Docker web apps). Every `Worker <app>` job of the failed run that succeeded or
-  is still running puts that app on the failed release, which may then be
-  calling an older API: reject any still waiting, and redeploy the others from
-  the previous tag (`gh workflow run deploy-<app>-workers.yml --ref vX.Y.Z`, or
-  the workflow's **Run workflow** button), each with its own approval.
+  is still running puts that app on the failed release. If the server is back on
+  an earlier release, reject any still waiting and put each back from that tag
+  (`gh workflow run deploy-<app>-workers.yml --ref vX.Y.Z`, or the workflow's
+  **Run workflow** button), each with its own approval. If the server stays on
+  the failed release, leave the Workers there until you decide.
 - **Fix forward.** The failed release stays published, but `latest` and the
   release image tags never move to it. Ship the fix in a new release.
 

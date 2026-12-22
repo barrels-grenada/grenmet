@@ -382,7 +382,16 @@ jobs:
           esac
           # The rollback deploys the server only. The Workers of this run are
           # independent of it, so say what they still serve and how to undo it.
-          message+=" The Cloudflare Workers are not rolled back: each \`Worker <app>\` job of $RUN_URL that succeeded or is still running puts that app on $FAILED_TAG; reject any still waiting. Put each back with \`gh workflow run deploy-<app>-workers.yml --ref ${PREVIOUS_TAG:-<previous tag>}\` (or Actions, \"Deploy <app> to Cloudflare Workers\", Run workflow on that tag); each asks for its own approval."
+          # Only a rollback that passed puts the server back for certain: after
+          # any other outcome, moving the Workers back could strand them on an
+          # older release than the API.
+          message+=" The Cloudflare Workers are not rolled back: each \`Worker <app>\` job of $RUN_URL that succeeded or is still running puts that app on $FAILED_TAG."
+          put_back="reject any still waiting and put each back with \`gh workflow run deploy-<app>-workers.yml --ref ${PREVIOUS_TAG:-<previous tag>}\` (or Actions, \"Deploy <app> to Cloudflare Workers\", Run workflow on that tag); each asks for its own approval."
+          if [[ "$JOB_STATUS" == success && "$DECISION" == rollback ]]; then
+            message+=" Now $put_back"
+          else
+            message+=" If the server is back on an earlier release, $put_back If it stays on $FAILED_TAG, leave the Workers there until you decide."
+          fi
           if [[ -z "$INCIDENT" ]]; then
             gh label create incident --repo "$GITHUB_REPOSITORY" --color B60205 \
               --description "Production incident: a release failed or was rolled back" 2>/dev/null || true

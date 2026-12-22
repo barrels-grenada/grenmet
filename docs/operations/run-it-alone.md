@@ -135,6 +135,11 @@ Do it before you debug. **How long.** Not measured; it is one redeploy.
 5. Approve the deployment as in section 1, step 4. **[phone]**
 6. Do not republish an old release to retry it (`deployment.md`, "Rollback to
    previous version").
+7. **The Workers are separate.** If the server is back on an earlier release,
+   redeploy each Worker from that tag: **Actions → Deploy `<app>` to Cloudflare
+   Workers → Run workflow**, each with its own approval **[phone]**. If the
+   server stays on the failed release, leave the Workers there until you decide
+   (`release-runbook.md`, "Automatic rollback").
 
 Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). It acts only when the
 `smoke` phase fails; any other failed phase opens an incident issue and waits for

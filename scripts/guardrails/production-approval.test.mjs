@@ -36,6 +36,10 @@ const PAGES_PREVIEW = "pages-preview-deploy.yml";
 const SERVER_ROLLED_BACK =
   /Rolled back the server \(API and Docker web apps\)/u;
 const WHOLE_RELEASE_GONE = /v2\.0\.1 is not live/u;
+const IF_SERVER_BACK = "If the server is back on an earlier release";
+const CONTINUE_ON_ERROR = /continue-on-error/u;
+const PERMISSIONS_KEY = /^[ \t]*permissions:/gmu;
+const READ_ONLY_PERMISSIONS = /^permissions:\n {2}contents: read\n(?! )/mu;
 const JOB_HEADER = /^ {2}([A-Za-z0-9_-]+):[ \t]*\n/gmu;
 const RELEASE_TRIGGER =
   /^ {2}release:|^on:[ \t]*(?:release\b|\[[^\]]*\brelease\b)/mu;
@@ -247,6 +251,12 @@ test("a Worker workflow is called by releases, can be redeployed alone and keeps
     assert.match(before, REFERENCE_SCRIPT, name);
     assert.match(before, REFERENCE_CONDITION, name);
     assert.doesNotMatch(source, CHECKOUT_REF, name);
+    // A failed check or step stops the deploy and shows as failed, with no more
+    // than read access.
+    assert.doesNotMatch(jobsOf(name).get("deploy"), JOB_IF, name);
+    assert.doesNotMatch(source, CONTINUE_ON_ERROR, name);
+    assert.equal(source.match(PERMISSIONS_KEY)?.length, 1, name);
+    assert.match(source, READ_ONLY_PERMISSIONS, name);
     assert.deepEqual([...before.matchAll(SECRET_REFERENCE)], [], name);
     assert.equal(reachesProduction(before), false, name);
   }
@@ -314,8 +324,17 @@ test("the rollback report says the Workers were not rolled back and how to put t
     ),
     rolledBack
   );
+  assert.ok(!rolledBack.includes(IF_SERVER_BACK), rolledBack);
+  // Anywhere else the server may still be on the failed release, so putting the
+  // Workers back is never advised without saying when.
   for (const outcome of [
-    { JOB_STATUS: "success", DECISION: "stop", REASON: "contract migration" },
+    {
+      JOB_STATUS: "success",
+      DECISION: "stop",
+      REASON: "contract migration",
+      PREVIOUS_TAG: "v2.0.0",
+    },
+    { JOB_STATUS: "success", DECISION: "stop", REASON: "no earlier release" },
     { JOB_STATUS: "failure", DECISION: "rollback", PREVIOUS_TAG: "v2.0.0" },
     { JOB_STATUS: "failure" },
   ]) {
@@ -324,5 +343,12 @@ test("the rollback report says the Workers were not rolled back and how to put t
     assert.ok(text.includes("`Worker <app>`"), text);
     assert.ok(text.includes("deploy-<app>-workers.yml --ref"), text);
     assert.ok(text.includes("actions/runs/1"), text);
+    assert.ok(text.includes(IF_SERVER_BACK), text);
+    assert.ok(
+      text.includes(
+        "If it stays on v2.0.1, leave the Workers there until you decide."
+      ),
+      text
+    );
   }
 });

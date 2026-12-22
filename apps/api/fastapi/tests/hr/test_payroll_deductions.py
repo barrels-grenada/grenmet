@@ -20,6 +20,7 @@ from src.auth.models import RoleAssignmentScope, User
 from src.database import async_session_factory
 from src.hr.models import Organisation
 from src.hr.payroll import statutory
+from src.hr.payroll.models import TaxBand, TaxTable
 from tests.factories import assign_role, make_role_with_permission, make_user
 from tests.hr.payroll_setup import (
     API,
@@ -531,6 +532,11 @@ async def test_tax_table_refuses_a_band_without_a_usable_width(
     assert f"band {band_number}" in detail
     assert "gaa" not in detail
     assert "BANDS" not in detail
+    listed = await async_client.get(
+        f"{API}/statutory-tables?organisation_id=gaa", headers=actor
+    )
+    assert listed.status_code == 200, listed.text
+    assert "BANDS" not in {t["code"] for t in listed.json()["tax_tables"]}
 
 
 @pytest.mark.usefixtures("totp_keys")
@@ -546,7 +552,7 @@ async def test_tax_table_refuses_a_negative_band_width(
         headers=actor,
         json=_tax_table_body([{"width_minor": -5, "rate": "0.1"}, {"rate": "0.2"}]),
     )
-    assert refused.status_code in {400, 422}, refused.text
+    assert refused.status_code == 422, refused.text
 
 
 @pytest.mark.usefixtures("totp_keys")
@@ -807,3 +813,52 @@ async def test_refresh_needs_read_amounts_and_shows_no_money(
             await fresh.execute(
                 text("UPDATE hr.pay_deduction_line SET source_rule_state = 'CONFIRMED'")
             )
+
+
+@pytest.mark.usefixtures("totp_keys")
+async def test_confirming_a_tax_table_checks_its_stored_band_widths(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    await departments(db_async)
+    creator = await make_user(db_async, superuser=True)
+    table = TaxTable(
+        organisation_id="gaa",
+        code="STORED",
+        name="Stored table",
+        method="ANNUALISED",
+        annual_allowance_minor=0,
+        effective_from=date(2032, 1, 1),
+        rule_state="PROVISIONAL",
+        created_by_user_id=creator.id,
+    )
+    db_async.add(table)
+    await db_async.flush()
+    db_async.add_all(
+        [
+            TaxBand(
+                tax_table_id=table.id,
+                sort_order=1,
+                width_minor=None,
+                rate=Decimal("0.1"),
+            ),
+            TaxBand(
+                tax_table_id=table.id,
+                sort_order=2,
+                width_minor=None,
+                rate=Decimal("0.2"),
+            ),
+        ]
+    )
+    await db_async.commit()
+    confirmer = await headers_for(
+        db_async, await make_user(db_async, superuser=True), mfa=True
+    )
+    url = f"{API}/statutory-tables/tax/{table.id}/state"
+    refused = await async_client.put(
+        url, headers=confirmer, json={"rule_state": "CONFIRMED", "note": "Checked"}
+    )
+    assert refused.status_code == 400, refused.text
+    assert "band 1" in refused.json()["detail"]
+    await db_async.refresh(table)
+    assert table.rule_state == "PROVISIONAL"
+    assert table.confirmed_by_user_id is None

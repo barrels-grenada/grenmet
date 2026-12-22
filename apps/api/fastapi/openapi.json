@@ -43298,6 +43298,81 @@
         }
       }
     },
+    "/api/v1/notifications/notices/options": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "List who a notice can be sent to",
+        "description": "The organisation's departments, and the roles held in it, with how many people a notice to each would reach now (the sender and people with both channels off are not counted). Requires notifications.notice.send in the organisation.",
+        "operationId": "notificationsListNotificationNoticeOptions",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeTargetsPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Insufficient scope for this organisation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/notices": {
       "post": {
         "tags": [
@@ -43391,7 +43466,7 @@
             }
           },
           "429": {
-            "description": "Ten notices an hour per sender",
+            "description": "Ten notices an hour per sender; the wait in seconds is in Retry-After and in `retry_after`",
             "content": {
               "application/json": {
                 "schema": {
@@ -146700,6 +146775,55 @@
         "title": "NoticeCreate",
         "description": "A notice to a department, a role, or a role within a department."
       },
+      "NoticeDepartmentOption": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "recipients": {
+            "type": "integer",
+            "title": "Recipients",
+            "description": "People a notice to it would reach now"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "recipients"
+        ],
+        "title": "NoticeDepartmentOption"
+      },
+      "NoticeRoleOption": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The value to send as `role`"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "recipients": {
+            "type": "integer",
+            "title": "Recipients",
+            "description": "People a notice to it would reach now"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "recipients"
+        ],
+        "title": "NoticeRoleOption"
+      },
       "NoticeSentPublic": {
         "properties": {
           "recipients": {
@@ -146712,6 +146836,31 @@
           "recipients"
         ],
         "title": "NoticeSentPublic"
+      },
+      "NoticeTargetsPublic": {
+        "properties": {
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeDepartmentOption"
+            },
+            "type": "array",
+            "title": "Departments"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeRoleOption"
+            },
+            "type": "array",
+            "title": "Roles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "departments",
+          "roles"
+        ],
+        "title": "NoticeTargetsPublic",
+        "description": "What the caller may name in a notice."
       },
       "NotificationParams": {
         "properties": {

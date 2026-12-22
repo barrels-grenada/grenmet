@@ -11,6 +11,7 @@ from . import notices, service
 from .schemas import (
     NoticeCreate,
     NoticeSentPublic,
+    NoticeTargetsPublic,
     NotificationPreferencePublic,
     NotificationPreferenceUpdateList,
     NotificationPublic,
@@ -282,6 +283,30 @@ async def delete_notification_snooze(
     )
 
 
+@router.get(
+    "/notices/options",
+    response_model=NoticeTargetsPublic,
+    status_code=200,
+    summary="List who a notice can be sent to",
+    description="The organisation's departments, and the roles held in it, with how many people a notice to each would reach now (the sender and people with both channels off are not counted). Requires notifications.notice.send in the organisation.",
+    responses={
+        403: {
+            "model": ApiError,
+            "description": "Insufficient scope for this organisation",
+        },
+    },
+)
+async def list_notification_notice_options(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    organisation_id: str | None = None,
+) -> Any:
+    return await notices.list_targets(
+        session=session, actor=current_user, organisation_id=organisation_id
+    )
+
+
 @router.post(
     "/notices",
     response_model=NoticeSentPublic,
@@ -295,7 +320,10 @@ async def delete_notification_snooze(
             "description": "Insufficient scope for this organisation",
         },
         404: {"model": ApiError, "description": "Unknown department or role"},
-        429: {"model": ApiError, "description": "Ten notices an hour per sender"},
+        429: {
+            "model": ApiError,
+            "description": "Ten notices an hour per sender; the wait in seconds is in Retry-After and in `retry_after`",
+        },
     },
 )
 async def send_notification_notice(

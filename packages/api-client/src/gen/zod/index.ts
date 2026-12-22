@@ -11054,7 +11054,10 @@ export { nhcPrefillSchema } from "./nhcPrefillSchema.js";
 export { nhcPullRequestSchema } from "./nhcPullRequestSchema.js";
 export { nhcSourceCheckSchema } from "./nhcSourceCheckSchema.js";
 export { noticeCreateSchema } from "./noticeCreateSchema.js";
+export { noticeDepartmentOptionSchema } from "./noticeDepartmentOptionSchema.js";
+export { noticeRoleOptionSchema } from "./noticeRoleOptionSchema.js";
 export { noticeSentPublicSchema } from "./noticeSentPublicSchema.js";
+export { noticeTargetsPublicSchema } from "./noticeTargetsPublicSchema.js";
 export { notificationParamsSchema } from "./notificationParamsSchema.js";
 export { notificationPreferencePublicSchema } from "./notificationPreferencePublicSchema.js";
 export { notificationPreferenceUpdateListSchema } from "./notificationPreferenceUpdateListSchema.js";
@@ -11140,6 +11143,16 @@ export {
   notificationsGetUnreadCountStatus403Schema,
   notificationsGetUnreadCountStatus422Schema,
 } from "./notificationsGetUnreadCountSchema.js";
+export {
+  notificationsListNotificationNoticeOptionsErrorSchema,
+  notificationsListNotificationNoticeOptionsQueryOrganisationIdSchema,
+  notificationsListNotificationNoticeOptionsQuerySchema,
+  notificationsListNotificationNoticeOptionsResponseSchema,
+  notificationsListNotificationNoticeOptionsStatus200Schema,
+  notificationsListNotificationNoticeOptionsStatus401Schema,
+  notificationsListNotificationNoticeOptionsStatus403Schema,
+  notificationsListNotificationNoticeOptionsStatus422Schema,
+} from "./notificationsListNotificationNoticeOptionsSchema.js";
 export {
   notificationsMarkAllNotificationsReadErrorSchema,
   notificationsMarkAllNotificationsReadResponseSchema,

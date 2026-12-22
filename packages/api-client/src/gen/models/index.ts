@@ -1047,7 +1047,10 @@ export { nhcPrefillRequestPropertiesKindEnum } from "./NhcPrefillRequestProperti
 export type { NhcPullRequest } from "./NhcPullRequest.js";
 export type { NhcSourceCheck } from "./NhcSourceCheck.js";
 export type { NoticeCreate } from "./NoticeCreate.js";
+export type { NoticeDepartmentOption } from "./NoticeDepartmentOption.js";
+export type { NoticeRoleOption } from "./NoticeRoleOption.js";
 export type { NoticeSentPublic } from "./NoticeSentPublic.js";
+export type { NoticeTargetsPublic } from "./NoticeTargetsPublic.js";
 export type { NotificationParams } from "./NotificationParams.js";
 export type { NotificationPreferencePublic } from "./NotificationPreferencePublic.js";
 export type { NotificationPreferenceUpdate } from "./NotificationPreferenceUpdate.js";

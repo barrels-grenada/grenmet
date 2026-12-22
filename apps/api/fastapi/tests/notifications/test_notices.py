@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth.models import RoleAssignmentScope, User
-from src.notifications.models import Notification
+from src.notifications.models import Notification, NotificationPreference
 from src.staff.models import Organisation
 from tests.factories import (
     assign_role,
@@ -18,6 +18,7 @@ from tests.factories import (
 from tests.utils.user import user_authentication_headers_async
 
 URL = "/api/v1/notifications/notices?organisation_id=gaa"
+OPTIONS_URL = "/api/v1/notifications/notices/options?organisation_id=gaa"
 EVENT = "notifications.notice"
 
 
@@ -236,6 +237,9 @@ async def test_a_sender_may_send_ten_notices_an_hour(
 
     assert codes == [201] * 10 + [429]
     assert elsewhere.status_code == 201
+    refused = await async_client.post(URL, headers=headers, json=body)
+    assert 3500 < int(refused.headers["Retry-After"]) <= 3600
+    assert refused.json()["retry_after"] == int(refused.headers["Retry-After"])
 
 
 async def test_sends_by_one_sender_take_a_per_sender_lock() -> None:
@@ -245,3 +249,105 @@ async def test_sends_by_one_sender_take_a_per_sender_lock() -> None:
 
     source = inspect.getsource(notices.send_notice)
     assert source.index("pg_advisory_xact_lock") < source.index("sent_lately")
+
+
+async def test_options_need_the_notice_permission(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    manager = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, "notifications.manage")
+    await assign_role(
+        db_async,
+        user=manager,
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="gaa",
+    )
+
+    response = await async_client.get(
+        OPTIONS_URL, headers=await _headers(async_client, manager)
+    )
+
+    assert response.status_code == 403
+
+
+async def test_options_never_show_another_organisation(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    sender = await _sender(db_async)
+    db_async.add(Organisation(id="notice-else", code="notice-else", name="Else"))
+    await db_async.commit()
+    await make_department(db_async, "notice_far", organisation_id="notice-else")
+    role, _ = await make_role_with_permission(
+        db_async, "roster.view", role_name="notice_far_role"
+    )
+    await assign_role(
+        db_async,
+        user=await make_user(db_async),
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="notice-else",
+    )
+    headers = await _headers(async_client, sender)
+
+    own = await async_client.get(OPTIONS_URL, headers=headers)
+    foreign = await async_client.get(
+        OPTIONS_URL.replace("gaa", "notice-else"), headers=headers
+    )
+
+    assert own.status_code == 200, own.text
+    assert "notice_far" not in [d["id"] for d in own.json()["departments"]]
+    assert role.name not in [r["key"] for r in own.json()["roles"]]
+    assert foreign.status_code == 403
+
+
+async def test_option_counts_equal_the_number_notified(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    sender = await _sender(db_async)
+    await make_department(db_async, "notice_count")
+    await make_department(db_async, "notice_empty")
+    role, _ = await make_role_with_permission(
+        db_async, "roster.view", role_name="notice_counted"
+    )
+    told, muted, inactive = [await make_user(db_async) for _ in range(3)]
+    for user in (sender, told, muted, inactive):
+        await make_employee(db_async, user=user, department_id="notice_count")
+        await assign_role(
+            db_async,
+            user=user,
+            role=role,
+            scope=RoleAssignmentScope.ALL,
+            organisation_id="gaa",
+        )
+    db_async.add(
+        NotificationPreference(
+            user_id=muted.id, event_key=EVENT, bell_enabled=False, email_enabled=False
+        )
+    )
+    inactive.is_active = False
+    await db_async.commit()
+    headers = await _headers(async_client, sender)
+
+    options = (await async_client.get(OPTIONS_URL, headers=headers)).json()
+
+    departments = {d["id"]: d for d in options["departments"]}
+    roles = {r["key"]: r for r in options["roles"]}
+    assert departments["notice_empty"]["recipients"] == 0
+    assert departments["notice_count"]["recipients"] == 1
+    assert roles[role.name] == {
+        "key": role.name,
+        "name": "Notice counted",
+        "recipients": 1,
+    }
+    assert str(told.id) not in str(options)
+    assert told.email not in str(options)
+    for target, expected in (
+        ({"department_id": "notice_empty"}, 0),
+        ({"department_id": "notice_count"}, 1),
+        ({"role": role.name}, 1),
+    ):
+        sent = await async_client.post(
+            URL, headers=headers, json={"title": "A", "message": "B", **target}
+        )
+        assert sent.json() == {"recipients": expected}, target

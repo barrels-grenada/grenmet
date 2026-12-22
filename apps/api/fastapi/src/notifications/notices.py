@@ -6,15 +6,16 @@ department, a role, or both. It lands in each recipient's inbox as the
 applies. Nothing is stored beyond the notifications and one audit entry.
 """
 
+import math
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.audit.models import AuditEntry
-from src.auth.models import Role, User
+from src.auth.models import Role, User, UserRoleAssignment
 from src.exceptions import AppException, NotFoundError
 from src.staff.models import Department, EmploymentRecord, live_employment_clause
 from src.utils.datetime import utc_now
@@ -22,7 +23,13 @@ from src.utils.timezones import local_today
 
 from . import events
 from . import service as notification_service
-from .schemas import NoticeCreate, NoticeSentPublic
+from .schemas import (
+    NoticeCreate,
+    NoticeDepartmentOption,
+    NoticeRoleOption,
+    NoticeSentPublic,
+    NoticeTargetsPublic,
+)
 
 NOTICE = "notifications.notice"
 SEND_PERMISSION = "notifications.notice.send"
@@ -46,15 +53,31 @@ def register() -> None:
     )
 
 
+async def _authorised_organisation(
+    session: AsyncSession, actor: User, organisation_id: str | None
+) -> str:
+    from src.auth import organisation_scope
+
+    organisation_id = await organisation_scope.resolve_organisation(
+        session, actor, organisation_id
+    )
+    await organisation_scope.require_organisation_permission(
+        session, actor, organisation_id, SEND_PERMISSION
+    )
+    return organisation_id
+
+
 async def _recipients(
-    session: AsyncSession, organisation_id: str, payload: NoticeCreate
+    session: AsyncSession,
+    organisation_id: str,
+    *,
+    department_id: str | None = None,
+    role_name: str | None = None,
 ) -> set[uuid.UUID]:
-    department_id = payload.department_id
     if department_id is not None:
         department = await session.get(Department, department_id)
         if department is None or department.organisation_id != organisation_id:
             raise NotFoundError("Unknown department")
-    role_name = payload.role
     if role_name is not None:
         known = await session.scalar(select(Role.id).where(Role.name == role_name))
         if known is None:
@@ -96,6 +119,70 @@ async def _recipients(
     )
 
 
+def _role_label(name: str) -> str:
+    words = name.replace("_", "-").split("-")
+    label = " ".join(
+        word.upper() if word in {"cap", "gms", "hr", "mbia"} else word for word in words
+    )
+    return label[:1].upper() + label[1:]
+
+
+async def list_targets(
+    *, session: AsyncSession, actor: User, organisation_id: str | None
+) -> NoticeTargetsPublic:
+    """What this sender may name in a notice, with how many people each reaches.
+
+    Counts use the send's own recipient query and channel rules, sender excluded.
+    Only roles held in this organisation are listed, so another organisation's
+    role names never appear.
+    """
+    organisation_id = await _authorised_organisation(session, actor, organisation_id)
+
+    async def reach(recipients: set[uuid.UUID]) -> int:
+        return await notification_service.count_reachable(
+            session,
+            event_key=NOTICE,
+            organisation_id=organisation_id,
+            recipients=recipients,
+            exclude=(actor.id,),
+        )
+
+    departments = [
+        NoticeDepartmentOption(
+            id=department.id,
+            name=department.name,
+            recipients=await reach(
+                await _recipients(session, organisation_id, department_id=department.id)
+            ),
+        )
+        for department in (
+            await session.scalars(
+                select(Department)
+                .where(Department.organisation_id == organisation_id)
+                .order_by(Department.name)
+            )
+        ).all()
+    ]
+    role_names = await session.scalars(
+        select(Role.name)
+        .join(UserRoleAssignment, UserRoleAssignment.role_id == Role.id)
+        .where(UserRoleAssignment.organisation_id == organisation_id)
+        .distinct()
+        .order_by(Role.name)
+    )
+    roles = []
+    for name in role_names.all():
+        holders = await _recipients(session, organisation_id, role_name=name)
+        # A role nobody holds now (ended or own-record-only grants) is left out.
+        if holders:
+            roles.append(
+                NoticeRoleOption(
+                    key=name, name=_role_label(name), recipients=await reach(holders)
+                )
+            )
+    return NoticeTargetsPublic(departments=departments, roles=roles)
+
+
 async def send_notice(
     *,
     session: AsyncSession,
@@ -103,14 +190,7 @@ async def send_notice(
     organisation_id: str | None,
     payload: NoticeCreate,
 ) -> NoticeSentPublic:
-    from src.auth import organisation_scope
-
-    organisation_id = await organisation_scope.resolve_organisation(
-        session, actor, organisation_id
-    )
-    await organisation_scope.require_organisation_permission(
-        session, actor, organisation_id, SEND_PERMISSION
-    )
+    organisation_id = await _authorised_organisation(session, actor, organisation_id)
     if payload.department_id is None and payload.role is None:
         raise AppException("Name a department, a role, or both", 400)
     # Serialise one sender's sends: parallel requests would all count the same
@@ -120,18 +200,37 @@ async def send_notice(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
         {"key": f"notifications.notice.send:{actor.id}"},
     )
-    sent_lately = await session.scalar(
-        select(func.count())
-        .select_from(AuditEntry)
-        .where(
-            AuditEntry.entity_type == AUDIT_ENTITY,
-            AuditEntry.actor_user_id == actor.id,
-            AuditEntry.created_at >= utc_now() - timedelta(hours=1),
+    window = timedelta(hours=1)
+    sent_lately = (
+        await session.scalars(
+            select(AuditEntry.created_at)
+            .where(
+                AuditEntry.entity_type == AUDIT_ENTITY,
+                AuditEntry.actor_user_id == actor.id,
+                AuditEntry.created_at >= utc_now() - window,
+            )
+            .order_by(AuditEntry.created_at.desc())
+            .limit(HOURLY_LIMIT)
         )
+    ).all()
+    if len(sent_lately) >= HOURLY_LIMIT:
+        # A place frees up when the oldest counted send leaves the window.
+        wait = (sent_lately[-1] + window - utc_now()).total_seconds()
+        seconds = max(1, math.ceil(wait))
+        refusal = AppException(
+            "Too many notices sent this hour; try again later",
+            429,
+            headers={"Retry-After": str(seconds)},
+        )
+        # In the body too: the web apps' API client does not pass headers on.
+        refusal.extra["retry_after"] = seconds
+        raise refusal
+    recipients = await _recipients(
+        session,
+        organisation_id,
+        department_id=payload.department_id,
+        role_name=payload.role,
     )
-    if (sent_lately or 0) >= HOURLY_LIMIT:
-        raise AppException("Too many notices sent this hour; try again later", 429)
-    recipients = await _recipients(session, organisation_id, payload)
     notice_id = str(uuid.uuid4())
     count = await notification_service.notify(
         session,

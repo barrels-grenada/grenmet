@@ -100,31 +100,36 @@ with the evidence kept in the issue:
 4. Confirm the missing-hour alert flag decision (plan, section 4.3) and that the observers
    know approval does not send anything.
 
-**A whole day on staging with one command.** For step 3, a person runs this from
-`apps/api/fastapi`:
-
-```bash
-uv run --frozen --package fast-back python scripts/rehearse_observation_day.py --day 2026-12-29
-```
-
-It records and approves 24 made-up hours for that past UTC day, as an observer does. Then it
-does daily checks 1 to 3 and the export of check 5 (section 3), one line each: PASS or FAIL.
-
-- **Turn sending off on staging before the chosen day begins** (20:00 in Grenada the evening
-  before). A day on which sending was still on for any hour is refused, because check 3 could
-  not pass.
-- It only talks to staging. It also refuses to start while sending is on, or when the day
-  already holds an hour, also a rejected one.
-- It never deletes, so the hours stay in staging's register. Use a new day each time, and one
-  that the observers do not practise on.
-- The account needs `eregister-observer` and `gms-lead` on staging. It is read from the
-  environment only: `REHEARSAL_EMAIL`, `REHEARSAL_PASSWORD` and, for an account with an
-  authenticator, `REHEARSAL_CODE` (a fresh code each time). Type the password with
-  `read -rs REHEARSAL_PASSWORD && export REHEARSAL_PASSWORD`, so that it stays out of the
-  shell history, and never put any of them in a file here.
-
 The switch is a database setting, not an environment value: it changes with no deploy,
 and a restart does not reset it.
+
+**A whole day on staging with one command.** It does the first half of step 3 for a full day:
+it records and approves 24 made-up hours for a past UTC day, as an observer does, and then does
+daily checks 1 to 3 and the export of check 5 (section 3), one line each: PASS or FAIL.
+Pressing publish and email by hand and seeing both refused stays a step for a person.
+
+Run it from `apps/api/fastapi`, from 00:30 UTC after the chosen day. It asks for the account
+and forgets it when it ends; leave the code empty for an account without an authenticator:
+
+```bash
+(read -rp "Email: " REHEARSAL_EMAIL; read -rsp "Password: " REHEARSAL_PASSWORD; echo; read -rp "Code: " REHEARSAL_CODE; export REHEARSAL_EMAIL REHEARSAL_PASSWORD REHEARSAL_CODE; uv run --frozen --package fast-back python scripts/rehearse_observation_day.py --day 2026-12-29)
+```
+
+- **Turn sending off on staging before the chosen day begins** (20:00 in Grenada the evening
+  before). A day on which sending was still on is refused, because check 3 could not pass.
+- It only talks to staging. It also refuses to start while sending is on, or when the day
+  already holds an hour, also a rejected one.
+- Use your own staging account with `eregister-observer` and `gms-lead` (GMS Admin on staging,
+  Users, Manage roles and access), never a borrowed one. Take a role that you only needed for
+  this away again afterwards. Never put the password in a file here.
+- **The hours stay in staging's register as approved reports of the real station.** Never
+  publish, email, recover, correct or approve one afterwards. Before sending goes on again on
+  staging, confirm where staging sends. Staging's public weather pages show these hours too,
+  and its export does not mark them as made up: never use it for check 5. Use a new day each
+  time, and one that the observers do not practise on.
+- Exit status: 0 every check passed, 1 a check failed or the run stopped part way, 2 it refused
+  to start and recorded nothing. **After a FAIL in check 1 or 3, or a run that stopped,** turn
+  sending off (section 6), look at the sends of that day's hours and reject a leftover draft.
 
 ## 3. Daily checks (each UTC day, after 00:30 UTC for the day before)
 

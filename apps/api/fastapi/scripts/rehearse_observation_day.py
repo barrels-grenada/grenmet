@@ -19,6 +19,10 @@ and, when the account signs in with a code, ``REHEARSAL_CODE``. It needs the rol
 
 Exit status: 0 every check passed, 1 a check failed or the run stopped part way, 2 it
 refused to start and recorded nothing.
+
+The switch is read just before each approval. If somebody turns sending on between the two
+calls, that one hour can still be queued: nothing here can close that gap, so check 3 looks
+for it, and a run that stops says to look.
 """
 
 import argparse
@@ -38,6 +42,8 @@ STATION: Final = "78958"
 HOURS: Final = range(24)
 #: The missing-hours page and a recovery look back this far (``missing_hours.MAX_DAYS``).
 MAX_AGE_DAYS: Final = 31
+#: The deliveries page counts an hour only after this (``deliveries.ON_TIME_MINUTES``).
+LAST_HOUR_COUNTS_AFTER: Final = timedelta(days=1, minutes=30)
 NOTE: Final = "Rehearsal on staging: made-up values."
 TIMEOUT_SECONDS: Final = 30
 USER_AGENT: Final = "Barrels-Rehearsal/1"
@@ -87,6 +93,8 @@ def check_day(day: date, now: datetime) -> None:
     today = now.astimezone(UTC).date()
     if day >= today:
         raise Refused(f"{day} has not ended in UTC. Choose a past day.")
+    if now < start_of(day) + LAST_HOUR_COUNTS_AFTER:
+        raise Refused(f"The last hour of {day} counts from 00:30 UTC. Wait until then.")
     if day < today - timedelta(days=MAX_AGE_DAYS - 1):
         raise Refused(f"{day} is too old: choose one of the last {MAX_AGE_DAYS} days.")
 
@@ -126,6 +134,8 @@ class Rehearsal:
         self.start = start_of(day)
         self.end = self.start + timedelta(days=1)
         self.saved: dict[datetime, tuple[str, dict[str, str]]] = {}
+        #: A save was tried. Its answer can be lost, so ``saved`` alone is no proof.
+        self.writing = False
 
     async def call(self, method: str, path: str, **options: Any) -> Any:
         try:
@@ -211,6 +221,7 @@ class Rehearsal:
         for hour in HOURS:
             at = self.start + timedelta(hours=hour)
             body = made_up_hour(self.day, hour)
+            self.writing = True
             saved = await self.call(
                 "POST",
                 f"{REGISTER}/observations",
@@ -234,9 +245,13 @@ class Rehearsal:
         return [] if await self.sending_is_off() else ["sending is on"]
 
     async def check_hours(self) -> list[str]:
-        return [
+        hours = await self.missing_hours()
+        wrong = (
+            [] if len(hours) == len(HOURS) else [f"the page lists {len(hours)} hours"]
+        )
+        return wrong + [
             f"{hour['hour'][11:13]} UTC is {hour['status']} ({hour['observation_state']})"
-            for hour in await self.missing_hours()
+            for hour in hours
             if (hour["status"], hour["observation_state"]) != ("recorded", "accepted")
         ]
 
@@ -305,6 +320,7 @@ async def run(
     """The whole rehearsal. Returns the exit status."""
     session = ""
     rehearsal: Rehearsal | None = None
+    filled = False
     try:
         check_day(day, datetime.now(UTC))
         account = credentials(environ)
@@ -321,33 +337,51 @@ async def run(
         except Stopped as stop:
             raise Refused(str(stop)) from stop
         await rehearsal.record_and_approve()
+        filled = True
         say(f"Recorded and approved {len(rehearsal.saved)} made-up hours for {day}.")
         return 0 if await rehearsal.checks(say) else 1
     except Refused as refusal:
         say(f"REFUSED  {refusal} No hour was recorded.")
         return 2
     except Stopped as stop:
-        written = len(rehearsal.saved) if rehearsal else 0
         say(f"FAIL  Stopped: {stop}")
-        say(
-            f"At least {written} hours of {day} stay in the register. Choose another day next time."
-        )
         return 1
     finally:
+        # Also after Ctrl+C or an error nobody expected: say what is left behind.
+        if rehearsal and rehearsal.writing and not filled:
+            say(
+                f"At least {len(rehearsal.saved)} hours of {day} stay in the register."
+                " Turn sending off, look at the sends of these hours and reject the one"
+                " that is still a draft. Choose another day next time."
+            )
         if session:
-            body = {"session_token": session}
-            try:
-                await client.post(f"{API}/auth/sessions/logout", json=body)
-            except httpx.HTTPError:
-                say("Could not sign out; the session ends by itself.")
+            await _sign_out(client, session, say)
 
 
-async def _main(day: date) -> int:
-    async with httpx.AsyncClient(
+async def _sign_out(client: httpx.AsyncClient, session: str, say: Say) -> None:
+    try:
+        answer = await client.post(
+            f"{API}/auth/sessions/logout", json={"session_token": session}
+        )
+        problem = "" if answer.is_success else str(answer.status_code)
+    except httpx.HTTPError as error:
+        problem = type(error).__name__
+    if problem:
+        say(f"Could not sign out ({problem}); the session ends by itself.")
+
+
+def staging_client() -> httpx.AsyncClient:
+    """No proxy or certificate setting of the shell may touch a call with a password."""
+    return httpx.AsyncClient(
         base_url=STAGING,
         timeout=TIMEOUT_SECONDS,
         headers={"User-Agent": USER_AGENT},
-    ) as client:
+        trust_env=False,
+    )
+
+
+async def _main(day: date) -> int:
+    async with staging_client() as client:
         return await run(client, day, os.environ)
 
 

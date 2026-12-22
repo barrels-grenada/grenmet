@@ -86,12 +86,21 @@ _WEATHER_RANGES: tuple[tuple[range, str], ...] = (
 )
 
 
+# The longest group these decoders read is five digits; a longer run is no reading.
+MAX_GROUP_DIGITS = 5
+# The range the monthly totals and the climate indices accept.
+MAX_RAIN_MM = 1000.0
+
+
 def _value(workbook: dict[str, Any], key: str) -> str:
+    """A stored field as keyed; a value of any other type than text is left out."""
     value = workbook.get(key)
-    return str(value).strip() if value is not None else ""
+    return value.strip() if isinstance(value, str) else ""
 
 
 def _number(text_value: str) -> float | None:
+    if not text_value.isascii():
+        return None
     try:
         result = float(text_value)
     except ValueError:
@@ -101,7 +110,11 @@ def _number(text_value: str) -> float | None:
 
 def _digits(text_value: str) -> bool:
     """ASCII 0-9 only: ``isdigit`` also passes signs like "²" that ``int`` refuses."""
-    return text_value.isascii() and text_value.isdecimal()
+    return (
+        text_value.isascii()
+        and text_value.isdecimal()
+        and len(text_value) <= MAX_GROUP_DIGITS
+    )
 
 
 def _code(text_value: str) -> int | None:
@@ -233,11 +246,19 @@ def tendency(code: str) -> PressureTrend | None:
     return "rising" if value < 4 else "steady" if value == 4 else "falling"
 
 
+def _millimetres(text_value: str) -> float | None:
+    """A total saved as plain millimetres; none outside the possible range."""
+    value = _number(text_value)
+    return value if value is not None and 0 <= value <= MAX_RAIN_MM else None
+
+
 def rain(text_value: str) -> tuple[float | None, bool]:
     """WMO code table 3590 (RRR): 990 trace, 991-999 tenths of a millimetre."""
     value = _code(text_value)
     if value is None:
-        return _number(text_value), False
+        return _millimetres(text_value), False
+    if value > 999:
+        return None, False
     if value == 990:
         return 0.0, True
     if value > 990:
@@ -249,7 +270,7 @@ def rain_24h_mm(text_value: str) -> float | None:
     """Group 7R24R24R24R24: four digits in tenths of a millimetre, 9999 trace."""
     if _digits(text_value) and len(text_value) == FOUR_DIGIT_GROUP:
         return 0.0 if text_value == "9999" else int(text_value) / 10
-    return _number(text_value)
+    return _millimetres(text_value)
 
 
 def weather(code: str) -> str | None:
@@ -446,10 +467,14 @@ _MONTH_SQL = text(
     ),
     raw AS (
       SELECT station_name, observed_at, state,
-             btrim(wb ->> 's3_rainfall_24h') AS rr,
-             btrim(wb ->> 's3_max_temp') AS tx,
-             btrim(wb ->> 's3_min_temp') AS tn,
-             btrim(wb ->> 'air_temp') AS ta
+             CASE WHEN jsonb_typeof(wb -> 's3_rainfall_24h') = 'string'
+                  THEN btrim(wb ->> 's3_rainfall_24h') END AS rr,
+             CASE WHEN jsonb_typeof(wb -> 's3_max_temp') = 'string'
+                  THEN btrim(wb ->> 's3_max_temp') END AS tx,
+             CASE WHEN jsonb_typeof(wb -> 's3_min_temp') = 'string'
+                  THEN btrim(wb ->> 's3_min_temp') END AS tn,
+             CASE WHEN jsonb_typeof(wb -> 'air_temp') = 'string'
+                  THEN btrim(wb ->> 'air_temp') END AS ta
       FROM usable
     ),
     parsed AS (
@@ -460,7 +485,7 @@ _MONTH_SQL = text(
                CASE WHEN CAST(rr AS int) = 990 THEN 0
                     WHEN CAST(rr AS int) > 990 THEN (CAST(rr AS int) - 990) / 10.0
                     ELSE CAST(rr AS int) END
-             WHEN rr ~ '^[0-9]{1,2}([.][0-9]+)?$' THEN CAST(rr AS numeric)
+             WHEN rr ~ '^[0-9]{1,2}([.][0-9]{1,4})?$' THEN CAST(rr AS numeric)
         END AS rain,
         CASE WHEN tx ~ '^[01]?[0-9]{3}$' THEN
                CASE WHEN length(tx) = 4 AND left(tx, 1) = '1' THEN -1 ELSE 1 END
@@ -468,7 +493,7 @@ _MONTH_SQL = text(
         CASE WHEN tn ~ '^[01]?[0-9]{3}$' THEN
                CASE WHEN length(tn) = 4 AND left(tn, 1) = '1' THEN -1 ELSE 1 END
                * CAST(right(tn, 3) AS int) / 10.0 END AS tmin,
-        CASE WHEN ta ~ '^-?[0-9]{1,2}[.][0-9]+$' AND CAST(ta AS numeric) BETWEEN -10 AND 50
+        CASE WHEN ta ~ '^-?[0-9]{1,2}[.][0-9]{1,4}$' AND CAST(ta AS numeric) BETWEEN -10 AND 50
              THEN CAST(ta AS numeric) END AS tair
       FROM raw
     ),

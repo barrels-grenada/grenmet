@@ -8,6 +8,7 @@ decoded fields in ``PublicObservation`` leave this module.
 import calendar
 import json
 import math
+import re
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
@@ -90,6 +91,23 @@ _WEATHER_RANGES: tuple[tuple[range, str], ...] = (
 MAX_GROUP_DIGITS = 5
 # The range the monthly totals and the climate indices accept.
 MAX_RAIN_MM = 1000.0
+# The strongest gust on record is 220 kt (WMO, Barrow Island 1996).
+MAX_WIND_KT = 250
+# Group 5appp: ppp is three digits in tenths of a hectopascal.
+MAX_PRESSURE_CHANGE_TENTHS = 999
+
+_PLAIN_NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)")
+
+
+def stored_workbook(body: Any) -> dict[str, Any]:
+    """The workbook of a stored body; empty when the body is not an object.
+
+    gaa-admin saves the workbook flat; earlier clients nested it.
+    """
+    if not isinstance(body, dict):
+        return {}
+    nested = body.get("workbook")
+    return nested if isinstance(nested, dict) else body
 
 
 def _value(workbook: dict[str, Any], key: str) -> str:
@@ -99,12 +117,9 @@ def _value(workbook: dict[str, Any], key: str) -> str:
 
 
 def _number(text_value: str) -> float | None:
-    if not text_value.isascii():
+    if not _PLAIN_NUMBER.fullmatch(text_value):
         return None
-    try:
-        result = float(text_value)
-    except ValueError:
-        return None
+    result = float(text_value)
     return result if math.isfinite(result) else None
 
 
@@ -179,10 +194,12 @@ def wind(workbook: dict[str, Any]) -> tuple[bool, int | None, int | None]:
     """(calm, direction in degrees, speed in knots)."""
     raw_dir, raw_speed = _value(workbook, "wind_dir"), _value(workbook, "wind_speed")
     direction = _code(raw_dir)
-    speed = _code(raw_speed)
-    if speed is not None and _value(workbook, "wind_indicator") in {"0", "1"}:
-        speed = round(speed * 1.943844)  # metres per second to knots
-    if direction == 0 and (speed in (None, 0)):
+    speed = _knots(raw_speed, _value(workbook, "wind_indicator"))
+    # A speed that was keyed but left out is not a calm.
+    no_speed_keyed = not raw_speed and isinstance(
+        workbook.get("wind_speed"), str | None
+    )
+    if direction == 0 and (speed == 0 or no_speed_keyed):
         return True, None, 0
     if direction is not None:
         # dd (tens of degrees) as two digits; three digits are whole degrees.
@@ -194,11 +211,15 @@ def wind(workbook: dict[str, Any]) -> tuple[bool, int | None, int | None]:
 
 
 def _knots(raw: str, wind_indicator: str) -> int | None:
-    """A wind group value in knots; the register keys it in m/s or knots (iw)."""
+    """A wind group value in knots; the register keys it in m/s or knots (iw).
+
+    None for a value stronger than any wind can be.
+    """
     value = _code(raw)
     if value is None:
         return None
-    return round(value * 1.943844) if wind_indicator in {"0", "1"} else value
+    knots = round(value * 1.943844) if wind_indicator in {"0", "1"} else value
+    return knots if knots <= MAX_WIND_KT else None
 
 
 def gust(workbook: dict[str, Any]) -> tuple[int | None, int | None]:
@@ -267,9 +288,15 @@ def rain(text_value: str) -> tuple[float | None, bool]:
 
 
 def rain_24h_mm(text_value: str) -> float | None:
-    """Group 7R24R24R24R24: four digits in tenths of a millimetre, 9999 trace."""
+    """Group 7R24R24R24R24: four digits in tenths of a millimetre, 9999 trace.
+
+    Three digits are an older entry keyed as RRR; anything else is plain millimetres.
+    The month summary SQL reads the same three forms.
+    """
     if _digits(text_value) and len(text_value) == FOUR_DIGIT_GROUP:
         return 0.0 if text_value == "9999" else int(text_value) / 10
+    if _digits(text_value) and len(text_value) == THREE_DIGIT_GROUP:
+        return rain(text_value)[0]
     return _millimetres(text_value)
 
 
@@ -291,14 +318,13 @@ def public_status(state: str) -> Literal["provisional", "accepted", "historical"
 
 
 def decode(row: dict[str, Any]) -> PublicObservation:
-    body: dict[str, Any] = row["body"] or {}
-    # gaa-admin saves the workbook flat; earlier clients nested it.
-    nested = body.get("workbook")
-    workbook: dict[str, Any] = nested if isinstance(nested, dict) else body
+    workbook = stored_workbook(row["body"])
     temp = temperature(_value(workbook, "air_temp"))
     dew, relative_humidity = dew_point_and_humidity(_value(workbook, "dew_point"), temp)
     calm, direction, speed_kt = wind(workbook)
     change = _code(_value(workbook, "pressure_change"))
+    if change is not None and change > MAX_PRESSURE_CHANGE_TENTHS:
+        change = None
     amount, trace = rain(_value(workbook, "precip_amount"))
     rain_24h = rain_24h_mm(_value(workbook, "s3_rainfall_24h"))
     oktas = _code(_value(workbook, "total_cloud"))
@@ -428,8 +454,7 @@ async def _day_extremes(
     high: float | None = None
     low: float | None = None
     for (body,) in result.all():
-        nested = (body or {}).get("workbook")
-        workbook: dict[str, Any] = nested if isinstance(nested, dict) else body or {}
+        workbook = stored_workbook(body)
         if high is None:
             high = temperature(_value(workbook, "s3_max_temp"))
         if low is None:
@@ -485,7 +510,7 @@ _MONTH_SQL = text(
                CASE WHEN CAST(rr AS int) = 990 THEN 0
                     WHEN CAST(rr AS int) > 990 THEN (CAST(rr AS int) - 990) / 10.0
                     ELSE CAST(rr AS int) END
-             WHEN rr ~ '^[0-9]{1,2}([.][0-9]{1,4})?$' THEN CAST(rr AS numeric)
+             WHEN rr ~ '^[0-9]{1,2}([.][0-9]{1,6})?$' THEN CAST(rr AS numeric)
         END AS rain,
         CASE WHEN tx ~ '^[01]?[0-9]{3}$' THEN
                CASE WHEN length(tx) = 4 AND left(tx, 1) = '1' THEN -1 ELSE 1 END
@@ -493,7 +518,7 @@ _MONTH_SQL = text(
         CASE WHEN tn ~ '^[01]?[0-9]{3}$' THEN
                CASE WHEN length(tn) = 4 AND left(tn, 1) = '1' THEN -1 ELSE 1 END
                * CAST(right(tn, 3) AS int) / 10.0 END AS tmin,
-        CASE WHEN ta ~ '^-?[0-9]{1,2}[.][0-9]{1,4}$' AND CAST(ta AS numeric) BETWEEN -10 AND 50
+        CASE WHEN ta ~ '^-?[0-9]{1,2}[.][0-9]{1,6}$' AND CAST(ta AS numeric) BETWEEN -10 AND 50
              THEN CAST(ta AS numeric) END AS tair
       FROM raw
     ),
@@ -505,8 +530,8 @@ _MONTH_SQL = text(
     ),
     extremes AS (
       SELECT observed_at,
-             greatest(tmax, tair) AS hi,
-             least(tmin, tair) AS lo
+             greatest(CASE WHEN tmax BETWEEN -10 AND 50 THEN tmax END, tair) AS hi,
+             least(CASE WHEN tmin BETWEEN -10 AND 50 THEN tmin END, tair) AS lo
       FROM parsed
     )
 

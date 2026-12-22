@@ -1,7 +1,7 @@
 """The type of every value in an observation is checked on save, and reads stay safe.
 
-A body holds text only. Any other type is refused with the field's name on every way in,
-and a stored one is left out of the public readings. Readings here are made up.
+A workbook field holds text only. Any other type is refused with the field's name on
+every way in, and a stored one is left out of the public readings. Readings are made up.
 """
 
 import json
@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import HTTPException
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -247,6 +248,98 @@ def test_rainfall_outside_the_possible_range_is_left_out() -> None:
     assert public.rain_24h_mm("-0.1") is None
     assert public.rain("0.4") == (0.4, False)
     assert public.rain_24h_mm("12.4") == 12.4
+
+
+def test_wind_and_pressure_change_outside_the_possible_range_are_left_out() -> None:
+    def wind(speed: object, direction: str = "09", unit: str = "4") -> object:
+        found = public.decode(
+            public_tests.row(
+                wind_dir=direction,
+                wind_speed=speed,
+                wind_gust=speed,
+                wind_indicator=unit,
+            )
+        )
+        assert found.wind_gust_kt == found.wind_speed_kt
+        return found.wind_calm, found.wind_speed_kt
+
+    assert wind("250") == (False, 250)
+    assert wind("251") == wind("999") == wind("12345") == (False, None)
+    # Metres per second are limited after the conversion.
+    assert wind("128", unit="1") == (False, 249)
+    assert wind("129", unit="1") == (False, None)
+    # A speed that was keyed but left out does not make a calm.
+    assert wind("999", direction="00") == wind(15, direction="00") == (False, None)
+    calm = public.decode(public_tests.row(wind_dir="00", wind_speed=""))
+    assert (calm.wind_calm, calm.wind_speed_kt) == (True, 0)
+
+    assert public.decode(public_tests.row(pressure_change="1000")) == public.decode(
+        public_tests.row(pressure_change="")
+    )
+    assert public.decode(
+        public_tests.row(pressure_change="021")
+    ).pressure_change_hpa == pytest.approx(2.1)
+
+
+def test_three_digits_of_24_hour_rain_read_the_same_everywhere() -> None:
+    for raw, expected in (("990", 0.0), ("995", 0.5), ("012", 12.0), ("0125", 12.5)):
+        assert public.rain_24h_mm(raw) == expected
+        assert climate_public.rain_total_mm(raw) == expected
+
+
+@pytest.mark.parametrize("odd", ["1e1", "1_0", "0x1F", "1.2.3", "--5", "."])
+def test_only_plain_digits_are_a_number(odd: str) -> None:
+    assert public.temperature(odd) is None
+    assert public.rain(odd) == (None, False)
+    assert public.rain_24h_mm(odd) is None
+
+
+@pytest.mark.parametrize("body", [None, [], ["15"], "15", 15, True, {}])
+def test_a_body_that_is_not_an_object_gives_an_empty_reading(body: object) -> None:
+    found = public.decode({**public_tests.row(), "body": body})
+    assert (found.station_id, found.temperature_c) == ("78958", None)
+    assert (found.wind_calm, found.wind_speed_kt, found.rain_mm) == (False, None, None)
+
+
+async def test_the_public_pages_read_past_a_body_that_is_not_an_object(
+    register_db: AsyncSession,
+) -> None:
+    now = datetime(2026, 10, 18, 22, 30, tzinfo=UTC)
+    for hour, fields in (
+        (12, {"air_temp": "29.0", "s3_max_temp": "0310", "s3_min_temp": "0240"}),
+        (13, {"notes": "to change"}),
+        (14, {"air_temp": "28.0"}),
+    ):
+        at = datetime(2026, 10, 18, hour, tzinfo=UTC)
+        await public_tests.put(register_db, at, **fields)
+    await register_db.execute(
+        text(
+            "UPDATE register_observations SET body = CAST('[\"15\"]' AS jsonb)"
+            " WHERE body ->> 'notes' = 'to change'"
+        )
+    )
+    await register_db.commit()
+    current = await public.latest(register_db, now)
+    assert current is not None
+    assert (current.temperature_c, current.max_temperature_c) == (28.0, 31.0)
+    month = await public.month_summary(register_db, None, now)
+    assert month is not None
+    assert (month.max_temperature_c, month.observation_count) == (31.0, 3)
+
+
+async def test_the_month_leaves_out_an_impossible_maximum_and_minimum(
+    register_db: AsyncSession,
+) -> None:
+    now = datetime(2026, 10, 18, 22, 30, tzinfo=UTC)
+    at = datetime(2026, 10, 18, 12, tzinfo=UTC)
+    await public_tests.put(register_db, at, s3_max_temp="0310", s3_min_temp="0240")
+    for hour, high, low in ((13, "999", "1900"), (14, "501", "1101")):
+        await public_tests.put(
+            register_db, at.replace(hour=hour), s3_max_temp=high, s3_min_temp=low
+        )
+    month = await public.month_summary(register_db, None, now)
+    assert month is not None
+    assert (month.max_temperature_c, month.min_temperature_c) == (31.0, 24.0)
 
 
 async def test_the_current_reading_and_the_month_leave_odd_values_out(

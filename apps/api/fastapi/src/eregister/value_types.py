@@ -1,4 +1,4 @@
-"""The type of every value in an observation body, checked before anything else.
+"""The type of every workbook value in an observation body, checked first.
 
 A body is free-form JSON, and each workbook field is text: the group as it was keyed.
 A number, true or false, a list or an object is refused with the field's name and never

@@ -24,7 +24,6 @@ from .climate_indices import (
     Indices,
     compute,
 )
-from .code_tables import THREE_DIGIT_GROUP
 from .schemas import ClimateIndices, ClimateIndicesRecordYear, ClimateIndicesYear
 
 _ROWS_SQL = text(
@@ -76,19 +75,9 @@ def _field(workbook: dict[str, Any], key: str) -> str:
 
 # The oldest year the route accepts.
 FIRST_YEAR = 1900
-# The same ranges the month summary SQL accepts.
-MAX_DAILY_RAIN_MM = public.MAX_RAIN_MM
 
-
-def rain_total_mm(raw: str) -> float | None:
-    """24 h total from the group: 4 digits in tenths, 3 digits RRR, or plain mm."""
-    if raw.isascii() and raw.isdecimal() and len(raw) == THREE_DIGIT_GROUP:
-        value = public.rain(raw)[0]
-    else:
-        value = public.rain_24h_mm(raw)
-    if value is None or not 0 <= value <= MAX_DAILY_RAIN_MM:
-        return None
-    return value
+# 24 h total from the group, read as on the other public pages.
+rain_total_mm = public.rain_24h_mm
 
 
 def day_temperatures(

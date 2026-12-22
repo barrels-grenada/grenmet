@@ -19,7 +19,8 @@ import { promisify } from "node:util";
 // The owner's monthly decrypt test (docs/operations/restore-drill.md). CI has no age, so
 // most cases use stand-ins; the last ones use the real age where it is installed.
 const SCRIPT = new URL("test-backup-key.sh", import.meta.url).pathname;
-const hasAge = spawnSync("age", ["--version"]).status === 0;
+const PATH = "/usr/bin:/bin";
+const hasAge = spawnSync("age", ["--version"], { env: { PATH } }).status === 0;
 
 const KEY = "AGE-SECRET-KEY-1MADEUPFORTHISTEST";
 const hasPython = spawnSync("python3", ["--version"]).status === 0;
@@ -30,33 +31,47 @@ const backupName = (days, time = "020000") => {
 };
 const NAME = backupName(1);
 const HEADER = "age-encryption.org/v1\n";
-const LIST = `;
-; Archive created at 2026-12-22 02:00:00 UTC
-;
-215; 1259 16386 TABLE public private_name postgres
-216; 1259 16390 TABLE hr employment_record postgres
-217; 1259 16391 TABLE public part_1 postgres
-218; 0 0 TABLE ATTACH public part_1 postgres
-219; 1259 16399 VIEW public v_names postgres
-3456; 0 16386 TABLE DATA public private_name postgres
+const NAMED = "-- Name: app_prod; Type: DATABASE; Schema: -; Owner: postgres\n";
+const SCHEMA = `${NAMED}CREATE DATABASE app_prod WITH TEMPLATE = template0;
+-- Name: private_name; Type: TABLE; Schema: public; Owner: postgres
+-- Name: employment_record; Type: TABLE; Schema: hr; Owner: postgres
+-- Name: part_1; Type: TABLE; Schema: public; Owner: postgres
+-- Name: part_1; Type: TABLE ATTACH; Schema: public; Owner: postgres
+-- Name: v_names; Type: VIEW; Schema: public; Owner: postgres
+-- Data for Name: private_name; Type: TABLE DATA; Schema: public; Owner: postgres
+COPY public.private_name (note) FROM stdin;
 `;
+// More follows after the last row.
+const END = `\\.
+-- Name: private_name_key; Type: INDEX; Schema: public; Owner: postgres
+`;
+// A row can look like the line above a table.
+const DUMP = `${SCHEMA}-- Name: row; Type: TABLE; Schema: public; Owner: postgres
+${END}`;
+const PASSPHRASE = "made-up words";
 
 const STUBS = {
   // Opens a backup only with KEY, and fails when nobody reads all of it.
   age: `#!/bin/bash
 [ "$1 $2 $4" = "-d -i --" ] || exit 64
 key=$(tr -d "\\r" <"$3")
+sleep "\${STUB_AGE_TAKES:-0}"
+if [ -n "$STUB_AGE_ASKS" ]; then
+  printf 'Enter passphrase: ' >/dev/tty
+  IFS= read -rs answer </dev/tty
+  [ "$answer" = "${PASSPHRASE}" ] || { echo 'age: error: reading "/dev/fd/63": incorrect passphrase' >&2; exit 1; }
+fi
 [ -n "$key" ] || { echo 'age: error: reading "/dev/fd/63": no secret keys found' >&2; exit 1; }
 if [ -n "$STUB_AGE_SAYS" ]; then echo "age: error: $STUB_AGE_SAYS $key" >&2; exit 1; fi
 [ "$(grep -v '^#\\|^$' <<<"$key")" = "${KEY}" ] || { echo "age: error: no identity matched any of the recipients" >&2; exit 1; }
 tail -n +2 -- "$5" && head -c 3000000 /dev/zero || exit 1
 `,
-  // Like the real one it stops reading after the list.
+  // Like the real one it can stop before the end of the file.
   pg_restore: `#!/bin/bash
-[ "$*" = --list ] || exit 64
+[ "$*" = "--create -f -" ] || exit 64
 IFS= read -r first
+printf '%s' "$STUB_DUMP"
 [ -z "$STUB_RESTORE_SAYS" ] || { echo "pg_restore: error: $STUB_RESTORE_SAYS" >&2; exit 1; }
-printf '%s' "$STUB_LIST"
 `,
   // Windows reads the file, whatever the case of its name. No other file exists there.
   "powershell.exe": `#!/bin/bash
@@ -99,11 +114,11 @@ function run({ root }, typed, { args = [], ...env } = {}) {
     encoding: "utf8",
     input: `${typed}\n`,
     env: {
-      PATH: `${join(root, "bin")}:/usr/bin:/bin`,
+      PATH: `${join(root, "bin")}:${PATH}`,
       HOME: join(root, "home"),
       TMPDIR: join(root, "tmp"),
       BACKUP_DOWNLOADS: `${root}/Users/*/Downloads`,
-      STUB_LIST: LIST,
+      STUB_DUMP: DUMP,
       ...env,
     },
     timeout: 20_000,
@@ -219,11 +234,23 @@ const FAILURES = {
     { STUB_RESTORE_SAYS: "unsupported version (1.17) in file header" },
     "too old",
   ],
-  "it is not a dump": [
-    { STUB_RESTORE_SAYS: "input file does not appear to be a valid archive" },
-    "not a readable database dump",
+  "it is not a complete dump": [
+    { STUB_RESTORE_SAYS: "could not read from input file: end of file" },
+    "not a complete database dump",
   ],
-  "it holds no tables": [{ STUB_LIST: ";\n" }, "holds no tables"],
+  "it is another database": [
+    { STUB_DUMP: DUMP.replaceAll("app_prod", "wxwatch") },
+    "not of the database app_prod",
+  ],
+  "it holds no tables": [{ STUB_DUMP: NAMED }, "holds no data"],
+  "it holds no rows": [{ STUB_DUMP: SCHEMA + END }, "holds no data"],
+  "the backup is given as the key": [
+    {
+      STUB_AGE_SAYS:
+        "identity file is encrypted with age but not with a passphrase",
+    },
+    "not an age key file",
+  ],
   "nothing is typed": [{ typed: "" }, "no key file was given"],
   "the key file is not there": [
     { typed: "/nowhere/key.txt" },
@@ -251,6 +278,7 @@ for (const [label, [change, expected]] of Object.entries(FAILURES)) {
     const result = run(box, typed, options);
     assert.ok(result.last.startsWith("FAILED: "), result.said);
     assert.ok(result.last.includes(expected), result.said);
+    assert.ok(result.said.includes("share only the next line"), result.said);
     assert.equal(result.status, 1);
     assert.equal(result.said.includes("PASSED"), false);
   });
@@ -262,7 +290,7 @@ test("key test: takes only a new app_prod backup", (t) => {
     [backupName(1), "PASSED: 3 tables"],
     [backupName(3), "PASSED: 3 tables"],
     [backupName(5), "is not from the last days"],
-    [backupName(-2), "is not from the last days"],
+    [backupName(-2), "has a date that is still to come"],
     [NAME.replace("app_prod", "wxwatch"), "not the name of an app_prod backup"],
     [`${NAME.slice(0, -4)}\u001B[2J.age`, "not the name of an app_prod backup"],
     [`x${NAME}`, "not the name of an app_prod backup"],
@@ -278,7 +306,7 @@ test("key test: takes only a new app_prod backup", (t) => {
 test("key test: takes the last download of the same backup", (t) => {
   // By its time, because in the sorted list " (1)" stands before the first download.
   const box = computer(t);
-  const copies = ["", " (1)", " (2)"].map(
+  const copies = ["", " (1)", " (2)", "(3)"].map(
     (copy) => `${box.backup.slice(0, -".age".length)}${copy}.age`
   );
   for (const last of copies) {
@@ -298,7 +326,7 @@ test("key test: what it holds in memory goes through pipes only", () => {
   const long = readFileSync(SCRIPT, "utf8")
     .split("\n")
     .filter((line) => line.includes("<<"));
-  assert.deepEqual(long, [`read -r _ opened listed <<<"\${said##*$'\\n'}"`]);
+  assert.deepEqual(long, [`read -r _ opened complete <<<"\${said##*$'\\n'}"`]);
 });
 
 // A real terminal with a shell in it, as the owner has. Each argument after the script is one
@@ -332,18 +360,19 @@ sys.stdout.buffer.write(shown)
 sys.stdout.write("\\nHISTORY\\n" + open("history").read())
 `;
 
-async function terminal({ root }, sent) {
+async function terminal({ root }, sent, env = {}) {
   const { stdout } = await promisify(execFile)(
     "python3",
     ["-c", TERMINAL, SCRIPT, ...sent],
     {
       cwd: join(root, "tmp"),
       env: {
-        PATH: `${join(root, "bin")}:/usr/bin:/bin`,
+        PATH: `${join(root, "bin")}:${PATH}`,
         HOME: join(root, "home"),
         TERM: "dumb",
         BACKUP_DOWNLOADS: `${root}/Users/*/Downloads`,
-        STUB_LIST: LIST,
+        STUB_DUMP: DUMP,
+        ...env,
       },
       timeout: 60_000,
     }
@@ -376,6 +405,29 @@ test("key test: leaves nothing of a paste for the shell", {
     cases.map(() => true)
   );
   assert.equal(await terminal(computer(t), [paste, CTRL_C]), false);
+});
+
+test("key test: leaves nothing of a paste while age works or asks", {
+  skip: !hasPython && "python3 is not installed",
+}, async (t) => {
+  const paste = PASTES["a title first"].replaceAll("\n", "\r");
+  const asks = { STUB_AGE_ASKS: "1" };
+  const cases = [
+    [[`${paste}\r`], { STUB_AGE_TAKES: "4" }, true],
+    [[`${paste}\r`], asks, false],
+    [[`${PASSPHRASE}\r${paste}\r`], asks, true],
+    [[CTRL_C], asks, false],
+  ];
+  const results = await Promise.all(
+    cases.map(([sent, env]) => {
+      const box = computer(t);
+      return terminal(box, [`${box.key}\r`, ...sent], env);
+    })
+  );
+  assert.deepEqual(
+    results,
+    cases.map(([, , passed]) => passed)
+  );
 });
 
 test("key test: says FAILED for a file that is not encrypted", (t) => {

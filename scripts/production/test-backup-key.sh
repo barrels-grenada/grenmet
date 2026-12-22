@@ -6,19 +6,23 @@
 # It decrypts in memory, so no readable copy of the backup or the key reaches the disk. It
 # never prints the key or anything from the backup but the number of tables, and its last
 # line is "PASSED: <n> tables" or "FAILED: <why>".
+# No "set -e": every step that can fail says what to do about it.
 set -uo pipefail
 export LC_ALL=C
 
 failed() {
+  echo "If you ask for help, share only the next line. Never share the key or the backup, also not with an AI agent."
   echo "FAILED: $1"
   exit 1
 }
+# Without a file name the script takes the newest download, so that one has to go first.
+day_before="delete this download, then try the backup from the day before"
 
 command -v age >/dev/null || failed "age is not on this computer. Run: sudo apt install age"
 command -v pg_restore >/dev/null || failed "pg_restore is not on this computer. Run: sudo apt install postgresql-client"
 
-# The name of a nightly backup holds its time in UTC. A browser adds " (1)" to a second copy.
-form='^app_prod_([0-9]{8})_([0-9]{6})\.dump( \([0-9]+\))?\.age$'
+# The name of a nightly backup holds its time in UTC. A browser adds " (1)" or "(1)" to a second copy.
+form='^app_prod_([0-9]{8})_([0-9]{6})\.dump( ?\([0-9]+\))?\.age$'
 backup=${1:-}
 if [[ -z "$backup" ]]; then
   # The newest backup by its name, whoever's folder it is in, and of that one the last download.
@@ -30,7 +34,7 @@ if [[ -z "$backup" ]]; then
       newest=$stamp backup=$file
     fi
   done < <(compgen -G "${BACKUP_DOWNLOADS:-/mnt/c/Users/*/Downloads}/app_prod_*.age")
-  [[ -n "$backup" ]] || failed "no app_prod backup in the Downloads folder. Download one first"
+  [[ -n "$backup" ]] || failed "no app_prod backup in the Downloads folder. Download one first, or give its path after the command"
 fi
 [[ -r "$backup" && -s "$backup" ]] || failed "cannot read the backup file, or it is empty. Download it again"
 [[ "$(head -c 21 -- "$backup" | tr -d '\0')" == age-encryption.org/v1 ]] ||
@@ -39,8 +43,9 @@ fi
   failed "this is not the name of an app_prod backup. Download the file named app_prod_<date>_<time>.dump.age"
 name=app_prod_${BASH_REMATCH[1]}_${BASH_REMATCH[2]}.dump.age
 days=$((($(date +%s) - made) / 86400))
-((days >= 0 && days <= 3)) ||
-  failed "$name is not from the last days, and an old backup does not show that the key opens the new ones. Download the newest one. If this is the newest, the backups have stopped: raise it"
+((days >= 0)) || failed "$name has a date that is still to come. Check the date of this computer"
+((days <= 3)) ||
+  failed "$name is not from the last days, and an old backup does not show that the key opens the new ones. Download the newest one. If this is the newest, check the date of this computer. If that is right, the backups have stopped: raise it"
 echo "Backup: $name ($(($(stat -Lc %s -- "$backup") / 1024)) KiB)"
 
 # Takes a line when it names the key file. A USB stick that was plugged in later is not there in
@@ -67,8 +72,9 @@ take() {
 }
 next_line() { IFS= read -r "$@" line || [[ -n "$line" ]]; }
 
-# Someone may paste the key itself here. So every line is read, with the echo off from the first
-# to the last: one that is left over would go to the shell, which shows it and keeps it.
+# Someone may paste the key itself, here or later: when age asks for a passphrase, or while it
+# works. So the echo stays off until the script ends, and then every line that is left is read:
+# otherwise it would go to the shell, which shows it and keeps it.
 echoing=
 if [[ -t 0 ]]; then
   echoing=$(stty -g)
@@ -94,10 +100,6 @@ until take "$line"; do
   next_line || failed "no key file was given. Run this again"
 done
 line=
-if [[ -n "$echoing" ]]; then
-  swallow_rest
-  trap - EXIT INT TERM HUP TSTP
-fi
 
 read_key() {
   if [[ -n "$windows" ]]; then
@@ -108,46 +110,54 @@ read_key() {
   fi
 }
 
-# pg_restore stops reading after the list of contents. The rest is read as well, because age
-# checks every part of the file and only sees at the end that nothing is missing. What both
-# programs say stays in this variable: an error of age can quote the key. It goes on through
-# pipes only, because bash writes a long here-string to a temporary file.
+# pg_restore writes the whole dump out as SQL, so it has to read every table and every row. awk
+# keeps none of it: it looks for the name of the database and counts. The second program reads
+# what is left, because age only sees at the end of the file that nothing is missing. What age
+# says stays in this variable, because an error can quote the key.
 said=$(
   exec 2>&1
   age -d -i <(read_key) -- "$backup" | {
-    pg_restore --list
-    listed=$?
+    pg_restore --create -f - | awk '
+      rows_follow && $0 == "\\." { rows_follow = 0; next }
+      rows_follow { rows++; next }
+      /^COPY .* FROM stdin;$/ { rows_follow = 1 }
+      /^-- Name: app_prod; Type: DATABASE; / { named = 1 }
+      /^-- Name: .*; Type: TABLE; / { tables++ }
+      END { print "found", named + 0, tables + 0, rows + 0 }'
+    complete=${PIPESTATUS[0]}
     cat >/dev/null
-    exit "$listed"
+    exit "$complete"
   }
   echo "exits ${PIPESTATUS[*]}"
 )
-read -r _ opened listed <<<"${said##*$'\n'}"
+read -r _ opened complete <<<"${said##*$'\n'}"
 
 if [[ "$opened" != 0 ]]; then
   case "$said" in
     *"no identity matched"*)
-      failed "this key does not open this backup. Try the other copy of the key, then a new download, then the backup from the day before. If all fail, the backups are unreadable: raise it at once" ;;
+      failed "this key does not open this backup. Try the other copy of the key, then a new download. If both fail, $day_before. If that fails too, the backups are unreadable: raise it at once" ;;
     *"incorrect passphrase"*)
       failed "the passphrase of the key file is wrong. Run this again" ;;
-    *'error: reading "/dev/fd/'*)
+    *'error: reading "/dev/fd/'* | *"not with a passphrase"*)
       failed "that file is not an age key file, or it could not be read. A key file is plain text and has a line that starts with AGE-SECRET-KEY-1" ;;
     *"unexpected EOF"* | *"failed to decrypt and authenticate"* | *"failed to read header"*)
-      failed "the backup file is damaged or cut off. Download it again. If the new copy fails too, try the backup from the day before and raise it" ;;
+      failed "the backup file is damaged or cut off. Download it again. If the new copy fails too, $day_before, and raise it" ;;
     *) failed "age could not open the backup (exit $opened). Raise it" ;;
   esac
 fi
-if [[ "$listed" != 0 ]]; then
+if [[ "$complete" != 0 ]]; then
   case "$said" in
     *"unsupported version"*)
-      failed "the key opens the backup, but pg_restore on this computer is too old to list it. Update postgresql-client" ;;
-    *) failed "the key opens the backup, but it is not a readable database dump. Try the backup from the day before and raise it" ;;
+      failed "the key opens the backup, but pg_restore on this computer is too old to read it. Update postgresql-client" ;;
+    *) failed "the key opens the backup, but it is not a complete database dump. It was like that before it was encrypted, so a new download does not help: $day_before, and raise it" ;;
   esac
 fi
-entries() { printf '%s\n' "$said" | grep -cE "^[0-9]+; [0-9]+ [0-9]+ $1 "; }
-tables=$(($(entries TABLE) - $(entries 'TABLE (DATA|ATTACH)')))
-((tables > 0)) || failed "the key opens the backup, but it holds no tables. Try the backup from the day before and raise it"
+[[ "$said" =~ found\ ([0-9]+)\ ([0-9]+)\ ([0-9]+) ]] || failed "the contents of the backup could not be counted. Raise it"
+named=${BASH_REMATCH[1]} tables=${BASH_REMATCH[2]} rows=${BASH_REMATCH[3]}
+((named)) || failed "the key opens the backup, but it is not of the database app_prod, although its name says so. Raise it"
+((rows > 0)) || failed "the key opens the backup, but it holds no data: $day_before, and raise it"
 
+echo "The key opens this file, and every table and row in it can be read. No database was built from it."
 echo "For the practice record in docs/operations/run-it-alone.md:"
 echo "| Open a production backup with the private key | $(date +%F) | PASSED: $tables tables, \`$name\` |"
 echo "PASSED: $tables tables"

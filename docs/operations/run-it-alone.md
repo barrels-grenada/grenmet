@@ -173,11 +173,13 @@ checks"). A real recovery has no recorded time.
 2. The drill cannot decrypt, because the private key is offline. Do the manual
    test after the drill on the 1st: download the newest `app_prod` file from the
    DigitalOcean console, then run `scripts/production/test-backup-key.sh`. It
-   writes no readable copy to disk and ends with `PASSED` or `FAILED`
-   (`restore-drill.md`, "Encrypted backups", "Monthly manual decrypt test", has
-   the clicks). **[computer]**
-3. If it fails, do what its last line says. If no copy of the key opens any
-   backup, the backups are unreadable: stop and raise it at once.
+   writes no readable copy to disk and ends with `PASSED` or `FAILED`. The key
+   file stays on its offline medium, and neither it nor the backup goes to
+   anyone, an AI agent included (`restore-drill.md`, "Encrypted backups",
+   "Monthly manual decrypt test", has the clicks). **[computer]**
+3. If it fails, do what its last line says, and share only that line. If no copy
+   of the key opens any backup, the backups are unreadable: stop and raise it at
+   once.
 
 **Real restore ([computer], isolated host only).**
 

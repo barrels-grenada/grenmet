@@ -71,11 +71,23 @@ python3 scripts/production/restore-drill.py production --heads heads.json --age-
 **Monthly manual decrypt test (owner):** after the scheduled drill on the 1st or the 15th. It
 takes about 10 minutes and writes no readable copy to disk.
 
+**The key file stays on its offline medium.** Use it only from there: never save it on the laptop
+or in a synced folder (OneDrive, iCloud and the like), and never open it or copy its text. Never
+send the key file, its text or the backup to anyone, an AI agent included.
+
 1. Open <https://cloud.digitalocean.com/spaces>, **Buckets**, `grenmet-backups`, **Files**, then the folders `production`, year, month and the highest day.
 2. Find the file `app_prod_<date>_<time>.dump.age` with the highest number, click **…** beside it, then **Download** (into the Windows Downloads folder).
-3. In Ubuntu (WSL) run `bash ~/grenmet/scripts/production/test-backup-key.sh`. If it says `No such file`, run `git -C ~/grenmet pull --ff-only` first. When it asks, drag in the key file and press Enter. Nothing shows while you do. It takes the file only: never copy the key itself.
-4. `PASSED: <n> tables`: put the line that it prints in the [practice record](run-it-alone.md#practice-record), in place of the row with the same name, and delete the download.
-5. `FAILED: ...`: do what that line says. If the other copy of the key, a new download and the backup of the day before all fail, the backups are unreadable: stop and raise it at once.
+3. In Ubuntu (WSL) run `bash ~/grenmet/scripts/production/test-backup-key.sh`. If it says `No such file`, run `git -C ~/grenmet pull --ff-only` first.
+4. When it asks for the key file, connect the medium, drag the file from there into the window and press Enter. Nothing shows while you do. If the key file has a passphrase, type it when it asks.
+5. `PASSED: <n> tables`: put the line that it prints in the [practice record](run-it-alone.md#practice-record), in place of the row with the same name. If the number is much lower than the last time, raise it.
+6. `FAILED: ...`: do what that line says. The script takes the newest backup in Downloads, so delete that one before you try the backup of the day before. If you ask for help, share only the `FAILED` line. If the other copy of the key, a new download and the backup of the day before all fail, the backups are unreadable: stop and raise it at once.
+7. At the end, also after `FAILED`: take the medium out and delete the download.
+
+`PASSED` proves that this copy of the key opens this file, that nothing of the file is missing, that
+it is a dump of `app_prod`, and that every table and row in it can be read. It does not prove that
+the other copy of the key works, that the data is right, or that a database can be built from the
+file: the nightly backup job tries that before it encrypts the file. The date comes from the file's
+name.
 
 Losing the private key loses every encrypted backup, so keep two offline copies.
 

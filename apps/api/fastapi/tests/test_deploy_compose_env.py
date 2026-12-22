@@ -339,6 +339,13 @@ def test_gms_ingest_reinclude_keeps_safety_exclusions(ignore_file: Path) -> None
         f"{base}/cache.sqlite3-wal",
         f"{base}/backups/old.py",
         "scripts/gms-ingest/src/backups/x.txt",
+        f"{base}/server.pem",
+        f"{base}/tls.key",
+        f"{base}/client.p12",
+        f"{base}/id_rsa",
+        f"{base}/id_ed25519.pub",
+        "apps/api/fastapi/src/certs/server.pem",
+        "apps/api/fastapi/seed/signing.key",
     ):
         assert _ignored(patterns, name), f"{ignore_file.name} lets {name} in"
     for name in (
@@ -347,6 +354,30 @@ def test_gms_ingest_reinclude_keeps_safety_exclusions(ignore_file: Path) -> None
         "scripts/gms-ingest/pyproject.toml",
     ):
         assert not _ignored(patterns, name), f"{ignore_file.name} drops {name}"
+
+
+@pytest.mark.parametrize(
+    "ignore_file",
+    [
+        API_ROOT / "Dockerfile.dockerignore",
+        API_ROOT / "Dockerfile.prod.dockerignore",
+    ],
+    ids=lambda p: p.name,
+)
+def test_no_reinclude_after_the_safety_block(ignore_file: Path) -> None:
+    """The last matching rule wins, so a `!` rule below the safety block would
+    let secrets, keys or database files back into the image."""
+    lines = [line.strip() for line in ignore_file.read_text().splitlines()]
+    start = lines.index("**/.env")
+    late = [line for line in lines[start:] if line.startswith("!")]
+    assert not late, f"{ignore_file.name} re-includes after the safety block: {late}"
+
+
+def test_api_image_ignore_files_stay_identical() -> None:
+    """Development and production images copy the same files."""
+    assert (API_ROOT / "Dockerfile.dockerignore").read_text() == (
+        API_ROOT / "Dockerfile.prod.dockerignore"
+    ).read_text()
 
 
 def test_ignored_handles_double_star_in_the_middle() -> None:

@@ -15,6 +15,7 @@
 //   node scripts/ci/select-staging-journeys.mjs
 
 import { appendFileSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { changedPaths } from "./changed-paths.mjs";
@@ -39,7 +40,40 @@ export const STAGING_APP_PATHS = [
 
 // What the journeys are made of: a change here can break one by itself.
 const JOURNEY_FILES =
-  /^(tests\/staging\/|tests\/kit\/|scripts\/testing\/staging-local\.sh$|\.github\/workflows\/e2e\.yml$)/u;
+  /^(tests\/staging\/|tests\/kit\/|scripts\/testing\/staging-local\.sh$|scripts\/verification\/e2e-api\.sh$|\.github\/workflows\/e2e\.yml$)/u;
+
+// The files the stack runs before and beside the journeys, read from
+// scripts/verification/e2e-api.sh so the list cannot fall behind it: the seed and
+// worker scripts it names (`scripts/seed_e2e_hr.py`, `scripts.e2e_worker`), under
+// apps/api/fastapi. Migrations run through prestart.sh, so they are listed here.
+const API_DIR = "apps/api/fastapi";
+const STACK_MIGRATIONS = [`${API_DIR}/alembic/`, `${API_DIR}/alembic.ini`];
+const SCRIPT_FILE = /\bscripts\/([\w.-]+\.(?:py|sh))\b/gu;
+const SCRIPT_MODULE = /\bscripts\.(\w+)\.\w+/gu;
+const E2E_API = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "../verification/e2e-api.sh"
+);
+
+/** The paths under apps/api/fastapi that e2e-api.sh runs (the migrations excluded). */
+export function stackFiles(source = readFileSync(E2E_API, "utf8")) {
+  const files = new Set();
+  for (const [, name] of source.matchAll(SCRIPT_FILE))
+    files.add(`${API_DIR}/scripts/${name}`);
+  for (const [, name] of source.matchAll(SCRIPT_MODULE))
+    files.add(`${API_DIR}/scripts/${name}.py`);
+  return [...files];
+}
+
+/** True when a path is one the local stack runs (a migration, a seed, the worker). */
+export function isStackFile(path, files = stackFiles()) {
+  return (
+    files.includes(path) ||
+    STACK_MIGRATIONS.some((prefix) =>
+      prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix
+    )
+  );
+}
 const PACKAGE_PATH = /^(packages\/[^/]+)\//u;
 
 /** True when a diff (a list of changed paths) can break a staging journey. */
@@ -47,6 +81,8 @@ export function needsStagingJourneys(paths, labels = []) {
   if (!Array.isArray(paths) || paths.length === 0) return true;
   if (labels.includes("ci:full")) return true;
   if (paths.some((path) => JOURNEY_FILES.test(path))) return true;
+  const stack = stackFiles();
+  if (paths.some((path) => isStackFile(path, stack))) return true;
   const relevant = paths.filter((path) => !DOCS_ONLY.test(path));
   if (relevant.length === 0) return false;
   // `baseRef: "dev", rollout: "on"` is the narrowing select-checks applies to a

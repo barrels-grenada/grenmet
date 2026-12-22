@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  isStackFile,
   needsStagingJourneys,
   STAGING_APP_PATHS,
+  stackFiles,
   stagingDecision,
 } from "./select-staging-journeys.mjs";
 
@@ -102,4 +104,46 @@ test("an error while listing the diff starts it", () => {
   };
   assert.equal(stagingDecision(event, "pull_request", broken), true);
   assert.equal(stagingDecision(undefined, "pull_request", broken), true);
+});
+
+test("a migration, a seed or the worker the stack runs starts it", () => {
+  for (const path of [
+    "apps/api/fastapi/alembic/versions/abc123_new_table.py",
+    "apps/api/fastapi/alembic/env.py",
+    "apps/api/fastapi/alembic.ini",
+    "apps/api/fastapi/scripts/prestart.sh",
+    "apps/api/fastapi/scripts/seed_e2e_hr.py",
+    "apps/api/fastapi/scripts/seed_e2e_passkeys.py",
+    "apps/api/fastapi/scripts/e2e_worker.py",
+    "apps/api/fastapi/scripts/e2e_wis2.py",
+    "scripts/verification/e2e-api.sh",
+  ])
+    assert.equal(needsStagingJourneys([path]), true, path);
+});
+
+test("an API script the stack does not run does not start it", () => {
+  assert.equal(
+    needsStagingJourneys(["apps/api/fastapi/scripts/lint.sh"]),
+    false
+  );
+  assert.equal(
+    needsStagingJourneys(["apps/api/fastapi/tests/test_x.py"]),
+    false
+  );
+});
+
+test("the stack files are read from e2e-api.sh, so a new seed is picked up", () => {
+  const files = stackFiles(
+    "run python scripts/seed_e2e_new.py\narq scripts.e2e_other.WorkerSettings"
+  );
+  assert.deepEqual(files.sort(), [
+    "apps/api/fastapi/scripts/e2e_other.py",
+    "apps/api/fastapi/scripts/seed_e2e_new.py",
+  ]);
+  assert.equal(
+    isStackFile("apps/api/fastapi/scripts/seed_e2e_new.py", files),
+    true
+  );
+  // Every seed script the real file names exists, so the list names real paths.
+  for (const file of stackFiles()) assert.ok(existsSync(file), file);
 });

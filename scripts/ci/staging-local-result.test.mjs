@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  annotation,
+  judge,
+  readLog,
+  summary,
+} from "./staging-local-result.mjs";
+
+const UP = "== [455s] tests/staging against the local stack";
+const ALL_PASSED = /all journeys passed/u;
+const NOTICE = /^::notice /u;
+const WARNING = /^::warning /u;
+const NOT_STARTED = /the stack did not start, so no journey ran/u;
+const FIRST_LINE = /^### (PASSED|FAILED|DID NOT RUN): /u;
+
+test("all journeys passing is PASSED", () => {
+  const log = `${UP}\nok [local] local > a.spec.ts > one\nskipped [local] local > b.spec.ts > two\n`;
+  const judged = judge(log, 0);
+  assert.equal(judged.result, "PASSED");
+  assert.match(judged.headline, ALL_PASSED);
+  assert.match(annotation(judged), NOTICE);
+});
+
+test("a failed journey is FAILED and named once, retries folded in", () => {
+  const log = [
+    UP,
+    "failed [local] local > a.spec.ts > sign out",
+    "failed [local] local > a.spec.ts > sign out (retry #1)",
+    "failed [local] local > a.spec.ts > sign out (retry #2)",
+    "ok [local] local > b.spec.ts > fine",
+  ].join("\n");
+  const judged = judge(log, 1);
+  assert.equal(judged.result, "FAILED");
+  assert.deepEqual(judged.titles, ["local > a.spec.ts > sign out"]);
+  assert.match(annotation(judged), WARNING);
+  assert.ok(summary(judged).includes("- local > a.spec.ts > sign out"));
+});
+
+test("a journey that passed only after a retry is still FAILED", () => {
+  const log = `${UP}\nfailed [local] local > a.spec.ts > flaky\nok [local] local > a.spec.ts > flaky (retry #1)\n`;
+  const judged = judge(log, 1);
+  assert.equal(judged.result, "FAILED");
+  assert.equal(readLog(log).passed, 0);
+});
+
+test("a stack that did not start is DID NOT RUN, never PASSED", () => {
+  const log = "== [0s] disposable PostgreSQL\nThe API did not become ready.\n";
+  for (const status of [0, 1, undefined]) {
+    const judged = judge(log, status);
+    assert.equal(judged.result, "DID NOT RUN", String(status));
+    assert.match(judged.headline, NOT_STARTED);
+  }
+});
+
+test("no log at all is DID NOT RUN", () => {
+  assert.equal(judge(undefined, undefined).result, "DID NOT RUN");
+  assert.equal(judge("", 0).result, "DID NOT RUN");
+});
+
+test("a started stack with no journey result is DID NOT RUN", () => {
+  assert.equal(judge(`${UP}\n`, 1).result, "DID NOT RUN");
+  assert.equal(judge(`${UP}\n`, 0).result, "DID NOT RUN");
+});
+
+test("a run-level error after passing journeys is FAILED, not PASSED", () => {
+  const judged = judge(`${UP}\nok [local] local > a.spec.ts > one\n`, 1);
+  assert.equal(judged.result, "FAILED");
+});
+
+test("the first line of the summary is always one of the three results", () => {
+  const cases = [
+    judge(`${UP}\nok [local] local > a > b\n`, 0),
+    judge(`${UP}\nfailed [local] local > a > b\n`, 1),
+    judge("", undefined),
+  ];
+  for (const judged of cases)
+    assert.match(summary(judged).split("\n")[0], FIRST_LINE);
+});
+
+test("a long list of failures is cut", () => {
+  const log = [
+    UP,
+    ...Array.from({ length: 40 }, (_, i) => `failed [local] local > s > j${i}`),
+  ].join("\n");
+  const text = summary(judge(log, 1));
+  assert.ok(text.includes("and 15 more"));
+  assert.equal(annotation(judge(log, 1)).split("%0A").length, 11);
+});

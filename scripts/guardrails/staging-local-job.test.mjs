@@ -26,8 +26,15 @@ const STEP_SPLIT = /\n {6}- name: /u;
 const STEP_TIMEOUT = /timeout-minutes: \d+/u;
 const UPLOAD = /upload-artifact/u;
 const NO_ARTIFACT = /no artifact/u;
-const NAMES_FAILURE = /Say which journey failed/u;
-const SUMMARY = /GITHUB_STEP_SUMMARY/u;
+const RESULT_STEP = /node scripts\/ci\/staging-local-result\.mjs /u;
+const RESULT_ALWAYS =
+  /Say how the journeys went\n\s+#.*\n\s+#.*\n\s+if: \$\{\{ !cancelled\(\) \}\}/u;
+const STATUS_KEPT =
+  /echo "status=\$\{PIPESTATUS\[0\]\}" >> "\$GITHUB_OUTPUT"\n\s+exit 0/u;
+const CONTINUE = /^ {4}continue-on-error: true$/mu;
+const REQUIRE_ACCOUNT = /^ {6}STAGING_REQUIRE_ACCOUNT: "1"$/mu;
+const BINDING = /ten runs in a row/u;
+const FULL_DETAIL = /full detail/u;
 const JOURNEYS_UNTOUCHED =
   /staging-local|staging-journeys|needs\.changes\.outputs\.staging/u;
 const SMOKE_NEEDS = /needs: \[journeys\]/u;
@@ -104,9 +111,22 @@ test("it keeps no artifact: the journeys that sign in keep theirs out", () => {
   assert.match(staging, NO_ARTIFACT);
 });
 
-test("on failure it names the journeys that failed", () => {
-  assert.match(staging, NAMES_FAILURE);
-  assert.match(staging, SUMMARY);
+test("it never shows as a failed check, and says PASSED, FAILED or DID NOT RUN", () => {
+  // The run step keeps the script's status and ends green; the result step runs
+  // after any earlier failure and writes the first line of the summary.
+  assert.match(staging, STATUS_KEPT);
+  assert.match(staging, CONTINUE);
+  assert.match(staging, RESULT_STEP);
+  assert.match(staging, RESULT_ALWAYS);
+  assert.match(workflow, BINDING);
+});
+
+test("a missing local account fails the signed-in journeys", () => {
+  assert.match(staging, REQUIRE_ACCOUNT);
+});
+
+test("the log prints the full detail of the local project, and says why that is fine", () => {
+  assert.match(staging, FULL_DETAIL);
 });
 
 test("it is not a required check and does not change the journeys job", () => {

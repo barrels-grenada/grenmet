@@ -434,6 +434,15 @@ jobs:
   # Runs on a pull request into dev whose diff can break a journey (the same path
   # selection as the neighbours, with the same fail-open); never on documentation alone.
   # Journeys tagged @staging-only (they need the real edge) are left out by the config.
+  #
+  # It ends green whatever the journeys do, because a failed check would count against
+  # the pull request (scripts/agents/land.mjs) and the job is not yet trusted. The result
+  # is in the job summary, whose first line is PASSED, FAILED or DID NOT RUN, and in a
+  # warning annotation (scripts/ci/staging-local-result.mjs). When it becomes binding:
+  # after ten runs in a row that were right (a pass that was truly fine, or a failure
+  # that was a real fault, not the stack or a wrong journey), the green-in-any-case
+  # wrapper (continue-on-error below and the status handling of the run step) is
+  # removed, so a failing journey fails the check.
   staging-journeys:
     name: Staging journeys (local stack)
     needs: [changes]
@@ -441,6 +450,8 @@ jobs:
     runs-on: ubuntu-latest
     # To be set from about ten measured runs (#4367); 30 minutes to start with.
     timeout-minutes: 30
+    # Backstop for a set-up step that fails: the result step still says DID NOT RUN.
+    continue-on-error: true
     permissions:
       contents: read
     env:
@@ -448,6 +459,9 @@ jobs:
       UV_CACHE_DIR: ~/.cache/uv
       # No secret: the stack is throwaway and local, and the specs sign in as its seeded superuser.
       CI_LOCAL_LOG_DIR: ${{ github.workspace }}/reports/ci-local/staging
+      # A missing local account fails the signed-in journeys (tests/staging reads
+      # this), so they cannot skip and leave a green that checked nothing.
+      STAGING_REQUIRE_ACCOUNT: "1"
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -493,34 +507,33 @@ jobs:
 
       - name: Run the staging journeys on the local stack
         id: run
-        # bash with pipefail: the script's status, not tee's. The text log is kept in
-        # the job log only (no artifact): the journeys that sign in keep their
-        # results out of artifacts (tests/staging/journey-policy.ts).
+        # Report only: the script's status is kept in an output and the step ends
+        # green; the next step turns it into the PASSED, FAILED or DID NOT RUN line.
+        # The text log stays in the job log (no artifact). The skip report goes to its
+        # own file so that the result step writes the first line of the job summary.
+        # The project of this run is `local`, and safe-list-reporter.ts withholds the
+        # detail of the `signed-in` project only, so the log shows the full detail of
+        # every failure. That is fine here: the stack, the account and the data are
+        # seeded for the run and thrown away, and no staff name or email is in them.
         shell: bash
         run: |
+          set +e
           mkdir -p "$CI_LOCAL_LOG_DIR"
-          bash scripts/testing/staging-local.sh 2>&1 | tee "$CI_LOCAL_LOG_DIR/run.log"
+          GITHUB_STEP_SUMMARY="$CI_LOCAL_LOG_DIR/skip-summary.md" \
+            bash scripts/testing/staging-local.sh 2>&1 | tee "$CI_LOCAL_LOG_DIR/run.log"
+          echo "status=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          exit 0
 
-      - name: Say which journey failed
-        # The reporter withholds the detail of signed-in journeys (safe-list-reporter.ts),
-        # so its lines are safe to repeat in the summary.
-        if: ${{ failure() && steps.run.outcome == 'failure' }}
-        run: |
-          {
-            echo "### Staging journeys (local stack) failed"
-            echo
-            echo "A report only: this check is not required. Journeys that did not pass:"
-            echo
-            echo '```'
-            grep -E '^(failed|timedOut|interrupted|flaky) |^  [0-9]+\) |The (API|app|disposable)|did not become ready' "$CI_LOCAL_LOG_DIR/run.log" | sort -u | head -n 60 || true
-            echo '```'
-            echo
-            echo "Step times: the \`== [Ns]\` lines of the run step."
-          } >> "$GITHUB_STEP_SUMMARY"
-          grep -E '^(failed|timedOut|interrupted|flaky) ' "$CI_LOCAL_LOG_DIR/run.log" | sort -u | head -n 20 | while read -r line; do echo "::error title=Staging journey::$line"; done || true
+      - name: Say how the journeys went
+        # Runs after any earlier step failed too; with no log or no status it says
+        # DID NOT RUN. Never fails the job.
+        if: ${{ !cancelled() }}
+        env:
+          RUN_STATUS: ${{ steps.run.outputs.status }}
+        run: node scripts/ci/staging-local-result.mjs "$CI_LOCAL_LOG_DIR/run.log" "$RUN_STATUS" "$CI_LOCAL_LOG_DIR/skip-summary.md" || true
 
       - name: Show the API log
-        if: failure()
+        if: ${{ !cancelled() && steps.run.outputs.status != '0' }}
         run: tail -n 200 "$CI_LOCAL_LOG_DIR/browser-api.log" || true
 
   # One comment per pull request, updated on every push. It runs no pull request

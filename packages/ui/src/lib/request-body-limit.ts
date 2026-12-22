@@ -1,6 +1,5 @@
-// Bounds request bodies for apps on Cloudflare Workers (#2351). The OpenNext
-// request converter reads the whole body of every non-GET request before the
-// app's own checks run, so the cap has to sit in front of the OpenNext Worker.
+// Caps request bodies for apps on Cloudflare Workers at the app limit (413
+// above it), in front of the OpenNext Worker (#2351).
 // Use `withRequestBodyLimit` in a Worker entry; `limitRequestBody` is the
 // building block. Plain Fetch API only: no Workers or Node types.
 

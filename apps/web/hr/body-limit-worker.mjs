@@ -1,5 +1,5 @@
-// Worker entry (wrangler.jsonc main, #2351). Bounds request bodies on HR in front
-// of the OpenNext Worker, which reads a whole body before the app runs. Roll
+// Worker entry (wrangler.jsonc main, #2351). Caps request bodies at the app
+// limit (413 above it), in front of the OpenNext Worker. Roll
 // back by pointing `main` at `.open-next/worker.js`. Static files are still
 // answered by the asset layer before this Worker runs.
 import { withRequestBodyLimit } from "@barrelsgd/ui/lib/request-body-limit";

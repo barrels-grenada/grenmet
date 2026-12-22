@@ -119,9 +119,9 @@ def received(key, after=timedelta(minutes=2)):
 class DumpRunner(FakeRunner):
     """Answers `aws s3api list-objects-v2` with the nightly dump keys (#3403).
 
-    `ages`, `sizes` and `uploads` (after the time in the name) give single databases
-    values of their own, `extra` adds [key, size] pairs, and `listing` replaces the
-    answer (an exception is raised).
+    `ages`, `sizes` and `uploads` (after the time in the name; also by full key) give
+    single databases values of their own, `extra` adds [key, size] pairs, and `listing`
+    replaces the answer (an exception is raised).
     """
 
     def __init__(
@@ -146,7 +146,8 @@ class DumpRunner(FakeRunner):
 
     def received(self, key):
         name = re.split(r"_\d{8}_", key.rsplit("/", 1)[-1])[0]
-        return received(key, self.uploads.get(name, timedelta(minutes=2)))
+        after = self.uploads.get(name, timedelta(minutes=2))
+        return received(key, self.uploads.get(key, after))
 
     def __call__(self, args, **kwargs):
         if args[:3] != ["aws", "s3api", "list-objects-v2"]:
@@ -388,14 +389,18 @@ class DailyReceiptTests(unittest.TestCase):
                         self.dumps(DumpRunner(uploads={name: after})),
                         {"complete": True, "failures": failures},
                     )
-        # An older dump that was replaced, next to a good new one.
-        extra = [[dump_key("scratch", timedelta(hours=40)), 40960]]
-        for after, failures in ((timedelta(hours=1), 0), (timedelta(hours=30), 1)):
-            with self.subTest(older=after):
-                runner = DumpRunner(extra=extra, uploads={"scratch": after})
-                self.assertEqual(
-                    self.dumps(runner), {"complete": True, "failures": failures}
-                )
+        # An older dump that was replaced, next to a good new one of the same database.
+        for name in ("eregister", "scratch"):
+            older = dump_key(name, timedelta(hours=40))
+            for after, failures in (
+                (timedelta(hours=1), 0),
+                (timedelta(hours=30), 1),
+            ):
+                with self.subTest(older=name, after=after):
+                    runner = DumpRunner(extra=[[older, 40960]], uploads={older: after})
+                    self.assertEqual(
+                        self.dumps(runner), {"complete": True, "failures": failures}
+                    )
 
     def test_upload_times_are_read_in_every_form_the_aws_command_prints(self):
         for text in (

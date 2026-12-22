@@ -6,7 +6,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap import delivery, tasks
@@ -26,6 +26,7 @@ from src.cap.publish import dispatch, wis2_channel
 from src.cap.publish.publishers import PublishError
 from src.cap.schemas import CapAlertAction, CapPublishAction
 from src.cap.xml import alert_to_cap_xml
+from src.exceptions import AppException
 from src.storage.wis2box_incoming import Wis2boxIncomingConfig
 from tests.cap import test_cap_delivery as delivery_tests
 from tests.cap.test_cap_delivery import _alert, _reader
@@ -607,4 +608,96 @@ async def test_job_fails_for_good_when_msgtype_or_sent_changed_after_queueing(
         "msgType" if field == "msg_type" else "sent"
     )
     assert raised.value.details["permanent"] is True
+    assert _files(configured) == []
+
+
+async def test_a_permanent_failure_uses_the_configured_attempt_limit(
+    db_async: AsyncSession, configured: Path
+) -> None:
+    alert = await _alert(db_async)
+    job = await _job(db_async, alert)
+    snapshot = await db_async.get(CapSnapshot, job.snapshot_id)
+    assert snapshot is not None
+    snapshot.xml = snapshot.xml.replace(alert.identifier, "someone-else")
+    db_async.add(snapshot)
+    await db_async.commit()
+    async with httpx.AsyncClient() as client:
+        await dispatch.process_due_jobs(
+            session=db_async, limit=50, max_attempts=8, http_client=client
+        )
+    await db_async.refresh(job)
+    assert job.status == CapJobStatus.FAILED
+    assert job.attempts == 8
+    assert _files(configured) == []
+
+
+async def test_a_wis2box_retry_is_refused_while_unconfigured(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _alert(db_async)
+    db_async.add(
+        CapJobEvent(
+            alert_id=alert.id,
+            kind=KIND,
+            status=CapJobStatus.FAILED,
+            attempts=5,
+        )
+    )
+    await db_async.commit()
+    admin = await make_user(db_async, superuser=True)
+    with pytest.raises(AppException) as refused:
+        await delivery.retry_channel(
+            session=db_async, current_user=admin, alert_id=alert.id, channel="wis2box"
+        )
+    assert refused.value.status_code == 404
+
+
+async def test_a_job_without_a_snapshot_id_uses_the_latest_snapshot(
+    db_async: AsyncSession, configured: Path
+) -> None:
+    alert = await _alert(db_async)
+    job = await _job(db_async, alert)
+    snapshot = await db_async.get(CapSnapshot, job.snapshot_id)
+    assert snapshot is not None
+    job.snapshot_id = None
+    db_async.add(job)
+    await db_async.commit()
+    result = await _handler(db_async, job)
+    assert (configured / str(result["key"])).read_bytes() == snapshot.xml.encode(
+        "utf-8"
+    )
+
+
+async def test_a_job_naming_another_alerts_snapshot_fails(
+    db_async: AsyncSession, configured: Path
+) -> None:
+    alert = await _alert(db_async)
+    other = await _alert(db_async)
+    job = await _job(db_async, alert)
+    other_job = await _job(db_async, other)
+    job.snapshot_id = other_job.snapshot_id
+    db_async.add(job)
+    await db_async.commit()
+    with pytest.raises(PublishError) as raised:
+        await _handler(db_async, job)
+    assert raised.value.details["error"] == "snapshot not found"
+    assert _files(configured) == []
+
+
+async def test_a_job_with_no_snapshot_at_all_fails(
+    db_async: AsyncSession, configured: Path
+) -> None:
+    alert = await _alert(db_async)
+    job = await _job(db_async, alert)
+    await db_async.execute(
+        update(CapJobEvent)
+        .where(CapJobEvent.alert_id == alert.id)
+        .values(snapshot_id=None)
+    )
+    await db_async.execute(delete(CapSnapshot).where(CapSnapshot.alert_id == alert.id))
+    await db_async.commit()
+    await db_async.refresh(job)
+    with pytest.raises(PublishError) as raised:
+        await _handler(db_async, job)
+    assert raised.value.details["error"] == "snapshot not found"
     assert _files(configured) == []

@@ -132,7 +132,7 @@ Publishing creates durable `CapJobEvent` rows, and the ARQ worker (`process_cap_
 - `publish.email`
 - `publish.push`
 
-MQTT and WIS2 are not queued. Owner decision (2026-10-30): MQTT is not planned, and WIS2 publishing starts once the local wis2box is live. Until then the integrations view reports both as `not_configured`. A job row never says "skipped" for a channel that is not configured.
+MQTT is not queued. Owner decision (2026-10-30): MQTT is not planned. WIS2 (`publish.wis2box`) is queued only when `WIS2BOX_CAP_TOPIC_HIERARCHY` and a wis2box storage target are both set, and is off by default; until then the integrations view reports both as `not_configured`. A job row never says "skipped" for a channel that is not configured.
 
 ## Operational Rules
 
@@ -145,7 +145,7 @@ MQTT and WIS2 are not queued. Owner decision (2026-10-30): MQTT is not planned, 
 
 ## Current Gaps
 
-- MQTT is not planned. WIS2 publishing waits for the local wis2box (see Publish Side Effects).
+- MQTT is not planned. WIS2 publishing is off until both its settings are set (see Publish Side Effects).
 - No alert consistency check across website, XML, RSS, and future channels.
 - Individual SOPs pending formal approval — index and status at [docs/operations/sop-index.md](../operations/sop-index.md).
 

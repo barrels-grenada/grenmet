@@ -94,7 +94,7 @@
 | Requirement | GMS implication | Digital feature | Owner | Status | Evidence |
 |---|---|---|---|---|---|
 | Data discovery via MQTT/HTTP | Publish dataset metadata for discovery by global community | wis2box dataset and WCMP2 metadata publication | DTO | Partial (sandbox) | Synop dataset configured; WCMP2 validation and Global Discovery Catalogue visibility pending |
-| Core and recommended data publication | Publish core surface observations and CAP alerts to WIS2 | SURFACE publisher for observations; separate CAP worker path | Observations lead + DTO | Partial | Sandbox observation publication verified; 24 h soak and production cutover pending; no CAP-to-WIS2 publisher exists |
+| Core and recommended data publication | Publish core surface observations and CAP alerts to WIS2 | SURFACE publisher for observations; separate CAP worker path | Observations lead + DTO | Partial | Sandbox observation publication verified; 24 h soak and production cutover pending; the CAP-to-WIS2 hand-off exists but is off by default (both settings must be set) |
 | WCMP2 metadata records | Each dataset requires a metadata record in WMO Core Metadata Profile 2 | wis2box dataset metadata and validation | DTO | Partial | Sandbox dataset exists; retain the metadata identifier, validation, canonical URL, and global discovery evidence |
 
 ### Source: WMO Manual on Impact-Based Forecasting (IBF) / No. 1124
@@ -143,7 +143,7 @@
 |---|---|
 | ICAO aviation products | Aerodrome and wind-shear warnings: thresholds, recipients and real channels; trend forecasts, briefing dashboard, SIGMET coordination procedure, contingency procedures, QMS |
 | IWXXM output | METAR and SPECI (IWXXM 2025-2) and a first TAF encoder exist but nothing transmits them; Schematron runs after the XSD check (#4098); TAF approval and amendment not built (#4111 in review) |
-| WIS2 | Sandbox SYNOP publishing and BUFR conversion verified; 24 h soak, production cutover, global discovery/WDQMS evidence, WIS2Downloader, and a CAP-to-WIS2 publisher remain incomplete or unconfirmed |
+| WIS2 | Sandbox SYNOP publishing and BUFR conversion verified; 24 h soak, production cutover, global discovery/WDQMS evidence, WIS2Downloader, and the CAP-to-WIS2 hand-off (built, off by default) remain incomplete or unconfirmed |
 | WIGOS station metadata | MBIA pilot identifier is evidenced; remaining AWS stations and Carriacou require audit or registration |
 | IBF impact language | Content standard not yet in SOP |
 | NDEMA formal agreement | CAP feed adoption is informal |

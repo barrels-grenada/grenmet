@@ -235,7 +235,7 @@ async def show_profile_image(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Remove someone's profile photo",
     description=(
-        "For an unsuitable photo. Requires hr.employment.manage over the person "
+        "For an unsuitable photo. Requires hr.profile_photo.remove over the person "
         "(or superuser). Recorded in their employee history. Staff cannot upload "
         "a photo for someone else."
     ),

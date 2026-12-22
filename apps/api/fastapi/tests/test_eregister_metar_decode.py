@@ -52,6 +52,15 @@ def test_decodes_the_main_body() -> None:
     assert result.flight_category == "MVFR"
 
 
+def test_an_impossible_wind_or_gust_is_left_out() -> None:
+    gust = decode("METAR TGPY 221400Z 07015G251KT 9999 BKN040 27/23 Q1014")
+    assert (gust.wind_speed_kt, gust.wind_gust_kt) == (15, None)
+    speed = decode("METAR TGPY 221400Z 070251KT 9999 BKN040 27/23 Q1014")
+    assert speed.wind_speed_kt is None
+    assert speed.visibility_m == 9999
+    assert decode("070250G250KT").wind_gust_kt == 250
+
+
 def test_cavok_is_clear_and_variable_wind_has_no_direction() -> None:
     result = decode("METAR TGPY 191200Z VRB02KT CAVOK 30/24 Q1013")
     assert result.wind_variable

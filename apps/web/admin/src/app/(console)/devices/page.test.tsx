@@ -262,9 +262,23 @@ describe("device states", () => {
 
 const NAME = "Revoke Terminal 1, arrivals hall";
 
+/**
+ * Opens a device's dialog as a person does: the click focuses the button (fireEvent
+ * alone does not), and the dialog has taken the focus before anything is chosen in it.
+ * It does so a frame after it opens. Closed sooner, it leaves the focus where it was.
+ */
+async function openDialog(name: string) {
+  const button = screen.getByRole("button", { name });
+  button.focus();
+  fireEvent.click(button);
+  const dialog = await screen.findByRole("alertdialog");
+  await waitFor(() =>
+    expect(dialog.contains(document.activeElement)).toBe(true)
+  );
+}
+
 async function confirmRevoke() {
-  fireEvent.click(screen.getByRole("button", { name: NAME }));
-  await screen.findByRole("alertdialog");
+  await openDialog(NAME);
   fireEvent.click(screen.getByRole("button", { name: "Revoke device" }));
 }
 
@@ -371,10 +385,7 @@ describe("revoke", () => {
         notice: "device-revoked",
       });
       const view = render(list([device(), other]));
-      fireEvent.click(
-        screen.getByRole("button", { name: "Revoke Terminal 2" })
-      );
-      await screen.findByRole("alertdialog");
+      await openDialog("Revoke Terminal 2");
       fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
       await closed();
       await confirmRevoke();
